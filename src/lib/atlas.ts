@@ -27,10 +27,19 @@ export function landscapeFeatures(description: string, terrain: Terrain = 'plain
   return found.length ? found : [...FALLBACK[terrain]];
 }
 export interface AtlasSite { id: string; x: number; y: number; description: string; terrain?: Terrain; adjoining?: string | undefined }
-/** An expanding survey, with no fixed boundary that would pile discoveries along an edge. */
+/** Opening discoveries enclose a broad triangle; later discoveries extend the survey. */
 export function nearbyPosition(places: Pick<AtlasSite, 'x' | 'y'>[], name: string) {
   const previous = places.at(-1);
   if (!previous) return { x: 50, y: 50 };
+  if (places.length === 1) return { x: previous.x + 60, y: previous.y };
+  if (places.length === 2) {
+    const first = places[0];
+    if (!first) return { x: previous.x, y: previous.y + 52 };
+    const dx = previous.x-first.x, dy = previous.y-first.y, length = Math.hypot(dx,dy);
+    const ux = length > 0 ? dx/length : 1, uy = length > 0 ? dy/length : 0;
+    const altitude = Math.max(60,length)*Math.sqrt(3)/2;
+    return { x: (first.x+previous.x)/2-uy*altitude, y: (first.y+previous.y)/2+ux*altitude };
+  }
   const start = (hash(name) % 360) * Math.PI / 180;
   let best = { x: previous.x + 26, y: previous.y }, clearance = -1;
   for (let i = 0; i < 32; i++) {
@@ -93,7 +102,7 @@ export function nextInfill(places: AtlasSite[], existing: InfillSite[]): InfillS
   for (let i = 0; i < 80; i++) {
     const a = border[(seed+i)%border.length], b = border[(seed+i+1)%border.length];
     if (!a || !b) continue;
-    const u = 0.12 + ((seed+i*31)%61)/100, v = 0.12 + ((seed+i*17)%61)/100;
+    const u = Math.sqrt(((hash(`${seed}:${i}:u`)%900)+50)/1000), v = ((hash(`${seed}:${i}:v`)%900)+50)/1000;
     const point = { x: centre.x*(1-u)+((1-v)*a.x+v*b.x)*u, y: centre.y*(1-u)+((1-v)*a.y+v*b.y)*u };
     if (!withinSurvey(point,border) || [...places,...existing].some(p => Math.hypot(p.x-point.x,p.y-point.y)<4)) continue;
     const nearest = [...places].sort((a,b) => Math.hypot(a.x-point.x,a.y-point.y)-Math.hypot(b.x-point.x,b.y-point.y)).slice(0,3);

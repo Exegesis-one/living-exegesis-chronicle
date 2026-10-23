@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { landscapeFeatures, nearbyPosition, nextInfill, type InfillSite } from './atlas';
+import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, type InfillSite } from './atlas';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
@@ -14,7 +14,9 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string }
 export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number }
-export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[] }
+export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number }
+export const ATLAS_GROWTH_MS = 5_000;
+export const ATLAS_RESIDENT_STEPS = 3;
 /** A gambled attribute: the player picks the stake, the coin picks the sign. */
 export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
 export interface Attribute extends Gamble { value: number; chapter: number }
@@ -148,8 +150,7 @@ export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
 
 function journal(s: AmnesiacState, heading: string, text: string, c: Citation | null): AmnesiacState {
-  const next = { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
-  return c ? growLivingAtlas(next) : next;
+  return { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
 }
 export function writeJournal(s: AmnesiacState, heading: string, text: string) { return journal(s, heading || 'Entry', text, citation(s, text)); }
 
@@ -213,17 +214,24 @@ export function isAmnesiacSave(x: unknown): x is AmnesiacState {
   const s = x as AmnesiacState; return !!s && s.version === 1 && Array.isArray(s.journal) && Array.isArray(s.characters);
 }
 
-/** Growth follows inscriptions, never renders, dice rerolls or a real-time timer. Old saves start gently. */
+/** Only caller-supplied active play time advances growth; no wall-clock or closed-game catchup. */
+export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): AmnesiacState {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || surveyBorder(s.places).length < 3) return s;
+  const total = (s.world?.activeMs ?? 0) + elapsedMs;
+  let next = s;
+  for (let i = 0; i < Math.floor(total/ATLAS_GROWTH_MS); i++) next = growLivingAtlas(next);
+  return { ...next, world: { ...(next.world ?? { ticks: 0, infill: [], communities: [] }), activeMs: total%ATLAS_GROWTH_MS } };
+}
+
+/** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  const regions = s.places.filter(p => p.kind === 'region');
-  if (regions.length < 3) return s;
+  const regions = s.places;
+  if (surveyBorder(regions).length < 3) return s;
   const old = s.world ?? { ticks: 0, infill: [], communities: [] };
   const world: LivingAtlas = { ...old, ticks: old.ticks + 1, infill: [...old.infill], communities: [...old.communities] };
-  if (world.ticks % 2 === 0) {
-    const detail = nextInfill(regions, world.infill);
-    if (detail) world.infill.push(detail);
-  }
-  if (world.ticks % 6 !== 0 || !world.infill.length) return { ...s, world };
+  const detail = nextInfill(regions, world.infill);
+  if (detail) world.infill.push(detail);
+  if (world.ticks % ATLAS_RESIDENT_STEPS !== 0 || !world.infill.length) return { ...s, world };
   let community = world.communities.find(c => c.residents.length < 3);
   if (!community) {
     const site = world.infill.find(p => !world.communities.some(c => c.siteId === p.id));

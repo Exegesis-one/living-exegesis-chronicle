@@ -8,14 +8,14 @@ import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate } from './Landscape';
 
 function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; world?: LivingAtlas | undefined; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
-  const border = surveyBorder(places.filter(p => p.kind === 'region'));
+  const border = surveyBorder(places);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(35, ...places.map(p => p.y - 9));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   return <div className="overflow-auto border border-ink/40 bg-paper">
     <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={`${zoom * 100}%`} className="block min-h-80" role="img" aria-label="Illustrated world atlas">
       <text x={minX+3} y={minY+4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
       {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
-      {world?.infill.map(p => <g key={p.id} data-infill={p.rule} transform={`translate(${p.x-2.8} ${p.y-2}) scale(0.035)`}><title>{p.name}: {p.description}</title><Landscape description={p.description} terrain={p.terrain} seed={hash(p.id)} /></g>)}
+      {world?.infill.map(p => <g key={p.id} data-infill={p.rule} transform={`translate(${p.x-3.2} ${p.y-2.5})`}><title>{p.name}: {p.description}</title><g transform="scale(0.04)"><Landscape description={p.description} terrain={p.terrain} seed={hash(p.id)} /></g><text x="3.2" y="5.2" textAnchor="middle" className="fill-ink font-display" fontSize="1.2">{p.name}</text></g>)}
       {world?.communities.map(c => {
         const site = world.infill.find(p => p.id === c.siteId);
         return site ? <g key={c.id} transform={`translate(${site.x} ${site.y})`}><title>{c.name} · {c.residents.length} residents</title><path d="M-1 1 V-0.5 L0 -1.5 L1 -0.5 V1Z" className="fill-paper stroke-vermilion" strokeWidth="0.3" /></g> : null;
@@ -45,6 +45,7 @@ export function SurveyAtlas({ places, world }: { places: PlaceEntry[]; world?: L
   const place = places.find(p => p.id === selected) ?? places.at(-1);
   return <section className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl">World Atlas</h3><Button variant="outline" size="sm" onClick={() => setOpen(true)}><Expand className="size-4" />Full-width atlas</Button></div>
+    <p className="label text-indigo" role="status">{surveyBorder(places).length >= 3 ? `Living territory · ${world?.infill.length ?? 0} terrain details · ${world?.communities.length ?? 0} communities · ${world?.communities.reduce((n,c) => n+c.residents.length,0) ?? 0} residents` : `${places.length} places · Territory not yet enclosed`}</p>
     <Survey places={places} world={world} selected={place?.id} onSelect={id => { setSelected(id); setOpen(true); }} />
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="flex h-[94dvh] w-[calc(100vw-1rem)] max-w-none flex-col gap-3 overflow-y-auto bg-paper p-4 sm:max-w-none sm:p-6">
       <DialogTitle className="pr-8 font-display text-2xl">Exegesis — World Atlas</DialogTitle>
