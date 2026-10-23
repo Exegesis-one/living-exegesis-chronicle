@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Woodcut } from "@/components/exegesis/Woodcut";
@@ -47,7 +47,8 @@ function Index() {
           <p className="max-w-lg font-display text-xl text-paper/85">Reality is generated through interpretation.</p>
           <p className="max-w-lg text-lg text-paper/70">Five old books. Four witnesses. A disappearance hidden between memory and myth. Read the passages, question the stone, and prove your interpretation.</p>
           <div className="flex flex-wrap gap-3">
-            <Button className="btn-ink h-auto whitespace-normal border-vermilion bg-vermilion hover:bg-paper hover:text-ink" onClick={() => start("kormoraunt")}>Begin: Veins of Kormoraunt</Button>
+            <Button asChild className="btn-ink h-auto whitespace-normal border-vermilion bg-vermilion hover:bg-paper hover:text-ink"><Link to="/amnesiac">Play Exegesis Amnesiac</Link></Button>
+            <Button className="btn-ghost border-paper/60 text-paper" onClick={() => start("kormoraunt")}>Veins of Kormoraunt mystery</Button>
             {save && save.chapter > 0 ? <Button className="btn-ghost border-paper/60 text-paper" onClick={() => setPlaying(save)}>Continue — Chapter {save.chapter}</Button> : null}
           </div>
           {legacy && <p className="text-sm text-paper/70">Your earlier AI chronicle is preserved. This edition begins a separate book.</p>}
