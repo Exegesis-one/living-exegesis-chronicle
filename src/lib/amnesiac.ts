@@ -1,4 +1,5 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
+import type { FigureSlot } from './portrait';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
@@ -9,66 +10,8 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; portrait?: Partial<Record<StickerSlot, number>> }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>> }
 
-// ——— Portrait stickers: a fixed bank pasted on a silhouette, chosen from the character's description ———
-export const STICKER_SLOTS = ['hair', 'eyes', 'face', 'clothing', 'item'] as const;
-export type StickerSlot = (typeof STICKER_SLOTS)[number];
-export const STICKERS: Record<StickerSlot, { name: string; cue: RegExp }[]> = {
-  hair: [
-    { name: 'Captain’s hat', cue: /captain|sailor|ship|sea|admiral|navy|commander/i },
-    { name: 'Hood', cue: /hood|cloak|stranger|wander|shadow|monk|secret|thief/i },
-    { name: 'Long hair', cue: /woman|maid|lady|her|she|daughter|queen|girl/i },
-    { name: 'Crown', cue: /king|queen|prince|lord|royal|throne|crown/i },
-    { name: 'Wild hair', cue: /wild|storm|mad|lunacy|fury|wind/i },
-    { name: 'Bald', cue: /old|elder|priest|ancient|wise/i },
-  ],
-  eyes: [
-    { name: 'Wide eyes', cue: /fear|wonder|young|innocent|bright/i },
-    { name: 'Narrow eyes', cue: /cunning|wicked|imposture|suspicion|deceit|sly/i },
-    { name: 'Closed eyes', cue: /dead|death|sleep|wan|pale|dream|blind/i },
-    { name: 'Eyepatch', cue: /war|battle|wound|scar|pirate|fight/i },
-    { name: 'Spectacles', cue: /scholar|book|read|learn|doctor|clerk/i },
-  ],
-  face: [
-    { name: 'Mustache', cue: /captain|spanish|gentleman|sir|officer/i },
-    { name: 'Beard', cue: /old|king|father|elder|prophet|man/i },
-    { name: 'Scar', cue: /sword|blood|wound|battle|fight|scar/i },
-    { name: 'Faint smile', cue: /courtesy|joy|sweet|kind|love|merry/i },
-    { name: 'Frown', cue: /sorrow|grief|ill|anger|sad|vanity/i },
-  ],
-  clothing: [
-    { name: 'Officer’s coat', cue: /captain|officer|uniform|soldier|command/i },
-    { name: 'Cloak', cue: /cloak|travel|stranger|night|journey/i },
-    { name: 'Robe', cue: /priest|monk|holy|god|scholar|wise/i },
-    { name: 'Armor', cue: /war|sword|battle|knight|warrior|shield/i },
-    { name: 'Gown', cue: /lady|queen|her|she|woman|dance/i },
-    { name: 'Rags', cue: /poor|beggar|ragged|wrack|ruin|fallen/i },
-  ],
-  item: [
-    { name: 'Sword', cue: /sword|blade|battle|fight|war/i },
-    { name: 'Lantern', cue: /light|lamp|dark|night|search/i },
-    { name: 'Book', cue: /book|read|scholar|write|letter/i },
-    { name: 'Spyglass', cue: /sea|ship|captain|distant|horizon/i },
-    { name: 'Staff', cue: /old|wander|priest|journey|staff/i },
-    { name: 'Flower', cue: /love|sweet|flower|garden|fair|spring/i },
-  ],
-};
-/** Deterministic default: the sticker whose cue matches the description most often, else a seeded pick. */
-export function portraitFor(c: CharacterCard): Record<StickerSlot, number> {
-  const text = c.entries.map(e => `${e.field} ${e.value} ${e.citation.note} ${e.citation.text}`).join(' ');
-  const out = {} as Record<StickerSlot, number>;
-  for (const slot of STICKER_SLOTS) {
-    const bank = STICKERS[slot];
-    const scores = bank.map(s => (text.match(new RegExp(s.cue.source, 'gi')) ?? []).length);
-    const best = Math.max(...scores);
-    out[slot] = c.portrait?.[slot] ?? (best > 0 ? scores.indexOf(best) : hash(c.id + slot + text.slice(0, 40)) % bank.length);
-  }
-  return out;
-}
-export const cycleSticker = (s: AmnesiacState, id: string, slot: StickerSlot): AmnesiacState => ({
-  ...s, characters: s.characters.map(c => c.id !== id ? c : { ...c, portrait: { ...c.portrait, [slot]: (portraitFor(c)[slot] + 1) % STICKERS[slot].length } }),
-});
 export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
@@ -268,6 +211,36 @@ function readingLens(a: string, b: string, theme: string, h: number, variant: nu
   ];
   return frames[((hash(a + b + theme) % frames.length) + variant) % frames.length] ?? frames[0] ?? '';
 }
+// Character sketches: a concrete physical trait explains the name, and its words drive the portrait.
+const TRAITS: [RegExp, string[]][] = [
+  [/sink|drip|water|wet|rain|river|tide|flow|leak/i, ['a long nose that always ran', 'a dripping, very long nose and a sleeve forever wiping it']],
+  [/captain|ship|sail|admiral|command/i, ['an officer’s coat buttoned to the throat and a captain’s hat worn in every weather', 'a long mustache waxed into points and tall boots that never lost their shine']],
+  [/sword|blade|war|battle|fight|spear/i, ['a pale scar across one cheek and a sword never far from hand', 'battered armour and an eyepatch over the left eye']],
+  [/book|read|letter|write|scholar|learn|word/i, ['ink-stained fingers and small round spectacles', 'a book under one arm and narrow, tired eyes']],
+  [/fire|ash|smold|smould|burn|coal|soot|black/i, ['soot-black hands and wild, singed hair', 'rags that smelled of smoke and a grimace that never quite left']],
+  [/light|lamp|sun|gold|bright/i, ['a lantern carried even at noon', 'golden skin and a wide, open smile']],
+  [/old|ancient|elder|age|grey|gray/i, ['a long white beard and a staff worn smooth', 'a hunched back and a face as gaunt as a winter tree']],
+  [/flower|garden|sweet|love|fair|rose/i, ['a flower carried everywhere and a gentle smile', 'a long gown and long braided hair']],
+  [/king|queen|crown|lord|royal|throne/i, ['a battered crown worn without irony', 'a heavy robe and a tight, stern mouth']],
+  [/fear|shadow|night|dark|secret|hide/i, ['a hood pulled low over narrow eyes', 'a cloak the colour of night and a mask kept in one pocket']],
+  [/laugh|merry|joy|jest|mirth/i, ['a wide grin and a crooked nose from some old jest', 'a round face that broke into a grin at the worst moments']],
+  [/great|huge|giant|broad|mighty/i, ['a broad, heavy build that filled every doorway', 'a very tall frame and enormous hands']],
+  [/small|little|thin|lean|narrow/i, ['a slender, very short frame that slipped through crowds', 'a thin face and a pointed nose']],
+  [/fish|net|boat|shore|sea/i, ['a straw kasa hat and a fishing rod over one shoulder', 'bare feet and salt-stained trousers']],
+];
+const FALLBACK_TRAITS = ['a hooked nose and a habit of whistling', 'a bulbous nose and a frown fixed by long habit', 'curly red hair and a vest with too many pockets', 'a topknot and a kimono patched at the elbows', 'a square jaw and a stubble that never became a beard', 'an apron worn everywhere and a pout when ignored'];
+function characterSketch(text: string, name: string, h: number, variant: number) {
+  const both = `${name} ${text}`, fem = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i.test(both);
+  const [subj, obj, pos] = fem ? ['woman', 'her', 'her'] : /\b(he|him|his|man|king|captain|father|son|brother|lord)\b/i.test(both) ? ['man', 'him', 'his'] : ['stranger', 'them', 'their'];
+  const matches = TRAITS.filter(([re]) => re.test(name)).concat(TRAITS.filter(([re]) => re.test(text)));
+  const bank = matches.length ? matches.flatMap(([, t]) => t) : FALLBACK_TRAITS;
+  const trait = bank[(h + variant) % bank.length] ?? FALLBACK_TRAITS[0];
+  const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
+  const bare = name.replace(/^the\s+/i, '');
+  const o = omen(text);
+  const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
+  return `The ${subj} had ${trait}, and ${pos} ${group} invented the nickname "${bare}". ${temper}`;
+}
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
   const kw = keywords(text, 4);
@@ -289,6 +262,7 @@ ${lens}` };
       const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
       const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
       const opening = NUMERIC.includes(sec) ? `${f}: ${points >= 0 ? '+' : ''}${points}. ${pick(['A small aptitude is tested rather than assumed.', 'This is a narrow advantage, not mastery.', 'The passage suggests a limitation alongside a useful habit.'], h, 5)}` : pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
+      if (f === 'Name') return { title: value, points, note: characterSketch(text, value, h, variant) };
       return { title: value, points, note: `${opening}
 
 ${lens}` };
