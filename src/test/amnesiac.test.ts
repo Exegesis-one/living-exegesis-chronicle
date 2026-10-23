@@ -57,9 +57,8 @@ describe('minimal balanced character cards', () => {
     expect(characterStats(c, 'Combat').map(r => [r.field, r.value])).toEqual([
       ['Armor Class', '10'], ['Attack Bonus', '0'], ['Damage', '1d4'], ['Hit Points', '10'], ['Initiative', '0'],
     ]);
-    const skills = characterStats(c, 'Skills');
-    expect(skills).toHaveLength(FIELDS.Skills.length);
-    expect(skills.every(r => r.value === '0' && !r.entry)).toBe(true);
+    expect(FIELDS.Skills).toEqual([]);
+    expect(characterStats(c, 'Skills')).toEqual([]);
     expect(c.entries).toEqual([]);
   });
   it('uses the latest edited skill points and preserves the rolled citation after save restoration', () => {
@@ -113,7 +112,7 @@ describe('descriptors and portraits', () => {
   it('explains a "sink" nickname with a runny long nose, and the figure gets that nose', () => {
     const note = suggestEntry('The constitution of the man was such that the composition failed.', 'character', { field: 'Name', section: 'Basics' }).note;
     const sketch = suggestEntry('x', 'character', { field: 'Name', section: 'Basics' }).note;
-    expect(sketch).toMatch(/nickname/);
+    expect(sketch).not.toMatch(/nickname/);
     const c = { id: 'c1', entries: [{ section: 'Basics' as const, field: 'Name', value: 'The Man Sink', points: null, chapter: 1, citation: { text: '', cite: '', note: 'The man had a long nose that always ran, and his colleagues invented the nickname "Man Sink".' } }] };
     const nose = FIGURE_OPTIONS.nose[figureFor(c).nose];
     expect(nose?.name.startsWith('Long')).toBe(true);
@@ -122,5 +121,38 @@ describe('descriptors and portraits', () => {
   it('saved player choices override the automatic figure', () => {
     const c = { id: 'c1', entries: [], figure: { hair: 7 } };
     expect(figureFor(c).hair).toBe(7);
+  });
+});
+
+import { personName, placeName, wager, anglicize } from '@/lib/naming';
+describe('exegetic naming, earned skills and gambles', () => {
+  const t = 'The singular alternations of courtesy and ill-breeding in the Spanish captain were unaccountable, except in innocent lunacy or wicked imposture.';
+  it('builds a reproducible two-part name from a translated keyword, plus a nickname for a rich passage', () => {
+    const n = personName(t);
+    expect(n).toEqual(personName(t));
+    expect(n.name.split(' ')).toHaveLength(2);
+    expect(n.nickname).toBe('The Singular Captain');
+    expect(n.origin).toMatch(/Gaelic|Japanese|Hindi|Spanish/);
+  });
+  it('gives no nickname for a thin passage', () => { expect(personName('x').nickname).toBeNull(); });
+  it('anglicizes foreign sounds', () => { expect(anglicize('kuro')).toBe('cor'); expect(anglicize('uisce')).toBe('wisk'); });
+  it('names a coastline with a coastal ending and terrain', () => {
+    const p = placeName('The fir and pine were mineralized by the sea along the coal shore of Iceland.');
+    expect(p.terrain).toBe('coast');
+    expect(p.name).toMatch(/(ness|haven|strand|mouth)$/);
+  });
+  it('heads makes the stake positive, tails negative, clamped to 1–5', () => {
+    expect(wager(3, 'Heads')).toBe(3); expect(wager(3, 'Tails')).toBe(-3); expect(wager(9, 'Heads')).toBe(5); expect(wager(0, 'Tails')).toBe(-1);
+  });
+  it('a gamble adds an earned skill with the same citation, and only earned skills are listed', () => {
+    let s = addCharacter(applyRoll(emptyAmnesiac(), rollDice(seq(0.3, 0.5, 0.5))));
+    s = inscribe(s, 'c1', 'Basics', 'Name', 'Corwin Crowley', null, 'A name.', { name: 'Tide-Reading', stake: 4, face: 'Tails' });
+    const c = s.characters[0]!;
+    expect(characterStats(c, 'Skills').map(r => [r.field, r.value])).toEqual([['Tide-Reading', '-4']]);
+    expect(c.entries[1]?.citation.cite).toBe(c.entries[0]?.citation.cite);
+  });
+  it('a place gamble is stored as an attribute', () => {
+    const s = chartPlace(applyRoll(emptyAmnesiac(), rollDice(seq(0.3, 0.5, 0.5))), 'Gwalness', 'region', 'Coal shore.', { name: 'Danger', stake: 2, face: 'Heads' });
+    expect(s.places[0]?.attributes?.[0]?.value).toBe(2);
   });
 });
