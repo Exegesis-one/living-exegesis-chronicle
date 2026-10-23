@@ -37,3 +37,15 @@ describe('Exegesis Amnesiac rules', () => {
     expect(s.chapter).toBe(2); expect(s.phase).toBe('development');
   });
 });
+
+import { suggestEntry } from '@/lib/amnesiac';
+describe('default suggestions', () => {
+  const t = 'The sea rose black beneath the dead king and his ashes.';
+  it('fills every entry type with a title and interpretation', () => {
+    for (const k of ['journal', 'place', 'character', 'quest', 'revelation', 'action'] as const) expect(suggestEntry(t, k).note.length).toBeGreaterThan(40);
+  });
+  it('is reproducible and offers alternative readings', () => {
+    expect(suggestEntry(t, 'place')).toEqual(suggestEntry(t, 'place'));
+    expect(suggestEntry(t, 'place', {}, 1).note).not.toBe(suggestEntry(t, 'place', {}, 0).note);
+  });
+});

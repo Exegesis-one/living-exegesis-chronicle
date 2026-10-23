@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
-  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice, suggestDamage, suggestName, suggestPoints,
-  toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
+  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
+  suggestEntry, toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 
@@ -92,11 +92,13 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
   const [section, setSection] = useState<Section>('Basics'); const [field, setField] = useState('Name');
   const [points, setPoints] = useState(0);
   const isNum = NUMERIC.includes(section);
-  const suggest = () => {
-    if (target === 'place') setTitle(suggestName(text));
-    if (target === 'character') { if (isNum) setPoints(suggestPoints(text)); else setTitle(field === 'Name' ? suggestName(text) : field === 'Damage' ? suggestDamage(text) : keywords(text, 2).join(' ')); }
-    if (target === 'quest' || target === 'revelation') setTitle(`The ${keywords(text, 2).map(w => w[0]!.toUpperCase() + w.slice(1)).join(' and ')}`);
-  };
+  const [variant, setVariant] = useState(0);
+  useEffect(() => { setVariant(0); }, [text]);
+  useEffect(() => {
+    const sg = suggestEntry(text, target, { field, section, kind }, variant);
+    setTitle(sg.title); setNote(sg.note); setPoints(sg.points);
+  }, [text, target, field, section, kind, variant]);
+  const suggest = () => setVariant(v => v + 1);
   const commit = () => {
     if (target === 'journal') setS(writeJournal(s, title, note));
     if (target === 'place') setS(chartPlace(s, title, kind, note));
@@ -120,7 +122,8 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
         : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
         : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
       <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
-      <div className="flex flex-wrap gap-2">{target !== 'journal' && target !== 'action' && <Button variant="ghost" className="btn-ghost" onClick={suggest}>Suggest from the text</Button>}<Button disabled={!ready} onClick={commit}>Inscribe</Button></div>
+      <p className="label">A suggested reading is filled in — submit it, edit it, or ask for another.</p>
+      <div className="flex flex-wrap gap-2"><Button disabled={!ready} onClick={commit}>Inscribe</Button><Button variant="ghost" className="btn-ghost" onClick={suggest}>Another reading</Button></div>
     </div>
   );
 }
