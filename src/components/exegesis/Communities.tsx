@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
+import { SettlementBuildings } from './SettlementBuildings';
 
 export function Communities({ s, onVisit }: { s: AmnesiacState; onVisit: (community: string, resident: string, topic: CommunityTopic) => void }) {
   const communities = s.world?.communities ?? [];
@@ -9,6 +10,7 @@ export function Communities({ s, onVisit }: { s: AmnesiacState; onVisit: (commun
     {communities.map(community => <div key={community.id} className="space-y-2">
       <h4 className="text-lg">{community.name}</h4>
       <p className="label">{community.residents.length < 3 ? 'A gathering of households' : 'A small community'} · {community.visits ? 'Known to the party' : 'Not yet visited'}</p>
+      <SettlementBuildings buildings={(s.world?.buildings ?? []).filter(b => b.communityId === community.id)} />
       {community.customs.map((custom,i) => <div key={i}><p className="text-sm">{custom.text}</p><p className="label text-indigo">{custom.citation.cite}</p></div>)}
       {community.residents.map(id => {
         const resident = s.characters.find(c => c.id === id);
