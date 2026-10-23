@@ -286,7 +286,7 @@ function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: 
   const terrain = building ? 'tower' : features.map(f => featureTerrain[f]).find((t): t is Terrain => t !== undefined) ?? gen.terrain;
   const bank = PLACE_PROSE[terrain];
   const form = pick(bank.forms, hash(`${text}#landform`) + variant);
-  const detail = pick(bank.details, hash(`${text}#surface`) + Math.floor(variant / bank.forms.length));
+  const detail = pick(bank.details, hash(`${text}#surface`) + variant * 3 + Math.floor(variant / bank.forms.length));
   const weather = /\b(rain|wet|drip\w*)\b/i.test(text) ? 'Rain gathers in the lowest hollows.'
     : /\b(wind|storm|gust\w*)\b/i.test(text) ? 'The wind strips the exposed side and leaves the sheltered side still.'
     : /\b(snow|ice|frost|frozen)\b/i.test(text) ? 'Frost persists in the shaded recesses after the open ground has thawed.'
@@ -299,7 +299,7 @@ function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: 
     `The approach to ${gen.name} reveals ${form}. ${detail}`,
     `${form.charAt(0).toUpperCase() + form.slice(1)} defines ${gen.name}. ${detail}`,
   ];
-  return `${pick(openings, hash(`${text}#structure`) + Math.floor(variant / 16))}${weather ? ` ${weather}` : ''}`;
+  return `${pick(openings, hash(`${text}#structure`) + variant)}${weather ? ` ${weather}` : ''}`;
 }
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
