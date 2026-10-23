@@ -80,7 +80,7 @@ export async function runGM(input: {
   action: string;
   passages: { cite: string; text: string; genre: string }[];
 }): Promise<{ ok: true; data: GMOutput } | { ok: false; error: string; status: number }> {
-  const apiKey = process.env.LOVABLE_API_KEY;
+  const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) return { ok: false, error: "AI is not configured.", status: 500 };
 
   const runIdFetch = createLovableAiGatewayRunIdFetch(undefined);

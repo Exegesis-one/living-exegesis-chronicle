@@ -27,7 +27,7 @@ export function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-const pick = <T,>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)];
+const pick = <T,>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)] as T;
 
 const BANK: Record<Genre, { n: string[]; a: string[]; v: string[]; t: string[] }> = {
   fantasy: {
@@ -101,7 +101,7 @@ export interface Passage { book: Book; page: number; paragraph: number; sentence
 
 export function getBook(id: number): Book {
   const i = ((id % TOTAL_BOOKS) + TOTAL_BOOKS) % TOTAL_BOOKS;
-  const genre = GENRES[Math.floor(i / BOOKS_PER_GENRE)];
+  const genre = GENRES[Math.floor(i / BOOKS_PER_GENRE)] as Genre;
   const r = rng(i * 7919 + 13);
   return {
     id: i, genre,
@@ -116,7 +116,7 @@ export function getSentence(book: Book, page: number, paragraph: number, sentenc
   const r = rng(book.id * 1000003 + page * 9973 + paragraph * 101 + sentence);
   const n = pick(r, b.n);
   let n2 = pick(r, b.n);
-  if (n2 === n) n2 = b.n[(b.n.indexOf(n) + 1) % b.n.length];
+  if (n2 === n) n2 = b.n[(b.n.indexOf(n) + 1) % b.n.length] as string;
   const s = pick(r, b.t).replace(/\{n\}/g, n).replace("{n2}", n2).replace(/\{a\}/g, () => pick(r, b.a)).replace(/\{v\}/g, () => pick(r, b.v));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

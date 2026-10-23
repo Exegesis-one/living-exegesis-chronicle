@@ -4,7 +4,7 @@ import { hash, rng } from "@/lib/library";
 /** World or local map rendered as a woodblock chart. Points persist as they are discovered. */
 export function AtlasMap({
   places, current, title, onSelect, selected,
-}: { places: Place[]; current: string; title: string; onSelect?: (p: Place) => void; selected?: string }) {
+}: { places: Place[]; current: string; title: string; onSelect?: (p: Place) => void; selected?: string | undefined }) {
   const r = rng(hash(title));
   const coast = Array.from({ length: 11 }, (_, i) => `${i * 10},${70 + r() * 18}`).join(" L");
   const byName = new Map(places.map((p) => [p.name, p]));
@@ -57,7 +57,7 @@ export function BuildingPlan({ name }: { name: string }) {
   const rooms = Array.from({ length: 4 + Math.floor(r() * 4) }, () => ({
     x: 8 + Math.floor(r() * 6) * 12, y: 8 + Math.floor(r() * 4) * 14, w: 12 + Math.floor(r() * 2) * 12, h: 14,
   }));
-  const secret = rooms[Math.floor(r() * rooms.length)];
+  const secret = rooms[Math.floor(r() * rooms.length)]!;
   return (
     <svg viewBox="0 0 100 70" className="w-full border border-ink/40 bg-paper" role="img" aria-label={`Plan of ${name}`}>
       <rect x={6} y={6} width={88} height={58} fill="none" stroke="var(--ink)" strokeWidth={1.2} />
