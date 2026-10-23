@@ -274,7 +274,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
   const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
   const o = omen(text), theme = motifs(text)[0] ?? pick(['memory', 'water', 'power', 'faith'], h, 3);
   const lens = readingLens(a, b, theme, h, variant);
-  const name = variant ? cap(b.slice(0, Math.ceil(b.length / 2)) + a.slice(-Math.ceil(a.length / 2))).replace(/[’']/g, '') : suggestName(text);
+  const name = variant ? `The ${titleCase([a, b].join(' '))}` : descriptor(text, target);
   const points = variant ? (hash(text + variant) % 4) - 1 : suggestPoints(text);
   switch (target) {
     case 'place': {

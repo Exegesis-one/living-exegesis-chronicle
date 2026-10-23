@@ -7,6 +7,7 @@ import {
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 import { Conflict } from './Conflict';
+import { Portrait } from './Portrait';
 import { combatVitals } from '@/lib/conflict';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
@@ -63,15 +64,15 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
         <div className="space-y-4 py-4">
           {tab === 'journal' && (s.journal.length ? [...s.journal].reverse().map((j, i) => (
             <article key={i} className="border-b border-ink/20 pb-3"><p className="label">Chapter {j.chapter} · {j.phase}</p><h3 className="text-lg">{j.heading}</h3>
-              {j.citation && <blockquote className="my-1 text-sm italic text-indigo">“{j.citation.text}” <span className="label not-italic">{j.citation.cite}</span></blockquote>}
+              {j.citation && <p className="label text-indigo">{j.citation.cite}</p>}
               <p className="whitespace-pre-line">{j.text}</p></article>)) : <p className="text-muted-foreground">The journal is blank. You remember nothing.</p>)}
           {tab === 'characters' && <>
             <Button variant="outline" onClick={() => setS(addCharacter(s))}>+ New amnesiac card</Button>
-            {s.characters.map((c, i) => <Sheet key={c.id} c={c} i={i} />)}
+            {s.characters.map((c, i) => <Sheet key={c.id} c={c} i={i} s={s} setS={setS} />)}
           </>}
           {tab === 'atlas' && (s.places.length ? s.places.map(p => (
             <article key={p.id} className="panel p-4"><div className="flex justify-between"><h3 className="text-xl">{p.name}</h3><span className="label">{p.kind} · ch. {p.chapter}</span></div>
-              <p className="mt-1">{p.description}</p><p className="mt-2 text-sm italic text-indigo">“{p.citation.text}”</p><p className="label">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
+              <p className="mt-1">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
           {tab === 'map' && <WorldMap s={s} />}
           {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
             <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
@@ -130,23 +131,23 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
   );
 }
 
-function Sheet({ c, i }: { c: CharacterCard; i: number }) {
+function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
   const latest = (sec: Section) => { const m = new Map<string, (typeof c.entries)[number]>(); c.entries.filter(e => e.section === sec).forEach(e => m.set(e.field, e)); return [...m.values()]; };
   return (
     <article className="panel space-y-3 p-4">
-      <h3 className="text-xl">{characterName(c, i)}</h3>
-      <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p>
+      <div className="flex items-start gap-4"><Portrait c={c} setS={setS} s={s} /><div><h3 className="text-xl">{characterName(c, i)}</h3>
+      <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p></div></div>
       {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
       <section><h4 className="label border-b border-ink/30">Combat</h4>
-        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="text-xs italic text-indigo">“{row.entry.citation.text}” — {row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
+        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
       </section>
       <section><h4 className="label border-b border-ink/30">Skills</h4>
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="text-xs italic text-indigo">“{row.entry.citation.text}” — {row.entry.citation.cite}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="label text-indigo">{row.entry.citation.cite}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
       </section>
       {SECTIONS.filter(sec => sec !== 'Combat' && sec !== 'Skills').map(sec => { const rows = sec === 'Basics' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
         <section key={sec}><h4 className="label border-b border-ink/30">{sec}</h4>
           <dl className="mt-1 space-y-1 text-sm">{rows.map((e, k) => <div key={k}><dt className="inline font-display">{e.field}: </dt><dd className="inline">{e.points !== null ? `${e.points >= 0 ? '+' : ''}${e.points}` : e.value}</dd>
-            <p className="text-xs italic text-indigo">“{e.citation.text}” — <span className="not-italic">{e.citation.cite}</span></p>{e.citation.note && <p className="text-xs text-muted-foreground">{e.citation.note}</p>}</div>)}</dl></section>) : null; })}
+            {e.citation.note && <p className="text-xs whitespace-pre-line">{e.citation.note}</p>}</div>)}</dl></section>) : null; })}
     </article>
   );
 }
