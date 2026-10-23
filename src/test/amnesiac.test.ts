@@ -98,7 +98,7 @@ describe('minimal balanced character cards', () => {
   });
 });
 
-import { descriptor, suggestEntry } from '@/lib/amnesiac';
+import { descriptor } from '@/lib/amnesiac';
 import { FIGURE_OPTIONS, FIGURE_SLOTS, figureFor } from '@/lib/portrait';
 describe('descriptors and portraits', () => {
   it('picks the descriptive role phrase, not the first noun', () => {
