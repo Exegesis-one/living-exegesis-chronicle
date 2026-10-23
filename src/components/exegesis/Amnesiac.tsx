@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
   characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
-  suggestEntry, toggleCard, writeJournal, visitCommunity, type AmnesiacState, type CharacterCard, type Section,
+  suggestEntry, toggleCard, writeJournal, visitCommunity, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 import { Conflict } from './Conflict';
@@ -24,6 +24,19 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const [tab, setTab] = useState<Tab>('journal');
   const [coin, setCoin] = useState<string | null>(null);
   useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
+  useEffect(() => {
+    let previous = performance.now();
+    const resetClock = () => { previous = performance.now(); };
+    document.addEventListener('visibilitychange', resetClock);
+    const timer = window.setInterval(() => {
+      const now = performance.now(), elapsed = now-previous;
+      previous = now;
+      // Suspended or hidden tabs never accumulate time to replay later.
+      if (document.visibilityState !== 'visible' || elapsed > 2_000) return;
+      setS(current => advanceLivingAtlas(current, elapsed));
+    }, 1_000);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', resetClock); };
+  }, []);
   const r = s.current?.roll;
   return (
     <div className="mx-auto grid min-h-screen max-w-[1500px] gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:p-6">
