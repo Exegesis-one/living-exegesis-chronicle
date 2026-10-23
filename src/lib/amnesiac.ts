@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { nearbyPosition } from './atlas';
+import { landscapeFeatures, nearbyPosition } from './atlas';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
@@ -281,7 +281,9 @@ const PLACE_PROSE: Record<Terrain, { forms: string[]; details: string[] }> = {
   shrine: { forms: ['a shrine set on a low stepped platform', 'a roofless temple surrounding a worn altar', 'a small sanctuary built into a cliff', 'a stone courtyard with a shrine beneath its oldest tree'], details: ['A channel carries rainwater around the altar rather than across it.', 'Offerings occupy shallow niches at ankle height.', 'One step is worn more deeply than the others.', 'The inner wall preserves the outline of a removed statue.'] },
 };
 function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: boolean, variant: number) {
-  const terrain = building ? 'tower' : gen.terrain;
+  const features = landscapeFeatures(text);
+  const featureTerrain: Partial<Record<(typeof features)[number], Terrain>> = { coast: 'coast', forest: 'forest', hill: 'mountain', lake: 'lake', river: 'river', marsh: 'marsh', ruins: 'ruin', building: 'tower', cave: 'cave', island: 'island' };
+  const terrain = building ? 'tower' : features.map(f => featureTerrain[f]).find((t): t is Terrain => t !== undefined) ?? gen.terrain;
   const bank = PLACE_PROSE[terrain];
   const form = pick(bank.forms, hash(`${text}#landform`) + variant);
   const detail = pick(bank.details, hash(`${text}#surface`) + Math.floor(variant / bank.forms.length));
