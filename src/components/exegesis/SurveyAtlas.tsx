@@ -18,7 +18,7 @@ function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: Place
       {world?.infill.map(p => <g key={p.id} data-infill={p.rule} transform={`translate(${p.x-2.8} ${p.y-2}) scale(0.035)`}><title>{p.name}: {p.description}</title><Landscape description={p.description} terrain={p.terrain} seed={hash(p.id)} /></g>)}
       {world?.communities.map(c => {
         const site = world.infill.find(p => p.id === c.siteId);
-        return site ? <g key={c.id} transform={`translate(${site.x} ${site.y})`}><title>{c.name} · {c.residents.length} residents</title><path d="M-1 1 V-0.5 L0 -1.5 L1 -0.5 V1Z" className="fill-paper stroke-vermilion" strokeWidth="0.3" /><text y="3" textAnchor="middle" fontSize="1.3" className="fill-vermilion font-display">{c.name}</text></g> : null;
+        return site ? <g key={c.id} transform={`translate(${site.x} ${site.y})`}><title>{c.name} · {c.residents.length} residents</title><path d="M-1 1 V-0.5 L0 -1.5 L1 -0.5 V1Z" className="fill-paper stroke-vermilion" strokeWidth="0.3" /></g> : null;
       })}
       {atlasConnections(places).map(({ from, to, terrain }) => {
         const dx = to.x-from.x, dy = to.y-from.y, length = Math.hypot(dx,dy);
@@ -46,7 +46,7 @@ export function SurveyAtlas({ places, world }: { places: PlaceEntry[]; world?: L
   return <section className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl">World Atlas</h3><Button variant="outline" size="sm" onClick={() => setOpen(true)}><Expand className="size-4" />Full-width atlas</Button></div>
     <Survey places={places} world={world} selected={place?.id} onSelect={id => { setSelected(id); setOpen(true); }} />
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="flex h-[94dvh] w-[calc(100vw-1rem)] max-w-none flex-col gap-3 overflow-y-auto p-4 sm:max-w-none sm:p-6">
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="flex h-[94dvh] w-[calc(100vw-1rem)] max-w-none flex-col gap-3 overflow-y-auto bg-paper p-4 sm:max-w-none sm:p-6">
       <DialogTitle className="pr-8 font-display text-2xl">Exegesis — World Atlas</DialogTitle>
       <DialogDescription className="sr-only">Surveyed places and their natural terrain connections.</DialogDescription>
       <div className="flex items-center gap-2"><select aria-label="Atlas place" className="field min-w-0 flex-1 sm:max-w-md" value={place?.id ?? ''} onChange={e => setSelected(e.target.value)}>{!places.length && <option value="">Uncharted</option>}{places.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>

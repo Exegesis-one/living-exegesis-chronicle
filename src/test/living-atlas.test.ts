@@ -19,8 +19,8 @@ describe('gradual geographical naming', () => {
   });
   it('uses both languages in a hybrid and keeps naming reproducible', () => {
     expect(placeName('flame',0,3).name).toBe('Feutein');
-    expect(placeName('flame',0,6).name).toBe('Feufweg');
-    expect(placeName('flame',0,9).name).toBe('Fwegfeuer');
+    expect(placeName('flame',0,6).name).toBe('Feufueg');
+    expect(placeName('flame',0,9).name).toBe('Fuegfeuer');
     expect(placeName('flame',0,21)).toEqual(placeName('flame',0,15));
   });
 });
