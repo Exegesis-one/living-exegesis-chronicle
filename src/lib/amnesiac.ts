@@ -1,7 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { landscapeFeatures, nearbyPosition, nextInfill, type InfillSite } from './atlas';
-import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
+import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
@@ -211,6 +211,66 @@ export function advancePhase(s: AmnesiacState): AmnesiacState {
 
 export function isAmnesiacSave(x: unknown): x is AmnesiacState {
   const s = x as AmnesiacState; return !!s && s.version === 1 && Array.isArray(s.journal) && Array.isArray(s.characters);
+}
+
+/** Growth follows inscriptions, never renders, dice rerolls or a real-time timer. Old saves start gently. */
+export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
+  const regions = s.places.filter(p => p.kind === 'region');
+  if (regions.length < 3) return s;
+  const old = s.world ?? { ticks: 0, infill: [], communities: [] };
+  const world: LivingAtlas = { ...old, ticks: old.ticks + 1, infill: [...old.infill], communities: [...old.communities] };
+  if (world.ticks % 2 === 0) {
+    const detail = nextInfill(regions, world.infill);
+    if (detail) world.infill.push(detail);
+  }
+  if (world.ticks % 6 !== 0 || !world.infill.length) return { ...s, world };
+  let community = world.communities.find(c => c.residents.length < 3);
+  if (!community) {
+    const site = world.infill.find(p => !world.communities.some(c => c.siteId === p.id));
+    if (!site) return { ...s, world };
+    const anchor = regions.find(p => p.id === site.anchors[0]);
+    community = { id: `community-${world.communities.length}`, name: `${anchor?.name.split(',')[0] ?? 'The hollow'} Commons`, siteId: site.id, residents: [], customs: [], visits: 0 };
+    world.communities.push(community);
+  }
+  const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
+  const reading = readAt(rollDice(random));
+  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
+  const c: Citation = { text: reading.text, cite: reading.cite, note: suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note };
+  const occupations: [RegExp, string][] = [[/sea|fish|ship|sail|water/i,'Net mender'],[/book|word|letter|learn/i,'Copyist'],[/wood|tree|forest/i,'Woodworker'],[/stone|iron|fire|coal/i,'Stoneworker'],[/field|earth|flower|garden/i,'Gardener']];
+  const occupation = occupations.find(([re]) => re.test(reading.text))?.[1] ?? 'Provision keeper';
+  const id = `resident-${world.ticks}`;
+  const character: CharacterCard = { id, communityId: community.id, entries: [
+    { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
+    { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
+  ] };
+  const theme = motifs(reading.text)[0] ?? 'memory';
+  const customs: Record<string, string> = {
+    water: 'Each household leaves a basin of fresh water for the next traveller.',
+    power: 'The keeper of the storehouse changes after each public dispute.',
+    faith: 'A lamp is lit for absent neighbours before the evening meal.',
+    memory: 'At supper each neighbour recalls one absent person by name.',
+    death: 'Tools belonging to the dead are lent, never sold.',
+  };
+  const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
+  const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
+  world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
+  return { ...s, world, characters: [...s.characters,character], journal: [...s.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c }] };
+}
+
+export type CommunityTopic = 'greeting' | 'work' | 'custom';
+export function visitCommunity(s: AmnesiacState, communityId: string, residentId: string, topic: CommunityTopic): AmnesiacState {
+  const community = s.world?.communities.find(c => c.id === communityId);
+  const resident = s.characters.find(c => c.id === residentId);
+  if (!community || !resident || !community.residents.includes(residentId)) return s;
+  const name = characterName(resident,0), entry = resident.entries.find(e => e.field === 'Name');
+  if (!entry || !s.world) return s;
+  const occupation = resident.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
+  const custom = community.customs[(community.visits)%community.customs.length];
+  const text = topic === 'custom' ? `${name} invites you to join the neighbours. ${custom?.text ?? 'For now, each household keeps its own habits.'}`
+    : topic === 'work' ? `${name} offers a place beside the ${occupation.toLowerCase()}'s tools. ${pick(['A damaged tool needs repairing before dusk.','A promised delivery has not arrived.','A neighbour needs help carrying the next load.'],hash(entry.citation.text)+community.visits)} You may record the task, help, or refuse.`
+    : community.visits === 0 ? `${name} makes room at the common table and asks what brought you to ${community.name}.` : `${name} recognises you and sets out another place at the table.`;
+  const citation = topic === 'custom' && custom ? custom.citation : entry.citation;
+  return { ...s, world: { ...s.world, communities: s.world.communities.map(c => c.id === communityId ? { ...c, visits: c.visits+1 } : c) }, journal: [...s.journal,{ chapter: s.chapter, phase: s.phase, heading: `${name} — ${topic === 'work' ? 'daily work' : topic === 'custom' ? 'local custom' : 'at the common table'}`, text, citation: { ...citation, note: text } }] };
 }
 
 // ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———
