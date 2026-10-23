@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { STAT_KEYS, type Character } from "@/lib/game-types";
 
@@ -16,9 +17,9 @@ export function CharacterCard({ c, onAddress }: { c: Character; onAddress: (c: C
           </div>
           <p className="text-sm italic text-muted-foreground">{c.role}</p>
         </div>
-        <button className="btn-ghost shrink-0" onClick={() => onAddress(c)}>
+        <Button variant="ghost" className="btn-ghost shrink-0" onClick={() => onAddress(c)}>
           {c.kind === "statue" ? "Question" : "Speak"}
-        </button>
+        </Button>
       </header>
       <p className="mt-2 text-sm">{c.traits.join(" · ")}</p>
       <p className="mt-1 text-sm text-muted-foreground">Condition: {c.condition}</p>
@@ -37,9 +38,9 @@ export function CharacterCard({ c, onAddress }: { c: Character; onAddress: (c: C
           );
         })}
       </div>
-      <button className="label mt-3 hover:text-vermilion" onClick={() => setOpen(!open)}>
+      <Button variant="ghost" className="label mt-3 hover:text-vermilion" onClick={() => setOpen(!open)}>
         {open ? "— close dossier" : "+ open dossier"}
-      </button>
+      </Button>
       {open ? (
         <dl className="mt-2 space-y-1.5 text-sm">
           {[
