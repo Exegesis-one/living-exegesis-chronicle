@@ -7,3 +7,5 @@
 - [x] Vary default interpretation grammar without AI.
 - [x] Show minimal balanced starting stats and cited overrides on character cards.
 - [x] Test rules and verify edited suggestions, character cards, and saved stats in the browser.
+- [x] Add non-AI combat actions, wounds, guard, fate ties and editable cited outcomes.
+- [x] Test combat rules and verify combat, journal inscription and saved wounds in play.

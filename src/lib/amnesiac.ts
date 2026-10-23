@@ -9,7 +9,7 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[] }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean }
 export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
@@ -17,6 +17,7 @@ export interface AmnesiacState {
   version: 1; chapter: number; phase: Phase; rolls: number;
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
   current: Reading | null;
+  conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;

@@ -6,6 +6,8 @@ import {
   suggestEntry, toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
+import { Conflict } from './Conflict';
+import { combatVitals } from '@/lib/conflict';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
 type Tab = 'journal' | 'characters' | 'atlas' | 'map' | 'cards' | 'shelf';
@@ -51,6 +53,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
             </div>
           ) : <p className="text-muted-foreground">Roll the dice: the D6 chooses a book, the D50 and D9 a page. The first full sentence on that page is yours to interpret.</p>}
         </div>
+        <Conflict s={s} setS={setS} />
       </section>
 
       <aside className="min-w-0 lg:h-[calc(100vh-3rem)] lg:overflow-y-auto">
@@ -132,6 +135,7 @@ function Sheet({ c, i }: { c: CharacterCard; i: number }) {
   return (
     <article className="panel space-y-3 p-4">
       <h3 className="text-xl">{characterName(c, i)}</h3>
+      <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p>
       {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
       <section><h4 className="label border-b border-ink/30">Combat</h4>
         <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="text-xs italic text-indigo">“{row.entry.citation.text}” — {row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
