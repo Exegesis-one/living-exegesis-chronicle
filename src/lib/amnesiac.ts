@@ -1,5 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
+import { nearbyPosition } from './atlas';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
@@ -16,7 +17,7 @@ export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: num
 export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
 export interface Attribute extends Gamble { value: number; chapter: number }
 
-export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[] }
+export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
 export interface AmnesiacState {
@@ -153,11 +154,11 @@ const gambleLine = (g: Gamble, v: number) => `Gambled on ${g.name}: stake ${Math
 
 export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'building', description: string, gamble?: Gamble) {
   const c = citation(s, description); if (!c || !name.trim()) return s;
-  const prev = s.places[s.places.length - 1], h = hash(name);
-  const x = prev ? Math.min(92, Math.max(8, prev.x + ((h % 30) - 12))) : 15 + (h % 20), y = prev ? Math.min(90, Math.max(10, prev.y + (((h >> 5) % 30) - 15))) : 30 + ((h >> 3) % 40);
-  const terrain: Terrain = kind === 'building' ? 'tower' : terrainOf(`${name} ${description} ${c.text}`);
+  const prev = s.places[s.places.length - 1];
+  const { x, y } = nearbyPosition(s.places, name);
+  const terrain: Terrain = kind === 'building' ? 'tower' : terrainOf(description || name);
   const attributes: Attribute[] = gamble?.name.trim() ? [{ ...gamble, name: gamble.name.trim(), value: wager(gamble.stake, gamble.face), chapter: s.chapter }] : [];
-  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes };
+  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes, adjoining: prev?.id };
   const extra = attributes[0] ? `\n\n${gambleLine(attributes[0], attributes[0].value)}` : '';
   return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description + extra, c);
 }
