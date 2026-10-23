@@ -38,7 +38,7 @@ describe('Exegesis Amnesiac rules', () => {
   });
 });
 
-import { suggestEntry } from '@/lib/amnesiac';
+import { characterStats, FIELDS, suggestEntry, suggestPoints } from '@/lib/amnesiac';
 describe('default suggestions', () => {
   const t = 'The sea rose black beneath the dead king and his ashes.';
   it('fills every entry type with a title and interpretation', () => {
@@ -47,5 +47,53 @@ describe('default suggestions', () => {
   it('is reproducible and offers alternative readings', () => {
     expect(suggestEntry(t, 'place')).toEqual(suggestEntry(t, 'place'));
     expect(suggestEntry(t, 'place', {}, 1).note).not.toBe(suggestEntry(t, 'place', {}, 0).note);
+  });
+});
+
+describe('minimal balanced character cards', () => {
+  it('starts with modest combat baselines and neutral skills without fabricated citations', () => {
+    const c = addCharacter(emptyAmnesiac()).characters[0];
+    if (!c) throw new Error('Missing new character');
+    expect(characterStats(c, 'Combat').map(r => [r.field, r.value])).toEqual([
+      ['Armor Class', '10'], ['Attack Bonus', '0'], ['Damage', '1d4'], ['Hit Points', '10'], ['Initiative', '0'],
+    ]);
+    const skills = characterStats(c, 'Skills');
+    expect(skills).toHaveLength(FIELDS.Skills.length);
+    expect(skills.every(r => r.value === '0' && !r.entry)).toBe(true);
+    expect(c.entries).toEqual([]);
+  });
+  it('uses the latest edited skill points and preserves the rolled citation after save restoration', () => {
+    let s = addCharacter(applyRoll(emptyAmnesiac(), rollDice(seq(0.3, 0.5, 0.5))));
+    const cite = s.current?.cite;
+    s = inscribe(s, 'c1', 'Skills', 'Leadership', '', 1, 'A narrow confidence.');
+    s = applyRoll(s, rollDice(seq(0.2, 0.4, 0.6)));
+    s = inscribe(s, 'c1', 'Skills', 'Leadership', '', 2, 'An edited interpretation.');
+    const restored = JSON.parse(JSON.stringify(s));
+    const row = characterStats(restored.characters[0], 'Skills').find(r => r.field === 'Leadership');
+    expect(row?.value).toBe('+2');
+    expect(row?.entry?.citation.note).toBe('An edited interpretation.');
+    expect(s.characters[0]?.entries[0]?.citation.cite).toBe(cite);
+  });
+  it('overrides combat baselines with the players inscribed values', () => {
+    const s = inscribe(addCharacter(applyRoll(emptyAmnesiac(), rollDice(seq(0.3, 0.5, 0.5)))), 'c1', 'Combat', 'Hit Points', '12', null, 'Survived a difficult journey.');
+    const c = s.characters[0];
+    if (!c) throw new Error('Missing character');
+    expect(characterStats(c, 'Combat').find(r => r.field === 'Hit Points')?.value).toBe('12');
+  });
+  it('keeps suggested starting skill and combat values modest', () => {
+    for (let i = 0; i < 100; i++) {
+      const text = `The traveller crossed the water near the gate ${i}.`;
+      expect(suggestPoints(text)).toBeGreaterThanOrEqual(-1);
+      expect(suggestPoints(text)).toBeLessThanOrEqual(2);
+      const hp = suggestEntry(text, 'character', { section: 'Combat', field: 'Hit Points' });
+      expect(Number(hp.title)).toBeGreaterThanOrEqual(10);
+      expect(Number(hp.title)).toBeLessThanOrEqual(12);
+    }
+  });
+  it('offers distinct reproducible interpretive lenses for one passage', () => {
+    const text = 'The traveller carried a silver lantern through the water.';
+    const drafts = Array.from({ length: 12 }, (_, i) => suggestEntry(text, 'journal', {}, i));
+    expect(new Set(drafts.map(d => d.note)).size).toBe(12);
+    expect(drafts[5]).toEqual(suggestEntry(text, 'journal', {}, 5));
   });
 });

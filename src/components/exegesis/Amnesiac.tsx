@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
-  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
+  characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
   suggestEntry, toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
@@ -104,7 +104,7 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
     if (target === 'place') setS(chartPlace(s, title, kind, note));
     if (target === 'quest' || target === 'revelation') setS(drawCard(s, target, title, note));
     if (target === 'action') setS(resolveAction(s, title, note));
-    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); id = n.characters[n.characters.length - 1]!.id; } setS(inscribe(n, id, section, field, title, isNum ? points : null, note)); }
+    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); const added = n.characters[n.characters.length - 1]; if (!added) return; id = added.id; setWho(id); } setS(inscribe(n, id, section, field, title, isNum ? points : null, note)); }
   };
   const label = target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
   const ready = target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
@@ -115,14 +115,13 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
       {target === 'place' && <select aria-label="Place kind" className="field" value={kind} onChange={e => setKind(e.target.value as 'region')}><option value="region">Region on the World Map</option><option value="building">Building for the Atlas</option></select>}
       {target === 'character' && <div className="grid gap-2 sm:grid-cols-3">
         <select aria-label="Character" className="field" value={who} onChange={e => setWho(e.target.value)}>{s.characters.map((c, i) => <option key={c.id} value={c.id}>{characterName(c, i)}</option>)}<option value="new">+ New amnesiac</option></select>
-        <select aria-label="Section" className="field" value={section} onChange={e => { const v = e.target.value as Section; setSection(v); setField(FIELDS[v][0]!); }}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
+        <select aria-label="Section" className="field" value={section} onChange={e => { const v = e.target.value as Section; setSection(v); setField(FIELDS[v][0] ?? 'Name'); }}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
         <input aria-label="Field" className="field" list="fields" value={field} onChange={e => setField(e.target.value)} /><datalist id="fields">{FIELDS[section].map(f => <option key={f} value={f} />)}</datalist>
       </div>}
       {!(target === 'character' && isNum) && target !== 'journal' ? <input aria-label={label} className="field" placeholder={label} value={title} onChange={e => setTitle(e.target.value)} />
         : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
         : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
       <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
-      <p className="label">A suggested reading is filled in — submit it, edit it, or ask for another.</p>
       <div className="flex flex-wrap gap-2"><Button disabled={!ready} onClick={commit}>Inscribe</Button><Button variant="ghost" className="btn-ghost" onClick={suggest}>Another reading</Button></div>
     </div>
   );
@@ -134,7 +133,13 @@ function Sheet({ c, i }: { c: CharacterCard; i: number }) {
     <article className="panel space-y-3 p-4">
       <h3 className="text-xl">{characterName(c, i)}</h3>
       {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
-      {SECTIONS.map(sec => { const rows = sec === 'Skills' ? latest(sec) : sec === 'Basics' || sec === 'Combat' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
+      <section><h4 className="label border-b border-ink/30">Combat</h4>
+        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="text-xs italic text-indigo">“{row.entry.citation.text}” — {row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
+      </section>
+      <section><h4 className="label border-b border-ink/30">Skills</h4>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="text-xs italic text-indigo">“{row.entry.citation.text}” — {row.entry.citation.cite}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
+      </section>
+      {SECTIONS.filter(sec => sec !== 'Combat' && sec !== 'Skills').map(sec => { const rows = sec === 'Basics' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
         <section key={sec}><h4 className="label border-b border-ink/30">{sec}</h4>
           <dl className="mt-1 space-y-1 text-sm">{rows.map((e, k) => <div key={k}><dt className="inline font-display">{e.field}: </dt><dd className="inline">{e.points !== null ? `${e.points >= 0 ? '+' : ''}${e.points}` : e.value}</dd>
             <p className="text-xs italic text-indigo">“{e.citation.text}” — <span className="not-italic">{e.citation.cite}</span></p>{e.citation.note && <p className="text-xs text-muted-foreground">{e.citation.note}</p>}</div>)}</dl></section>) : null; })}
@@ -147,7 +152,7 @@ function WorldMap({ s }: { s: AmnesiacState }) {
   return (
     <figure className="panel p-2">
       <svg viewBox="0 0 100 100" className="aspect-square w-full bg-paper-deep" role="img" aria-label="World map">
-        {regions.slice(1).map((p, i) => <line key={p.id} x1={regions[i]!.x} y1={regions[i]!.y} x2={p.x} y2={p.y} className="stroke-ink" strokeWidth={0.4} strokeDasharray="1 1" />)}
+        {regions.slice(1).map((p, i) => { const previous = regions[i]; return previous ? <line key={p.id} x1={previous.x} y1={previous.y} x2={p.x} y2={p.y} className="stroke-ink" strokeWidth={0.4} strokeDasharray="1 1" /> : null; })}
         {s.places.map(p => <g key={p.id}>{p.kind === 'region' ? <path d={`M${p.x - 4} ${p.y + 2} L${p.x} ${p.y - 4} L${p.x + 4} ${p.y + 2} Z`} className="fill-ink" /> : <rect x={p.x - 1.5} y={p.y - 1.5} width={3} height={3} className="fill-vermilion" />}
           <text x={p.x} y={p.y + 6} textAnchor="middle" className="fill-ink font-display" fontSize={3}>{p.name}</text></g>)}
       </svg>
