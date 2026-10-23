@@ -148,27 +148,41 @@ function journal(s: AmnesiacState, heading: string, text: string, c: Citation | 
 }
 export function writeJournal(s: AmnesiacState, heading: string, text: string) { return journal(s, heading || 'Entry', text, citation(s, text)); }
 
-export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'building', description: string) {
+const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
+const gambleLine = (g: Gamble, v: number) => `Gambled on ${g.name}: stake ${Math.abs(v)}, coin ${g.face} → ${signed(v)}.`;
+
+export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'building', description: string, gamble?: Gamble) {
   const c = citation(s, description); if (!c || !name.trim()) return s;
   const prev = s.places[s.places.length - 1], h = hash(name);
   const x = prev ? Math.min(92, Math.max(8, prev.x + ((h % 30) - 12))) : 15 + (h % 20), y = prev ? Math.min(90, Math.max(10, prev.y + (((h >> 5) % 30) - 15))) : 30 + ((h >> 3) % 40);
-  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter };
-  return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description, c);
+  const terrain: Terrain = kind === 'building' ? 'tower' : terrainOf(`${name} ${description} ${c.text}`);
+  const attributes: Attribute[] = gamble?.name.trim() ? [{ ...gamble, name: gamble.name.trim(), value: wager(gamble.stake, gamble.face), chapter: s.chapter }] : [];
+  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes };
+  const extra = attributes[0] ? `\n\n${gambleLine(attributes[0], attributes[0].value)}` : '';
+  return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description + extra, c);
 }
 
 export function addCharacter(s: AmnesiacState): AmnesiacState { return { ...s, characters: [...s.characters, { id: `c${s.characters.length + 1}`, entries: [] }] }; }
 export const characterName = (c: CharacterCard, i: number) => [...c.entries].reverse().find(e => e.field === 'Name')?.value || `Unknown figure ${i + 1}`;
 
-export function inscribe(s: AmnesiacState, characterId: string, section: Section, field: string, value: string, points: number | null, note: string) {
+/** Inscribes one field; an optional gamble adds a coin-signed skill entry carrying the same citation. */
+export function inscribe(s: AmnesiacState, characterId: string, section: Section, field: string, value: string, points: number | null, note: string, gamble?: Gamble) {
   const c = citation(s, note), idx = s.characters.findIndex(x => x.id === characterId);
   if (!c || idx < 0 || !field.trim() || (!value.trim() && points === null)) return s;
   const entry: SheetEntry = { section, field: field.trim(), value: value.trim(), points: NUMERIC.includes(section) ? points : null, citation: c, chapter: s.chapter };
-  const characters = s.characters.map(x => (x.id === characterId ? { ...x, entries: [...x.entries, entry] } : x));
+  const added = [entry];
+  let extra = '';
+  if (gamble?.name.trim()) {
+    const v = wager(gamble.stake, gamble.face);
+    extra = `\n\n${gambleLine(gamble, v)}`;
+    added.push({ section: 'Skills', field: gamble.name.trim(), value: '', points: v, citation: { ...c, note: gambleLine(gamble, v) }, chapter: s.chapter });
+  }
+  const characters = s.characters.map(x => (x.id === characterId ? { ...x, entries: [...x.entries, ...added] } : x));
   const character = characters[idx];
   if (!character) return s;
   const who = characterName(character, idx);
-  const shown = entry.points !== null ? `${entry.points >= 0 ? '+' : ''}${entry.points}` : entry.value;
-  return journal({ ...s, characters }, `${who} — ${entry.field}: ${shown}`, note, c);
+  const shown = entry.points !== null ? signed(entry.points) : entry.value;
+  return journal({ ...s, characters }, `${who} — ${entry.field}: ${shown}`, note + extra, c);
 }
 
 export function drawCard(s: AmnesiacState, kind: 'quest' | 'revelation', title: string, text: string) {
