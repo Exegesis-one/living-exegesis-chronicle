@@ -7,7 +7,7 @@ import { atlasConnections } from '@/lib/atlas';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate } from './Landscape';
 
-function Survey({ places, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; selected?: string; onSelect: (id: string) => void; zoom?: number }) {
+function Survey({ places, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(35, ...places.map(p => p.y - 9));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   return <div className="overflow-auto border border-ink/40 bg-paper">

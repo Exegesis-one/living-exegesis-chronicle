@@ -26,7 +26,7 @@ export function landscapeFeatures(description: string, terrain: Terrain = 'plain
   if (found.includes('terraces') && !found.includes('hill')) found.unshift('hill');
   return found.length ? found : [...FALLBACK[terrain]];
 }
-export interface AtlasSite { id: string; x: number; y: number; description: string; terrain?: Terrain; adjoining?: string }
+export interface AtlasSite { id: string; x: number; y: number; description: string; terrain?: Terrain; adjoining?: string | undefined }
 /** An expanding survey, with no fixed boundary that would pile discoveries along an edge. */
 export function nearbyPosition(places: Pick<AtlasSite, 'x' | 'y'>[], name: string) {
   const previous = places.at(-1);

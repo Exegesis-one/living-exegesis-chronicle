@@ -2,7 +2,7 @@ import { landscapeFeatures } from '@/lib/atlas';
 import type { Terrain } from '@/lib/naming';
 
 /** Layered engraved atlas plate; all shapes are local and describe the accepted interpretation. */
-export function Landscape({ description, terrain, seed = 0 }: { description: string; terrain?: Terrain; seed?: number }) {
+export function Landscape({ description, terrain, seed = 0 }: { description: string; terrain?: Terrain | undefined; seed?: number }) {
   const features = landscapeFeatures(description, terrain);
   const has = (f: typeof features[number]) => features.includes(f);
   const crest = 21 + seed % 8;
@@ -22,6 +22,6 @@ export function Landscape({ description, terrain, seed = 0 }: { description: str
   </g>;
 }
 
-export function LandscapePlate({ name, description, terrain, seed, className }: { name: string; description: string; terrain?: Terrain; seed: number; className?: string }) {
+export function LandscapePlate({ name, description, terrain, seed, className }: { name: string; description: string; terrain?: Terrain | undefined; seed: number; className?: string }) {
   return <svg viewBox="0 0 160 90" className={className ?? 'aspect-video w-full border border-ink/40 bg-paper'} role="img" aria-label={`Illustrated atlas of ${name}`}><Landscape description={description} terrain={terrain} seed={seed} /></svg>;
 }
