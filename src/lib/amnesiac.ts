@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { nearbyPosition } from './atlas';
+import { landscapeFeatures, nearbyPosition } from './atlas';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
@@ -264,6 +264,43 @@ function characterSketch(text: string, gen: { name: string; nickname: string | n
   const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
   return `The ${subj} had ${trait}, and ${called}. ${temper}\n\nName: ${gen.origin}`;
 }
+
+/** Independent landforms and observable details, selected from the passage rather than a shared ending. */
+const PLACE_PROSE: Record<Terrain, { forms: string[]; details: string[] }> = {
+  mountain: { forms: ['a terraced hillside with exposed foundations', 'a narrow ridge split by a steep ravine', 'a bowl of scree below three blunt peaks', 'a cliff with ledges wide enough to shelter on'], details: ['Loose stones collect behind the lowest retaining wall.', 'A seam of pale rock crosses the slope diagonally.', 'The sheltered face carries moss; the exposed face is bare.', 'A fallen slab forms a low roof over a cleft.'] },
+  forest: { forms: ['a stand of close-grown trees around a sunken clearing', 'a wooded ridge tangled with exposed roots', 'a grove divided by a strip of fallen timber', 'a forest whose oldest trunks surround a shallow hollow'], details: ['Roots lift plates of soil along the edge.', 'Young trees grow from the ribs of a fallen trunk.', 'A gap in the canopy lights one patch of fern.', 'Bark rubbed smooth marks the narrowest passage.'] },
+  coast: { forms: ['a shore of shingle below stepped cliffs', 'a crescent beach between two rocky headlands', 'a coast cut by narrow tidal channels', 'a shelf of terraces descending to the sea'], details: ['The retreating tide leaves pools between the ledges.', 'A band of shells marks the highest reach of the water.', 'Waves enter a cleft and emerge through a lower opening.', 'The sheltered inlet holds driftwood while the outer shore is scoured clean.'] },
+  lake: { forms: ['a shallow lake bordered by a low ridge', 'a pool enclosed by shelves of broken stone', 'a long lake narrowing into reed-filled shallows', 'a lake occupying the hollow between two wooded slopes'], details: ['Submerged stumps show through the water near the bank.', 'A pale ring of dried mud records a higher water level.', 'The deepest water begins abruptly beyond a gravel shelf.', 'A single overflow channel cuts through the lower bank.'] },
+  river: { forms: ['a river bending around a gravel island', 'a stream descending through a sequence of rock basins', 'a broad river divided by reed-covered bars', 'a narrow channel beneath an undercut bank'], details: ['Flood debris hangs in the lower branches.', 'The current exposes roots on the outside of the bend.', 'A quieter branch leaves fine silt on flat stones.', 'The bed widens where an older channel has run dry.'] },
+  marsh: { forms: ['a marsh broken into pools by raised strips of peat', 'a reed-filled basin beneath a low wooded bank', 'a wet hollow divided by grassy hummocks', 'a fen where shallow channels disappear beneath reeds'], details: ['Firm ground ends at a line of leaning stems.', 'Water gathers in old impressions even when the surrounding peat is dry.', 'A ribbon of gravel provides the only continuous footing.', 'Bubbles rise where the darkest pools meet the bank.'] },
+  plain: { forms: ['an open plain interrupted by stone enclosures', 'a rolling field with a shallow central depression', 'a sweep of grassland divided by low earthen banks', 'a level expanse scattered with exposed foundations'], details: ['Grass grows taller inside the oldest enclosure.', 'A strip of bare soil follows the lowest ground.', 'Half-buried stones form an arc rather than a straight boundary.', 'A solitary mound carries different vegetation from the surrounding ground.'] },
+  cave: { forms: ['a cave opening beneath a leaning shelf of rock', 'a cavern reached through a narrow descending tunnel', 'a shallow grotto with two unequal entrances', 'a hollow where fallen stone divides the chamber'], details: ['Drips have carved a row of small basins into the floor.', 'A cool draught escapes through a crack above the entrance.', 'The floor rises beyond a band of smooth, water-worn stone.', 'Fine dust stops at the lip of a deeper shaft.'] },
+  island: { forms: ['an island with a high wooded centre and a shingle rim', 'a low isle split by a tidal creek', 'a rocky island crowned by a terraced slope', 'an island whose sheltered shore forms a narrow lagoon'], details: ['The tide reveals a bar of stones pointing towards the mainland.', 'Salt marks the trunks closest to the water.', 'The exposed shore is bare while reeds fill the lee.', 'A strip of raised ground separates fresh water from the sea.'] },
+  ruin: { forms: ['a ruin whose foundations step down a hillside', 'an abandoned enclosure around a roofless hall', 'a scatter of masonry surrounding a collapsed courtyard', 'a broken tower above a half-buried chamber'], details: ['Door sockets survive where the surrounding walls have fallen.', 'Roots follow the joints between the lowest stones.', 'Different mortar marks a later addition.', 'A drainage groove runs beneath the remaining threshold.'] },
+  tower: { forms: ['a watchhouse built against a rocky rise', 'a workshop arranged around a stone courtyard', 'a storehouse with an upper room overhanging the entrance', 'a narrow hall divided by an inner wall'], details: ['A blocked doorway is still visible in the masonry.', 'The lower floor retains the grooves of an earlier use.', 'An outside stair reaches a separate upper entrance.', 'The roof drains into a basin beside the threshold.'] },
+  shrine: { forms: ['a shrine set on a low stepped platform', 'a roofless temple surrounding a worn altar', 'a small sanctuary built into a cliff', 'a stone courtyard with a shrine beneath its oldest tree'], details: ['A channel carries rainwater around the altar rather than across it.', 'Offerings occupy shallow niches at ankle height.', 'One step is worn more deeply than the others.', 'The inner wall preserves the outline of a removed statue.'] },
+};
+function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: boolean, variant: number) {
+  const features = landscapeFeatures(text);
+  const featureTerrain: Partial<Record<(typeof features)[number], Terrain>> = { coast: 'coast', forest: 'forest', hill: 'mountain', lake: 'lake', river: 'river', marsh: 'marsh', ruins: 'ruin', building: 'tower', cave: 'cave', island: 'island' };
+  const terrain = building ? 'tower' : features.map(f => featureTerrain[f]).find((t): t is Terrain => t !== undefined) ?? gen.terrain;
+  const bank = PLACE_PROSE[terrain];
+  const form = pick(bank.forms, hash(`${text}#landform`) + variant);
+  const detail = pick(bank.details, hash(`${text}#surface`) + variant * 3 + Math.floor(variant / bank.forms.length));
+  const weather = /\b(rain|wet|drip\w*)\b/i.test(text) ? 'Rain gathers in the lowest hollows.'
+    : /\b(wind|storm|gust\w*)\b/i.test(text) ? 'The wind strips the exposed side and leaves the sheltered side still.'
+    : /\b(snow|ice|frost|frozen)\b/i.test(text) ? 'Frost persists in the shaded recesses after the open ground has thawed.'
+    : /\b(ash|coal|soot|cinder\w*)\b/i.test(text) ? 'Dark grit collects along the edges and stains whatever brushes against it.' : '';
+  const openings = [
+    `${gen.name} occupies ${form}. ${detail}`,
+    `${detail} This is ${gen.name}: ${form}.`,
+    `At ${gen.name}, the ground resolves into ${form}. ${detail}`,
+    `${gen.name} — ${form}. ${detail}`,
+    `The approach to ${gen.name} reveals ${form}. ${detail}`,
+    `${form.charAt(0).toUpperCase() + form.slice(1)} defines ${gen.name}. ${detail}`,
+  ];
+  return `${pick(openings, hash(`${text}#structure`) + variant)}${weather ? ` ${weather}` : ''}`;
+}
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
   const kw = keywords(text, 4);
@@ -277,8 +314,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
     case 'place': {
       const building = opts.kind === 'building';
       const gen = placeName(text, variant);
-      const land = pick(building ? ['a workshop built around a sealed well', 'a watchhouse whose upper room is rented to strangers', 'a storehouse with a courtyard open to the rain', 'a meeting hall divided by a locked partition', 'a mill that operates only after sunset', 'an abandoned bathhouse used as a market'] : ['a coast cut by narrow channels', 'a valley crossed by disused roads', 'a wooded ridge above a shallow lake', 'a plain marked by stone enclosures', 'a marsh threaded with raised footpaths', 'a hillside of terraces and exposed foundations'], h);
-      const opening = pick([`${gen.full}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${gen.name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${gen.name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
+      const opening = placeSketch(text, gen, building, variant);
       return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: `${opening}\n\nName: ${gen.origin}` };
     }
     case 'character': {
