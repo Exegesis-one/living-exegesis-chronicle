@@ -21,10 +21,13 @@ function character(name: string, kind: Character['kind'], role: string, seed: nu
 }
 export function beginChapter(prev: GameState): GameState {
  if (prev.chapter && !prev.revelationFound) return prev;
- const s = structuredClone(prev); const seed = hash(`${s.seed}:${s.chapter + 1}`), r = rng(seed);
+ const s = structuredClone(prev);
+ const passages = drawPassages(7, hash(`${s.seed}:${s.chapter + 1}`));
+ const seed = hash(passages.map(p => `${p.cite}:${motifs(p.text).join(',')}`).join('|')), r = rng(seed);
  if (s.chapter) s.pastRevelations.push({ chapter: s.chapter, title: s.chapterTitle, truth: s.revelation.truth });
  s.chapter++; s.turn++; s.revelationFound = false; s.proximity = 0; s.evidence = []; s.pinned = []; s.knownFacts = []; s.playerTheories = [];
- const solution = Object.fromEntries(ASPECTS.map(k => [k, OPTIONS[k][Math.floor(r() * OPTIONS[k].length)]])) as Deduction;
+ const choose = (k: keyof Deduction) => OPTIONS[k][Math.floor(r() * OPTIONS[k].length)] ?? OPTIONS[k][0] ?? '';
+ const solution: Deduction = { agent: choose('agent'), relic: choose('relic'), site: choose('site'), motive: choose('motive') };
  s.mystery = { solution, options: structuredClone(OPTIONS) };
  s.worldName = s.campaign === 'kormoraunt' ? 'Kormoraunt' : `${['Nacre', 'Morrow', 'Vesper'][Math.floor(r() * 3)]} of the Black Water`;
  s.protagonist = s.protagonist || 'The Inkkeeper’s Child';
@@ -36,7 +39,6 @@ export function beginChapter(prev: GameState): GameState {
  s.currentLocation = names[0] ?? '';
  s.falseTheories = ['The Blind Heron insists your father sailed away. No boat is missing.', 'The Ministry calls the stain an accident. The locks were opened from within.'];
  s.suggestions = ['Inspect the stain', 'Question The Stone Grandmother', 'Visit The Salt Archive', 'Question The Lantern Saint'];
- const passages = drawPassages(7, seed);
  s.log.push({ kind: 'system', text: `Chapter ${s.chapter} — ${s.chapterTitle}` }, ...passages.map(p => ({ kind: 'passage' as const, text: p.text, cite: p.cite })), { kind: 'narration', text: `Your father’s tools are still warm. A black stain fills the grain of his workbench; beside it, a strip of official sealing paper has been torn in two.\n\nBeyond the shutters, ${s.worldName} descends toward black water. The Stone Grandmother remembers an object; the Lantern Saint remembers a prayer. Neither remembers a whole night. Somewhere in the Salt Archive, a tide register survives.\n\nSeven scraps of old books lie on the bench. Their images will lend names and meanings to what you uncover, but a printed sentence is not, by itself, proof.` });
  return s;
 }
