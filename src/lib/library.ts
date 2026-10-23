@@ -1,6 +1,6 @@
 import corpus from './corpus/books.json';
 
-export const GENRES = ['philosophy', 'travel writing', 'poetry', 'religion'] as const;
+export const GENRES = ['philosophy', 'travel writing', 'poetry', 'religion', 'fiction'] as const;
 export type Genre = (typeof GENRES)[number];
 export const TOTAL_BOOKS = corpus.length;
 export const BOOKS_PER_GENRE = 1;
