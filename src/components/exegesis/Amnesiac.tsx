@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
-  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice, suggestDamage, suggestName, suggestPoints,
+  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
   suggestEntry, toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
