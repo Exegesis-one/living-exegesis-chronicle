@@ -149,3 +149,34 @@ export function advancePhase(s: AmnesiacState): AmnesiacState {
 export function isAmnesiacSave(x: unknown): x is AmnesiacState {
   const s = x as AmnesiacState; return !!s && s.version === 1 && Array.isArray(s.journal) && Array.isArray(s.characters);
 }
+
+// ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———
+export type SuggestTarget = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
+export interface Suggestion { title: string; note: string; points: number }
+const pick = <T,>(xs: T[], h: number, k = 0) => xs[(h >>> k) % xs.length]!;
+export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
+  const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
+  const kw = keywords(text, 4); const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
+  const o = omen(text), m = motifs(text), theme = m[0] ?? pick(['memory', 'water', 'power', 'faith'], h, 3);
+  const mood = o === 'favourable' ? pick(['a fragile hope', 'an unearned grace', 'a warmth no one trusts'], h, 2) : o === 'ill' ? pick(['a dread that will not lift', 'an old wound reopening', 'a debt coming due'], h, 2) : pick(['an uncertainty that sharpens every sense', 'a question no one dares to ask', 'a balance that could tip either way'], h, 2);
+  const echo = `The words "${a}" and "${b}" linger like a half-remembered dream.`;
+  const name = variant ? cap(b.slice(0, Math.ceil(b.length / 2)) + a.slice(-Math.ceil(a.length / 2))).replace(/[’']/g, '') : suggestName(text);
+  const points = variant ? (hash(text + variant) % 8) - 2 : suggestPoints(text);
+  switch (target) {
+    case 'place': {
+      const kind = opts.kind ?? 'region';
+      const land = kind === 'region' ? pick(['a coastline of black stone', 'a valley drowned in fog', 'a ridge of broken teeth against the sky', 'a plain where the grass grows grey'], h) : pick(['a hall with no visible door', 'a tower whose stairs descend', 'a chapel half-swallowed by the earth', 'a warehouse that smells of salt and ink'], h);
+      return { title: name, points, note: `${name} is ${land}. ${echo} Those who pass through speak of ${c}, and of ${mood}. Its history is tangled with ${theme}; what lies hidden here will only surface when the story demands it.` };
+    }
+    case 'character': {
+      const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
+      const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : f === 'Damage' ? suggestDamage(text) : sec === 'Combat' ? String(5 + (h % 16)) : sec === 'Money' ? `${3 + (h % 40)} coins` : cap(kw.slice(0, 2).join(' and ') || a);
+      const why = NUMERIC.includes(sec) ? `${points >= 0 ? 'A gift' : 'A failing'} surfaces in ${f.toLowerCase()} (${points >= 0 ? '+' : ''}${points}): the passage speaks of ${a}, and something in the body remembers it before the mind does.` : `${f}: ${value || a}. The sentence returns like a fragment of a lost life — ${echo.toLowerCase()} It carries ${mood}, and hints at a past bound up with ${theme}.`;
+      return { title: value, note: why, points };
+    }
+    case 'quest': return { title: `The ${cap(a)} and the ${cap(b)}`, points, note: `A task presses on the party: seek out what the ${a} conceals before ${mood} overtakes them. Somewhere beyond the known map lies the ${b}, and with it an answer touching ${theme}.` };
+    case 'revelation': return { title: `What the ${cap(a)} Hid`, points, note: `A truth breaks the surface: the ${a} was never what it seemed. Its link to the ${b} reveals ${mood}, and everything believed about ${theme} must be read again.` };
+    case 'action': return { title: pick(['Press onward', 'Search the surroundings', 'Speak with the stranger', 'Stand and fight', 'Hide and watch'], h), points, note: `The omen is ${o}. ${o === 'favourable' ? 'The attempt succeeds, though not as planned' : o === 'ill' ? 'The attempt falters and exacts a cost' : 'The outcome hangs in the balance — flip the Coin of Fate if needed'}. The ${a} shapes what follows; ${echo}` };
+    default: return { title: `Of ${cap(a)}`, points, note: `${echo} The passage settles over the scene with ${mood}. Perhaps it is a memory, perhaps a warning about ${theme}; the amnesiac writes it down so that it will not be lost again.` };
+  }
+}
