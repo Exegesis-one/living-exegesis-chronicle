@@ -58,3 +58,57 @@ export function atlasConnections<T extends AtlasSite>(places: T[]) {
     return previous ? [{ from: previous, to: place, terrain: terrainBridge(previous, place) }] : [];
   });
 }
+
+export interface InfillSite extends AtlasSite { name: string; terrain: Terrain; anchors: string[]; rule: string }
+type Point = { x: number; y: number };
+const cross = (a: Point, b: Point, c: Point) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+/** Convex survey border; collinear discoveries do not enclose land. */
+export function surveyBorder(places: AtlasSite[]): AtlasSite[] {
+  const sorted = [...places].sort((a,b) => a.x-b.x || a.y-b.y);
+  if (sorted.length < 3) return [];
+  const half = (points: AtlasSite[]) => {
+    const result: AtlasSite[] = [];
+    for (const point of points) {
+      while (result.length >= 2) {
+        const a = result.at(-2), b = result.at(-1);
+        if (!a || !b || cross(a,b,point) > 0) break;
+        result.pop();
+      }
+      result.push(point);
+    }
+    return result.slice(0,-1);
+  };
+  const hull = [...half(sorted), ...half([...sorted].reverse())];
+  return hull.length >= 3 ? hull : [];
+}
+export function withinSurvey(point: Point, border: Point[]) {
+  return border.length >= 3 && border.every((a,i) => { const b = border[(i+1)%border.length]; return b ? cross(a,b,point) >= -1e-8 : false; });
+}
+/** Small offline cartographic analogues, not imported or claimed real-world map observations. */
+export function nextInfill(places: AtlasSite[], existing: InfillSite[]): InfillSite | null {
+  const border = surveyBorder(places);
+  if (border.length < 3) return null;
+  const centre = { x: border.reduce((n,p) => n+p.x,0)/border.length, y: border.reduce((n,p) => n+p.y,0)/border.length };
+  const seed = hash(places.map(p => p.id).join('|') + existing.length);
+  for (let i = 0; i < 80; i++) {
+    const a = border[(seed+i)%border.length], b = border[(seed+i+1)%border.length];
+    if (!a || !b) continue;
+    const u = 0.12 + ((seed+i*31)%61)/100, v = 0.12 + ((seed+i*17)%61)/100;
+    const point = { x: centre.x*(1-u)+((1-v)*a.x+v*b.x)*u, y: centre.y*(1-u)+((1-v)*a.y+v*b.y)*u };
+    if (!withinSurvey(point,border) || [...places,...existing].some(p => Math.hypot(p.x-point.x,p.y-point.y)<4)) continue;
+    const nearest = [...places].sort((a,b) => Math.hypot(a.x-point.x,a.y-point.y)-Math.hypot(b.x-point.x,b.y-point.y)).slice(0,3);
+    const cues = nearest.flatMap(p => landscapeFeatures(p.description,p.terrain));
+    const rule = cues.includes('coast') || cues.includes('island') ? 'coastal deposition' : cues.some(f => ['river','lake','marsh'].includes(f)) ? 'drainage hollow' : cues.includes('hill') ? 'slope erosion' : cues.includes('forest') ? 'woodland succession' : 'low-ground accumulation';
+    const options: Record<string, [string, Terrain, string][]> = {
+      'coastal deposition': [['Shingle bar','coast','A small shingle bar shelters a shallow tidal pool.'],['Reed inlet','marsh','Reeds occupy a sheltered inlet behind the shore.']],
+      'drainage hollow': [['Overflow brook','river','A narrow stream drains the lower ground into a gravel basin.'],['Silt hollow','marsh','Fine silt gathers in a wet hollow fringed by reeds.']],
+      'slope erosion': [['Scree apron','mountain','Loose stone forms a low scree apron beneath the hillside.'],['Seasonal gully','river','A shallow stream follows an erosion gully between the slopes.']],
+      'woodland succession': [['Young grove','forest','Young trees fill a sheltered gap between older woods.'],['Root hollow','forest','Exposed roots surround a small hollow beneath the trees.']],
+      'low-ground accumulation': [['Grassy hollow','plain','Long grass fills a shallow hollow in the open ground.'],['Gravel rise','plain','A low gravel rise interrupts the surrounding grassland.']],
+    };
+    const option = options[rule]?.[(seed+i)%2];
+    if (!option) return null;
+    return { id: `infill-${existing.length}`, ...point, name: option[0], terrain: option[1], description: option[2], anchors: nearest.map(p => p.id), rule };
+  }
+  return null;
+}
