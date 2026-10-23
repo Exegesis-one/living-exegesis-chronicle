@@ -212,8 +212,8 @@ export function Portrait({ c, s, setS }: { c: CharacterCard; s: AmnesiacState; s
   const p = figureFor(c);
   const change = (k: FigureSlot, i: number) => setS(setFigure(s, c.id, k, i));
   return (
-    <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
-      <figure className="w-40"><Figure c={c} /></figure>
+    <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <figure className="w-48"><Figure c={c} /></figure>
       <details className="min-w-0">
         <summary className="label cursor-pointer">Dress the figure ({FIGURE_SLOTS.length} features · {FIGURE_OPTIONS.race.length}+ options each)</summary>
         <div className="mt-2 grid gap-1">
