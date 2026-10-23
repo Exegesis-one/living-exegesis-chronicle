@@ -8,7 +8,8 @@ import {
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 import { Conflict } from './Conflict';
 import { Portrait } from './Portrait';
-import { Landmark, LandmarkVignette } from './Landmark';
+import { LandscapePlate } from './Landscape';
+import { SurveyAtlas } from './SurveyAtlas';
 import { MAX_STAKE } from '@/lib/naming';
 import { hash } from '@/lib/library';
 import { combatVitals } from '@/lib/conflict';
@@ -74,10 +75,10 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
             {s.characters.map((c, i) => <Sheet key={c.id} c={c} i={i} s={s} setS={setS} />)}
           </>}
           {tab === 'atlas' && (s.places.length ? s.places.map(p => (
-            <article key={p.id} className="panel p-4"><div className="flex gap-3"><LandmarkVignette terrain={p.terrain} seed={hash(p.name)} /><div className="min-w-0 flex-1"><div className="flex justify-between gap-2"><h3 className="text-xl">{p.name}</h3><span className="label">{p.terrain ?? p.kind} · ch. {p.chapter}</span></div>
+            <article key={p.id} className="panel p-4"><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.name)} /><div className="mt-3 flex gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><h3 className="break-words text-xl">{p.name}</h3><span className="label">{p.terrain ?? p.kind} · ch. {p.chapter}</span></div>
               {!!p.attributes?.length && <p className="label mt-1">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value} (${a.face})`).join(' · ')}</p>}</div></div>
               <p className="mt-2 whitespace-pre-line">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
-          {tab === 'map' && <WorldMap s={s} />}
+          {tab === 'map' && <SurveyAtlas places={s.places} />}
           {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
             <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
               <div className="grid gap-3 sm:grid-cols-2">{s.cards.filter(c => c.kind === k).map(c => (
@@ -173,16 +174,3 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
   );
 }
 
-function WorldMap({ s }: { s: AmnesiacState }) {
-  const regions = s.places.filter(p => p.kind === 'region');
-  return (
-    <figure className="panel p-2">
-      <svg viewBox="0 0 100 100" className="aspect-square w-full bg-paper-deep" role="img" aria-label="World map">
-        {regions.slice(1).map((p, i) => { const previous = regions[i]; return previous ? <line key={p.id} x1={previous.x} y1={previous.y} x2={p.x} y2={p.y} className="stroke-ink" strokeWidth={0.4} strokeDasharray="1 1" /> : null; })}
-        {s.places.map(p => <g key={p.id}><Landmark terrain={p.terrain ?? (p.kind === 'building' ? 'tower' : 'mountain')} x={p.x} y={p.y} s={p.kind === 'building' ? 0.6 : 0.9} seed={hash(p.name)} />
-          <text x={p.x} y={p.y + 6} textAnchor="middle" className="fill-ink font-display" fontSize={3}>{p.name.split(',')[0]}</text></g>)}
-      </svg>
-      <figcaption className="label mt-1">{regions.length ? 'The map grows with every charted place.' : 'Uncharted. Interpret a passage as a Place.'}</figcaption>
-    </figure>
-  );
-}

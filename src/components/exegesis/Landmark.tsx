@@ -1,7 +1,7 @@
 import type { Terrain } from '@/lib/naming';
 
 /** Procedural four-ink woodblock glyph for a geographical feature, drawn around (x, y) at scale s. */
-export function Landmark({ terrain = 'plain', x, y, s = 1, seed = 0 }: { terrain?: Terrain; x: number; y: number; s?: number; seed?: number }) {
+export function Landmark({ terrain = 'plain', x, y, s = 1, seed = 0 }: { terrain?: Terrain | undefined; x: number; y: number; s?: number; seed?: number }) {
   const j = (k: number) => ((seed >> k) % 5) / 10;
   const g = (d: React.ReactNode) => <g transform={`translate(${x} ${y}) scale(${s})`}>{d}</g>;
   switch (terrain) {
@@ -21,6 +21,6 @@ export function Landmark({ terrain = 'plain', x, y, s = 1, seed = 0 }: { terrain
 }
 
 /** Standalone vignette for atlas cards. */
-export function LandmarkVignette({ terrain, seed }: { terrain?: Terrain; seed: number }) {
+export function LandmarkVignette({ terrain, seed }: { terrain?: Terrain | undefined; seed: number }) {
   return <svg viewBox="-10 -9 20 14" className="h-16 w-24 shrink-0 border border-ink/40 bg-paper-deep" role="img" aria-label={`${terrain ?? 'plain'} landmark`}><Landmark terrain={terrain} x={0} y={0} s={1} seed={seed} /></svg>;
 }
