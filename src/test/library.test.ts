@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { drawPassage, getBook, getSentence, passageForMotif, motifs, TOTAL_BOOKS } from "@/lib/library";
 
 describe("library engine", () => {
-  it("contains five credited public-domain books", () => {
-    expect(TOTAL_BOOKS).toBe(5);
+  it("contains six credited public-domain books", () => {
+    expect(TOTAL_BOOKS).toBe(6);
     expect(getBook(0).title).toBe('Hydriotaphia');
     expect(getBook(2).author).toBe('Herman Melville');
   });

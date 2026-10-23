@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
+  drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice, suggestDamage, suggestName, suggestPoints,
+  toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
+} from '@/lib/amnesiac';
+import { getBook, TOTAL_BOOKS } from '@/lib/library';
+
+type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
+type Tab = 'journal' | 'characters' | 'atlas' | 'map' | 'cards' | 'shelf';
+const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
+
+export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
+  const [s, setS] = useState(initial);
+  const [tab, setTab] = useState<Tab>('journal');
+  const [coin, setCoin] = useState<string | null>(null);
+  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
+  const r = s.current?.roll;
+  return (
+    <div className="mx-auto grid min-h-screen max-w-[1500px] gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:p-6">
+      <section className="min-w-0 space-y-5">
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3">
+          <div><p className="label">EXEGESIS AMNESIAC · Chapter {s.chapter} · {s.rolls} rolls</p><h1 className="mt-1 text-2xl md:text-3xl">The Master's Desk</h1></div>
+          <Button variant="outline" onClick={onExit}>Close book</Button>
+        </header>
+        <nav aria-label="Phase" className="grid grid-cols-3 border border-ink">
+          {PHASES.map((p, i) => <div key={p} className={`px-3 py-2 text-center ${p === s.phase ? 'bg-ink text-paper' : i < PHASES.indexOf(s.phase) ? 'text-muted-foreground line-through' : ''}`}><span className="label">{i + 1}</span> <span className="font-display capitalize">{p}</span></div>)}
+        </nav>
+        <div className="panel p-4">
+          <ul className="list-disc space-y-1 pl-5 text-sm">{PHASE_GUIDE[s.phase].map(g => <li key={g}>{g}</li>)}</ul>
+          <Button variant="outline" className="mt-3" onClick={() => setS(advancePhase(s))}>{s.phase === 'resolution' ? `Close Chapter ${s.chapter}` : `Advance to ${PHASES[PHASES.indexOf(s.phase) + 1]}`}</Button>
+        </div>
+
+        <div className="panel space-y-4 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button className="btn-ink" onClick={() => setS(applyRoll(s, rollDice()))}>Roll the dice</Button>
+            <Button variant="outline" onClick={() => { const f = flipCoin(); setCoin(f); setS(recordCoin(s, f, '')); }}>Flip the Coin of Fate</Button>
+            {coin && <span className="seal">{coin}</span>}
+          </div>
+          {r && s.current ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2" aria-label="Dice">
+                {[['D6', r.d6], ['D50', r.d50], ['D9', r.d9]].map(([k, v]) => <div key={k} className="w-16 border-2 border-ink py-1 text-center"><p className="label">{k}</p><p className="font-display text-2xl">{v}</p></div>)}
+                <div className="flex-1 text-sm"><p><span className="label">Book </span>{getBook(r.bookId).title}</p><p><span className="label">Page </span>{r.d50}×10 + {r.d9} = {r.raw}{r.halvings ? ` → halved ${r.halvings}× → ${r.page}` : ''} (of {getBook(r.bookId).pages})</p></div>
+              </div>
+              <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{s.current.text}”<footer className="label mt-1 not-italic">{s.current.cite}</footer></blockquote>
+              <div className="flex flex-wrap items-center gap-3 text-sm"><Button size="sm" variant="ghost" className="btn-ghost" onClick={() => setS(readOn(s))}>Read the next sentence</Button>
+                <span className="label">Keywords: {keywords(s.current.text).join(' · ') || '—'}</span><span className="label">Omen: {omen(s.current.text)}</span></div>
+              <Interpret s={s} setS={setS} />
+            </div>
+          ) : <p className="text-muted-foreground">Roll the dice: the D6 chooses a book, the D50 and D9 a page. The first full sentence on that page is yours to interpret.</p>}
+        </div>
+      </section>
+
+      <aside className="min-w-0 lg:h-[calc(100vh-3rem)] lg:overflow-y-auto">
+        <nav aria-label="Records" className="flex flex-wrap border-b border-ink/40">
+          {([['journal', 'Journal'], ['characters', 'Characters'], ['atlas', 'Building Atlas'], ['map', 'World Map'], ['cards', 'Cards'], ['shelf', 'Six Books']] as const).map(([k, v]) => <Button key={k} variant="ghost" className={`tab ${tab === k ? 'tab-active' : ''}`} onClick={() => setTab(k)}>{v}</Button>)}
+        </nav>
+        <div className="space-y-4 py-4">
+          {tab === 'journal' && (s.journal.length ? [...s.journal].reverse().map((j, i) => (
+            <article key={i} className="border-b border-ink/20 pb-3"><p className="label">Chapter {j.chapter} · {j.phase}</p><h3 className="text-lg">{j.heading}</h3>
+              {j.citation && <blockquote className="my-1 text-sm italic text-indigo">“{j.citation.text}” <span className="label not-italic">{j.citation.cite}</span></blockquote>}
+              <p className="whitespace-pre-line">{j.text}</p></article>)) : <p className="text-muted-foreground">The journal is blank. You remember nothing.</p>)}
+          {tab === 'characters' && <>
+            <Button variant="outline" onClick={() => setS(addCharacter(s))}>+ New amnesiac card</Button>
+            {s.characters.map((c, i) => <Sheet key={c.id} c={c} i={i} />)}
+          </>}
+          {tab === 'atlas' && (s.places.length ? s.places.map(p => (
+            <article key={p.id} className="panel p-4"><div className="flex justify-between"><h3 className="text-xl">{p.name}</h3><span className="label">{p.kind} · ch. {p.chapter}</span></div>
+              <p className="mt-1">{p.description}</p><p className="mt-2 text-sm italic text-indigo">“{p.citation.text}”</p><p className="label">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
+          {tab === 'map' && <WorldMap s={s} />}
+          {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
+            <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
+              <div className="grid gap-3 sm:grid-cols-2">{s.cards.filter(c => c.kind === k).map(c => (
+                <article key={c.id} className={`panel p-3 ${c.done ? 'opacity-60' : ''}`}><h4 className={`text-lg ${c.done ? 'line-through' : ''}`}>{c.title}</h4><p className="text-sm">{c.text}</p><p className="label mt-1">{c.citation.cite}</p>
+                  <Button size="sm" variant="ghost" className="btn-ghost mt-2" onClick={() => setS(toggleCard(s, c.id))}>{c.done ? 'Reopen' : k === 'quest' ? 'Complete' : 'Unveil'}</Button></article>))}</div>
+            </section>))}
+          {tab === 'shelf' && Array.from({ length: TOTAL_BOOKS }, (_, i) => getBook(i)).map(b => <p key={b.id}><span className="seal">{b.id + 1}</span> <span className="font-display">{b.title}</span> — {b.author}, {b.year} · {b.pages} pages · <a className="underline" href={b.source} target="_blank" rel="noreferrer">source</a></p>)}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
+  const text = s.current?.text ?? '';
+  const [target, setTarget] = useState<Target>(s.phase === 'development' ? (s.places.length ? 'character' : 'place') : 'action');
+  const [title, setTitle] = useState(''); const [note, setNote] = useState('');
+  const [kind, setKind] = useState<'region' | 'building'>('region');
+  const [who, setWho] = useState(s.characters[0]?.id ?? 'new');
+  const [section, setSection] = useState<Section>('Basics'); const [field, setField] = useState('Name');
+  const [points, setPoints] = useState(0);
+  const isNum = NUMERIC.includes(section);
+  const suggest = () => {
+    if (target === 'place') setTitle(suggestName(text));
+    if (target === 'character') { if (isNum) setPoints(suggestPoints(text)); else setTitle(field === 'Name' ? suggestName(text) : field === 'Damage' ? suggestDamage(text) : keywords(text, 2).join(' ')); }
+    if (target === 'quest' || target === 'revelation') setTitle(`The ${keywords(text, 2).map(w => w[0]!.toUpperCase() + w.slice(1)).join(' and ')}`);
+  };
+  const commit = () => {
+    if (target === 'journal') setS(writeJournal(s, title, note));
+    if (target === 'place') setS(chartPlace(s, title, kind, note));
+    if (target === 'quest' || target === 'revelation') setS(drawCard(s, target, title, note));
+    if (target === 'action') setS(resolveAction(s, title, note));
+    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); id = n.characters[n.characters.length - 1]!.id; } setS(inscribe(n, id, section, field, title, isNum ? points : null, note)); }
+  };
+  const label = target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
+  const ready = target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
+  return (
+    <div className="space-y-3 border-t border-ink/30 pt-3">
+      <p className="label">Interpret this passage as…</p>
+      <div className="flex flex-wrap gap-1">{TARGETS.map(([k, v]) => <Button key={k} size="sm" variant={target === k ? 'default' : 'outline'} onClick={() => setTarget(k)}>{v}</Button>)}</div>
+      {target === 'place' && <select aria-label="Place kind" className="field" value={kind} onChange={e => setKind(e.target.value as 'region')}><option value="region">Region on the World Map</option><option value="building">Building for the Atlas</option></select>}
+      {target === 'character' && <div className="grid gap-2 sm:grid-cols-3">
+        <select aria-label="Character" className="field" value={who} onChange={e => setWho(e.target.value)}>{s.characters.map((c, i) => <option key={c.id} value={c.id}>{characterName(c, i)}</option>)}<option value="new">+ New amnesiac</option></select>
+        <select aria-label="Section" className="field" value={section} onChange={e => { const v = e.target.value as Section; setSection(v); setField(FIELDS[v][0]!); }}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
+        <input aria-label="Field" className="field" list="fields" value={field} onChange={e => setField(e.target.value)} /><datalist id="fields">{FIELDS[section].map(f => <option key={f} value={f} />)}</datalist>
+      </div>}
+      {!(target === 'character' && isNum) && target !== 'journal' ? <input aria-label={label} className="field" placeholder={label} value={title} onChange={e => setTitle(e.target.value)} />
+        : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
+        : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
+      <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
+      <div className="flex flex-wrap gap-2">{target !== 'journal' && target !== 'action' && <Button variant="ghost" className="btn-ghost" onClick={suggest}>Suggest from the text</Button>}<Button disabled={!ready} onClick={commit}>Inscribe</Button></div>
+    </div>
+  );
+}
+
+function Sheet({ c, i }: { c: CharacterCard; i: number }) {
+  const latest = (sec: Section) => { const m = new Map<string, (typeof c.entries)[number]>(); c.entries.filter(e => e.section === sec).forEach(e => m.set(e.field, e)); return [...m.values()]; };
+  return (
+    <article className="panel space-y-3 p-4">
+      <h3 className="text-xl">{characterName(c, i)}</h3>
+      {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
+      {SECTIONS.map(sec => { const rows = sec === 'Skills' ? latest(sec) : sec === 'Basics' || sec === 'Combat' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
+        <section key={sec}><h4 className="label border-b border-ink/30">{sec}</h4>
+          <dl className="mt-1 space-y-1 text-sm">{rows.map((e, k) => <div key={k}><dt className="inline font-display">{e.field}: </dt><dd className="inline">{e.points !== null ? `${e.points >= 0 ? '+' : ''}${e.points}` : e.value}</dd>
+            <p className="text-xs italic text-indigo">“{e.citation.text}” — <span className="not-italic">{e.citation.cite}</span></p>{e.citation.note && <p className="text-xs text-muted-foreground">{e.citation.note}</p>}</div>)}</dl></section>) : null; })}
+    </article>
+  );
+}
+
+function WorldMap({ s }: { s: AmnesiacState }) {
+  const regions = s.places.filter(p => p.kind === 'region');
+  return (
+    <figure className="panel p-2">
+      <svg viewBox="0 0 100 100" className="aspect-square w-full bg-paper-deep" role="img" aria-label="World map">
+        {regions.slice(1).map((p, i) => <line key={p.id} x1={regions[i]!.x} y1={regions[i]!.y} x2={p.x} y2={p.y} className="stroke-ink" strokeWidth={0.4} strokeDasharray="1 1" />)}
+        {s.places.map(p => <g key={p.id}>{p.kind === 'region' ? <path d={`M${p.x - 4} ${p.y + 2} L${p.x} ${p.y - 4} L${p.x + 4} ${p.y + 2} Z`} className="fill-ink" /> : <rect x={p.x - 1.5} y={p.y - 1.5} width={3} height={3} className="fill-vermilion" />}
+          <text x={p.x} y={p.y + 6} textAnchor="middle" className="fill-ink font-display" fontSize={3}>{p.name}</text></g>)}
+      </svg>
+      <figcaption className="label mt-1">{regions.length ? 'The map grows with every charted place.' : 'Uncharted. Interpret a passage as a Place.'}</figcaption>
+    </figure>
+  );
+}
