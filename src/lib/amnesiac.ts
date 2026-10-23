@@ -9,7 +9,66 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; portrait?: Partial<Record<StickerSlot, number>> }
+
+// ——— Portrait stickers: a fixed bank pasted on a silhouette, chosen from the character's description ———
+export const STICKER_SLOTS = ['hair', 'eyes', 'face', 'clothing', 'item'] as const;
+export type StickerSlot = (typeof STICKER_SLOTS)[number];
+export const STICKERS: Record<StickerSlot, { name: string; cue: RegExp }[]> = {
+  hair: [
+    { name: 'Captain’s hat', cue: /captain|sailor|ship|sea|admiral|navy|commander/i },
+    { name: 'Hood', cue: /hood|cloak|stranger|wander|shadow|monk|secret|thief/i },
+    { name: 'Long hair', cue: /woman|maid|lady|her|she|daughter|queen|girl/i },
+    { name: 'Crown', cue: /king|queen|prince|lord|royal|throne|crown/i },
+    { name: 'Wild hair', cue: /wild|storm|mad|lunacy|fury|wind/i },
+    { name: 'Bald', cue: /old|elder|priest|ancient|wise/i },
+  ],
+  eyes: [
+    { name: 'Wide eyes', cue: /fear|wonder|young|innocent|bright/i },
+    { name: 'Narrow eyes', cue: /cunning|wicked|imposture|suspicion|deceit|sly/i },
+    { name: 'Closed eyes', cue: /dead|death|sleep|wan|pale|dream|blind/i },
+    { name: 'Eyepatch', cue: /war|battle|wound|scar|pirate|fight/i },
+    { name: 'Spectacles', cue: /scholar|book|read|learn|doctor|clerk/i },
+  ],
+  face: [
+    { name: 'Mustache', cue: /captain|spanish|gentleman|sir|officer/i },
+    { name: 'Beard', cue: /old|king|father|elder|prophet|man/i },
+    { name: 'Scar', cue: /sword|blood|wound|battle|fight|scar/i },
+    { name: 'Faint smile', cue: /courtesy|joy|sweet|kind|love|merry/i },
+    { name: 'Frown', cue: /sorrow|grief|ill|anger|sad|vanity/i },
+  ],
+  clothing: [
+    { name: 'Officer’s coat', cue: /captain|officer|uniform|soldier|command/i },
+    { name: 'Cloak', cue: /cloak|travel|stranger|night|journey/i },
+    { name: 'Robe', cue: /priest|monk|holy|god|scholar|wise/i },
+    { name: 'Armor', cue: /war|sword|battle|knight|warrior|shield/i },
+    { name: 'Gown', cue: /lady|queen|her|she|woman|dance/i },
+    { name: 'Rags', cue: /poor|beggar|ragged|wrack|ruin|fallen/i },
+  ],
+  item: [
+    { name: 'Sword', cue: /sword|blade|battle|fight|war/i },
+    { name: 'Lantern', cue: /light|lamp|dark|night|search/i },
+    { name: 'Book', cue: /book|read|scholar|write|letter/i },
+    { name: 'Spyglass', cue: /sea|ship|captain|distant|horizon/i },
+    { name: 'Staff', cue: /old|wander|priest|journey|staff/i },
+    { name: 'Flower', cue: /love|sweet|flower|garden|fair|spring/i },
+  ],
+};
+/** Deterministic default: the sticker whose cue matches the description most often, else a seeded pick. */
+export function portraitFor(c: CharacterCard): Record<StickerSlot, number> {
+  const text = c.entries.map(e => `${e.field} ${e.value} ${e.citation.note} ${e.citation.text}`).join(' ');
+  const out = {} as Record<StickerSlot, number>;
+  for (const slot of STICKER_SLOTS) {
+    const bank = STICKERS[slot];
+    const scores = bank.map(s => (text.match(new RegExp(s.cue.source, 'gi')) ?? []).length);
+    const best = Math.max(...scores);
+    out[slot] = c.portrait?.[slot] ?? (best > 0 ? scores.indexOf(best) : hash(c.id + slot + text.slice(0, 40)) % bank.length);
+  }
+  return out;
+}
+export const cycleSticker = (s: AmnesiacState, id: string, slot: StickerSlot): AmnesiacState => ({
+  ...s, characters: s.characters.map(c => c.id !== id ? c : { ...c, portrait: { ...c.portrait, [slot]: (portraitFor(c)[slot] + 1) % STICKERS[slot].length } }),
+});
 export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
@@ -78,12 +137,29 @@ export function keywords(text: string, n = 4) {
   return [...new Set(words.filter(w => !STOP.has(w)))].sort((a, b) => b.length - a.length).slice(0, n);
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** Fuse two words of the passage into a proper name, as "surturbrand" might name a coast. */
+const titleCase = (s: string) => s.split(/\s+/).map(cap).join(' ');
+const PERSON = /captain|king|queen|man|woman|lady|lord|maid|priest|monk|knight|soldier|sailor|stranger|father|mother|son|daughter|child|friend|servant|master|witch|poet|doctor|thief|warrior|prince|princess|god|goddess|elder|widow|traveller|traveler|hunter|fisherman|merchant|scholar|prophet|giant|ghost|spirit|beggar|youth|brother|sister|wife|husband/i;
+const PLACE = /coast|shore|sea|city|town|village|forest|wood|mountain|hill|valley|river|lake|island|tower|castle|house|hall|temple|church|garden|field|road|cave|plain|marsh|desert|harbour|harbor|port|gate|bridge|grave|tomb|ruin|land|kingdom|street|chamber|court|well|mill|wrack|shrine|abyss|deep/i;
+const WEAK = new Set('which their there these those other every great little first last same thing things time times part manner kind sort whole'.split(' '));
+/** Most meaningful descriptive phrase: a determiner-led adjective+noun group, preferring role or place words. */
+export function descriptor(text: string, target: SuggestTarget = 'journal') {
+  const want = target === 'character' ? PERSON : target === 'place' ? PLACE : null;
+  const groups = [...text.matchAll(/\b(?:the|a|an|his|her|their|this|that|our|my)\s+((?:[A-Za-z’'-]+\s+){0,2}[A-Za-z’'-]{3,})/gi)]
+    .map(m => (m[1] ?? '').trim().split(/\s+/).filter(w => !STOP.has(w.toLowerCase()) && !WEAK.has(w.toLowerCase())))
+    .filter(ws => ws.length && /^[a-z’'-]+$/i.test(ws.join('')));
+  const score = (ws: string[]) => (want && want.test(ws[ws.length - 1] ?? '') ? 10 : 0) + (want && ws.some(w => want.test(w)) ? 4 : 0) + ws.length * 2 + ws.join('').length / 10 + (ws.some(w => /^[A-Z]/.test(w)) ? 2 : 0);
+  const best = [...groups].sort((x, y) => score(y) - score(x))[0];
+  if (best && (!want || score(best) >= 10 || target === 'journal')) return `The ${titleCase(best.slice(-3).join(' ').replace(/[’']s$/i, ''))}`;
+  const proper = (text.match(/(?<!^|[.!?]\s)\b[A-Z][a-z]{3,}\b/g) ?? []).filter(w => !STOP.has(w.toLowerCase()));
+  if (proper[0]) return proper[0];
+  if (best) return `The ${titleCase(best.slice(-2).join(' '))}`;
+  const kw = keywords(text, 2);
+  return kw.length ? `The ${titleCase(kw.join(' '))}` : 'The Nameless';
+}
 export function suggestName(text: string) {
   const proper = (text.match(/(?<!^|[.!?]\s)\b[A-Z][a-z]{3,}\b/g) ?? []).filter(w => !STOP.has(w.toLowerCase()));
   if (proper[0]) return proper[0];
-  const [a = 'ash', b = 'mere'] = keywords(text, 2);
-  return cap(a.slice(0, Math.ceil(a.length / 2)) + b.slice(-Math.ceil(b.length / 2))).replace(/[’']/g, '');
+  return descriptor(text, 'character');
 }
 /** Modest starting drafts: −1 through +2, always editable by the player. */
 export const suggestPoints = (text: string) => (hash(text) % 4) - 1;
