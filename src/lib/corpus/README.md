@@ -1,0 +1,7 @@
+# EXEGESIS excerpt anthology
+
+`books.json` stores excerpts from five Project Gutenberg UTF-8 transcriptions: Browne (#586), Burton (#10800), Melville (#2701), Blake (#1934), and Ecclesiastes from the KJV (#10). Each book includes its title, author, publication year, source link, and edition note. These works are public domain in the United States; other jurisdictions can differ (notably the KJV in the UK).
+
+Wrapped source lines are joined with spaces; spelling and punctuation are retained. This is an excerpt anthology, not complete books. Browne contains selected paragraphs of Hydriotaphia, Burton selected early sections, Melville selected narrative paragraphs, Blake selected stanzas, and Ecclesiastes selected verses. Library folios group four excerpt paragraphs, and are internal stable addresses, not claims about original print pagination. Sentence boundaries are deterministic punctuation-based divisions.
+
+Motif matching uses explicit keyword rules. Printed quotations supply imagery, never factual proof of invented game events; those are separately labeled fictional witness statements.
