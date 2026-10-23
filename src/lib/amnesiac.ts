@@ -1,6 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
+import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -11,8 +12,11 @@ export interface Reading { roll: Roll; index: number; text: string; cite: string
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>> }
+/** A gambled attribute: the player picks the stake, the coin picks the sign. */
+export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
+export interface Attribute extends Gamble { value: number; chapter: number }
 
-export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number }
+export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[] }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
 export interface AmnesiacState {
@@ -24,10 +28,11 @@ export interface AmnesiacState {
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
 export type Section = (typeof SECTIONS)[number];
+/** Skills have no preset list: any skill exists only once it is earned through a reading. */
 export const FIELDS: Record<Section, string[]> = {
   Basics: ['Name', 'Race', 'Class', 'Alignment', 'Occupation', 'Portrait'],
   Combat: ['Armor Class', 'Attack Bonus', 'Damage', 'Hit Points', 'Initiative'],
-  Skills: ['Acting', 'Adaptability', 'Animal Handling', 'Architecture', 'Artistic Talent', 'Attention to Detail', 'Charisma', 'Chess and Strategy', 'Climbing', 'Comedic Talent', 'Constitution', 'Cooking', 'Dancing', 'Deception', 'Diplomacy', 'Endurance', 'First Aid', 'Fishing', 'Forgery', 'Gambling', 'History', 'Intimidation', 'Investigation', 'Languages', 'Leadership', 'Lockpicking', 'Magic (Spells)', 'Mathematics', 'Medicine', 'Memory', 'Music', 'Navigation', 'Negotiation', 'Perception', 'Persuasion', 'Piloting', 'Prioritization', 'Psychological Understanding', 'Quickness', 'Riding', 'Safecracking', 'Seeing Long Distances', 'Sleight of Hand', 'Stamina', 'Stealth', 'Story Telling', 'Strength', 'Swimming', 'Tailoring', 'Teaching', 'Throwing', 'Time Management', 'Tolerance to Narcotics', 'Tracking', 'Willpower', 'Wisdom'],
+  Skills: [],
   Injuries: ['Head', 'Face', 'Left arm', 'Right arm', 'Torso', 'Left leg', 'Right leg', 'Identifying marks'],
   Conditions: ['Insomnia', 'PTSD', 'Derealization', 'Anger Management Issues', 'Phobia', 'Social Anxiety', 'Sleep Apnea', 'Substance Use', 'Amnesia'],
   Inventory: ['Weapon', 'Armor', 'Tool', 'Relic', 'Provision'],
@@ -110,11 +115,12 @@ export function suggestDamage(text: string) { return hash(text) % 2 ? '1d6' : '1
 export const STARTING_COMBAT: Readonly<Record<string, string>> = {
   'Armor Class': '10', 'Attack Bonus': '0', Damage: '1d4', 'Hit Points': '10', Initiative: '0',
 };
-/** Baselines are rules, not discoveries: only actual inscriptions carry citations. */
+/** Baselines are rules, not discoveries: only actual inscriptions carry citations. Skills list only those earned. */
 export function characterStats(c: CharacterCard, section: 'Combat' | 'Skills') {
-  return FIELDS[section].map(field => {
+  const fields = section === 'Skills' ? [...new Set(c.entries.filter(e => e.section === 'Skills').map(e => e.field))] : FIELDS[section];
+  return fields.map(field => {
     const entry = [...c.entries].reverse().find(e => e.section === section && e.field === field);
-    return { field, value: entry ? (entry.points === null ? entry.value : `${entry.points >= 0 ? '+' : ''}${entry.points}`) : section === 'Skills' ? '0' : STARTING_COMBAT[field] ?? '0', entry };
+    return { field, value: entry ? (entry.points === null ? entry.value : `${entry.points >= 0 ? '+' : ''}${entry.points}`) : STARTING_COMBAT[field] ?? '0', entry };
   });
 }
 function combatDraft(text: string, field: string) {
