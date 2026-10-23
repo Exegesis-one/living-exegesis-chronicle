@@ -98,7 +98,8 @@ describe('minimal balanced character cards', () => {
   });
 });
 
-import { descriptor, portraitFor } from '@/lib/amnesiac';
+import { descriptor, suggestEntry } from '@/lib/amnesiac';
+import { FIGURE_OPTIONS, FIGURE_SLOTS, figureFor } from '@/lib/portrait';
 describe('descriptors and portraits', () => {
   it('picks the descriptive role phrase, not the first noun', () => {
     expect(descriptor('The singular alternations of courtesy and ill-breeding in the Spanish captain were unaccountable.', 'character')).toBe('The Spanish Captain');
@@ -106,8 +107,20 @@ describe('descriptors and portraits', () => {
   it('picks a place phrase for places', () => {
     expect(descriptor('As he neared the blackened coal coastline the wind rose.', 'place')).toMatch(/Coastline|Coal/);
   });
-  it('chooses captain stickers for a captain', () => {
-    const c = { id: 'c1', entries: [{ section: 'Basics' as const, field: 'Name', value: 'The Spanish Captain', points: null, chapter: 1, citation: { text: '', cite: '', note: 'captain of the ship' } }] };
-    expect(portraitFor(c).hair).toBe(0);
+  it('offers at least 50 options for every figure feature', () => {
+    for (const k of FIGURE_SLOTS) expect(FIGURE_OPTIONS[k].length).toBeGreaterThanOrEqual(50);
+  });
+  it('explains a "sink" nickname with a runny long nose, and the figure gets that nose', () => {
+    const note = suggestEntry('The constitution of the man was such that the composition failed.', 'character', { field: 'Name', section: 'Basics' }).note;
+    const sketch = suggestEntry('x', 'character', { field: 'Name', section: 'Basics' }).note;
+    expect(sketch).toMatch(/nickname/);
+    const c = { id: 'c1', entries: [{ section: 'Basics' as const, field: 'Name', value: 'The Man Sink', points: null, chapter: 1, citation: { text: '', cite: '', note: 'The man had a long nose that always ran, and his colleagues invented the nickname "Man Sink".' } }] };
+    const nose = FIGURE_OPTIONS.nose[figureFor(c).nose];
+    expect(nose?.name.startsWith('Long')).toBe(true);
+    expect(note).toMatch(/^The man had /);
+  });
+  it('saved player choices override the automatic figure', () => {
+    const c = { id: 'c1', entries: [], figure: { hair: 7 } };
+    expect(figureFor(c).hair).toBe(7);
   });
 });
