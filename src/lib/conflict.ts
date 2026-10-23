@@ -30,7 +30,7 @@ export function resolveConflict(s: AmnesiacState, input: { actorId: string; targ
   let updatedActor = { ...actor, guarding: false }, updatedTarget = { ...target };
   const details: string[] = [`Omen: ${o}${o === 'favourable' ? ' · +2 momentum' : ''}`];
   let outcome = '', injury = '';
-  const skill = FIELDS.Skills.includes(input.skill ?? '') ? input.skill ?? 'Strength' : 'Strength';
+  const skill = input.skill?.trim() || 'Raw Effort';
   const entry = (section: 'Injuries' | 'Conditions', field: string, value: string): SheetEntry => ({ section, field, value, points: null, citation: { ...citation, note: value }, chapter: s.chapter });
   if (input.action === 'guard') {
     updatedActor.guarding = true;

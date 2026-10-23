@@ -1,6 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
+import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -11,8 +12,11 @@ export interface Reading { roll: Roll; index: number; text: string; cite: string
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>> }
+/** A gambled attribute: the player picks the stake, the coin picks the sign. */
+export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
+export interface Attribute extends Gamble { value: number; chapter: number }
 
-export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number }
+export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[] }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
 export interface AmnesiacState {
@@ -24,10 +28,11 @@ export interface AmnesiacState {
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
 export type Section = (typeof SECTIONS)[number];
+/** Skills have no preset list: any skill exists only once it is earned through a reading. */
 export const FIELDS: Record<Section, string[]> = {
   Basics: ['Name', 'Race', 'Class', 'Alignment', 'Occupation', 'Portrait'],
   Combat: ['Armor Class', 'Attack Bonus', 'Damage', 'Hit Points', 'Initiative'],
-  Skills: ['Acting', 'Adaptability', 'Animal Handling', 'Architecture', 'Artistic Talent', 'Attention to Detail', 'Charisma', 'Chess and Strategy', 'Climbing', 'Comedic Talent', 'Constitution', 'Cooking', 'Dancing', 'Deception', 'Diplomacy', 'Endurance', 'First Aid', 'Fishing', 'Forgery', 'Gambling', 'History', 'Intimidation', 'Investigation', 'Languages', 'Leadership', 'Lockpicking', 'Magic (Spells)', 'Mathematics', 'Medicine', 'Memory', 'Music', 'Navigation', 'Negotiation', 'Perception', 'Persuasion', 'Piloting', 'Prioritization', 'Psychological Understanding', 'Quickness', 'Riding', 'Safecracking', 'Seeing Long Distances', 'Sleight of Hand', 'Stamina', 'Stealth', 'Story Telling', 'Strength', 'Swimming', 'Tailoring', 'Teaching', 'Throwing', 'Time Management', 'Tolerance to Narcotics', 'Tracking', 'Willpower', 'Wisdom'],
+  Skills: [],
   Injuries: ['Head', 'Face', 'Left arm', 'Right arm', 'Torso', 'Left leg', 'Right leg', 'Identifying marks'],
   Conditions: ['Insomnia', 'PTSD', 'Derealization', 'Anger Management Issues', 'Phobia', 'Social Anxiety', 'Sleep Apnea', 'Substance Use', 'Amnesia'],
   Inventory: ['Weapon', 'Armor', 'Tool', 'Relic', 'Provision'],
@@ -110,11 +115,12 @@ export function suggestDamage(text: string) { return hash(text) % 2 ? '1d6' : '1
 export const STARTING_COMBAT: Readonly<Record<string, string>> = {
   'Armor Class': '10', 'Attack Bonus': '0', Damage: '1d4', 'Hit Points': '10', Initiative: '0',
 };
-/** Baselines are rules, not discoveries: only actual inscriptions carry citations. */
+/** Baselines are rules, not discoveries: only actual inscriptions carry citations. Skills list only those earned. */
 export function characterStats(c: CharacterCard, section: 'Combat' | 'Skills') {
-  return FIELDS[section].map(field => {
+  const fields = section === 'Skills' ? [...new Set(c.entries.filter(e => e.section === 'Skills').map(e => e.field))] : FIELDS[section];
+  return fields.map(field => {
     const entry = [...c.entries].reverse().find(e => e.section === section && e.field === field);
-    return { field, value: entry ? (entry.points === null ? entry.value : `${entry.points >= 0 ? '+' : ''}${entry.points}`) : section === 'Skills' ? '0' : STARTING_COMBAT[field] ?? '0', entry };
+    return { field, value: entry ? (entry.points === null ? entry.value : `${entry.points >= 0 ? '+' : ''}${entry.points}`) : STARTING_COMBAT[field] ?? '0', entry };
   });
 }
 function combatDraft(text: string, field: string) {
@@ -142,27 +148,41 @@ function journal(s: AmnesiacState, heading: string, text: string, c: Citation | 
 }
 export function writeJournal(s: AmnesiacState, heading: string, text: string) { return journal(s, heading || 'Entry', text, citation(s, text)); }
 
-export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'building', description: string) {
+const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
+const gambleLine = (g: Gamble, v: number) => `Gambled on ${g.name}: stake ${Math.abs(v)}, coin ${g.face} → ${signed(v)}.`;
+
+export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'building', description: string, gamble?: Gamble) {
   const c = citation(s, description); if (!c || !name.trim()) return s;
   const prev = s.places[s.places.length - 1], h = hash(name);
   const x = prev ? Math.min(92, Math.max(8, prev.x + ((h % 30) - 12))) : 15 + (h % 20), y = prev ? Math.min(90, Math.max(10, prev.y + (((h >> 5) % 30) - 15))) : 30 + ((h >> 3) % 40);
-  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter };
-  return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description, c);
+  const terrain: Terrain = kind === 'building' ? 'tower' : terrainOf(`${name} ${description} ${c.text}`);
+  const attributes: Attribute[] = gamble?.name.trim() ? [{ ...gamble, name: gamble.name.trim(), value: wager(gamble.stake, gamble.face), chapter: s.chapter }] : [];
+  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes };
+  const extra = attributes[0] ? `\n\n${gambleLine(attributes[0], attributes[0].value)}` : '';
+  return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description + extra, c);
 }
 
 export function addCharacter(s: AmnesiacState): AmnesiacState { return { ...s, characters: [...s.characters, { id: `c${s.characters.length + 1}`, entries: [] }] }; }
 export const characterName = (c: CharacterCard, i: number) => [...c.entries].reverse().find(e => e.field === 'Name')?.value || `Unknown figure ${i + 1}`;
 
-export function inscribe(s: AmnesiacState, characterId: string, section: Section, field: string, value: string, points: number | null, note: string) {
+/** Inscribes one field; an optional gamble adds a coin-signed skill entry carrying the same citation. */
+export function inscribe(s: AmnesiacState, characterId: string, section: Section, field: string, value: string, points: number | null, note: string, gamble?: Gamble) {
   const c = citation(s, note), idx = s.characters.findIndex(x => x.id === characterId);
   if (!c || idx < 0 || !field.trim() || (!value.trim() && points === null)) return s;
   const entry: SheetEntry = { section, field: field.trim(), value: value.trim(), points: NUMERIC.includes(section) ? points : null, citation: c, chapter: s.chapter };
-  const characters = s.characters.map(x => (x.id === characterId ? { ...x, entries: [...x.entries, entry] } : x));
+  const added = [entry];
+  let extra = '';
+  if (gamble?.name.trim()) {
+    const v = wager(gamble.stake, gamble.face);
+    extra = `\n\n${gambleLine(gamble, v)}`;
+    added.push({ section: 'Skills', field: gamble.name.trim(), value: '', points: v, citation: { ...c, note: gambleLine(gamble, v) }, chapter: s.chapter });
+  }
+  const characters = s.characters.map(x => (x.id === characterId ? { ...x, entries: [...x.entries, ...added] } : x));
   const character = characters[idx];
   if (!character) return s;
   const who = characterName(character, idx);
-  const shown = entry.points !== null ? `${entry.points >= 0 ? '+' : ''}${entry.points}` : entry.value;
-  return journal({ ...s, characters }, `${who} — ${entry.field}: ${shown}`, note, c);
+  const shown = entry.points !== null ? signed(entry.points) : entry.value;
+  return journal({ ...s, characters }, `${who} — ${entry.field}: ${shown}`, note + extra, c);
 }
 
 export function drawCard(s: AmnesiacState, kind: 'quest' | 'revelation', title: string, text: string) {
@@ -190,7 +210,7 @@ export function isAmnesiacSave(x: unknown): x is AmnesiacState {
 
 // ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———
 export type SuggestTarget = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
-export interface Suggestion { title: string; note: string; points: number }
+export interface Suggestion { title: string; note: string; points: number; field?: string; attribute?: string }
 const pick = (xs: readonly string[], h: number, k = 0) => xs[(h >>> k) % xs.length] ?? '';
 
 /** Independent interpretive lenses keep drafts grounded without a shared filler paragraph. */
@@ -229,17 +249,19 @@ const TRAITS: [RegExp, string[]][] = [
   [/fish|net|boat|shore|sea/i, ['a straw kasa hat and a fishing rod over one shoulder', 'bare feet and salt-stained trousers']],
 ];
 const FALLBACK_TRAITS = ['a hooked nose and a habit of whistling', 'a bulbous nose and a frown fixed by long habit', 'curly red hair and a vest with too many pockets', 'a topknot and a kimono patched at the elbows', 'a square jaw and a stubble that never became a beard', 'an apron worn everywhere and a pout when ignored'];
-function characterSketch(text: string, name: string, h: number, variant: number) {
-  const both = `${name} ${text}`, fem = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i.test(both);
+const FEM = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i;
+function characterSketch(text: string, gen: { name: string; nickname: string | null; origin: string }, h: number, variant: number) {
+  const both = `${gen.nickname ?? ''} ${text}`, fem = FEM.test(both);
   const [subj, obj, pos] = fem ? ['woman', 'her', 'her'] : /\b(he|him|his|man|king|captain|father|son|brother|lord)\b/i.test(both) ? ['man', 'him', 'his'] : ['stranger', 'them', 'their'];
-  const matches = TRAITS.filter(([re]) => re.test(name)).concat(TRAITS.filter(([re]) => re.test(text)));
+  const matches = TRAITS.filter(([re]) => re.test(gen.nickname ?? '')).concat(TRAITS.filter(([re]) => re.test(text)));
   const bank = matches.length ? matches.flatMap(([, t]) => t) : FALLBACK_TRAITS;
   const trait = bank[(h + variant) % bank.length] ?? FALLBACK_TRAITS[0];
   const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
-  const bare = name.replace(/^the\s+/i, '');
+  const given = gen.name.split(' ')[0] ?? gen.name;
   const o = omen(text);
   const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
-  return `The ${subj} had ${trait}, and ${pos} ${group} invented the nickname "${bare}". ${temper}`;
+  const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
+  return `The ${subj} had ${trait}, and ${called}. ${temper}\n\nName: ${gen.origin}`;
 }
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
@@ -249,21 +271,25 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
   const lens = readingLens(a, b, theme, h, variant);
   const name = variant ? `The ${titleCase([a, b].join(' '))}` : descriptor(text, target);
   const points = variant ? (hash(text + variant) % 4) - 1 : suggestPoints(text);
+  const attribute = skillName(text, variant + 1);
   switch (target) {
     case 'place': {
       const building = opts.kind === 'building';
+      const gen = placeName(text, variant);
       const land = pick(building ? ['a workshop built around a sealed well', 'a watchhouse whose upper room is rented to strangers', 'a storehouse with a courtyard open to the rain', 'a meeting hall divided by a locked partition', 'a mill that operates only after sunset', 'an abandoned bathhouse used as a market'] : ['a coast cut by narrow channels', 'a valley crossed by disused roads', 'a wooded ridge above a shallow lake', 'a plain marked by stone enclosures', 'a marsh threaded with raised footpaths', 'a hillside of terraces and exposed foundations'], h);
-      const opening = pick([`${name}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
-      return { title: name, points, note: `${opening}
-
-${lens}` };
+      const opening = pick([`${gen.full}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${gen.name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${gen.name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
+      return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: `${opening}\n\nName: ${gen.origin}` };
     }
     case 'character': {
       const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
-      const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
-      const opening = NUMERIC.includes(sec) ? `${f}: ${points >= 0 ? '+' : ''}${points}. ${pick(['A small aptitude is tested rather than assumed.', 'This is a narrow advantage, not mastery.', 'The passage suggests a limitation alongside a useful habit.'], h, 5)}` : pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
-      if (f === 'Name') return { title: value, points, note: characterSketch(text, value, h, variant) };
-      return { title: value, points, note: `${opening}
+      if (sec === 'Skills') {
+        const skill = skillName(text, variant);
+        return { title: '', points, field: skill, attribute, note: `${skill}: ${signed(points)}. ${pick(['Earned from this reading, not assumed from training.', 'A narrow advantage, tested rather than mastered.', 'The passage suggests a habit that may yet become a limitation.'], h, 5)}` };
+      }
+      if (f === 'Name') { const gen = personName(text, variant, FEM.test(text)); return { title: gen.full, points, attribute, note: characterSketch(text, gen, h, variant) }; }
+      const value = sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
+      const opening = pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
+      return { title: value, points, attribute, note: `${opening}
 
 ${lens}` };
     }

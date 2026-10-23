@@ -8,6 +8,9 @@ import {
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 import { Conflict } from './Conflict';
 import { Portrait } from './Portrait';
+import { Landmark, LandmarkVignette } from './Landmark';
+import { MAX_STAKE } from '@/lib/naming';
+import { hash } from '@/lib/library';
 import { combatVitals } from '@/lib/conflict';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
@@ -71,8 +74,9 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
             {s.characters.map((c, i) => <Sheet key={c.id} c={c} i={i} s={s} setS={setS} />)}
           </>}
           {tab === 'atlas' && (s.places.length ? s.places.map(p => (
-            <article key={p.id} className="panel p-4"><div className="flex justify-between"><h3 className="text-xl">{p.name}</h3><span className="label">{p.kind} · ch. {p.chapter}</span></div>
-              <p className="mt-1">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
+            <article key={p.id} className="panel p-4"><div className="flex gap-3"><LandmarkVignette terrain={p.terrain} seed={hash(p.name)} /><div className="min-w-0 flex-1"><div className="flex justify-between gap-2"><h3 className="text-xl">{p.name}</h3><span className="label">{p.terrain ?? p.kind} · ch. {p.chapter}</span></div>
+              {!!p.attributes?.length && <p className="label mt-1">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value} (${a.face})`).join(' · ')}</p>}</div></div>
+              <p className="mt-2 whitespace-pre-line">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
           {tab === 'map' && <WorldMap s={s} />}
           {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
             <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
@@ -97,18 +101,25 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
   const [points, setPoints] = useState(0);
   const isNum = NUMERIC.includes(section);
   const [variant, setVariant] = useState(0);
-  useEffect(() => { setVariant(0); }, [text]);
+  const [gambleOn, setGambleOn] = useState(false); const [attr, setAttr] = useState(''); const [stake, setStake] = useState(1);
+  const [lastFlip, setLastFlip] = useState<string | null>(null);
+  useEffect(() => { setVariant(0); setLastFlip(null); }, [text]);
+  useEffect(() => { if (section === 'Skills') setField(suggestEntry(text, 'character', { section: 'Skills' }, variant).field ?? ''); }, [text, section, variant]);
   useEffect(() => {
     const sg = suggestEntry(text, target, { field, section, kind }, variant);
-    setTitle(sg.title); setNote(sg.note); setPoints(sg.points);
+    setTitle(sg.title); setNote(sg.note); setPoints(sg.points); setAttr(sg.attribute ?? '');
   }, [text, target, field, section, kind, variant]);
+  const canGamble = target === 'character' || target === 'place';
   const suggest = () => setVariant(v => v + 1);
   const commit = () => {
+    const face = flipCoin();
+    const gamble = canGamble && gambleOn && attr.trim() ? { name: attr.trim(), stake, face } as const : undefined;
+    if (gamble) setLastFlip(`${gamble.name}: coin ${face} → ${face === 'Heads' ? '+' : '−'}${stake}`);
     if (target === 'journal') setS(writeJournal(s, title, note));
-    if (target === 'place') setS(chartPlace(s, title, kind, note));
+    if (target === 'place') setS(chartPlace(s, title, kind, note, gamble));
     if (target === 'quest' || target === 'revelation') setS(drawCard(s, target, title, note));
     if (target === 'action') setS(resolveAction(s, title, note));
-    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); const added = n.characters[n.characters.length - 1]; if (!added) return; id = added.id; setWho(id); } setS(inscribe(n, id, section, field, title, isNum ? points : null, note)); }
+    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); const added = n.characters[n.characters.length - 1]; if (!added) return; id = added.id; setWho(id); } setS(inscribe(n, id, section, field, title, isNum ? points : null, note, gamble)); }
   };
   const label = target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
   const ready = target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
@@ -126,7 +137,15 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
         : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
         : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
       <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
-      <div className="flex flex-wrap gap-2"><Button disabled={!ready} onClick={commit}>Inscribe</Button><Button variant="ghost" className="btn-ghost" onClick={suggest}>Another reading</Button></div>
+      {canGamble && <fieldset className="space-y-2 border border-ink/40 p-3" aria-label="Attribute gamble">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={gambleOn} onChange={e => setGambleOn(e.target.checked)} />Roll for an attribute? You pick its strength; the Coin of Fate decides if it helps (heads) or harms (tails).</label>
+        {gambleOn && <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <input aria-label="Attribute" className="field" placeholder="Attribute — any quality at all" value={attr} onChange={e => setAttr(e.target.value)} />
+          <label className="label flex items-center gap-2">Stake {stake}<input aria-label="Stake" type="range" min={1} max={MAX_STAKE} value={stake} onChange={e => setStake(Number(e.target.value))} /></label>
+        </div>}
+      </fieldset>}
+      {lastFlip && <p className="seal inline-block" aria-live="polite">{lastFlip}</p>}
+      <div className="flex flex-wrap gap-2"><Button disabled={!ready} onClick={commit}>{canGamble && gambleOn ? 'Inscribe and flip' : 'Inscribe'}</Button><Button variant="ghost" className="btn-ghost" onClick={suggest}>Another reading</Button></div>
     </div>
   );
 }
@@ -143,6 +162,7 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
         <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
       </section>
       <section><h4 className="label border-b border-ink/30">Skills</h4>
+        {!characterStats(c, 'Skills').length && <p className="mt-1 text-sm text-muted-foreground">No skill has been earned yet. Skills appear only through exegesis.</p>}
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="label text-indigo">{row.entry.citation.cite}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
       </section>
       {SECTIONS.filter(sec => sec !== 'Combat' && sec !== 'Skills').map(sec => { const rows = sec === 'Basics' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
@@ -159,8 +179,8 @@ function WorldMap({ s }: { s: AmnesiacState }) {
     <figure className="panel p-2">
       <svg viewBox="0 0 100 100" className="aspect-square w-full bg-paper-deep" role="img" aria-label="World map">
         {regions.slice(1).map((p, i) => { const previous = regions[i]; return previous ? <line key={p.id} x1={previous.x} y1={previous.y} x2={p.x} y2={p.y} className="stroke-ink" strokeWidth={0.4} strokeDasharray="1 1" /> : null; })}
-        {s.places.map(p => <g key={p.id}>{p.kind === 'region' ? <path d={`M${p.x - 4} ${p.y + 2} L${p.x} ${p.y - 4} L${p.x + 4} ${p.y + 2} Z`} className="fill-ink" /> : <rect x={p.x - 1.5} y={p.y - 1.5} width={3} height={3} className="fill-vermilion" />}
-          <text x={p.x} y={p.y + 6} textAnchor="middle" className="fill-ink font-display" fontSize={3}>{p.name}</text></g>)}
+        {s.places.map(p => <g key={p.id}><Landmark terrain={p.terrain ?? (p.kind === 'building' ? 'tower' : 'mountain')} x={p.x} y={p.y} s={p.kind === 'building' ? 0.6 : 0.9} seed={hash(p.name)} />
+          <text x={p.x} y={p.y + 6} textAnchor="middle" className="fill-ink font-display" fontSize={3}>{p.name.split(',')[0]}</text></g>)}
       </svg>
       <figcaption className="label mt-1">{regions.length ? 'The map grows with every charted place.' : 'Uncharted. Interpret a passage as a Place.'}</figcaption>
     </figure>

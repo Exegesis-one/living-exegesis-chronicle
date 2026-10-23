@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Swords, Shield, Footprints, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { addCharacter, characterName, FIELDS, type AmnesiacState } from '@/lib/amnesiac';
+import { addCharacter, characterName, characterStats, type AmnesiacState } from '@/lib/amnesiac';
 import { combatVitals, CONFLICT_ACTIONS, inscribeConflict, resolveConflict, type ConflictAction } from '@/lib/conflict';
 
 export function Conflict({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
   const [actorId, setActorId] = useState(s.characters[0]?.id ?? '');
   const [targetId, setTargetId] = useState(s.characters[1]?.id ?? '');
   const [action, setAction] = useState<ConflictAction>('attack');
-  const [skill, setSkill] = useState('Strength');
+  const [skill, setSkill] = useState('');
   const [trauma, setTrauma] = useState(false);
   const [draft, setDraft] = useState(s.conflict?.draft ?? '');
   useEffect(() => { setDraft(s.conflict?.draft ?? ''); }, [s.conflict?.draft]);
@@ -30,7 +30,7 @@ export function Conflict({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacStat
       })}
     </div>
     <div className="grid grid-cols-2 gap-2">{CONFLICT_ACTIONS.map(([key, label]) => { const Icon = icons[key]; return <Button key={key} className="h-auto min-h-10 whitespace-normal" variant={key === action ? 'default' : 'outline'} onClick={() => setAction(key)}><Icon className="size-4 shrink-0" />{label}</Button>; })}</div>
-    {action === 'feat' && <label className="label">Contested skill<select className="field mt-1" aria-label="Contested skill" value={skill} onChange={e => setSkill(e.target.value)}>{FIELDS.Skills.map(f => <option key={f}>{f}</option>)}</select></label>}
+    {action === 'feat' && <label className="label">Contested skill<select className="field mt-1" aria-label="Contested skill" value={skill} onChange={e => setSkill(e.target.value)}><option value="">Raw effort (unskilled, +0)</option>{actor && characterStats(actor, 'Skills').map(r => <option key={r.field} value={r.field}>{r.field} ({r.value})</option>)}</select></label>}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={trauma} onChange={e => setTrauma(e.target.checked)} />Severe trauma conditions</label>
     {!s.current && !s.conflict && <p className="text-sm text-muted-foreground">No passage on the desk.</p>}
     {!target && <p className="text-sm text-muted-foreground">No adversary card.</p>}

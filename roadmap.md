@@ -9,3 +9,7 @@
 - [x] Test rules and verify edited suggestions, character cards, and saved stats in the browser.
 - [x] Add non-AI combat actions, wounds, guard, fate ties and editable cited outcomes.
 - [x] Test combat rules and verify combat, journal inscription and saved wounds in play.
+- [x] Skills only appear when earned through a reading; any skill name allowed.
+- [x] Names from translated keywords (Gaelic/Japanese/Hindi/Spanish) morphed into English-sounding names, with nicknames for rich passages.
+- [x] Place names by the same device, with terrain landmark drawings on the map and atlas.
+- [x] Attribute gamble: player picks strength 1–5, coin decides positive or negative.
