@@ -1,5 +1,5 @@
 // Browser-safe conflict rules. Mechanical consequences are applied once; prose remains editable.
-import { characterName, characterStats, flipCoin, omen, type AmnesiacState, type CharacterCard, type SheetEntry } from './amnesiac';
+import { characterName, characterStats, FIELDS, flipCoin, omen, type AmnesiacState, type CharacterCard, type SheetEntry } from './amnesiac';
 
 export type ConflictAction = 'attack' | 'guard' | 'feat' | 'flee';
 export const CONFLICT_ACTIONS: [ConflictAction, string][] = [['attack', 'Melee / ranged attack'], ['guard', 'Defensive guard'], ['feat', 'Special feat'], ['flee', 'Withdraw / flee']];
