@@ -7,7 +7,7 @@ import { atlasConnections, surveyBorder } from '@/lib/atlas';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate } from './Landscape';
 
-function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; world?: LivingAtlas; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
+function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; world?: LivingAtlas | undefined; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
   const border = surveyBorder(places.filter(p => p.kind === 'region'));
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(35, ...places.map(p => p.y - 9));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
@@ -40,7 +40,7 @@ function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: Place
   </div>;
 }
 
-export function SurveyAtlas({ places, world }: { places: PlaceEntry[]; world?: LivingAtlas }) {
+export function SurveyAtlas({ places, world }: { places: PlaceEntry[]; world?: LivingAtlas | undefined }) {
   const [open, setOpen] = useState(false), [selected, setSelected] = useState(places.at(-1)?.id), [zoom, setZoom] = useState(1);
   const place = places.find(p => p.id === selected) ?? places.at(-1);
   return <section className="space-y-3">

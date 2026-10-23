@@ -135,7 +135,7 @@ type PlaceTongue = Tongue | 'French' | 'German' | 'Russian';
 const DIALECT_PAIRS: [PlaceTongue, PlaceTongue][] = [['Gaelic', 'Gaelic'], ['French', 'Gaelic'], ['French', 'Spanish'], ['Spanish', 'German'], ['German', 'Russian'], ['Russian', 'Japanese'], ['Japanese', 'Hindi']];
 function placeRoot(g: Gloss, language: PlaceTongue) {
   if (language === 'French' || language === 'German' || language === 'Russian') {
-    return (EUROPEAN_ROOTS[g[1]] ?? EUROPEAN_ROOTS.silence)?.[language === 'French' ? 0 : language === 'German' ? 1 : 2] ?? 'silence';
+    return (EUROPEAN_ROOTS[g[1]] ?? EUROPEAN_ROOTS['silence'])?.[language === 'French' ? 0 : language === 'German' ? 1 : 2] ?? 'silence';
   }
   return g[2][language];
 }
