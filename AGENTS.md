@@ -10,6 +10,8 @@
 <!-- LOVABLE:END -->
 
 ## EXEGESIS architecture
-- Game state lives client-side in localStorage (`src/lib/engine.ts`); the AI game master is a stateless server function (`src/lib/ai/gm.functions.ts` → `gm.server.ts`) that receives a serialized state each turn — no backend database needed for single-player saves.
+- Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
+- Store source-text excerpts with provenance in a local corpus; stable book/folio/paragraph/sentence addresses and rule-based motifs keep interpretation reproducible.
+- Validate revelations against the seeded mystery and discovered evidence, never free-text similarity alone, so clues remain mechanically meaningful.
 - The library (`src/lib/library.ts`) is deterministic from seeds so citations always resolve to the same sentence; keep it pure.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
