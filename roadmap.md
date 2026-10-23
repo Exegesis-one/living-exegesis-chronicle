@@ -13,6 +13,6 @@
 - [x] Names from translated keywords (Gaelic/Japanese/Hindi/Spanish) morphed into English-sounding names, with nicknames for rich passages.
 - [x] Place names by the same device, with terrain landmark drawings on the map and atlas.
 - [x] Attribute gamble: player picks strength 1–5, coin decides positive or negative.
-- [ ] Composite offline atlas illustrations from place interpretations.
-- [ ] Nearby geographical discoveries with minimal natural terrain bridges.
-- [ ] Full-width atlas view; test placement and verify saved places in play.
+- [x] Composite offline atlas illustrations from place interpretations.
+- [x] Nearby geographical discoveries with minimal natural terrain bridges.
+- [x] Full-width atlas view; test placement and verify saved places in play.
