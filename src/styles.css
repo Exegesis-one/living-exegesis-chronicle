@@ -132,3 +132,7 @@
   to { transform: translateX(6%); }
 }
 .fog-drift { animation: drift 18s ease-in-out infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-in, .fog-drift { animation: none; }
+}

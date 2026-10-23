@@ -1,3 +1,8 @@
+import type { Passage } from './library';
+
+export interface Deduction { agent: string; relic: string; site: string; motive: string }
+export interface Evidence { id: string; aspect: keyof Deduction; value: string; fact: string; passage: Passage }
+
 export const STAT_KEYS = [
   "trust", "fear", "ambition", "loyalty", "knowledge", "corruption", "curiosity", "spiritual",
 ] as const;
@@ -47,7 +52,11 @@ export interface LogEntry {
 export interface Revelation { type: string; truth: string; clues: string[] }
 
 export interface GameState {
-  version: 1;
+  version: 2;
+  seed: number;
+  evidence: Evidence[];
+  pinned: string[];
+  mystery: { solution: Deduction; options: Record<keyof Deduction, string[]> } | null;
   campaign: string;
   worldName: string;
   protagonist: string;

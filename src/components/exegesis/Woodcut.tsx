@@ -11,7 +11,16 @@ export function Woodcut({ name, type, className }: { name: string; type: string;
   const peaks = Array.from({ length: 5 }, (_, i) => `${i * 25},${60 - r() * 25}`).join(" ");
 
   let shape: React.ReactNode;
-  if (/temple|shrine|pagoda|ministry|castle|palace|mansion|tower/.test(t)) {
+  if (/city/.test(t)) {
+    shape = <g>
+      <path d="M0 65 L12 56 L34 58 L45 49 L60 51 L72 42 L100 46 L100 75 L0 75 Z" fill="var(--indigo)" />
+      {Array.from({ length: 12 }, (_, i) => {
+        const x = 5 + i * 7.5, y = 53 - Math.floor(i / 3) * 4;
+        return <g key={i} fill="var(--ink)"><rect x={x} y={y} width={6} height={10} /><path d={`M${x - 1} ${y + 1} L${x + 3} ${y - 4} L${x + 7} ${y + 1} Z`} /><rect x={x + 2} y={y + 4} width={1.5} height={2} fill="var(--vermilion)" /></g>;
+      })}
+      <path d="M8 66 L34 63 L34 60 L61 57 L61 54 L85 51" fill="none" stroke="var(--paper)" strokeWidth={0.7} />
+    </g>;
+  } else if (/temple|shrine|pagoda|ministry|castle|palace|mansion|tower/.test(t)) {
     const w = 30 + r() * 15;
     shape = (
       <g fill="var(--ink)">
