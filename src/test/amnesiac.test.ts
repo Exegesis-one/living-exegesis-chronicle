@@ -97,3 +97,17 @@ describe('minimal balanced character cards', () => {
     expect(drafts[5]).toEqual(suggestEntry(text, 'journal', {}, 5));
   });
 });
+
+import { descriptor, portraitFor } from '@/lib/amnesiac';
+describe('descriptors and portraits', () => {
+  it('picks the descriptive role phrase, not the first noun', () => {
+    expect(descriptor('The singular alternations of courtesy and ill-breeding in the Spanish captain were unaccountable.', 'character')).toBe('The Spanish Captain');
+  });
+  it('picks a place phrase for places', () => {
+    expect(descriptor('As he neared the blackened coal coastline the wind rose.', 'place')).toMatch(/Coastline|Coal/);
+  });
+  it('chooses captain stickers for a captain', () => {
+    const c = { id: 'c1', entries: [{ section: 'Basics' as const, field: 'Name', value: 'The Spanish Captain', points: null, chapter: 1, citation: { text: '', cite: '', note: 'captain of the ship' } }] };
+    expect(portraitFor(c).hair).toBe(0);
+  });
+});
