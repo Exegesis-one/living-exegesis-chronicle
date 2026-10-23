@@ -22,6 +22,6 @@
 - [x] Test naming, infill and community rules; verify saved atlas in play.
 
 ## Live atlas population
-- [ ] Arrange the first three new atlas places in a broad triangle without moving saved discoveries.
-- [ ] Replace inscription-driven growth with faster continuous growth only while the game is open.
-- [ ] Make interior terrain and residents visible; test rules and verify live growth, interactions and saving.
+- [x] Arrange the first three new atlas places in a broad triangle without moving saved discoveries.
+- [x] Replace inscription-driven growth with faster continuous growth only while the game is open.
+- [x] Make interior terrain and residents visible; test rules and verify live growth, interactions and saving.
