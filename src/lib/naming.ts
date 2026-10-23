@@ -112,10 +112,46 @@ const EPITHET: Record<Terrain, string[]> = {
   ruin: ['The Burned Ledger', 'The Fallen Hall'], tower: ['The Watching Post', 'The Shut Gate'], shrine: ['The Forgotten Altar', 'The Speaking Stone'],
 };
 export interface GeneratedPlace { name: string; epithet: string | null; full: string; terrain: Terrain; origin: string }
-export function placeName(text: string, variant = 0): GeneratedPlace {
+export const PLACE_DIALECTS = ['Gaelic', 'French–Gaelic', 'French–Spanish', 'Spanish–German', 'German–Russian', 'Russian–Japanese', 'Japanese–Hindi'] as const;
+/** Three discoveries per dialect, walking the same continuum backwards after its far end. */
+export function placeDialect(discoveryIndex: number) {
+  const step = Math.floor(Math.max(0, discoveryIndex) / 3) % 12;
+  return PLACE_DIALECTS[step <= 6 ? step : 12 - step] ?? 'Gaelic';
+}
+const EUROPEAN_ROOTS: Record<string, [string, string, string]> = {
+  fire: ['feu', 'feuer', 'ogon'], coal: ['charbon', 'kohle', 'ugol'], water: ['eau', 'wasser', 'voda'],
+  sea: ['mer', 'meer', 'more'], river: ['riviere', 'fluss', 'reka'], stone: ['pierre', 'stein', 'kamen'],
+  mountain: ['mont', 'berg', 'gora'], tree: ['arbre', 'baum', 'derevo'], dark: ['sombre', 'dunkel', 'temny'],
+  light: ['lumiere', 'licht', 'svet'], sun: ['soleil', 'sonne', 'solntse'], moon: ['lune', 'mond', 'luna'],
+  star: ['etoile', 'stern', 'zvezda'], wind: ['vent', 'wind', 'veter'], death: ['mort', 'tod', 'smert'],
+  blood: ['sang', 'blut', 'krov'], sword: ['epee', 'schwert', 'mech'], king: ['roi', 'konig', 'tsar'],
+  ship: ['navire', 'schiff', 'korabl'], heart: ['coeur', 'herz', 'serdtse'], fear: ['peur', 'angst', 'strakh'],
+  spirit: ['esprit', 'geist', 'dukh'], iron: ['fer', 'eisen', 'zhelezo'], bird: ['oiseau', 'vogel', 'ptitsa'],
+  hound: ['chien', 'hund', 'sobaka'], word: ['mot', 'wort', 'slovo'], old: ['ancien', 'alt', 'stary'],
+  earth: ['terre', 'erde', 'zemlya'], flower: ['fleur', 'blume', 'tsvetok'], mask: ['masque', 'maske', 'maska'],
+  dream: ['reve', 'traum', 'son'], road: ['chemin', 'weg', 'doroga'], silence: ['silence', 'stille', 'tishina'],
+};
+type PlaceTongue = Tongue | 'French' | 'German' | 'Russian';
+const DIALECT_PAIRS: [PlaceTongue, PlaceTongue][] = [['Gaelic', 'Gaelic'], ['French', 'Gaelic'], ['French', 'Spanish'], ['Spanish', 'German'], ['German', 'Russian'], ['Russian', 'Japanese'], ['Japanese', 'Hindi']];
+function placeRoot(g: Gloss, language: PlaceTongue) {
+  if (language === 'French' || language === 'German' || language === 'Russian') {
+    return (EUROPEAN_ROOTS[g[1]] ?? EUROPEAN_ROOTS['silence'])?.[language === 'French' ? 0 : language === 'German' ? 1 : 2] ?? 'silence';
+  }
+  return g[2][language];
+}
+export function placeName(text: string, variant = 0, discoveryIndex?: number): GeneratedPlace {
   const gs = glosses(text), h = hash(`${text}#place#${variant}`);
   const g = gs[variant % gs.length] ?? FALLBACK, tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic', foreign = g[2][tongue];
   const terrain = terrainOf(text), suffix = SUFFIX[terrain][(h >> 2) % SUFFIX[terrain].length] ?? 'field';
+  if (discoveryIndex !== undefined) {
+    const dialect = placeDialect(discoveryIndex), stage = PLACE_DIALECTS.indexOf(dialect);
+    const pair = DIALECT_PAIRS[stage] ?? ['Gaelic', 'Gaelic'];
+    const second = gs[(variant + 1) % gs.length] ?? g;
+    const firstSound = anglicize(placeRoot(g, pair[0]));
+    const secondSound = anglicize(placeRoot(second, pair[1]));
+    const name = stage === 0 ? cap(`${terrain === 'mountain' ? 'Dun' : terrain === 'river' || terrain === 'lake' ? 'Inver' : terrain === 'forest' ? 'Coill' : 'Bally'}${firstSound}`) : cap(`${firstSound}${secondSound}`);
+    return { name, epithet: null, full: name, terrain, origin: '' };
+  }
   const name = join(anglicize(foreign), suffix);
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
   const epithet = rich ? EPITHET[terrain][(h >> 5) % 2] ?? null : null;

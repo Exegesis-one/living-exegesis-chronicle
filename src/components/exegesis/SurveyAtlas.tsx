@@ -2,17 +2,24 @@ import { useState } from 'react';
 import { Expand, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import type { PlaceEntry } from '@/lib/amnesiac';
-import { atlasConnections } from '@/lib/atlas';
+import type { PlaceEntry, LivingAtlas } from '@/lib/amnesiac';
+import { atlasConnections, surveyBorder } from '@/lib/atlas';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate } from './Landscape';
 
-function Survey({ places, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
+function Survey({ places, world, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]; world?: LivingAtlas | undefined; selected?: string | undefined; onSelect: (id: string) => void; zoom?: number }) {
+  const border = surveyBorder(places.filter(p => p.kind === 'region'));
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(35, ...places.map(p => p.y - 9));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   return <div className="overflow-auto border border-ink/40 bg-paper">
     <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={`${zoom * 100}%`} className="block min-h-80" role="img" aria-label="Illustrated world atlas">
       <text x={minX+3} y={minY+4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
+      {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
+      {world?.infill.map(p => <g key={p.id} data-infill={p.rule} transform={`translate(${p.x-2.8} ${p.y-2}) scale(0.035)`}><title>{p.name}: {p.description}</title><Landscape description={p.description} terrain={p.terrain} seed={hash(p.id)} /></g>)}
+      {world?.communities.map(c => {
+        const site = world.infill.find(p => p.id === c.siteId);
+        return site ? <g key={c.id} transform={`translate(${site.x} ${site.y})`}><title>{c.name} · {c.residents.length} residents</title><path d="M-1 1 V-0.5 L0 -1.5 L1 -0.5 V1Z" className="fill-paper stroke-vermilion" strokeWidth="0.3" /></g> : null;
+      })}
       {atlasConnections(places).map(({ from, to, terrain }) => {
         const dx = to.x-from.x, dy = to.y-from.y, length = Math.hypot(dx,dy);
         if (length < 1) return null;
@@ -33,24 +40,25 @@ function Survey({ places, selected, onSelect, zoom = 1 }: { places: PlaceEntry[]
   </div>;
 }
 
-export function SurveyAtlas({ places }: { places: PlaceEntry[] }) {
+export function SurveyAtlas({ places, world }: { places: PlaceEntry[]; world?: LivingAtlas | undefined }) {
   const [open, setOpen] = useState(false), [selected, setSelected] = useState(places.at(-1)?.id), [zoom, setZoom] = useState(1);
   const place = places.find(p => p.id === selected) ?? places.at(-1);
   return <section className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl">World Atlas</h3><Button variant="outline" size="sm" onClick={() => setOpen(true)}><Expand className="size-4" />Full-width atlas</Button></div>
-    <Survey places={places} selected={place?.id} onSelect={id => { setSelected(id); setOpen(true); }} />
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="flex h-[94dvh] w-[calc(100vw-1rem)] max-w-none flex-col gap-3 overflow-y-auto p-4 sm:max-w-none sm:p-6">
+    <Survey places={places} world={world} selected={place?.id} onSelect={id => { setSelected(id); setOpen(true); }} />
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="flex h-[94dvh] w-[calc(100vw-1rem)] max-w-none flex-col gap-3 overflow-y-auto bg-paper p-4 sm:max-w-none sm:p-6">
       <DialogTitle className="pr-8 font-display text-2xl">Exegesis — World Atlas</DialogTitle>
       <DialogDescription className="sr-only">Surveyed places and their natural terrain connections.</DialogDescription>
       <div className="flex items-center gap-2"><select aria-label="Atlas place" className="field min-w-0 flex-1 sm:max-w-md" value={place?.id ?? ''} onChange={e => setSelected(e.target.value)}>{!places.length && <option value="">Uncharted</option>}{places.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <Button variant="outline" size="icon" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1,z-0.5))}><Minus className="size-4" /></Button>
         <Button variant="outline" size="icon" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(z => Math.min(3,z+0.5))}><Plus className="size-4" /></Button>
       </div>
-      <Survey places={places} selected={place?.id} onSelect={setSelected} zoom={zoom} />
+      <Survey places={places} world={world} selected={place?.id} onSelect={setSelected} zoom={zoom} />
       {place && <div className="grid gap-4 border-t border-ink/30 pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <LandscapePlate name={place.name} description={place.description} terrain={place.terrain} seed={hash(place.name)} />
         <div className="min-w-0"><h3 className="break-words text-2xl">{place.name}</h3><p className="label mt-1 text-indigo">{place.citation.cite}</p><p className="mt-3 whitespace-pre-line break-words">{place.description}</p>{!!place.attributes?.length && <p className="mt-2 text-sm">{place.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value}`).join(' · ')}</p>}</div>
       </div>}
+      {!!world?.infill.length && <section className="border-t border-ink/30 pt-3"><h3 className="text-lg">Between the discoveries</h3><div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{world.infill.map(p => <div key={p.id}><h4 className="font-display">{p.name}</h4><p className="text-sm">{p.description}</p></div>)}</div></section>}
     </DialogContent></Dialog>
   </section>;
 }
