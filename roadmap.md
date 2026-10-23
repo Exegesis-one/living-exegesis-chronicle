@@ -2,4 +2,4 @@
 - [x] Store and index authentic public-domain texts with stable citations.
 - [x] Replace AI with seeded mysteries and rule-based character interactions.
 - [x] Add citation-pinning deduction ledger and preserve browser saves.
-- [x] Update presentation, test rules, and verify a complete chapter.
+- [x] Update presentation, test rules, and verify a complete chapter.- [x] Build Exegesis Amnesiac: six books, D6/D50/D9 + coin, three phases, cited character sheets, journal, atlas, world map, quest and revelation cards.
