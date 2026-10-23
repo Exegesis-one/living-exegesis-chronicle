@@ -3,13 +3,14 @@ import { Button } from '@/components/ui/button';
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, SECTIONS, addCharacter, advancePhase, applyRoll, characterName, chartPlace,
   characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
-  suggestEntry, toggleCard, writeJournal, type AmnesiacState, type CharacterCard, type Section,
+  suggestEntry, toggleCard, writeJournal, visitCommunity, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS } from '@/lib/library';
 import { Conflict } from './Conflict';
 import { Portrait } from './Portrait';
 import { LandscapePlate } from './Landscape';
 import { SurveyAtlas } from './SurveyAtlas';
+import { Communities } from './Communities';
 import { MAX_STAKE } from '@/lib/naming';
 import { hash } from '@/lib/library';
 import { combatVitals } from '@/lib/conflict';
@@ -78,7 +79,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
             <article key={p.id} className="panel p-4"><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.name)} /><div className="mt-3 flex gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><h3 className="break-words text-xl">{p.name}</h3><span className="label">{p.terrain ?? p.kind} · ch. {p.chapter}</span></div>
               {!!p.attributes?.length && <p className="label mt-1">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value} (${a.face})`).join(' · ')}</p>}</div></div>
               <p className="mt-2 whitespace-pre-line">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}
-          {tab === 'map' && <SurveyAtlas places={s.places} />}
+          {tab === 'map' && <><SurveyAtlas places={s.places} world={s.world} /><Communities s={s} onVisit={(community,resident,topic) => { setS(visitCommunity(s,community,resident,topic)); setTab('journal'); }} /></>}
           {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
             <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
               <div className="grid gap-3 sm:grid-cols-2">{s.cards.filter(c => c.kind === k).map(c => (
@@ -107,9 +108,9 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
   useEffect(() => { setVariant(0); setLastFlip(null); }, [text]);
   useEffect(() => { if (section === 'Skills') setField(suggestEntry(text, 'character', { section: 'Skills' }, variant).field ?? ''); }, [text, section, variant]);
   useEffect(() => {
-    const sg = suggestEntry(text, target, { field, section, kind }, variant);
+    const sg = suggestEntry(text, target, { field, section, kind, placeIndex: s.places.length }, variant);
     setTitle(sg.title); setNote(sg.note); setPoints(sg.points); setAttr(sg.attribute ?? '');
-  }, [text, target, field, section, kind, variant]);
+  }, [text, target, field, section, kind, variant, s.places.length]);
   const canGamble = target === 'character' || target === 'place';
   const suggest = () => setVariant(v => v + 1);
   const commit = () => {
