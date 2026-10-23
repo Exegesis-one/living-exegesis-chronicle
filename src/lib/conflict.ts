@@ -74,5 +74,6 @@ export function resolveConflict(s: AmnesiacState, input: { actorId: string; targ
 export function inscribeConflict(s: AmnesiacState, text: string): AmnesiacState {
   const pending = s.conflict;
   if (!pending || !text.trim()) return s;
-  return { ...s, conflict: undefined, journal: [...s.journal, { chapter: pending.chapter, phase: pending.phase, heading: pending.heading, text: `${text.trim()}\n\n${pending.details.join('\n')}`, citation: { ...pending.citation, note: text.trim() } }] };
+  const { conflict: _conflict, ...rest } = s;
+  return { ...rest, journal: [...s.journal, { chapter: pending.chapter, phase: pending.phase, heading: pending.heading, text: `${text.trim()}\n\n${pending.details.join('\n')}`, citation: { ...pending.citation, note: text.trim() } }] };
 }

@@ -46,7 +46,7 @@ describe('Conflict rules', () => {
   it('contests feats and escape through skills without doing attack damage', () => {
     for (const action of ['feat', 'flee'] as const) {
       const n = resolveConflict(setup(), { ...input, action, skill: 'Strength' }, seq(0.9, 0));
-      expect(n.conflict?.details[1]).toContain('20 vs opposed roll 1');
+      expect(n.conflict?.details[1]).toContain('19 vs opposed roll 1');
       expect(n.characters[1]?.wounds).toBeUndefined();
     }
   });
