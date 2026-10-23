@@ -265,7 +265,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
   const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
-  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c }] };
+  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c }] };
 }
 
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
