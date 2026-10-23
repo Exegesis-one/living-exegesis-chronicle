@@ -135,8 +135,9 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
   const latest = (sec: Section) => { const m = new Map<string, (typeof c.entries)[number]>(); c.entries.filter(e => e.section === sec).forEach(e => m.set(e.field, e)); return [...m.values()]; };
   return (
     <article className="panel space-y-3 p-4">
-      <div className="flex items-start gap-4"><Portrait c={c} setS={setS} s={s} /><div><h3 className="text-xl">{characterName(c, i)}</h3>
-      <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p></div></div>
+      <div><h3 className="text-xl">{characterName(c, i)}</h3>
+      <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p></div>
+      <Portrait c={c} setS={setS} s={s} />
       {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
       <section><h4 className="label border-b border-ink/30">Combat</h4>
         <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
