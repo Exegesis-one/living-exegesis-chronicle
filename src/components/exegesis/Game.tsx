@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { beginChapter, takeTurn, emptyState, SAVE_KEY, type CampaignKey } from '@/lib/engine';
 import type { Character, GameState, Place } from '@/lib/game-types';
@@ -14,6 +14,8 @@ export function Game({ initial, onExit }: { initial: GameState; onExit: () => vo
  const [action, setAction] = useState('');
  const [tab, setTab] = useState<Tab>('mystery');
  const [saveError, setSaveError] = useState(false);
+ const chronicle = useRef<HTMLDivElement>(null);
+ useEffect(() => { const el = chronicle.current; if (el) el.scrollTop = el.scrollHeight; }, [s.log.length]);
  useEffect(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSaveError(false); } catch { setSaveError(true); } }, [s]);
  const act = (text: string) => { if (text.trim()) { setState(takeTurn(s, text)); setAction(''); } };
  const draft = (text: string) => setAction(text);
@@ -22,7 +24,7 @@ export function Game({ initial, onExit }: { initial: GameState; onExit: () => vo
   <section className="flex min-w-0 flex-col lg:h-[calc(100vh-3rem)]">
    <header className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3"><div><p className="label">EXEGESIS · {s.worldName} · Chapter {s.chapter} · Turn {s.turn}</p><h1 className="mt-1 text-2xl md:text-3xl">{s.chapterTitle}</h1><p className="text-sm text-muted-foreground">{s.protagonist} · {s.currentLocation}{s.transformation ? ` · ${s.transformation}` : ''}</p></div><Button variant="outline" onClick={onExit}>Close book</Button></header>
    <div className="flex items-center justify-between border-b border-ink/30 py-2"><p className="label">{s.evidence.length} / 4 witnesses</p><p className="label">{s.revelationFound ? 'Revelation unsealed' : 'Revelation sealed'}</p></div>
-   <div className="max-h-[60vh] flex-1 space-y-4 overflow-y-auto py-5 pr-2 lg:max-h-none" aria-label="Chronicle">
+   <div ref={chronicle} className="max-h-[60vh] min-h-0 flex-1 space-y-4 overflow-y-auto py-5 pr-2 lg:max-h-none" aria-label="Chronicle">
     {s.log.map((l, i) => l.kind === 'passage' ? <blockquote key={i} className="border-l-2 border-indigo pl-3 text-sm italic text-indigo">“{l.text}”<footer className="label mt-1 not-italic">{l.cite}</footer></blockquote> : l.kind === 'player' ? <p key={i} className="ml-auto max-w-[85%] bg-ink px-4 py-2 text-paper">{l.text}</p> : l.kind === 'system' ? <p key={i} className="py-2 text-center font-display text-lg text-vermilion">{l.text}</p> : <p key={i} className="whitespace-pre-line text-lg leading-relaxed">{l.text}</p>)}
    </div>
    {saveError && <p role="alert" className="text-vermilion">This browser could not save your chapter. Keep this book open to continue.</p>}
@@ -54,7 +56,7 @@ function Atlas({ s, draft }: { s: GameState; draft: (t: string) => void }) {
         <article className="panel overflow-hidden">
           <Woodcut name={show.name} type={show.type} className="aspect-[4/3] w-full" />
           <div className="space-y-2 p-4">
-            <div className="flex items-center justify-between"><h3 className="text-xl">{show.name}</h3><span className="label">{show.scale} · {show.type}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl">{show.name}</h3><span className="label">{show.scale} · {show.type}</span></div>
             <p>{show.description}</p>
             <p className="text-sm"><span className="label">History </span>{show.history}</p>
             <p className="text-sm"><span className="label">Occupants </span>{show.occupants}</p>
@@ -68,7 +70,7 @@ function Atlas({ s, draft }: { s: GameState; draft: (t: string) => void }) {
         <h3 className="label mb-2">Building atlas</h3>
         <div className="grid grid-cols-2 gap-3">
           {buildings.map((b) => (
-            <Button variant="ghost" key={b.name} onClick={() => setSel(b)} className="border border-ink/40 text-left transition-colors hover:border-vermilion">
+            <Button variant="ghost" key={b.name} onClick={() => setSel(b)} className="h-auto min-w-0 flex-col gap-0 overflow-hidden whitespace-normal border border-ink/40 p-0 text-left transition-colors hover:border-vermilion">
               <Woodcut name={b.name} type={b.type} className="aspect-[4/3] w-full" />
               <p className="px-2 py-1 font-display text-sm">{b.name}</p>
             </Button>
