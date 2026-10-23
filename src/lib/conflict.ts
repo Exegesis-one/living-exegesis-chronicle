@@ -1,5 +1,5 @@
 // Browser-safe conflict rules. Mechanical consequences are applied once; prose remains editable.
-import { characterName, characterStats, FIELDS, flipCoin, omen, type AmnesiacState, type CharacterCard, type SheetEntry } from './amnesiac';
+import { characterName, characterStats, flipCoin, omen, type AmnesiacState, type CharacterCard, type SheetEntry } from './amnesiac';
 
 export type ConflictAction = 'attack' | 'guard' | 'feat' | 'flee';
 export const CONFLICT_ACTIONS: [ConflictAction, string][] = [['attack', 'Melee / ranged attack'], ['guard', 'Defensive guard'], ['feat', 'Special feat'], ['flee', 'Withdraw / flee']];
@@ -30,7 +30,7 @@ export function resolveConflict(s: AmnesiacState, input: { actorId: string; targ
   let updatedActor = { ...actor, guarding: false }, updatedTarget = { ...target };
   const details: string[] = [`Omen: ${o}${o === 'favourable' ? ' · +2 momentum' : ''}`];
   let outcome = '', injury = '';
-  const skill = FIELDS.Skills.includes(input.skill ?? '') ? input.skill ?? 'Strength' : 'Strength';
+  const skill = input.skill?.trim() || 'Raw Effort';
   const entry = (section: 'Injuries' | 'Conditions', field: string, value: string): SheetEntry => ({ section, field, value, points: null, citation: { ...citation, note: value }, chapter: s.chapter });
   if (input.action === 'guard') {
     updatedActor.guarding = true;
