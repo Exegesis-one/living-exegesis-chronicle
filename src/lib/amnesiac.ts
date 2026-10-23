@@ -84,9 +84,25 @@ export function suggestName(text: string) {
   const [a = 'ash', b = 'mere'] = keywords(text, 2);
   return cap(a.slice(0, Math.ceil(a.length / 2)) + b.slice(-Math.ceil(b.length / 2))).replace(/[’']/g, '');
 }
-/** Points from −2 to +5, fixed by the sentence itself. */
-export const suggestPoints = (text: string) => (hash(text) % 8) - 2;
-export function suggestDamage(text: string) { const words = text.split(/\s+/).length; return `1d${[4, 6, 8, 10, 12][words % 5]} + ${motifs(text).length + 1}`; }
+/** Modest starting drafts: −1 through +2, always editable by the player. */
+export const suggestPoints = (text: string) => (hash(text) % 4) - 1;
+export function suggestDamage(text: string) { return hash(text) % 2 ? '1d6' : '1d4'; }
+export const STARTING_COMBAT: Readonly<Record<string, string>> = {
+  'Armor Class': '10', 'Attack Bonus': '0', Damage: '1d4', 'Hit Points': '10', Initiative: '0',
+};
+/** Baselines are rules, not discoveries: only actual inscriptions carry citations. */
+export function characterStats(c: CharacterCard, section: 'Combat' | 'Skills') {
+  return FIELDS[section].map(field => {
+    const entry = [...c.entries].reverse().find(e => e.section === section && e.field === field);
+    return { field, value: entry ? (entry.points === null ? entry.value : `${entry.points >= 0 ? '+' : ''}${entry.points}`) : section === 'Skills' ? '0' : STARTING_COMBAT[field] ?? '0', entry };
+  });
+}
+function combatDraft(text: string, field: string) {
+  const h = hash(text + field);
+  if (field === 'Damage') return suggestDamage(text);
+  if (field === 'Armor Class' || field === 'Hit Points') return String(10 + h % 3);
+  return String(h % 2);
+}
 const LIGHT = /light|joy|love|hope|life|sun|rise|bless|sweet|peace|gold|fair|save|heaven/i, DARK = /dark|death|dead|grave|fear|sorrow|night|ruin|blood|fall|curse|black|grief|vanity|storm/i;
 export function omen(text: string): 'favourable' | 'ill' | 'ambiguous' {
   const l = LIGHT.test(text), d = DARK.test(text);
@@ -122,14 +138,16 @@ export function inscribe(s: AmnesiacState, characterId: string, section: Section
   if (!c || idx < 0 || !field.trim() || (!value.trim() && points === null)) return s;
   const entry: SheetEntry = { section, field: field.trim(), value: value.trim(), points: NUMERIC.includes(section) ? points : null, citation: c, chapter: s.chapter };
   const characters = s.characters.map(x => (x.id === characterId ? { ...x, entries: [...x.entries, entry] } : x));
-  const who = characterName(characters[idx]!, idx);
+  const character = characters[idx];
+  if (!character) return s;
+  const who = characterName(character, idx);
   const shown = entry.points !== null ? `${entry.points >= 0 ? '+' : ''}${entry.points}` : entry.value;
   return journal({ ...s, characters }, `${who} — ${entry.field}: ${shown}`, note, c);
 }
 
 export function drawCard(s: AmnesiacState, kind: 'quest' | 'revelation', title: string, text: string) {
   const c = citation(s, text); if (!c || !title.trim()) return s;
-  const card: DeckCard = { id: uid(s, kind[0]!), kind, title: title.trim(), text, citation: c, done: false, chapter: s.chapter };
+  const card: DeckCard = { id: uid(s, kind === 'quest' ? 'q' : 'r'), kind, title: title.trim(), text, citation: c, done: false, chapter: s.chapter };
   return journal({ ...s, cards: [...s.cards, card] }, `${kind === 'quest' ? 'Quest' : 'Revelation'}: ${card.title}`, text, c);
 }
 export const toggleCard = (s: AmnesiacState, id: string): AmnesiacState => ({ ...s, cards: s.cards.map(c => (c.id === id ? { ...c, done: !c.done } : c)) });
@@ -142,7 +160,7 @@ export const recordCoin = (s: AmnesiacState, face: string, question: string): Am
 
 export function advancePhase(s: AmnesiacState): AmnesiacState {
   const i = PHASES.indexOf(s.phase);
-  if (i < 2) return { ...s, phase: PHASES[i + 1]!, current: null };
+  if (i < 2) return { ...s, phase: PHASES[i + 1] ?? 'resolution', current: null };
   return { ...s, chapter: s.chapter + 1, phase: 'development', current: null, journal: [...s.journal, { chapter: s.chapter, phase: 'resolution', heading: `Chapter ${s.chapter} closed`, text: 'The book is turned to a new chapter.', citation: null }] };
 }
 
@@ -153,30 +171,65 @@ export function isAmnesiacSave(x: unknown): x is AmnesiacState {
 // ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———
 export type SuggestTarget = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
 export interface Suggestion { title: string; note: string; points: number }
-const pick = <T,>(xs: T[], h: number, k = 0) => xs[(h >>> k) % xs.length]!;
+const pick = (xs: readonly string[], h: number, k = 0) => xs[(h >>> k) % xs.length] ?? '';
+
+/** Independent interpretive lenses keep drafts grounded without a shared filler paragraph. */
+function readingLens(a: string, b: string, theme: string, h: number, variant: number) {
+  const frames = [
+    `Read "${a}" as a material rather than an idea: something that stains a sleeve, blunts a tool, or leaves a trace on the road. "${b}" becomes the evidence someone tried to remove. The party can follow that trace without yet knowing who left it.`,
+    `The sentence offers a custom: whenever people speak of "${a}", they must surrender something associated with "${b}". No one agrees on why. An older inhabitant remembers an exception, but insists that the exception is more dangerous than the rule.`,
+    `Take "${a}" literally, then let "${b}" contradict it. A familiar object now serves an unfamiliar purpose; the person who understands that purpose has reason to keep quiet. A small exchange could reveal more than a grand confession.`,
+    `The sound of "${a}" supplies a name; "${b}" supplies what that name has come to conceal. Two witnesses pronounce it differently. Their disagreement opens a route into the story, rather than settling its history in advance.`,
+    `Move the sentence into the body: "${a}" becomes a practiced gesture, and "${b}" the hesitation that interrupts it. The gesture works even without a remembered teacher. Its origin can wait until someone recognizes it.`,
+    `Treat "${a}" as a debt and "${b}" as its payment. Someone has already paid once and refuses to pay again. The passage becomes a dispute over ${theme}, with no obvious villain and no harmless choice.`,
+    `What if "${b}" belongs to the landscape, while "${a}" belongs to the traveller? Their meeting leaves a physical mark. On the next visit that mark may be a boundary, a warning, or the beginning of a local ritual.`,
+    `Reverse the sentence's apparent authority: "${a}" is the account people repeat, while "${b}" is what an overlooked witness noticed. Neither account is complete. Let the next encounter expose a concrete difference between them.`,
+    `Make "${a}" scarce and "${b}" commonplace. A thing once discarded is now carefully counted. The party arrives during an argument over the last portion, and must decide whether scarcity justifies the keeper's demands.`,
+    `Use "${b}" as a sign of passage: a scrape on stone, a knot in a cord, an empty place at a table. "${a}" names the person expected to return. The sign is fresh, although the inhabitants insist no one has come this way.`,
+    `The passage can describe a bargain made in ignorance. "${a}" was promised; "${b}" was delivered instead. Both sides claim the wording supports them. Something useful remains in the disputed gift, but accepting it may acknowledge the bargain.`,
+    `Shrink the scale: "${a}" is not a kingdom's fate but one person's daily work, interrupted by "${b}". The interruption is tangible and repairable. Helping with it earns a specific confidence, not an entire backstory.`,
+  ];
+  return frames[((hash(a + b + theme) % frames.length) + variant) % frames.length] ?? frames[0] ?? '';
+}
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
-  const kw = keywords(text, 4); const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
-  const o = omen(text), m = motifs(text), theme = m[0] ?? pick(['memory', 'water', 'power', 'faith'], h, 3);
-  const mood = o === 'favourable' ? pick(['a fragile hope', 'an unearned grace', 'a warmth no one trusts'], h, 2) : o === 'ill' ? pick(['a dread that will not lift', 'an old wound reopening', 'a debt coming due'], h, 2) : pick(['an uncertainty that sharpens every sense', 'a question no one dares to ask', 'a balance that could tip either way'], h, 2);
-  const echo = `The words "${a}" and "${b}" linger like a half-remembered dream.`;
+  const kw = keywords(text, 4);
+  const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
+  const o = omen(text), theme = motifs(text)[0] ?? pick(['memory', 'water', 'power', 'faith'], h, 3);
+  const lens = readingLens(a, b, theme, h, variant);
   const name = variant ? cap(b.slice(0, Math.ceil(b.length / 2)) + a.slice(-Math.ceil(a.length / 2))).replace(/[’']/g, '') : suggestName(text);
-  const points = variant ? (hash(text + variant) % 8) - 2 : suggestPoints(text);
+  const points = variant ? (hash(text + variant) % 4) - 1 : suggestPoints(text);
   switch (target) {
     case 'place': {
-      const kind = opts.kind ?? 'region';
-      const land = kind === 'region' ? pick(['a coastline of black stone', 'a valley drowned in fog', 'a ridge of broken teeth against the sky', 'a plain where the grass grows grey'], h) : pick(['a hall with no visible door', 'a tower whose stairs descend', 'a chapel half-swallowed by the earth', 'a warehouse that smells of salt and ink'], h);
-      return { title: name, points, note: `${name} is ${land}. ${echo} Those who pass through speak of ${c}, and of ${mood}. Its history is tangled with ${theme}; what lies hidden here will only surface when the story demands it.` };
+      const building = opts.kind === 'building';
+      const land = pick(building ? ['a workshop built around a sealed well', 'a watchhouse whose upper room is rented to strangers', 'a storehouse with a courtyard open to the rain', 'a meeting hall divided by a locked partition', 'a mill that operates only after sunset', 'an abandoned bathhouse used as a market'] : ['a coast cut by narrow channels', 'a valley crossed by disused roads', 'a wooded ridge above a shallow lake', 'a plain marked by stone enclosures', 'a marsh threaded with raised footpaths', 'a hillside of terraces and exposed foundations'], h);
+      const opening = pick([`${name}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
+      return { title: name, points, note: `${opening}
+
+${lens}` };
     }
     case 'character': {
       const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
-      const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : f === 'Damage' ? suggestDamage(text) : sec === 'Combat' ? String(5 + (h % 16)) : sec === 'Money' ? `${3 + (h % 40)} coins` : cap(kw.slice(0, 2).join(' and ') || a);
-      const why = NUMERIC.includes(sec) ? `${points >= 0 ? 'A gift' : 'A failing'} surfaces in ${f.toLowerCase()} (${points >= 0 ? '+' : ''}${points}): the passage speaks of ${a}, and something in the body remembers it before the mind does.` : `${f}: ${value || a}. The sentence returns like a fragment of a lost life — ${echo.toLowerCase()} It carries ${mood}, and hints at a past bound up with ${theme}.`;
-      return { title: value, note: why, points };
+      const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
+      const opening = NUMERIC.includes(sec) ? `${f}: ${points >= 0 ? '+' : ''}${points}. ${pick(['A small aptitude is tested rather than assumed.', 'This is a narrow advantage, not mastery.', 'The passage suggests a limitation alongside a useful habit.'], h, 5)}` : pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
+      return { title: value, points, note: `${opening}
+
+${lens}` };
     }
-    case 'quest': return { title: `The ${cap(a)} and the ${cap(b)}`, points, note: `A task presses on the party: seek out what the ${a} conceals before ${mood} overtakes them. Somewhere beyond the known map lies the ${b}, and with it an answer touching ${theme}.` };
-    case 'revelation': return { title: `What the ${cap(a)} Hid`, points, note: `A truth breaks the surface: the ${a} was never what it seemed. Its link to the ${b} reveals ${mood}, and everything believed about ${theme} must be read again.` };
-    case 'action': return { title: pick(['Press onward', 'Search the surroundings', 'Speak with the stranger', 'Stand and fight', 'Hide and watch'], h), points, note: `The omen is ${o}. ${o === 'favourable' ? 'The attempt succeeds, though not as planned' : o === 'ill' ? 'The attempt falters and exacts a cost' : 'The outcome hangs in the balance — flip the Coin of Fate if needed'}. The ${a} shapes what follows; ${echo}` };
-    default: return { title: `Of ${cap(a)}`, points, note: `${echo} The passage settles over the scene with ${mood}. Perhaps it is a memory, perhaps a warning about ${theme}; the amnesiac writes it down so that it will not be lost again.` };
+    case 'quest': return { title: `The ${cap(a)} and the ${cap(b)}`, points, note: `${pick([`Recover a missing object marked with "${a}" before its owner leaves.`, `Escort the keeper of "${a}" to a place associated with "${b}".`, `Find out who exchanged "${a}" for "${b}", and what remains unpaid.`, `Carry a warning concerning "${b}" to the people who depend on "${a}".`], h)}
+
+${lens}` };
+    case 'revelation': return { title: `What the ${cap(a)} Hid`, points, note: `${pick([`The accepted account of "${a}" omits an exchange involving "${b}".`, `Someone has deliberately used "${a}" as another name for "${b}".`, `A witness recognizes "${b}" where the party expected "${a}".`, `The thing called "${a}" has changed hands without changing its name.`], h)}
+
+${lens}` };
+    case 'action': {
+      const outcome = o === 'favourable' ? pick(['The party gains ground, but leaves a visible trace.', 'The attempt works; an overlooked bystander notices how.', 'The immediate obstacle yields, exposing something worth examining.'], h, 3) : o === 'ill' ? pick(['The attempt is interrupted; something useful is left out of reach.', 'Progress costs time, and someone else reaches the scene first.', 'The party must retreat or surrender something it meant to keep.'], h, 3) : pick(['Two approaches remain possible, each with a different cost.', 'The attempt reaches a turning point before its outcome is clear.', 'A witness offers help, but asks the party to choose whom to trust.'], h, 3);
+      return { title: pick(['Press onward', 'Search the surroundings', 'Speak with the stranger', 'Stand and fight', 'Hide and watch', 'Offer an exchange'], h), points, note: `${outcome}
+
+${lens}` };
+    }
+    default: return { title: `Of ${cap(a)}`, points, note: `${pick([`Today the party encountered "${a}" in a form no one expected.`, `The journal begins with a detail from the passage: "${b}".`, `Not everything in the sentence becomes fact. For now, "${a}" gives the scene its centre.`, `Someone copied "${a}" into the margin and underlined "${b}" twice.`], h)}
+
+${lens}` };
   }
 }
