@@ -210,7 +210,7 @@ export function isAmnesiacSave(x: unknown): x is AmnesiacState {
 
 // ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———
 export type SuggestTarget = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
-export interface Suggestion { title: string; note: string; points: number }
+export interface Suggestion { title: string; note: string; points: number; field?: string; attribute?: string }
 const pick = (xs: readonly string[], h: number, k = 0) => xs[(h >>> k) % xs.length] ?? '';
 
 /** Independent interpretive lenses keep drafts grounded without a shared filler paragraph. */
@@ -249,17 +249,19 @@ const TRAITS: [RegExp, string[]][] = [
   [/fish|net|boat|shore|sea/i, ['a straw kasa hat and a fishing rod over one shoulder', 'bare feet and salt-stained trousers']],
 ];
 const FALLBACK_TRAITS = ['a hooked nose and a habit of whistling', 'a bulbous nose and a frown fixed by long habit', 'curly red hair and a vest with too many pockets', 'a topknot and a kimono patched at the elbows', 'a square jaw and a stubble that never became a beard', 'an apron worn everywhere and a pout when ignored'];
-function characterSketch(text: string, name: string, h: number, variant: number) {
-  const both = `${name} ${text}`, fem = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i.test(both);
+const FEM = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i;
+function characterSketch(text: string, gen: { name: string; nickname: string | null; origin: string }, h: number, variant: number) {
+  const both = `${gen.nickname ?? ''} ${text}`, fem = FEM.test(both);
   const [subj, obj, pos] = fem ? ['woman', 'her', 'her'] : /\b(he|him|his|man|king|captain|father|son|brother|lord)\b/i.test(both) ? ['man', 'him', 'his'] : ['stranger', 'them', 'their'];
-  const matches = TRAITS.filter(([re]) => re.test(name)).concat(TRAITS.filter(([re]) => re.test(text)));
+  const matches = TRAITS.filter(([re]) => re.test(gen.nickname ?? '')).concat(TRAITS.filter(([re]) => re.test(text)));
   const bank = matches.length ? matches.flatMap(([, t]) => t) : FALLBACK_TRAITS;
   const trait = bank[(h + variant) % bank.length] ?? FALLBACK_TRAITS[0];
   const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
-  const bare = name.replace(/^the\s+/i, '');
+  const given = gen.name.split(' ')[0] ?? gen.name;
   const o = omen(text);
   const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
-  return `The ${subj} had ${trait}, and ${pos} ${group} invented the nickname "${bare}". ${temper}`;
+  const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
+  return `The ${subj} had ${trait}, and ${called}. ${temper}\n\nName: ${gen.origin}`;
 }
 export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
@@ -269,21 +271,25 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
   const lens = readingLens(a, b, theme, h, variant);
   const name = variant ? `The ${titleCase([a, b].join(' '))}` : descriptor(text, target);
   const points = variant ? (hash(text + variant) % 4) - 1 : suggestPoints(text);
+  const attribute = skillName(text, variant + 1);
   switch (target) {
     case 'place': {
       const building = opts.kind === 'building';
+      const gen = placeName(text, variant);
       const land = pick(building ? ['a workshop built around a sealed well', 'a watchhouse whose upper room is rented to strangers', 'a storehouse with a courtyard open to the rain', 'a meeting hall divided by a locked partition', 'a mill that operates only after sunset', 'an abandoned bathhouse used as a market'] : ['a coast cut by narrow channels', 'a valley crossed by disused roads', 'a wooded ridge above a shallow lake', 'a plain marked by stone enclosures', 'a marsh threaded with raised footpaths', 'a hillside of terraces and exposed foundations'], h);
-      const opening = pick([`${name}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
-      return { title: name, points, note: `${opening}
-
-${lens}` };
+      const opening = pick([`${gen.full}: ${land}. A traveller notices ${c} before noticing the inhabitants.`, `On the map, ${gen.name} begins as ${land}; its far boundary remains unmeasured.`, `The party reaches ${gen.name}, ${land}. Someone has left a marker at the entrance but removed its inscription.`], h, 4);
+      return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: `${opening}\n\nName: ${gen.origin}` };
     }
     case 'character': {
       const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
-      const value = NUMERIC.includes(sec) ? '' : f === 'Name' ? name : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
-      const opening = NUMERIC.includes(sec) ? `${f}: ${points >= 0 ? '+' : ''}${points}. ${pick(['A small aptitude is tested rather than assumed.', 'This is a narrow advantage, not mastery.', 'The passage suggests a limitation alongside a useful habit.'], h, 5)}` : pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
-      if (f === 'Name') return { title: value, points, note: characterSketch(text, value, h, variant) };
-      return { title: value, points, note: `${opening}
+      if (sec === 'Skills') {
+        const skill = skillName(text, variant);
+        return { title: '', points, field: skill, attribute, note: `${skill}: ${signed(points)}. ${pick(['Earned from this reading, not assumed from training.', 'A narrow advantage, tested rather than mastered.', 'The passage suggests a habit that may yet become a limitation.'], h, 5)}` };
+      }
+      if (f === 'Name') { const gen = personName(text, variant, FEM.test(text)); return { title: gen.full, points, attribute, note: characterSketch(text, gen, h, variant) }; }
+      const value = sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
+      const opening = pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
+      return { title: value, points, attribute, note: `${opening}
 
 ${lens}` };
     }
