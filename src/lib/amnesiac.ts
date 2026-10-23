@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { landscapeFeatures, nearbyPosition } from './atlas';
+import { landscapeFeatures, nearbyPosition, nextInfill, type InfillSite } from './atlas';
 import { getBook, getParagraph, hash, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
 
@@ -12,7 +12,9 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>> }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number }
+export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[] }
 /** A gambled attribute: the player picks the stake, the coin picks the sign. */
 export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
 export interface Attribute extends Gamble { value: number; chapter: number }
@@ -25,6 +27,7 @@ export interface AmnesiacState {
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
   current: Reading | null;
   conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
+  world?: LivingAtlas;
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
@@ -145,7 +148,8 @@ export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
 
 function journal(s: AmnesiacState, heading: string, text: string, c: Citation | null): AmnesiacState {
-  return { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
+  const next = { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
+  return c ? growLivingAtlas(next) : next;
 }
 export function writeJournal(s: AmnesiacState, heading: string, text: string) { return journal(s, heading || 'Entry', text, citation(s, text)); }
 
@@ -301,7 +305,7 @@ function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: 
   ];
   return `${pick(openings, hash(`${text}#structure`) + variant)}${weather ? ` ${weather}` : ''}`;
 }
-export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string } = {}, variant = 0): Suggestion {
+export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string; placeIndex?: number } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
   const kw = keywords(text, 4);
   const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
@@ -313,9 +317,9 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
   switch (target) {
     case 'place': {
       const building = opts.kind === 'building';
-      const gen = placeName(text, variant);
+  const gen = placeName(text, variant, opts.placeIndex ?? 0);
       const opening = placeSketch(text, gen, building, variant);
-      return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: `${opening}\n\nName: ${gen.origin}` };
+      return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: opening };
     }
     case 'character': {
       const f = opts.field ?? 'Name', sec = opts.section ?? 'Basics';
