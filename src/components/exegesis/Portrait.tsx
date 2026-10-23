@@ -30,7 +30,7 @@ export function Figure({ c }: { c: CharacterCard }) {
   const hunched = body.shape === 9;
   const X = (x: number) => 50 + (x - 50) * bw; // horizontal body width
   // ——— face ———
-  const fc = o('face'), [tw0, jw0, hh0, ch0] = ([[12, 9, 15, 3], [13, 12, 13, 6], [13, 13, 14, 9], [11, 8, 17, 4], [13, 6, 15, 1], [10, 9, 15, 1], [9, 12, 15, 6], [10, 7, 16, 2], [15, 13, 13, 7], [10, 13, 15, 7]][fc.shape] ?? [12, 9, 15, 3]);
+  const fc = o('face'), [tw0 = 12, jw0 = 9, hh0 = 15, ch0 = 3] = ([[12, 9, 15, 3], [13, 12, 13, 6], [13, 13, 14, 9], [11, 8, 17, 4], [13, 6, 15, 1], [10, 9, 15, 1], [9, 12, 15, 6], [10, 7, 16, 2], [15, 13, 13, 7], [10, 13, 15, 7]][fc.shape] ?? [12, 9, 15, 3]);
   const fs = [0.88, 0.94, 1, 1.06, 1.12][fc.mod] ?? 1, wsc = [1, 0.9, 1, 1.1, 1.06][fc.mod] ?? 1;
   const tw = tw0 * fs * wsc, jw = jw0 * fs * wsc, hh = hh0 * fs, chn = ch0 * fs, cx = 50, cy = 28;
   const head = `M${cx - tw} ${cy} C${cx - tw} ${cy - hh * 1.25} ${cx + tw} ${cy - hh * 1.25} ${cx + tw} ${cy} C${cx + jw} ${cy + hh * 0.6} ${cx + chn} ${cy + hh * 0.9} ${cx} ${cy + hh * 0.9} C${cx - chn} ${cy + hh * 0.9} ${cx - jw} ${cy + hh * 0.6} ${cx - tw} ${cy} Z`;
