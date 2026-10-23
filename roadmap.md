@@ -25,3 +25,8 @@
 - [x] Arrange the first three new atlas places in a broad triangle without moving saved discoveries.
 - [x] Replace inscription-driven growth with faster continuous growth only while the game is open.
 - [x] Make interior terrain and residents visible; test rules and verify live growth, interactions and saving.
+
+## Resident construction
+- [ ] Add saved, cited construction that advances during active play, from shelters to communal buildings.
+- [ ] Show buildings and progress on the world map and Building Atlas.
+- [ ] Test construction rules and verify live progress and reload in play.
