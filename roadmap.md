@@ -16,3 +16,7 @@
 - [x] Composite offline atlas illustrations from place interpretations.
 - [x] Nearby geographical discoveries with minimal natural terrain bridges.
 - [x] Full-width atlas view; test placement and verify saved places in play.
+- [ ] Gradual naming continuum without translation explanations.
+- [ ] Slow, saved interior geographical infill after three discoveries.
+- [ ] Cited residents, emerging communities and interactions.
+- [ ] Test naming, infill and community rules; verify saved atlas in play.
