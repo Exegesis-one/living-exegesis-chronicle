@@ -59,10 +59,12 @@ describe('social act × subject × participant stance', () => {
     const offered = answerDialogue(s, resident, 'I have food for you.', '');
     const gift = answerDialogue(s, resident, 'It is a gift, nothing in return.', '', offered.memory);
     expect(gift.memory.social?.move).toMatchObject({ status: 'offered', awaiting: 'terms', topic: 'food' });
+    expect(gift.memory.social?.move?.terms).toBe('it is a gift nothing in return');
     const evidence = answerDialogue(s, resident, 'I know who stole the bell.', '');
     const source = answerDialogue(s, resident, 'I saw him yesterday.', '', evidence.memory);
     expect(source.memory.social?.move?.status).toBe('unverified');
     expect(source.memory.social?.move?.proposition).toBe('i know who stole the bell');
+    expect(source.memory.social?.move?.account).toBe('i saw him yesterday');
     expect(source.memory.fact).toBeUndefined();
   });
   it('keeps an unresolved social move when the resident is visited again', () => {

@@ -8,6 +8,7 @@ export interface SocialMove {
   status: 'offered' | 'promised' | 'unverified' | 'contested' | 'disclosed' | 'withdrawn';
   awaiting: 'terms' | 'reason' | 'source' | 'repair' | 'authority';
   condition?: string | undefined;
+  account?: string | undefined; terms?: string | undefined;
 }
 export interface SocialContext { move?: SocialMove | undefined; attitude: ReactiveAttitude; reason: string }
 
@@ -31,7 +32,7 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
     return { social, options: ['I will remember that promise. When will you do it, and what would stop you?', 'Before I rely on your word, tell me when you mean to carry it out.'] };
   }
   if (speech.act === 'evidence' && pending?.status === 'unverified' && /^i (saw|witnessed)\b/.test(speech.text)) {
-    social.move = { ...pending }; social.attitude = 'curiosity';
+    social.move = { ...pending, account: speech.proposition }; social.attitude = 'curiosity';
     return { social, options: ['That is a first-hand account, if accurate. Who else can confirm it, or what can we inspect?', 'What you saw matters. How does that observation support your earlier claim?'] };
   }
   if (speech.act === 'evidence') {
@@ -75,6 +76,7 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
       ? 'Because I need food, but accepting help can leave a debt. I want to know the terms before I rely on you.'
       : 'Because accepting your word involves trust. I need to know what you expect of me.'] };
   if (pending.status === 'unverified' || pending.status === 'contested') {
+    if (/\b(saw|witness|there|found|record|letter|told|heard)\b/.test(speech.text)) social.move.account = speech.proposition;
     return { social, options: /\b(saw|witness|there|found|record|letter|told|heard)\b/.test(speech.text)
       ? ['That gives me an account to examine, not certainty. Who else can confirm it, or what can we inspect?', 'Let us separate what you observed from what you concluded. Which part could another person check?']
       : ['What supports that? Give me an observation, a witness, or something we can examine.', ...sources] };
@@ -82,10 +84,12 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
   if (pending.status === 'disclosed' || pending.awaiting === 'repair') return { social, options: ['Who needs to hear this, and what help are you asking of me?', 'What would putting it right involve? I cannot promise before I know.'] };
   if (/\b(gift|free|nothing|no catch|no payment|no debt|because)\b/.test(speech.text)) {
     social.move.awaiting = 'terms';
+    social.move.terms = speech.proposition;
     social.attitude = m.trust < 0 ? 'suspicion' : 'gratitude';
     return { social, options: m.trust < 0 ? ['A gift, you say. What made you choose me, after what passed between us?', 'I heard the terms. I would like to see what you are offering before I rely on it.']
       : ['Then thank you. Where is it, and how much can you spare?', 'No debt attached? That matters to me. What happens next?'] };
   }
   social.move.awaiting = 'terms';
-  return { social, options: [`You mean ${speech.proposition}? Is that what you are offering, and what would you want in return?`, 'Tell me the amount, the terms, and when. I have not agreed to a bargain yet.', 'Are we talking about a gift, a loan, or an exchange?'] };
+  social.move.terms = speech.proposition;
+  return { social, options: ['Is that the full offer? What would you want in return?', 'Tell me the amount, the terms, and when. I have not agreed to a bargain yet.', 'Are we talking about a gift, a loan, or an exchange?'] };
 }

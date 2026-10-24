@@ -220,7 +220,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const planned = body;
   const cadence = speechPedigree(s, c).cadence;
   if (!['acknowledge', 'thanks', 'farewell'].includes(p.act)) {
-    if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, n: string) => `; ${n.toLowerCase()}`);
+    if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
   const memory: ConversationMemory = { asked, reply: body, fact, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
