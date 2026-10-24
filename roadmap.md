@@ -72,6 +72,6 @@
 - [x] Names follow the map's dialect continuum with phoneme-grown endings.
 
 ## Social acts and participant attitudes
-- [ ] Separate what the player does with words from the subject being discussed.
-- [ ] Derive reactive attitudes from needs, trust and commitments; retain pending offers and requests for reasons across saves.
-- [ ] Share social reasoning between visits and councils; test the reported exchange and verify it in play.
+- [x] Separate what the player does with words from the subject being discussed.
+- [x] Derive reactive attitudes from needs, trust and commitments; retain pending offers and requests for reasons across saves.
+- [x] Share social reasoning between visits and councils; test the reported exchange and verify it in play.

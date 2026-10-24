@@ -27,3 +27,4 @@
 - Disputes, NPC bonds/recollections and neighbour settlements live in pure `src/lib/dispute.ts`; a dispute has at most two NPC speakers in four fixed turns, and the world pauses while its folio is open so rulings apply once to a stable scene.
 - Each land caps its buildings (`LAND_BUILDING_CAP` × lands); when full, `foundFrontier` sends the most aggrieved/frontier-trade resident beyond the convex border as a new founder place, so the survey grows outward without moving old coordinates.
 - Councils loop in pure `src/lib/council.ts` (weighted grounds) until rule/adjourn; open books auto-resume so reloads never lose play.
+- Visits and council questions share browser-safe speech-act parsing and participant appraisal; pending offers, asserted evidence and reactive attitudes save with conversation context, so topic words cannot override social intent or silently perform inventory and authority changes.
