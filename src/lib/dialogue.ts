@@ -109,7 +109,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const mem = (id?: string) => m.memories.find(x => x.id === id) ?? [...m.memories].sort((a, b) => b.weight - a.weight)[0];
   const tellMemory = (x: MindMemory, opener = true) => {
     const e = x.event.replace(/^(the stranger|they)\b/i, w => w);
-    const clause = x.kind === 'childhood' ? `I remember ${e}` : x.kind === 'turning' ? `I was changed by ${e.replace(/\btheir\b/g, 'my').replace(/\bthey\b/g, 'I')}` : /^learned\b/i.test(e) ? `I ${e}` : firstPerson(e.replace(/^./, ch => ch.toUpperCase()));
+    const clause = x.kind === 'childhood' ? `I remember ${e}` : x.kind === 'turning' ? (/^i (was|remember)\b/i.test(e) ? e.replace(/^./, ch => ch.toUpperCase()) : `I was changed by ${e}`) : /^learned\b/i.test(e) ? `I ${e}` : firstPerson(e.replace(/^./, ch => ch.toUpperCase()));
     return opener ? `When I was ${spokenAge(x.ageAtEvent)}, ${clause.replace(/^I\b/, 'I')}` : clause;
   };
   const asMemory = (x: MindMemory) => { fact = { topic: 'memory', claim: x.kind === 'childhood' && c.memory ? c.memory.text : x.event, source: 'remembered', cite: c.memory?.citation.cite }; next = { kind: 'memory', id: x.id }; };

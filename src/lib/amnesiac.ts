@@ -300,7 +300,9 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   }
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
   const reading = readAt(rollDice(random));
-  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
+  // Names follow the map's dialect continuum: a settlement's people sound like its ground.
+  const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === community!.siteId));
+  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name', dialectIndex });
   const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
   // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
@@ -628,7 +630,7 @@ function placeSketch(text: string, gen: ReturnType<typeof placeName>, building: 
   ];
   return `${pick(openings, hash(`${text}#structure`) + variant)}${weather ? ` ${weather}` : ''}`;
 }
-export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string; placeIndex?: number } = {}, variant = 0): Suggestion {
+export function suggestEntry(text: string, target: SuggestTarget, opts: { field?: string; section?: Section; kind?: 'region' | 'building'; who?: string; placeIndex?: number; dialectIndex?: number } = {}, variant = 0): Suggestion {
   const h = hash(`${text}#${target}#${opts.field ?? ''}#${variant}`);
   const kw = keywords(text, 4);
   const [a = 'silence', b = 'ash', c = 'tide'] = variant ? [...kw.slice(variant % Math.max(1, kw.length)), ...kw] : kw;
@@ -651,7 +653,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
         const skill = skillName(text, variant);
         return { title: '', points, field: skill, attribute, note: `${skill}: ${signed(points)}. ${pick(['Earned from this reading, not assumed from training.', 'A narrow advantage, tested rather than mastered.', 'The passage suggests a habit that may yet become a limitation.'], h, 5)}` };
       }
-      if (f === 'Name') { const gen = personName(text, variant, FEM.test(text)); return { title: gen.full, points, attribute, note: characterSketch(text, gen, h, variant) }; }
+      if (f === 'Name') { const gen = personName(text, variant, FEM.test(text), opts.dialectIndex); return { title: gen.full, points, attribute, note: characterSketch(text, gen, h, variant) }; }
       const value = f === 'Occupation' || f === 'Class' ? roleFor(text,variant) : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
       const opening = pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
       return { title: value, points, attribute, note: `${opening}
