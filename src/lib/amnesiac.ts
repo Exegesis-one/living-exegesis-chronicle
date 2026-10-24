@@ -293,7 +293,7 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
   const occupation = occupationFor(reading.text, settlementTier(built, population), hash(`${reading.cite}#trade#${world.ticks}`));
   const id = `resident-${world.ticks}`;
-  const remembered = foundationalMemory(reading.text, world.ticks);
+  const remembered = foundationalMemory(reading.text);
   const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
@@ -322,7 +322,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     if (b.completedTick !== undefined) return b;
     const progress = Math.min(ATLAS_BUILDING_STEPS, b.progress + 1);
     if (progress < ATLAS_BUILDING_STEPS) return { ...b, progress };
-    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation });
+    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation, tick: world.ticks });
     return { ...b, progress, completedTick: world.ticks };
   });
   for (const community of world.communities) {
@@ -358,7 +358,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     if (!position) continue;
     const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
     buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
-    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation });
+    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation, tick: world.ticks });
   }
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };
 }
