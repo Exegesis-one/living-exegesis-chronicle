@@ -181,7 +181,8 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
   for (let i = 0; i < prehistory; i++) s = growLivingAtlas(s);
-  return { ...addCharacter(applyRoll(s, rollDice(r))), awakening: true };
+  const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1)!;
+  return { ...woke, characters: [hero, ...woke.characters.slice(0, -1)], awakening: true };
 }
 /** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
 export function awakeningDraft(text: string, variant = 0) {
