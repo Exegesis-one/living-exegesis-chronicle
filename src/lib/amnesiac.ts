@@ -410,7 +410,9 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   const occupation = asker.entries.find(e => e.field === 'Occupation')?.value;
   const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks, occupation);
   if (!question) return { ...s, characters };
-  const told = asker.memory?.text;
+  // Residents alternate between telling their own memory and retelling the latest one they heard.
+  const retell = (world.ticks / ATLAS_QUESTION_STEPS) % 2 === 1 ? asker.heard?.at(-1) : undefined;
+  const told = retell ?? asker.memory?.text;
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId
     ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs),
       ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
@@ -423,13 +425,13 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
     journal.push({ chapter: s.chapter, phase: s.phase, heading: `A dispute begins in ${community.name}`, text: `${characterName(asker, 0)} asks: ${question.text}`, citation: question.citation, tick: world.ticks });
   }
   // A memory carried by enough residents crystallises into the community's myth.
-  const holder = asker.memory;
+  const holder = told ? characters.find(c => c.memory?.text === told)?.memory : undefined;
   if (holder && told) {
     const carriers = characters.filter(c => c.memory?.text === told || c.heard?.includes(told)).length;
     if (carriers >= MYTH_THRESHOLD && !communities.some(g => g.myths?.some(m => m.memory === told))) {
       const myth = { text: holder.myth, memory: told, citation: { ...holder.citation, note: holder.myth }, tick: world.ticks };
       communities = communities.map(g => g.id === community.id ? { ...g, myths: [...(g.myths ?? []), myth] } : g);
-      journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What ${characterName(asker, 0)} once remembered — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
+      journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What was once one neighbour's memory — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
     }
   }
   return { ...s, characters, world: { ...world, communities }, journal: [...s.journal, ...journal] };
