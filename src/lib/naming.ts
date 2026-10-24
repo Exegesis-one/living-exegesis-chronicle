@@ -1,6 +1,7 @@
 // Pure, non-AI naming device: a passage keyword is translated into Gaelic, Japanese, Hindi/Sanskrit or
 // Spanish, and that foreign sound is morphed back into an English-sounding (Anglican) name or toponym.
 import { hash } from './library';
+import { BUILDING_WORDS, CHARACTER_ROLES, GEOGRAPHICAL_FEATURES, ITEM_WORDS, itemKindOf, phoneticRoot, resonantTerm, type ItemKind } from './name-banks';
 
 export const TONGUES = ['Gaelic', 'Japanese', 'Hindi', 'Spanish'] as const;
 export type Tongue = (typeof TONGUES)[number];
@@ -8,6 +9,9 @@ type Gloss = [RegExp, string, Record<Tongue, string>];
 
 /** Concept → translations. Spellings are simplified romanisations used only as sound sources. */
 export const LEXICON: Gloss[] = [
+  [/^wisdom$|^wise$/i, 'wisdom', { Gaelic: 'gliocas', Japanese: 'chie', Hindi: 'prajna', Spanish: 'sabiduria' }],
+  [/^woe$|^grief$|^sorrow$/i, 'woe', { Gaelic: 'bron', Japanese: 'kanashimi', Hindi: 'shok', Spanish: 'pena' }],
+  [/^madness$|^lunacy$/i, 'madness', { Gaelic: 'gealtacht', Japanese: 'kyoki', Hindi: 'unmad', Spanish: 'locura' }],
   [/fire|flame|burn|smold|smould|blaze/i, 'fire', { Gaelic: 'teine', Japanese: 'hono', Hindi: 'agni', Spanish: 'fuego' }],
   [/coal|ash|soot|cinder|lignite|ember/i, 'coal', { Gaelic: 'gual', Japanese: 'sumi', Hindi: 'koyla', Spanish: 'carbon' }],
   [/water|wet|rain|drip|sink|flow|leak/i, 'water', { Gaelic: 'uisce', Japanese: 'mizu', Hindi: 'jala', Spanish: 'agua' }],
@@ -48,12 +52,16 @@ export function glosses(text: string): Gloss[] {
   const words = text.toLowerCase().match(/[a-z’'-]{3,}/g) ?? [];
   const found: Gloss[] = [];
   for (const w of words) for (const g of LEXICON) if (g[0].test(w) && !found.includes(g)) found.push(g);
-  return found.length ? found : [FALLBACK];
+  if (found.length) return found;
+  // Unknown words retain their own sound instead of all collapsing into silence.
+  const distinct = [...new Set(words)].filter(w => !/^(there|which|their|these|those|would|could|should|about|other|being|every|where|after|before|while|shall|that|this|with|from|have|were|they|them|than|then|but|and|the)$/.test(w)).sort((a,b) => b.length-a.length).slice(0,3);
+  return distinct.length ? distinct.map(w => [/./, w, { Gaelic: w, Japanese: w, Hindi: w, Spanish: w }] as Gloss) : [FALLBACK];
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Respell foreign phonetics as English sounds (e.g. kuro → cor, uisce → wisk, bhaya → bay). */
 export function anglicize(word: string) {
+  const heard = phoneticRoot(word); if (heard) return heard;
   let w = word.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const rules: [RegExp, string][] = [
     [/bh/g, 'b'], [/dh/g, 'd'], [/mh|bh/g, 'v'], [/aoi|ao/g, 'ee'], [/ui/g, 'wi'], [/^u/, 'w'], [/sc/g, 'sk'],
@@ -71,7 +79,7 @@ const join = (stem: string, end: string) => cap(stem.replace(/[aeiouy]$/, '') + 
 const VIVID = /\b(wan|pale|smoldering|smouldering|singular|broken|swift|silent|lame|blind|weeping|grim|wild|black|red|grey|gray|old|brave|cunning|mad|lunatic|wicked|innocent|drowned|burned|holy|crooked|gaunt|tall|little|spanish|foreign|lonely|hollow)\b/i;
 const ROLE = /\b(captain|king|queen|priest|monk|knight|soldier|sailor|stranger|widow|hunter|fisherman|merchant|scholar|prophet|giant|ghost|beggar|maid|witch|poet|doctor|thief|warrior|traveller|traveler|master|servant|lord|lady)\b/i;
 
-export interface GeneratedName { name: string; nickname: string | null; full: string; origin: string; tongue: Tongue; root: string; foreign: string }
+export interface GeneratedName { name: string; nickname: string | null; full: string; origin: string; tongue: Tongue; root: string; foreign: string; role: string }
 
 /** Anglican-sounding personal name derived from a passage keyword; adds a nickname when the passage supports one. */
 export function personName(text: string, variant = 0, feminine = false): GeneratedName {
@@ -87,7 +95,16 @@ export function personName(text: string, variant = 0, feminine = false): Generat
   const name = `${given} ${surname}`;
   const full = nickname ? `${given} "${nickname}" ${surname}` : name;
   const origin = `"${g[1]}" in ${tongue} is "${foreign}", heard as ${given}; "${g2[1]}" in ${tongue2} is "${foreign2}", worn down to ${surname}.`;
-  return { name, nickname, full, origin, tongue, root: g[1], foreign };
+  const role = roleFor(text, variant);
+  return { name, nickname, full, origin, tongue, root: g[1], foreign, role };
+}
+
+export function roleFor(text: string, variant = 0) {
+  const explicit = text.match(ROLE)?.[1];
+  if (explicit) return cap(explicit.toLowerCase());
+  const bank = /wisdom|book|word|read|learn/i.test(text) ? ['Scholar', 'Scribe', 'Keeper'] : /sea|ship|fish|sail/i.test(text) ? ['Sailor', 'Fisher', 'Guide'] : /stone|fire|iron|coal/i.test(text) ? ['Mason', 'Smith', 'Carpenter'] : CHARACTER_ROLES;
+  const g = glosses(text)[0] ?? FALLBACK;
+  return resonantTerm(anglicize(g[2].Gaelic), bank, variant);
 }
 
 // ——— Geography ———
@@ -119,6 +136,7 @@ export function placeDialect(discoveryIndex: number) {
   return PLACE_DIALECTS[step <= 6 ? step : 12 - step] ?? 'Gaelic';
 }
 const EUROPEAN_ROOTS: Record<string, [string, string, string]> = {
+  wisdom: ['sagesse', 'weisheit', 'mudrost'], woe: ['chagrin', 'leid', 'gore'], madness: ['folie', 'wahnsinn', 'bezumie'],
   fire: ['feu', 'feuer', 'ogon'], coal: ['charbon', 'kohle', 'ugol'], water: ['eau', 'wasser', 'voda'],
   sea: ['mer', 'meer', 'more'], river: ['riviere', 'fluss', 'reka'], stone: ['pierre', 'stein', 'kamen'],
   mountain: ['mont', 'berg', 'gora'], tree: ['arbre', 'baum', 'derevo'], dark: ['sombre', 'dunkel', 'temny'],
@@ -135,7 +153,7 @@ type PlaceTongue = Tongue | 'French' | 'German' | 'Russian';
 const DIALECT_PAIRS: [PlaceTongue, PlaceTongue][] = [['Gaelic', 'Gaelic'], ['French', 'Gaelic'], ['French', 'Spanish'], ['Spanish', 'German'], ['German', 'Russian'], ['Russian', 'Japanese'], ['Japanese', 'Hindi']];
 function placeRoot(g: Gloss, language: PlaceTongue) {
   if (language === 'French' || language === 'German' || language === 'Russian') {
-    return (EUROPEAN_ROOTS[g[1]] ?? EUROPEAN_ROOTS['silence'])?.[language === 'French' ? 0 : language === 'German' ? 1 : 2] ?? 'silence';
+    return EUROPEAN_ROOTS[g[1]]?.[language === 'French' ? 0 : language === 'German' ? 1 : 2] ?? g[1];
   }
   return g[2][language];
 }
@@ -149,13 +167,26 @@ export function placeName(text: string, variant = 0, discoveryIndex?: number): G
     const second = gs[(variant + 1) % gs.length] ?? g;
     const firstSound = anglicize(placeRoot(g, pair[0]));
     const secondSound = anglicize(placeRoot(second, pair[1]));
-    const name = stage === 0 ? cap(`${terrain === 'mountain' ? 'Dun' : terrain === 'river' || terrain === 'lake' ? 'Inver' : terrain === 'forest' ? 'Coill' : 'Bally'}${firstSound}`) : cap(`${firstSound}${secondSound}`);
+    const feature = resonantTerm(`${firstSound}${secondSound}`, GEOGRAPHICAL_FEATURES[terrain], variant);
+    const name = `${cap(firstSound)}${secondSound === firstSound ? '' : cap(secondSound)} ${feature}`;
     return { name, epithet: null, full: name, terrain, origin: '' };
   }
   const name = join(anglicize(foreign), suffix);
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
   const epithet = rich ? EPITHET[terrain][(h >> 5) % 2] ?? null : null;
   return { name, epithet, full: epithet ? `${name}, ${epithet}` : name, terrain, origin: `"${g[1]}" in ${tongue} is "${foreign}"; with the old ${terrain} ending "-${suffix}" it became ${name}.` };
+}
+
+/** One phonetic pipeline, with separate functional vocabularies for built and carried things. */
+export function functionalName(text: string, domain: 'building' | 'item', variant = 0, opts: { buildingKind?: keyof typeof BUILDING_WORDS; itemKind?: ItemKind; discoveryIndex?: number } = {}) {
+  const gs = glosses(text), first = gs[variant % gs.length] ?? FALLBACK, second = gs[(variant+1)%gs.length] ?? first;
+  const dialect = placeDialect(opts.discoveryIndex ?? 0);
+  const pair = DIALECT_PAIRS[PLACE_DIALECTS.indexOf(dialect)] ?? ['Gaelic', 'Gaelic'];
+  const a = anglicize(placeRoot(first,pair[0])), b = anglicize(placeRoot(second,pair[1]));
+  const kind = opts.itemKind ?? itemKindOf(text);
+  const bank = domain === 'building' ? BUILDING_WORDS[opts.buildingKind ?? 'any'] : ITEM_WORDS[kind];
+  const term = resonantTerm(`${a}${b}`,bank,variant);
+  return { name: `${cap(a)}${a === b ? '' : cap(b)} ${term}`, term, kind };
 }
 
 // ——— Skills earned through exegesis ———
