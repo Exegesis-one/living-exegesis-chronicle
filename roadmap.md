@@ -82,8 +82,8 @@
 - [x] Verify evidence relevance, ownership, saving and the live People/council flow.
 
 ## Common knowledge, ontology and causal settlements
-- [ ] Fix the council/visit crash from negative seed indexes.
-- [ ] Ontology extracted deterministically from the corpus + occupation + geography; NPC known concepts; answer everyday objects from lived experience.
-- [ ] Atlas: switch between picked places without closing.
-- [ ] Atlas fill: roads, woods and features between everything.
-- [ ] More architecture with causal dependents (farm → barn/well, chapel → rectory/graveyard).
+- [x] Fix the council/visit crash from negative seed indexes.
+- [x] Ontology extracted deterministically from the corpus + occupation + geography; NPC known concepts; answer everyday objects from lived experience.
+- [x] Atlas: switch between picked places without closing.
+- [x] Atlas fill: roads, woods and features between everything.
+- [x] More architecture with causal dependents (farm → barn/well, chapel → rectory/graveyard).
