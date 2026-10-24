@@ -48,7 +48,7 @@ describe('disputes', () => {
   it('the player may ask their own question and the resident remembers it', () => {
     const { asker } = withQuestion(grown);
     const r = askOwnQuestion(grown, asker.id, 'Why does this matter?');
-    expect(r.reply).toContain('considers');
+    expect(r.state.characters.find(c => c.id === asker.id)?.recollections?.at(-1)?.conversation?.asked).toBe('Why does this matter?');
     expect(r.state.characters.find(c => c.id === asker.id)?.recollections?.at(-1)?.stance).toBe('asked');
   });
 });

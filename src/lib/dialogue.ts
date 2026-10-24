@@ -92,6 +92,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (p.act === 'offer') body = `My priority is ${DRIVE_LABEL[life.drive].replace(/their/g, 'my')}. What are you offering to do?`;
   else if (p.act === 'repeat') body = fact ? `You are right; I repeated myself. My claim was ${lower(fact.claim)}. ${evidence(fact)}` : 'You are right. I have not given you a useful answer. Which part should we examine?';
   else if (p.act === 'proof' || p.act === 'contradict') body = fact ? evidence(fact) : 'Which claim do you want me to support? I do not want to defend something neither of us has said.';
+  else if (/\b(why does this matter|why does that matter|matter to you|who would lose)\b/.test(p.text)) {
+    body = `My stake is ${DRIVE_LABEL[life.drive].replace(/their/g, 'my')}. ${justificationOf(c)}. Tell me the proposed change and I can say who I expect it to hurt.`;
+    fact = { topic: 'motive', claim: DRIVE_LABEL[life.drive].replace(/their/g, 'my'), source: 'interpretation' };
+  }
   else if (p.act === 'detail' || p.act === 'cause') {
     const event = facts.find(f => f.source === 'observed' && f !== fact && (!fact || f.topic === fact.topic));
     body = fact ? p.act === 'cause' ? `You are asking how ${lower(fact.claim)}. ${fact.source === 'heard' || fact.source === 'remembered' ? 'I do not know the mechanism. Having an account of it is not the same as knowing its cause.' : 'I saw the result, but the record I have does not establish its cause.'}` : event ? `${firstPerson(clean(event.claim))}. That is another event I can place beside the account, not evidence that the two have the same cause.` : `The detail I have is ${lower(fact.claim)}. I cannot supply names or circumstances that I never recorded.` : 'What are you asking me to explain? Name the event or the rule, and I will tell you what I actually know.';
