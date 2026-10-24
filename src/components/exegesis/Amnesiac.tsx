@@ -15,10 +15,13 @@ import { SettlementBuildings } from './SettlementBuildings';
 import { MAX_STAKE } from '@/lib/naming';
 import { hash } from '@/lib/library';
 import { combatVitals } from '@/lib/conflict';
+import { Inventory, inventoryOwners } from './Inventory';
+import { createItem, itemDraft } from '@/lib/inventory';
+import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
 
-type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action';
+type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
 type Tab = 'journal' | 'characters' | 'atlas' | 'map' | 'cards' | 'shelf';
-const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
+const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['item', 'Item'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
   const [s, setS] = useState(initial);
@@ -92,14 +95,14 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           {tab === 'atlas' && <>{(s.places.length ? s.places.map(p => (
             <article key={p.id} className="panel p-4"><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.name)} /><div className="mt-3 flex gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><h3 className="break-words text-xl">{p.name}</h3><span className="label">{p.terrain ?? p.kind} · ch. {p.chapter}</span></div>
               {!!p.attributes?.length && <p className="label mt-1">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value} (${a.face})`).join(' · ')}</p>}</div></div>
-              <p className="mt-2 whitespace-pre-line">{p.description}</p><p className="label mt-2">{p.citation.cite}</p></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}<SettlementBuildings buildings={s.world?.buildings ?? []} /></>}
+              <p className="mt-2 whitespace-pre-line">{p.description}</p><p className="label mt-2">{p.citation.cite}</p><Inventory s={s} setS={setS} owner={{kind:'place',id:p.id}} /></article>)) : <p className="text-muted-foreground">No place has been charted.</p>)}<SettlementBuildings buildings={s.world?.buildings ?? []} renderInventory={b => <Inventory s={s} setS={setS} owner={{kind:'building',id:b.id}} />} /></>}
            {tab === 'map' && <><SurveyAtlas places={s.places} world={s.world} /><Communities s={s} onVisit={(community,resident,topic,questionId) => { setS(current => visitCommunity(current,community,resident,topic,questionId)); setTab('journal'); }} /></>}
-          {tab === 'cards' && (['quest', 'revelation'] as const).map(k => (
+          {tab === 'cards' && <><Inventory s={s} setS={setS} />{(['quest', 'revelation'] as const).map(k => (
             <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
               <div className="grid gap-3 sm:grid-cols-2">{s.cards.filter(c => c.kind === k).map(c => (
                 <article key={c.id} className={`panel p-3 ${c.done ? 'opacity-60' : ''}`}><h4 className={`text-lg ${c.done ? 'line-through' : ''}`}>{c.title}</h4><p className="text-sm">{c.text}</p><p className="label mt-1">{c.citation.cite}</p>
                   <Button size="sm" variant="ghost" className="btn-ghost mt-2" onClick={() => setS(toggleCard(s, c.id))}>{c.done ? 'Reopen' : k === 'quest' ? 'Complete' : 'Unveil'}</Button></article>))}</div>
-            </section>))}
+            </section>))}</>}
           {tab === 'shelf' && Array.from({ length: TOTAL_BOOKS }, (_, i) => getBook(i)).map(b => <p key={b.id}><span className="seal">{b.id + 1}</span> <span className="font-display">{b.title}</span> — {b.author}, {b.year} · {b.pages} pages · <a className="underline" href={b.source} target="_blank" rel="noreferrer">source</a></p>)}
         </div>
       </aside>
@@ -119,12 +122,18 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
   const [variant, setVariant] = useState(0);
   const [gambleOn, setGambleOn] = useState(false); const [attr, setAttr] = useState(''); const [stake, setStake] = useState(1);
   const [lastFlip, setLastFlip] = useState<string | null>(null);
+  const [itemKind,setItemKind] = useState<ItemKind | 'auto'>('auto');
+  const [itemUse,setItemUse] = useState('');
+  const [itemOwner,setItemOwner] = useState('');
+  const owners = inventoryOwners(s);
+  const owner = owners.find(o => o.value === itemOwner) ?? owners[0];
   useEffect(() => { setVariant(0); setLastFlip(null); }, [text]);
   useEffect(() => { if (section === 'Skills') setField(suggestEntry(text, 'character', { section: 'Skills' }, variant).field ?? ''); }, [text, section, variant]);
   useEffect(() => {
+    if (target === 'item') {const draft = itemDraft(text,variant,itemKind === 'auto' ? undefined : itemKind);setTitle(draft.title);setNote(draft.note);setItemUse(draft.use);return;}
     const sg = suggestEntry(text, target, { field, section, kind, placeIndex: s.places.length }, variant);
     setTitle(sg.title); setNote(sg.note); setPoints(sg.points); setAttr(sg.attribute ?? '');
-  }, [text, target, field, section, kind, variant, s.places.length]);
+  }, [text, target, field, section, kind, variant, s.places.length, itemKind]);
   const canGamble = target === 'character' || target === 'place';
   const suggest = () => setVariant(v => v + 1);
   const commit = () => {
@@ -135,15 +144,17 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
     if (target === 'place') setS(chartPlace(s, title, kind, note, gamble));
     if (target === 'quest' || target === 'revelation') setS(drawCard(s, target, title, note));
     if (target === 'action') setS(resolveAction(s, title, note));
+    if (target === 'item' && owner) setS(createItem(s,owner.owner,title,note,itemDraft(text,variant,itemKind === 'auto' ? undefined : itemKind).kind,itemUse));
     if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); const added = n.characters[n.characters.length - 1]; if (!added) return; id = added.id; setWho(id); } setS(inscribe(n, id, section, field, title, isNum ? points : null, note, gamble)); }
   };
-  const label = target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
-  const ready = target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
+  const label = target === 'item' ? 'Item name' : target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
+  const ready = target === 'item' ? owner && title.trim() && note.trim() : target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
   return (
     <div className="space-y-3 border-t border-ink/30 pt-3">
       <p className="label">Interpret this passage as…</p>
       <div className="flex flex-wrap gap-1">{TARGETS.map(([k, v]) => <Button key={k} size="sm" variant={target === k ? 'default' : 'outline'} onClick={() => setTarget(k)}>{v}</Button>)}</div>
       {target === 'place' && <select aria-label="Place kind" className="field" value={kind} onChange={e => setKind(e.target.value as 'region')}><option value="region">Region on the World Map</option><option value="building">Building for the Atlas</option></select>}
+      {target === 'item' && <div className="grid gap-2 sm:grid-cols-2"><select aria-label="Item type" className="field" value={itemKind} onChange={e => setItemKind(e.target.value as ItemKind | 'auto')}><option value="auto">From the passage</option>{Object.keys(ITEM_WORDS).map(k => <option key={k} value={k}>{k}</option>)}</select><select aria-label="Item owner" className="field" value={owner?.value ?? ''} onChange={e => setItemOwner(e.target.value)}>{!owners.length && <option value="">No character or place yet</option>}{owners.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>}
       {target === 'character' && <div className="grid gap-2 sm:grid-cols-3">
         <select aria-label="Character" className="field" value={who} onChange={e => setWho(e.target.value)}>{s.characters.map((c, i) => <option key={c.id} value={c.id}>{characterName(c, i)}</option>)}<option value="new">+ New amnesiac</option></select>
         <select aria-label="Section" className="field" value={section} onChange={e => { const v = e.target.value as Section; setSection(v); setField(FIELDS[v][0] ?? 'Name'); }}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
@@ -153,6 +164,7 @@ function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => 
         : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
         : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
       <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
+      {target === 'item' && <textarea aria-label="Item function" className="field" rows={2} value={itemUse} onChange={e => setItemUse(e.target.value)} />}
       {canGamble && <fieldset className="space-y-2 border border-ink/40 p-3" aria-label="Attribute gamble">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={gambleOn} onChange={e => setGambleOn(e.target.checked)} />Roll for an attribute? You pick its strength; the Coin of Fate decides if it helps (heads) or harms (tails).</label>
         {gambleOn && <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
@@ -173,6 +185,7 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
       <div><h3 className="text-xl">{characterName(c, i)}</h3>
       <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p></div>
       <Portrait c={c} setS={setS} s={s} />
+      <Inventory s={s} setS={setS} owner={{kind:'character',id:c.id}} />
       {!c.entries.length && <p className="text-sm text-muted-foreground">Amnesia. Nothing is known yet.</p>}
       <section><h4 className="label border-b border-ink/30">Combat</h4>
         <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
