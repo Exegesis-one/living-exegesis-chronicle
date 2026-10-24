@@ -2,30 +2,23 @@
 // Pure and deterministic; keyword intents, no AI.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
-import { creedOf, DRIVE_LABEL, FOODS, lifeOf, moodOf, type Material } from './livelihood';
-import { philosophyLine } from './philosophy';
-import { composeReply, mindsetOf, reflect } from './mythos';
-import { lifeAnswer, lifeQuestionOf } from './biography';
+import { answerDialogue, parseSpeech, type ConversationMemory } from './dialogue';
 
 export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
-const CUES: [Intent, RegExp][] = [
-  ['doubt', /\b(never happened|didn'?t happen|not true|lie|lying|false|impossible|don'?t believe|are you sure|prove|proof|nonsense|made up)\b/i],
-  ['threat', /\b(hurt you|kill|hit you|strike|fight|beat|burn|steal|rob|or else)\b/i],
-  ['thanks', /\b(thanks|thank you|thx|appreciated|grateful)\b/i],
-  ['need', /\b(need|lack|want|short|help|missing|require|can i)\b/i],
-  ['belongings', /\b(own|have|carry|item|tool|possess|made|make|trade|barter|sell)\b/i],
-  ['story', /\b(story|stories|tale|believe|myth|legend|custom|faith|god|true)\b/i],
-  ['people', /\b(who|trust|friend|neighbou?r|enemy|rival|quarrel|wrong)\b/i],
-  ['wellbeing', /\b(how are|feel|fare|well|hungry|tired|eat)\b/i],
-  ['origin', /\b(why|remember|past|before|came|born|reason)\b/i],
-  ['lore', /\b(work|taught|learn|craft|job|trade|skill|teach|lesson)\b/i],
-];
-/** First matching intent wins; a follow-up with no cue continues the last topic. */
+/** Compatibility classification uses the same normalization as the conversation planner. */
 export function intentOf(asked: string, last?: Intent): Intent {
-  const hit = CUES.find(([, re]) => re.test(asked))?.[0];
-  if (hit) return hit;
-  // Only a bare follow-up ("and then?", "why?") continues the last topic; anything else is fresh.
-  return last && /^\s*(and|so|then|why|how|really|go on|more)\b.{0,12}\??\s*$/i.test(asked) ? last : 'open';
+  const { text, act } = parseSpeech(asked);
+  if (act === 'proof' || act === 'contradict') return 'doubt';
+  if (act === 'food' || /\b(need|lack|want|help|missing)\b/.test(text)) return 'need';
+  if (act === 'thanks') return 'thanks';
+  if (/\b(kill|fight|strike|hurt you)\b/.test(text)) return 'threat';
+  if (/\b(work|taught|learn|craft|job|skill|teach)\b/.test(text)) return 'lore';
+  if (/\b(story|stories|myth|legend|customs?|faith|god|believe)\b/.test(text)) return 'story';
+  if (/\b(own|carry|possess|trade|sell|barter)\b/.test(text)) return 'belongings';
+  if (/\b(how are|feel|hungry|tired|eat)\b/.test(text)) return 'wellbeing';
+  if (/\b(who|trust|friend|enemy|rival)\b/.test(text)) return 'people';
+  if (/\b(remember|past|born|before)\b/.test(text)) return 'origin';
+  return last && /^(and then|why|how|go on|more)[?\s]*$/.test(text) ? last : 'open';
 }
 
 /** What each craft has taught: concrete, practical wisdom (several per trade, picked by person). */
@@ -59,58 +52,16 @@ export const TRADE_LORE: Record<string, string[]> = {
   bailiff: ['A debt unspoken grows faster than one that is shouted.', 'Take the goods, never the tools; a man with tools can pay.'],
   gardener: ['Weed when the ground is wet and the weeds are small.', 'What you plant in spite you harvest in sorrow.'],
 };
-const loreOf = (trade: string, id: string, n = 0) => { const pool = TRADE_LORE[trade] ?? ['Do the work in front of you, and do it before dark.', 'Tools kept clean keep you fed.']; return pool[(hash(id) + n) % pool.length]!; };
-const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
-const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/[.]$/, '');
-/** What a trade needs to work, to name a real lack. */
-const INPUTS: [RegExp, Material][] = [[/net|fish|harbour/, 'timber'], [/smith|charcoal|potter/, 'timber'], [/weaver/, 'fleece'], [/tanner/, 'pelt'], [/mason/, 'stone'], [/baker|miller|provision/, 'grain'], [/heal|forag/, 'herbs'], [/potter|clay/, 'clay']];
+const loreOf = (trade: string, id: string, n = 0) => {
+  const pool = TRADE_LORE[trade] ?? ['Do the work in front of you, and do it before dark.', 'Tools kept clean keep you fed.'];
+  return pool[(hash(id) + n) % pool.length] ?? pool[0] ?? '';
+};
 
-/** Composes a reply: tone from bond and temper, substance from the intent, and a hook for what to do next. */
-export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, last?: Intent): { intent: Intent; reply: string } {
-  const lq = lifeQuestionOf(asked);
-  if (lq) { const n = (c.recollections ?? []).filter(r => r.withId === PLAYER).length; return { intent: 'origin', reply: `${nameOf(c)} ${(c.bonds?.[PLAYER] ?? 0) < 0 ? 'answers coolly.' : 'thinks back.'} ${lifeAnswer(s, c, lq, n)}` }; }
-  const intent = intentOf(asked, last);
-  const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
-  const life = lifeOf(c), mood = moodOf(c), trust = c.bonds?.[PLAYER] ?? 0;
-  const times = (c.recollections ?? []).filter(r => r.withId === PLAYER && r.stance === 'asked').length;
-  const items = (s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name);
-  const owned = [...items, ...(life.possessions ?? [])];
-  const food = FOODS.reduce((n, f) => n + (life.stores[f] ?? 0), 0);
-  const rival = Object.entries(c.bonds ?? {}).filter(([id, v]) => v < 0 && id !== PLAYER).sort((a, b) => a[1] - b[1])[0];
-  const friend = Object.entries(c.bonds ?? {}).filter(([id, v]) => v > 0 && id !== PLAYER).sort((a, b) => b[1] - a[1])[0];
-  const event = [...life.log].reverse().find(e => e.kind !== 'tale');
-  const creed = creedOf(c);
-  const tone = reflect(asked).tone === 'hostile' ? (trust > 0 ? 'looks hurt, then answers.' : 'bristles.') : mood.temper === 'desperate' ? 'speaks quickly, eyes on the empty racks.' : trust < 0 ? 'answers coolly.' : trust > 0 ? 'answers readily.' : mood.temper === 'aggrieved' ? 'answers with an edge.' : 'considers your question.';
-  let body: string;
-  switch (intent) {
-    case 'need': {
-      const input = INPUTS.find(([re]) => re.test(trade))?.[1];
-      body = food <= 1 ? `“Food, plainly. ${food ? 'One measure' : 'Nothing'} is left in my stores. Fish or grain would keep me from begging at the common store.”`
-        : input && (life.stores[input] ?? 0) < 2 ? `“${input[0]!.toUpperCase()}${input.slice(1)}. I cannot do a ${trade}'s work without it, and I have ${life.stores[input] ?? 'none'}.”`
-        : `“My bins are sound. What I want is ${DRIVE_LABEL[life.drive]}.”`;
-      break;
-    }
-    case 'lore': body = `“${loreOf(trade, c.id, times)}”${event ? ` Lately it proved itself: ${lower(event.text)}.` : ''}`; break;
-    case 'story': { const m = mindsetOf(s, c); if (m && (times % 2 === 1 || !creed)) { body = `“The old telling is this: ${m.myth.telling}” ${composeReply(s, c, asked, times, loreOf(trade, c.id, times))}`; break; } }
-      body = creed ? `“They say ${lower(creed.text)}.” ${creed.held === 'believes' ? `“I believe it. ${creed.tenet.replace(/^./, m => m.toUpperCase())}.”` : `“Some of it. I hold that ${lower(creed.tenet)}; the rest is fireside talk.”`}`
-      : life.stories?.length ? `“I have heard that ${lower(life.stories.at(-1)!.text)}, but I do not believe it.”` : c.memory ? `“I know only my own: ${lower(c.memory.text)}.”` : '“Nobody has told me anything worth repeating.”'; break;
-    case 'people': body = rival ? `“Ask ${nameOf(s.characters.find(x => x.id === rival[0]))} and you will hear a different account; we have not agreed on much.”${friend ? ` “${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me.”` : ''}`
-      : friend ? `“${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me. I would do the same.”` : '“I keep to my work; nobody here owes me, and I owe nobody.”'; break;
-    case 'wellbeing': body = `“${mood.sustenance === 'famished' ? 'Hungry.' : mood.sustenance === 'straitened' ? 'Thin, but managing.' : 'Fed well enough.'} ${mood.morale === 'distressed' || mood.morale === 'weary' ? 'And tired of it all.' : 'And the work goes on.'}”${event ? ` “Not long ago: ${lower(event.text)}.”` : ''}`; break;
-    case 'belongings': body = owned.length ? `“I have ${owned.slice(-3).join(', ')}.${life.stores && Object.keys(life.stores).length ? ` I could part with ${Object.entries(life.stores).filter(([, n]) => (n ?? 0) >= 2).map(([m]) => m)[0] ?? 'little'} for the right trade.` : ''}”` : `“Only my ${trade}'s tools, and they stay with me.”`; break;
-    case 'origin': body = c.memory
-      ? times > 0
-        ? `“${philosophyLine(c, 'pressed', times)}”`
-        : `“Because I remember ${lower(c.memory.text)}.”`
-      : '“I have forgotten more than I can tell you.”'; break;
-    case 'doubt': body = times === 0 ? `“${philosophyLine(c, 'doubt', times)}”${c.memory ? ` Still — I remember ${lower(c.memory.text)}.` : ''}` : composeReply(s, c, asked, times, philosophyLine(c, 'doubt', times)); break;
-    case 'thanks': body = trust > 0 ? '“You are welcome. Come back when the work allows.”' : '“Well. That is something.”'; break;
-    case 'threat': body = mood.temper === 'desperate' || trust < -1
-      ? `“${philosophyLine(c, 'pressed', 1)}” They step back from you.`
-      : `“${philosophyLine(c, 'doubt', 1)}” They watch your hands.`; break;
-    default: body = reflect(asked).focus || times > 0 || reflect(asked).tone !== 'neutral' ? composeReply(s, c, asked, times, loreOf(trade, c.id, times)) : `“${loreOf(trade, c.id, times)}”`;
-  }
-  const hook = mood.sustenance === 'famished' && intent !== 'need' ? ' They glance at your pack as if wondering what you carry.' : '';
-  return { intent, reply: `${nameOf(c)} ${tone} ${body}${hook}` };
+/** All speaking surfaces share one contextual planner. */
+export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, _last?: Intent, previous?: ConversationMemory) {
+  const trade = [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+  const count = previous?.turns ?? [...(c.recollections ?? [])].reverse().find(r => r.conversation)?.conversation?.turns ?? 0;
+  const result = answerDialogue(s, c, asked, loreOf(trade, c.id, count), previous);
+  const who = [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour';
+  return { intent: result.intent, reply: `${who} ${result.body}`, memory: result.memory };
 }
-const PLAYER = 'player';
