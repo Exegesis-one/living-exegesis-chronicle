@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
+import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
@@ -280,6 +280,10 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const detail = nextInfill(regions, world.infill);
   if (detail) world.infill.push(detail);
   const constructed = growSettlementBuildings({ ...s, world });
+  if ((constructed.world?.buildings?.length ?? 0) >= landCapacity(constructed) && world.ticks % FRONTIER_STEPS === 0) {
+    const pioneered = foundFrontier(constructed);
+    if (pioneered !== constructed) return pioneered;
+  }
   if (world.ticks % ATLAS_RESIDENT_STEPS !== 0 || !world.infill.length) return constructed;
   let community = world.communities.find(c => c.residents.length < 3);
   if (!community) {
@@ -317,6 +321,42 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
   return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
+}
+
+/** A full land sends out its most restless resident, who charts new ground beyond the survey border. */
+export function foundFrontier(s: AmnesiacState): AmnesiacState {
+  const world = s.world;
+  if (!world) return s;
+  const occ = (c: CharacterCard) => c.entries.find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
+  const residents = s.characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
+  const appetite = (c: CharacterCard) => grievance(c) * 2 + (FRONTIER_TRADES.includes(occ(c)) ? 2 : 0) + (world.buildings?.some(b => b.builderId === c.id) ? 0 : 1);
+  const pioneer = [...residents].sort((a, b) => appetite(b) - appetite(a) || a.id.localeCompare(b.id))[0];
+  const home = world.communities.find(g => g.residents.includes(pioneer?.id ?? ''));
+  if (!pioneer || !home) return s;
+  const seed = hash(`${s.places.map(p => p.id).join('|')}#frontier#${world.ticks}`);
+  const pos = frontierPosition(s.places, seed);
+  if (!pos) return s;
+  const reading = readAt(rollDice(rng(seed)));
+  const sg = suggestEntry(reading.text, 'place', { kind: 'region', placeIndex: s.places.length });
+  const anchor = [...s.places].sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0];
+  const description = sg.note || 'Open ground beyond the old survey.';
+  const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
+  const place: PlaceEntry = { id: `p-frontier-${world.ticks}`, name: sg.title || 'The Far Ground', kind: 'region', description, citation, ...pos, chapter: s.chapter, terrain: terrainOf(description), attributes: [], adjoining: anchor?.id, founder: pioneer.id };
+  const d = anchor ? Math.hypot(anchor.x - pos.x, anchor.y - pos.y) || 1 : 1;
+  const who = characterName(pioneer, 0);
+  const site: InfillSite = { id: `infill-${world.infill.length}`, x: pos.x + (anchor ? (anchor.x - pos.x) / d * 7 : 0), y: pos.y + (anchor ? (anchor.y - pos.y) / d * 7 : 0),
+    name: 'Pioneer clearing', terrain: 'plain', description: `A clearing ${who} cut at the edge of the new land.`, anchors: [place.id], rule: 'pioneer clearing' };
+  const companion = s.characters.filter(c => home.residents.includes(c.id) && c.id !== pioneer.id && (c.bonds?.[pioneer.id] ?? 0) > 0)
+    .sort((a, b) => (b.bonds?.[pioneer.id] ?? 0) - (a.bonds?.[pioneer.id] ?? 0))[0];
+  const leaving = [pioneer.id, ...(companion ? [companion.id] : [])];
+  const community: Community = { id: `community-${world.communities.length}`, name: `${place.name.split(',')[0]} Commons`, siteId: site.id, residents: leaving, customs: [], visits: 0 };
+  const denied = pioneer.recollections?.filter(r => r.stance === 'denied').at(-1);
+  const why = denied ? `remembering that ${denied.text.replace(/^./, m => m.toLowerCase())}` : grievance(pioneer) ? 'unable to settle old quarrels' : 'looking for open ground';
+  const text = `${who}, ${why}, crossed the survey border${companion ? ` with ${characterName(companion, 0)}` : ''} and founded ${community.name}.\n\n${description}`;
+  return { ...s, places: [...s.places, place],
+    characters: s.characters.map(c => leaving.includes(c.id) ? { ...c, communityId: community.id } : c),
+    world: { ...world, infill: [...world.infill, site], communities: [...world.communities.map(g => g.id === home.id ? { ...g, residents: g.residents.filter(id => !leaving.includes(id)) } : g), community] },
+    journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `Beyond the border: ${place.name}`, text, citation, tick: world.ticks }] };
 }
 
 /** Each trade raises the building its work needs, so settlements look like the people in them. */
