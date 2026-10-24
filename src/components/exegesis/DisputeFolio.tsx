@@ -25,7 +25,7 @@ export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: Amn
     const r = askOwnQuestion(s, asker.id, q);
     setS(r.state); setReplies(x => [...x, `You: “${q.trim()}”`, r.reply]); setOwn('');
   };
-  const Speaker = ({ id, label, children }: { id?: string; label: string; children: React.ReactNode }) => {
+  const Speaker = ({ id, label, children }: { id?: string | undefined; label: string; children: React.ReactNode }) => {
     const c = s.characters.find(x => x.id === id);
     return <div className="grid grid-cols-[3.5rem_1fr] gap-3 border-l-2 border-vermilion pl-3">
       <div className="w-14">{c && <Figure c={c} />}</div>

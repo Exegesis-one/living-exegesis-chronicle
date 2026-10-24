@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Maximize, Minus, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { characterName, type AmnesiacState } from '@/lib/amnesiac';
 import { atlasConnections, surveyBorder } from '@/lib/atlas';
@@ -51,6 +51,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
     })}
     {world?.infill.map(p => <Clickable key={p.id} label={`Inspect ${p.name}`} onPick={() => onPick({ kind: 'infill', id: p.id })}>
       <g data-infill={p.rule} transform={`translate(${p.x - 3.2} ${p.y - 2.5})`}><rect width="6.4" height="6" fill="transparent" /><g transform="scale(0.04)"><Landscape description={p.description} terrain={p.terrain} seed={hash(p.id)} /></g>
+        {p.fauna && <circle cx="5.6" cy="0.6" r="0.35" className="fill-vermilion"><title>{p.fauna}</title></circle>}
         <text x="3.2" y="5.2" textAnchor="middle" className={is('infill', p.id) ? 'fill-vermilion font-display' : 'fill-ink font-display'} fontSize="1.2">{p.name}</text></g>
     </Clickable>)}
     {world?.buildings?.map(b => <Clickable key={b.id} label={`Inspect ${b.name}`} onPick={() => onPick({ kind: 'building', id: b.id })}>
@@ -90,11 +91,11 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
   }
   if (pick.kind === 'infill') {
     const p = world?.infill.find(x => x.id === pick.id);
-    if (p) body = <><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.id)} /><h3 className="mt-3 text-2xl">{p.name}</h3><p className="label text-indigo">{p.terrain} · between the discoveries</p><p className="mt-2">{p.description}</p></>;
+    if (p) body = <><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.id)} /><h3 className="mt-3 text-2xl">{p.name}</h3><p className="label text-indigo">{p.terrain} · between the discoveries</p><p className="mt-2">{p.description}</p>{p.fauna && <p className="mt-2 italic text-indigo">Wildlife: {p.fauna}.</p>}</>;
   }
   if (pick.kind === 'building') {
     const b = world?.buildings?.find(x => x.id === pick.id), builder = s.characters.find(c => c.id === b?.builderId);
-    if (b) body = <><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.kind} · {b.completedTick !== undefined ? 'completed' : `under construction`} · {b.citation.cite}</p><p className="mt-2">{b.description}</p>
+    if (b) body = <><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.use ?? b.kind} · {b.completedTick !== undefined ? 'completed' : `under construction`} · {b.citation.cite}</p><p className="mt-2">{b.description}</p>
       {builder && <Button size="sm" variant="ghost" className="btn-ghost mt-2 px-0" onClick={() => onPerson(builder.id)}>Built by {characterName(builder, 0)}</Button>}</>;
   }
   if (pick.kind === 'community') {
@@ -113,17 +114,61 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
   </aside>;
 }
 
-/** Full-screen atlas surface: the map, zoom, and a description card for anything clicked. */
+const MIN_ZOOM = 0.5, MAX_ZOOM = 10;
+const clamp = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+/** Full-screen atlas surface: wheel, pinch and drag to explore, plus a description card for anything clicked. */
 export function AtlasSurface({ s, onPerson }: { s: AmnesiacState; onPerson: (id: string) => void }) {
-  const [pick, setPick] = useState<AtlasPick | null>(null), [zoom, setZoom] = useState(1);
+  const [pick, setPick] = useState<AtlasPick | null>(null);
+  const [view, setView] = useState({ z: 1, x: 0, y: 0 });
+  const box = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const zoomCentre = (factor: number) => { const r = box.current?.getBoundingClientRect(); if (r) setView(v => { const z = clamp(v.z * factor), k = z / v.z, px = r.width / 2, py = r.height / 2; return { z, x: px - (px - v.x) * k, y: py - (py - v.y) * k }; }); };
+  const wheelRef = useRef((_: WheelEvent) => {});
+  wheelRef.current = (e: WheelEvent) => {
+    const r = box.current?.getBoundingClientRect(); if (!r) return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+    setView(v => { const z = clamp(v.z * Math.exp(-dy * 0.0015)), k = z / v.z, px = e.clientX - r.left, py = e.clientY - r.top; return { z, x: px - (px - v.x) * k, y: py - (py - v.y) * k }; });
+  };
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); wheelRef.current(e); };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<number | null>(null);
   const w = s.world;
   return <div className="relative h-[calc(100dvh-4.5rem)] overflow-hidden bg-paper">
-    <div className="h-full overflow-auto"><Survey s={s} picked={pick} onPick={setPick} zoom={zoom} /></div>
+    <div ref={box} className="h-full cursor-grab touch-none active:cursor-grabbing" data-testid="atlas-viewport"
+      onPointerDown={e => { pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
+      onPointerMove={e => {
+        if (!pointers.current.has(e.pointerId)) return;
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const pts = [...pointers.current.values()];
+        if (pts.length === 2 && pts[0] && pts[1]) {
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), r = box.current?.getBoundingClientRect();
+          if (pinch.current && r) { const f = dist / pinch.current, cx = (pts[0].x + pts[1].x) / 2 - r.left, cy = (pts[0].y + pts[1].y) / 2 - r.top; setView(v => { const z = clamp(v.z * f), k = z / v.z; return { z, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }; }); }
+          pinch.current = dist; return;
+        }
+        const d = drag.current; if (!d) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) < 4) return;
+        if (!d.moved) { d.moved = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
+        drag.current = { x: e.clientX, y: e.clientY, moved: true };
+        setView(v => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      }}
+      onPointerUp={e => { pointers.current.delete(e.pointerId); if (pointers.current.size < 2) pinch.current = null; }}
+      onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
+      onClickCapture={e => { if (drag.current?.moved) { e.stopPropagation(); drag.current = null; } }}>
+      <div className="h-full w-full origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+        <Survey s={s} picked={pick} onPick={setPick} fit />
+      </div>
+    </div>
     <div className="absolute left-3 top-3 flex items-center gap-2">
-      <Button variant="outline" size="icon" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1, z - 0.5))}><Minus className="size-4" /></Button>
-      <Button variant="outline" size="icon" aria-label="Zoom in" disabled={zoom >= 4} onClick={() => setZoom(z => Math.min(4, z + 0.5))}><Plus className="size-4" /></Button>
+      <Button variant="outline" size="icon" aria-label="Zoom out" disabled={view.z <= MIN_ZOOM} onClick={() => zoomCentre(1 / 1.4)}><Minus className="size-4" /></Button>
+      <Button variant="outline" size="icon" aria-label="Zoom in" disabled={view.z >= MAX_ZOOM} onClick={() => zoomCentre(1.4)}><Plus className="size-4" /></Button>
+      <Button variant="outline" size="icon" aria-label="Fit the whole atlas" onClick={() => setView({ z: 1, x: 0, y: 0 })}><Maximize className="size-4" /></Button>
       <p className="label bg-paper/90 px-2 py-1 text-indigo" role="status">{surveyBorder(s.places).length >= 3 ? `${w?.infill.length ?? 0} features · ${w?.communities.length ?? 0} communities · ${w?.buildings?.length ?? 0} buildings` : 'Territory not yet enclosed'}</p>
     </div>
+    <p className="label pointer-events-none absolute bottom-3 left-3 bg-paper/90 px-2 py-1">Scroll or pinch to zoom · drag to move</p>
     {pick && <div className="absolute bottom-3 right-3 top-16 w-[min(26rem,calc(100%-1.5rem))]"><AtlasDetail s={s} pick={pick} onPerson={onPerson} onClose={() => setPick(null)} /></div>}
   </div>;
 }
