@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
 import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { Figure } from './Portrait';
+import { biographyOf } from '@/lib/biography';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
@@ -74,6 +75,7 @@ export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit 
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
       </div>
     </div>
+    {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
     {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
@@ -108,4 +110,15 @@ function LifeSection({ c }: { c: CharacterCard }) {
     {!!l.possessions?.length && <p className="mt-3 text-sm">Owns: {l.possessions.join(' · ')}</p>}
     {!!l.stories?.length && <div className="mt-3 text-sm"><p className="label">Stories known</p><ul className="space-y-1">{l.stories.map((st, i) => <li key={i}><span className={st.held === 'believes' ? 'text-indigo' : st.held === 'doubts' ? 'text-muted-foreground line-through' : ''}>“{st.text}”</span> <span className="text-muted-foreground">— {st.held === 'believes' ? 'believes it' : st.held === 'doubts' ? 'doubts it' : `believes in part: ${st.tenet}`}</span></li>)}</ul></div>}
   </section>;
+}
+
+function BiographySection({ s, c }: { s: AmnesiacState; c: CharacterCard }) {
+  const b = biographyOf(s, c);
+  return <section className="mt-8"><h3 className="label">A life · age {b.age}</h3>
+    <ol className="mt-2 space-y-1">{b.archive.map((m, i) => <li key={i} className="flex gap-3"><span className="w-20 shrink-0 font-display text-indigo">age {m.age}</span><span>{m.text}</span></li>)}</ol>
+    <dl className="mt-4 space-y-2 text-sm">
+      <div><dt className="label">Believes</dt><dd className="italic">{b.belief}</dd></div>
+      <div><dt className="label">Because</dt><dd>{b.because}</dd></div>
+      <div><dt className="label">Would change their mind</dt><dd>{b.unless}</dd></div>
+    </dl></section>;
 }
