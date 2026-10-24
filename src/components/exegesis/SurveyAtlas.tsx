@@ -146,7 +146,8 @@ export function AtlasSurface({ s, onPerson }: { s: AmnesiacState; onPerson: (id:
   }, []);
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<number | null>(null);
   const w = s.world;
-  return <div className="relative h-[calc(100dvh-4.5rem)] overflow-hidden bg-paper">
+  return <div className="flex h-[calc(100dvh-4.5rem)] overflow-hidden bg-paper">
+    <div className="relative min-w-0 flex-1">
     <div ref={box} className="h-full cursor-grab touch-none active:cursor-grabbing" data-testid="atlas-viewport"
       onPointerDown={e => { pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
       onPointerMove={e => {
@@ -179,6 +180,7 @@ export function AtlasSurface({ s, onPerson }: { s: AmnesiacState; onPerson: (id:
       <p className="label bg-paper/90 px-2 py-1 text-indigo" role="status">{surveyBorder(s.places).length >= 3 ? `${w?.infill.length ?? 0} features · ${w?.communities.length ?? 0} communities · ${w?.buildings?.length ?? 0} buildings` : 'Territory not yet enclosed'}</p>
     </div>
     <p className="label pointer-events-none absolute bottom-3 left-3 bg-paper/90 px-2 py-1">Scroll or pinch to zoom · drag to move</p>
-    {pick && <div className="absolute bottom-3 right-3 top-16 w-[min(26rem,calc(100%-1.5rem))]"><AtlasDetail s={s} pick={pick} onPerson={onPerson} onClose={() => setPick(null)} /></div>}
+    </div>
+    {pick && <div className="w-[min(26rem,45%)] shrink-0 border-l border-ink/30 p-3"><AtlasDetail s={s} pick={pick} onPerson={onPerson} onClose={() => setPick(null)} /></div>}
   </div>;
 }
