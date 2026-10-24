@@ -24,14 +24,15 @@ describe('folk philosophy corpus', () => {
   it('challenging a memory gets a reasoned defense, not a repeated recital', () => {
     const s = grown(40); const c = s.characters.find(x => x.communityId)!;
     expect(intentOf('That never happened')).toBe('doubt');
-    const a = rubricReply(s, c, 'That never happened').reply;
-    const b = rubricReply(s, c, 'That never happened', 'doubt').reply;
-    expect(a).not.toBe(b);
+    const a = askOwnQuestion(s, c.id, 'That never happened');
+    const b = askOwnQuestion(a.state, c.id, 'That never happened');
+    expect(a.reply).not.toBe(b.reply);
+    expect(b.reply).not.toMatch(/can only tell you/);
   });
   it('pressing the same topic escalates instead of looping', () => {
     const s = grown(40); const c = s.characters.find(x => x.communityId)!;
-    const first = rubricReply(s, c, 'why is that?').reply;
-    const again = rubricReply(s, c, 'why is that?', 'origin').reply;
-    expect(again).not.toBe(first);
+    const first = askOwnQuestion(s, c.id, 'why is that?');
+    const again = askOwnQuestion(first.state, c.id, 'why is that?');
+    expect(again.reply).not.toBe(first.reply);
   });
 });
