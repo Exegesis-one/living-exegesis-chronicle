@@ -30,3 +30,4 @@
 - Disputes, NPC bonds/recollections and neighbour settlements live in pure `src/lib/dispute.ts`; a dispute has at most two NPC speakers in four fixed turns, and the world pauses while its folio is open so rulings apply once to a stable scene.
 - Each land caps its buildings (`LAND_BUILDING_CAP` × lands); when full, `foundFrontier` sends the most aggrieved/frontier-trade resident beyond the convex border as a new founder place, so the survey grows outward without moving old coordinates.
 - Infill draws from mosaic analogue pools with optional terrain-matched fauna in `src/lib/atlas.ts`; trades map to specific workshop uses (`TRADE_BUILDINGS`).
+- Dispute councils loop in pure `src/lib/council.ts` (player move, then every participant answers from weighted grounds: memory, precedent, ties, trade) until the player rules or adjourns; visits open `Encounter.tsx`; an open book auto-resumes on reload and new books need confirmation, so reloads never lose play.

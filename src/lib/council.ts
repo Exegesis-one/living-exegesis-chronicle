@@ -82,7 +82,7 @@ function reactTo(move: PlayerMove, c: CharacterCard, d: Dispute, text: string, a
     case 'witness': return grievance(c) > 1 ? '“Choose your witness carefully — half of them owe someone here.”' : '“Let them speak. I have nothing to hide.”';
     case 'compromise': return bondOf(c, PLAYER_ID) < 0 ? '“Halves satisfy no one; but I will hear the terms.”' : '“A share I could live with, if it is written down.”';
     case 'press': return '“The plain truth, then.”';
-    default: return addressed && text ? `“You ask me: ${text.replace(/[“”"]/g, '')} I will answer.”` : '';
+    default: return addressed && text ? '' : '';
   }
 }
 
