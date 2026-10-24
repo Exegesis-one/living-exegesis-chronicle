@@ -17,7 +17,7 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
   const life = lifeOf(c), job = occupationOf(c).toLowerCase();
   const community = s.world?.communities.find(g => g.id === c.communityId);
   const site = s.world?.infill.find(p => p.id === community?.siteId);
-  const terrain = site?.terrain;
+  const terrain = site?.terrain as string | undefined;
   const known = knownConcepts(job, terrain);
   const familiar = known.includes(word);
   const items = (s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id);

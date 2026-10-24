@@ -37,8 +37,8 @@ describe('common knowledge ontology', () => {
 
 describe('causal settlements', () => {
   it('a chapel needs a rectory and a farmstead needs a barn', () => {
-    expect(DEPENDENTS.chapel!.map(d => d[0])).toContain('rectory');
-    expect(DEPENDENTS.farmstead!.map(d => d[0])).toContain('barn');
+    expect(DEPENDENTS['chapel']!.map(d => d[0])).toContain('rectory');
+    expect(DEPENDENTS['farmstead']!.map(d => d[0])).toContain('barn');
   });
   it('outbuildings follow their finished parent', () => {
     const s = advanceLivingAtlas(frontier(), 200_000);

@@ -106,7 +106,7 @@ export function knownConcepts(occupation: string, terrain: string | undefined, s
   const job = occupation.toLowerCase();
   const set = new Set(EVERYDAY);
   for (const [re, words] of OCCUPATION_CORPUS) if (re.test(job)) words.forEach(w => set.add(w));
-  for (const w of GEOGRAPHY_CORPUS[terrain ?? 'plain'] ?? GEOGRAPHY_CORPUS.plain!) set.add(w);
+  for (const w of GEOGRAPHY_CORPUS[terrain ?? 'plain'] ?? GEOGRAPHY_CORPUS['plain']!) set.add(w);
   for (const w of settlementWords) { const n = normalise(w); if (ontology().has(n)) set.add(n); }
   return [...set];
 }
