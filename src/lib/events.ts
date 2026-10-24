@@ -8,7 +8,7 @@ import type { AmnesiacState, Citation } from './amnesiac';
 import type { Thinker } from './philosophy';
 
 export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade';
-export interface WorldEvent { id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation; settlementId?: string; witnesses?: string[]; tick?: number }
+export interface WorldEvent { id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation; settlementId?: string | undefined; witnesses?: string[]; tick?: number }
 
 /** Two full generations live and die before the player wakes. */
 export const PREHISTORY_YEARS = 60;

@@ -3,7 +3,7 @@ import type { AmnesiacState, CharacterCard, Citation } from './amnesiac';
 import { hash } from './library';
 import { itemDraft, ownedItems, transferItem, type ItemCard } from './inventory';
 import { lifeOf, WARES, FOODS, LIVELIHOOD_STEPS, RESIDENTS_PER_STEP, type Material } from './livelihood';
-import { ledgerOf, recordWorldEvent } from './events';
+import { recordWorldEvent } from './events';
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? c.id;
@@ -36,7 +36,8 @@ export function seedResidentItems(s: AmnesiacState): AmnesiacState {
       makeCard(c, `estate-${c.id}-keepsake`, `${cite.text} keepsake token`, cite, born + 8, 'Kept a childhood token', 'relic')];
     for (let y = 0; y < years; y++) {
       if (y % 4 !== hash(c.id) % 4) continue;
-      const material = (['timber', 'clay', 'fleece', 'pelt', 'stone'] as Material[])[hash(`${c.id}:${y}`) % 5] ?? 'timber';
+      const workingMaterial: Material = /weav|herd/.test(trade) ? 'fleece' : /potter|clay/.test(trade) ? 'clay' : /tanner/.test(trade) ? 'pelt' : /mason|well/.test(trade) ? 'stone' : 'timber';
+      const material = y % 8 < 4 ? workingMaterial : (['timber', 'clay', 'fleece', 'pelt', 'stone'] as Material[])[hash(`${c.id}:${y}`) % 5] ?? 'timber';
       const wares = WARES[material];
       const text = wares[hash(`${c.id}:${y}:ware`) % wares.length] ?? 'working basket';
       generated.push(makeCard(c, `estate-${c.id}-${y}`, text, cite, born + 14 + y, y % 8 < 4 ? `Made through ${trade}'s work` : 'Obtained in a household exchange', 'tool'));
@@ -50,7 +51,7 @@ export function seedResidentItems(s: AmnesiacState): AmnesiacState {
   if (!items.length && !s.items) return { ...s, characters };
   return { ...s, characters, items };
 }
-const log = (c: CharacterCard, tick: number, text: string, withId?: string): CharacterCard => ({ ...c, life: { ...lifeOf(c), log: [...lifeOf(c).log, { tick, kind: 'barter' as const, text, withId }].slice(-8) } });
+const log = (c: CharacterCard, tick: number, text: string, withId?: string): CharacterCard => ({ ...c, life: { ...lifeOf(c), log: [...lifeOf(c).log, { tick, kind: 'barter' as const, text, ...(withId ? { withId } : {}) }].slice(-8) } });
 
 /** Same rotating slice as livelihoods. No clock catchup, speaking or hidden-tab item creation. */
 export function growResidentItems(input: AmnesiacState): AmnesiacState {
@@ -81,6 +82,7 @@ export function growResidentItems(input: AmnesiacState): AmnesiacState {
       const item = makeCard(c, `supply-${c.id}-${tick}`, WARES[supply][0] ?? supply, cite, year, `Preserved ${supply} from household stores`, 'provision');
       l = { ...l, stores: { ...l.stores, [supply]: (l.stores[supply] ?? 0) - 2 } };
       s = { ...s, items: [...(s.items ?? []), item] };
+      s = recordWorldEvent(s, { id: item.id, year, tick, kind: 'craft', text: `${nameOf(c)} preserved ${supply} as ${item.name}`, motifs: ['power'], citation: item.citation, settlementId: c.communityId, witnesses: [c.id] });
     }
     const own = ownedItems(s, owner);
     const item = own.find(x => !x.equipped && !x.id.endsWith('-kit') && !x.id.endsWith('-keepsake'));

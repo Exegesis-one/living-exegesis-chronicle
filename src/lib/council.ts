@@ -13,7 +13,7 @@ import type { ConversationMemory } from './dialogue';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
-export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation; eventId?: string }
+export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation | undefined; eventId?: string | undefined }
 export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
@@ -29,7 +29,7 @@ const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/\.$/
 
 export function openCouncil(d: Dispute): Council {
   const log: CouncilLine[] = [{ speakerId: d.askerId, kind: 'opinion', text: d.petition, round: 0 }];
-  if (d.interjection && d.interjectorId) log.push({ speakerId: d.interjectorId, kind: 'opinion', text: d.interjection, round: 0 });
+  if (d.interjection && d.interjectorId) log.push({ speakerId: d.interjectorId, kind: 'opinion', text: d.interjection, round: 0, citation: d.evidence?.[0]?.citation, eventId: d.evidence?.[0]?.eventId });
   return { round: 0, log, lean: {}, used: {}, pledges: [] };
 }
 

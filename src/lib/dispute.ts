@@ -20,7 +20,7 @@ export interface Dispute {
   communityId: string; askerId: string; questionId: string; interjectorId?: string;
   question: ResidentQuestion; petition: string; interjection?: string;
   options: { stance: Stance; label: string }[];
-  evidence?: { eventId?: string; citation: Citation }[];
+  evidence?: { eventId?: string | undefined; citation: Citation }[];
 }
 
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
