@@ -1,0 +1,87 @@
+import { useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { characterName, visitCommunity, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
+import { Figure } from './Portrait';
+
+export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
+
+/** Residents grouped by community (with its nearest charted region), the party first; names alphabetical. */
+export function peopleByTown(s: AmnesiacState) {
+  const groups = new Map<string, CharacterCard[]>();
+  const label = (c: CharacterCard) => {
+    const g = s.world?.communities.find(x => x.id === c.communityId);
+    if (!g) return 'The party';
+    const site = s.world?.infill.find(p => p.id === g.siteId);
+    const region = s.places.find(p => p.id === site?.anchors[0])?.name.split(',')[0];
+    return region ? `${g.name} — near ${region}` : g.name;
+  };
+  s.characters.forEach(c => { const k = label(c); groups.set(k, [...(groups.get(k) ?? []), c]); });
+  return [...groups.entries()].map(([town, people]) => [town, [...people].sort((a, b) => characterName(a, 0).localeCompare(characterName(b, 0)))] as const)
+    .sort((a, b) => a[0] === 'The party' ? -1 : b[0] === 'The party' ? 1 : a[0].localeCompare(b[0]));
+}
+
+/** Small searchable list replacing long dropdowns: party and nearby people first, everyone by search. */
+export function PersonPicker({ s, value, onChange, label, exclude, allowNew }: { s: AmnesiacState; value: string; onChange: (id: string) => void; label: string; exclude?: string; allowNew?: boolean }) {
+  const [q, setQ] = useState('');
+  const shown = useMemo(() => {
+    const pool = s.characters.filter(c => c.id !== exclude);
+    if (q.trim()) return pool.filter(c => characterName(c, s.characters.indexOf(c)).toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+    const party = pool.filter(c => !c.communityId);
+    const recent = pool.filter(c => c.communityId).slice(-4).reverse();
+    return [...party, ...recent].slice(0, 8);
+  }, [s.characters, q, exclude]);
+  const chosen = s.characters.find(c => c.id === value);
+  return <div className="min-w-0 space-y-1" role="group" aria-label={label}>
+    <p className="label">{label}{chosen ? ` · ${characterName(chosen, s.characters.indexOf(chosen))}` : value === 'new' ? ' · a new figure' : ''}</p>
+    <input className="field" placeholder="Search residents" aria-label={`Search ${label.toLowerCase()}`} value={q} onChange={e => setQ(e.target.value)} />
+    <div className="flex flex-wrap gap-1">
+      {shown.map(c => <Button key={c.id} size="sm" variant={c.id === value ? 'default' : 'outline'} onClick={() => onChange(c.id)}>{characterName(c, s.characters.indexOf(c))}</Button>)}
+      {allowNew && <Button size="sm" variant={value === 'new' ? 'default' : 'outline'} onClick={() => onChange('new')}>+ New figure</Button>}
+    </div>
+  </div>;
+}
+
+export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string) => void }) {
+  const [q, setQ] = useState('');
+  const groups = peopleByTown(s).map(([town, people]) => [town, people.filter(c => characterName(c, 0).toLowerCase().includes(q.toLowerCase()))] as const).filter(([, p]) => p.length);
+  return <article className="mx-auto max-w-3xl px-6 py-10">
+    <p className="label text-center">The Register</p><h2 className="mt-1 text-center text-3xl">People of the survey</h2>
+    <input className="field mx-auto mt-6 block max-w-sm" placeholder="Search by name" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
+    {groups.map(([town, people]) => <section key={town} className="mt-8"><h3 className="border-b border-ink pb-1 font-display text-xl">{town}</h3>
+      <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">{people.map(c => <li key={c.id}><button className="w-full py-1 text-left hover:text-vermilion" onClick={() => onOpen(c.id)}><span className="font-display">{characterName(c, s.characters.indexOf(c))}</span> <span className="label">{occupationOf(c) ?? ''}</span></button></li>)}</ul>
+    </section>)}
+  </article>;
+}
+
+/** One person, one page. */
+export function PersonPage({ s, setS, id, onBack, renderSheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
+  const [sheet, setSheet] = useState(false);
+  const c = s.characters.find(x => x.id === id);
+  if (!c) return null;
+  const community = s.world?.communities.find(g => g.id === c.communityId);
+  const vector = Object.entries(c.motifVector ?? {}).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  return <article className="mx-auto max-w-2xl px-6 py-10">
+    <Button variant="ghost" className="btn-ghost px-0" onClick={onBack}>← The register</Button>
+    <div className="mt-4 grid gap-6 sm:grid-cols-[10rem_1fr]">
+      <div className="mx-auto w-40"><Figure c={c} /></div>
+      <div className="min-w-0">
+        <h2 className="break-words text-3xl">{characterName(c, s.characters.indexOf(c))}</h2>
+        {occupationOf(c) && <p className="mt-1 font-display text-lg text-indigo">{occupationOf(c)}</p>}
+        {c.memory && <p className="mt-4 italic">Remembers: “{c.memory.text}.”</p>}
+        {!!c.heard?.length && <p className="mt-2 text-sm text-muted-foreground">Has heard told: {c.heard.map(h => `“${h}”`).join(' · ')}</p>}
+        {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
+      </div>
+    </div>
+    {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
+      <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
+      {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => setS(visitCommunity(s, community.id, c.id, 'question', q.id))}>Ask why</Button>}
+    </div>)}</section>}
+    {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => setS(visitCommunity(s, community.id, c.id, 'greeting'))}>Visit</Button>
+        <Button size="sm" variant="ghost" onClick={() => setS(visitCommunity(s, community.id, c.id, 'work'))}>Ask about work</Button>
+        <Button size="sm" variant="ghost" onClick={() => setS(visitCommunity(s, community.id, c.id, 'custom'))}>Ask about customs</Button>
+      </div></section>}
+    {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
+  </article>;
+}
