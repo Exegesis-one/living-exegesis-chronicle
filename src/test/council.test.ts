@@ -46,3 +46,21 @@ describe('dispute council', () => {
     expect((r.state.characters.find(c => c.id === askerId)!.bonds!['player'] ?? 0) - (s.characters.find(c => c.id === askerId)!.bonds?.['player'] ?? 0)).toBe(1);
   });
 });
+
+describe('council inner life', () => {
+  it('answers a direct question with something other than the opening question', () => {
+    const { s, askerId, qid } = withQuestion();
+    const d = openDispute(s, askerId, qid)!;
+    const c = councilRound(s, d, openCouncil(d), 'ask', 'how old are you?', askerId);
+    const line = c.log.find(l => l.round === 1 && l.speakerId === askerId)!;
+    expect(line.text).toMatch(/\d+, by my reckoning/);
+  });
+  it('never repeats a line word for word across six rounds', () => {
+    const { s, askerId, qid } = withQuestion();
+    const d = openDispute(s, askerId, qid)!;
+    let c = openCouncil(d);
+    for (let r = 0; r < 6; r++) c = councilRound(s, d, c, 'ask', 'Why?');
+    const texts = c.log.filter(l => l.speakerId === askerId && l.round > 0).map(l => l.text);
+    expect(new Set(texts).size).toBe(texts.length);
+  });
+});
