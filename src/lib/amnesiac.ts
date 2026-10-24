@@ -1,8 +1,9 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
-import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS } from './library';
+import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
+import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -12,7 +13,7 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[] }
 export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
@@ -227,6 +228,10 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
+  return growResidentQuestions(growAtlasPopulation(s));
+}
+
+function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const regions = s.places;
   if (surveyBorder(regions).length < 3) return s;
   const old = s.world ?? { ticks: 0, infill: [], communities: [] };
@@ -250,7 +255,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   const occupations: [RegExp, string][] = [[/sea|fish|ship|sail|water/i,'Net mender'],[/book|word|letter|learn/i,'Copyist'],[/wood|tree|forest/i,'Woodworker'],[/stone|iron|fire|coal/i,'Stoneworker'],[/field|earth|flower|garden/i,'Gardener']];
   const occupation = occupations.find(([re]) => re.test(reading.text))?.[1] ?? 'Provision keeper';
   const id = `resident-${world.ticks}`;
-  const character: CharacterCard = { id, communityId: community.id, entries: [
+  const character: CharacterCard = { id, communityId: community.id, motifVector: addMotifs(addMotifs({}, motifs(reading.text)), motifs(reading.text)), questions: [], entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
@@ -319,13 +324,61 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };
 }
 
-export type CommunityTopic = 'greeting' | 'work' | 'custom';
-export function visitCommunity(s: AmnesiacState, communityId: string, residentId: string, topic: CommunityTopic): AmnesiacState {
+/** Legacy residents recover only the provenance actually present in their saved entries. */
+export function residentMotifVector(resident: CharacterCard, community?: Community): MotifVector {
+  if (resident.motifVector) return resident.motifVector;
+  let vector: MotifVector = {};
+  for (const entry of resident.entries.filter(e => e.field === 'Occupation')) vector = addMotifs(vector, motifs(entry.citation.text));
+  const name = resident.entries.find(e => e.field === 'Name');
+  for (const custom of community?.customs ?? []) {
+    if (custom.citation.cite === name?.citation.cite) vector = addMotifs(vector, motifs(custom.citation.text));
+  }
+  return vector;
+}
+
+function growResidentQuestions(s: AmnesiacState): AmnesiacState {
+  const world = s.world;
+  if (!world) return s;
+  let characters = s.characters.map(c => c.communityId && !c.motifVector
+    ? { ...c, motifVector: residentMotifVector(c, world.communities.find(g => g.id === c.communityId)), questions: c.questions ?? [] } : c);
+  if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
+  const residents = characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
+  if (residents.length < 2) return { ...s, characters };
+  const asker = residents[(world.ticks / ATLAS_QUESTION_STEPS - 1) % residents.length];
+  const community = world.communities.find(g => g.id === asker?.communityId);
+  const origin = world.infill.find(p => p.id === community?.siteId);
+  if (!asker || !origin) return { ...s, characters };
+  const targets: SocialTarget[] = residents.flatMap(c => {
+    const group = world.communities.find(g => g.id === c.communityId);
+    const site = world.infill.find(p => p.id === group?.siteId);
+    const home = world.buildings?.find(b => b.builderId === c.id);
+    return site ? [{ id: c.id, residentId: c.id, kind: 'resident' as const, name: characterName(c, 0), x: home?.x ?? site.x, y: home?.y ?? site.y }] : [];
+  });
+  targets.push(...(world.buildings ?? []).map(b => ({ id: b.id, residentId: b.builderId, kind: 'building' as const, name: b.name, x: b.x, y: b.y })));
+  const target = nearestSocialTarget(origin, asker.id, targets);
+  if (!target) return { ...s, characters };
+  const passage = drawPassage(hash(`${s.places.map(p => p.id).join('|')}#question#${world.ticks}`));
+  const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks);
+  if (!question) return { ...s, characters };
+  characters = characters.map(c => c.id === asker.id || c.id === target.residentId
+    ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs), ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : {}) } : c);
+  return { ...s, characters };
+}
+
+export type CommunityTopic = 'greeting' | 'work' | 'custom' | 'question';
+export function visitCommunity(s: AmnesiacState, communityId: string, residentId: string, topic: CommunityTopic, questionId?: string): AmnesiacState {
   const community = s.world?.communities.find(c => c.id === communityId);
   const resident = s.characters.find(c => c.id === residentId);
   if (!community || !resident || !community.residents.includes(residentId)) return s;
   const name = characterName(resident,0), entry = resident.entries.find(e => e.field === 'Name');
   if (!entry || !s.world) return s;
+  if (topic === 'question') {
+    const question = resident.questions?.find(q => q.id === questionId);
+    if (!question) return s;
+    const text = `${name} asks: ${question.text}`;
+    return { ...s, world: { ...s.world, communities: s.world.communities.map(c => c.id === communityId ? { ...c, visits: c.visits + 1 } : c) },
+      journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `${name} — an open question`, text, citation: { ...question.citation, note: text } }] };
+  }
   const occupation = resident.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
   const custom = community.customs[(community.visits)%community.customs.length];
   const text = topic === 'custom' ? `${name} invites you to join the neighbours. ${custom?.text ?? 'For now, each household keeps its own habits.'}`
