@@ -3,7 +3,7 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { biographyOf } from './biography';
-import { creedOf, DRIVE_LABEL, lifeOf } from './livelihood';
+import { creedOf, DRIVE_LABEL, FOODS, lifeOf } from './livelihood';
 import { mindsetOf } from './mythos';
 import { thinkerOf } from './philosophy';
 import type { Speech } from './speech';
@@ -70,7 +70,7 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
     concern: DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
-    needs: { hunger: Math.max(Object.values(life.stores).some(n => (n ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 },
+    needs: { hunger: Math.max(FOODS.some(f => (life.stores[f] ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 },
     trust: c.bonds?.['player'] ?? 0,
   };
 }
