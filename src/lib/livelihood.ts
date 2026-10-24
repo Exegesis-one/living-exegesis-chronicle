@@ -8,7 +8,32 @@ export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' 
 export const FOODS: Material[] = ['fish', 'grain', 'meat', 'herbs'];
 export interface LifeEvent { tick: number; kind: 'social' | 'environment' | 'craft' | 'barter' | 'tale'; text: string; withId?: string }
 /** Saved per resident: what they hold, how they fare, and what has happened to them lately. */
-export interface Livelihood { drive: Drive; food: number; morale: number; stores: Partial<Record<Material, number>>; log: LifeEvent[]; tales?: string[] }
+/** A tale a person knows: who told it, whether they hold it true, and the part they take to heart. */
+export interface StoryKnown { text: string; fromId?: string; tick: number; held: 'believes' | 'doubts' | 'in part'; tenet: string }
+export interface Livelihood { drive: Drive; food: number; morale: number; stores: Partial<Record<Material, number>>; log: LifeEvent[]; tales?: string[]; stories?: StoryKnown[]; possessions?: string[] }
+export const MAX_STORIES = 6;
+export const MAX_POSSESSIONS = 5;
+/** What each trade's hands make from spare raw stuff; names a real possession instead of abstract goods. */
+export const WARES: Record<Material, string[]> = {
+  timber: ['an ash-handled mallet', 'a bentwood creel', 'a carved bowl'], stone: ['a whetstone', 'a quern stone', 'a marked boundary stone'],
+  clay: ['a glazed jar', 'a lamp of fired clay', 'a set of loom weights'], fleece: ['a felted cloak', 'a hank of spun yarn', 'a woven blanket'],
+  pelt: ['a tanned jerkin', 'a hide satchel', 'a pair of fur gloves'], fish: ['a smoked side of fish'], grain: ['a sack of meal'], meat: ['a cured ham'], herbs: ['a bundle of dried simples'], goods: ['a trade token'],
+};
+const DRIVE_MOTIF: Record<Drive, Motif[]> = { provision: ['power'], mastery: ['memory'], kinship: ['memory', 'water'], autonomy: ['power', 'water'], reverence: ['faith'], restitution: ['power', 'memory'] };
+/** Whether a listener takes a tale to heart: their drive, their bond with the teller, and how hungry or bitter they are. */
+export function judgeTale(tale: string, listener: CharacterCard, tellerId: string): StoryKnown['held'] {
+  const fit = motifs(tale).filter(m => DRIVE_MOTIF[lifeOf(listener).drive].includes(m)).length;
+  const trust = listener.bonds?.[tellerId] ?? 0;
+  const score = fit * 2 + trust - (lifeOf(listener).morale < 2 ? 1 : 0);
+  return score >= 2 ? 'believes' : score <= -1 ? 'doubts' : 'in part';
+}
+/** The part of a tale someone takes as true: the whole moral if they believe, only the event if they half-believe. */
+export function tenetOf(tale: string, held: StoryKnown['held']): string {
+  const [event, moral] = tale.split(/ — as [^,]+, /);
+  return held === 'believes' ? (moral ? `${event!.trim()}, ${moral}` : event!.trim()) : held === 'in part' ? event!.trim() : `not that ${event!.trim().replace(/^./, m => m.toLowerCase())}`;
+}
+/** The tale a person most holds to, used as a reason in talk and councils. */
+export const creedOf = (c: CharacterCard) => [...(lifeOf(c).stories ?? [])].reverse().find(x => x.held === 'believes') ?? lifeOf(c).stories?.find(x => x.held === 'in part');
 /** A belief a community comes to hold once a theme has been told often enough. */
 export interface Belief { text: string; motif: Motif; tick: number; citation?: Citation }
 
@@ -117,7 +142,7 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const amount = 1 + (seed % 2);
     l = { ...l, stores: add(l.stores, got, amount) };
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
-    if (raw && seed % 3 === 0) { l = logOn({ ...l, stores: add(add(l.stores, raw, -3), 'goods', 1), morale: Math.min(6, l.morale + (l.drive === 'mastery' ? 2 : 1)) }, { tick, kind: 'craft', text: `Worked ${raw} into goods for trade` }); }
+    if (raw && seed % 3 === 0) { l = logOn({ ...l, stores: add(add(l.stores, raw, -3), 'goods', 1), morale: Math.min(6, l.morale + (l.drive === 'mastery' ? 2 : 1)) }, { tick, kind: 'craft', text: `Worked ${raw} into ${WARES[raw][seed % WARES[raw].length]}` }); l = { ...l, possessions: [...(l.possessions ?? []), WARES[raw][seed % WARES[raw].length]!].slice(-MAX_POSSESSIONS) }; }
     // Eat from stores, else go hungry.
     const food = FOODS.find(f => (l.stores[f] ?? 0) > 0);
     l = food ? { ...l, stores: add(l.stores, food, -1), food: Math.min(8, l.food + 1) } : { ...l, food: Math.max(0, l.food - 1), morale: Math.max(0, l.morale - 1) };
@@ -156,7 +181,10 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
       if (told && seed % 2 === 0) {
         const tale = retellTale(told, c);
         if (!(ol.tales ?? []).includes(tale)) {
-          ol = logOn({ ...lifeOf(o), tales: [...(lifeOf(o).tales ?? []), tale].slice(-4) }, { tick, kind: 'tale', withId: id, text: `Heard ${nameOf(c)} tell how ${tale.replace(/^./, m => m.toLowerCase())}` });
+          const held = judgeTale(tale, o, id);
+          const known: StoryKnown = { text: tale, fromId: id, tick, held, tenet: tenetOf(tale, held) };
+          const ob = lifeOf(o);
+          ol = logOn({ ...ob, tales: [...(ob.tales ?? []), tale].slice(-4), stories: [...(ob.stories ?? []), known].slice(-MAX_STORIES) }, { tick, kind: 'tale', withId: id, text: `Heard ${nameOf(c)} tell how ${tale.replace(/^./, m => m.toLowerCase())}${held === 'doubts' ? ', and did not believe it' : held === 'in part' ? ', and believed some of it' : ''}` });
           o = { ...o, life: ol };
           // When a theme is told enough times in one community it becomes something they believe.
           const motif = motifs(told)[0];

@@ -105,5 +105,7 @@ function LifeSection({ c }: { c: CharacterCard }) {
     {!!stores.length && <p className="mt-1 text-sm">Holds: {stores.map(([k, n]) => `${n} ${k}`).join(' · ')}</p>}
     {!!l.log.length && <ul className="mt-3 space-y-1">{[...l.log].reverse().map((e, i) => <li key={i} className={e.kind === 'tale' ? 'italic' : ''}>{e.text}</li>)}</ul>}
     {!!l.tales?.length && <p className="mt-3 text-sm text-muted-foreground">Tells: {l.tales.map(t => `“${t}”`).join(' · ')}</p>}
+    {!!l.possessions?.length && <p className="mt-3 text-sm">Owns: {l.possessions.join(' · ')}</p>}
+    {!!l.stories?.length && <div className="mt-3 text-sm"><p className="label">Stories known</p><ul className="space-y-1">{l.stories.map((st, i) => <li key={i}><span className={st.held === 'believes' ? 'text-indigo' : st.held === 'doubts' ? 'text-muted-foreground line-through' : ''}>“{st.text}”</span> <span className="text-muted-foreground">— {st.held === 'believes' ? 'believes it' : st.held === 'doubts' ? 'doubts it' : `believes in part: ${st.tenet}`}</span></li>)}</ul></div>}
   </section>;
 }

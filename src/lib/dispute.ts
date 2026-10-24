@@ -1,9 +1,10 @@
 import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import type { ResidentQuestion } from './social';
+import { intentOf, rubricReply, type Intent } from './rubric';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
-export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked' }
+export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string }
 export interface Ruling { text: string; stance: Stance; motifs: Motif[]; tick: number; by: string; citation: Citation }
 export type Stance = 'asker' | 'interjector' | 'common';
 export const PLAYER_ID = 'player';
@@ -144,19 +145,12 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   const c = s.characters.find(x => x.id === residentId);
   if (!c || !asked.trim()) return { state: s, reply: '' };
   const who = nameOf(c), trade = tradeOf(c).toLowerCase() || 'neighbour';
-  const rival = Object.entries(c.bonds ?? {}).filter(([id, v]) => v < 0 && id !== PLAYER_ID).sort((x, y) => x[1] - y[1])[0];
-  const friend = Object.entries(c.bonds ?? {}).filter(([id, v]) => v > 0 && id !== PLAYER_ID).sort((x, y) => y[1] - x[1])[0];
-  const lines = [
-    /who|whom/i.test(asked) && rival ? `“Ask ${nameOf(s.characters.find(x => x.id === rival[0]))}; we have not agreed on much.”` : '',
-    /why|reason/i.test(asked) && c.memory ? `“Because I remember ${c.memory.text.replace(/^./, m => m.toLowerCase()).replace(/\.$/, '')}.”` : '',
-    /trust|friend|help/i.test(asked) && friend ? `“${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me.”` : '',
-    c.recollections?.at(-1) ? `“Not long ago: ${c.recollections.at(-1)!.text}”` : '',
-    `“As a ${trade}, I can only tell you what the work has taught me.”`,
-  ].filter(Boolean);
-  const reply = `${who} considers your question. ${lines.slice(0, 2).join(' ')}`;
+  const lastAsked = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.stance === 'asked');
+  const { reply } = rubricReply(s, c, asked, lastAsked?.intent as Intent | undefined);
+  void who; void trade;
   const tick = s.world?.ticks ?? 0;
   const cite = c.memory?.citation ?? c.entries[0]?.citation;
-  const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
+  const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent: intentOf(asked, lastAsked?.intent as Intent | undefined), text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
   const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `You ask ${who}`, text: `“${asked.trim()}”\n\n${reply}`, citation: cite ? { ...cite, note: reply } : null, tick };
   return { state: { ...s, characters, journal: [...s.journal, entry] }, reply };
 }

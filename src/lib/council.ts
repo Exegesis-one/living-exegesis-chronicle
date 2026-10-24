@@ -3,7 +3,7 @@
 // Pure and deterministic: reasoning is built from memory, precedent, ties and trade, never from AI.
 import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, JournalEntry } from './amnesiac';
-import { DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
+import { creedOf, DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
 import { bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
@@ -51,6 +51,8 @@ export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, rival
   if (trust) g.push({ key: 'stranger', weight: 1 + Math.abs(trust), text: trust > 0 ? 'You heard me fairly once; I hope you will again.' : 'You ruled against me before. Forgive me if I doubt this hearing.' });
   const heard = c.heard?.[0];
   if (heard) g.push({ key: 'story', weight: 1, text: `The neighbours tell of ${lower(heard)}. Stories like that are how we learned what matters.` });
+  const creed = creedOf(c);
+  if (creed) g.push({ key: 'creed', weight: creed.held === 'believes' ? 2.5 : 1.2, text: `I hold that ${lower(creed.tenet)}. That is how I measure this.` });
   const lean = Object.entries(c.motifVector ?? {}).filter(([m]) => motifs.includes(m as Motif)).reduce((n, [, v]) => n + (v ?? 0), 0);
   const life = lifeOf(c); const mood = moodOf(c);
   g.push({ key: 'drive', weight: 2 + (life.drive === 'provision' && motifs.includes('power') ? 1 : 0), text: `What I want most is ${DRIVE_LABEL[life.drive]}; I weigh this by that.` });
