@@ -8,8 +8,8 @@ import { ownedItems } from './inventory';
 export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
 const CUES: Record<ConcernDomain, RegExp> = {
   water: /\b(water|well|river|stream|net|catch|fish|shore|boat|salvage|wreck|berth|moor|drown|flood|tide)\w*/i,
-  food: /\b(food|grain|bread|meal|granary|famine|harvest|store|eat|hungry|hunger|winter)\w*/i,
-  land: /\b(ground|land|grove|tree|timber|wood|boundary|stone|field|wall|roof|pasture|pit|bank|ruin)\w*/i,
+  food: /\b(food|grain|bread|meal|granary|famine|harvest|store|eat|hungry|hunger|winter|plant|forag|seed|crop|fruit)\w*/i,
+  land: /\b(ground|land|grove|tree|timber|wood|boundary|stone|field|wall|roof|pasture|pit|bank|ruin|plant|forag|root|season)\w*/i,
   records: /\b(account|ledger|record|copied|copy|book|name|remember|history|witness|debt|version|year)\w*/i,
   care: /\b(sick|ill|heal|medicine|burial|shroud|fever|harm|tend|child)\w*/i,
   craft: /\b(tool|iron|axe|knife|forge|kiln|fuel|cloth|wool|hide|vessel|beam|maker|work|repair|spade)\w*/i,
@@ -30,6 +30,14 @@ const concernOf = (text: string) => text.replace(/^(At|Concerning) [^:]+:\s*/, '
 export const domainsOf = (text: string): ConcernDomain[] => (Object.keys(CUES) as ConcernDomain[]).filter(d => CUES[d].test(text));
 const ageOf = (c: CharacterCard) => 16 + hash(`${c.id}#age`) % 63;
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+function responsibility(trade: string): string {
+  if (/net|fish|harbour/.test(trade)) return 'the crews whose catch depends on shared access';
+  if (/forag|wood|herd/.test(trade)) return 'the households depending on ground that must yield again';
+  if (/copy|chronic|bailiff|reeve|toll/.test(trade)) return 'the people whose claims and obligations must remain traceable';
+  if (/heal|chandler/.test(trade)) return 'neighbours who cannot carry this burden unaided';
+  if (/smith|potter|mason|weav|tanner|clay|charcoal/.test(trade)) return 'the workers who supplied materials and labour';
+  return 'the households relying on reliable supplies';
+}
 export interface ObjectionGround { key: string; weight: number; text: string; citation?: Citation; eventId?: string; domain: ConcernDomain }
 /** Match event meanings, not motifs in an unrelated source quotation. Local episodes outrank regional accounts. */
 export function relevantEvents(s: AmnesiacState, c: CharacterCard, question: string): WorldEvent[] {
@@ -60,7 +68,7 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   }
   for (const domain of domains.length ? domains : [primary]) {
     const role = EFFECT[domain];
-    g.push({ key: `trade:${domain}`, weight: 2, domain, text: `“${concern}” affects ${role.risk}. As a ${trade}, I need us to ${role.safeguard}; my occupation is a stake in this, not proof of ownership.` });
+    g.push({ key: `trade:${domain}`, weight: 2, domain, text: `My ${trade}'s work makes me answer for ${responsibility(trade)}. “${concern}” affects ${role.risk}, so I ask us to ${role.safeguard}.` });
     g.push({ key: `check:${domain}`, weight: 1, domain, text: `I cannot settle “${concern}” from a saying. First ${role.check}; then we can judge the claim rather than the speaker.` });
   }
   const l = lifeOf(c);
@@ -70,5 +78,5 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   return g.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
 }
 export function councilProposal(c: CharacterCard, ground: ObjectionGround): string {
-  return `asks the council to ${EFFECT[ground.domain].check}, explaining the stake in their ${tradeOf(c)}'s work`;
+  return `calls for evidence from ${responsibility(tradeOf(c))} so the council can ${EFFECT[ground.domain].check}`;
 }

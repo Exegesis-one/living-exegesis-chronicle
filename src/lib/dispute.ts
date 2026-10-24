@@ -62,7 +62,7 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const past = asker.recollections?.filter(r => r.withId === PLAYER_ID).at(-1);
   const opener = trust > 0 ? `${who} greets you warmly; ${past ? `they remember: “${past.text}”` : 'they trust your judgement'}.`
     : trust < 0 ? `${who} eyes you warily${past ? `, remembering: “${past.text}”` : ''}.` : `${who} sets down their work to speak.`;
-  const reason = ` “${justificationOf(asker)}. My concern is ${DRIVE_LABEL[lifeOf(asker).drive].replace(/their/g, 'my')}.”`;
+  const reason = ` “${objectionGrounds(s, asker, q.text)[0]?.text ?? 'I ask the neighbours to hear the evidence before they decide.'}”`;
   const petition = `${opener} “${concernOf(q)}”${reason}`;
   const other = interjectorFor(s, asker, q);
   let interjection: string | undefined;

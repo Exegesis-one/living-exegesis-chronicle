@@ -20,7 +20,10 @@ export function tradeKit(trade: string): string {
 }
 function makeCard(c: CharacterCard, id: string, text: string, citation: Citation, year: number, source: string, kind?: ItemCard['kind']): ItemCard {
   const draft = itemDraft(text, hash(id) % 16, kind);
-  return { id, name: draft.title, kind: draft.kind, description: `${draft.note}\n${source} in year ${year}.`, use: draft.use,
+  const object = text.replace(/^Worked \w+ into /i, '').replace(/^(a|an) /i, '').replace(/^(hemp|iron|wooden|reed|bone|wood|hide|herb) /i, '');
+  const root = draft.title.split(' ')[0] ?? 'Old';
+  const name = `${root} ${object.replace(/^./, x => x.toUpperCase())}`;
+  return { id, name, kind: draft.kind, description: `${name}. ${source} in year ${year}.`, use: draft.use,
     citation: { ...citation, note: `${source} in year ${year}.` }, owner: { kind: 'character', id: c.id }, equipped: false, chapter: 1 };
 }
 /** Replay acquisitions by life year once; keep surviving wares rather than every worn-out object. */
@@ -74,6 +77,7 @@ export function growResidentItems(input: AmnesiacState): AmnesiacState {
     if (crafted && ownedItems(s, owner).length < 16) {
       const item = makeCard(c, `craft-${c.id}-${tick}`, crafted.text, cite, year, crafted.text, 'tool');
       s = { ...s, items: [...(s.items ?? []), item] };
+      l = { ...l, stores: { ...l.stores, goods: Math.max(0, (l.stores.goods ?? 0) - 1) } };
       s = recordWorldEvent(s, { id: item.id, year, tick, kind: 'craft', text: `${nameOf(c)} made ${item.name} through ${tradeOf(c)}'s work`, motifs: ['memory'], citation: item.citation, settlementId: c.communityId, witnesses: [c.id] });
     }
     // A glut can be preserved as a portable supply; remove exactly the goods represented by the card.
