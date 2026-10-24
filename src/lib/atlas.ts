@@ -68,7 +68,7 @@ export function atlasConnections<T extends AtlasSite>(places: T[]) {
   });
 }
 
-export interface InfillSite extends AtlasSite { name: string; terrain: Terrain; anchors: string[]; rule: string }
+export interface InfillSite extends AtlasSite { name: string; terrain: Terrain; anchors: string[]; rule: string; fauna?: string }
 type Point = { x: number; y: number };
 const cross = (a: Point, b: Point, c: Point) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 /** Convex survey border; collinear discoveries do not enclose land. */
@@ -93,6 +93,29 @@ export function surveyBorder(places: AtlasSite[]): AtlasSite[] {
 export function withinSurvey(point: Point, border: Point[]) {
   return border.length >= 3 && border.every((a,i) => { const b = border[(i+1)%border.length]; return b ? cross(a,b,point) >= -1e-8 : false; });
 }
+type Analogue = [string, Terrain, string];
+/** Offline cartographic analogues grouped by the process that usually forms them. */
+export const INFILL_ANALOGUES: Record<string, Analogue[]> = {
+  'coastal deposition': [['Shingle bar','coast','A small shingle bar shelters a shallow tidal pool.'],['Reed inlet','marsh','Reeds occupy a sheltered inlet behind the shore.'],['Dune slack','marsh','A damp hollow lies between low dunes, rushes rooted in the sand.'],['Salt meadow','plain','Short salt-grass spreads over flats the tide reaches twice a month.'],['Tidal creek','river','A winding creek fills and drains with every tide.'],['Sea-thorn scrub','forest','Wind-cut thorn bushes lean inland above the strand.']],
+  'drainage hollow': [['Overflow brook','river','A narrow stream drains the lower ground into a gravel basin.'],['Silt hollow','marsh','Fine silt gathers in a wet hollow fringed by reeds.'],['Willow run','river','Pollarded willows line a slow stream between soft banks.'],['Oxbow pool','lake','A cut-off loop of old channel holds still, dark water.'],['Alder carr','forest','Alders stand knee-deep in a waterlogged thicket.'],['Peat moss','marsh','Spongy peat holds pools of brown water among the sedge.'],['Springhead','lake','Clear water rises from a mossy spring and spills away.']],
+  'slope erosion': [['Scree apron','mountain','Loose stone forms a low scree apron beneath the hillside.'],['Seasonal gully','river','A shallow stream follows an erosion gully between the slopes.'],['Gorse bank','plain','Gorse in yellow flower covers a steep, stony bank.'],['Slate outcrop','mountain','Grey slate breaks through the turf in tilted ledges.'],['Hanging copse','forest','Stunted oaks cling to a slope too steep to graze.'],['Hollow way','ruin','An old track has worn itself deep between banked hedges.']],
+  'woodland succession': [['Young grove','forest','Young trees fill a sheltered gap between older woods.'],['Root hollow','forest','Exposed roots surround a small hollow beneath the trees.'],['Hazel coppice','forest','Hazel stools send up straight poles in a cut-over clearing.'],['Bramble brake','plain','A dense brake of bramble and briar closes an old clearing.'],['Windthrow glade','plain','Fallen trunks lie where a gale opened the canopy to light.'],['Birch copse','forest','Pale birches crowd a well-drained knoll.'],['Woodland pool','lake','A leaf-dark pool lies in a hollow under the trees.']],
+  'low-ground accumulation': [['Grassy hollow','plain','Long grass fills a shallow hollow in the open ground.'],['Gravel rise','plain','A low gravel rise interrupts the surrounding grassland.'],['Meadow brook','river','A clear brook meanders through flowering meadow.'],['Rush fen','marsh','Rushes and standing water fill a level fen.'],['Thorn hedge','forest','An old line of hawthorn crosses the open ground.'],['Lone oak','forest','A single broad oak stands over the pasture.'],['Field cairn','ruin','Stones cleared from the turf are heaped into a cairn.'],['Dew pond','lake','A shallow round pond collects rain on the open ground.']],
+};
+/** Wildlife each terrain plausibly supports; animals add life without altering the landform. */
+export const FAUNA: Record<Terrain, string[]> = {
+  coast: ['seals hauled out on the rocks', 'oystercatchers along the tideline', 'gulls nesting on the ledges', 'a heron fishing the shallows'],
+  marsh: ['a bittern booming in the reeds', 'frogs in every pool', 'snipe rising from the sedge', 'dragonflies over the open water'],
+  river: ['an otter slide on the bank', 'trout in the shaded runs', 'a kingfisher on a low branch', 'water voles among the roots'],
+  lake: ['moorhens nesting at the margin', 'swallows skimming the water', 'pike lying under the lilies', 'deer coming down to drink'],
+  forest: ['roe deer browsing the understory', 'a badger sett among the roots', 'wild bees in a hollow trunk', 'owls calling at dusk', 'red squirrels in the canopy'],
+  plain: ['hares in the long grass', 'a kestrel hovering overhead', 'larks singing high above', 'wild ponies grazing', 'partridges in the stubble'],
+  mountain: ['ravens on the crags', 'wild goats on the ledges', 'an adder basking on warm stone', 'a buzzard circling the slope'],
+  cave: ['bats roosting in the dark', 'a fox earth at the entrance'],
+  island: ['puffins in the turf burrows', 'seals in the sheltered cove'],
+  ruin: ['jackdaws in the broken stones', 'lizards on the warm walls', 'a barn owl in the old masonry'],
+  tower: ['swifts under the eaves'], shrine: ['doves at the threshold'],
+};
 /** Small offline cartographic analogues, not imported or claimed real-world map observations. */
 export function nextInfill(places: AtlasSite[], existing: InfillSite[]): InfillSite | null {
   const border = surveyBorder(places);
@@ -108,16 +131,28 @@ export function nextInfill(places: AtlasSite[], existing: InfillSite[]): InfillS
     const nearest = [...places].sort((a,b) => Math.hypot(a.x-point.x,a.y-point.y)-Math.hypot(b.x-point.x,b.y-point.y)).slice(0,3);
     const cues = nearest.flatMap(p => landscapeFeatures(p.description,p.terrain));
     const rule = cues.includes('coast') || cues.includes('island') ? 'coastal deposition' : cues.some(f => ['river','lake','marsh'].includes(f)) ? 'drainage hollow' : cues.includes('hill') ? 'slope erosion' : cues.includes('forest') ? 'woodland succession' : 'low-ground accumulation';
-    const options: Record<string, [string, Terrain, string][]> = {
-      'coastal deposition': [['Shingle bar','coast','A small shingle bar shelters a shallow tidal pool.'],['Reed inlet','marsh','Reeds occupy a sheltered inlet behind the shore.']],
-      'drainage hollow': [['Overflow brook','river','A narrow stream drains the lower ground into a gravel basin.'],['Silt hollow','marsh','Fine silt gathers in a wet hollow fringed by reeds.']],
-      'slope erosion': [['Scree apron','mountain','Loose stone forms a low scree apron beneath the hillside.'],['Seasonal gully','river','A shallow stream follows an erosion gully between the slopes.']],
-      'woodland succession': [['Young grove','forest','Young trees fill a sheltered gap between older woods.'],['Root hollow','forest','Exposed roots surround a small hollow beneath the trees.']],
-      'low-ground accumulation': [['Grassy hollow','plain','Long grass fills a shallow hollow in the open ground.'],['Gravel rise','plain','A low gravel rise interrupts the surrounding grassland.']],
-    };
-    const option = options[rule]?.[(seed+i)%2];
+    // Real ground is a mosaic: the dominant process supplies most features, the open ground the rest.
+    const pool = [...(INFILL_ANALOGUES[rule] ?? []), ...(rule === 'low-ground accumulation' ? INFILL_ANALOGUES['drainage hollow']!.slice(0, 4) : INFILL_ANALOGUES['low-ground accumulation']!.slice(2, 6))];
+    // Avoid repeating the name of the closest existing features so neighbouring ground differs.
+    const nearby = new Set(existing.filter(p => Math.hypot(p.x-point.x,p.y-point.y) < 14).map(p => p.name));
+    const start = hash(`${seed}:${i}:pick`) % pool.length;
+    const option = Array.from({ length: pool.length }, (_, k) => pool[(start + k) % pool.length]).find(o => o && !nearby.has(o[0])) ?? pool[start];
     if (!option) return null;
-    return { id: `infill-${existing.length}`, ...point, name: option[0], terrain: option[1], description: option[2], anchors: nearest.map(p => p.id), rule };
+    const animals = FAUNA[option[1]] ?? [];
+    const fauna = hash(`${seed}:${i}:fauna`) % 3 === 2 ? undefined : animals[hash(`${seed}:${i}:beast`) % animals.length];
+    return { id: `infill-${existing.length}`, ...point, name: option[0], terrain: option[1], description: option[2], anchors: nearest.map(p => p.id), rule, ...(fauna ? { fauna } : {}) };
   }
   return null;
+}
+/** A point beyond the current survey edge, so a pioneer's new land enlarges the border outward. */
+export function frontierPosition(places: Pick<AtlasSite, 'x' | 'y'>[], seed: number) {
+  const border = surveyBorder(places as AtlasSite[]);
+  if (border.length < 3) return null;
+  const centre = { x: border.reduce((n,p) => n+p.x,0)/border.length, y: border.reduce((n,p) => n+p.y,0)/border.length };
+  const a = border[seed % border.length], b = border[(seed + 1) % border.length];
+  if (!a || !b) return null;
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const dx = mid.x - centre.x, dy = mid.y - centre.y, len = Math.hypot(dx, dy) || 1;
+  const reach = 30 + seed % 15;
+  return { x: mid.x + dx / len * reach, y: mid.y + dy / len * reach };
 }
