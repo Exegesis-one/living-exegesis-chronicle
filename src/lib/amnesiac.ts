@@ -319,6 +319,23 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
 }
 
+/** Each trade raises the building its work needs, so settlements look like the people in them. */
+export const TRADE_BUILDINGS: Record<string, string> = {
+  'net mender': 'net loft', fisher: 'fish weir with drying frames', forager: 'drying-rack shed', 'well digger': 'well house', woodcutter: 'timber shed',
+  'clay gatherer': 'clay-pit shelter', 'charcoal burner': 'charcoal kiln', woodworker: 'joinery', mason: 'stone yard', potter: 'kiln house',
+  weaver: 'loom house', tanner: 'tannery pits', baker: 'bakehouse', 'provision keeper': 'raised grain crib', smith: 'forge', herder: 'sheepfold',
+  copyist: 'scriptorium', reeve: 'moot house', chronicler: 'record house', 'toll warden': 'toll booth', healer: 'infirmary', miller: 'water mill',
+  chandler: 'candle shop', 'harbour master': 'harbour house', bailiff: 'lockhouse',
+};
+const USE_DETAIL: Record<string, string> = {
+  'net loft': 'with poles for hanging nets under a long roof', 'fish weir with drying frames': 'with wattle fences across the water and racks for drying the catch',
+  'charcoal kiln': 'a turf-covered mound beside a stacked woodpile', 'tannery pits': 'with lined pits set well away from the drinking water',
+  sheepfold: 'with a walled pen and a lambing shelter', 'water mill': 'with a wheel set into a narrow race', forge: 'with a stone hearth and an anvil block',
+  scriptorium: 'with a bright window above a sloped writing desk', 'raised grain crib': 'set on stone staddles out of reach of rats',
+  'moot house': 'with benches facing a single speaking stone', infirmary: 'with a row of low cots and a drying herb loft',
+  'kiln house': 'with a domed kiln and shelves of unfired pots', 'well house': 'with a roofed windlass over a stone-lined shaft',
+};
+
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
 function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
   if (!s.world) return s;
@@ -331,7 +348,9 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation, tick: world.ticks });
     return { ...b, progress, completedTick: world.ticks };
   });
+  const capacity = landCapacity(s);
   for (const community of world.communities) {
+    if (buildings.length >= capacity) break;
     const existing = buildings.filter(b => b.communityId === community.id);
     // One project at a time; households precede workspaces and shared halls.
     if (existing.some(b => b.completedTick === undefined) || existing.length >= Math.min(3, community.residents.length)) continue;
@@ -343,9 +362,10 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     const occupation = builder.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
     const timber = /wood|tree|forest|branch|bough|leaf/i.test(reading.text);
     const stone = /stone|rock|iron|mountain|wall/i.test(reading.text);
+    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? 'hall' : 'shelter';
     const material = timber ? 'split timber' : stone ? 'dry stone' : 'woven reed and salvaged timber';
     const form = kind === 'shelter' ? `a low shelter of ${material}, with a sloping roof and a sleeping bench`
-      : kind === 'workshop' ? `a ${occupation.toLowerCase()}'s workshop of ${material}, with an open workbench and a covered tool rack`
+      : kind === 'workshop' ? `${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material}, ${USE_DETAIL[use] ?? 'with an open workbench and a covered tool rack'}`
       : /book|word|letter|learn/i.test(reading.text) ? `a reading hall of ${material}, with shelves above a long shared table`
       : /god|pray|holy|faith|heaven/i.test(reading.text) ? `a meeting hall of ${material}, with a lamp niche and a sheltered gathering room`
       : `a common hall of ${material}, with a broad doorway and a hearth beside the shared table`;
@@ -356,14 +376,15 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
       : /door|gate|guard|king|power/i.test(reading.text) ? 'The entrance turns behind a short windbreak wall.'
       : 'An outside bench is fitted beneath the eaves.';
     const foundation = /coast|marsh|river|lake/.test(site.terrain) ? 'Raised footings keep the floor above the wet ground.' : 'A level footing follows the firm ground beside the settlement.';
-    const description = `${who} builds ${form}. ${feature} ${foundation}`;
+    const wild = site.fauna ? ` Nearby: ${site.fauna}.` : '';
+    const description = `${who} builds ${form}. ${feature} ${foundation}${wild}`;
     const position = Array.from({ length: 24 }, (_, i) => {
       const angle = (hash(builder.id) % 360 + i * 137.5) * Math.PI / 180, radius = 1.8 + Math.floor(i / 8) * 0.8;
       return { x: site.x + Math.cos(angle) * radius, y: site.y + Math.sin(angle) * radius };
     }).find(p => withinSurvey(p, border) && buildings.every(b => Math.hypot(b.x-p.x,b.y-p.y) >= 1.5));
     if (!position) continue;
     const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
-    buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
+    buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, use, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
     notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation, tick: world.ticks });
   }
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };
