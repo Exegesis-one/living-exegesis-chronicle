@@ -110,7 +110,7 @@ export function composeReply(s: AmnesiacState, c: CharacterCard, asked: string, 
   const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
   const seed = hash(c.id + r.normalized) + n * 7;
   const f = r.focus ?? 'that'; const F = f[0]!.toUpperCase() + f.slice(1);
-  const h = r.insult ?? 'rude'; const H = h[0]!.toUpperCase() + h.slice(1);
+  const h = r.insult && r.insult !== 'shut' && r.insult !== 'hate' ? r.insult : 'rude'; const H = h[0]!.toUpperCase() + h.slice(1);
   const echo = r.tone === 'hostile' ? pick(ECHO.hostile, seed).replace(/\{h\}/g, h).replace(/\{H\}/g, H) : r.focus || r.tone === 'dismissive' || r.tone === 'warm' ? pick(ECHO[r.tone], seed).replace(/\{f\}/g, f).replace(/\{F\}/g, F) : '';
   const bridge = r.focus && r.tone !== 'warm' ? `“${pick(TRADE_BRIDGE, seed >> 3).replace(/\{trade\}/g, trade).replace(/\{f\}/g, f).replace('{verb}', VERB[trade] ?? 'care and habit').replace('{lore}', lore.replace(/^./, m => m.toLowerCase()))}”` : '';
   let myth = '';
