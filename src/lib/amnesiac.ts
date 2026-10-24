@@ -510,8 +510,6 @@ function characterSketch(text: string, gen: { name: string; nickname: string | n
   const trait = bank[(h + variant) % bank.length] ?? FALLBACK_TRAITS[0];
   const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
   const given = gen.name.split(' ')[0] ?? gen.name;
-  const o = omen(text);
-  void o;
   // A formative memory individuates each person instead of a shared temperament sentence.
   const temper = `${given} remembers: “${foundationalMemory(text, variant).text}.”`;
   const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
@@ -601,3 +599,4 @@ ${lens}` };
 ${lens}` };
   }
 }
+export const chronicleYear = (tick: number) => Math.floor(tick / 12) + 1;
