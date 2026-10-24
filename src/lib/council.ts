@@ -3,7 +3,7 @@
 // Pure and deterministic: reasoning is built from memory, precedent, ties and trade, never from AI.
 import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, JournalEntry } from './amnesiac';
-import { DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
+import { creedOf, DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
 import { bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
