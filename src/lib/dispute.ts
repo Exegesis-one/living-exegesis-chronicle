@@ -69,7 +69,7 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const other = interjectorFor(s, asker, q);
   let interjection: string | undefined;
   if (other) {
-    const lines = OBJECTIONS[stakeOf(other)] ?? OBJECTIONS.stores!;
+    const lines = OBJECTIONS[stakeOf(other)] ?? OBJECTIONS['stores']!;
     const line = lines[hash(q.id + other.id) % lines.length] ?? '';
     const tie = bondOf(other, asker.id);
     const lead = tie < 0 ? `“Again, ${who}?”` : tie > 0 ? `“I would stand with ${who} in part, but—”` : '';
