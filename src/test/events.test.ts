@@ -21,7 +21,7 @@ describe('world event ledger', () => {
     expect(distanceTo(5, 70, 60)).toBe('witnessed');
     expect(distanceTo(30, 14, 60)).toBe('heard');
     expect(distanceTo(2, 30, 60)).toBe('ancestral');
-    expect(distanceTo(55, 20, 60)).toBe('childhood');
+    expect(distanceTo(55, 12, 60)).toBe('childhood');
   });
 
   it('a chain links belief to a dated event', () => {
