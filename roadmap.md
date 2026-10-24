@@ -40,3 +40,12 @@
 - [x] Refine phonetic names with domain-specific functional banks across places, people, buildings and items.
 - [x] Add cited editable item generation, saved character/place/building ownership, transfers and equipment.
 - [x] Show item cards and inventories; test naming and ownership rules and verify saved play (86 tests pass; creation, equip, transfer, reload and mobile fit checked).
+
+## The Scholar's Desk
+- [x] Start each new book with three charted places and a generated, renameable protagonist.
+- [x] Trades unlock in tiers as settlements grow; each trade asks its own questions.
+- [x] Foundational memories replace repeated temperament lines; memories spread and become community myths.
+- [x] Four surfaces: Desk, full-screen Atlas, Chronicle, People (register by town + one-page person view).
+- [x] Every place, feature, community and building on the atlas opens a description.
+- [x] World growth holds still while the Atlas or People views are open and catches up afterwards.
+- [x] Conflict moved into its own folio; long name dropdowns replaced by short searchable lists; phases shown as Read / Interpret / Record.

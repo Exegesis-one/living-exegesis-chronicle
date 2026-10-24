@@ -3,7 +3,7 @@ import { hash } from './library';
 
 export interface FoundationalMemory { text: string; myth: string }
 
-const ABSTRACT = new Set('which their there these those would could should about other being every where after before while whose shall thereof things nothing something himself herself themselves myself little great first never always again often still'.split(' '));
+const ABSTRACT = new Set('which their there these those would could should about other being every where after before while whose shall thereof things nothing something himself herself themselves myself little great first never always again often still dead said made came unto thou thee thy upon like away<.split(' '));
 /** A concrete-sounding noun from the passage, so each memory carries the reading's own matter. */
 export function memoryNoun(text: string, seed = 0) {
   const words = [...new Set((text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !ABSTRACT.has(w) && !/(ly|ing|ed|ness|ous|ful|ive)$/.test(w)))];
