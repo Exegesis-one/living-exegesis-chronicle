@@ -31,4 +31,4 @@
 - Each land caps its buildings (`LAND_BUILDING_CAP` × lands); when full, `foundFrontier` sends the most aggrieved/frontier-trade resident beyond the convex border as a new founder place, so the survey grows outward without moving old coordinates.
 - Infill draws from mosaic analogue pools with optional terrain-matched fauna in `src/lib/atlas.ts`; trades map to specific workshop uses (`TRADE_BUILDINGS`).
 - Councils loop in pure `src/lib/council.ts` (weighted grounds) until rule/adjourn; open books auto-resume so reloads never lose play.
-- Resident livelihoods (drive, needs, stores, life log, retold tales, community beliefs) live in pure `src/lib/livelihood.ts` as optional fields stepped by active atlas ticks over a rotating slice of residents; council grounds read them so reasoning stays deterministic.
+- Livelihoods, tales and beliefs live in pure `src/lib/livelihood.ts` (optional fields, rotating active-tick slice) and feed council grounds, keeping reasoning deterministic.
