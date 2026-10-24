@@ -105,7 +105,7 @@ export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, l
     case 'threat': body = mood.temper === 'desperate' || trust < -1
       ? `“${philosophyLine(c, 'pressed', 1)}” They step back from you.`
       : `“${philosophyLine(c, 'doubt', 1)}” They watch your hands.`; break;
-    default: body = reflect(asked).focus || times > 0 ? composeReply(s, c, asked, times, loreOf(trade, c.id, times)) : `“${loreOf(trade, c.id, times)}”`;
+    default: body = reflect(asked).focus || times > 0 || reflect(asked).tone !== 'neutral' ? composeReply(s, c, asked, times, loreOf(trade, c.id, times)) : `“${loreOf(trade, c.id, times)}”`;
   }
   const hook = mood.sustenance === 'famished' && intent !== 'need' ? ' They glance at your pack as if wondering what you carry.' : '';
   return { intent, reply: `${nameOf(c)} ${tone} ${body}${hook}` };
