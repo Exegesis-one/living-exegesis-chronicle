@@ -24,7 +24,7 @@ export interface CharacterMemory { text: string; myth: string; citation: Citatio
 export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
 export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[] }
-export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string }
+export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[] }
 export const ATLAS_GROWTH_MS = 5_000;
 export const ATLAS_RESIDENT_STEPS = 3;
@@ -390,6 +390,23 @@ const USE_DETAIL: Record<string, string> = {
   'kiln house': 'with a domed kiln and shelves of unfired pots', 'well house': 'with a roofed windlass over a stone-lined shaft',
 };
 
+/** Causal chains: a finished building creates needs that later outbuildings answer, nearest the parent. */
+export const DEPENDENTS: Record<string, [string, string][]> = {
+  farmstead: [['barn', 'with a threshing floor between two great doors'], ['byre', 'with stalls and a dung channel to the midden'], ['well', 'with a stone kerb and a rope windlass'], ['hay rick yard', 'with stacked ricks on stone bases']],
+  chapel: [['rectory', 'with a study window facing the chapel door'], ['graveyard', 'walled, with a lychgate and rows of plain markers'], ['bell-cote', 'with a single bell hung under a small gable']],
+  'market hall': [['market stalls', 'with trestles under a shared awning'], ['inn', 'with a long room, a brew-house and stabling'], ['weighhouse', 'with a beam balance and sealed measures']],
+  'reading hall': [['schoolroom', 'with benches and slates for the children'], ['bindery', 'with presses and drying lines for leather']],
+  'common hall': [['bakehouse oven', 'a shared domed oven beside the hall'], ['well', 'with a stone kerb and a rope windlass']],
+  forge: [['charcoal store', 'roofed but open-sided against sparks']], 'kiln house': [['clay drying shed', 'with slatted shelves for greenware']],
+  'net loft': [['boat slip', 'a timber ramp down to the waterline']], 'water mill': [["miller's cottage", 'within sound of the wheel'], ['mill pond sluice', 'a boarded gate holding back the leat']],
+  'tannery pits': [['hide drying shed', 'with racks downwind of the houses']], scriptorium: [['ink house', 'where galls and soot are ground']],
+  sheepfold: [['shearing shed', 'with a raised boarded floor'], ['shepherd\'s hut', 'on wheels at the edge of the pasture']],
+  'raised grain crib': [['threshing floor', 'of beaten clay in the open wind']], bakehouse: [['granary', 'set on staddle stones']],
+  'moot house': [['stocks and pound', 'for strayed beasts and broken laws']], lockhouse: [['pound', 'a walled pen for impounded beasts']],
+  infirmary: [['herb garden', 'walled, in raised beds']], 'well house': [['wash house', 'with stone troughs fed from the well']],
+  shelter: [['woodpile and privy', 'behind the house, out of the wind']],
+};
+
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
 function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
   if (!s.world) return s;
@@ -407,21 +424,46 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     if (buildings.length >= capacity) break;
     const existing = buildings.filter(b => b.communityId === community.id);
     // One project at a time; households precede workspaces and shared halls.
-    if (existing.some(b => b.completedTick === undefined) || existing.length >= Math.min(3, community.residents.length)) continue;
+    if (existing.some(b => b.completedTick === undefined)) continue;
     const site = world.infill.find(p => p.id === community.siteId);
+    if (!site) continue;
+    if (existing.length >= Math.min(3, community.residents.length)) {
+      // Outbuildings: the oldest finished building whose needs are not yet met gets its next dependent.
+      const need = existing.flatMap(parent => (DEPENDENTS[parent.use ?? parent.kind] ?? []).filter(([u]) => !existing.some(b => b.parentId === parent.id && b.use === u) && !(u === 'well' && existing.some(b => b.use === 'well'))).map(dep => ({ parent, dep })))[0];
+      if (!need) continue;
+      const { parent, dep: [use, detail] } = need;
+      const builder = s.characters.find(c => c.id === parent.builderId) ?? s.characters.find(c => c.id === community.residents[existing.length % community.residents.length]);
+      if (!builder) continue;
+      const reading = readAt(rollDice(rng(hash(`${community.id}#outbuilding#${existing.length}#${parent.id}`))));
+      const material = /wood|tree|forest|branch/i.test(reading.text) ? 'split timber' : /stone|rock|iron|wall/i.test(reading.text) ? 'dry stone' : 'wattle and daub';
+      const who = characterName(builder, 0);
+      const description = `${who} raises ${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material} beside ${parent.name}, ${detail}. The ${parent.use ?? parent.kind} needed it.`;
+      const position = Array.from({ length: 24 }, (_, i) => { const a = (hash(use + parent.id) % 360 + i * 137.5) * Math.PI / 180, r = 1.6 + Math.floor(i / 8) * 0.7; return { x: parent.x + Math.cos(a) * r, y: parent.y + Math.sin(a) * r }; })
+        .find(p => withinSurvey(p, border) && buildings.every(b => Math.hypot(b.x-p.x,b.y-p.y) >= 1.2));
+      if (!position) continue;
+      const name = functionalName(reading.text, 'building', 0, { buildingKind: 'workshop', discoveryIndex: s.places.length }).name;
+      const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
+      buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind: 'outbuilding', use, parentId: parent.id, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
+      notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: description, citation, tick: world.ticks });
+      continue;
+    }
     const builder = s.characters.find(c => c.id === community.residents[existing.length]);
-    if (!site || !builder) continue;
+    if (!builder) continue;
     const reading = readAt(rollDice(rng(hash(`${community.id}#building#${existing.length}#${builder.id}`))));
     const kind = existing.length === 0 ? 'shelter' : existing.length === 1 ? 'workshop' : 'hall';
     const occupation = builder.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
     const timber = /wood|tree|forest|branch|bough|leaf/i.test(reading.text);
     const stone = /stone|rock|iron|mountain|wall/i.test(reading.text);
-    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? 'hall' : 'shelter';
+    const hallUse = /book|word|letter|learn/i.test(reading.text) ? 'reading hall' : /god|pray|holy|faith|heaven|soul/i.test(reading.text) ? 'chapel'
+      : /field|corn|grain|harvest|plough|cattle|sheep|farm/i.test(reading.text) ? 'farmstead' : /trade|sell|buy|gold|coin|market|merchant/i.test(reading.text) ? 'market hall' : 'common hall';
+    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? hallUse : 'shelter';
     const material = timber ? 'split timber' : stone ? 'dry stone' : 'woven reed and salvaged timber';
     const form = kind === 'shelter' ? `a low shelter of ${material}, with a sloping roof and a sleeping bench`
       : kind === 'workshop' ? `${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material}, ${USE_DETAIL[use] ?? 'with an open workbench and a covered tool rack'}`
-      : /book|word|letter|learn/i.test(reading.text) ? `a reading hall of ${material}, with shelves above a long shared table`
-      : /god|pray|holy|faith|heaven/i.test(reading.text) ? `a meeting hall of ${material}, with a lamp niche and a sheltered gathering room`
+      : use === 'reading hall' ? `a reading hall of ${material}, with shelves above a long shared table`
+      : use === 'chapel' ? `a chapel of ${material}, with a lamp niche above the altar and a sheltered porch`
+      : use === 'farmstead' ? `a farmstead of ${material}, a long house with fields marked out beyond the yard`
+      : use === 'market hall' ? `a market hall of ${material}, open-arched below with a counting room above`
       : `a common hall of ${material}, with a broad doorway and a hearth beside the shared table`;
     const name = functionalName(reading.text, 'building', 0, { buildingKind: kind, discoveryIndex: s.places.length }).name;
     const who = characterName(builder, 0);
