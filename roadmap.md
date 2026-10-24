@@ -55,3 +55,4 @@
 - [x] NPC bonds and recollections; neighbours settle old questions themselves; grievances steer future questions.
 - [x] 80-building land cap and pioneer frontier settlements beyond the border.
 - [x] Varied ground, wildlife and trade-specific buildings; atlas scroll/pinch/drag zoom.
+- [x] Individuated motives: drives, mood, gathering/crafting/barter, evolving tales → beliefs

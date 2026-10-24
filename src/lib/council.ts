@@ -3,6 +3,7 @@
 // Pure and deterministic: reasoning is built from memory, precedent, ties and trade, never from AI.
 import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, JournalEntry } from './amnesiac';
+import { DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
 import { bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
@@ -51,6 +52,16 @@ export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, rival
   const heard = c.heard?.[0];
   if (heard) g.push({ key: 'story', weight: 1, text: `The neighbours tell of ${lower(heard)}. Stories like that are how we learned what matters.` });
   const lean = Object.entries(c.motifVector ?? {}).filter(([m]) => motifs.includes(m as Motif)).reduce((n, [, v]) => n + (v ?? 0), 0);
+  const life = lifeOf(c); const mood = moodOf(c);
+  g.push({ key: 'drive', weight: 2 + (life.drive === 'provision' && motifs.includes('power') ? 1 : 0), text: `What I want most is ${DRIVE_LABEL[life.drive]}; I weigh this by that.` });
+  if (mood.sustenance === 'straitened' || mood.sustenance === 'famished') g.push({ key: 'hunger', weight: 3 + (mood.sustenance === 'famished' ? 2 : 0), text: mood.sustenance === 'famished' ? 'I have not eaten properly in days. Do not ask me to give anything away.' : 'My stores are thin. I cannot afford to be generous with this.' });
+  const stake = (Object.entries(life.stores) as [string, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
+  if (stake) g.push({ key: 'stores', weight: 1.5, text: `I have ${stake[1]} measures of ${stake[0]} put by with my own hands; I know what labour is worth.` });
+  const lately = [...life.log].reverse().find(e => e.withId === rivalId) ?? life.log.at(-1);
+  if (lately) g.push({ key: 'lately', weight: lately.withId === rivalId ? 3 : 1.5, text: `Not long ago: ${lower(lately.text)}. That stays with me.` });
+  const belief = community?.beliefs?.find(b => motifs.includes(b.motif)) ?? community?.beliefs?.[0];
+  if (belief) g.push({ key: 'belief', weight: 2.5, text: `Here we hold that ${belief.text}.` });
+  if (mood.temper === 'aggrieved' || mood.temper === 'desperate') g.push({ key: 'temper', weight: 2, text: mood.temper === 'desperate' ? 'I am past being reasonable about this.' : 'I have been wronged too often to give way easily.' });
   g.push({ key: 'trade', weight: 1 + lean * 0.5, text: `As a ${tradeOf(c)}, I answer for the work, and the work depends on how this is settled.` });
   g.push({ key: 'passage', weight: 0.5, text: `The question is plain enough: ${lower(concernOf(d))}?`.replace(/\?\?$/, '?') });
   return g.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));

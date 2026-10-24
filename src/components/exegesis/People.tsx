@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
 import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { Figure } from './Portrait';
+import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
 
@@ -73,6 +74,8 @@ export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit 
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
       </div>
     </div>
+    {c.communityId && <LifeSection c={c} />}
+    {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
       {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
@@ -91,4 +94,16 @@ export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit 
       </div></section>}
     {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
   </article>;
+}
+
+function LifeSection({ c }: { c: CharacterCard }) {
+  const l = lifeOf(c); const m = moodOf(c);
+  const stores = Object.entries(l.stores).filter(([, n]) => n);
+  return <section className="mt-8"><h3 className="label">Wants and fortunes</h3>
+    <p className="mt-2">Wants most {DRIVE_LABEL[l.drive]}.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Fed: {m.sustenance} · Spirits: {m.morale} · Temper: <span className={m.temper === 'composed' ? '' : 'text-vermilion'}>{m.temper}</span></p>
+    {!!stores.length && <p className="mt-1 text-sm">Holds: {stores.map(([k, n]) => `${n} ${k}`).join(' · ')}</p>}
+    {!!l.log.length && <ul className="mt-3 space-y-1">{[...l.log].reverse().map((e, i) => <li key={i} className={e.kind === 'tale' ? 'italic' : ''}>{e.text}</li>)}</ul>}
+    {!!l.tales?.length && <p className="mt-3 text-sm text-muted-foreground">Tells: {l.tales.map(t => `“${t}”`).join(' · ')}</p>}
+  </section>;
 }

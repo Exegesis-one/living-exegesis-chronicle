@@ -61,6 +61,7 @@ describe('resident-built settlements', () => {
     expect(advanceLivingAtlas(restored, 0)).toEqual(restored);
     const grown = advanceLivingAtlas(restored, 5_000);
     expect(grown.world?.buildings).toHaveLength(1);
-    expect(grown.characters).toEqual(legacy.characters);
+    const strip = (cs: typeof legacy.characters) => cs.map(({ life: _life, bonds: _bonds, ...c }) => c);
+    expect(strip(grown.characters)).toEqual(strip(legacy.characters));
   });
 });
