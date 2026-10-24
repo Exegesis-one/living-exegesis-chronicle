@@ -139,7 +139,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const selling = /\b(sell you|i('?ll| will) sell|i have .* to (sell|trade)|want to sell|trade you)\b/.test(p.text);
     const hungry = FOODS.every(f => !(life.stores[f] ?? 0));
     const edible = goods && /^(garlic|onions?|bread|fish|grain|meat|eggs?|apples?|cheese|salt|berries|beans|roots?|food)$/.test(goods);
-    const owned = [...(life.possessions ?? []), ...(s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name)];
+    const owned = s.items ? s.items.filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name) : life.possessions ?? [];
     options = selling
       ? hungry && edible ? [`${goods![0]!.toUpperCase() + goods!.slice(1)}? My stores are empty, so yes — I'm interested. I've no coin, but I could ${owned[0] ? `part with ${owned[0]}` : `mend something of yours`}.`]
         : edible ? [`${goods![0]!.toUpperCase() + goods!.slice(1)} keeps well enough, but my stores are covered. Try someone hungrier.`] : [`I'm a ${m.trade}, not a merchant. What would I do with ${goods ?? 'that'}?`, `I've no coin for ${goods ?? 'that'}. If you want to barter, offer work.`]
@@ -205,7 +205,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     else { const b = m.beliefs.find(x => x.id === 'b2') ?? m.beliefs[0]!; asBelief(b); options = [`Here we keep this: ${b.statement}. ${b.confidence < 0.5 ? 'I keep it, but I don\'t believe the story behind it.' : 'I hold to it.'}`, `${(whyBelief(b)[0])}`]; }
     intent = 'story';
   } else if (/\b(what do you need|do you need|what do you want|what do you want to talk about|do you want|are you short|lacking)\b/.test(p.text)) { options = [FOODS.every(f => !(life.stores[f] ?? 0)) ? 'Food, plainly. Nothing is left in my stores.' : `What I want is ${m.concern}.`]; intent = 'need'; }
-  else if (/\b(own|carry|possess|belongings|items)\b/.test(p.text)) { const owned = [...(life.possessions ?? []), ...(s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name)]; options = [owned.length ? `I own ${owned.join(', ')}.` : `Nothing beyond my ${m.trade}'s tools.`]; intent = 'belongings'; }
+  else if (/\b(own|carry|possess|belongings|items)\b/.test(p.text)) { const owned = s.items ? s.items.filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name) : life.possessions ?? []; options = [owned.length ? `I own ${owned.join(', ')}.` : `Nothing beyond my ${m.trade}'s tools.`]; intent = 'belongings'; }
   else if (/\b(work|taught|learn|craft|job|skill|teach|lesson)\b/.test(p.text)) { options = [lore, `I learned it under ${m.teacher}. ${lore}`]; fact = { topic: 'work', claim: lore, source: 'interpretation' }; intent = 'lore'; }
   else if (/\b(how are|feel|fare|tired)\b/.test(p.text)) { options = [`I am ${life.food < 1 ? 'hungry' : life.food < 3 ? 'getting by on little' : 'fed for now'}, and ${life.morale < 2 ? 'worn down' : 'still able to work'}.`]; intent = 'wellbeing'; }
   else if (p.act === 'question' && /\b(why|who|how)\b/.test(p.text) && /\b(people|town|village|we|you all|everyone|here)\b/.test(p.text)) { const b = m.beliefs[0]!; asBelief(b); options = whyBelief(b); intent = 'story'; }

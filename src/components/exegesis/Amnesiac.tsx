@@ -21,6 +21,7 @@ import { MAX_STAKE } from '@/lib/naming';
 import { combatVitals } from '@/lib/conflict';
 import { Inventory, inventoryOwners } from './Inventory';
 import { createItem, itemDraft } from '@/lib/inventory';
+import { seedResidentItems } from '@/lib/resident-items';
 import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
@@ -30,7 +31,7 @@ const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'],
 const SURFACES: [Surface, string][] = [['desk', 'The Desk'], ['atlas', 'Atlas'], ['chronicle', 'Chronicle'], ['people', 'People']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
-  const [s, setS] = useState(initial);
+  const [s, setS] = useState(() => seedResidentItems(initial));
   const [surface, setSurface] = useState<Surface>('desk');
   const [person, setPerson] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);

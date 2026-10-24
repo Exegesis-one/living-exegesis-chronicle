@@ -4,11 +4,11 @@
 // who lived through the same year remember it differently, and their grandchildren only hear of it.
 // Pure, deterministic, offline: event wording is drawn from the same six books as everything else.
 import { hash, rng, getBook, getParagraph, cite as citeOf, motifs, type Motif } from './library';
-import type { Citation } from './amnesiac';
+import type { AmnesiacState, Citation } from './amnesiac';
 import type { Thinker } from './philosophy';
 
-export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth';
-export interface WorldEvent { id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation }
+export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade';
+export interface WorldEvent { id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation; settlementId?: string | undefined; witnesses?: string[]; tick?: number }
 
 /** Two full generations live and die before the player wakes. */
 export const PREHISTORY_YEARS = 60;
@@ -26,7 +26,7 @@ function eventCitation(seed: string): Citation {
   return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
 }
 
-const TEMPLATES: Record<EventKind, string[]> = {
+const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade'>, string[]> = {
   founding: ['the first households raised their roofs along the survey line', 'the founders marked the boundary with stones and called it enough'],
   blight: ['a blight took the stores and the leanest winter in memory followed', 'the grain failed black in the ear and neighbours weighed every crust'],
   flood: ['the water came up over the lower fields and stayed three days', 'the tide took the eastern path and gave back a beach of wrack'],
@@ -50,9 +50,10 @@ export function worldEvents(seed: string, years = PREHISTORY_YEARS): WorldEvent[
     const r = rng(hash(`${seed}#gap#${year}`));
     year += 2 + Math.floor(r() * 3);
     if (year > years) break;
-    const kind = kinds[Math.floor(r() * kinds.length)]!;
+    const kind = kinds[Math.floor(r() * kinds.length)] ?? 'harvest';
     const citation = eventCitation(`${seed}#ev#${year}`);
-    events.push({ id: `ev-${year}`, year, kind, text: TEMPLATES[kind][Math.floor(r() * 2)]!, motifs: motifs(citation.text), citation });
+    const text = TEMPLATES[kind as keyof typeof TEMPLATES][Math.floor(r() * 2)] ?? '';
+    events.push({ id: `ev-${year}`, year, kind, text, motifs: motifs(text), citation });
   }
   return events;
 }
@@ -116,3 +117,12 @@ export function eventsAbout(events: WorldEvent[], topic: Motif[], limit = 3): Wo
 
 /** A one-line chronicle rendering of the ledger, oldest first. */
 export const eventLine = (e: WorldEvent) => `Year ${e.year}: ${cap(e.text)}.`;
+
+/** Snapshot the old derived history once; subsequent episodes are actual simulated outcomes. */
+export function ledgerOf(s: AmnesiacState): WorldEvent[] {
+  return s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1);
+}
+export function recordWorldEvent(s: AmnesiacState, event: WorldEvent): AmnesiacState {
+  if (!s.world || s.world.events?.some(e => e.id === event.id)) return s;
+  return { ...s, world: { ...s.world, events: [...ledgerOf(s), event] } };
+}

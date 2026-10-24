@@ -8,7 +8,7 @@ import { chronicleYear, characterName, type AmnesiacState, type CharacterCard } 
 import { creedOf, lifeOf } from './livelihood';
 import { thinkerOf, type Thinker } from './philosophy';
 import { mindsetOf } from './mythos';
-import { chainFor, distanceTo, recallEvent, worldEvents, type WorldEvent } from './events';
+import { chainFor, distanceTo, recallEvent, ledgerOf, type WorldEvent } from './events';
 
 export interface LifeMoment { age: number; year: number; text: string; kind: 'childhood' | 'apprenticeship' | 'turning' | 'recent' }
 export interface Biography { age: number; born: number; archive: LifeMoment[]; belief: string; because: string; unless: string }
@@ -22,7 +22,7 @@ export const ageOf = (c: CharacterCard, _s?: AmnesiacState) => 16 + (hash(`${c.i
 
 /** The ledger seed is the founding geography, so every resident of one survey shares one history. */
 export const historySeed = (s: AmnesiacState) => s.places.map(p => p.id).join('|') || 'empty-survey';
-export const historyOf = (s: AmnesiacState) => worldEvents(historySeed(s), chronicleYear(s.world?.ticks ?? 0));
+export const historyOf = (s: AmnesiacState) => ledgerOf(s);
 
 const UNLESS: Record<Thinker, string> = {
   socrates: 'if you can show me the question I have not asked myself',

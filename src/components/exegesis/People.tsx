@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
 import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
+import { Inventory } from './Inventory';
 import { Figure } from './Portrait';
 import { biographyOf } from '@/lib/biography';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
@@ -57,7 +58,7 @@ export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string
 }
 
 /** One person, one page. */
-export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit }: { onVisit: (t: EncounterTarget) => void; onAsk: (askerId: string, questionId: string) => void; onOpen?: (id: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
+export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, onVisit }: { onVisit: (t: EncounterTarget) => void; onAsk: (askerId: string, questionId: string) => void; onOpen?: (id: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const c = s.characters.find(x => x.id === id);
   if (!c) return null;
@@ -77,6 +78,7 @@ export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit 
     </div>
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
+    <div className="mt-8"><Inventory s={s} setS={setS} owner={{kind: 'character', id: c.id}} /></div>
     {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
@@ -107,7 +109,7 @@ function LifeSection({ c }: { c: CharacterCard }) {
     {!!stores.length && <p className="mt-1 text-sm">Holds: {stores.map(([k, n]) => `${n} ${k}`).join(' · ')}</p>}
     {!!l.log.length && <ul className="mt-3 space-y-1">{[...l.log].reverse().map((e, i) => <li key={i} className={e.kind === 'tale' ? 'italic' : ''}>{e.text}</li>)}</ul>}
     {!!l.tales?.length && <p className="mt-3 text-sm text-muted-foreground">Tells: {l.tales.map(t => `“${t}”`).join(' · ')}</p>}
-    {!!l.possessions?.length && <p className="mt-3 text-sm">Owns: {l.possessions.join(' · ')}</p>}
+    {l.coins !== undefined && <p className="mt-3 text-sm">Coins: {l.coins}</p>}
     {!!l.stories?.length && <div className="mt-3 text-sm"><p className="label">Stories known</p><ul className="space-y-1">{l.stories.map((st, i) => <li key={i}><span className={st.held === 'believes' ? 'text-indigo' : st.held === 'doubts' ? 'text-muted-foreground line-through' : ''}>“{st.text}”</span> <span className="text-muted-foreground">— {st.held === 'believes' ? 'believes it' : st.held === 'doubts' ? 'doubts it' : `believes in part: ${st.tenet}`}</span></li>)}</ul></div>}
   </section>;
 }
