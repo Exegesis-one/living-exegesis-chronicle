@@ -4,7 +4,8 @@ import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurv
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
-import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -14,8 +15,11 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[] }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number }
+/** A formative event carried by one person; `heard` holds memories other residents have told them. */
+export interface CharacterMemory { text: string; myth: string; citation: Citation }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[] }
+export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
 export const ATLAS_GROWTH_MS = 5_000;
@@ -27,7 +31,8 @@ export interface Attribute extends Gamble { value: number; chapter: number }
 
 export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
-export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
+/** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
+export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
   version: 1; chapter: number; phase: Phase; rolls: number;
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
@@ -35,6 +40,8 @@ export interface AmnesiacState {
   conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
   world?: LivingAtlas;
   items?: ItemCard[];
+  /** True until the generated protagonist is accepted or renamed and inscribed. */
+  awakening?: boolean;
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
@@ -51,9 +58,11 @@ export const FIELDS: Record<Section, string[]> = {
 };
 export const NUMERIC: Section[] = ['Skills'];
 
+/** Saved phase keys stay stable; players see the hermeneutic cycle. */
+export const PHASE_LABEL: Record<Phase, string> = { development: 'Read', exploration: 'Interpret', resolution: 'Record' };
 export const PHASE_GUIDE: Record<Phase, string[]> = {
-  development: ['Roll for the setting — name the first place on the World Map.', 'Roll for the protagonist — begin in amnesia; each roll reveals one field.', 'Roll for allies or strangers and give them their first traits.'],
-  exploration: ['Roll for an action — what happens next?', 'Draw Quest Cards for missions and Revelation Cards for twists.', 'Flip the Coin of Fate when an outcome is ambiguous.'],
+  development: ['Roll the dice and read the first full sentence.', 'Read on when the sentence is not yet enough.', 'Notice who and where the passage is about.'],
+  exploration: ['Interpret the passage as a place, a person, an item, an action or a matter of debate.', 'Draw Quest and Revelation cards for missions and twists.', 'Flip the Coin of Fate when meaning is ambiguous.'],
   resolution: ['Record consequences: injuries, conditions, new skills.', 'Complete quests and unveil revelations.', 'Close the chapter when the story has turned.'],
 };
 
@@ -154,6 +163,31 @@ const citation = (s: AmnesiacState, note: string): Citation | null => (s.current
 export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...s, rolls: s.rolls + 1, current: readAt(roll) });
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
 
+/** A new book opens with three cited places already charted and the protagonist's reading on the desk. */
+export function beginAmnesiac(r: () => number = Math.random): AmnesiacState {
+  let s = emptyAmnesiac();
+  for (let i = 0; i < 3; i++) {
+    s = applyRoll(s, rollDice(r));
+    const text = s.current?.text ?? '';
+    const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
+    s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
+  }
+  return { ...addCharacter(applyRoll(s, rollDice(r))), awakening: true };
+}
+/** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
+export function awakeningDraft(text: string, variant = 0) {
+  const sg = suggestEntry(text, 'character', { field: 'Name' }, variant);
+  return { name: sg.title, note: sg.note, memory: foundationalMemory(text, variant).text };
+}
+export function awaken(s: AmnesiacState, name: string, note: string, memory: string): AmnesiacState {
+  const reading = s.current, hero = s.characters[0];
+  if (!reading || !hero || !name.trim()) return s;
+  const next = inscribe(s, hero.id, 'Basics', 'Name', name, null, note);
+  const c: Citation = { text: reading.text, cite: reading.cite, note: memory };
+  const found = foundationalMemory(reading.text);
+  return { ...next, awakening: false, characters: next.characters.map(x => x.id === hero.id ? { ...x, memory: { text: memory.trim() || found.text, myth: found.myth, citation: c } } : x) };
+}
+
 function journal(s: AmnesiacState, heading: string, text: string, c: Citation | null): AmnesiacState {
   return { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
 }
@@ -253,11 +287,15 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
   const reading = readAt(rollDice(random));
   const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
-  const c: Citation = { text: reading.text, cite: reading.cite, note: suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note };
-  const occupations: [RegExp, string][] = [[/sea|fish|ship|sail|water/i,'Net mender'],[/book|word|letter|learn/i,'Copyist'],[/wood|tree|forest/i,'Woodworker'],[/stone|iron|fire|coal/i,'Stoneworker'],[/field|earth|flower|garden/i,'Gardener']];
-  const occupation = occupations.find(([re]) => re.test(reading.text))?.[1] ?? 'Provision keeper';
+  const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
+  // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
+  // Trades widen as the whole survey builds and fills; existing residents keep theirs.
+  const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
+  const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
+  const occupation = occupationFor(reading.text, settlementTier(built, population), hash(`${reading.cite}#trade#${world.ticks}`));
   const id = `resident-${world.ticks}`;
-  const character: CharacterCard = { id, communityId: community.id, questions: [], entries: [
+  const remembered = foundationalMemory(reading.text);
+  const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
@@ -273,7 +311,7 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
   const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
-  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c }] };
+  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
 }
 
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
@@ -285,7 +323,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     if (b.completedTick !== undefined) return b;
     const progress = Math.min(ATLAS_BUILDING_STEPS, b.progress + 1);
     if (progress < ATLAS_BUILDING_STEPS) return { ...b, progress };
-    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation });
+    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation, tick: world.ticks });
     return { ...b, progress, completedTick: world.ticks };
   });
   for (const community of world.communities) {
@@ -321,7 +359,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     if (!position) continue;
     const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
     buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
-    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation });
+    notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation, tick: world.ticks });
   }
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };
 }
@@ -343,13 +381,20 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   if (!world) return s;
   let characters = s.characters.map(c => c.communityId && !c.motifVector
     ? { ...c, motifVector: residentMotifVector(c, world.communities.find(g => g.id === c.communityId)), questions: c.questions ?? [] } : c);
+  // Legacy residents recover a memory from their own saved name reading, never from a new draw.
+  characters = characters.map(c => {
+    const name = c.communityId && !c.memory ? c.entries.find(e => e.field === 'Name') : undefined;
+    if (!name) return c;
+    const m = foundationalMemory(name.citation.text);
+    return { ...c, heard: c.heard ?? [], memory: { ...m, citation: { ...name.citation, note: m.text } } };
+  });
   if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
   const residents = characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
   if (residents.length < 2) return { ...s, characters };
   const asker = residents[(world.ticks / ATLAS_QUESTION_STEPS - 1) % residents.length];
   const community = world.communities.find(g => g.id === asker?.communityId);
   const origin = world.infill.find(p => p.id === community?.siteId);
-  if (!asker || !origin) return { ...s, characters };
+  if (!asker || !origin || !community) return { ...s, characters };
   const targets: SocialTarget[] = residents.flatMap(c => {
     const group = world.communities.find(g => g.id === c.communityId);
     const site = world.infill.find(p => p.id === group?.siteId);
@@ -363,11 +408,34 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   // Skip unclassified passages rather than inventing a motif unsupported by the text.
   const passage = Array.from({ length: 12 }, (_, i) => drawPassage(seed + i * 104729)).find(p => motifs(p.text).length);
   if (!passage) return { ...s, characters };
-  const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks);
+  const occupation = asker.entries.find(e => e.field === 'Occupation')?.value;
+  const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks, occupation);
   if (!question) return { ...s, characters };
+  // Residents alternate between telling their own memory and retelling the latest one they heard.
+  const retell = (world.ticks / ATLAS_QUESTION_STEPS) % 2 === 1 ? asker.heard?.at(-1) : undefined;
+  const told = retell ?? asker.memory?.text;
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId
-    ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs), ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : {}) } : c);
-  return { ...s, characters };
+    ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs),
+      ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
+  const journal: JournalEntry[] = [];
+  let communities = world.communities;
+  // The first question a trade raises in a community opens a recorded dispute.
+  const disputeKey = occupation ?? question.motifs[0] ?? 'custom';
+  if (!(community.disputes ?? []).includes(disputeKey)) {
+    communities = communities.map(g => g.id === community.id ? { ...g, disputes: [...(g.disputes ?? []), disputeKey] } : g);
+    journal.push({ chapter: s.chapter, phase: s.phase, heading: `A dispute begins in ${community.name}`, text: `${characterName(asker, 0)} asks: ${question.text}`, citation: question.citation, tick: world.ticks });
+  }
+  // A memory carried by enough residents crystallises into the community's myth.
+  const holder = told ? characters.find(c => c.memory?.text === told)?.memory : undefined;
+  if (holder && told) {
+    const carriers = characters.filter(c => c.memory?.text === told || c.heard?.includes(told)).length;
+    if (carriers >= MYTH_THRESHOLD && !communities.some(g => g.myths?.some(m => m.memory === told))) {
+      const myth = { text: holder.myth, memory: told, citation: { ...holder.citation, note: holder.myth }, tick: world.ticks };
+      communities = communities.map(g => g.id === community.id ? { ...g, myths: [...(g.myths ?? []), myth] } : g);
+      journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What was once one neighbour's memory — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
+    }
+  }
+  return { ...s, characters, world: { ...world, communities }, journal: [...s.journal, ...journal] };
 }
 
 export type CommunityTopic = 'greeting' | 'work' | 'custom' | 'question';
@@ -443,8 +511,8 @@ function characterSketch(text: string, gen: { name: string; nickname: string | n
   const trait = bank[(h + variant) % bank.length] ?? FALLBACK_TRAITS[0];
   const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
   const given = gen.name.split(' ')[0] ?? gen.name;
-  const o = omen(text);
-  const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
+  // A formative memory individuates each person instead of a shared temperament sentence.
+  const temper = `${given} remembers: “${foundationalMemory(text, variant).text}.”`;
   const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
   return `The ${subj} had ${trait}, and ${called}. ${temper}${gen.role ? ` ${given} works as a ${gen.role.toLowerCase()}.` : ''}`;
 }
@@ -532,3 +600,4 @@ ${lens}` };
 ${lens}` };
   }
 }
+export const chronicleYear = (tick: number) => Math.floor(tick / 12) + 1;
