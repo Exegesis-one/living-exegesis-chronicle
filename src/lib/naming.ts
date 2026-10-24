@@ -81,14 +81,37 @@ const ROLE = /\b(captain|king|queen|priest|monk|knight|soldier|sailor|stranger|w
 
 export interface GeneratedName { name: string; nickname: string | null; full: string; origin: string; tongue: Tongue; root: string; foreign: string; role: string }
 
-/** Anglican-sounding personal name derived from a passage keyword; adds a nickname when the passage supports one. */
-export function personName(text: string, variant = 0, feminine = false): GeneratedName {
+/** A name ending grown from the root's own phonemes, so names stop sharing one stamped rhythm. */
+function phoneticEnding(stem: string, feminine: boolean, seed: number): string {
+  const tail = stem.length > 3 ? stem.slice(-2) : stem.slice(-1);
+  const soft = feminine ? ['a', 'e', 'is', 'eth', 'ow'] : ['en', 'on', 'an', 'o', 'er'];
+  return seed % 3 === 0 ? tail : soft[seed % soft.length]!;
+}
+
+/**
+ * Anglican-sounding personal name derived from a passage keyword; adds a nickname when the passage supports one.
+ * When `dialectIndex` is given, the tongues follow the map's dialect continuum (same evolution as place names),
+ * so a settlement's people sound like its ground, and the sounds shift as the survey grows.
+ */
+export function personName(text: string, variant = 0, feminine = false, dialectIndex?: number): GeneratedName {
   const gs = glosses(text), h = hash(`${text}#name#${variant}`);
   const g = gs[variant % gs.length] ?? FALLBACK, g2 = gs[(variant + 1) % gs.length] ?? g;
-  const tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic', tongue2 = TONGUES[(h + variant + 1 + (h >> 4) % 3) % 4] ?? 'Spanish';
-  const foreign = g[2][tongue], foreign2 = g2[2][tongue2];
-  const given = join(anglicize(foreign), (feminine ? GIVEN_F : GIVEN_M)[(h >> 3) % 8] ?? 'ric');
-  const surname = join(anglicize(foreign2), SURNAME[(h >> 6) % SURNAME.length] ?? 'ley');
+  let foreign: string, foreign2: string, tongue: Tongue, tongue2: Tongue;
+  if (dialectIndex !== undefined) {
+    const stage = PLACE_DIALECTS.indexOf(placeDialect(dialectIndex));
+    const pair = DIALECT_PAIRS[stage] ?? ['Gaelic', 'Gaelic'];
+    foreign = placeRoot(g, pair[0]); foreign2 = placeRoot(g2, pair[1]);
+    tongue = (pair[0] === 'French' || pair[0] === 'German' || pair[0] === 'Russian' ? 'Gaelic' : pair[0]) as Tongue;
+    tongue2 = (pair[1] === 'French' || pair[1] === 'German' || pair[1] === 'Russian' ? 'Spanish' : pair[1]) as Tongue;
+  } else {
+    tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic'; tongue2 = TONGUES[(h + variant + 1 + (h >> 4) % 3) % 4] ?? 'Spanish';
+    foreign = g[2][tongue]; foreign2 = g2[2][tongue2];
+  }
+  const stem = anglicize(foreign), stem2 = anglicize(foreign2);
+  const given = dialectIndex !== undefined
+    ? cap(stem.replace(/[aeiouy]$/, '') + phoneticEnding(stem, feminine, h >> 3)).replace(/(.)\1\1/g, '$1$1')
+    : join(stem, (feminine ? GIVEN_F : GIVEN_M)[(h >> 3) % 8] ?? 'ric');
+  const surname = join(stem2, SURNAME[(h >> 6) % SURNAME.length] ?? 'ley');
   const vivid = text.match(VIVID)?.[1], role = text.match(ROLE)?.[1];
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
   const nickname = vivid && role ? `The ${cap(vivid.toLowerCase())} ${cap(role.toLowerCase())}` : vivid && rich ? `${cap(vivid.toLowerCase())}` : role && rich ? `The ${cap(role.toLowerCase())}` : null;

@@ -300,7 +300,9 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   }
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
   const reading = readAt(rollDice(random));
-  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
+  // Names follow the map's dialect continuum: a settlement's people sound like its ground.
+  const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === community!.siteId));
+  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name', dialectIndex });
   const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
   // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
