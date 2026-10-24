@@ -70,4 +70,5 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
 }
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
-export const spokenAge = (n: number) => NUM[n] ?? String(n);
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+export const spokenAge = (n: number) => NUM[n] ?? (n < 100 ? `${TENS[Math.floor(n / 10)]}${n % 10 ? '-' + NUM[n % 10] : ''}` : String(n));

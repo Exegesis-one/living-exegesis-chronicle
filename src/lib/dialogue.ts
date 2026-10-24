@@ -78,7 +78,7 @@ function bewildered(m: Mind, bond: number, asked: string): string[] {
     patient: [`I've heard stranger talk, but not often. What are you really asking me?`, `You'll have to come at that another way. I'm a ${m.trade}; I think in ${world}.`],
     irritable: [`You talk in riddles, and I have work waiting. Say it plainly or let me get on.`, `If that has nothing to do with ${world}, I've no time for it.`],
     wary: [`Strange words usually hide a purpose. What are you after?`, `People here speak plainly. I'd like to know why you don't.`],
-    warm: [`${q ? 'That' : 'You'}'ve lost me, friend — but go on, try it again slower.`, `You have an odd way of putting things. Sit down and tell it to me plainly.`],
+    warm: [`You've lost me, friend — but go on, try it again slower.`, `You have an odd way of putting things. Sit down and tell it to me plainly.`],
     curious: [`I don't follow — but I'd like to. Where did you hear talk like that?`, `Is that how they speak where you come from? Explain it to me.`],
     stoic: [`I don't understand you.`, `That means nothing to me. Ask something I can answer.`],
   };
@@ -88,7 +88,7 @@ function bewildered(m: Mind, bond: number, asked: string): string[] {
 
 function pickFresh(options: string[], recent: string[], turn: number): string {
   const fresh = options.filter(o => !recent.includes(o));
-  return fresh.length ? fresh[turn % fresh.length]! : options[turn % options.length]!;
+  return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory): { body: string; intent: string; memory: ConversationMemory } {
@@ -107,7 +107,11 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   let next: Thread | undefined = thread;
   let intent: string = p.act;
   const mem = (id?: string) => m.memories.find(x => x.id === id) ?? [...m.memories].sort((a, b) => b.weight - a.weight)[0];
-  const tellMemory = (x: MindMemory, opener = true) => `${opener ? `When I was ${spokenAge(x.ageAtEvent)}, ` : ''}${firstPerson(x.event.replace(/^./, ch => ch.toUpperCase())).replace(/^./, ch => opener ? ch.toLowerCase() : ch)}`.replace(/when i was ([a-z-]+), i /i, 'When I was $1, I ').replace(/^when/, 'When');
+  const tellMemory = (x: MindMemory, opener = true) => {
+    const e = x.event.replace(/^(the stranger|they)\b/i, w => w);
+    const clause = x.kind === 'childhood' ? `I remember ${e}` : x.kind === 'turning' ? `I was changed by ${e.replace(/\btheir\b/g, 'my').replace(/\bthey\b/g, 'I')}` : /^learned\b/i.test(e) ? `I ${e}` : firstPerson(e.replace(/^./, ch => ch.toUpperCase()));
+    return opener ? `When I was ${spokenAge(x.ageAtEvent)}, ${clause.replace(/^I\b/, 'I')}` : clause;
+  };
   const asMemory = (x: MindMemory) => { fact = { topic: 'memory', claim: x.kind === 'childhood' && c.memory ? c.memory.text : x.event, source: 'remembered', cite: c.memory?.citation.cite }; next = { kind: 'memory', id: x.id }; };
   const asBelief = (b: MindBelief) => { fact = { topic: 'belief', claim: b.statement, source: b.source === 'heard' ? 'heard' : 'interpretation' }; next = { kind: 'belief', id: b.id }; };
   const whyBelief = (b: MindBelief): string[] => {
