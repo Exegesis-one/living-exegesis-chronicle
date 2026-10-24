@@ -186,13 +186,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       naturalist: `Calling it foolish doesn't change what causes it.`,
       questioner: `Then tell me — what would you put in its place, and why would that be better?`,
     };
+    if (/outdated/.test(p.text)) by[m.style] = `Outdated? ${by[m.style]}`;
     const tone: Record<Temperament, string> = {
       patient: by[m.style], stoic: p.act === 'insult' && custom === b.statement ? `Say what you like. It changes nothing.` : by[m.style],
       warm: p.act === 'insult' ? `That's unkind. ${by[m.style]}` : by[m.style],
       irritable: p.act === 'insult' ? `Watch your mouth in my ${/net|fish/.test(m.trade) ? 'shed' : 'house'}.` : `${by[m.style]} And mind your tone.`,
       wary: `I'll remember you said that.`, curious: p.act === 'insult' ? `Why would you say that to someone you've just met?` : by[m.style],
     };
-    if (/outdated/.test(p.text)) by[m.style] = `Outdated? ${by[m.style]}`;
     options = p.act === 'threat' ? [m.temperament === 'irritable' || m.temperament === 'stoic' ? `Try it, and see who walks away.` : `I'll call the neighbours if you come a step closer.`]
       : /brain|crazy|insane|mad/.test(p.text) ? [m.temperament === 'irritable' ? `My head is clearer than your manners.` : `My mind's sound enough to mend what you can't. Why ask such a thing?`] : [tone[m.temperament], by[m.style]];
     if (bond < -1) options = [`Enough. I won't keep talking while you speak to me like that.`];
