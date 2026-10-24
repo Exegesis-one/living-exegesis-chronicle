@@ -6,3 +6,4 @@
 - Infill draws from mosaic analogue pools with optional terrain-matched fauna in `src/lib/atlas.ts`; trades map to specific workshop uses (`TRADE_BUILDINGS`).
 - Livelihoods, tales and beliefs live in pure `src/lib/livelihood.ts` (optional fields, rotating active-tick slice) and feed council grounds, keeping reasoning deterministic.
 - Encounter rubric (intents, trade lore, needs), possessions and believed stories live in pure `src/lib/rubric.ts`/`livelihood.ts`; player-question transcripts are never quoted back as memories.
+- Regional master myth and reply composition live in pure `src/lib/mythos.ts`; the myth is derived on demand from the opening triangle (no saved field), and replies are slot-composed from the player's own words so conversations stay offline yet unscripted.
