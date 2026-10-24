@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Swords, Shield, Footprints, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { addCharacter, characterName, characterStats, type AmnesiacState } from '@/lib/amnesiac';
+import { addCharacter, characterStats, type AmnesiacState } from '@/lib/amnesiac';
+import { PersonPicker } from './People';
 import { combatVitals, CONFLICT_ACTIONS, inscribeConflict, resolveConflict, type ConflictAction } from '@/lib/conflict';
 
 export function Conflict({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
@@ -15,16 +16,13 @@ export function Conflict({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacStat
   const actor = s.characters.find(c => c.id === actorId) ?? s.characters[0];
   const target = s.characters.find(c => c.id === targetId && c.id !== actor?.id) ?? s.characters.find(c => c.id !== actor?.id);
   const icons = { attack: Swords, guard: Shield, feat: Sparkles, flee: Footprints };
-  return <section className="space-y-4 border-t-2 border-ink pt-4" aria-label="Combat and conflict">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-2xl">Combat & Conflict</h2><Button size="sm" variant="outline" onClick={() => setS(addCharacter(s))}>+ Character</Button></div>
+  return <section className="space-y-4" aria-label="Combat and conflict">
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="label">Opened only when a struggle begins</p><Button size="sm" variant="outline" onClick={() => setS(addCharacter(s))}>+ Character</Button></div>
     <div className="grid gap-3 sm:grid-cols-2">
       {([['Acting character', actor, true], ['Adversary', target, false]] as const).map(([label, c, isActor]) => {
         const v = c ? combatVitals(c) : null;
         return <div key={label} className="min-w-0 space-y-2">
-          <label className="label">{label}<select className="field mt-1" aria-label={label} value={c?.id ?? ''} onChange={e => isActor ? setActorId(e.target.value) : setTargetId(e.target.value)}>
-            {!c && <option value="">No character</option>}
-            {s.characters.filter(x => isActor || x.id !== actor?.id).map((x) => <option key={x.id} value={x.id}>{characterName(x, s.characters.indexOf(x))}</option>)}
-          </select></label>
+          <PersonPicker s={s} label={label} value={c?.id ?? ''} exclude={isActor ? undefined : actor?.id} onChange={id => isActor ? setActorId(id) : setTargetId(id)} />
           {v && <><div className="flex flex-wrap gap-x-4 gap-y-1 text-sm"><span className="font-display text-vermilion">HP {v.hp} / {v.max}</span><span>AC {v.ac}{c?.guarding ? ' · guarded' : ''}</span><span>Attack {v.attack >= 0 ? '+' : ''}{v.attack}</span><span>{v.damage}</span></div><progress aria-label={`${label} hit points`} value={v.hp} max={v.max} className="h-2 w-full accent-vermilion" /><p className="text-sm text-muted-foreground">Weapon: {v.weapon} · Armor: {v.armor}</p></>}
         </div>;
       })}
