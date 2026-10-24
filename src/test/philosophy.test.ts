@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { beginAmnesiac, growLivingAtlas, type AmnesiacState } from '@/lib/amnesiac';
 import { rng } from '@/lib/library';
 import { philosophyLine, thinkerOf, THINKERS } from '@/lib/philosophy';
+import { askOwnQuestion } from '@/lib/dispute';
 import { intentOf, rubricReply } from '@/lib/rubric';
 
 const grown = (n: number) => { let s: AmnesiacState = beginAmnesiac(rng(7)); for (let i = 0; i < n; i++) s = growLivingAtlas(s); return s; };
