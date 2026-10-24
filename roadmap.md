@@ -32,6 +32,6 @@
 - [x] Test construction rules and verify live progress and reload in play.
 
 ## Social-world foundation (steps 1–2)
-- [ ] Track resident motif frequencies from occupations, customs and questions while preserving old saves.
-- [ ] Generate cited, proximity-targeted questions during active growth; keep only two live questions per resident.
-- [ ] Show resident questions and record conversations; test rules and verify saved play.
+- [x] Track resident motif frequencies from occupations, customs and questions while preserving old saves.
+- [x] Generate cited, proximity-targeted questions during active growth; keep only two live questions per resident.
+- [x] Show resident questions and record conversations; test rules and verify saved play (80 tests passing; conversations and reload checked offline).
