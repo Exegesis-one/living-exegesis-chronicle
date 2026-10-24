@@ -7,8 +7,8 @@ import { creedOf, DRIVE_LABEL, FOODS, lifeOf } from './livelihood';
 import { mindsetOf, reflect } from './mythos';
 import { thinkerOf } from './philosophy';
 
-export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string; personId?: string }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact; turns: number; recent: string[] }
+export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[] }
 export type SpeechAct = 'food' | 'proof' | 'cause' | 'detail' | 'repeat' | 'acknowledge' | 'insult' | 'farewell' | 'greeting' | 'thanks' | 'apology' | 'offer' | 'contradict' | 'question' | 'comment';
 const FIX: Record<string, string> = { sandwitch: 'sandwich', sammich: 'sandwich', samwich: 'sandwich', belive: 'believe', beleive: 'believe', rember: 'remember', remeber: 'remember', proove: 'prove', wierd: 'weird', costoms: 'customs', cusoms: 'customs', whut: 'what', specificaly: 'specifically' };
 export function parseSpeech(text: string): { text: string; act: SpeechAct } {
@@ -81,9 +81,9 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (p.act === 'food') {
     const food = FOODS.find(f => (life.stores[f] ?? 0) > 0);
     const sandwich = /sandwich/.test(p.text);
-    body = food ? `${sandwich ? 'No sandwich ready. ' : ''}I have ${life.stores[food]} measure${life.stores[food] === 1 ? '' : 's'} of ${food}. ${(c.bonds?.player ?? 0) < 0 || (life.stores[food] ?? 0) < 2 ? 'I need it for my household; do you have something to trade?' : 'We can discuss sharing a portion; it is still in my store.'}` : `I have no food left in my stores. I cannot offer you ${sandwich ? 'a sandwich' : 'a meal'}; I need to find food myself.`;
+    body = food ? `${sandwich ? 'No sandwich ready. ' : ''}I have ${life.stores[food]} measure${life.stores[food] === 1 ? '' : 's'} of ${food}. ${(c.bonds?.['player'] ?? 0) < 0 || (life.stores[food] ?? 0) < 2 ? 'I need it for my household; do you have something to trade?' : 'We can discuss sharing a portion; it is still in my store.'}` : `I have no food left in my stores. I cannot offer you ${sandwich ? 'a sandwich' : 'a meal'}; I need to find food myself.`;
     fact = { topic: 'food', claim: food ? `I have ${life.stores[food]} measures of ${food}` : 'My food stores are empty', source: 'observed' };
-  } else if (p.act === 'insult') { body = /outdated/.test(p.text) && mind ? `You call our customs outdated. Which rule would you change — ${mind.myth.practice}, or something else?` : (c.bonds?.player ?? 0) < 0 ? 'Enough. I will not keep talking while you insult me.' : 'You can disagree with me without insulting me. What, specifically, do you object to?'; }
+  } else if (p.act === 'insult') { body = /outdated/.test(p.text) && mind ? `You call our customs outdated. Which rule would you change — ${mind.myth.practice}, or something else?` : (c.bonds?.['player'] ?? 0) < 0 ? 'Enough. I will not keep talking while you insult me.' : 'You can disagree with me without insulting me. What, specifically, do you object to?'; }
   else if (p.act === 'farewell') body = 'Go safely. We can leave this here.';
   else if (p.act === 'acknowledge') body = 'All right.';
   else if (p.act === 'thanks') body = 'You are welcome.';
@@ -115,13 +115,24 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else body = `I do not know what you mean by “${asked.trim().replace(/[“”]/g, '').slice(0, 160)}”. Are you asking about something here, or telling me about something elsewhere?`;
   body = clean(body);
   // Do not fabricate another fact to avoid repetition: acknowledge the epistemic limit instead.
-  if (prior?.recent.includes(body)) body = fact ? `I have no new evidence on ${fact.topic}. ${justificationOf(c)}. We can examine another account, but I will not invent one.` : `I still cannot place your meaning. Tell me the person, object or event you have in mind.`;
+  if (prior?.recent.includes(body)) {
+    const boundaries = [
+      `I cannot establish a cause from a repeated account. ${justificationOf(c)}.`,
+      `My reason for holding the view is personal: ${bio.because}. That is not independent confirmation.`,
+      `What would change my mind? ${bio.unless.replace(/^if /, 'If ')}.`,
+      `I learned my work this way: ${lower(bio.archive.find(e => e.kind === 'apprenticeship')?.text ?? 'by watching')}. That experience has limits.`,
+      `My immediate concern is ${DRIVE_LABEL[life.drive].replace(/their/g, 'my')}; a wish is not evidence either.`,
+      `We could ask another witness or inspect a record. Without either, I would only be guessing.`,
+    ];
+    body = boundaries.find(b => !prior.recent.includes(b)) ?? `After ${prior.turns} exchanges, I still have no additional evidence. I will leave that question open.`;
+  }
+  const planned = body;
   const cadence = speechPedigree(s, c).cadence;
-  if (!['acknowledge', 'thanks', 'farewell'].includes(p.act)) {
+  if (!['acknowledge', 'thanks', 'farewell'].includes(p.act) && !prior?.recent.includes(body)) {
     if (cadence === 1) body = body.replace(/\. /, '; ');
     if (cadence === 2) body = body.replace(/^I remember /, 'What stays with me is ');
     if (cadence === 3) body = body.replace(/^I do not know /, 'I cannot honestly say I know ');
   }
-  const memory: ConversationMemory = { asked, reply: body, fact, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), body].slice(-12) };
+  const memory: ConversationMemory = { asked, reply: body, fact, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), planned, body].slice(-24) };
   return { body: `“${body.replace(/\.?$/, '.')}”`, intent, memory };
 }

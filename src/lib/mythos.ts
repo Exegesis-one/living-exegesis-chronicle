@@ -1,7 +1,7 @@
 // Regional master myth + input-reflection grammar. Pure, deterministic, offline (no AI).
 // The opening survey triangle's terrain predicts the region's geology; a mythic archetype drawn
 // from world mythology explains it; each resident holds that myth in their own way, and replies
-// are composed from slots that echo the player's own words rather than picked whole from a list.
+// are planned from evidence in dialogue.ts. This module supplies myth and normalization only.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { Terrain } from './naming';
@@ -85,40 +85,3 @@ export function reflect(asked: string): Reflection {
   return { words, focus, insult, tone, question: /\?|^(what|why|how|who|where|when|is|are|do|does|can)\b/.test(normalized), normalized };
 }
 
-const pick = <T,>(xs: T[], n: number) => xs[((n % xs.length) + xs.length) % xs.length]!;
-const ECHO: Record<Tone, string[]> = {
-  hostile: ['“{H}?” A pause. “Say it plainly, then.”', '“You call it {h}. Plenty have.”', '“{H}. Strong word from someone who just arrived.”', '“Maybe it is {h}. Old things often look that way from outside.”', '“I have been called worse by better-fed people.”'],
-  dismissive: ['“You have gone quiet on me.”', '“That is all? Then let me fill the silence.”', '“Hm. Not much of an answer.”'],
-  curious: ['“{F} — you want to know about {f}.”', '“{F}? That is a fair thing to ask here.”', '“You ask about {f}. Few do.”', '“Ah, {f}.”'],
-  warm: ['“That is kindly said.”', '“Kind words do not cost much, but they are rarer than you think.”', '“I will remember you said that.”'],
-  neutral: ['“{F}, you say.”', '“About {f} —”', '“{F}. Let me think on that.”'],
-};
-const STANCE_CLAUSE: Record<Stance, string[]> = {
-  literal: ['Here we know {claim}. It is not a story to me.', 'My grandmother saw it, and I believe her: {claim}.', 'It is plain fact around {A}: {claim}.'],
-  figurative: ['People say {claim}. I take it as a way of saying what the land is like, not a report.', 'The old telling says {claim}. True or not, it tells you how to live here.', '{Claim} — I read it like a proverb, not a ledger.'],
-  practical: ['Whether {claim} or not, {practice}, and the ones who don’t usually regret it.', 'I don’t argue the story. I just know {practice}, and the work goes better.', 'Believe what you like; around here {practice}.'],
-  doubter: ['They will tell you {claim}. I have never seen it, and I have looked.', 'Everyone repeats that {claim}. Repeating is not seeing.', 'Ask ten people whether {claim} and you will get ten tellings. That should tell you something.'],
-  devout: ['{Claim}, and every day gives me more reason to keep faith with it.', 'I keep the old practice — {practice} — because {claim}.', 'When I see {sign}, I remember that {claim}.'],
-};
-const TRADE_BRIDGE = ['As a {trade}, I see {f} the way I see my own work: {lore}', 'In my work, {f} is a matter of {verb}; the rest is talk.', 'A {trade} learns to judge {f} by what it does, not what it is called.', 'If {f} were a tool, I would ask what it is for before I asked whether it was good.'];
-const VERB: Record<string, string> = { fisher: 'tides and patience', 'net mender': 'knots and tension', weaver: 'threads and pattern', smith: 'heat and timing', mason: 'weight and footing', forager: 'seasons and restraint', woodcutter: 'grain and lean', potter: 'wet clay and fire', baker: 'warmth and waiting', healer: 'rest and remedy' };
-const RETURN = ['What do you make of it?', 'Where are you from, that it looks different to you?', 'What would you put in its place?', 'Did you come all this way to ask that?', 'Is that what they believe where you came from?', ''];
-
-/** Composes an unscripted reply from slots: an echo of the player's words, a craft bridge, the resident's stance on the regional myth, and a question back. */
-export function composeReply(s: AmnesiacState, c: CharacterCard, asked: string, n: number, lore: string): string {
-  const r = reflect(asked); const mind = mindsetOf(s, c);
-  const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
-  const seed = hash(c.id + r.normalized) + n * 7;
-  const f = r.focus ?? 'that'; const F = f[0]!.toUpperCase() + f.slice(1);
-  const h = r.insult && r.insult !== 'shut' && r.insult !== 'hate' ? r.insult : 'rude'; const H = h[0]!.toUpperCase() + h.slice(1);
-  const echo = r.tone === 'hostile' ? pick(ECHO.hostile, seed).replace(/\{h\}/g, h).replace(/\{H\}/g, H) : r.focus || r.tone === 'dismissive' || r.tone === 'warm' ? pick(ECHO[r.tone], seed).replace(/\{f\}/g, f).replace(/\{F\}/g, F) : '';
-  const bridge = r.focus && r.tone !== 'warm' ? `“${pick(TRADE_BRIDGE, seed >> 3).replace(/\{trade\}/g, trade).replace(/\{f\}/g, f).replace('{verb}', VERB[trade] ?? 'care and habit').replace('{lore}', lore.replace(/^./, m => m.toLowerCase()))}”` : '';
-  let myth = '';
-  if (mind) {
-    const place = s.places.find(p => p.kind === 'region')?.name ?? 'here';
-    const line = pick(STANCE_CLAUSE[mind.stance], seed >> 5).replace(/\{claim\}/g, mind.claim).replace(/\{Claim\}/g, mind.claim[0]!.toUpperCase() + mind.claim.slice(1)).replace('{practice}', mind.myth.practice).replace('{sign}', mind.myth.sign).replace('{A}', place);
-    myth = `“${line}”`;
-  }
-  const back = r.tone === 'hostile' || r.tone === 'dismissive' || r.question ? pick(RETURN, seed >> 7) : '';
-  return [echo, bridge, myth, back ? `“${back}”` : ''].filter(Boolean).join(' ').replace(/” “/g, ' ');
-}
