@@ -49,3 +49,9 @@
 - [x] Every place, feature, community and building on the atlas opens a description.
 - [x] World growth holds still while the Atlas or People views are open and catches up afterwards.
 - [x] Conflict moved into its own folio; long name dropdowns replaced by short searchable lists; phases shown as Read / Interpret / Record.
+
+## Disputes, frontiers and diversity
+- [x] Turn-based dispute folio (petition, one interjection, player ruling or own question/decree, reactions).
+- [x] NPC bonds and recollections; neighbours settle old questions themselves; grievances steer future questions.
+- [x] 80-building land cap and pioneer frontier settlements beyond the border.
+- [x] Varied ground, wildlife and trade-specific buildings; atlas scroll/pinch/drag zoom.
