@@ -15,7 +15,8 @@ describe('a new book starts in a living world', () => {
     expect(s.places.length).toBeGreaterThanOrEqual(3);
     expect(s.places.every(p => p.citation.cite.includes('folio'))).toBe(true);
     expect(s.awakening).toBe(true);
-    expect(s.characters).toHaveLength(1);
+    expect(s.characters[0]?.communityId).toBeUndefined();
+    expect(s.characters.length).toBeGreaterThan(10);
     expect(s.current?.text).toBeTruthy();
   });
   it('awakening keeps the renamed name and the edited memory with the passage citation', () => {
