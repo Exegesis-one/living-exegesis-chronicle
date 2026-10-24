@@ -77,7 +77,7 @@ export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, l
   const friend = Object.entries(c.bonds ?? {}).filter(([id, v]) => v > 0 && id !== PLAYER).sort((a, b) => b[1] - a[1])[0];
   const event = [...life.log].reverse().find(e => e.kind !== 'tale');
   const creed = creedOf(c);
-  const tone = mood.temper === 'desperate' ? 'speaks quickly, eyes on the empty racks.' : trust < 0 ? 'answers coolly.' : trust > 0 ? 'answers readily.' : mood.temper === 'aggrieved' ? 'answers with an edge.' : 'considers your question.';
+  const tone = reflect(asked).tone === 'hostile' ? (trust > 0 ? 'looks hurt, then answers.' : 'bristles.') : mood.temper === 'desperate' ? 'speaks quickly, eyes on the empty racks.' : trust < 0 ? 'answers coolly.' : trust > 0 ? 'answers readily.' : mood.temper === 'aggrieved' ? 'answers with an edge.' : 'considers your question.';
   let body: string;
   switch (intent) {
     case 'need': {

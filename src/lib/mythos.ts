@@ -19,7 +19,7 @@ const ARCHETYPES: Record<Geology, Archetype[]> = {
     { title: 'The Flood That Chose', telling: 'The water rose over the whole land once, and only those living on the high ground near {B} were spared, because they had kept their word.', claims: ['the flood chose who lived', 'the water remembers every broken promise', 'the high ground is owed thanks'], practice: 'a cup of water is poured out before any oath', sign: 'water rising with no rain' },
   ],
   raised: [
-    { title: 'The Sleeping Giant', telling: 'The heights at {A} are the bones of a giant who lay down to sleep when the world was soft; its breath is the wind off {B}.', claims: ['the hills are a body asleep', 'quarrying wakes it', 'the wind is its breathing'], practice: 'stone is taken only from fallen rock, never cut from the living hill', sign: 'the ground trembling at night' },
+    { title: 'The Sleeping Giant', telling: 'The heights at {A} are the bones of a giant who lay down to sleep when the world was soft; its breath is the wind off {B}.', claims: ['the hills are a body asleep', 'quarrying wakes the giant', 'the wind is the giant breathing'], practice: 'stone is taken only from fallen rock, never cut from the living hill', sign: 'the ground trembling at night' },
     { title: 'The Ladder of Stone', telling: 'The first people climbed from {C} up the heights to bargain with the sky, and the steps they cut are still there.', claims: ['the sky can be bargained with', 'the steps were cut by hands', 'whoever climbs highest speaks for the rest'], practice: 'the first harvest is carried uphill', sign: 'a cloud resting on the summit' },
   ],
   rooted: [
@@ -34,7 +34,7 @@ const ARCHETYPES: Record<Geology, Archetype[]> = {
   ],
   open: [
     { title: 'The Earth-Diver', telling: 'There was only water, until a small creature dove to the bottom and came up with a pawful of mud, and that mud spread out to become the land from {A} to {C}.', claims: ['the land is borrowed from the deep', 'the smallest creature did the greatest work', 'what was raised can sink again'], practice: 'small animals are never killed for sport', sign: 'the ground soft where it was firm' },
-    { title: 'The Ploughed Serpent', telling: 'A great serpent lay across the plain between {A} and {B}; the first farmer ploughed it under, and the furrows are its scales.', claims: ['the serpent is still under the fields', 'ploughing keeps it down', 'droughts are its turning over'], practice: 'the first furrow of the year is cut straight', sign: 'cracks in the ground in a dry month' },
+    { title: 'The Ploughed Serpent', telling: 'A great serpent lay across the plain between {A} and {B}; the first farmer ploughed it under, and the furrows are its scales.', claims: ['the serpent is still under the fields', 'ploughing keeps it down', 'droughts are the serpent turning over'], practice: 'the first furrow of the year is cut straight', sign: 'cracks in the ground in a dry month' },
   ],
 };
 
@@ -70,22 +70,24 @@ export function mindsetOf(s: AmnesiacState, c: CharacterCard): Mindset | null {
 const FIX: Record<string, string> = { u: 'you', ur: 'your', r: 'are', y: 'why', wat: 'what', wut: 'what', tis: 'it is', dunno: "don't know", ya: 'you', cuz: 'because', bc: 'because', thx: 'thanks', pls: 'please', im: "i'm", dont: "don't", cant: "can't", wont: "won't", isnt: "isn't" };
 const STOP = new Set('a an the and or but so to of in on at for with is are was were be been it it\'s this that these those i you me my your we our they them their he she his her what why how who when where do does did not no yes ok okay just really very can could would should will shall have has had about from then than there here oh well don\'t can\'t won\'t isn\'t i\'m please thanks'.split(' '));
 export type Tone = 'hostile' | 'dismissive' | 'curious' | 'warm' | 'neutral';
-export interface Reflection { words: string[]; focus: string | null; tone: Tone; question: boolean; normalized: string }
+export interface Reflection { words: string[]; focus: string | null; insult: string | null; tone: Tone; question: boolean; normalized: string }
 /** Reads the player's words — typos and short forms included — for focus noun, tone and form. */
 export function reflect(asked: string): Reflection {
   const normalized = asked.toLowerCase().replace(/[^a-z'\s?!]/g, ' ').split(/\s+/).filter(Boolean).map(w => FIX[w.replace(/[?!]/g, '')] ?? w).join(' ');
   const words = normalized.replace(/[?!]/g, '').split(' ').filter(w => w.length > 2 && !STOP.has(w));
+  const INSULT = /\b(shut|stupid|dumb|idiot|liar|fool|hate|outdated|pathetic|worthless|nonsense|boring)\b/;
+  const insult = normalized.match(INSULT)?.[1] ?? null;
   const tone: Tone = /\b(shut|stupid|dumb|idiot|liar|fool|hate|outdated|pathetic|worthless|nonsense|boring)\b/.test(normalized) ? 'hostile'
     : /^(ok|okay|oh|fine|sure|whatever|hm+|meh|right)\b/.test(normalized) && words.length < 2 ? 'dismissive'
     : /\b(kind|thank|thanks|good|beautiful|lovely|glad|friend|sorry)\b/.test(normalized) ? 'warm'
     : /\?|^(what|why|how|who|where|when|is|are|do|does|can|tell)\b/.test(normalized) ? 'curious' : 'neutral';
-  const focus = words.sort((a, b) => b.length - a.length)[0] ?? null;
-  return { words, focus, tone, question: /\?|^(what|why|how|who|where|when|is|are|do|does|can)\b/.test(normalized), normalized };
+  const focus = words.filter(w => w !== insult).sort((a, b) => b.length - a.length)[0] ?? null;
+  return { words, focus, insult, tone, question: /\?|^(what|why|how|who|where|when|is|are|do|does|can)\b/.test(normalized), normalized };
 }
 
 const pick = <T,>(xs: T[], n: number) => xs[((n % xs.length) + xs.length) % xs.length]!;
 const ECHO: Record<Tone, string[]> = {
-  hostile: ['“{F}?” A pause. “Say it plainly, then.”', '“You call it {f}. Plenty have.”', '“{F}. Strong word from someone who just arrived.”', '“Maybe it is {f}. Old things often look that way from outside.”'],
+  hostile: ['“{H}?” A pause. “Say it plainly, then.”', '“You call it {h}. Plenty have.”', '“{H}. Strong word from someone who just arrived.”', '“Maybe it is {h}. Old things often look that way from outside.”', '“I have been called worse by better-fed people.”'],
   dismissive: ['“You have gone quiet on me.”', '“That is all? Then let me fill the silence.”', '“Hm. Not much of an answer.”'],
   curious: ['“{F} — you want to know about {f}.”', '“{F}? That is a fair thing to ask here.”', '“You ask about {f}. Few do.”', '“Ah, {f}.”'],
   warm: ['“That is kindly said.”', '“Kind words do not cost much, but they are rarer than you think.”', '“I will remember you said that.”'],
@@ -108,7 +110,8 @@ export function composeReply(s: AmnesiacState, c: CharacterCard, asked: string, 
   const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
   const seed = hash(c.id + r.normalized) + n * 7;
   const f = r.focus ?? 'that'; const F = f[0]!.toUpperCase() + f.slice(1);
-  const echo = r.focus || r.tone === 'dismissive' || r.tone === 'warm' ? pick(ECHO[r.tone], seed).replace(/\{f\}/g, f).replace(/\{F\}/g, F) : '';
+  const h = r.insult ?? 'rude'; const H = h[0]!.toUpperCase() + h.slice(1);
+  const echo = r.tone === 'hostile' ? pick(ECHO.hostile, seed).replace(/\{h\}/g, h).replace(/\{H\}/g, H) : r.focus || r.tone === 'dismissive' || r.tone === 'warm' ? pick(ECHO[r.tone], seed).replace(/\{f\}/g, f).replace(/\{F\}/g, F) : '';
   const bridge = r.focus && r.tone !== 'warm' ? `“${pick(TRADE_BRIDGE, seed >> 3).replace(/\{trade\}/g, trade).replace(/\{f\}/g, f).replace('{verb}', VERB[trade] ?? 'care and habit').replace('{lore}', lore.replace(/^./, m => m.toLowerCase()))}”` : '';
   let myth = '';
   if (mind) {
