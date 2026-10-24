@@ -4,6 +4,8 @@ import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, survey
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
+import type { WorldEvent } from './events';
+import { growResidentItems } from './resident-items';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
@@ -23,7 +25,7 @@ export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: num
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
 export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string }
-export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
+export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[] }
 export const ATLAS_GROWTH_MS = 5_000;
 export const ATLAS_RESIDENT_STEPS = 3;
 export const ATLAS_BUILDING_STEPS = 3;
@@ -274,7 +276,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growLivelihoods(growResidentQuestions(growAtlasPopulation(s)));
+  return growResidentItems(growLivelihoods(growResidentQuestions(growAtlasPopulation(s))));
 }
 
 function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
