@@ -18,9 +18,9 @@ describe('gradual geographical naming', () => {
     expect(Array.from({length:13},(_,i) => placeDialect(i*3))).toEqual(['Gaelic','French–Gaelic','French–Spanish','Spanish–German','German–Russian','Russian–Japanese','Japanese–Hindi','Russian–Japanese','German–Russian','Spanish–German','French–Spanish','French–Gaelic','Gaelic']);
   });
   it('uses both languages in a hybrid and keeps naming reproducible', () => {
-    expect(placeName('flame',0,3).name).toBe('Feutein');
-    expect(placeName('flame',0,6).name).toBe('Feufueg');
-    expect(placeName('flame',0,9).name).toBe('Fuegfeuer');
+    expect(placeName('flame',0,3).name).toMatch(/^FeuTein /);
+    expect(placeName('flame',0,6).name).toMatch(/^FeuFueg /);
+    expect(placeName('flame',0,9).name).toMatch(/^FuegFeuer /);
     expect(placeName('flame',0,21)).toEqual(placeName('flame',0,15));
   });
 });

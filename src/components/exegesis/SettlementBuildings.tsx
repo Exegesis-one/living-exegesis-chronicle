@@ -1,4 +1,5 @@
 import { ATLAS_BUILDING_STEPS, type SettlementBuilding } from '@/lib/amnesiac';
+import type { ReactNode } from 'react';
 
 export function BuildingGlyph({ building }: { building: SettlementBuilding }) {
   const complete = building.completedTick !== undefined;
@@ -14,7 +15,7 @@ export function BuildingGlyph({ building }: { building: SettlementBuilding }) {
   </g>;
 }
 
-export function SettlementBuildings({ buildings }: { buildings: SettlementBuilding[] }) {
+export function SettlementBuildings({ buildings, renderInventory }: { buildings: SettlementBuilding[]; renderInventory?: (building: SettlementBuilding) => ReactNode }) {
   if (!buildings.length) return null;
   return <section className="space-y-3 border-t border-ink/30 pt-4">
     <h3 className="text-xl">Built by the inhabitants</h3>
@@ -26,6 +27,7 @@ export function SettlementBuildings({ buildings }: { buildings: SettlementBuildi
         </div>
       </div>
       <p className="mt-2 text-sm">{building.description}</p><p className="label mt-2 text-indigo">{building.citation.cite}</p>
+      {renderInventory?.(building)}
     </article>)}
   </section>;
 }
