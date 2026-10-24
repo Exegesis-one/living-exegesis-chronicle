@@ -45,10 +45,10 @@ export function biographyOf(s: AmnesiacState, c: CharacterCard): Biography {
   // Childhood: the earliest event they were alive for (or the player's inscribed memory for the hero).
   const childhoodEvent = events.find(e => e.kind !== 'founding' && distanceTo(e.year, age, now) === 'childhood');
   if (c.memory) archive.push({ age: Math.min(6 + h % 7, age), year: born + Math.min(6 + h % 7, age), kind: 'childhood', text: `Remembers ${lower(c.memory.text)}.` });
-  else if (childhoodEvent) archive.push({ age: age - (now - childhoodEvent.year), year: childhoodEvent.year, kind: 'childhood', text: `${recallEvent(childhoodEvent, age, now, thinker, h).text}.` });
+  else if (childhoodEvent) archive.push({ age: age - (now - childhoodEvent.year), year: childhoodEvent.year, kind: 'childhood', text: `${recallEvent(childhoodEvent, age, now, think, h).text}.` });
   archive.push({ age: Math.min(13 + h % 4, age), year: born + Math.min(13 + h % 4, age), kind: 'apprenticeship', text: `Learned to work as a ${job} under ${teacher}.` });
   // The formative chain: one real event, the lesson drawn from it, the belief it became.
-  const chain = chainFor(events, age, now, thinker, h);
+  const chain = chainFor(events, age, now, think, h);
   if (chain && age > 20) {
     const ageThen = Math.max(9, age - (now - chain.event.year));
     archive.push({ age: Math.min(ageThen, age), year: chain.event.year, kind: 'turning', text: `${chain.memory}.` });
@@ -56,7 +56,7 @@ export function biographyOf(s: AmnesiacState, c: CharacterCard): Biography {
   // A handful of other lived years give the archive depth without storing anything.
   const other = events.filter(e => e.kind !== 'founding' && e !== chain?.event && distanceTo(e.year, age, now) === 'witnessed');
   for (const e of other.filter((_, i) => i % Math.max(1, Math.ceil(other.length / 4)) === 0).slice(0, 4)) {
-    archive.push({ age: age - (now - e.year), year: e.year, kind: 'recent', text: `${recallEvent(e, age, now, thinker, h + e.year).text}.` });
+    archive.push({ age: age - (now - e.year), year: e.year, kind: 'recent', text: `${recallEvent(e, age, now, think, h + e.year).text}.` });
   }
   for (const e of life.log.filter(e => e.kind !== 'tale').slice(-3)) archive.push({ age, year: chronicleYear(e.tick), kind: 'recent', text: e.text.replace(/\.?$/, '.') });
   for (const r of (c.recollections ?? []).filter(r => r.withId !== 'player').slice(-2)) archive.push({ age, year: now, kind: 'recent', text: r.text.replace(/\.?$/, '.') });
