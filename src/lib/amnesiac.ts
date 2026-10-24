@@ -4,8 +4,9 @@ import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurv
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
-import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
+import { FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -17,19 +18,23 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[] }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[] }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[] }
-export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[] }
+export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
 export const ATLAS_GROWTH_MS = 5_000;
 export const ATLAS_RESIDENT_STEPS = 3;
 export const ATLAS_BUILDING_STEPS = 3;
+/** Each land holds about this many buildings before pioneers breach the border. */
+export const LAND_BUILDING_CAP = 80;
+export const FRONTIER_STEPS = 6;
+export const landCapacity = (s: AmnesiacState) => LAND_BUILDING_CAP * (1 + s.places.filter(p => p.founder).length);
 /** A gambled attribute: the player picks the stake, the coin picks the sign. */
 export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
 export interface Attribute extends Gamble { value: number; chapter: number }
 
-export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined }
+export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined; founder?: string }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
@@ -402,7 +407,9 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
     return site ? [{ id: c.id, residentId: c.id, kind: 'resident' as const, name: characterName(c, 0), x: home?.x ?? site.x, y: home?.y ?? site.y }] : [];
   });
   targets.push(...(world.buildings ?? []).map(b => ({ id: b.id, residentId: b.builderId, kind: 'building' as const, name: b.name, x: b.x, y: b.y })));
-  const target = nearestSocialTarget(origin, asker.id, targets);
+  // A resident with a grievance raises their next question about the neighbour they hold it against.
+  const rival = Object.entries(asker.bonds ?? {}).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const target = targets.find(t => t.kind === 'resident' && t.id === rival) ?? nearestSocialTarget(origin, asker.id, targets);
   if (!target) return { ...s, characters };
   const seed = hash(`${s.places.map(p => p.id).join('|')}#question#${world.ticks}`);
   // Skip unclassified passages rather than inventing a motif unsupported by the text.
@@ -411,14 +418,19 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   const occupation = asker.entries.find(e => e.field === 'Occupation')?.value;
   const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks, occupation);
   if (!question) return { ...s, characters };
+  // A full docket means the oldest question is settled among the neighbours, never silently dropped.
+  const oldest = asker.questions ?? [];
+  const settled = oldest.length >= MAX_RESIDENT_QUESTIONS && oldest[0] ? settleAmongNeighbours({ ...s, characters }, asker.id, oldest[0].id) : { ...s, characters };
+  characters = settled.characters;
+  const askerNow = characters.find(c => c.id === asker.id) ?? asker;
   // Residents alternate between telling their own memory and retelling the latest one they heard.
   const retell = (world.ticks / ATLAS_QUESTION_STEPS) % 2 === 1 ? asker.heard?.at(-1) : undefined;
   const told = retell ?? asker.memory?.text;
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId
     ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs),
-      ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
+      ...(c.id === asker.id ? { questions: retainQuestion(askerNow.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
   const journal: JournalEntry[] = [];
-  let communities = world.communities;
+  let communities = settled.world?.communities ?? world.communities;
   // The first question a trade raises in a community opens a recorded dispute.
   const disputeKey = occupation ?? question.motifs[0] ?? 'custom';
   if (!(community.disputes ?? []).includes(disputeKey)) {
@@ -435,7 +447,7 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
       journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What was once one neighbour's memory — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
     }
   }
-  return { ...s, characters, world: { ...world, communities }, journal: [...s.journal, ...journal] };
+  return { ...s, characters, world: { ...world, communities }, journal: [...settled.journal, ...journal] };
 }
 
 export type CommunityTopic = 'greeting' | 'work' | 'custom' | 'question';
