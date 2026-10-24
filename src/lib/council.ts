@@ -29,7 +29,7 @@ const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/\.$/
 export function openCouncil(d: Dispute): Council {
   const log: CouncilLine[] = [{ speakerId: d.askerId, kind: 'opinion', text: d.petition, round: 0 }];
   if (d.interjection && d.interjectorId) log.push({ speakerId: d.interjectorId, kind: 'opinion', text: d.interjection, round: 0, citation: d.evidence?.[0]?.citation, eventId: d.evidence?.[0]?.eventId });
-  return { round: 0, log, lean: {}, used: Object.fromEntries(log.filter(l => l.eventId).map(l => [l.speakerId, [`event:${l.eventId}:water`]])), pledges: [] };
+  return { round: 0, log, lean: {}, used: {}, pledges: [] };
 }
 
 /** The order in which people speak after the player: petitioner first, then the interjector. */
@@ -64,7 +64,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const rivalId = speakers[1 - i];
     const addressed = !toId || toId === id;
     const pool = groundsFor(s, c, d, rivalId);
-    const seen = used[id] ?? [];
+    const seen = used[id] ?? pool.filter(g => council.log.some(l => l.speakerId === id && l.round === 0 && l.text.includes(g.text))).map(g => g.key);
     const fresh = pool.filter(g => !seen.includes(g.key));
     const previousGround = council.log.filter(l => l.speakerId === id).at(-1)?.grounds;
     const candidates = fresh.length ? fresh : pool.filter(g => g.key !== previousGround);
