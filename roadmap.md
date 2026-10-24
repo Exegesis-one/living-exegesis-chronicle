@@ -80,3 +80,10 @@
 - [x] Replace stock dispute/council objections with concern-relevant events, evidence and trade stakes.
 - [x] Seed cited resident possessions from career/life years and evolve ownership through active offline crafting, exchange and sales.
 - [x] Verify evidence relevance, ownership, saving and the live People/council flow.
+
+## Common knowledge, ontology and causal settlements
+- [x] Fix the council/visit crash from negative seed indexes.
+- [x] Ontology extracted deterministically from the corpus + occupation + geography; NPC known concepts; answer everyday objects from lived experience.
+- [x] Atlas: switch between picked places without closing.
+- [x] Atlas fill: roads, woods and features between everything.
+- [x] More architecture with causal dependents (farm → barn/well, chapel → rectory/graveyard).

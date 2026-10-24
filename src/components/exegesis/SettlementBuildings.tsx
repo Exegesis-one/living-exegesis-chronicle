@@ -11,6 +11,10 @@ export function BuildingGlyph({ building }: { building: SettlementBuilding }) {
       : <path d={`M${left-0.3} -0.5L0 -1.5L${right+0.3} -0.5 M${left-0.5} 1.4V-1.5 M${right+0.5} 1.4V-1.5`} className="stroke-vermilion" fill="none" strokeDasharray="0.3 0.2" />}
     {complete && <path d="M-0.25 1V0H0.25V1" className="fill-vermilion" />}
     {complete && building.kind === 'workshop' && <path d="M0.6 0H1.7V0.4M1.3 0V1" className="stroke-ink" fill="none" />}
+    {complete && building.use === 'chapel' && <path d="M0 -1.5V-2.6M-0.35 -2.2H0.35" className="stroke-ink" fill="none" />}
+    {complete && /barn|byre|shed|granary/.test(building.use ?? '') && <path d="M-0.6 1V0.1L0 -0.3L0.6 0.1V1" className="stroke-indigo" fill="none" />}
+    {complete && /well/.test(building.use ?? '') && <circle r="0.45" cy="0.3" className="fill-indigo stroke-ink" />}
+    {complete && /graveyard/.test(building.use ?? '') && <path d="M-0.8 0.8V0.2M-1 0.4H-0.6M0.8 0.8V0.2M0.6 0.4H1" className="stroke-ink" fill="none" />}
     {complete && wide && <path d="M-1 -0.1V0.4H-0.6V-0.1Z M0.6 -0.1V0.4H1V-0.1Z" className="fill-indigo" />}
   </g>;
 }

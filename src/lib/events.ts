@@ -19,11 +19,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function eventCitation(seed: string): Citation {
   const h = hash(seed);
   const book = getBook(h % 6);
-  const page = 1 + ((h >> 3) % book.pages);
-  const paragraph = 1 + ((h >> 7) % 4);
+  const page = 1 + ((h >>> 3) % book.pages);
+  const paragraph = 1 + ((h >>> 7) % 4);
   const sentences = getParagraph(book, page, paragraph);
-  const text = sentences[(h >> 11) % Math.max(1, sentences.length)] ?? '';
-  return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
+  const text = sentences[(h >>> 11) % Math.max(1, sentences.length)] ?? '';
+  return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >>> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
 }
 
 const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade'>, string[]> = {
@@ -103,7 +103,7 @@ export function chainFor(events: WorldEvent[], age: number, currentYear: number,
   // The formative event is the weightiest kind they actually witnessed, or the most salient they heard of.
   const weight = (e: WorldEvent) => (distanceTo(e.year, age, currentYear) === 'witnessed' ? 4 : distanceTo(e.year, age, currentYear) === 'childhood' ? 3 : 2)
     + (e.kind === 'blight' || e.kind === 'death' || e.kind === 'flood' ? 2 : e.kind === 'dispute' || e.kind === 'ruling' ? 1.5 : 1);
-  const event = [...lived].sort((a, b) => weight(b) - weight(a) || a.year - b.year)[(seed >> 4) % Math.min(3, lived.length)]!;
+  const event = [...lived].sort((a, b) => weight(b) - weight(a) || a.year - b.year)[(seed >>> 4) % Math.min(3, lived.length)] ?? lived[0]!;
   const distance = distanceTo(event.year, age, currentYear);
   const recalled = recallEvent(event, age, currentYear, thinker, seed);
   return { event, distance, memory: recalled.text, lesson: lessonOf(event, thinker, seed) };

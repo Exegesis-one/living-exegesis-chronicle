@@ -156,3 +156,33 @@ export function frontierPosition(places: Pick<AtlasSite, 'x' | 'y'>[], seed: num
   const reach = 30 + seed % 15;
   return { x: mid.x + dx / len * reach, y: mid.y + dy / len * reach };
 }
+/** Roads: a minimum spanning tree over settlements and discoveries, so every place is reachable and none moves. */
+export function atlasRoads<T extends Point & { id: string }>(nodes: T[]): [T, T][] {
+  if (nodes.length < 2) return [];
+  const inTree = [nodes[0]!], rest = nodes.slice(1), edges: [T, T][] = [];
+  while (rest.length) {
+    let best: [number, number, number] = [Infinity, 0, 0];
+    inTree.forEach((a, i) => rest.forEach((b, j) => { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < best[0]) best = [d, i, j]; }));
+    const [, i, j] = best; const b = rest.splice(j, 1)[0]!;
+    edges.push([inTree[i]!, b]); inTree.push(b);
+  }
+  return edges;
+}
+
+export type Cover = 'woods' | 'fields' | 'reeds' | 'contours' | 'scrub';
+/** Ground cover filling every empty cell inside the survey, following the nearest known terrain. Derived, never saved. */
+export function groundCover(border: Point[], occupied: Point[], terrains: (Point & { terrain?: string })[], step = 4): (Point & { cover: Cover; seed: number })[] {
+  if (border.length < 3) return [];
+  const xs = border.map(p => p.x), ys = border.map(p => p.y), out: (Point & { cover: Cover; seed: number })[] = [];
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) {
+    const seed = (Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(y * 10), 19349663)) >>> 0;
+    const p = { x: x + (seed % 100) / 100 * step * 0.6, y: y + ((seed >>> 8) % 100) / 100 * step * 0.6 };
+    if (!withinSurvey(p, border) || occupied.some(o => Math.hypot(o.x - p.x, o.y - p.y) < 3)) continue;
+    const near = [...terrains].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]?.terrain ?? 'plain';
+    const t = String(near);
+    const cover: Cover = /forest|wood/.test(t) ? (seed % 4 ? 'woods' : 'scrub') : /coast|marsh|lake|river/.test(t) ? (seed % 3 ? 'reeds' : 'fields')
+      : /hill|mountain|ridge/.test(t) ? (seed % 3 ? 'contours' : 'woods') : seed % 3 === 0 ? 'woods' : seed % 3 === 1 ? 'fields' : 'scrub';
+    out.push({ ...p, cover, seed });
+  }
+  return out;
+}

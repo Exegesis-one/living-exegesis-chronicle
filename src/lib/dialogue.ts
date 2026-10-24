@@ -6,6 +6,8 @@ import { biographyOf, lifeQuestionOf } from './biography';
 import { FOODS, lifeOf } from './livelihood';
 import { mindsetOf, reflect } from './mythos';
 import { thinkerOf } from './philosophy';
+import { conceptsMentioned } from './ontology';
+import { commonAnswer } from './common-knowledge';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
 export { parseSpeech } from './speech';
@@ -51,7 +53,7 @@ function bewildered(m: Mind, bond: number, asked: string): string[] {
     wary: [`Strange words usually hide a purpose. What are you after?`, `People here speak plainly. I'd like to know why you don't.`],
     warm: [`You've lost me, friend — but go on, try it again slower.`, `You have an odd way of putting things. Sit down and tell it to me plainly.`],
     curious: [`I don't follow — but I'd like to. Where did you hear talk like that?`, `Is that how they speak where you come from? Explain it to me.`],
-    stoic: [`I don't understand you.`, `That means nothing to me. Ask something I can answer.`],
+    stoic: [`Say it another way. I deal in plain things.`, `That means nothing to me. Ask something I can answer.`],
   };
   const lines = by[m.temperament];
   return bond < 0 ? [`Whatever game you're playing with words, I'm not playing it.`, ...lines] : lines;
@@ -100,6 +102,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   };
   let options: string[] = [];
   const lq = lifeQuestionOf(p.text);
+  const common = conceptsMentioned(p.text).find(x => !(x.category === 'food' && p.topic === 'food'));
   const neighbour = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && p.text.includes(name(x).toLowerCase()));
 
   if (socialPlan) {
@@ -134,6 +137,9 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const food = FOODS.find(f => (life.stores[f] ?? 0) > 0), sandwich = /sandwich/.test(p.text);
     options = [food ? `${sandwich ? 'No sandwich ready. ' : ''}I have ${life.stores[food]} measure${life.stores[food] === 1 ? '' : 's'} of ${food}. ${bond < 0 || (life.stores[food] ?? 0) < 2 ? 'I need it for my household; do you have something to trade?' : 'We can discuss sharing a portion; it is still in my store.'}` : `I have no food left in my stores. I cannot offer you ${sandwich ? 'a sandwich' : 'a meal'}; I need to find food myself.`];
     fact = { topic: 'food', claim: food ? `I have ${life.stores[food]} measures of ${food}` : 'My food stores are empty', source: 'observed' }; next = { kind: 'food' };
+  } else if (common && !['trade', 'insult', 'threat', 'challenge', 'greeting', 'farewell', 'thanks', 'apology', 'offer', 'promise', 'confession'].includes(p.act) && !neighbour) {
+    options = commonAnswer(s, c, common.word, common.category, p.text);
+    fact = { topic: common.category, claim: common.word, source: 'observed' }; next = undefined; intent = 'common';
   } else if (p.act === 'trade') {
     const goods = p.text.match(/\b(?:sell|buy|trade|swap|barter|exchange)(?: you| me)?(?: some| a| an| the| your| my)? ([a-z]+)/)?.[1];
     const selling = /\b(sell you|i('?ll| will) sell|i have .* to (sell|trade)|want to sell|trade you)\b/.test(p.text);
