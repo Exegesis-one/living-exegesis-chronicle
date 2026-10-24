@@ -102,7 +102,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
   useEffect(() => { const d = awakeningDraft(text, variant); setName(d.name); setNote(d.note); setMemory(d.memory); }, [text, variant]);
   return <main className="mx-auto max-w-5xl space-y-6 px-6 py-10">
     <p className="label">A new book · Chapter 1</p><h1 className="text-4xl">You wake on a surveyed shore</h1>
-    <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} /></div>
+    <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} fit /></div>
     <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
       <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
       <div className="space-y-3">
@@ -130,7 +130,7 @@ function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer }: { s: Amne
     .sort((a, b) => b.q.createdTick - a.q.createdTick).slice(0, 6);
   const hero = s.characters.find(c => !c.communityId);
   return <div className="mx-auto max-w-[1400px] space-y-5 p-4 lg:p-6">
-    <button className="block h-56 w-full overflow-hidden border border-ink/40 bg-paper text-left" aria-label="Open the full atlas" onClick={onAtlas}><Survey s={s} onPick={onAtlas} /></button>
+    <button className="block h-56 w-full overflow-hidden border border-ink/40 bg-paper text-left" aria-label="Open the full atlas" onClick={onAtlas}><Survey s={s} onPick={onAtlas} fit /></button>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <section className="panel min-w-0 space-y-4 p-4" aria-label="The open book">
         <nav aria-label="Phase" className="grid grid-cols-3 border border-ink">

@@ -287,7 +287,8 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
   const reading = readAt(rollDice(random));
   const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
-  const c: Citation = { text: reading.text, cite: reading.cite, note: suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note };
+  const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
+  // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
   const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
   const population = world.communities.reduce((n, g) => n + g.residents.length, 0);

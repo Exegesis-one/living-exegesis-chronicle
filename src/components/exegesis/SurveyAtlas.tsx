@@ -31,13 +31,13 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>{children}</g>;
 }
 
-export function Survey({ s, picked, onPick, zoom = 1, annotate = true }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean }) {
+export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   const is = (kind: AtlasPick['kind'], id: string) => picked?.kind === kind && picked.id === id;
-  return <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={`${zoom * 100}%`} className="block" role="img" aria-label="Illustrated world atlas">
+  return <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={fit ? '100%' : `${zoom * 100}%`} height={fit ? '100%' : undefined} preserveAspectRatio="xMidYMid meet" className="block" role="img" aria-label="Illustrated world atlas">
     <text x={minX + 3} y={minY + 4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
     {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
     {atlasConnections(places).map(({ from, to, terrain }) => {
