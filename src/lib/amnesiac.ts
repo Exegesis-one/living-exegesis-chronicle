@@ -1,11 +1,12 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
-import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
+import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
-import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
+import { FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -17,19 +18,23 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[] }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[] }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[] }
-export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[] }
+export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
 export const ATLAS_GROWTH_MS = 5_000;
 export const ATLAS_RESIDENT_STEPS = 3;
 export const ATLAS_BUILDING_STEPS = 3;
+/** Each land holds about this many buildings before pioneers breach the border. */
+export const LAND_BUILDING_CAP = 80;
+export const FRONTIER_STEPS = 6;
+export const landCapacity = (s: AmnesiacState) => LAND_BUILDING_CAP * (1 + s.places.filter(p => p.founder).length);
 /** A gambled attribute: the player picks the stake, the coin picks the sign. */
 export interface Gamble { name: string; stake: number; face: 'Heads' | 'Tails' }
 export interface Attribute extends Gamble { value: number; chapter: number }
 
-export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined }
+export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined; founder?: string }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
@@ -275,6 +280,10 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const detail = nextInfill(regions, world.infill);
   if (detail) world.infill.push(detail);
   const constructed = growSettlementBuildings({ ...s, world });
+  if ((constructed.world?.buildings?.length ?? 0) >= landCapacity(constructed) && world.ticks % FRONTIER_STEPS === 0) {
+    const pioneered = foundFrontier(constructed);
+    if (pioneered !== constructed) return pioneered;
+  }
   if (world.ticks % ATLAS_RESIDENT_STEPS !== 0 || !world.infill.length) return constructed;
   let community = world.communities.find(c => c.residents.length < 3);
   if (!community) {
@@ -314,6 +323,59 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
 }
 
+/** A full land sends out its most restless resident, who charts new ground beyond the survey border. */
+export function foundFrontier(s: AmnesiacState): AmnesiacState {
+  const world = s.world;
+  if (!world) return s;
+  const occ = (c: CharacterCard) => c.entries.find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
+  const residents = s.characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
+  const appetite = (c: CharacterCard) => grievance(c) * 2 + (FRONTIER_TRADES.includes(occ(c)) ? 2 : 0) + (world.buildings?.some(b => b.builderId === c.id) ? 0 : 1);
+  const pioneer = [...residents].sort((a, b) => appetite(b) - appetite(a) || a.id.localeCompare(b.id))[0];
+  const home = world.communities.find(g => g.residents.includes(pioneer?.id ?? ''));
+  if (!pioneer || !home) return s;
+  const seed = hash(`${s.places.map(p => p.id).join('|')}#frontier#${world.ticks}`);
+  const pos = frontierPosition(s.places, seed);
+  if (!pos) return s;
+  const reading = readAt(rollDice(rng(seed)));
+  const sg = suggestEntry(reading.text, 'place', { kind: 'region', placeIndex: s.places.length });
+  const anchor = [...s.places].sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0];
+  const description = sg.note || 'Open ground beyond the old survey.';
+  const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
+  const place: PlaceEntry = { id: `p-frontier-${world.ticks}`, name: sg.title || 'The Far Ground', kind: 'region', description, citation, ...pos, chapter: s.chapter, terrain: terrainOf(description), attributes: [], adjoining: anchor?.id, founder: pioneer.id };
+  const d = anchor ? Math.hypot(anchor.x - pos.x, anchor.y - pos.y) || 1 : 1;
+  const who = characterName(pioneer, 0);
+  const site: InfillSite = { id: `infill-${world.infill.length}`, x: pos.x + (anchor ? (anchor.x - pos.x) / d * 7 : 0), y: pos.y + (anchor ? (anchor.y - pos.y) / d * 7 : 0),
+    name: 'Pioneer clearing', terrain: 'plain', description: `A clearing ${who} cut at the edge of the new land.`, anchors: [place.id], rule: 'pioneer clearing' };
+  const companion = s.characters.filter(c => home.residents.includes(c.id) && c.id !== pioneer.id && (c.bonds?.[pioneer.id] ?? 0) > 0)
+    .sort((a, b) => (b.bonds?.[pioneer.id] ?? 0) - (a.bonds?.[pioneer.id] ?? 0))[0];
+  const leaving = [pioneer.id, ...(companion ? [companion.id] : [])];
+  const community: Community = { id: `community-${world.communities.length}`, name: `${place.name.split(',')[0]} Commons`, siteId: site.id, residents: leaving, customs: [], visits: 0 };
+  const denied = pioneer.recollections?.filter(r => r.stance === 'denied').at(-1);
+  const why = denied ? `remembering that ${denied.text.replace(/^./, m => m.toLowerCase())}` : grievance(pioneer) ? 'unable to settle old quarrels' : 'looking for open ground';
+  const text = `${who}, ${why}, crossed the survey border${companion ? ` with ${characterName(companion, 0)}` : ''} and founded ${community.name}.\n\n${description}`;
+  return { ...s, places: [...s.places, place],
+    characters: s.characters.map(c => leaving.includes(c.id) ? { ...c, communityId: community.id } : c),
+    world: { ...world, infill: [...world.infill, site], communities: [...world.communities.map(g => g.id === home.id ? { ...g, residents: g.residents.filter(id => !leaving.includes(id)) } : g), community] },
+    journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `Beyond the border: ${place.name}`, text, citation, tick: world.ticks }] };
+}
+
+/** Each trade raises the building its work needs, so settlements look like the people in them. */
+export const TRADE_BUILDINGS: Record<string, string> = {
+  'net mender': 'net loft', fisher: 'fish weir with drying frames', forager: 'drying-rack shed', 'well digger': 'well house', woodcutter: 'timber shed',
+  'clay gatherer': 'clay-pit shelter', 'charcoal burner': 'charcoal kiln', woodworker: 'joinery', mason: 'stone yard', potter: 'kiln house',
+  weaver: 'loom house', tanner: 'tannery pits', baker: 'bakehouse', 'provision keeper': 'raised grain crib', smith: 'forge', herder: 'sheepfold',
+  copyist: 'scriptorium', reeve: 'moot house', chronicler: 'record house', 'toll warden': 'toll booth', healer: 'infirmary', miller: 'water mill',
+  chandler: 'candle shop', 'harbour master': 'harbour house', bailiff: 'lockhouse',
+};
+const USE_DETAIL: Record<string, string> = {
+  'net loft': 'with poles for hanging nets under a long roof', 'fish weir with drying frames': 'with wattle fences across the water and racks for drying the catch',
+  'charcoal kiln': 'a turf-covered mound beside a stacked woodpile', 'tannery pits': 'with lined pits set well away from the drinking water',
+  sheepfold: 'with a walled pen and a lambing shelter', 'water mill': 'with a wheel set into a narrow race', forge: 'with a stone hearth and an anvil block',
+  scriptorium: 'with a bright window above a sloped writing desk', 'raised grain crib': 'set on stone staddles out of reach of rats',
+  'moot house': 'with benches facing a single speaking stone', infirmary: 'with a row of low cots and a drying herb loft',
+  'kiln house': 'with a domed kiln and shelves of unfired pots', 'well house': 'with a roofed windlass over a stone-lined shaft',
+};
+
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
 function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
   if (!s.world) return s;
@@ -326,7 +388,9 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     notes.push({ chapter: s.chapter, phase: s.phase, heading: `Built: ${b.name}`, text: b.description, citation: b.citation, tick: world.ticks });
     return { ...b, progress, completedTick: world.ticks };
   });
+  const capacity = landCapacity(s);
   for (const community of world.communities) {
+    if (buildings.length >= capacity) break;
     const existing = buildings.filter(b => b.communityId === community.id);
     // One project at a time; households precede workspaces and shared halls.
     if (existing.some(b => b.completedTick === undefined) || existing.length >= Math.min(3, community.residents.length)) continue;
@@ -338,9 +402,10 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     const occupation = builder.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
     const timber = /wood|tree|forest|branch|bough|leaf/i.test(reading.text);
     const stone = /stone|rock|iron|mountain|wall/i.test(reading.text);
+    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? 'hall' : 'shelter';
     const material = timber ? 'split timber' : stone ? 'dry stone' : 'woven reed and salvaged timber';
     const form = kind === 'shelter' ? `a low shelter of ${material}, with a sloping roof and a sleeping bench`
-      : kind === 'workshop' ? `a ${occupation.toLowerCase()}'s workshop of ${material}, with an open workbench and a covered tool rack`
+      : kind === 'workshop' ? `${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material}, ${USE_DETAIL[use] ?? 'with an open workbench and a covered tool rack'}`
       : /book|word|letter|learn/i.test(reading.text) ? `a reading hall of ${material}, with shelves above a long shared table`
       : /god|pray|holy|faith|heaven/i.test(reading.text) ? `a meeting hall of ${material}, with a lamp niche and a sheltered gathering room`
       : `a common hall of ${material}, with a broad doorway and a hearth beside the shared table`;
@@ -351,14 +416,15 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
       : /door|gate|guard|king|power/i.test(reading.text) ? 'The entrance turns behind a short windbreak wall.'
       : 'An outside bench is fitted beneath the eaves.';
     const foundation = /coast|marsh|river|lake/.test(site.terrain) ? 'Raised footings keep the floor above the wet ground.' : 'A level footing follows the firm ground beside the settlement.';
-    const description = `${who} builds ${form}. ${feature} ${foundation}`;
+    const wild = site.fauna ? ` Nearby: ${site.fauna}.` : '';
+    const description = `${who} builds ${form}. ${feature} ${foundation}${wild}`;
     const position = Array.from({ length: 24 }, (_, i) => {
       const angle = (hash(builder.id) % 360 + i * 137.5) * Math.PI / 180, radius = 1.8 + Math.floor(i / 8) * 0.8;
       return { x: site.x + Math.cos(angle) * radius, y: site.y + Math.sin(angle) * radius };
     }).find(p => withinSurvey(p, border) && buildings.every(b => Math.hypot(b.x-p.x,b.y-p.y) >= 1.5));
     if (!position) continue;
     const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
-    buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
+    buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, use, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
     notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation, tick: world.ticks });
   }
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };
@@ -402,7 +468,9 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
     return site ? [{ id: c.id, residentId: c.id, kind: 'resident' as const, name: characterName(c, 0), x: home?.x ?? site.x, y: home?.y ?? site.y }] : [];
   });
   targets.push(...(world.buildings ?? []).map(b => ({ id: b.id, residentId: b.builderId, kind: 'building' as const, name: b.name, x: b.x, y: b.y })));
-  const target = nearestSocialTarget(origin, asker.id, targets);
+  // A resident with a grievance raises their next question about the neighbour they hold it against.
+  const rival = Object.entries(asker.bonds ?? {}).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const target = targets.find(t => t.kind === 'resident' && t.id === rival) ?? nearestSocialTarget(origin, asker.id, targets);
   if (!target) return { ...s, characters };
   const seed = hash(`${s.places.map(p => p.id).join('|')}#question#${world.ticks}`);
   // Skip unclassified passages rather than inventing a motif unsupported by the text.
@@ -411,14 +479,19 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   const occupation = asker.entries.find(e => e.field === 'Occupation')?.value;
   const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks, occupation);
   if (!question) return { ...s, characters };
+  // A full docket means the oldest question is settled among the neighbours, never silently dropped.
+  const oldest = asker.questions ?? [];
+  const settled = oldest.length >= MAX_RESIDENT_QUESTIONS && oldest[0] ? settleAmongNeighbours({ ...s, characters }, asker.id, oldest[0].id) : { ...s, characters };
+  characters = settled.characters;
+  const askerNow = characters.find(c => c.id === asker.id) ?? asker;
   // Residents alternate between telling their own memory and retelling the latest one they heard.
   const retell = (world.ticks / ATLAS_QUESTION_STEPS) % 2 === 1 ? asker.heard?.at(-1) : undefined;
   const told = retell ?? asker.memory?.text;
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId
     ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs),
-      ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
+      ...(c.id === asker.id ? { questions: retainQuestion(askerNow.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
   const journal: JournalEntry[] = [];
-  let communities = world.communities;
+  let communities = settled.world?.communities ?? world.communities;
   // The first question a trade raises in a community opens a recorded dispute.
   const disputeKey = occupation ?? question.motifs[0] ?? 'custom';
   if (!(community.disputes ?? []).includes(disputeKey)) {
@@ -435,7 +508,7 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
       journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What was once one neighbour's memory — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
     }
   }
-  return { ...s, characters, world: { ...world, communities }, journal: [...s.journal, ...journal] };
+  return { ...s, characters, world: { ...world, communities }, journal: [...settled.journal, ...journal] };
 }
 
 export type CommunityTopic = 'greeting' | 'work' | 'custom' | 'question';

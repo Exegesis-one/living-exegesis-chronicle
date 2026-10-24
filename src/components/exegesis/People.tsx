@@ -54,7 +54,7 @@ export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string
 }
 
 /** One person, one page. */
-export function PersonPage({ s, setS, id, onBack, renderSheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
+export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen }: { onAsk: (askerId: string, questionId: string) => void; onOpen?: (id: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const c = s.characters.find(x => x.id === id);
   if (!c) return null;
@@ -74,8 +74,14 @@ export function PersonPage({ s, setS, id, onBack, renderSheet }: { s: AmnesiacSt
     </div>
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
-      {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => setS(visitCommunity(s, community.id, c.id, 'question', q.id))}>Ask why</Button>}
+      {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
     </div>)}</section>}
+    {!!c.recollections?.length && <section className="mt-8"><h3 className="label">Remembers of late</h3><ul className="mt-2 space-y-1">{[...c.recollections].reverse().map((r, i) => <li key={i} className={r.stance === 'denied' ? 'text-vermilion' : r.stance === 'favoured' ? 'text-indigo' : ''}>{r.text}</li>)}</ul></section>}
+    {!!Object.keys(c.bonds ?? {}).length && <section className="mt-8"><h3 className="label">Ties</h3><ul className="mt-2 space-y-1">{Object.entries(c.bonds ?? {}).filter(([, v]) => v).map(([id, v]) => {
+      const other = s.characters.find(x => x.id === id);
+      const label = id === 'player' ? 'You' : id === 'neighbours' ? 'The neighbours' : other ? characterName(other, 0) : 'Someone gone';
+      return <li key={id} className="flex justify-between border-b border-ink/20"><span>{other ? <button className="underline decoration-ink/30 underline-offset-2" onClick={() => onOpen?.(id)}>{label}</button> : label}</span><span className={v < 0 ? 'text-vermilion' : 'text-indigo'}>{v < 0 ? `grievance ${-v}` : `trust ${v}`}</span></li>;
+    })}</ul></section>}
     {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => setS(visitCommunity(s, community.id, c.id, 'greeting'))}>Visit</Button>

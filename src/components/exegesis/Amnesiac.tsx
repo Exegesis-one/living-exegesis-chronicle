@@ -8,6 +8,7 @@ import {
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
+import { DisputeFolio } from './DisputeFolio';
 import { Figure, Portrait } from './Portrait';
 import { LandscapePlate } from './Landscape';
 import { AtlasSurface, Survey } from './SurveyAtlas';
@@ -31,8 +32,10 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const [person, setPerson] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [coin, setCoin] = useState<string | null>(null);
+  const [dispute, setDispute] = useState<{ askerId: string; questionId: string } | null>(null);
+  const onAsk = (askerId: string, questionId: string) => setDispute({ askerId, questionId });
   // Reading surfaces hold the world still; active time is banked and applied when they close.
-  const paused = surface === 'atlas' || surface === 'people';
+  const paused = surface === 'atlas' || surface === 'people' || !!dispute;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
   useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
@@ -69,8 +72,9 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       </header>
       {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
-      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} /> : <Directory s={s} onOpen={setPerson} />)}
-      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} />}
+      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} /> : <Directory s={s} onOpen={setPerson} />)}
+      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} />}
+      {dispute && <DisputeFolio s={s} setS={setS} askerId={dispute.askerId} questionId={dispute.questionId} onClose={() => setDispute(null)} />}
 
       <Dialog open={!!drawer} onOpenChange={o => { if (!o) setDrawer(null); }}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-paper">
@@ -119,7 +123,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
   </main>;
 }
 
-function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; coin: string | null; setCoin: (c: string) => void; onAtlas: () => void; onPerson: (id: string) => void; onDrawer: (d: Drawer) => void }) {
+function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk }: { onAsk: (askerId: string, questionId: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; coin: string | null; setCoin: (c: string) => void; onAtlas: () => void; onPerson: (id: string) => void; onDrawer: (d: Drawer) => void }) {
   const r = s.current?.roll;
   const here = s.places.at(-1);
   const world = s.world;
@@ -158,7 +162,7 @@ function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer }: { s: Amne
           {debates.map(({ q, c, g }) => <div key={`${c.id}-${q.id}`} className="mt-4 border-l-2 border-vermilion pl-3">
             <p className="text-lg leading-snug">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
             <p className="label mt-1">In {g?.name ?? 'the survey'} · asked by <button className="underline" onClick={() => onPerson(c.id)}>{characterName(c, 0)}</button>, {occupationOf(c)?.toLowerCase()}</p>
-            {g && <Button size="sm" variant="ghost" className="btn-ghost mt-1 px-0" onClick={() => setS(visitCommunity(s, g.id, c.id, 'question', q.id))}>Ask why</Button>}
+            {g && <Button size="sm" variant="ghost" className="btn-ghost mt-1 px-0" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
           </div>)}
         </section>
         {here && <section className="panel p-4" aria-label="Current location">
