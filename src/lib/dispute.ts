@@ -1,9 +1,8 @@
-import { hash, type Motif } from './library';
+import { type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import type { ResidentQuestion } from './social';
 import { rubricReply, type Intent } from './rubric';
-import { justificationOf, type ConversationMemory } from './dialogue';
-import { DRIVE_LABEL, lifeOf } from './livelihood';
+import { type ConversationMemory } from './dialogue';
 import { objectionGrounds } from './objections';
 import { recordWorldEvent } from './events';
 

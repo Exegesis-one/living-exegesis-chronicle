@@ -24,7 +24,6 @@ export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
 ];
 
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
-const tradeOf = (c?: CharacterCard) => (c?.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/\.$/, '');
 
 export function openCouncil(d: Dispute): Council {
@@ -41,12 +40,6 @@ export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, _riva
   return objectionGrounds(s, c, d.question.text);
 }
 
-const REBUT: Record<string, string> = {
-  memory: 'A memory is not a deed of ownership.', precedent: 'That ruling was made for another season.', grievance: 'An old quarrel is not an argument.',
-  creed: 'A saying is not a fact.', belief: 'What the settlement holds is not what the ground shows.', hunger: 'Hunger is real, but it does not make a claim right.',
-  conviction: 'Believing it hard does not make it so.', myth: 'The old telling cuts both ways.', school: 'That is a fine thought, and it settles nothing.',
-  drive: 'Everyone here wants something.', stores: 'Labour stored is not labour owed.', lately: 'One recent turn is not the whole story.', trade: 'My work depends on it too.',
-};
 const COUNTER: Record<Thinker, string> = {
   socrates: 'What do you think fairness means here — and would {other} say the same?',
   hume: 'Have you seen with your own eyes what {other} claims, or only heard it?',
@@ -56,23 +49,12 @@ const COUNTER: Record<Thinker, string> = {
   leibniz: 'Have you asked what this ruling makes room for afterwards?',
 };
 
-/** How each move from the player lands on a given speaker. */
-function reactTo(move: PlayerMove, c: CharacterCard, d: Dispute, text: string, addressed: boolean): string {
-  switch (move) {
-    case 'inspect': return d.question.citation.text ? `“Look closely, then. You will see what I have been saying.”` : '“There is little to see; it is what people did that matters.”';
-    case 'witness': return grievance(c) > 1 ? '“Choose your witness carefully — half of them owe someone here.”' : '“Let them speak. I have nothing to hide.”';
-    case 'compromise': return bondOf(c, PLAYER_ID) < 0 ? '“Halves satisfy no one; but I will hear the terms.”' : '“A share I could live with, if it is written down.”';
-    case 'press': return '“The plain truth, then.”';
-    default: return addressed && text ? '' : '';
-  }
-}
-
 /** One full round: the player's move, then every participant takes a turn. Never mutates the saved world. */
 export function councilRound(s: AmnesiacState, d: Dispute, council: Council, move: PlayerMove, said = '', toId?: string): Council {
   const round = council.round + 1;
   const speakers = speakersOf(d);
   const playerText = move === 'ask' ? `You ask ${toId ? nameOf(s.characters.find(c => c.id === toId)) : 'the council'}: “${said.trim()}”`
-    : `You ${PLAYER_MOVES.find(m => m.move === move)!.label.toLowerCase()}.${said.trim() ? ` “${said.trim()}”` : ''}`;
+    : `You ${(PLAYER_MOVES.find(m => m.move === move)?.label ?? move).toLowerCase()}.${said.trim() ? ` “${said.trim()}”` : ''}`;
   const log: CouncilLine[] = [...council.log, { speakerId: PLAYER_ID, kind: 'player', text: playerText, round }];
   const lean = { ...council.lean }, used = { ...council.used }, pledges = [...council.pledges];
   const conversations = { ...(council.conversations ?? {}) };
@@ -95,23 +77,19 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const asks = !acts && round % 3 === 0;
     const who = nameOf(c);
     // A direct question gets a direct answer from the person's own life, not a recited argument.
-    let reaction = reactTo(move, c, d, said, addressed && move === 'ask');
     if (move === 'ask' && said.trim() && addressed) {
       const result = rubricReply(s, c, said, undefined, conversations[id]);
       conversations[id] = result.memory;
-      log.push({ speakerId: id, kind: result.memory.social?.move?.awaiting ? 'question' : 'opinion', round, grounds: ground.key, citation: ground.citation, eventId: ground.eventId, text: result.reply });
+      log.push({ speakerId: id, kind: result.memory.social?.move?.awaiting ? 'question' : 'opinion', round, grounds: ground.key, text: result.reply });
       return; // A direct answer is the whole turn; never append an unrelated argument or deed.
     }
     if (move === 'ask' && !addressed) {
       const heard = conversations[toId ?? ''];
       const known = [...lifeOf(c).stories ?? []].find(story => story.fromId === toId);
       const source = known ? `I heard ${nameOf(s.characters.find(x => x.id === toId))} tell ${lower(known.tenet)}; I ${known.held === 'doubts' ? 'doubted it' : 'took part of it seriously'}.` : heard?.fact ? `I heard the answer about ${heard.fact.topic}, but I have no independent evidence for it.` : `I will let ${nameOf(s.characters.find(x => x.id === toId))} answer for their own experience.`;
-      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, citation: ground.citation, eventId: ground.eventId, text: `${who}: “${source}”` });
+      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: `${who}: “${source}”` });
       return;
     }
-    // The second speaker answers the first speaker's ground rather than talking past them.
-    const prev = i > 0 ? log.filter(l => l.round === round && l.speakerId === speakers[0]).at(-1) : undefined;
-    if (prev?.grounds && prev.grounds !== ground.key && !reaction) reaction = REBUT[prev.grounds] ? `“${REBUT[prev.grounds]}”` : '';
     if (acts) {
       const deed = councilProposal(c, ground);
       const yields = move === 'compromise' && bondOf(c, PLAYER_ID) >= 0;
