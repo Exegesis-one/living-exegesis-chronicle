@@ -4,8 +4,11 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { creedOf, DRIVE_LABEL, FOODS, lifeOf, moodOf, type Material } from './livelihood';
 
-export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'open';
+export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
 const CUES: [Intent, RegExp][] = [
+  ['doubt', /\b(never happened|didn'?t happen|not true|lie|lying|false|impossible|don'?t believe|are you sure|prove|proof|nonsense|made up)\b/i],
+  ['threat', /\b(hurt you|kill|hit you|strike|fight|beat|burn|steal|rob|or else)\b/i],
+  ['thanks', /\b(thanks|thank you|thx|appreciated|grateful)\b/i],
   ['need', /\b(need|lack|want|short|help|missing|require|can i)\b/i],
   ['belongings', /\b(own|have|carry|item|tool|possess|made|make|trade|barter|sell)\b/i],
   ['story', /\b(story|stories|tale|believe|myth|legend|custom|faith|god|true)\b/i],
