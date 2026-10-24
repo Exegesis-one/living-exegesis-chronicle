@@ -288,10 +288,13 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const reading = readAt(rollDice(random));
   const suggestion = suggestEntry(reading.text, 'character', { field: 'Name' });
   const c: Citation = { text: reading.text, cite: reading.cite, note: suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note };
-  const occupations: [RegExp, string][] = [[/sea|fish|ship|sail|water/i,'Net mender'],[/book|word|letter|learn/i,'Copyist'],[/wood|tree|forest/i,'Woodworker'],[/stone|iron|fire|coal/i,'Stoneworker'],[/field|earth|flower|garden/i,'Gardener']];
-  const occupation = occupations.find(([re]) => re.test(reading.text))?.[1] ?? 'Provision keeper';
+  // Trades widen as the whole survey builds and fills; existing residents keep theirs.
+  const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
+  const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
+  const occupation = occupationFor(reading.text, settlementTier(built, population), hash(`${reading.cite}#trade#${world.ticks}`));
   const id = `resident-${world.ticks}`;
-  const character: CharacterCard = { id, communityId: community.id, questions: [], entries: [
+  const remembered = foundationalMemory(reading.text, world.ticks);
+  const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
@@ -307,7 +310,7 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
   const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
-  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c }] };
+  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
 }
 
 /** Residents interpret fresh cited readings into buildings; only active atlas ticks advance work. */
