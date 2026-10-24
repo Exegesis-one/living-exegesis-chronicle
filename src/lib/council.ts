@@ -5,6 +5,10 @@ import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, JournalEntry } from './amnesiac';
 import { creedOf, DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
 import { bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
+import { biographyOf } from './biography';
+import { philosophyLine, thinkerOf, type Thinker } from './philosophy';
+import { mindsetOf } from './mythos';
+import { rubricReply } from './rubric';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
@@ -65,7 +69,15 @@ export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, rival
   if (belief) g.push({ key: 'belief', weight: 2.5, text: `Here we hold that ${belief.text}.` });
   if (mood.temper === 'aggrieved' || mood.temper === 'desperate') g.push({ key: 'temper', weight: 2, text: mood.temper === 'desperate' ? 'I am past being reasonable about this.' : 'I have been wronged too often to give way easily.' });
   g.push({ key: 'trade', weight: 1 + lean * 0.5, text: `As a ${tradeOf(c)}, I answer for the work, and the work depends on how this is settled.` });
-  g.push({ key: 'passage', weight: 0.5, text: `The question is plain enough: ${lower(concernOf(d))}?`.replace(/\?\?$/, '?') });
+  // Inner life: the same biography, philosophy and myth stance that drive visits now drive the council.
+  const bio = biographyOf(s, c);
+  g.push({ key: 'conviction', weight: 2.2, text: `I believe ${bio.belief}, because ${bio.because}.` });
+  const turning = bio.archive.find(m => m.kind === 'turning');
+  if (turning) g.push({ key: 'turning', weight: 1.8, text: `When I was ${turning.age} I ${lower(turning.text).replace(/^was /, 'was ')}. I have weighed things differently since.` });
+  g.push({ key: 'school', weight: 1.6, text: philosophyLine(c, 'world', hash(d.questionId)) });
+  const mind = mindsetOf(s, c);
+  if (mind) g.push({ key: 'myth', weight: motifs.length ? 1.7 : 1, text: `${mind.myth.title} teaches that ${lower(mind.claim)}; ${mind.stance === 'doubter' ? 'I doubt it, but others here will rule by it' : mind.stance === 'practical' ? 'whatever the truth, the custom keeps people fed' : 'I take that seriously here'}.` });
+  g.push({ key: 'yield', weight: 0.8, text: `I would give way ${bio.unless}.` });
   return g.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
 }
 
@@ -86,6 +98,21 @@ const actionPool = (c: CharacterCard) => {
   if (/heal|chandler|weaver/.test(t)) return ACTIONS['care']!;
   if (/smith|charcoal|potter|tanner/.test(t)) return ACTIONS['fire']!;
   return ACTIONS['store']!;
+};
+
+const REBUT: Record<string, string> = {
+  memory: 'A memory is not a deed of ownership.', precedent: 'That ruling was made for another season.', grievance: 'An old quarrel is not an argument.',
+  creed: 'A saying is not a fact.', belief: 'What the settlement holds is not what the ground shows.', hunger: 'Hunger is real, but it does not make a claim right.',
+  conviction: 'Believing it hard does not make it so.', myth: 'The old telling cuts both ways.', school: 'That is a fine thought, and it settles nothing.',
+  drive: 'Everyone here wants something.', stores: 'Labour stored is not labour owed.', lately: 'One recent turn is not the whole story.', trade: 'My work depends on it too.',
+};
+const COUNTER: Record<Thinker, string> = {
+  socrates: 'What do you think fairness means here — and would {other} say the same?',
+  hume: 'Have you seen with your own eyes what {other} claims, or only heard it?',
+  kant: 'Could you rule this way for everyone in the settlement, or only for {other}?',
+  spinoza: 'Do you know what drives {other} to want this, all the way down?',
+  james: 'Whatever you decide, will it work come the lean season?',
+  leibniz: 'Have you asked what this ruling makes room for afterwards?',
 };
 
 /** How each move from the player lands on a given speaker. */
@@ -121,8 +148,13 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const h = hash(`${d.questionId}:${id}:${round}`);
     const acts = move === 'press' || move === 'compromise' || (grievance(c) > 1 && round % 2 === 0) || h % 4 === 0;
     const asks = !acts && round % 3 === 0;
-    const reaction = reactTo(move, c, d, said, addressed && move === 'ask');
     const who = nameOf(c);
+    // A direct question gets a direct answer from the person's own life, not a recited argument.
+    let reaction = reactTo(move, c, d, said, addressed && move === 'ask');
+    if (move === 'ask' && said.trim() && addressed) reaction = rubricReply(s, c, said).reply.replace(new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`), '').replace(/^[^“]*/, '');
+    // The second speaker answers the first speaker's ground rather than talking past them.
+    const prev = i > 0 ? log.filter(l => l.round === round && l.speakerId === speakers[0]).at(-1) : undefined;
+    if (prev?.grounds && prev.grounds !== ground.key && !reaction) reaction = REBUT[prev.grounds] ? `“${REBUT[prev.grounds]}”` : '';
     if (acts) {
       const deed = actionPool(c)[h % 2]!;
       const yields = move === 'compromise' && bondOf(c, PLAYER_ID) >= 0;
@@ -131,7 +163,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
       log.push({ speakerId: id, kind: 'action', round, grounds: ground.key, text: `${who} ${deed}. ${reaction} “${ground.text}”`.replace(/\s+/g, ' ') });
     } else if (asks) {
       const other = nameOf(s.characters.find(x => x.id === rivalId));
-      const q = rivalId ? `If you rule for ${other}, who will answer to me when it goes wrong?` : 'And what would you do, stranger, if it were your own house?';
+      const q = (rivalId ? COUNTER[thinkerOf(c)] : 'And what would you do, stranger, if it were your own house?').replace('{other}', other);
       log.push({ speakerId: id, kind: 'question', round, grounds: ground.key, text: `${who} turns the question back: ${reaction} “${q}”`.replace(/\s+/g, ' ') });
     } else {
       lean[id] = (lean[id] ?? 0) + (ground.weight >= 3 ? 1 : 0);
