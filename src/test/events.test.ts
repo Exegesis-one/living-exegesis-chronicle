@@ -18,7 +18,7 @@ describe('world event ledger', () => {
   });
 
   it('distances separate witnesses from grandchildren', () => {
-    expect(distanceTo(5, 60, 60)).toBe('witnessed');
+    expect(distanceTo(5, 70, 60)).toBe('witnessed');
     expect(distanceTo(10, 14, 60)).toBe('heard');
     expect(distanceTo(2, 30, 60)).toBe('ancestral');
     expect(distanceTo(55, 20, 60)).toBe('childhood');

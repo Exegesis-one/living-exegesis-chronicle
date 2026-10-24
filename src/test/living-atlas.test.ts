@@ -55,7 +55,7 @@ describe('continuous saved atlas growth', () => {
     if(!resident) throw new Error('Missing resident');
     const entry = resident.entries[0];
     if(!entry) throw new Error('Missing name');
-    expect(entry.value).toBe(suggestEntry(entry.citation.text,'character',{field:'Name'}).title);
+    expect(entry.value).toBe(suggestEntry(entry.citation.text,'character',{field:'Name',dialectIndex:0}).title);
     expect(entry.citation.cite).toContain('folio');
     s=advanceLivingAtlas(s,30_000);
     expect(s.world?.communities).toHaveLength(1);
