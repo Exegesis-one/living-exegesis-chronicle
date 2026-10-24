@@ -25,7 +25,6 @@ export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
 const tradeOf = (c?: CharacterCard) => (c?.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/\.$/, '');
-const concernOf = (d: Dispute) => d.question.text.replace(/^(At|Concerning) [^:]+:\s*/, '');
 
 export function openCouncil(d: Dispute): Council {
   const log: CouncilLine[] = [{ speakerId: d.askerId, kind: 'opinion', text: d.petition, round: 0 }];
