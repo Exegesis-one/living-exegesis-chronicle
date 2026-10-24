@@ -21,7 +21,7 @@ export function peopleByTown(s: AmnesiacState) {
 }
 
 /** Small searchable list replacing long dropdowns: party and nearby people first, everyone by search. */
-export function PersonPicker({ s, value, onChange, label, exclude, allowNew }: { s: AmnesiacState; value: string; onChange: (id: string) => void; label: string; exclude?: string; allowNew?: boolean }) {
+export function PersonPicker({ s, value, onChange, label, exclude, allowNew }: { s: AmnesiacState; value: string; onChange: (id: string) => void; label: string; exclude?: string | undefined; allowNew?: boolean }) {
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
     const pool = s.characters.filter(c => c.id !== exclude);
