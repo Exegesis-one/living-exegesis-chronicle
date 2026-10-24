@@ -7,7 +7,7 @@ import type { ItemCard } from './inventory';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
-import { FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
+import { askOwnQuestion, FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -530,13 +530,10 @@ export function visitCommunity(s: AmnesiacState, communityId: string, residentId
     return { ...s, world: { ...s.world, communities: s.world.communities.map(c => c.id === communityId ? { ...c, visits: c.visits + 1 } : c) },
       journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `${name} — an open question`, text, citation: { ...question.citation, note: text } }] };
   }
-  const occupation = resident.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
-  const custom = community.customs[(community.visits)%community.customs.length];
-  const text = topic === 'custom' ? `${name} invites you to join the neighbours. ${custom?.text ?? 'For now, each household keeps its own habits.'}`
-    : topic === 'work' ? `${name} offers a place beside the ${occupation.toLowerCase()}'s tools. ${pick(['A damaged tool needs repairing before dusk.','A promised delivery has not arrived.','A neighbour needs help carrying the next load.'],hash(entry.citation.text)+community.visits)} You may record the task, help, or refuse.`
-    : community.visits === 0 ? `${name} makes room at the common table and asks what brought you to ${community.name}.` : `${name} recognises you and sets out another place at the table.`;
-  const citation = topic === 'custom' && custom ? custom.citation : entry.citation;
-  return { ...s, world: { ...s.world, communities: s.world.communities.map(c => c.id === communityId ? { ...c, visits: c.visits+1 } : c) }, journal: [...s.journal,{ chapter: s.chapter, phase: s.phase, heading: `${name} — ${topic === 'work' ? 'daily work' : topic === 'custom' ? 'local custom' : 'at the common table'}`, text, citation: { ...citation, note: text } }] };
+  const asked = topic === 'work' ? 'What has your work taught you?' : topic === 'custom' ? 'What customs do you follow?' : 'Hello';
+  const result = askOwnQuestion(s, residentId, asked);
+  return { ...result.state, world: { ...s.world, communities: s.world.communities.map(c => c.id === communityId ? { ...c, visits: c.visits + 1 } : c) } };
+
 }
 
 // ——— Default suggestions: deterministic drafts the player may accept, edit or replace ———

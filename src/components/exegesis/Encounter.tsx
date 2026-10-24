@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { characterName, visitCommunity, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
+import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
 import { askOwnQuestion } from '@/lib/dispute';
 import { lendAHand } from '@/lib/encounter';
 import { Figure } from './Portrait';
@@ -16,8 +16,9 @@ export function Encounter({ s, setS, target, onClose }: { s: AmnesiacState; setS
   const [own, setOwn] = useState('');
   const opened = useRef(false);
   const topic = (t: CommunityTopic) => {
-    const next = visitCommunity(s, target.communityId, target.residentId, t);
-    if (next !== s) { setS(next); setLines(l => [...l, next.journal.at(-1)!.text]); }
+    const q = t === 'work' ? 'What has your work taught you?' : t === 'custom' ? 'What customs do you follow?' : 'Hello';
+    const r = askOwnQuestion(s, target.residentId, q);
+    setS(r.state); setLines(l => [...l, r.reply]);
   };
   useEffect(() => { if (!opened.current) { opened.current = true; topic(target.topic); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const ask = (q: string) => { if (!q.trim()) return; const r = askOwnQuestion(s, target.residentId, q); setS(r.state); setLines(l => [...l, `You: “${q.trim()}”`, r.reply]); setOwn(''); };

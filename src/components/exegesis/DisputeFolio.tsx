@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState } from '@/lib/amnesiac';
 import { openDispute, resolveDispute, PLAYER_ID, type Dispute, type Stance } from '@/lib/dispute';
-import { adjournCouncil, councilRecord, councilRound, firmness, openCouncil, PLAYER_MOVES, speakersOf, type Council, type PlayerMove } from '@/lib/council';
+import { adjournCouncil, councilRecord, councilRound, firmness, openCouncil, rememberCouncil, PLAYER_MOVES, speakersOf, type Council, type PlayerMove } from '@/lib/council';
 import { Figure } from './Portrait';
 
 const PRESETS = ['Why does this matter to you?', 'Who would lose most?', 'Whom do you trust here?'];
@@ -27,7 +27,8 @@ export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: Amn
   const rule = (stance: Stance) => {
     if (!d || !council) return;
     const pledged = council.pledges.length ? ` Pledged in council: ${council.pledges.join('; ')}.` : '';
-    const base = council.round ? { ...s, journal: [...s.journal, councilRecord(s, d, council, false)] } : s;
+    const remembered = rememberCouncil(s, d, council);
+    const base = council.round ? { ...remembered, journal: [...s.journal, councilRecord(s, d, council, false)] } : remembered;
     const r = resolveDispute(base, d, stance, decree.trim() ? decree.trim() + pledged : pledged.trim());
     setS(r.state); setDone(r.reactions);
   };

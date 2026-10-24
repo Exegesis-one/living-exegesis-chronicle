@@ -1,10 +1,12 @@
 import { hash, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import type { ResidentQuestion } from './social';
-import { intentOf, rubricReply, type Intent } from './rubric';
+import { rubricReply, type Intent } from './rubric';
+import { justificationOf, type ConversationMemory } from './dialogue';
+import { DRIVE_LABEL, lifeOf } from './livelihood';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
-export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string }
+export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
 export interface Ruling { text: string; stance: Stance; motifs: Motif[]; tick: number; by: string; citation: Citation }
 export type Stance = 'asker' | 'interjector' | 'common';
 export const PLAYER_ID = 'player';
@@ -65,13 +67,13 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const past = asker.recollections?.filter(r => r.withId === PLAYER_ID).at(-1);
   const opener = trust > 0 ? `${who} greets you warmly; ${past ? `they remember: “${past.text}”` : 'they trust your judgement'}.`
     : trust < 0 ? `${who} eyes you warily${past ? `, remembering: “${past.text}”` : ''}.` : `${who} sets down their work to speak.`;
-  const reason = asker.memory ? ` “Ever since ${asker.memory.text.replace(/^./, m => m.toLowerCase()).replace(/\.$/, '')}, I have wondered about this.”` : '';
+  const reason = ` “${justificationOf(asker)}. My concern is ${DRIVE_LABEL[lifeOf(asker).drive].replace(/their/g, 'my')}.”`;
   const petition = `${opener} “${concernOf(q)}”${reason}`;
   const other = interjectorFor(s, asker, q);
   let interjection: string | undefined;
   if (other) {
     const lines = OBJECTIONS[stakeOf(other)] ?? OBJECTIONS['stores']!;
-    const line = lines[hash(q.id + other.id) % lines.length] ?? '';
+    const line = `${justificationOf(other)}. ${lines[hash(q.id + other.id) % lines.length] ?? ''}`;
     const tie = bondOf(other, asker.id);
     const lead = tie < 0 ? `“Again, ${who}?”` : tie > 0 ? `“I would stand with ${who} in part, but—”` : '';
     interjection = `${nameOf(other)}, ${tradeOf(other).toLowerCase() || 'neighbour'}, steps forward. ${lead} “${line}”`.replace(/\s+/g, ' ');
@@ -146,11 +148,11 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   if (!c || !asked.trim()) return { state: s, reply: '' };
   const who = nameOf(c), trade = tradeOf(c).toLowerCase() || 'neighbour';
   const lastAsked = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.stance === 'asked');
-  const { reply } = rubricReply(s, c, asked, lastAsked?.intent as Intent | undefined);
+  const { reply, memory, intent } = rubricReply(s, c, asked, lastAsked?.intent as Intent | undefined);
   void who; void trade;
   const tick = s.world?.ticks ?? 0;
   const cite = c.memory?.citation ?? c.entries[0]?.citation;
-  const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent: intentOf(asked, lastAsked?.intent as Intent | undefined), text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
+  const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent, conversation: memory, text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
   const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `You ask ${who}`, text: `“${asked.trim()}”\n\n${reply}`, citation: cite ? { ...cite, note: reply } : null, tick };
   return { state: { ...s, characters, journal: [...s.journal, entry] }, reply };
 }

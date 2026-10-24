@@ -9,11 +9,12 @@ import { biographyOf } from './biography';
 import { philosophyLine, thinkerOf, type Thinker } from './philosophy';
 import { mindsetOf } from './mythos';
 import { rubricReply } from './rubric';
+import type { ConversationMemory } from './dialogue';
 
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
 export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string }
-export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[] }
+export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
   { move: 'inspect', label: 'Inspect the ground in question' },
@@ -133,6 +134,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     : `You ${PLAYER_MOVES.find(m => m.move === move)!.label.toLowerCase()}.${said.trim() ? ` “${said.trim()}”` : ''}`;
   const log: CouncilLine[] = [...council.log, { speakerId: PLAYER_ID, kind: 'player', text: playerText, round }];
   const lean = { ...council.lean }, used = { ...council.used }, pledges = [...council.pledges];
+  const conversations = { ...(council.conversations ?? {}) };
   speakers.forEach((id, i) => {
     const c = s.characters.find(x => x.id === id);
     if (!c) return;
@@ -150,7 +152,19 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const who = nameOf(c);
     // A direct question gets a direct answer from the person's own life, not a recited argument.
     let reaction = reactTo(move, c, d, said, addressed && move === 'ask');
-    if (move === 'ask' && said.trim() && addressed) { const r = rubricReply(s, c, said).reply; const q = r.indexOf('“'); reaction = q >= 0 ? r.slice(q) : r; }
+    if (move === 'ask' && said.trim() && addressed) {
+      const result = rubricReply(s, c, said, undefined, conversations[id]);
+      conversations[id] = result.memory;
+      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: result.reply });
+      return; // A direct answer is the whole turn; never append an unrelated argument or deed.
+    }
+    if (move === 'ask' && !addressed) {
+      const heard = conversations[toId ?? ''];
+      const known = [...lifeOf(c).stories ?? []].find(story => story.fromId === toId);
+      const source = known ? `I heard ${nameOf(s.characters.find(x => x.id === toId))} tell ${lower(known.tenet)}; I ${known.held === 'doubts' ? 'doubted it' : 'took part of it seriously'}.` : heard?.fact ? `I heard the answer about ${heard.fact.topic}, but I have no independent evidence for it.` : `I will let ${nameOf(s.characters.find(x => x.id === toId))} answer for their own experience.`;
+      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: `${who}: “${source}”` });
+      return;
+    }
     // The second speaker answers the first speaker's ground rather than talking past them.
     const prev = i > 0 ? log.filter(l => l.round === round && l.speakerId === speakers[0]).at(-1) : undefined;
     if (prev?.grounds && prev.grounds !== ground.key && !reaction) reaction = REBUT[prev.grounds] ? `“${REBUT[prev.grounds]}”` : '';
@@ -159,17 +173,17 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
       const yields = move === 'compromise' && bondOf(c, PLAYER_ID) >= 0;
       if (yields) pledges.push(`${who} ${deed}`);
       lean[id] = (lean[id] ?? 0) + (yields ? -1 : 1);
-      log.push({ speakerId: id, kind: 'action', round, grounds: ground.key, text: `${who} ${deed}. ${reaction} “${ground.text}”`.replace(/\s+/g, ' ') });
+      log.push({ speakerId: id, kind: 'action', round, grounds: ground.key, text: `${who} ${deed}. “${ground.text}”`.replace(/\s+/g, ' ') });
     } else if (asks) {
       const other = nameOf(s.characters.find(x => x.id === rivalId));
       const q = (rivalId ? COUNTER[thinkerOf(c)] : 'And what would you do, stranger, if it were your own house?').replace('{other}', other);
-      log.push({ speakerId: id, kind: 'question', round, grounds: ground.key, text: `${who} turns the question back: ${reaction} “${q}”`.replace(/\s+/g, ' ') });
+      log.push({ speakerId: id, kind: 'question', round, grounds: ground.key, text: `${who} asks: “${q}”`.replace(/\s+/g, ' ') });
     } else {
       lean[id] = (lean[id] ?? 0) + (ground.weight >= 3 ? 1 : 0);
-      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: `${who}: ${reaction} “${ground.text}”`.replace(/\s+/g, ' ') });
+      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: `${who}: “${ground.text}”`.replace(/\s+/g, ' ') });
     }
   });
-  return { round, log, lean, used, pledges };
+  return { round, log, lean, used, pledges, conversations };
 }
 
 /** How firmly a speaker holds their claim: positive digs in, negative is ready to yield. */
@@ -185,8 +199,18 @@ export function councilRecord(s: AmnesiacState, d: Dispute, council: Council, ad
 }
 
 /** Leaving without a ruling: the question stays open, but both speakers remember being heard. */
+export function rememberCouncil(s: AmnesiacState, d: Dispute, council: Council): AmnesiacState {
+  const characters = s.characters.map(c => {
+    const conversation = council.conversations?.[c.id];
+    if (!conversation) return c;
+    return { ...c, recollections: [...(c.recollections ?? []), { withId: PLAYER_ID, tick: s.world?.ticks ?? 0, cite: d.question.citation.cite, stance: 'asked' as const, conversation, text: `Discussed ${conversation.fact?.topic ?? 'an unresolved question'} with the stranger in council.` }].slice(-6) };
+  });
+  return { ...s, characters };
+}
+
 export function adjournCouncil(s: AmnesiacState, d: Dispute, council: Council): AmnesiacState {
   if (!council.round) return s;
+  s = rememberCouncil(s, d, council);
   const tick = s.world?.ticks ?? 0;
   const characters = s.characters.map(c => speakersOf(d).includes(c.id)
     ? { ...c, recollections: [...(c.recollections ?? []), { withId: PLAYER_ID, tick, cite: d.question.citation.cite, stance: 'asked' as const, text: `The stranger heard us out for ${council.round} round${council.round > 1 ? 's' : ''} but left the matter open.` }].slice(-6) }
