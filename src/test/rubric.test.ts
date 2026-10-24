@@ -54,3 +54,20 @@ describe('regional myth and input reflection', () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe('biography and settled opening land', () => {
+  it('a new book opens already populated, protagonist first', async () => {
+    const { beginAmnesiac: begin } = await import('@/lib/amnesiac');
+    const s = begin(rng(3));
+    expect(s.characters.filter(c => c.communityId).length).toBeGreaterThan(10);
+    expect(s.characters[0]!.communityId).toBeUndefined();
+  });
+  it('residents answer the four anchor questions from their own life', async () => {
+    const { biographyOf } = await import('@/lib/biography');
+    const s = grown(40); const c = s.characters.find(x => x.communityId)!;
+    const b = biographyOf(s, c);
+    expect(b.age).toBeGreaterThanOrEqual(16);
+    expect(rubricReply(s, c, 'what would convince you otherwise?').reply).toContain('change my mind');
+    expect(rubricReply(s, c, 'how old are you').reply).toContain(String(b.age));
+  });
+});

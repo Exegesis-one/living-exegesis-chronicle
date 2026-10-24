@@ -7,3 +7,4 @@
 - Livelihoods, tales and beliefs live in pure `src/lib/livelihood.ts` (optional fields, rotating active-tick slice) and feed council grounds, keeping reasoning deterministic.
 - Encounter rubric (intents, trade lore, needs), possessions and believed stories live in pure `src/lib/rubric.ts`/`livelihood.ts`; player-question transcripts are never quoted back as memories.
 - Regional master myth and reply composition live in pure `src/lib/mythos.ts`; the myth is derived on demand from the opening triangle (no saved field), and replies are slot-composed from the player's own words so conversations stay offline yet unscripted.
+- Biographies live in pure `src/lib/biography.ts`, derived on demand (age from id hash, archive from memory, trade, philosophy and saved logs), so old saves gain lives without new fields; new books simulate `PREHISTORY_TICKS` before the protagonist (kept at characters[0]) wakes.
