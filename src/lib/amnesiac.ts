@@ -380,13 +380,20 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   if (!world) return s;
   let characters = s.characters.map(c => c.communityId && !c.motifVector
     ? { ...c, motifVector: residentMotifVector(c, world.communities.find(g => g.id === c.communityId)), questions: c.questions ?? [] } : c);
+  // Legacy residents recover a memory from their own saved name reading, never from a new draw.
+  characters = characters.map(c => {
+    const name = c.communityId && !c.memory ? c.entries.find(e => e.field === 'Name') : undefined;
+    if (!name) return c;
+    const m = foundationalMemory(name.citation.text);
+    return { ...c, heard: c.heard ?? [], memory: { ...m, citation: { ...name.citation, note: m.text } } };
+  });
   if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
   const residents = characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
   if (residents.length < 2) return { ...s, characters };
   const asker = residents[(world.ticks / ATLAS_QUESTION_STEPS - 1) % residents.length];
   const community = world.communities.find(g => g.id === asker?.communityId);
   const origin = world.infill.find(p => p.id === community?.siteId);
-  if (!asker || !origin) return { ...s, characters };
+  if (!asker || !origin || !community) return { ...s, characters };
   const targets: SocialTarget[] = residents.flatMap(c => {
     const group = world.communities.find(g => g.id === c.communityId);
     const site = world.infill.find(p => p.id === group?.siteId);
@@ -400,11 +407,32 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   // Skip unclassified passages rather than inventing a motif unsupported by the text.
   const passage = Array.from({ length: 12 }, (_, i) => drawPassage(seed + i * 104729)).find(p => motifs(p.text).length);
   if (!passage) return { ...s, characters };
-  const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks);
+  const occupation = asker.entries.find(e => e.field === 'Occupation')?.value;
+  const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks, occupation);
   if (!question) return { ...s, characters };
+  const told = asker.memory?.text;
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId
-    ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs), ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : {}) } : c);
-  return { ...s, characters };
+    ? { ...c, motifVector: addMotifs(c.motifVector, question.motifs),
+      ...(c.id === asker.id ? { questions: retainQuestion(c.questions ?? [], question) } : told && c.memory?.text !== told ? { heard: hearMemory(c.heard, told) } : {}) } : c);
+  const journal: JournalEntry[] = [];
+  let communities = world.communities;
+  // The first question a trade raises in a community opens a recorded dispute.
+  const disputeKey = occupation ?? question.motifs[0] ?? 'custom';
+  if (!(community.disputes ?? []).includes(disputeKey)) {
+    communities = communities.map(g => g.id === community.id ? { ...g, disputes: [...(g.disputes ?? []), disputeKey] } : g);
+    journal.push({ chapter: s.chapter, phase: s.phase, heading: `A dispute begins in ${community.name}`, text: `${characterName(asker, 0)} asks: ${question.text}`, citation: question.citation, tick: world.ticks });
+  }
+  // A memory carried by enough residents crystallises into the community's myth.
+  const holder = asker.memory;
+  if (holder && told) {
+    const carriers = characters.filter(c => c.memory?.text === told || c.heard?.includes(told)).length;
+    if (carriers >= MYTH_THRESHOLD && !communities.some(g => g.myths?.some(m => m.memory === told))) {
+      const myth = { text: holder.myth, memory: told, citation: { ...holder.citation, note: holder.myth }, tick: world.ticks };
+      communities = communities.map(g => g.id === community.id ? { ...g, myths: [...(g.myths ?? []), myth] } : g);
+      journal.push({ chapter: s.chapter, phase: s.phase, heading: `A myth takes hold in ${community.name}`, text: `What ${characterName(asker, 0)} once remembered — “${told}” — is now told as legend: ${holder.myth}`, citation: myth.citation, tick: world.ticks });
+    }
+  }
+  return { ...s, characters, world: { ...world, communities }, journal: [...s.journal, ...journal] };
 }
 
 export type CommunityTopic = 'greeting' | 'work' | 'custom' | 'question';
@@ -481,7 +509,9 @@ function characterSketch(text: string, gen: { name: string; nickname: string | n
   const group = pick(['colleagues', 'shipmates', 'neighbours', 'fellow travellers', 'the market children', 'the night watch'], h, 2);
   const given = gen.name.split(' ')[0] ?? gen.name;
   const o = omen(text);
-  const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
+  void o;
+  // A formative memory individuates each person instead of a shared temperament sentence.
+  const temper = `${given} remembers: “${foundationalMemory(text, variant).text}.”`;
   const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
   return `The ${subj} had ${trait}, and ${called}. ${temper}${gen.role ? ` ${given} works as a ${gen.role.toLowerCase()}.` : ''}`;
 }
