@@ -27,6 +27,15 @@ const EFFECT: Record<ConcernDomain, { risk: string; safeguard: string; check: st
   authority: { risk: 'who can bind other households to a decision', safeguard: 'state who authorised the decision and who may challenge it', check: 'ask who granted authority and what limits were agreed' },
 };
 const concernOf = (text: string) => text.replace(/^(At|Concerning) [^:]+:\s*/, '').replace(/[?!.]+$/, '');
+const RESOURCES = [/\b(fish|catch|net)\w*/i, /\b(boat|crew|wreck|salvage|drown|storm|berth|moor)\w*/i,
+  /\b(grain|bread|meal|food|granary|famine|store|eat)\w*/i, /\b(timber|wood|tree|grove|fuel)\w*/i,
+  /\b(tool|axe|iron|knife|forge|spade)\w*/i, /\b(cloth|wool|hide|shroud)\w*/i,
+  /\b(account|ledger|record|book|name|debt)\w*/i, /\b(well|river|water|stream|flood)\w*/i];
+function economicFit(e: WorldEvent, concern: string): boolean {
+  if (e.kind !== 'trade' && e.kind !== 'craft') return true;
+  // A fish sale is evidence about fish exchanges, not boat safety or salvage ownership.
+  return RESOURCES.some(re => re.test(concern) && re.test(e.text));
+}
 export const domainsOf = (text: string): ConcernDomain[] => (Object.keys(CUES) as ConcernDomain[]).filter(d => CUES[d].test(text));
 const ageOf = (c: CharacterCard) => 16 + hash(`${c.id}#age`) % 63;
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
@@ -45,6 +54,7 @@ export function relevantEvents(s: AmnesiacState, c: CharacterCard, question: str
   const score = (e: WorldEvent) => domainsOf(e.text).filter(d => domains.includes(d)).length * 4
     + (e.settlementId === c.communityId ? 2 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
   return ledgerOf(s).filter(e => (!e.settlementId || e.settlementId === c.communityId)
+    && economicFit(e, question)
     && domainsOf(e.text).some(d => domains.includes(d)))
     .sort((a, b) => score(b) - score(a) || b.year - a.year || a.id.localeCompare(b.id)).slice(0, 8);
 }

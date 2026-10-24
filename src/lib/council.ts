@@ -29,7 +29,7 @@ const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/\.$/
 export function openCouncil(d: Dispute): Council {
   const log: CouncilLine[] = [{ speakerId: d.askerId, kind: 'opinion', text: d.petition, round: 0 }];
   if (d.interjection && d.interjectorId) log.push({ speakerId: d.interjectorId, kind: 'opinion', text: d.interjection, round: 0, citation: d.evidence?.[0]?.citation, eventId: d.evidence?.[0]?.eventId });
-  return { round: 0, log, lean: {}, used: {}, pledges: [] };
+  return { round: 0, log, lean: {}, used: Object.fromEntries(log.filter(l => l.eventId).map(l => [l.speakerId, [`event:${l.eventId}:water`]])), pledges: [] };
 }
 
 /** The order in which people speak after the player: petitioner first, then the interjector. */
