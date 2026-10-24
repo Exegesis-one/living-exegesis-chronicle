@@ -83,9 +83,10 @@ export interface GeneratedName { name: string; nickname: string | null; full: st
 
 /** A name ending grown from the root's own phonemes, so names stop sharing one stamped rhythm. */
 function phoneticEnding(stem: string, feminine: boolean, seed: number): string {
+  const u = Math.abs(seed);
   const tail = stem.length > 3 ? stem.slice(-2) : stem.slice(-1);
   const soft = feminine ? ['a', 'e', 'is', 'eth', 'ow'] : ['en', 'on', 'an', 'o', 'er'];
-  return seed % 3 === 0 ? tail : soft[seed % soft.length]!;
+  return u % 3 === 0 ? tail : soft[u % soft.length]!;
 }
 
 /**
