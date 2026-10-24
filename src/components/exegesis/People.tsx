@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { characterName, visitCommunity, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
+import type { EncounterTarget } from './Encounter';
+import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { Figure } from './Portrait';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
@@ -54,7 +55,7 @@ export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string
 }
 
 /** One person, one page. */
-export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen }: { onAsk: (askerId: string, questionId: string) => void; onOpen?: (id: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
+export function PersonPage({ s, id, onBack, renderSheet, onAsk, onOpen, onVisit }: { onVisit: (t: EncounterTarget) => void; onAsk: (askerId: string, questionId: string) => void; onOpen?: (id: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const c = s.characters.find(x => x.id === id);
   if (!c) return null;
@@ -84,9 +85,9 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen }: 
     })}</ul></section>}
     {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => setS(visitCommunity(s, community.id, c.id, 'greeting'))}>Visit</Button>
-        <Button size="sm" variant="ghost" onClick={() => setS(visitCommunity(s, community.id, c.id, 'work'))}>Ask about work</Button>
-        <Button size="sm" variant="ghost" onClick={() => setS(visitCommunity(s, community.id, c.id, 'custom'))}>Ask about customs</Button>
+        <Button size="sm" variant="outline" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Visit</Button>
+        <Button size="sm" variant="ghost" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'work' })}>Ask about work</Button>
+        <Button size="sm" variant="ghost" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'custom' })}>Ask about customs</Button>
       </div></section>}
     {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
   </article>;

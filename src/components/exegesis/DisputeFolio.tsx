@@ -1,62 +1,69 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState } from '@/lib/amnesiac';
-import { askOwnQuestion, openDispute, resolveDispute, type Dispute, type Stance } from '@/lib/dispute';
+import { openDispute, resolveDispute, PLAYER_ID, type Dispute, type Stance } from '@/lib/dispute';
+import { adjournCouncil, councilRecord, councilRound, firmness, openCouncil, PLAYER_MOVES, speakersOf, type Council, type PlayerMove } from '@/lib/council';
 import { Figure } from './Portrait';
 
-/** A dispute in four turns: the petition, one interjection, the player's ruling, then each speaker's reaction. */
+const PRESETS = ['Why does this matter to you?', 'Who would lose most?', 'Whom do you trust here?'];
+
+/** A council that keeps turning: you speak or act, then every participant takes a turn, until you rule or adjourn. */
 export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; askerId: string; questionId: string; onClose: () => void }) {
-  // The dispute is fixed when opened, so the scene never shifts while the player reads it.
+  // The scene is fixed when opened, so the world never shifts while the council sits.
   const [d] = useState<Dispute | null>(() => openDispute(s, askerId, questionId));
-  const [turn, setTurn] = useState(1);
-  const [own, setOwn] = useState(''), [replies, setReplies] = useState<string[]>([]);
-  const [decree, setDecree] = useState(''), [reactions, setReactions] = useState<string[]>([]);
-  const asker = s.characters.find(c => c.id === d?.askerId), other = s.characters.find(c => c.id === d?.interjectorId);
+  const [council, setCouncil] = useState<Council | null>(() => d ? openCouncil(d) : null);
+  const [own, setOwn] = useState(''), [to, setTo] = useState<string>(''), [decree, setDecree] = useState('');
+  const [done, setDone] = useState<string[] | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [council?.log.length, done]);
   const community = s.world?.communities.find(g => g.id === d?.communityId);
-  const last = d?.interjection ? 2 : 1;
+  const nameOf = (id: string) => { const c = s.characters.find(x => x.id === id); return c ? characterName(c, 0) : 'A neighbour'; };
+
+  const play = (move: PlayerMove, said = '') => {
+    if (!d || !council || (move === 'ask' && !said.trim())) return;
+    setCouncil(councilRound(s, d, council, move, said, to || undefined)); setOwn('');
+  };
   const rule = (stance: Stance) => {
-    if (!d) return;
-    const r = resolveDispute(s, d, stance, decree);
-    setS(r.state); setReactions(r.reactions); setTurn(4);
+    if (!d || !council) return;
+    const pledged = council.pledges.length ? ` Pledged in council: ${council.pledges.join('; ')}.` : '';
+    const base = council.round ? { ...s, journal: [...s.journal, councilRecord(s, d, council, false)] } : s;
+    const r = resolveDispute(base, d, stance, decree.trim() ? decree.trim() + pledged : pledged.trim());
+    setS(r.state); setDone(r.reactions);
   };
-  const ask = (q: string) => {
-    if (!asker || !q.trim()) return;
-    const r = askOwnQuestion(s, asker.id, q);
-    setS(r.state); setReplies(x => [...x, `You: “${q.trim()}”`, r.reply]); setOwn('');
-  };
-  const Speaker = ({ id, label, children }: { id?: string | undefined; label: string; children: React.ReactNode }) => {
-    const c = s.characters.find(x => x.id === id);
-    return <div className="grid grid-cols-[3.5rem_1fr] gap-3 border-l-2 border-vermilion pl-3">
-      <div className="w-14">{c && <Figure c={c} />}</div>
-      <div><p className="label">{label}</p><p className="text-lg leading-snug">{children}</p></div>
-    </div>;
-  };
-  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+  const adjourn = () => { if (d && council && !done) setS(adjournCouncil(s, d, council)); onClose(); };
+
+  return <Dialog open onOpenChange={o => { if (!o) adjourn(); }}>
     <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-paper">
-      <DialogTitle className="font-display text-2xl">A dispute in {community?.name ?? 'the settlement'}</DialogTitle>
-      <DialogDescription className="label">Turn {Math.min(turn, 4)} of 4 · {d?.question.citation.cite}</DialogDescription>
-      {!d || !asker ? <p className="text-muted-foreground">This matter has already been settled.</p> : <div className="space-y-4">
-        <Speaker id={asker.id} label={`Turn 1 · ${characterName(asker, 0)} petitions`}>{d.petition}</Speaker>
-        {turn >= 2 && d.interjection && <Speaker id={other?.id} label={`Turn 2 · ${other ? characterName(other, 0) : 'A neighbour'} interjects`}>{d.interjection}</Speaker>}
-        {turn <= last && <Button className="btn-ink" onClick={() => setTurn(turn === last ? 3 : turn + 1)}>{turn < last ? 'Let the neighbour speak' : 'Your turn'}</Button>}
-        {turn === 3 && <section className="space-y-3 border-t border-ink/20 pt-3" aria-label="Your turn">
-          <p className="label">Turn 3 · Your turn</p>
-          {replies.map((r, i) => <p key={i} className={i % 2 ? 'italic text-indigo' : 'text-sm'}>{r}</p>)}
-          <div className="flex flex-wrap gap-2">
-            {['Why does this matter to you?', 'Who would lose most?', 'Whom do you trust here?'].map(q => <Button key={q} size="sm" variant="outline" onClick={() => ask(q)}>{q}</Button>)}
-          </div>
-          <div className="flex gap-2"><input className="field" aria-label="Your own question" placeholder="Ask your own question…" value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(own); }} />
-            <Button variant="outline" disabled={!own.trim()} onClick={() => ask(own)}>Ask</Button></div>
-          <label className="label block">Your decree (optional)<textarea className="field mt-1" rows={2} aria-label="Your decree" placeholder="Write the ruling in your own words, then choose whom it favours." value={decree} onChange={e => setDecree(e.target.value)} /></label>
-          <div className="flex flex-wrap gap-2">{d.options.map(o => <Button key={o.stance} className={o.stance === 'asker' ? 'btn-ink' : ''} variant={o.stance === 'asker' ? 'default' : 'outline'} onClick={() => rule(o.stance)}>{o.label}</Button>)}</div>
-        </section>}
-        {turn === 4 && <section className="space-y-2 border-t border-ink/20 pt-3" aria-label="Reactions">
-          <p className="label">Turn 4 · Each speaker answers</p>
-          {reactions.map((r, i) => <p key={i} className="italic text-indigo">{r}</p>)}
+      <DialogTitle className="font-display text-2xl">A council in {community?.name ?? 'the settlement'}</DialogTitle>
+      <DialogDescription className="label">Round {council?.round ?? 0} · {d?.question.citation.cite} · the world holds still while the council sits</DialogDescription>
+      {!d || !council ? <p className="text-muted-foreground">This matter has already been settled.</p> : <div className="space-y-4">
+        <div className="flex flex-wrap gap-4">{speakersOf(d).map(id => { const c = s.characters.find(x => x.id === id); const f = firmness(council, id); return c && <div key={id} className="flex items-center gap-2">
+          <div className="w-10"><Figure c={c} /></div><div><p className="font-display">{nameOf(id)}</p><p className="label">{f > 0 ? `digging in · ${f}` : f < 0 ? `ready to yield · ${-f}` : 'undecided'}</p></div></div>; })}</div>
+        <ol className="space-y-3" aria-label="The council so far">{council.log.map((l, i) => <li key={i} className={l.speakerId === PLAYER_ID ? 'border-l-2 border-ink pl-3 text-sm' : `border-l-2 pl-3 ${l.kind === 'action' ? 'border-vermilion' : l.kind === 'question' ? 'border-indigo' : 'border-ink/30'}`}>
+          <p className="label">{l.round === 0 ? 'Opening' : `Round ${l.round}`} · {l.speakerId === PLAYER_ID ? 'You' : `${nameOf(l.speakerId)} · ${l.kind === 'action' ? 'acts' : l.kind === 'question' ? 'asks' : 'speaks'}`}</p>
+          <p className={l.speakerId === PLAYER_ID ? '' : 'text-lg leading-snug'}>{l.text}</p></li>)}</ol>
+        {done ? <section className="space-y-2 border-t border-ink/20 pt-3" aria-label="Reactions">
+          <p className="label">The ruling is given</p>
+          {done.map((r, i) => <p key={i} className="italic text-indigo">{r}</p>)}
           <p className="text-sm text-muted-foreground">They will remember this, and so will those they tell.</p>
           <Button className="btn-ink" onClick={onClose}>Close the folio</Button>
+        </section> : <section className="space-y-3 border-t border-ink/20 pt-3" aria-label="Your turn">
+          <p className="label">Your turn — speak or act, and each of them will answer in turn</p>
+          <label className="label flex items-center gap-2">Speak to
+            <select className="field w-auto" value={to} onChange={e => setTo(e.target.value)} aria-label="Speak to">
+              <option value="">the whole council</option>{speakersOf(d).map(id => <option key={id} value={id}>{nameOf(id)}</option>)}</select></label>
+          <div className="flex flex-wrap gap-2">{PRESETS.map(q => <Button key={q} size="sm" variant="outline" onClick={() => play('ask', q)}>{q}</Button>)}</div>
+          <div className="flex gap-2"><input className="field" aria-label="Your own question" placeholder="Ask or say something of your own…" value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') play('ask', own); }} />
+            <Button variant="outline" disabled={!own.trim()} onClick={() => play('ask', own)}>Ask</Button></div>
+          <div className="flex flex-wrap gap-2">{PLAYER_MOVES.map(m => <Button key={m.move} size="sm" variant="ghost" className="btn-ghost" onClick={() => play(m.move)}>{m.label}</Button>)}</div>
+          <details className="border-t border-ink/20 pt-3"><summary className="label cursor-pointer">Give a ruling and end the council</summary>
+            <textarea className="field mt-2" rows={2} aria-label="Your decree" placeholder="Write the ruling in your own words (optional), then choose whom it favours." value={decree} onChange={e => setDecree(e.target.value)} />
+            <div className="mt-2 flex flex-wrap gap-2">{d.options.map(o => <Button key={o.stance} className={o.stance === 'asker' ? 'btn-ink' : ''} variant={o.stance === 'asker' ? 'default' : 'outline'} onClick={() => rule(o.stance)}>{o.label}</Button>)}</div>
+          </details>
+          <Button variant="ghost" onClick={adjourn}>Adjourn without a ruling</Button>
         </section>}
+        <div ref={end} />
       </div>}
     </DialogContent>
   </Dialog>;
