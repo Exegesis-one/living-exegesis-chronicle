@@ -19,11 +19,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function eventCitation(seed: string): Citation {
   const h = hash(seed);
   const book = getBook(h % 6);
-  const page = 1 + ((h >> 3) % book.pages);
-  const paragraph = 1 + ((h >> 7) % 4);
+  const page = 1 + ((h >>> 3) % book.pages);
+  const paragraph = 1 + ((h >>> 7) % 4);
   const sentences = getParagraph(book, page, paragraph);
-  const text = sentences[(h >> 11) % Math.max(1, sentences.length)] ?? '';
-  return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
+  const text = sentences[(h >>> 11) % Math.max(1, sentences.length)] ?? '';
+  return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >>> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
 }
 
 const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade'>, string[]> = {
