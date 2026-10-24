@@ -95,8 +95,8 @@ export function personName(text: string, variant = 0, feminine = false): Generat
   const name = `${given} ${surname}`;
   const full = nickname ? `${given} "${nickname}" ${surname}` : name;
   const origin = `"${g[1]}" in ${tongue} is "${foreign}", heard as ${given}; "${g2[1]}" in ${tongue2} is "${foreign2}", worn down to ${surname}.`;
-  const role = roleFor(text, variant);
-  return { name, nickname, full, origin, tongue, root: g[1], foreign, role };
+  const occupation = roleFor(text, variant);
+  return { name, nickname, full, origin, tongue, root: g[1], foreign, role: occupation };
 }
 
 export function roleFor(text: string, variant = 0) {

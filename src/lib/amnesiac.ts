@@ -498,7 +498,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
     case 'place': {
       const building = opts.kind === 'building';
   const gen = placeName(text, variant, opts.placeIndex ?? 0);
-      if (building) { const built = functionalName(text, 'building', variant, { discoveryIndex: opts.placeIndex }); gen.name = built.name; gen.full = built.name; }
+      if (building) { const built = functionalName(text, 'building', variant, { discoveryIndex: opts.placeIndex ?? 0 }); gen.name = built.name; gen.full = built.name; }
       const opening = placeSketch(text, gen, building, variant);
       return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: opening };
     }

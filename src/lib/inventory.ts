@@ -39,10 +39,10 @@ export function createItem(s: AmnesiacState, owner: ItemOwner, name: string, des
 export function transferItem(s: AmnesiacState, itemId: string, owner: ItemOwner): AmnesiacState {
   const item = s.items?.find(i => i.id === itemId);
   if (!item || !validOwner(s,owner) || (item.owner.kind === owner.kind && item.owner.id === owner.id)) return s;
-  return {...s,items:s.items?.map(i => i.id === itemId ? {...i,owner:{...owner},equipped:false} : i)};
+  return {...s,items:(s.items ?? []).map(i => i.id === itemId ? {...i,owner:{...owner},equipped:false} : i)};
 }
 export function toggleEquipment(s: AmnesiacState, itemId: string): AmnesiacState {
   const item = s.items?.find(i => i.id === itemId);
   if (!item || item.owner.kind !== 'character' || !validOwner(s,item.owner) || !['weapon','armor','tool','relic'].includes(item.kind)) return s;
-  return {...s,items:s.items?.map(i => i.id === itemId ? {...i,equipped:!i.equipped} : i)};
+  return {...s,items:(s.items ?? []).map(i => i.id === itemId ? {...i,equipped:!i.equipped} : i)};
 }
