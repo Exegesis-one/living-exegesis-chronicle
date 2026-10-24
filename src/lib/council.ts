@@ -155,7 +155,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     if (move === 'ask' && said.trim() && addressed) {
       const result = rubricReply(s, c, said, undefined, conversations[id]);
       conversations[id] = result.memory;
-      log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, text: result.reply });
+      log.push({ speakerId: id, kind: result.memory.social?.move?.awaiting ? 'question' : 'opinion', round, grounds: ground.key, text: result.reply });
       return; // A direct answer is the whole turn; never append an unrelated argument or deed.
     }
     if (move === 'ask' && !addressed) {

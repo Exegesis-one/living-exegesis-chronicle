@@ -6,44 +6,15 @@ import { biographyOf, lifeQuestionOf } from './biography';
 import { FOODS, lifeOf } from './livelihood';
 import { mindsetOf, reflect } from './mythos';
 import { thinkerOf } from './philosophy';
+import { planSocial, type SocialContext } from './social-conversation';
+import { parseSpeech, type SpeechAct } from './speech';
+export { parseSpeech } from './speech';
+export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined }
-export type SpeechAct = 'food' | 'proof' | 'cause' | 'detail' | 'repeat' | 'acknowledge' | 'agreement' | 'insult' | 'challenge' | 'threat' | 'farewell' | 'greeting' | 'thanks' | 'apology' | 'offer' | 'trade' | 'request' | 'curiosity' | 'confession' | 'joke' | 'contradict' | 'followup' | 'question' | 'comment' | 'nonsense';
-const FIX: Record<string, string> = { sandwitch: 'sandwich', sammich: 'sandwich', samwich: 'sandwich', belive: 'believe', beleive: 'believe', rember: 'remember', remeber: 'remember', proove: 'prove', wierd: 'weird', costoms: 'customs', cusoms: 'customs', whut: 'what', specificaly: 'specifically', wat: 'what', yu: 'you' };
-/** Classifies by the shape of the utterance, never by a topic list, so any sentence lands in one act. */
-export function parseSpeech(text: string): { text: string; act: SpeechAct } {
-  const normalized = reflect(text).normalized.replace(/\b[a-z]+\b/g, w => FIX[w] ?? w);
-  const rules: [SpeechAct, RegExp][] = [
-    ['repeat', /\b(you (already )?said (that|this)|repeat(ing)? yourself|same (thing|answer)|heard that|said that before)\b/],
-    ['farewell', /^(bye|goodbye|farewell|see you|leave me alone|i('m| am) (leaving|going)|good ?night)\b/],
-    ['threat', /\b(i('ll| will) (kill|hurt|hit|burn|beat|stab)|or else|watch your back|you('ll| will) regret)\b/],
-    ['insult', /\b(shut up|dumb|stupid|idiot|fool|moron|outdated|worthless|boring|brain problems?|crazy|insane|ugly|liar|pathetic|useless)\b/],
-    ['proof', /\b(prove|proof|evidence|are you sure|how do you know|how can you be sure)\b/],
-    ['contradict', /\b(never happened|didn'?t happen|not true|don'?t believe (you|that|it)|impossible|lying|that'?s false)\b/],
-    ['challenge', /\b(you'?re wrong|that'?s wrong|makes no sense|doesn'?t make sense|nonsense|ridiculous|silly|i disagree|why would anyone)\b/],
-    ['trade', /\b(sell|buy|barter|trade|swap|exchange|how much (for|is)|price|pay you|coin)\b/],
-    ['food', /\b(sandwich|bread|fish|food|meal|meat|grain)\b.*\?|\b(got|have|give|spare|want|hungry|can i eat|can you feed)\b.*\b(sandwich|bread|fish|food|meal|meat|grain)\b|\bi('?m| am) hungry\b/],
-    ['curiosity', /\b(know you|get to know|about (yourself|you)|who are you|your (life|story|childhood|youth|family)|tell me about (you|your)|want to (know|hear|learn) (what|about|more|you|why|how))\b/],
-    ['offer', /\b(i (can|will|could) help|let me help|i have .* for you|would you like|take this)\b/],
-    ['request', /^(can|could|would|will) you\b|\b(please|i need you to|help me)\b/],
-    ['apology', /\b(sorry|apologi[sz]e|my fault|forgive me)\b/],
-    ['thanks', /\b(thanks|thank you|grateful|cheers)\b/],
-    ['agreement', /^(yes|yeah|yep|true|agreed|i agree|exactly|makes sense|that makes sense|you'?re right|indeed)\b/],
-    ['acknowledge', /^(ok|okay|oh|right|fine|hmm+|hm|i see|fair enough|alright|sure|mhm|cool|huh)[.!?\s]*$/],
-    ['greeting', /^(hello|hi|hey|hiya|greetings|good (morning|day|evening|afternoon)|howdy|yo|excuse me|you there|listen)\b/],
-    ['joke', /\b(haha|lol|lmao|joke|kidding|funny)\b/],
-    ['confession', /^i (am|was|have|feel|lost|used to|never)\b|\bi('m| am) (lost|afraid|scared|tired|confused|sad|alone)\b|\bi (can'?t|don'?t) remember\b/],
-    ['detail', /\b(specifically|exactly|tell me more|what happened next|what do you mean|go on|and then|then what)\b/],
-    ['cause', /^(why|how did|how could|what caused|what made)\b/],
-  ];
-  const act = rules.find(([, re]) => re.test(normalized))?.[0];
-  if (act) return { text: normalized, act };
-  if (reflect(normalized).question || /^(who|what|where|when|which|how|is|are|do|does|did)\b/.test(normalized)) return { text: normalized, act: 'question' };
-  return { text: normalized, act: normalized.split(/\s+/).length <= 2 ? 'nonsense' : 'comment' };
-}
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -97,11 +68,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = c.bonds?.['player'] ?? 0;
+  const socialPlan = planSocial(p0, m, prior);
   const thread = prior?.thread;
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
-  const followup = !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
-    && !['food', 'trade', 'insult', 'threat', 'greeting', 'farewell', 'proof', 'contradict', 'repeat', 'curiosity'].includes(p0.act);
+  const followup = !socialPlan && !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
+    && !['offer', 'promise', 'evidence', 'confession', 'request', 'trade', 'insult', 'threat', 'greeting', 'farewell', 'proof', 'contradict', 'repeat', 'curiosity'].includes(p0.act);
   const p = { ...p0, act: followup ? 'followup' as SpeechAct : p0.act };
   let fact: ConversationFact | undefined = followup || ['proof', 'contradict', 'detail', 'repeat', 'cause', 'challenge'].includes(p.act) ? prior?.fact : undefined;
   let next: Thread | undefined = thread;
@@ -130,7 +102,9 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const lq = lifeQuestionOf(p.text);
   const neighbour = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && p.text.includes(name(x).toLowerCase()));
 
-  if (p.act === 'followup' && thread) {
+  if (socialPlan) {
+    options = socialPlan.options; fact = socialPlan.fact; next = undefined;
+  } else if (p.act === 'followup' && thread) {
     const sub = /\b(say|said|words|tell|told|speak)\b/.test(p.text) ? 'said' : /^who\b/.test(p.text) ? 'who' : /^when\b|how old/.test(p.text) ? 'when' : /^where\b/.test(p.text) ? 'where' : /^why\b|how come/.test(p.text) ? 'why' : 'next';
     if (thread.kind === 'memory') {
       const x = mem(thread.id)!; asMemory(x);
@@ -156,7 +130,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     else if (lq === 'why') { asBelief(b); options = whyBelief(b); }
     else if (lq === 'convince') { asBelief(b); options = [`I'd change my mind ${m.unless}.`]; }
     else { const x = m.memories.find(y => y.kind === 'childhood') ?? mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. I still think about it.`, `${tellMemory(x)}. ${x.interpretation.replace(/^./, y => y.toUpperCase())} — that's what I took from it.`]; } }
-  } else if (p.act === 'food') {
+  } else if (p.topic === 'food' && ['request', 'question'].includes(p.act) && !/\b(like|enjoy|love|pleasure)\b/.test(p.text)) {
     const food = FOODS.find(f => (life.stores[f] ?? 0) > 0), sandwich = /sandwich/.test(p.text);
     options = [food ? `${sandwich ? 'No sandwich ready. ' : ''}I have ${life.stores[food]} measure${life.stores[food] === 1 ? '' : 's'} of ${food}. ${bond < 0 || (life.stores[food] ?? 0) < 2 ? 'I need it for my household; do you have something to trade?' : 'We can discuss sharing a portion; it is still in my store.'}` : `I have no food left in my stores. I cannot offer you ${sandwich ? 'a sandwich' : 'a meal'}; I need to find food myself.`];
     fact = { topic: 'food', claim: food ? `I have ${life.stores[food]} measures of ${food}` : 'My food stores are empty', source: 'observed' }; next = { kind: 'food' };
@@ -217,7 +191,6 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (p.act === 'apology') options = [`I hear you. Let us start again.`];
   else if (p.act === 'joke') options = [m.temperament === 'stoic' || m.temperament === 'irritable' ? `I don't see what's funny.` : `Ha. You'd fit in at the table, at least.`];
   else if (p.act === 'confession') options = [m.temperament === 'warm' || m.temperament === 'patient' ? `Many come here that way. You're not the first to wake without a past.` : `That's your trouble, not mine. But I'm listening.`];
-  else if (p.act === 'offer') options = [`My concern is ${m.concern}. What are you offering to do?`];
   else if (p.act === 'request') options = [m.temperament === 'warm' ? `If I can, I will. What is it exactly?` : `Depends what it costs me. Ask it plainly.`];
   else if (neighbour) {
     const story = life.stories?.find(x => x.fromId === neighbour.id);
@@ -226,12 +199,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (story) fact = { topic: 'people', claim: story.tenet, source: 'heard', personId: neighbour.id };
     next = { kind: 'person', id: neighbour.id };
   } else if (/\b(remember|memories|past)\b/.test(p.text)) { const x = m.memories.find(y => y.kind === 'childhood') ?? mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}.`, ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)]; } intent = 'origin'; }
-  else if (/\b(eat|eating)\b.*\b(fun|pleasure|enjoy)\b/.test(p.text)) options = [`Eating for pleasure? ${life.food < 3 ? 'I am too short of food to treat it as amusement.' : `I can enjoy a meal, but ${m.concern} matters more to me.`}`];
+  else if (p.topic === 'food' && /\b(like|enjoy|love|fun|pleasure)\b/.test(p.text)) options = [`Eating for pleasure? ${life.food < 3 ? 'I am too short of food to treat it as amusement.' : `I can enjoy a meal, but ${m.concern} matters more to me.`}`];
   else if (/\b(customs?|myth|legend|stories|story|serpent|gods?|faith|belie[fv]|doubt)\b/.test(p.text)) {
     if (/doubt/.test(p.text)) { options = [`I doubt ${m.doubts[0]}.`, ...(m.doubts[1] ? [`And lately, ${m.doubts[1]}.`] : [])]; next = { kind: 'doubt' }; }
     else { const b = m.beliefs.find(x => x.id === 'b2') ?? m.beliefs[0]!; asBelief(b); options = [`Here we keep this: ${b.statement}. ${b.confidence < 0.5 ? 'I keep it, but I don\'t believe the story behind it.' : 'I hold to it.'}`, `${(whyBelief(b)[0])}`]; }
     intent = 'story';
-  } else if (/\b(what do you need|do you need|what do you want|do you want|are you short|lacking)\b/.test(p.text)) { options = [FOODS.every(f => !(life.stores[f] ?? 0)) ? 'Food, plainly. Nothing is left in my stores.' : `What I want is ${m.concern}.`]; intent = 'need'; }
+  } else if (/\b(what do you need|do you need|what do you want|what do you want to talk about|do you want|are you short|lacking)\b/.test(p.text)) { options = [FOODS.every(f => !(life.stores[f] ?? 0)) ? 'Food, plainly. Nothing is left in my stores.' : `What I want is ${m.concern}.`]; intent = 'need'; }
   else if (/\b(own|carry|possess|belongings|items)\b/.test(p.text)) { const owned = [...(life.possessions ?? []), ...(s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name)]; options = [owned.length ? `I own ${owned.join(', ')}.` : `Nothing beyond my ${m.trade}'s tools.`]; intent = 'belongings'; }
   else if (/\b(work|taught|learn|craft|job|skill|teach|lesson)\b/.test(p.text)) { options = [lore, `I learned it under ${m.teacher}. ${lore}`]; fact = { topic: 'work', claim: lore, source: 'interpretation' }; intent = 'lore'; }
   else if (/\b(how are|feel|fare|tired)\b/.test(p.text)) { options = [`I am ${life.food < 1 ? 'hungry' : life.food < 3 ? 'getting by on little' : 'fed for now'}, and ${life.morale < 2 ? 'worn down' : 'still able to work'}.`]; intent = 'wellbeing'; }
@@ -240,7 +213,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
 
   void bio;
   // Pressing a topic walks deeper into the mind instead of looping one line.
-  if (['proof', 'contradict', 'detail', 'cause', 'followup', 'challenge'].includes(p.act)) options = [...options,
+  if (!socialPlan && ['proof', 'contradict', 'detail', 'cause', 'followup', 'challenge'].includes(p.act)) options = [...options,
     `I'd change my mind ${m.unless}.`, `If I'm honest, I doubt ${m.doubts[0]}.`, `The question I can't settle is ${m.questions[0]}.`,
     ...m.memories.slice().reverse().map(x => `${tellMemory(x)}. That shaped how I see it.`), `I've given you everything I have on that. The rest is guessing.`];
   let body = clean(pickFresh(options.filter(Boolean), recent, turn));
@@ -250,6 +223,6 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, n: string) => `; ${n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
-  const memory: ConversationMemory = { asked, reply: body, fact, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next };
+  const memory: ConversationMemory = { asked, reply: body, fact, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
   return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
 }
