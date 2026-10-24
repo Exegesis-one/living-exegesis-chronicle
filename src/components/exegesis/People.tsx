@@ -54,7 +54,7 @@ export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string
 }
 
 /** One person, one page. */
-export function PersonPage({ s, setS, id, onBack, renderSheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
+export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk }: { onAsk: (askerId: string, questionId: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string; onBack: () => void; renderSheet: (c: CharacterCard) => React.ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const c = s.characters.find(x => x.id === id);
   if (!c) return null;
@@ -74,7 +74,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet }: { s: AmnesiacSt
     </div>
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
-      {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => setS(visitCommunity(s, community.id, c.id, 'question', q.id))}>Ask why</Button>}
+      {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
     </div>)}</section>}
     {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
       <div className="mt-2 flex flex-wrap gap-2">
