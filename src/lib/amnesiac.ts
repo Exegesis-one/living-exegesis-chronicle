@@ -4,7 +4,8 @@ import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurv
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
-import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -14,8 +15,11 @@ export interface Roll { d6: number; d50: number; d9: number; bookId: number; raw
 export interface Reading { roll: Roll; index: number; text: string; cite: string }
 export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[] }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number }
+/** A formative event carried by one person; `heard` holds memories other residents have told them. */
+export interface CharacterMemory { text: string; myth: string; citation: Citation }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[] }
+export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[] }
 export const ATLAS_GROWTH_MS = 5_000;
