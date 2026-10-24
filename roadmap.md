@@ -56,3 +56,8 @@
 - [x] 80-building land cap and pioneer frontier settlements beyond the border.
 - [x] Varied ground, wildlife and trade-specific buildings; atlas scroll/pinch/drag zoom.
 - [x] Individuated motives: drives, mood, gathering/crafting/barter, evolving tales → beliefs
+
+## Contextual conversation overhaul
+- [ ] Replace noun-slot replies with speech-act parsing, remembered subjects, evidence and clarification.
+- [ ] Ground voices and differing historical interpretations in biography and social records; share across visits and councils.
+- [ ] Preserve conversation context in saves and verify the reported exchanges, council turns and reload.
