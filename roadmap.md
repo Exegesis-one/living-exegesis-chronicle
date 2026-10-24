@@ -77,6 +77,6 @@
 - [x] Share social reasoning between visits and councils; test the reported exchange and verify it in play.
 
 ## Historical objections and working inventories
-- [ ] Replace stock dispute/council objections with concern-relevant events, evidence and trade stakes.
-- [ ] Seed cited resident possessions from career/life years and evolve ownership through active offline crafting, exchange and sales.
-- [ ] Verify evidence relevance, ownership, saving and the live People/council flow.
+- [x] Replace stock dispute/council objections with concern-relevant events, evidence and trade stakes.
+- [x] Seed cited resident possessions from career/life years and evolve ownership through active offline crafting, exchange and sales.
+- [x] Verify evidence relevance, ownership, saving and the live People/council flow.

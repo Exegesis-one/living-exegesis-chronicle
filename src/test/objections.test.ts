@@ -34,12 +34,20 @@ describe('concern-led historical objections',()=>{
     const speaker=s.characters.find(x=>x.id===d.interjectorId);if(!speaker)throw new Error('No speaker');
     expect(groundsFor(s,speaker,d).some(g=>g.eventId==='wreck-test')).toBe(true);
     const round=councilRound(s,d,openCouncil(d),'inspect');
-    expect(round.log.some(l=>l.round===1 && l.eventId==='wreck-test' && l.citation)).toBe(true);
+    expect(round.log.some(l=>l.eventId==='wreck-test' && l.citation)).toBe(true);
+    expect(round.log.filter(l=>l.speakerId===speaker.id && l.round===1).every(l=>l.eventId!=='wreck-test')).toBe(true);
   });
   it('does not invent a historical match when no relevant episode exists',()=>{
     const {s,other}=fixture();const world=s.world;if(!world)throw new Error('No world');
     const empty:AmnesiacState={...s,world:{...world,events:[]}};
     expect(objectionGrounds(empty,other,'Which account should be copied?').every(g=>!g.eventId)).toBe(true);
+  });
+  it('a fish sale is not evidence for a boat safety dispute',()=>{
+    const {s,other}=fixture(),world=s.world;if(!world)throw new Error('No world');
+    const citation=other.entries[0]?.citation;if(!citation)throw new Error('No citation');
+    const next={...s,world:{...world,events:[{id:'fish-sale',year:3,kind:'trade' as const,text:'A neighbour sold smoked fish for a bowl',motifs:[],citation}]}};
+    expect(relevantEvents(next,other,'Who decides when the boats may not go out?')).toHaveLength(0);
+    expect(relevantEvents(next,other,'Must the first fish catch be shared or sold?').map(e=>e.id)).toEqual(['fish-sale']);
   });
   it('rulings append live episodes once and become retrievable future evidence',()=>{
     const {s,c,question}=fixture(),d=openDispute(s,c.id,question.id);if(!d)throw new Error('No dispute');
