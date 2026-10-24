@@ -2,7 +2,8 @@
 import type { FigureSlot } from './portrait';
 import { landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
-import { personName, placeName, skillName, terrainOf, wager, type Terrain } from './naming';
+import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
+import type { ItemCard } from './inventory';
 import { addMotifs, ATLAS_QUESTION_STEPS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
@@ -33,6 +34,7 @@ export interface AmnesiacState {
   current: Reading | null;
   conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
   world?: LivingAtlas;
+  items?: ItemCard[];
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
@@ -294,7 +296,6 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     const builder = s.characters.find(c => c.id === community.residents[existing.length]);
     if (!site || !builder) continue;
     const reading = readAt(rollDice(rng(hash(`${community.id}#building#${existing.length}#${builder.id}`))));
-    const draft = suggestEntry(reading.text, 'place', { kind: 'building', placeIndex: s.places.length });
     const kind = existing.length === 0 ? 'shelter' : existing.length === 1 ? 'workshop' : 'hall';
     const occupation = builder.entries.find(e => e.field === 'Occupation')?.value ?? 'Provision keeper';
     const timber = /wood|tree|forest|branch|bough|leaf/i.test(reading.text);
@@ -305,7 +306,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
       : /book|word|letter|learn/i.test(reading.text) ? `a reading hall of ${material}, with shelves above a long shared table`
       : /god|pray|holy|faith|heaven/i.test(reading.text) ? `a meeting hall of ${material}, with a lamp niche and a sheltered gathering room`
       : `a common hall of ${material}, with a broad doorway and a hearth beside the shared table`;
-    const name = `${draft.title.split(',')[0]} ${kind === 'shelter' ? 'Shelter' : kind === 'workshop' ? 'Workshop' : 'Hall'}`;
+    const name = functionalName(reading.text, 'building', 0, { buildingKind: kind, discoveryIndex: s.places.length }).name;
     const who = characterName(builder, 0);
     const feature = /water|sea|rain|river|wet/i.test(reading.text) ? 'The roof drains into a basin beside the threshold.'
       : /fire|light|sun|lamp/i.test(reading.text) ? 'A high opening admits light above the hearth.'
@@ -434,7 +435,7 @@ const TRAITS: [RegExp, string[]][] = [
 ];
 const FALLBACK_TRAITS = ['a hooked nose and a habit of whistling', 'a bulbous nose and a frown fixed by long habit', 'curly red hair and a vest with too many pockets', 'a topknot and a kimono patched at the elbows', 'a square jaw and a stubble that never became a beard', 'an apron worn everywhere and a pout when ignored'];
 const FEM = /\b(she|her|woman|lady|girl|maid|queen|daughter|mother|wife|sister|widow)\b/i;
-function characterSketch(text: string, gen: { name: string; nickname: string | null; origin: string }, h: number, variant: number) {
+function characterSketch(text: string, gen: { name: string; nickname: string | null; origin: string; role?: string }, h: number, variant: number) {
   const both = `${gen.nickname ?? ''} ${text}`, fem = FEM.test(both);
   const [subj, obj, pos] = fem ? ['woman', 'her', 'her'] : /\b(he|him|his|man|king|captain|father|son|brother|lord)\b/i.test(both) ? ['man', 'him', 'his'] : ['stranger', 'them', 'their'];
   const matches = TRAITS.filter(([re]) => re.test(gen.nickname ?? '')).concat(TRAITS.filter(([re]) => re.test(text)));
@@ -445,7 +446,7 @@ function characterSketch(text: string, gen: { name: string; nickname: string | n
   const o = omen(text);
   const temper = o === 'favourable' ? `People trust ${obj} more readily than ${pos} manners deserve.` : o === 'ill' ? `Most people step aside when ${pos} footsteps are heard, though few can say why.` : `No one is sure whether to pity ${obj} or be wary, and ${subj === 'stranger' ? 'they offer' : `the ${subj} offers`} no help deciding.`;
   const called = gen.nickname ? `${pos} ${group} invented the nickname "${gen.nickname.replace(/^the\s+/i, '')}"` : `${pos} ${group} knew ${obj} simply as ${given}`;
-  return `The ${subj} had ${trait}, and ${called}. ${temper}\n\nName: ${gen.origin}`;
+  return `The ${subj} had ${trait}, and ${called}. ${temper}${gen.role ? ` ${given} works as a ${gen.role.toLowerCase()}.` : ''}`;
 }
 
 /** Independent landforms and observable details, selected from the passage rather than a shared ending. */
@@ -497,6 +498,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
     case 'place': {
       const building = opts.kind === 'building';
   const gen = placeName(text, variant, opts.placeIndex ?? 0);
+      if (building) { const built = functionalName(text, 'building', variant, { discoveryIndex: opts.placeIndex }); gen.name = built.name; gen.full = built.name; }
       const opening = placeSketch(text, gen, building, variant);
       return { title: gen.full, points, attribute: pick(['Shelter', 'Danger', 'Fertility', 'Secrecy', 'Holiness', 'Wealth', 'Passage', 'Memory'], h, 6), note: opening };
     }
@@ -507,7 +509,7 @@ export function suggestEntry(text: string, target: SuggestTarget, opts: { field?
         return { title: '', points, field: skill, attribute, note: `${skill}: ${signed(points)}. ${pick(['Earned from this reading, not assumed from training.', 'A narrow advantage, tested rather than mastered.', 'The passage suggests a habit that may yet become a limitation.'], h, 5)}` };
       }
       if (f === 'Name') { const gen = personName(text, variant, FEM.test(text)); return { title: gen.full, points, attribute, note: characterSketch(text, gen, h, variant) }; }
-      const value = sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
+      const value = f === 'Occupation' || f === 'Class' ? roleFor(text,variant) : sec === 'Combat' ? combatDraft(text, f) : sec === 'Money' ? `${3 + h % 8} coins` : cap(kw.slice(0, 2).join(' and ') || a);
       const opening = pick([`${f}: ${value}. This is the first detail the others can put into words.`, `Record ${f.toLowerCase()} as "${value}". It need not explain the whole person.`, `One part of the card becomes legible: ${f.toLowerCase()}, "${value}". The rest remains open.`], h, 3);
       return { title: value, points, attribute, note: `${opening}
 
