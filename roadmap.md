@@ -37,6 +37,6 @@
 - [x] Show resident questions and record conversations; test rules and verify saved play (80 tests passing; conversations and reload checked offline).
 
 ## Unified naming and inventories
-- [ ] Refine phonetic names with domain-specific functional banks across places, people, buildings and items.
-- [ ] Add cited editable item generation, saved character/place/building ownership, transfers and equipment.
-- [ ] Show item cards and inventories; test naming and ownership rules and verify saved play.
+- [x] Refine phonetic names with domain-specific functional banks across places, people, buildings and items.
+- [x] Add cited editable item generation, saved character/place/building ownership, transfers and equipment.
+- [x] Show item cards and inventories; test naming and ownership rules and verify saved play (86 tests pass; creation, equip, transfer, reload and mobile fit checked).
