@@ -35,3 +35,22 @@ describe('encounter rubric', () => {
     expect(judgeTale('A plain story', { ...c, bonds: { t: -3 } }, 't')).toBe('doubts');
   });
 });
+
+describe('regional myth and input reflection', () => {
+  it('the opening triangle yields a master myth naming its own places', async () => {
+    const { regionMyth } = await import('@/lib/mythos');
+    const s = grown(0); const m = regionMyth(s)!;
+    expect(s.places.slice(0, 3).some(p => m.telling.includes(p.name))).toBe(true);
+  });
+  it('reads typos and echoes the player’s own word', async () => {
+    const { reflect } = await import('@/lib/mythos');
+    expect(reflect('ur customs r outdated').tone).toBe('hostile');
+    const s = grown(40); const c = s.characters.find(x => x.communityId)!;
+    expect(rubricReply(s, c, 'your customs are outdated').reply.toLowerCase()).toContain('outdated');
+  });
+  it('different remarks no longer collapse into the same line', () => {
+    const s = grown(40); const c = s.characters.find(x => x.communityId)!;
+    const a = rubricReply(s, c, 'tis dumb', 'origin').reply, b = rubricReply(s, c, 'your customs are outdated', 'origin').reply;
+    expect(a).not.toBe(b);
+  });
+});

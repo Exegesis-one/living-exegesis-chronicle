@@ -4,6 +4,7 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { creedOf, DRIVE_LABEL, FOODS, lifeOf, moodOf, type Material } from './livelihood';
 import { philosophyLine } from './philosophy';
+import { composeReply, mindsetOf, reflect } from './mythos';
 
 export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
 const CUES: [Intent, RegExp][] = [
@@ -20,7 +21,10 @@ const CUES: [Intent, RegExp][] = [
 ];
 /** First matching intent wins; a follow-up with no cue continues the last topic. */
 export function intentOf(asked: string, last?: Intent): Intent {
-  return CUES.find(([, re]) => re.test(asked))?.[0] ?? last ?? 'open';
+  const hit = CUES.find(([, re]) => re.test(asked))?.[0];
+  if (hit) return hit;
+  // Only a bare follow-up ("and then?", "why?") continues the last topic; anything else is fresh.
+  return last && /^\s*(and|so|then|why|how|really|go on|more)\b.{0,12}\??\s*$/i.test(asked) ? last : 'open';
 }
 
 /** What each craft has taught: concrete, practical wisdom (several per trade, picked by person). */
@@ -84,7 +88,8 @@ export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, l
       break;
     }
     case 'lore': body = `“${loreOf(trade, c.id, times)}”${event ? ` Lately it proved itself: ${lower(event.text)}.` : ''}`; break;
-    case 'story': body = creed ? `“They say ${lower(creed.text)}.” ${creed.held === 'believes' ? `“I believe it. ${creed.tenet.replace(/^./, m => m.toUpperCase())}.”` : `“Some of it. I hold that ${lower(creed.tenet)}; the rest is fireside talk.”`}`
+    case 'story': { const m = mindsetOf(s, c); if (m && (times % 2 === 1 || !creed)) { body = `“The old telling is this: ${m.myth.telling}” ${composeReply(s, c, asked, times, loreOf(trade, c.id, times))}`; break; } }
+      body = creed ? `“They say ${lower(creed.text)}.” ${creed.held === 'believes' ? `“I believe it. ${creed.tenet.replace(/^./, m => m.toUpperCase())}.”` : `“Some of it. I hold that ${lower(creed.tenet)}; the rest is fireside talk.”`}`
       : life.stories?.length ? `“I have heard that ${lower(life.stories.at(-1)!.text)}, but I do not believe it.”` : c.memory ? `“I know only my own: ${lower(c.memory.text)}.”` : '“Nobody has told me anything worth repeating.”'; break;
     case 'people': body = rival ? `“Ask ${nameOf(s.characters.find(x => x.id === rival[0]))} and you will hear a different account; we have not agreed on much.”${friend ? ` “${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me.”` : ''}`
       : friend ? `“${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me. I would do the same.”` : '“I keep to my work; nobody here owes me, and I owe nobody.”'; break;
@@ -95,12 +100,12 @@ export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, l
         ? `“${philosophyLine(c, 'pressed', times)}”`
         : `“Because I remember ${lower(c.memory.text)}.”`
       : '“I have forgotten more than I can tell you.”'; break;
-    case 'doubt': body = `“${philosophyLine(c, 'doubt', times)}”${c.memory && times === 0 ? ` Still — I remember ${lower(c.memory.text)}.` : ''}`; break;
+    case 'doubt': body = times === 0 ? `“${philosophyLine(c, 'doubt', times)}”${c.memory ? ` Still — I remember ${lower(c.memory.text)}.` : ''}` : composeReply(s, c, asked, times, philosophyLine(c, 'doubt', times)); break;
     case 'thanks': body = trust > 0 ? '“You are welcome. Come back when the work allows.”' : '“Well. That is something.”'; break;
     case 'threat': body = mood.temper === 'desperate' || trust < -1
       ? `“${philosophyLine(c, 'pressed', 1)}” They step back from you.`
       : `“${philosophyLine(c, 'doubt', 1)}” They watch your hands.`; break;
-    default: body = `“${loreOf(trade, c.id, times)}”${times > 1 ? ` “${philosophyLine(c, 'world', times)}”` : ''}`;
+    default: body = reflect(asked).focus || times > 0 ? composeReply(s, c, asked, times, loreOf(trade, c.id, times)) : `“${loreOf(trade, c.id, times)}”`;
   }
   const hook = mood.sustenance === 'famished' && intent !== 'need' ? ' They glance at your pack as if wondering what you carry.' : '';
   return { intent, reply: `${nameOf(c)} ${tone} ${body}${hook}` };
