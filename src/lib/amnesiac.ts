@@ -255,11 +255,12 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const occupations: [RegExp, string][] = [[/sea|fish|ship|sail|water/i,'Net mender'],[/book|word|letter|learn/i,'Copyist'],[/wood|tree|forest/i,'Woodworker'],[/stone|iron|fire|coal/i,'Stoneworker'],[/field|earth|flower|garden/i,'Gardener']];
   const occupation = occupations.find(([re]) => re.test(reading.text))?.[1] ?? 'Provision keeper';
   const id = `resident-${world.ticks}`;
-  const character: CharacterCard = { id, communityId: community.id, motifVector: addMotifs(addMotifs({}, motifs(reading.text)), motifs(reading.text)), questions: [], entries: [
+  const character: CharacterCard = { id, communityId: community.id, questions: [], entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
   const theme = motifs(reading.text)[0] ?? 'memory';
+  character.motifVector = addMotifs(addMotifs({}, motifs(reading.text)), [theme]);
   const customs: Record<string, string> = {
     water: 'Each household leaves a basin of fresh water for the next traveller.',
     power: 'The keeper of the storehouse changes after each public dispute.',
@@ -331,7 +332,7 @@ export function residentMotifVector(resident: CharacterCard, community?: Communi
   for (const entry of resident.entries.filter(e => e.field === 'Occupation')) vector = addMotifs(vector, motifs(entry.citation.text));
   const name = resident.entries.find(e => e.field === 'Name');
   for (const custom of community?.customs ?? []) {
-    if (custom.citation.cite === name?.citation.cite) vector = addMotifs(vector, motifs(custom.citation.text));
+    if (custom.citation.cite === name?.citation.cite) vector = addMotifs(vector, [motifs(custom.citation.text)[0] ?? 'memory']);
   }
   return vector;
 }
@@ -357,7 +358,10 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   targets.push(...(world.buildings ?? []).map(b => ({ id: b.id, residentId: b.builderId, kind: 'building' as const, name: b.name, x: b.x, y: b.y })));
   const target = nearestSocialTarget(origin, asker.id, targets);
   if (!target) return { ...s, characters };
-  const passage = drawPassage(hash(`${s.places.map(p => p.id).join('|')}#question#${world.ticks}`));
+  const seed = hash(`${s.places.map(p => p.id).join('|')}#question#${world.ticks}`);
+  // Skip unclassified passages rather than inventing a motif unsupported by the text.
+  const passage = Array.from({ length: 12 }, (_, i) => drawPassage(seed + i * 104729)).find(p => motifs(p.text).length);
+  if (!passage) return { ...s, characters };
   const question = makeQuestion(asker.id, target, { text: passage.text, cite: passage.cite, note: '' }, world.ticks);
   if (!question) return { ...s, characters };
   characters = characters.map(c => c.id === asker.id || c.id === target.residentId

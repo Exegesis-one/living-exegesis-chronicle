@@ -24,7 +24,8 @@ describe('resident motif bookkeeping', () => {
     const s = advanceLivingAtlas(frontier(), 15_000);
     const resident = s.characters[0];
     if (!resident) throw new Error('Missing resident');
-    const expected = Object.fromEntries(motifs(resident.entries[0]?.citation.text ?? '').map(m => [m, 2]));
+    const found = motifs(resident.entries[0]?.citation.text ?? '');
+    const expected = addMotifs(addMotifs({}, found), [found[0] ?? 'memory']);
     expect(resident.motifVector).toEqual(expected);
     expect(resident.questions).toEqual([]);
   });
