@@ -64,3 +64,9 @@
 
 ## Conversation operating system
 - [x] Universal speech acts, topic threading, character minds (memories → beliefs, doubts, questions, temperament, reasoning style), in-character catch-all.
+
+## Generational history and epistemic chains
+- [x] World Event Ledger: two generations of cited, dated events derived from the founding seed.
+- [x] Memories derived (not stored): age-at-event distance and school of thought interpret each event.
+- [x] Beliefs bottom out in real events; councils and visits inherit the causal chains.
+- [x] Names follow the map's dialect continuum with phoneme-grown endings.
