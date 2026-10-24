@@ -72,7 +72,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       </header>
       {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
-      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} /> : <Directory s={s} onOpen={setPerson} />)}
+      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} /> : <Directory s={s} onOpen={setPerson} />)}
       {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} />}
       {dispute && <DisputeFolio s={s} setS={setS} askerId={dispute.askerId} questionId={dispute.questionId} onClose={() => setDispute(null)} />}
 
