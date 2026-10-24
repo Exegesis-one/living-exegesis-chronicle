@@ -75,3 +75,8 @@
 - [x] Separate what the player does with words from the subject being discussed.
 - [x] Derive reactive attitudes from needs, trust and commitments; retain pending offers and requests for reasons across saves.
 - [x] Share social reasoning between visits and councils; test the reported exchange and verify it in play.
+
+## Historical objections and working inventories
+- [ ] Replace stock dispute/council objections with concern-relevant events, evidence and trade stakes.
+- [ ] Seed cited resident possessions from career/life years and evolve ownership through active offline crafting, exchange and sales.
+- [ ] Verify evidence relevance, ownership, saving and the live People/council flow.
