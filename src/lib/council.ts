@@ -150,7 +150,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const who = nameOf(c);
     // A direct question gets a direct answer from the person's own life, not a recited argument.
     let reaction = reactTo(move, c, d, said, addressed && move === 'ask');
-    if (move === 'ask' && said.trim() && addressed) reaction = rubricReply(s, c, said).reply.replace(new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`), '').replace(/^[^“]*/, '');
+    if (move === 'ask' && said.trim() && addressed) { const r = rubricReply(s, c, said).reply; const q = r.indexOf('“'); reaction = q >= 0 ? r.slice(q) : r; }
     // The second speaker answers the first speaker's ground rather than talking past them.
     const prev = i > 0 ? log.filter(l => l.round === round && l.speakerId === speakers[0]).at(-1) : undefined;
     if (prev?.grounds && prev.grounds !== ground.key && !reaction) reaction = REBUT[prev.grounds] ? `“${REBUT[prev.grounds]}”` : '';
