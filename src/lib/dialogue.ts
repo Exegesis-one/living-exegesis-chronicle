@@ -187,11 +187,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       questioner: `Then tell me — what would you put in its place, and why would that be better?`,
     };
     const tone: Record<Temperament, string> = {
-      patient: by[m.style], stoic: p.act === 'insult' ? `Say what you like. It changes nothing.` : by[m.style],
+      patient: by[m.style], stoic: p.act === 'insult' && custom === b.statement ? `Say what you like. It changes nothing.` : by[m.style],
       warm: p.act === 'insult' ? `That's unkind. ${by[m.style]}` : by[m.style],
       irritable: p.act === 'insult' ? `Watch your mouth in my ${/net|fish/.test(m.trade) ? 'shed' : 'house'}.` : `${by[m.style]} And mind your tone.`,
       wary: `I'll remember you said that.`, curious: p.act === 'insult' ? `Why would you say that to someone you've just met?` : by[m.style],
     };
+    if (/outdated/.test(p.text)) by[m.style] = `Outdated? ${by[m.style]}`;
     options = p.act === 'threat' ? [m.temperament === 'irritable' || m.temperament === 'stoic' ? `Try it, and see who walks away.` : `I'll call the neighbours if you come a step closer.`]
       : /brain|crazy|insane|mad/.test(p.text) ? [m.temperament === 'irritable' ? `My head is clearer than your manners.` : `My mind's sound enough to mend what you can't. Why ask such a thing?`] : [tone[m.temperament], by[m.style]];
     if (bond < -1) options = [`Enough. I won't keep talking while you speak to me like that.`];
@@ -199,11 +200,11 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   } else if (p.act === 'proof' || p.act === 'contradict') {
     const f = fact as ConversationFact | undefined;
     options = f ? [f.source === 'heard' ? `I heard it; I didn't see it. ${justificationOf(c)}.` : f.source === 'interpretation' ? `It's a rule people follow, not a proof. I'd change my mind ${m.unless}.` : f.source === 'remembered' ? `I was there, and I was ${spokenAge(mem(thread?.id)?.ageAtEvent ?? m.age)}. Memory bends, I know. But I don't remember it any other way.` : `I saw it myself. What you make of it is up to you.`]
-      : [`Prove what? I haven't claimed anything yet.`];
+      : (asBelief(m.beliefs[0]!), whyBelief(m.beliefs[0]!));
   } else if (p.act === 'repeat') options = [`You're right, I keep circling. Ask me something else — about ${m.doubts[0]}, maybe. That troubles me more.`];
   else if (p.act === 'detail' || p.act === 'cause') {
     const x = thread?.kind === 'memory' ? mem(thread.id) : undefined;
-    options = x ? [`What I took from it is that ${x.interpretation}. More than that, I can't honestly say.`] : fact ? whyBelief(m.beliefs[0]!) : [`Explain what? Name the thing and I'll tell you what I know of it.`];
+    options = x ? [`What I took from it is that ${x.interpretation}. More than that, I can't honestly say.`] : (asBelief(m.beliefs[0]!), whyBelief(m.beliefs[0]!));
   } else if (p.act === 'greeting') options = [`Hello. I was in the middle of my ${m.trade}'s work.`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
   else if (p.act === 'acknowledge') options = [`All right.`, `Mm.`];
@@ -220,7 +221,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     options = [story ? `${name(neighbour)} told me ${lower(story.tenet)}. I ${story.held === 'believes' ? 'believed it' : story.held === 'doubts' ? 'doubted it' : 'believed part of it'}.` : encounter ? `${firstPerson(clean(encounter.text))}. That's how I know them.` : `I don't know ${name(neighbour)} well. Ask them yourself.`];
     if (story) fact = { topic: 'people', claim: story.tenet, source: 'heard', personId: neighbour.id };
     next = { kind: 'person', id: neighbour.id };
-  } else if (/\b(remember|memories|past)\b/.test(p.text)) { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}.`, ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)]; } intent = 'origin'; }
+  } else if (/\b(remember|memories|past)\b/.test(p.text)) { const x = m.memories.find(y => y.kind === 'childhood') ?? mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}.`, ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)]; } intent = 'origin'; }
   else if (/\b(eat|eating)\b.*\b(fun|pleasure|enjoy)\b/.test(p.text)) options = [`Eating for pleasure? ${life.food < 3 ? 'I am too short of food to treat it as amusement.' : `I can enjoy a meal, but ${m.concern} matters more to me.`}`];
   else if (/\b(customs?|myth|legend|stories|story|serpent|gods?|faith|belie[fv]|doubt)\b/.test(p.text)) {
     if (/doubt/.test(p.text)) { options = [`I doubt ${m.doubts[0]}.`, ...(m.doubts[1] ? [`And lately, ${m.doubts[1]}.`] : [])]; next = { kind: 'doubt' }; }
@@ -234,6 +235,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
 
   void bio;
+  // Pressing a topic walks deeper into the mind instead of looping one line.
+  if (['proof', 'contradict', 'detail', 'cause', 'followup', 'challenge'].includes(p.act)) options = [...options,
+    `I'd change my mind ${m.unless}.`, `If I'm honest, I doubt ${m.doubts[0]}.`, `The question I can't settle is ${m.questions[0]}.`,
+    ...m.memories.slice().reverse().map(x => `${tellMemory(x)}. That shaped how I see it.`), `I've given you everything I have on that. The rest is guessing.`];
   let body = clean(pickFresh(options.filter(Boolean), recent, turn));
   const planned = body;
   const cadence = speechPedigree(s, c).cadence;
