@@ -61,9 +61,9 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   return {
     age: b.age, trade, temperament, style, memories, beliefs,
     doubts: [DOUBTS[h % DOUBTS.length]!, DOUBTS[(h >> 3) % DOUBTS.length]!].filter((x, i, a) => a.indexOf(x) === i),
-    commitments: [DRIVE_LABEL[life.drive].replace(/their/g, 'my'), `to finish the ${trade}'s work owed this season`],
+    commitments: [DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'), `to finish the ${trade}'s work owed this season`],
     questions: [QUESTIONS[(h >> 2) % QUESTIONS.length]!],
-    concern: DRIVE_LABEL[life.drive].replace(/their/g, 'my'),
+    concern: DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
   };
