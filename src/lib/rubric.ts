@@ -3,9 +3,13 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { creedOf, DRIVE_LABEL, FOODS, lifeOf, moodOf, type Material } from './livelihood';
+import { philosophyLine } from './philosophy';
 
-export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'open';
+export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
 const CUES: [Intent, RegExp][] = [
+  ['doubt', /\b(never happened|didn'?t happen|not true|lie|lying|false|impossible|don'?t believe|are you sure|prove|proof|nonsense|made up)\b/i],
+  ['threat', /\b(hurt you|kill|hit you|strike|fight|beat|burn|steal|rob|or else)\b/i],
+  ['thanks', /\b(thanks|thank you|thx|appreciated|grateful)\b/i],
   ['need', /\b(need|lack|want|short|help|missing|require|can i)\b/i],
   ['belongings', /\b(own|have|carry|item|tool|possess|made|make|trade|barter|sell)\b/i],
   ['story', /\b(story|stories|tale|believe|myth|legend|custom|faith|god|true)\b/i],
@@ -86,8 +90,17 @@ export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, l
       : friend ? `“${nameOf(s.characters.find(x => x.id === friend[0]))} has stood by me. I would do the same.”` : '“I keep to my work; nobody here owes me, and I owe nobody.”'; break;
     case 'wellbeing': body = `“${mood.sustenance === 'famished' ? 'Hungry.' : mood.sustenance === 'straitened' ? 'Thin, but managing.' : 'Fed well enough.'} ${mood.morale === 'distressed' || mood.morale === 'weary' ? 'And tired of it all.' : 'And the work goes on.'}”${event ? ` “Not long ago: ${lower(event.text)}.”` : ''}`; break;
     case 'belongings': body = owned.length ? `“I have ${owned.slice(-3).join(', ')}.${life.stores && Object.keys(life.stores).length ? ` I could part with ${Object.entries(life.stores).filter(([, n]) => (n ?? 0) >= 2).map(([m]) => m)[0] ?? 'little'} for the right trade.` : ''}”` : `“Only my ${trade}'s tools, and they stay with me.”`; break;
-    case 'origin': body = c.memory ? `“Because I remember ${lower(c.memory.text)}.”` : '“I have forgotten more than I can tell you.”'; break;
-    default: body = `“${loreOf(trade, c.id, times)}”`;
+    case 'origin': body = c.memory
+      ? times > 0
+        ? `“${philosophyLine(c, 'pressed', times)}”`
+        : `“Because I remember ${lower(c.memory.text)}.”`
+      : '“I have forgotten more than I can tell you.”'; break;
+    case 'doubt': body = `“${philosophyLine(c, 'doubt', times)}”${c.memory && times === 0 ? ` Still — I remember ${lower(c.memory.text)}.` : ''}`; break;
+    case 'thanks': body = trust > 0 ? '“You are welcome. Come back when the work allows.”' : '“Well. That is something.”'; break;
+    case 'threat': body = mood.temper === 'desperate' || trust < -1
+      ? `“${philosophyLine(c, 'pressed', 1)}” They step back from you.`
+      : `“${philosophyLine(c, 'doubt', 1)}” They watch your hands.`; break;
+    default: body = `“${loreOf(trade, c.id, times)}”${times > 1 ? ` “${philosophyLine(c, 'world', times)}”` : ''}`;
   }
   const hook = mood.sustenance === 'famished' && intent !== 'need' ? ' They glance at your pack as if wondering what you carry.' : '';
   return { intent, reply: `${nameOf(c)} ${tone} ${body}${hook}` };
