@@ -125,7 +125,7 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     // The ground itself acts on them now and then.
     if (seed % 5 === 0) {
       const options = ENVIRONMENT[groundOf(terrain)]!;
-      const [text, by] = options[(seed >> 3) % options.length]!;
+      const [text, by] = options[(seed >>> 3) % options.length]!;
       l = logOn({ ...l, morale: Math.max(0, Math.min(6, l.morale + by)) }, { tick, kind: 'environment', text: `${text[0]!.toUpperCase()}${text.slice(1)}${site ? ` at ${site.name}` : ''}` });
     }
     c = { ...c, life: l };

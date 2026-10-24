@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { beginAmnesiac, growLivingAtlas, type AmnesiacState } from '@/lib/amnesiac';
+import { rng } from '@/lib/library';
 import { gatherFor, lifeOf, moodOf, retellTale } from '@/lib/livelihood';
 
-const grown = (n: number) => { let s: AmnesiacState = beginAmnesiac(7); for (let i = 0; i < n; i++) s = growLivingAtlas(s); return s; };
+const grown = (n: number) => { let s: AmnesiacState = beginAmnesiac(rng(7)); for (let i = 0; i < n; i++) s = growLivingAtlas(s); return s; };
 
 describe('livelihoods', () => {
   it('fishers gather fish and herders fleece', () => {
