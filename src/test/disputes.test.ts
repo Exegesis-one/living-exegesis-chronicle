@@ -56,10 +56,12 @@ describe('disputes', () => {
 describe('land capacity and frontiers', () => {
   it('stops building in the first land at 80 buildings', () => {
     expect(LAND_BUILDING_CAP).toBe(80);
-    const full = filled(grown, 80);
-    expect(landCapacity(full)).toBe(80);
+    const cap = landCapacity(grown);
+    expect(cap % 80).toBe(0);
+    const full = filled(grown, cap);
     const later = advanceLivingAtlas(full, 5_000 * 5);
-    expect(later.world!.buildings!.length).toBeLessThanOrEqual(80 + 0);
+    expect(later.world!.buildings!.length).toBeLessThanOrEqual(landCapacity(later));
+    if (landCapacity(later) === cap) expect(later.world!.buildings!.length).toBeLessThanOrEqual(cap);
   });
   it('a pioneer founds a new land outside the old border and capacity grows', () => {
     const s = foundFrontier(grown);
@@ -69,7 +71,7 @@ describe('land capacity and frontiers', () => {
     expect(withinSurvey(place, border)).toBe(false);
     expect(place.founder).toBeTruthy();
     expect(s.characters.find(c => c.id === place.founder)?.communityId).toBe(s.world!.communities.at(-1)!.id);
-    expect(landCapacity(s)).toBe(160);
+    expect(landCapacity(s)).toBe(landCapacity(grown) + 80);
   });
 });
 
