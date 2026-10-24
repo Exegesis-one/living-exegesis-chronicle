@@ -44,6 +44,7 @@ describe('contextual conversation rules', () => {
     const a = answerDialogue(s, resident, 'dipper', '');
     expect(a.memory.fact).toBeUndefined();
     expect(a.intent).toBe('comment');
+    expect(a.body).not.toMatch(/I do not know what you mean/);
   });
   it('council uses the same claim across rounds and saves it on adjournment', () => {
     const asker = s.characters.find(x => x.questions?.length);
