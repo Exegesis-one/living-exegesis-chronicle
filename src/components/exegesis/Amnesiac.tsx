@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, PHASE_LABEL, SECTIONS, addCharacter, advancePhase, applyRoll, awaken, awakeningDraft, characterName, chartPlace,
   characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
-  suggestEntry, toggleCard, writeJournal, visitCommunity, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
+  suggestEntry, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
@@ -134,7 +134,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
   </main>;
 }
 
-function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk }: { onAsk: (askerId: string, questionId: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; coin: string | null; setCoin: (c: string) => void; onAtlas: () => void; onPerson: (id: string) => void; onDrawer: (d: Drawer) => void }) {
+function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk, onVisit }: { onVisit: (t: EncounterTarget) => void; onAsk: (askerId: string, questionId: string) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; coin: string | null; setCoin: (c: string) => void; onAtlas: () => void; onPerson: (id: string) => void; onDrawer: (d: Drawer) => void }) {
   const r = s.current?.roll;
   const here = s.places.at(-1);
   const world = s.world;
