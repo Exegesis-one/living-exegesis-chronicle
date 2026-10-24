@@ -31,7 +31,8 @@ export interface Attribute extends Gamble { value: number; chapter: number }
 
 export interface PlaceEntry { id: string; name: string; kind: 'region' | 'building'; description: string; citation: Citation; x: number; y: number; chapter: number; terrain?: Terrain; attributes?: Attribute[]; adjoining?: string | undefined }
 export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: string; text: string; citation: Citation; done: boolean; chapter: number }
-export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null }
+/** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
+export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
   version: 1; chapter: number; phase: Phase; rolls: number;
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
@@ -39,6 +40,8 @@ export interface AmnesiacState {
   conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
   world?: LivingAtlas;
   items?: ItemCard[];
+  /** True until the generated protagonist is accepted or renamed and inscribed. */
+  awakening?: boolean;
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
@@ -55,9 +58,11 @@ export const FIELDS: Record<Section, string[]> = {
 };
 export const NUMERIC: Section[] = ['Skills'];
 
+/** Saved phase keys stay stable; players see the hermeneutic cycle. */
+export const PHASE_LABEL: Record<Phase, string> = { development: 'Read', exploration: 'Interpret', resolution: 'Record' };
 export const PHASE_GUIDE: Record<Phase, string[]> = {
-  development: ['Roll for the setting — name the first place on the World Map.', 'Roll for the protagonist — begin in amnesia; each roll reveals one field.', 'Roll for allies or strangers and give them their first traits.'],
-  exploration: ['Roll for an action — what happens next?', 'Draw Quest Cards for missions and Revelation Cards for twists.', 'Flip the Coin of Fate when an outcome is ambiguous.'],
+  development: ['Roll the dice and read the first full sentence.', 'Read on when the sentence is not yet enough.', 'Notice who and where the passage is about.'],
+  exploration: ['Interpret the passage as a place, a person, an item, an action or a matter of debate.', 'Draw Quest and Revelation cards for missions and twists.', 'Flip the Coin of Fate when meaning is ambiguous.'],
   resolution: ['Record consequences: injuries, conditions, new skills.', 'Complete quests and unveil revelations.', 'Close the chapter when the story has turned.'],
 };
 
@@ -157,6 +162,31 @@ const citation = (s: AmnesiacState, note: string): Citation | null => (s.current
 
 export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...s, rolls: s.rolls + 1, current: readAt(roll) });
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
+
+/** A new book opens with three cited places already charted and the protagonist's reading on the desk. */
+export function beginAmnesiac(r: () => number = Math.random): AmnesiacState {
+  let s = emptyAmnesiac();
+  for (let i = 0; i < 3; i++) {
+    s = applyRoll(s, rollDice(r));
+    const text = s.current?.text ?? '';
+    const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
+    s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
+  }
+  return { ...addCharacter(applyRoll(s, rollDice(r))), awakening: true };
+}
+/** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
+export function awakeningDraft(text: string, variant = 0) {
+  const sg = suggestEntry(text, 'character', { field: 'Name' }, variant);
+  return { name: sg.title, note: sg.note, memory: foundationalMemory(text, variant).text };
+}
+export function awaken(s: AmnesiacState, name: string, note: string, memory: string): AmnesiacState {
+  const reading = s.current, hero = s.characters[0];
+  if (!reading || !hero || !name.trim()) return s;
+  const next = inscribe(s, hero.id, 'Basics', 'Name', name, null, note);
+  const c: Citation = { text: reading.text, cite: reading.cite, note: memory };
+  const found = foundationalMemory(reading.text);
+  return { ...next, awakening: false, characters: next.characters.map(x => x.id === hero.id ? { ...x, memory: { text: memory.trim() || found.text, myth: found.myth, citation: c } } : x) };
+}
 
 function journal(s: AmnesiacState, heading: string, text: string, c: Citation | null): AmnesiacState {
   return { ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text, citation: c }], current: null };
