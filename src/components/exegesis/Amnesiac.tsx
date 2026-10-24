@@ -9,6 +9,9 @@ import {
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
+import { Encounter, type EncounterTarget } from './Encounter';
+import { toast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
 import { Figure, Portrait } from './Portrait';
 import { LandscapePlate } from './Landscape';
 import { AtlasSurface, Survey } from './SurveyAtlas';
@@ -34,8 +37,12 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const [coin, setCoin] = useState<string | null>(null);
   const [dispute, setDispute] = useState<{ askerId: string; questionId: string } | null>(null);
   const onAsk = (askerId: string, questionId: string) => setDispute({ askerId, questionId });
+  const [encounter, setEncounter] = useState<EncounterTarget | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
+  const exportBook = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
   // Reading surfaces hold the world still; active time is banked and applied when they close.
-  const paused = surface === 'atlas' || surface === 'people' || !!dispute;
+  const paused = surface === 'atlas' || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
   useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
@@ -67,13 +74,17 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           <p className="label text-indigo" aria-live="polite">{paused ? 'The world holds still while you read; it grows on when you return to the desk.' : 'The world is growing.'}</p></div>
         <nav aria-label="Surfaces" className="flex flex-wrap gap-1">
           {SURFACES.map(([k, v]) => <Button key={k} size="sm" variant={surface === k ? 'default' : 'ghost'} onClick={() => { setSurface(k); if (k === 'people') setPerson(null); }}>{v}</Button>)}
-          <Button size="sm" variant="outline" onClick={onExit}>Close book</Button>
+          <Button size="sm" variant="outline" onClick={saveNow} title={savedAt ? `Last saved ${savedAt}` : 'Saves automatically too'}>Save{savedAt ? ` · ${savedAt}` : ''}</Button>
+          <Button size="sm" variant="ghost" onClick={exportBook}>Export</Button>
+          <Button size="sm" variant="outline" onClick={() => { saveNow(); onExit(); }}>Close book</Button>
         </nav>
       </header>
       {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
-      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} /> : <Directory s={s} onOpen={setPerson} />)}
-      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} />}
+      {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
+      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} onVisit={setEncounter} />}
+      {encounter && <Encounter s={s} setS={setS} target={encounter} onClose={() => setEncounter(null)} />}
+      <Toaster />
       {dispute && <DisputeFolio s={s} setS={setS} askerId={dispute.askerId} questionId={dispute.questionId} onClose={() => setDispute(null)} />}
 
       <Dialog open={!!drawer} onOpenChange={o => { if (!o) setDrawer(null); }}>
@@ -171,7 +182,7 @@ function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk }: { 
             <div className="min-w-0"><h3 className="break-words text-xl">{here.name}</h3><p className="line-clamp-4 text-sm">{here.description}</p></div></div>
           {near && <><p className="label mt-3">Nearby residents · {near.name}</p><ul className="mt-1 space-y-1">{neighbours.map(c => <li key={c.id} className="flex flex-wrap items-center gap-2">
             <button className="font-display underline decoration-ink/30 underline-offset-2" onClick={() => onPerson(c.id)}>{characterName(c, 0)}</button><span className="label">{occupationOf(c)}</span>
-            <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setS(visitCommunity(s, near.id, c.id, 'greeting'))}>Visit</Button></li>)}</ul></>}
+            <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => onVisit({ communityId: near.id, residentId: c.id, topic: 'greeting' })}>Visit</Button></li>)}</ul></>}
         </section>}
         {hero && <section className="panel grid grid-cols-[5rem_1fr] gap-3 p-4" aria-label="Your character">
           <div className="w-20"><Figure c={hero} /></div>

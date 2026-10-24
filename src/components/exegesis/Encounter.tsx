@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, visitCommunity, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
@@ -14,12 +14,12 @@ export function Encounter({ s, setS, target, onClose }: { s: AmnesiacState; setS
   const community = s.world?.communities.find(g => g.id === target.communityId);
   const [lines, setLines] = useState<string[]>(() => []);
   const [own, setOwn] = useState('');
-  const [started, setStarted] = useState(false);
+  const opened = useRef(false);
   const topic = (t: CommunityTopic) => {
     const next = visitCommunity(s, target.communityId, target.residentId, t);
     if (next !== s) { setS(next); setLines(l => [...l, next.journal.at(-1)!.text]); }
   };
-  if (!started) { setStarted(true); queueMicrotask(() => topic(target.topic)); }
+  useEffect(() => { if (!opened.current) { opened.current = true; topic(target.topic); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const ask = (q: string) => { if (!q.trim()) return; const r = askOwnQuestion(s, target.residentId, q); setS(r.state); setLines(l => [...l, `You: “${q.trim()}”`, r.reply]); setOwn(''); };
   const help = () => { const r = lendAHand(s, target.residentId); setS(r.state); setLines(l => [...l, r.reply]); };
   return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
