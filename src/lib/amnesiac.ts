@@ -170,7 +170,9 @@ export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
 
 /** A new book opens with three cited places already charted and the protagonist's reading on the desk. */
-export function beginAmnesiac(r: () => number = Math.random): AmnesiacState {
+/** Active ticks of history (30 years) simulated before the protagonist wakes, so the opening land is lived in. */
+export const PREHISTORY_TICKS = 360;
+export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): AmnesiacState {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {
     s = applyRoll(s, rollDice(r));
@@ -178,6 +180,7 @@ export function beginAmnesiac(r: () => number = Math.random): AmnesiacState {
     const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
+  for (let i = 0; i < prehistory; i++) s = growLivingAtlas(s);
   return { ...addCharacter(applyRoll(s, rollDice(r))), awakening: true };
 }
 /** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */

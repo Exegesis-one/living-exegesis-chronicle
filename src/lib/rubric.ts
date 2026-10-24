@@ -5,6 +5,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { creedOf, DRIVE_LABEL, FOODS, lifeOf, moodOf, type Material } from './livelihood';
 import { philosophyLine } from './philosophy';
 import { composeReply, mindsetOf, reflect } from './mythos';
+import { lifeAnswer, lifeQuestionOf } from './biography';
 
 export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
 const CUES: [Intent, RegExp][] = [
@@ -66,6 +67,8 @@ const INPUTS: [RegExp, Material][] = [[/net|fish|harbour/, 'timber'], [/smith|ch
 
 /** Composes a reply: tone from bond and temper, substance from the intent, and a hook for what to do next. */
 export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, last?: Intent): { intent: Intent; reply: string } {
+  const lq = lifeQuestionOf(asked);
+  if (lq) { const n = (c.recollections ?? []).filter(r => r.withId === PLAYER).length; return { intent: 'origin', reply: `${nameOf(c)} ${(c.bonds?.[PLAYER] ?? 0) < 0 ? 'answers coolly.' : 'thinks back.'} ${lifeAnswer(s, c, lq, n)}` }; }
   const intent = intentOf(asked, last);
   const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
   const life = lifeOf(c), mood = moodOf(c), trust = c.bonds?.[PLAYER] ?? 0;

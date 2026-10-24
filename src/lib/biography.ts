@@ -14,8 +14,7 @@ const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/[.]+
 const pick = <T,>(xs: T[], seed: number) => xs[seed % xs.length]!;
 
 /** Age is fixed by identity (16–78), so it never drifts between reloads. */
-export const ageOf = (c: CharacterCard, s: AmnesiacState) => 16 + (hash(`${c.id}#age`) % 63) + Math.max(0, chronicleYear(s.world?.ticks ?? 0) - 1) - Math.max(0, chronicleYear(firstTick(c)) - 1);
-const firstTick = (c: CharacterCard) => Math.min(...(c.life?.log ?? []).map(e => e.tick), ...(lifeOf(c).stories ?? []).map(t => t.tick), Infinity) === Infinity ? 0 : Math.min(...(c.life?.log ?? []).map(e => e.tick), ...(lifeOf(c).stories ?? []).map(t => t.tick));
+export const ageOf = (c: CharacterCard, _s?: AmnesiacState) => 16 + (hash(`${c.id}#age`) % 63);
 
 const TURNINGS: Record<Thinker, string[]> = {
   socrates: ['an argument with an elder they lost, and never stopped replaying', 'the year they asked a question nobody in the village would answer'],
