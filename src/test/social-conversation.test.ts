@@ -62,7 +62,13 @@ describe('social act × subject × participant stance', () => {
     const evidence = answerDialogue(s, resident, 'I know who stole the bell.', '');
     const source = answerDialogue(s, resident, 'I saw him yesterday.', '', evidence.memory);
     expect(source.memory.social?.move?.status).toBe('unverified');
+    expect(source.memory.social?.move?.proposition).toBe('i know who stole the bell');
     expect(source.memory.fact).toBeUndefined();
+  });
+  it('keeps an unresolved social move when the resident is visited again', () => {
+    const a = answerDialogue(s, resident, 'I have food for you.', '');
+    const b = answerDialogue(s, resident, 'Hello', '', JSON.parse(JSON.stringify(a.memory)));
+    expect(b.memory.social?.move).toEqual(a.memory.social?.move);
   });
   it('remembers withdrawal rather than relying on an abandoned offer', () => {
     const a = answerDialogue(s, resident, 'I have food for you.', '');

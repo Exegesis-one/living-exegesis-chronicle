@@ -7,11 +7,11 @@ export interface SocialMove {
   act: SpeechAct; topic: string; target: string; proposition: string;
   status: 'offered' | 'promised' | 'unverified' | 'contested' | 'disclosed' | 'withdrawn';
   awaiting: 'terms' | 'reason' | 'source' | 'repair' | 'authority';
-  condition?: string;
+  condition?: string | undefined;
 }
-export interface SocialContext { move?: SocialMove; attitude: ReactiveAttitude; reason: string }
+export interface SocialContext { move?: SocialMove | undefined; attitude: ReactiveAttitude; reason: string }
 
-export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory): { options: string[]; social: SocialContext; fact?: ConversationFact } | undefined {
+export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory): { options: string[]; social: SocialContext; fact?: ConversationFact | undefined } | undefined {
   const old = prior?.social, pending = old?.move;
   const appraisal = appraiseSpeech(m, speech, old?.attitude);
   const social: SocialContext = { attitude: appraisal.attitude, reason: appraisal.reason };
@@ -29,6 +29,10 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
   if (speech.act === 'promise') {
     start('promised', 'terms');
     return { social, options: ['I will remember that promise. When will you do it, and what would stop you?', 'Before I rely on your word, tell me when you mean to carry it out.'] };
+  }
+  if (speech.act === 'evidence' && pending?.status === 'unverified' && /^i (saw|witnessed)\b/.test(speech.text)) {
+    social.move = { ...pending }; social.attitude = 'curiosity';
+    return { social, options: ['That is a first-hand account, if accurate. Who else can confirm it, or what can we inspect?', 'What you saw matters. How does that observation support your earlier claim?'] };
   }
   if (speech.act === 'evidence') {
     start('unverified', 'source');
@@ -56,6 +60,7 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
     return { social, options: ['You say it is so, but who gave you authority to decide for the others?', 'A declaration binds nobody by itself. Who agreed to this?'] };
   }
   if (!pending) return undefined;
+  if (speech.act === 'greeting' && pending.status !== 'withdrawn') return { social: { ...social, move: pending }, options: ['Hello again. Did you want to carry on where we left off, or ask something else?'] };
   const withdrawal = /\b(never mind|forget it|changed my mind|no longer|not offering|can't give|cannot give|won't give|have no)\b/.test(speech.text);
   const continuation = withdrawal || ['cause', 'detail', 'repeat', 'acknowledge', 'agreement', 'comment', 'nonsense'].includes(speech.act)
     || /^(it|that|because|no|nothing|some|a gift|for free|from|at|yesterday)\b/.test(speech.text);

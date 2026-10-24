@@ -4,7 +4,7 @@ export type SpeechCategory = 'assertive' | 'directive' | 'commissive' | 'express
 export interface Speech {
   text: string; act: SpeechAct; category: SpeechCategory; topic: string;
   target: string; proposition: string; direction: 'player-to-resident' | 'resident-to-player' | 'none';
-  condition?: string; negated: boolean;
+  condition?: string | undefined; negated: boolean;
 }
 const FIX: Record<string, string> = { u: 'you', ur: 'your', im: "i'm", dont: "don't", cant: "can't", sandwitch: 'sandwich', sammich: 'sandwich', samwich: 'sandwich', belive: 'believe', beleive: 'believe', rember: 'remember', remeber: 'remember', proove: 'prove', wierd: 'weird', costoms: 'customs', cusoms: 'customs', whut: 'what', specificaly: 'specifically', wat: 'what', yu: 'you' };
 const TOPICS: [string, RegExp][] = [
