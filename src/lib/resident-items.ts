@@ -36,7 +36,7 @@ export function seedResidentItems(s: AmnesiacState): AmnesiacState {
     if (!cite) return c;
     const age = 16 + hash(`${c.id}#age`) % 63, years = careerYears(age), born = now - age, trade = tradeOf(c);
     const generated: ItemCard[] = [makeCard(c, `estate-${c.id}-kit`, tradeKit(trade), cite, born + 14, `Learned the ${trade}'s work with this kit`, 'tool'),
-      makeCard(c, `estate-${c.id}-keepsake`, `${cite.text} keepsake token`, cite, born + 8, 'Kept a childhood token', 'relic')];
+      makeCard(c, `estate-${c.id}-keepsake`, 'childhood keepsake token', cite, born + 8, 'Kept a childhood token', 'relic')];
     for (let y = 0; y < years; y++) {
       if (y % 4 !== hash(c.id) % 4) continue;
       const workingMaterial: Material = /weav|herd/.test(trade) ? 'fleece' : /potter|clay/.test(trade) ? 'clay' : /tanner/.test(trade) ? 'pelt' : /mason|well/.test(trade) ? 'stone' : 'timber';

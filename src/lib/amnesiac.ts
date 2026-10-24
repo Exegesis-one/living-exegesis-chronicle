@@ -4,7 +4,7 @@ import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, survey
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
-import type { WorldEvent } from './events';
+import { worldEvents, type WorldEvent } from './events';
 import { growResidentItems } from './resident-items';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
@@ -183,6 +183,11 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
   for (let i = 0; i < prehistory; i++) s = growLivingAtlas(s);
+  if (s.world) {
+    const baseline = worldEvents(s.places.slice(0, 3).map(p => p.id).join('|'), Math.floor(s.world.ticks / 12) + 1);
+    const recorded = s.world.events ?? [];
+    s = { ...s, world: { ...s.world, events: [...baseline, ...recorded.filter(e => !baseline.some(b => b.id === e.id))].sort((a, b) => a.year - b.year) } };
+  }
   const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1)!;
   return { ...woke, characters: [hero, ...woke.characters.slice(0, -1)], awakening: true };
 }
