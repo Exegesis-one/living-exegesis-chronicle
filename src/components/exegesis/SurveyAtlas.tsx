@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Maximize, Minus, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { characterName, type AmnesiacState } from '@/lib/amnesiac';
-import { atlasConnections, surveyBorder } from '@/lib/atlas';
+import { atlasConnections, atlasRoads, groundCover, surveyBorder } from '@/lib/atlas';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate } from './Landscape';
 import { BuildingGlyph } from './SettlementBuildings';
@@ -40,6 +40,22 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
   return <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={fit ? '100%' : `${zoom * 100}%`} height={fit ? '100%' : undefined} preserveAspectRatio="xMidYMid meet" className="block" role="img" aria-label="Illustrated world atlas">
     <text x={minX + 3} y={minY + 4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
     {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
+    {groundCover(border, [...places, ...(world?.infill ?? []), ...(world?.buildings ?? [])], [...places, ...(world?.infill ?? [])]).map(g => <g key={`${g.x},${g.y}`} transform={`translate(${g.x} ${g.y})`} data-cover={g.cover} aria-hidden>
+      {g.cover === 'woods' && [[-0.8, 0.3], [0.4, -0.2], [0.9, 0.6]].map(([dx, dy], i) => <path key={i} d={`M${dx} ${dy}l0.5 -1.2l0.5 1.2Z`} className="fill-ink/70" />)}
+      {g.cover === 'scrub' && <path d="M-0.8 0q0.4 -0.6 0.8 0q0.4 -0.6 0.8 0" fill="none" className="stroke-ink/50" strokeWidth="0.15" />}
+      {g.cover === 'fields' && <g className="stroke-ink/35" strokeWidth="0.12">{[-0.6, 0, 0.6].map(dy => <line key={dy} x1={-1.2} x2={1.2} y1={dy} y2={dy + 0.2} />)}</g>}
+      {g.cover === 'reeds' && <path d="M-0.6 0.5v-1M0 0.5v-1.3M0.6 0.5v-0.9" className="stroke-indigo/60" strokeWidth="0.12" />}
+      {g.cover === 'contours' && <path d="M-1.4 0.4q1.4 -1.4 2.8 0M-0.9 0.4q0.9 -0.8 1.8 0" fill="none" className="stroke-ink/40" strokeWidth="0.12" />}
+    </g>)}
+    {atlasRoads([...places, ...(world?.communities.flatMap(c => world.infill.filter(i => i.id === c.siteId)) ?? [])]).map(([a, b]) => <path key={`road-${a.id}-${b.id}`} data-road d={`M${a.x} ${a.y + 4} Q${(a.x + b.x) / 2 + (a.y - b.y) * 0.08} ${(a.y + b.y) / 2 + (b.x - a.x) * 0.08} ${b.x} ${b.y}`} fill="none" className="stroke-ink/60" strokeWidth="0.35" strokeDasharray="1.2 0.5" />)}
+    {world?.buildings?.map(b => { const site = world.infill.find(i => i.id === world.communities.find(c => c.id === b.communityId)?.siteId); const parent = b.parentId ? world.buildings?.find(x => x.id === b.parentId) : undefined; const to = parent ?? site;
+      return to ? <line key={`lane-${b.id}`} x1={b.x} y1={b.y} x2={to.x} y2={to.y} className="stroke-ink/40" strokeWidth="0.18" strokeDasharray="0.4 0.3" /> : null; })}
+    {places.map(p => <Clickable key={p.id} label={`Inspect ${p.name}`} onPick={() => onPick({ kind: 'place', id: p.id })}>
+      <title>{p.name}</title><rect x={p.x - 11} y={p.y - 7} width="22" height="19" fill="transparent" />
+      <g transform={`translate(${p.x - 10} ${p.y - 6}) scale(0.125)`}><Landscape description={p.description} terrain={p.terrain} seed={hash(p.name)} /></g>
+      <circle cx={p.x} cy={p.y + 6.5} r={is('place', p.id) ? 0.65 : 0.4} className={is('place', p.id) ? 'fill-vermilion' : 'fill-ink'} />
+      <text x={p.x} y={p.y + 9} textAnchor="middle" className="fill-ink font-display" fontSize="1.9">{p.name.split(',')[0]?.slice(0, 22)}</text>
+    </Clickable>)}
     {atlasConnections(places).map(({ from, to, terrain }) => {
       const dx = to.x - from.x, dy = to.y - from.y, length = Math.hypot(dx, dy);
       if (length < 1) return null;
@@ -70,12 +86,6 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
         </g>
       </Clickable>;
     })}
-    {places.map(p => <Clickable key={p.id} label={`Inspect ${p.name}`} onPick={() => onPick({ kind: 'place', id: p.id })}>
-      <title>{p.name}</title><rect x={p.x - 11} y={p.y - 7} width="22" height="19" fill="transparent" />
-      <g transform={`translate(${p.x - 10} ${p.y - 6}) scale(0.125)`}><Landscape description={p.description} terrain={p.terrain} seed={hash(p.name)} /></g>
-      <circle cx={p.x} cy={p.y + 6.5} r={is('place', p.id) ? 0.65 : 0.4} className={is('place', p.id) ? 'fill-vermilion' : 'fill-ink'} />
-      <text x={p.x} y={p.y + 9} textAnchor="middle" className="fill-ink font-display" fontSize="1.9">{p.name.split(',')[0]?.slice(0, 22)}</text>
-    </Clickable>)}
     {!places.length && <text x={minX + width / 2} y={minY + height / 2} textAnchor="middle" className="fill-muted-foreground font-display" fontSize="3">Terra incognita</text>}
   </svg>;
 }

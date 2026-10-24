@@ -404,6 +404,7 @@ export const DEPENDENTS: Record<string, [string, string][]> = {
   'raised grain crib': [['threshing floor', 'of beaten clay in the open wind']], bakehouse: [['granary', 'set on staddle stones']],
   'moot house': [['stocks and pound', 'for strayed beasts and broken laws']], lockhouse: [['pound', 'a walled pen for impounded beasts']],
   infirmary: [['herb garden', 'walled, in raised beds']], 'well house': [['wash house', 'with stone troughs fed from the well']],
+  hall: [['bakehouse oven', 'a shared domed oven beside the hall'], ['well', 'with a stone kerb and a rope windlass']],
   shelter: [['woodpile and privy', 'behind the house, out of the wind']],
 };
 
