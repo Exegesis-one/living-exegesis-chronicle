@@ -75,7 +75,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const neighbour = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && p.text.includes(name(x).toLowerCase()));
   const evidence = (f: ConversationFact) => f.source === 'heard' ? `I heard the account${f.personId ? ` from ${name(s.characters.find(x => x.id === f.personId))}` : 'told locally'}; I did not witness it. ${justificationOf(c)}.`
     : f.source === 'interpretation' ? `That is a rule people follow, not proof of what caused it. ${justificationOf(c)}.`
-    : f.source === 'remembered' ? `I remember ${lower(f.claim)}. Memory can be wrong; I have no independent record of that episode.`
+    : f.source === 'remembered' ? `I remember ${lower(f.claim)}. Memory can be wrong; I have no independent record of that episode. ${justificationOf(c)}.`
     : `${firstPerson(clean(f.claim))}. That is the observation I can offer, not proof of everything people infer from it.`;
   if (lq) { body = clean(lifeAnswer(s, c, lq)); intent = 'origin'; fact = { topic: lq, claim: lq === 'believe' ? bio.belief : body, source: lq === 'believe' ? 'interpretation' : 'remembered' }; }
   else if (p.act === 'food') {
@@ -98,7 +98,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   }
   else if (p.act === 'detail' || p.act === 'cause') {
     const event = facts.find(f => f.source === 'observed' && f !== fact && (!fact || f.topic === fact.topic));
-    body = fact ? p.act === 'cause' ? `You are asking how ${lower(fact.claim)}. ${fact.source === 'heard' || fact.source === 'remembered' ? 'I do not know the mechanism. Having an account of it is not the same as knowing its cause.' : 'I saw the result, but the record I have does not establish its cause.'}` : event ? `${firstPerson(clean(event.claim))}. That is another event I can place beside the account, not evidence that the two have the same cause.` : `The detail I have is ${lower(fact.claim)}. I cannot supply names or circumstances that I never recorded.` : 'What are you asking me to explain? Name the event or the rule, and I will tell you what I actually know.';
+    body = fact ? p.act === 'cause' ? `You want the cause behind “${lower(fact.claim)}”. ${fact.source === 'heard' || fact.source === 'remembered' ? 'I do not know the mechanism. Having an account of it is not the same as knowing its cause.' : 'I saw the result, but the record I have does not establish its cause.'}` : event ? `${firstPerson(clean(event.claim))}. That is another event I can place beside the account, not evidence that the two have the same cause.` : `The detail I have is ${lower(fact.claim)}. I cannot supply names or circumstances that I never recorded.` : 'What are you asking me to explain? Name the event or the rule, and I will tell you what I actually know.';
   } else if (neighbour) {
     const story = life.stories?.find(x => x.fromId === neighbour.id);
     const encounter = [...life.log].reverse().find(e => e.withId === neighbour.id) ?? [...(c.recollections ?? [])].reverse().find(e => e.withId === neighbour.id);
@@ -133,10 +133,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const planned = body;
   const cadence = speechPedigree(s, c).cadence;
   if (!['acknowledge', 'thanks', 'farewell'].includes(p.act) && !prior?.recent.includes(body)) {
-    if (cadence === 1) body = body.replace(/\. /, '; ');
+    if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, next: string) => `; ${next.toLowerCase()}`);
     if (cadence === 2) body = body.replace(/^I remember /, 'What stays with me is ');
     if (cadence === 3) body = body.replace(/^I do not know /, 'I cannot honestly say I know ');
   }
   const memory: ConversationMemory = { asked, reply: body, fact, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), planned, body].slice(-24) };
-  return { body: `“${body.replace(/\.?$/, '.')}”`, intent, memory };
+  return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
 }

@@ -3,7 +3,7 @@ import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amn
 import type { ResidentQuestion } from './social';
 import { rubricReply, type Intent } from './rubric';
 import { justificationOf, type ConversationMemory } from './dialogue';
-import { biographyOf } from './biography';
+import { DRIVE_LABEL, lifeOf } from './livelihood';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -67,7 +67,7 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const past = asker.recollections?.filter(r => r.withId === PLAYER_ID).at(-1);
   const opener = trust > 0 ? `${who} greets you warmly; ${past ? `they remember: “${past.text}”` : 'they trust your judgement'}.`
     : trust < 0 ? `${who} eyes you warily${past ? `, remembering: “${past.text}”` : ''}.` : `${who} sets down their work to speak.`;
-  const reason = ` “${justificationOf(asker)}. My concern is ${biographyOf(s, asker).belief}.”`;
+  const reason = ` “${justificationOf(asker)}. My concern is ${DRIVE_LABEL[lifeOf(asker).drive].replace(/their/g, 'my')}.”`;
   const petition = `${opener} “${concernOf(q)}”${reason}`;
   const other = interjectorFor(s, asker, q);
   let interjection: string | undefined;

@@ -58,6 +58,6 @@
 - [x] Individuated motives: drives, mood, gathering/crafting/barter, evolving tales → beliefs
 
 ## Contextual conversation overhaul
-- [ ] Replace noun-slot replies with speech-act parsing, remembered subjects, evidence and clarification.
-- [ ] Ground voices and differing historical interpretations in biography and social records; share across visits and councils.
-- [ ] Preserve conversation context in saves and verify the reported exchanges, council turns and reload.
+- [x] Replace noun-slot replies with speech-act parsing, remembered subjects, evidence and clarification.
+- [x] Ground voices and differing historical interpretations in biography and social records; share across visits and councils.
+- [x] Preserve conversation context in saves and verify the reported exchanges, council turns and reload.
