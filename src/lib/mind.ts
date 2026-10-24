@@ -3,18 +3,22 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { biographyOf } from './biography';
-import { creedOf, DRIVE_LABEL, lifeOf } from './livelihood';
+import { creedOf, DRIVE_LABEL, FOODS, lifeOf } from './livelihood';
 import { mindsetOf } from './mythos';
 import { thinkerOf } from './philosophy';
+import type { Speech } from './speech';
 
 export type Temperament = 'patient' | 'irritable' | 'wary' | 'warm' | 'curious' | 'stoic';
 export type ReasoningStyle = 'traditionalist' | 'skeptic' | 'pragmatist' | 'system' | 'naturalist' | 'questioner';
 export interface MindMemory { id: string; ageAtEvent: number; year: number; event: string; weight: number; interpretation: string; kind: string }
 export interface MindBelief { id: string; statement: string; support: string[]; confidence: number; challengeability: 'low' | 'medium' | 'high'; source: string }
+export type ReactiveAttitude = 'gratitude' | 'suspicion' | 'resentment' | 'forgiveness' | 'curiosity' | 'concern' | 'receptivity' | 'reserve';
+export interface SocialAppraisal { attitude: ReactiveAttitude; need: string; trust: number; stake: 'urgent' | 'relevant' | 'incidental'; reason: string }
 export interface Mind {
   age: number; trade: string; temperament: Temperament; style: ReasoningStyle;
   memories: MindMemory[]; beliefs: MindBelief[]; doubts: string[]; commitments: string[]; questions: string[];
   concern: string; teacher: string; unless: string;
+  needs: { hunger: number; security: number; belonging: number }; trust: number;
 }
 
 const TEMPERS: Temperament[] = ['patient', 'irritable', 'wary', 'warm', 'curious', 'stoic'];
@@ -46,7 +50,7 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   const think = thinkerOf(c), stance = mindsetOf(s, c)?.stance;
   const style: ReasoningStyle = b.age >= 55 && think !== 'hume' || stance === 'devout' ? 'traditionalist'
     : ({ hume: 'skeptic', james: 'pragmatist', kant: 'system', leibniz: 'system', spinoza: 'naturalist', socrates: 'questioner' } as const)[think];
-  const temperament = life.morale < 2 && h % 2 ? 'irritable' : TEMPERS[h % TEMPERS.length]!;
+  const temperament = life.morale < 2 && h % 2 ? 'irritable' : TEMPERS[Math.abs(h) % TEMPERS.length] ?? 'patient';
   const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
   const memories: MindMemory[] = b.archive.map((m, i) => ({
     id: `m${i}`, ageAtEvent: Math.max(0, m.age), year: m.year, event: low(m.text), kind: m.kind,
@@ -66,7 +70,27 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
     concern: DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
+    needs: { hunger: Math.max(FOODS.some(f => (life.stores[f] ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 },
+    trust: c.bonds?.['player'] ?? 0,
   };
+}
+
+/** Participant stance: evaluate the move's goodwill, cost and relevance before choosing words. */
+export function appraiseSpeech(m: Mind, speech: Speech, previous?: ReactiveAttitude): SocialAppraisal {
+  const urgent = speech.topic === 'food' && m.needs.hunger > 0;
+  const relevant = urgent || speech.topic === 'work' || speech.topic === 'custom' || speech.topic === 'person';
+  let attitude: ReactiveAttitude = 'reserve';
+  let reason = 'The speaker has not yet made their purpose clear';
+  if (speech.act === 'threat' || speech.act === 'insult') { attitude = 'resentment'; reason = 'The speaker is directing hostility at me'; }
+  else if (speech.act === 'apology') { attitude = previous === 'resentment' || m.trust < 0 ? 'forgiveness' : 'receptivity'; reason = 'The speaker acknowledges a wrong, but repair is still owed'; }
+  else if (speech.act === 'offer' || speech.act === 'promise') {
+    attitude = m.trust < 0 || speech.condition || m.temperament === 'wary' ? 'suspicion' : relevant ? 'gratitude' : 'curiosity';
+    reason = attitude === 'suspicion' ? 'A benefit may carry an obligation or hidden price' : urgent ? 'The offered help addresses my immediate hunger' : 'The speaker is volunteering something; I need to understand it';
+  } else if (speech.act === 'evidence') { attitude = 'curiosity'; reason = 'A new claim needs a source before it can support a belief'; }
+  else if (speech.act === 'challenge' || speech.act === 'contradict') { attitude = m.trust < 0 ? 'suspicion' : 'receptivity'; reason = 'A contested belief requires reasons, not retaliation'; }
+  else if (speech.act === 'confession') { attitude = 'concern'; reason = 'The speaker is taking responsibility or exposing a vulnerability'; }
+  else if (speech.act === 'request') { attitude = m.needs.hunger > 1 || m.trust < 0 ? 'reserve' : 'receptivity'; reason = 'I must weigh the requested cost against my commitments'; }
+  return { attitude, reason, need: urgent ? 'food' : m.concern, trust: m.trust, stake: urgent ? 'urgent' : relevant ? 'relevant' : 'incidental' };
 }
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];

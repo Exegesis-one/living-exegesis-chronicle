@@ -9,7 +9,7 @@ export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belon
 export function intentOf(asked: string, last?: Intent): Intent {
   const { text, act } = parseSpeech(asked);
   if (act === 'proof' || act === 'contradict') return 'doubt';
-  if (act === 'food' || /\b(need|lack|want|help|missing)\b/.test(text)) return 'need';
+  if (text && parseSpeech(asked).topic === 'food' && ['request', 'question'].includes(act) || /\b(need|lack|want|help|missing)\b/.test(text)) return 'need';
   if (act === 'thanks') return 'thanks';
   if (/\b(kill|fight|strike|hurt you)\b/.test(text)) return 'threat';
   if (/\b(work|taught|learn|craft|job|skill|teach)\b/.test(text)) return 'lore';

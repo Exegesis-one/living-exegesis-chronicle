@@ -70,3 +70,8 @@
 - [x] Memories derived (not stored): age-at-event distance and school of thought interpret each event.
 - [x] Beliefs bottom out in real events; councils and visits inherit the causal chains.
 - [x] Names follow the map's dialect continuum with phoneme-grown endings.
+
+## Social acts and participant attitudes
+- [x] Separate what the player does with words from the subject being discussed.
+- [x] Derive reactive attitudes from needs, trust and commitments; retain pending offers and requests for reasons across saves.
+- [x] Share social reasoning between visits and councils; test the reported exchange and verify it in play.

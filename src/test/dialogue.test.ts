@@ -12,9 +12,9 @@ if (!c) throw new Error('Opening world must have residents');
 const resident = c;
 
 describe('contextual conversation rules', () => {
-  it('food requests take priority over general curiosity and imperfect spelling', () => {
-    expect(parseSpeech('you got sandwich?').act).toBe('food');
-    expect(parseSpeech('u got sandwitch?').act).toBe('food');
+  it('food requests retain their direction despite imperfect spelling', () => {
+    expect(parseSpeech('you got sandwich?').act).toBe('request');
+    expect(parseSpeech('u got sandwitch?').act).toBe('request');
     expect(parseSpeech('Eat for fun').act).toBe('comment');
   });
   it('proof and meta remarks are distinct speech acts', () => {
