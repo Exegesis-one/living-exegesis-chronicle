@@ -1,0 +1,74 @@
+// Concern first, evidence second, prose last. Both the first interjection and council use this planner.
+import type { AmnesiacState, CharacterCard, Citation } from './amnesiac';
+import { ledgerOf, distanceTo, type WorldEvent } from './events';
+import { hash } from './library';
+import { lifeOf } from './livelihood';
+import { ownedItems } from './inventory';
+
+export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
+const CUES: Record<ConcernDomain, RegExp> = {
+  water: /\b(water|well|river|stream|net|catch|fish|shore|boat|salvage|wreck|berth|moor|drown|flood|tide)\w*/i,
+  food: /\b(food|grain|bread|meal|granary|famine|harvest|store|eat|hungry|hunger|winter)\w*/i,
+  land: /\b(ground|land|grove|tree|timber|wood|boundary|stone|field|wall|roof|pasture|pit|bank|ruin)\w*/i,
+  records: /\b(account|ledger|record|copied|copy|book|name|remember|history|witness|debt|version|year)\w*/i,
+  care: /\b(sick|ill|heal|medicine|burial|shroud|fever|harm|tend|child)\w*/i,
+  craft: /\b(tool|iron|axe|knife|forge|kiln|fuel|cloth|wool|hide|vessel|beam|maker|work|repair|spade)\w*/i,
+  inheritance: /\b(dead|death|died|drowned|kin|inherit|owner|household has gone|absent|return)\w*/i,
+  authority: /\b(rule|ruling|right|decide|judgement|guardian|keeper|seiz|command|toll|pay|lawful)\w*/i,
+};
+const EFFECT: Record<ConcernDomain, { risk: string; safeguard: string; check: string }> = {
+  water: { risk: 'access to the water and responsibility for what is recovered', safeguard: 'separate the right to recover it from the right to keep it', check: 'identify who used the water and who undertook the recovery' },
+  food: { risk: 'who eats when reserves run low', safeguard: 'count the available supplies before promising shares', check: 'count reserves and the households depending on them' },
+  land: { risk: 'access to worked ground and responsibility for maintaining it', safeguard: 'establish the old boundary and who maintained it', check: 'compare the boundary with evidence of work on the ground' },
+  records: { risk: 'whose account survives and whose obligations disappear', safeguard: 'keep conflicting accounts until the witnesses are heard', check: 'compare the surviving accounts and identify their witnesses' },
+  care: { risk: 'who carries the cost of protecting vulnerable neighbours', safeguard: 'name the people at risk before allocating the burden', check: 'hear those who need care and those asked to provide it' },
+  craft: { risk: 'the tools, materials and labour needed for the next season', safeguard: 'distinguish ownership of the material from payment for the work', check: 'inspect the material and establish who supplied the labour' },
+  inheritance: { risk: 'what the absent household leaves to its kin', safeguard: 'hear the kin before treating an absence as abandonment', check: 'establish whether there are kin or an outstanding claim' },
+  authority: { risk: 'who can bind other households to a decision', safeguard: 'state who authorised the decision and who may challenge it', check: 'ask who granted authority and what limits were agreed' },
+};
+const concernOf = (text: string) => text.replace(/^(At|Concerning) [^:]+:\s*/, '').replace(/[?!.]+$/, '');
+export const domainsOf = (text: string): ConcernDomain[] => (Object.keys(CUES) as ConcernDomain[]).filter(d => CUES[d].test(text));
+const ageOf = (c: CharacterCard) => 16 + hash(`${c.id}#age`) % 63;
+const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+export interface ObjectionGround { key: string; weight: number; text: string; citation?: Citation; eventId?: string; domain: ConcernDomain }
+/** Match event meanings, not motifs in an unrelated source quotation. Local episodes outrank regional accounts. */
+export function relevantEvents(s: AmnesiacState, c: CharacterCard, question: string): WorldEvent[] {
+  const domains = domainsOf(concernOf(question));
+  const score = (e: WorldEvent) => domainsOf(e.text).filter(d => domains.includes(d)).length * 4
+    + (e.settlementId === c.communityId ? 2 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
+  return ledgerOf(s).filter(e => (!e.settlementId || e.settlementId === c.communityId)
+    && domainsOf(e.text).some(d => domains.includes(d)))
+    .sort((a, b) => score(b) - score(a) || b.year - a.year || a.id.localeCompare(b.id)).slice(0, 8);
+}
+export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: string): ObjectionGround[] {
+  const concern = concernOf(question), domains = domainsOf(concern), trade = tradeOf(c);
+  const primary = domains[0] ?? 'authority';
+  const g: ObjectionGround[] = [];
+  const now = Math.floor((s.world?.ticks ?? 0) / 12) + 1;
+  for (const e of relevantEvents(s, c, concern)) {
+    const domain = domainsOf(e.text).find(d => domains.includes(d)) ?? primary;
+    const distance = distanceTo(e.year, ageOf(c), now);
+    const witnessed = e.witnesses ? e.witnesses.includes(c.id) : distance === 'witnessed';
+    const source = witnessed ? 'I witnessed' : distance === 'childhood' ? 'I was a child during' : 'The account handed down describes';
+    const reason = EFFECT[domain];
+    const style = hash(`${c.id}:${e.id}:${concern}`) % 3;
+    const fact = `year ${e.year}: ${e.text.replace(/[.]+$/, '')}`;
+    const text = style === 0 ? `${source} ${fact}. In my ${trade}'s work, that bears on ${reason.risk}; we should ${reason.safeguard}.`
+      : style === 1 ? `Before we decide “${concern}”, consider ${fact}. ${witnessed ? 'I was involved' : 'I know it through the surviving account'}, not through a claim to own it. A ${trade} needs us to ${reason.safeguard}.`
+      : `My work as a ${trade} makes me ask us to ${reason.check}. Why? In ${fact}; ${witnessed ? 'I saw the consequences' : 'that is the recorded history, not my own eyewitness testimony'}.`;
+    g.push({ key: `event:${e.id}:${domain}`, weight: 4 + (witnessed ? 1 : 0), text, citation: e.citation, eventId: e.id, domain });
+  }
+  for (const domain of domains.length ? domains : [primary]) {
+    const role = EFFECT[domain];
+    g.push({ key: `trade:${domain}`, weight: 2, domain, text: `“${concern}” affects ${role.risk}. As a ${trade}, I need us to ${role.safeguard}; my occupation is a stake in this, not proof of ownership.` });
+    g.push({ key: `check:${domain}`, weight: 1, domain, text: `I cannot settle “${concern}” from a saying. First ${role.check}; then we can judge the claim rather than the speaker.` });
+  }
+  const l = lifeOf(c);
+  if (domains.includes('food') && l.food <= 2) g.push({ key: 'need:food', weight: 3, domain: 'food', text: `My own food reserve is ${l.food}. That makes ${EFFECT.food.risk} urgent for me, but I still need an honest count before we divide anything.` });
+  const item = ownedItems(s, { kind: 'character', id: c.id }).find(i => domainsOf(`${i.name} ${i.description}`).some(d => domains.includes(d)));
+  if (item) g.push({ key: `item:${item.id}`, weight: 2.5, domain: primary, citation: item.citation, text: `I own ${item.name}; its history is recorded as ${item.citation.note}. That is the possession I can account for, not a claim to everything mentioned in “${concern}”.` });
+  return g.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
+}
+export function councilProposal(c: CharacterCard, ground: ObjectionGround): string {
+  return `asks the council to ${EFFECT[ground.domain].check}, explaining the stake in their ${tradeOf(c)}'s work`;
+}

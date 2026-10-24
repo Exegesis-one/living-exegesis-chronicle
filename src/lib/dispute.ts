@@ -4,6 +4,8 @@ import type { ResidentQuestion } from './social';
 import { rubricReply, type Intent } from './rubric';
 import { justificationOf, type ConversationMemory } from './dialogue';
 import { DRIVE_LABEL, lifeOf } from './livelihood';
+import { objectionGrounds } from './objections';
+import { recordWorldEvent } from './events';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -18,6 +20,7 @@ export interface Dispute {
   communityId: string; askerId: string; questionId: string; interjectorId?: string;
   question: ResidentQuestion; petition: string; interjection?: string;
   options: { stance: Stance; label: string }[];
+  evidence?: { eventId?: string; citation: Citation }[];
 }
 
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
@@ -34,14 +37,6 @@ const STAKE: Record<string, string> = {
   smith: 'fire', 'charcoal burner': 'fire', potter: 'fire', tanner: 'fire',
 };
 const stakeOf = (c?: CharacterCard) => STAKE[tradeOf(c).toLowerCase()] ?? 'stores';
-const OBJECTIONS: Record<string, string[]> = {
-  commons: ['Water and catch belong to everyone who lives along them, not to whoever asks first.', 'If one household is given this, the shore will be fenced by spring.'],
-  stores: ['If every household keeps its own, who fills the common store when the season fails?', 'Whatever is decided, the granary must not be the one that pays for it.'],
-  land: ['Ground that is worked belongs to the hands that worked it.', 'Boundaries settled once should not be dug up again for one complaint.'],
-  records: ['Whatever is decided here must be written down, or it will be argued again next year.', 'A ruling without a witness is only a rumour with a loud voice.'],
-  care: ['Before anything is divided, who looks after those who cannot make a claim?', 'Settle it however you like, but not at the expense of the sick and the old.'],
-  fire: ['Without fuel and iron there is no craft at all; the forge must be weighed in this too.', 'Every quarrel here ends at my door asking for tools. Think of that first.'],
-};
 export const FRONTIER_TRADES = ['forager', 'woodcutter', 'herder', 'fisher', 'clay gatherer', 'charcoal burner', 'net mender'];
 
 export const bondOf = (c: CharacterCard | undefined, otherId: string) => c?.bonds?.[otherId] ?? 0;
@@ -71,9 +66,11 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const petition = `${opener} “${concernOf(q)}”${reason}`;
   const other = interjectorFor(s, asker, q);
   let interjection: string | undefined;
+  const evidence: NonNullable<Dispute['evidence']> = [];
   if (other) {
-    const lines = OBJECTIONS[stakeOf(other)] ?? OBJECTIONS['stores']!;
-    const line = `${justificationOf(other)}. ${lines[hash(q.id + other.id) % lines.length] ?? ''}`;
+    const ground = objectionGrounds(s, other, q.text)[0];
+    const line = ground?.text ?? `I need the evidence for “${concernOf(q)}” before I can accept this claim.`;
+    if (ground?.citation) evidence.push({ eventId: ground.eventId, citation: ground.citation });
     const tie = bondOf(other, asker.id);
     const lead = tie < 0 ? `“Again, ${who}?”` : tie > 0 ? `“I would stand with ${who} in part, but—”` : '';
     interjection = `${nameOf(other)}, ${tradeOf(other).toLowerCase() || 'neighbour'}, steps forward. ${lead} “${line}”`.replace(/\s+/g, ' ');
@@ -82,7 +79,7 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const options: Dispute['options'] = [{ stance: 'asker', label: `Uphold ${who}’s claim` }];
   if (other) options.push({ stance: 'interjector', label: `Side with ${nameOf(other)}` });
   options.push({ stance: 'common', label: `Leave it to the custom of ${community?.name ?? 'the settlement'}` });
-  return { communityId: asker.communityId, askerId, questionId, ...(other ? { interjectorId: other.id } : {}), question: q, petition, ...(interjection ? { interjection } : {}), options };
+  return { communityId: asker.communityId, askerId, questionId, ...(other ? { interjectorId: other.id } : {}), question: q, petition, ...(interjection ? { interjection } : {}), options, evidence };
 }
 
 function remember(c: CharacterCard, r: Recollection, bondWith: string, delta: number, gain: Motif[]): CharacterCard {
@@ -125,7 +122,11 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
   const ruling: Ruling = { text, stance, motifs: d.question.motifs, tick, by, citation };
   const communities = s.world.communities.map(g => g.id === community.id ? { ...g, rulings: [...(g.rulings ?? []), ruling] } : g);
   const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `${by === PLAYER_ID ? 'Ruling' : 'Settled among neighbours'} in ${community.name}`, text: `${d.petition}\n\n${d.interjection ?? ''}\n\n${text}`.replace(/\n{3,}/g, '\n\n'), citation, tick };
-  return { state: { ...s, characters, world: { ...s.world, communities }, journal: [...s.journal, entry] }, reactions };
+  const state = recordWorldEvent({ ...s, characters, world: { ...s.world, communities }, journal: [...s.journal, entry] }, {
+    id: `ruling-${d.communityId}-${d.questionId}`, year: Math.floor(tick / 12) + 1, tick, kind: 'ruling', text,
+    motifs: d.question.motifs, citation, settlementId: community.id, witnesses: [asker.id, ...(other ? [other.id] : [])],
+  });
+  return { state, reactions };
 }
 
 /** Neighbours settle an old question themselves, weighing concern, loyalties and precedent. */
