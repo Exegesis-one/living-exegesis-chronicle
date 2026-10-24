@@ -87,7 +87,7 @@ function bewildered(m: Mind, bond: number, asked: string): string[] {
 }
 
 function pickFresh(options: string[], recent: string[], turn: number): string {
-  const fresh = options.filter(o => !recent.includes(o));
+  const fresh = options.filter(o => !recent.includes(clean(o)));
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
@@ -150,7 +150,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   } else if (lq) {
     intent = 'origin';
     const b = m.beliefs[0]!;
-    if (lq === 'age') options = [`${spokenAge(m.age).replace(/^./, x => x.toUpperCase())}, by my reckoning.`];
+    if (lq === 'age') options = [`${m.age}, by my reckoning.`];
     else if (lq === 'teacher') options = [`I learned the ${m.trade}'s work under ${m.teacher}.`];
     else if (lq === 'believe') { asBelief(b); options = [`I believe ${b.statement}.`, `That ${b.statement}. I'd stake a good deal on it.`]; }
     else if (lq === 'why') { asBelief(b); options = whyBelief(b); }
