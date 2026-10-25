@@ -127,7 +127,7 @@ const CHALLENGE: Record<HermeneuticalMethod, (claim: SyntheticClaim) => string> 
   hermeneutical: x => `You heard what I said; you have not yet heard what I meant. ${x.ancestry[0] ? `It begins in “${x.ancestry[0].sourceText.slice(0, 80)}”.` : ''}`,
 };
 
-function respondUnknown(input: string, ctx: DialogueContext): string {
+export function respondUnknown(input: string, ctx: DialogueContext): string {
   const known = (input.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !/^(that|this|what|with|have|your|from|they|them|then|there)$/.test(w))[0];
   const topic = ctx.kind === 'council' ? ctx.claim.subject : ctx.kind === 'argument' ? ctx.topic.proposition : 'what we were speaking of';
   return known
@@ -173,6 +173,6 @@ export function hermeneuticReply(s: AmnesiacState, c: CharacterCard, asked: stri
     case 'challenge': return { body: claim ? CHALLENGE[claim.ancestry.at(-1)?.lensMethod ?? lens](claim) : `Then show me why.`, kind, claim, level: 0 };
     case 'agree': return { body: lens === 'skeptical' || lens === 'questioning' ? `Don't accept it too quickly. I am not sure of it myself.` : `Good. Then let it be said before the others.`, kind, claim, level: 0 };
     case 'trace': return { body: `I have no chain to show you; I hold it because it was told.`, kind, level: 0 };
-    default: return { body: respondUnknown(asked, ctx), kind: 'unknown', claim, level: 0 };
+    default: return undefined; // the ordinary planner answers, with keyword hijacks suppressed
   }
 }
