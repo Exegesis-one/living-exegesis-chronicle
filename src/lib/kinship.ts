@@ -44,6 +44,10 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
   const tick = world.ticks, year = chronicleYear(tick);
   const chars = new Map(s.characters.map(c => [c.id, c]));
   const put = (c: CharacterCard) => chars.set(c.id, c);
+  // Count each person's belongings once per cycle; ranking suitors otherwise rescans every item.
+  const owned = new Map<string, number>();
+  for (const i of s.items ?? []) if (i.owner.kind === 'character') owned.set(i.owner.id, (owned.get(i.owner.id) ?? 0) + 1);
+  const worth = (_: AmnesiacState, c: CharacterCard) => stores(c) + (lifeOf(c).coins ?? 0) + (owned.get(c.id) ?? 0) * 2 + lifeOf(c).morale * 2 + lifeOf(c).food;
   const residents = () => [...chars.values()].filter(c => c.communityId && world.communities.some(g => g.residents.includes(c.id)));
   // 1. Trace everyone to a family: the first two of a community found lines; later arrivals are
   // kin of an established local household, and keep their own given and family names.
@@ -69,12 +73,12 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const pool = residents().filter(o => o.id !== seeker.id && !kinOf(o).spouseId && kinOf(o).sex !== sk.sex && kinAge(o, s) >= 18 && kinAge(o, s) <= 55
       && !related(sk, kinOf(o), seeker.id, o.id) && (seeker.bonds?.[o.id] ?? 0) > -2);
     const near = pool.filter(o => o.communityId === seeker.communityId);
-    const target = [...(near.length ? near : pool)].sort((a, b) => desirability(s, b) - desirability(s, a) || a.id.localeCompare(b.id))[0];
+    const target = [...(near.length ? near : pool)].sort((a, b) => worth(s, b) - worth(s, a) || a.id.localeCompare(b.id))[0];
     if (!target) continue;
     const rivals = free.filter(r => r.id !== seeker.id && r.id !== target.id && kinOf(r).sex === sk.sex && !kinOf(chars.get(r.id)!).spouseId && r.communityId === target.communityId);
     const suitors = [seeker, ...rivals.slice(0, 2).map(r => chars.get(r.id)!)];
-    const chosen = [...suitors].sort((a, b) => desirability(s, b) + (target.bonds?.[b.id] ?? 0) * 3 - desirability(s, a) - (target.bonds?.[a.id] ?? 0) * 3 || a.id.localeCompare(b.id))[0]!;
-    if (desirability(s, chosen) < desirability(s, target) / 3) {
+    const chosen = [...suitors].sort((a, b) => worth(s, b) + (target.bonds?.[b.id] ?? 0) * 3 - worth(s, a) - (target.bonds?.[a.id] ?? 0) * 3 || a.id.localeCompare(b.id))[0]!;
+    if (worth(s, chosen) < worth(s, target) / 3) {
       // Too poor to be considered: the spurned seeker sours.
       const l = lifeOf(seeker);
       put({ ...seeker, kin: { ...sk, spurned: (sk.spurned ?? 0) + 1 }, bonds: { ...seeker.bonds, [target.id]: (seeker.bonds?.[target.id] ?? 0) - 1 },
