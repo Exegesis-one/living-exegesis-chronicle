@@ -83,8 +83,10 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   const g: ObjectionGround[] = [];
   if (rival && domains.includes(stakeOf(c))) {
     const domain = stakeOf(c);
+    const who = [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'my household';
+    const other = [...rival.entries].reverse().find(e => e.field === 'Name')?.value ?? 'the other household';
     g.push({ key: `claim:${domain}`, weight: stakeOf(rival) === domain ? 7 : 6, domain,
-      text: `On “${concern}”, my claim as a ${trade} is that ${CLAIM[domain]}. That serves ${responsibility(trade)}, not merely my rival’s ${tradeOf(rival)} interests. This is my stake in the decision; the evidence must still establish the right.` });
+      text: `On “${concern}”, I claim responsibility for ${who}’s household rather than leave it to ${other}: ${CLAIM[domain]}. My ${trade}’s work serves ${responsibility(trade)}. ${stakeOf(rival) === domain ? `We both work in this domain, but ${other}’s claim does not establish custody for my household.` : `That conflicts with ${other}’s ${tradeOf(rival)} interests.`} This is my stake, not proof of the right.` });
   }
   const now = Math.floor((s.world?.ticks ?? 0) / 12) + 1;
   for (const e of relevantEvents(s, c, concern)) {
