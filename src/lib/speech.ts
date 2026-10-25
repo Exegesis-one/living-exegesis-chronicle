@@ -22,7 +22,7 @@ const RULES: [SpeechAct, RegExp][] = [
   ['thanks', /\b(thanks|thank you|grateful|cheers)\b/],
   ['promise', /\bi (promise|swear|give (you )?my word|undertake)\b/],
   ['declaration', /^i (declare|name|decree|pronounce)\b/],
-  ['insult', /\b(shut up|dumb|stupid|idiot|fool|moron|outdated|worthless|boring|brain problems?|crazy|insane|ugly|liar|pathetic|useless|bitch(es)?|bastards?|ass ?holes?|arse ?holes?|cunts?|pricks?|dicks?|whores?|sluts?|scum|twats?|wankers?|fuck(er|ers|ing)?|shit(head)?|clowns?|losers?)\b/],
+  ['insult', /\b(shut up|dumb|stupid|idiot|fool|moron|outdated|worthless|boring|brain problems?|crazy|insane|ugly|liar|pathetic|useless|bitch(es)?|bastards?|ass ?holes?|arse ?holes?|cunts?|pricks?|dicks?|whores?|sluts?|scum|twats?|wankers?|fuck(er|ers|ing)?|shit(head)?|clowns?|losers?)\b|\byou (smell|stink|look|sound|act) (bad|awful|terrible|horrible|stupid|strange)|\byou('re| are) (so )?(ugly|dirty|filthy|disgusting|smelly|greasy|worthless|stupid|dumb)\b/],
   ['trade', /\b(sell|buy|barter|trade|swap|exchange|how much (for|is)|price|pay you|coin)\b/],
   ['evidence', /\bi (can prove|have (proof|evidence)|found|saw|witnessed|know (who|what|where))\b|\bhere (is|are) (the )?(proof|evidence)\b/],
   ['offer', /\b(i (can|will|could) (help|give|bring|share|lend|feed)|let me help|i have .+ for you|would you like|do you want (some|a|an)|you want (some|a|an)|take this|i('ll| will) (help|give|bring|share|lend|feed))\b/],
