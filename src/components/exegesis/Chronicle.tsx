@@ -1,6 +1,7 @@
 import { chronicleYear, type AmnesiacState, type JournalEntry } from '@/lib/amnesiac';
 import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
+import { TextFolio } from './TextFolio';
 
 /** World history: the opening survey, then living-atlas events dated by active years. */
 export function chronicleEntries(s: AmnesiacState) {
@@ -32,13 +33,15 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
         <p>{story.people} souls{story.children ? `, ${story.children} of them children` : ''}, who have crossed paths some {story.total.toLocaleString()} times.</p>
         {!!story.friends.length && <p className="text-indigo">Fast friends: {story.friends.join('; ')}.</p>}
         {!!story.feuds.length && <p className="text-vermilion">Old feuds: {story.feuds.join('; ')}.</p>}
+        <TextFolio s={s} community={g} />
       </div>)}
     </section>}
     {!years.length && <p className="mt-8 text-center text-muted-foreground">Nothing has happened yet that the world remembers.</p>}
     {years.map(year => <section key={year} className="mt-10">
       <h3 className="border-b border-ink pb-1 font-display text-2xl">Year {year}</h3>
-      {(ledger.get(year) ?? []).slice(0, 12).map(e => <div key={e.id} className="mt-3 text-sm">
+      {(ledger.get(year) ?? []).filter((e, i) => i < 12 || e.textInteraction?.conflicts.length).map(e => <div key={e.id} className="mt-3 text-sm">
         <span className="label">{KIND_LABEL[e.kind] ?? 'Among the people'}</span> {e.text.replace(/^./, x => x.toUpperCase())}.
+        {e.textInteraction && <div className="mt-1 border-l border-indigo/30 pl-3"><p className="label text-indigo">{e.textInteraction.degreeLabel} · {(e.textInteraction.score * 100).toFixed(1)}%</p>{e.textInteraction.conflicts.map(c => <p key={c.word} className="italic text-vermilion">⌁ False comprehension: “{c.word}” meant {c.meaningInA} to one household, {c.meaningInB} to the other.</p>)}{e.textInteraction.unstable && <p className="label mt-1 text-vermilion">Unstable ruling · the meanings were not reconciled</p>}</div>}
       </div>)}
       {(journal.get(year) ?? []).map((j, i) => <div key={i} className="mt-5">
         <p className={/myth/i.test(j.heading) ? 'text-lg italic text-vermilion' : /dispute/i.test(j.heading) ? 'text-lg text-indigo' : 'text-lg'}>{j.heading}</p>

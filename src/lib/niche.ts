@@ -19,7 +19,7 @@ const CUES: [Capacity, RegExp, RegExp][] = [
 const clamp = (n: number) => Math.max(-2, Math.min(2, n));
 /** Capacities from the person's own formative reading plus a seeded constitution (-2..2 each). */
 export function capacitiesOf(c: CharacterCard): Capacities {
-  const text = `${c.memory?.citation.text ?? ''} ${c.entries.find(e => e.field === 'Name')?.citation.text ?? ''}`;
+  const text = c.reading ? [...c.reading.finalOutput.characterTraits, ...c.reading.finalOutput.keywords, ...c.reading.finalOutput.principles].join(' ') : `${c.memory?.citation.text ?? ''} ${c.entries.find(e => e.field === 'Name')?.citation.text ?? ''}`;
   const out = {} as Capacities;
   for (const [k, plus, minus] of CUES) {
     const saved = c.capacities?.[k];

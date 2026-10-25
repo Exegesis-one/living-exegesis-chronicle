@@ -5,6 +5,8 @@ import { rubricReply, type Intent } from './rubric';
 import { type ConversationMemory } from './dialogue';
 import { domainsOf, objectionGrounds, stakeOf, type ConcernDomain } from './objections';
 import { ledgerOf, recordWorldEvent } from './events';
+import { interactionBetween, recordTextInteraction, recordVisitInteraction } from './text-interactions';
+import type { IntelligibilityResult } from './community-text';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -20,6 +22,7 @@ export interface Dispute {
   question: ResidentQuestion; petition: string; interjection?: string;
   options: { stance: Stance; label: string }[];
   evidence?: { eventId?: string | undefined; citation: Citation }[];
+  intelligibility?: IntelligibilityResult; otherCommunityId?: string;
 }
 
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour' : 'A neighbour';
@@ -37,7 +40,7 @@ export function grievance(c: CharacterCard) {
 /** The single most affected neighbour: the target first, then shared concerns, opposed trades and old ties. */
 export function interjectorFor(s: AmnesiacState, asker: CharacterCard, q: ResidentQuestion) {
   const community = s.world?.communities.find(g => g.id === asker.communityId);
-  const pool = s.characters.filter(c => c.id !== asker.id && community?.residents.includes(c.id));
+  const pool = s.characters.filter(c => c.id !== asker.id && c.diedAt === undefined && (community?.residents.includes(c.id) || c.id === q.targetResidentId));
   const score = (c: CharacterCard) => (c.id === q.targetResidentId ? 3 : 0)
     + q.motifs.reduce((n, m) => n + (c.motifVector?.[m] ?? 0), 0) * 0.5
     + (stakeOf(c) !== stakeOf(asker) ? 1 : 0) + Math.abs(bondOf(c, asker.id));
@@ -69,7 +72,8 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const options: Dispute['options'] = [{ stance: 'asker', label: `Uphold ${who}’s claim` }];
   if (other) options.push({ stance: 'interjector', label: `Side with ${nameOf(other)}` });
   options.push({ stance: 'common', label: `Leave it to the custom of ${community?.name ?? 'the settlement'}` });
-  return { communityId: asker.communityId, askerId, questionId, ...(other ? { interjectorId: other.id } : {}), question: q, petition, ...(interjection ? { interjection } : {}), options, evidence };
+  const intelligibility = interactionBetween(s, asker.communityId, other?.communityId);
+  return { communityId: asker.communityId, askerId, questionId, ...(other ? { interjectorId: other.id } : {}), ...(intelligibility && other?.communityId ? { intelligibility, otherCommunityId: other.communityId } : {}), question: q, petition, ...(interjection ? { interjection } : {}), options, evidence };
 }
 
 function remember(c: CharacterCard, r: Recollection, bondWith: string, delta: number, gain: Motif[]): CharacterCard {
@@ -118,7 +122,9 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
     ...(by !== PLAYER_ID ? { arbitration: { domain: domainOf(d), pair: pairOf(d), outcome: by === NEIGHBOURS_ID ? 'informal' as const : 'formal' as const, questionId: d.questionId,
       ...(stance !== 'common' ? { winnerId: stance === 'asker' ? asker.id : other?.id } : {}), ...(by !== NEIGHBOURS_ID ? { arbiterId: by } : {}) } } : {}),
   });
-  return { state: by === PLAYER_ID ? state : appointArbiter(state, d), reactions };
+  const warned = d.otherCommunityId ? recordTextInteraction(state, d.communityId, d.otherCommunityId, `resolution-${d.questionId}`, text, citation, [asker.id, ...(other ? [other.id] : [])], true) : state;
+  if (d.intelligibility?.semanticFalseMatches.some(c => c.dangerLevel === 'dangerous')) reactions.push('The ruling rests on words the households do not share. Unless both meanings were clarified, this agreement remains unstable.');
+  return { state: by === PLAYER_ID ? warned : appointArbiter(warned, d), reactions };
 }
 
 const domainOf = (d: Dispute): ConcernDomain => domainsOf(d.question.text)[0] ?? 'authority';
@@ -197,5 +203,6 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   const cite = c.memory?.citation ?? c.entries[0]?.citation;
   const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent, conversation: memory, text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
   const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `You ask ${who}`, text: `“${asked.trim()}”\n\n${reply}`, citation: cite ? { ...cite, note: reply } : null, tick };
-  return { state: { ...s, characters, journal: [...s.journal, entry] }, reply };
+  const next = { ...s, characters, journal: [...s.journal, entry] };
+  return { state: c.communityId && cite ? recordVisitInteraction(next, c.communityId, `The stranger and ${who} spoke: “${asked.trim()}” ${reply}`, cite, c.id) : next, reply };
 }

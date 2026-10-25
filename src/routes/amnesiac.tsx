@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Amnesiac } from "@/components/exegesis/Amnesiac";
 import { AMNESIAC_SAVE_KEY, beginAmnesiac, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
+import { compressBook, decodeBook } from "@/lib/book-save";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/amnesiac")({
 });
 
 const PLAYING_KEY = "exegesis.amnesiac.open";
-const readSave = (): AmnesiacState | null => { try { const p = JSON.parse(localStorage.getItem(AMNESIAC_SAVE_KEY) ?? "null"); return isAmnesiacSave(p) ? p : null; } catch { return null; } };
+const readSave = (): AmnesiacState | null => { try { return decodeBook(localStorage.getItem(AMNESIAC_SAVE_KEY) ?? "null"); } catch { return null; } };
 
 function Page() {
   const nav = useNavigate();
@@ -34,7 +35,7 @@ function Page() {
   const fresh = () => { setConfirm(false); play(beginAmnesiac()); };
   const importBook = async (f?: File) => {
     if (!f) return;
-    try { const p = JSON.parse(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(p)); setError(""); play(p); }
+    try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(p)); setError(""); play(p); }
     catch { setError("That file is not an Exegesis Amnesiac book."); }
   };
   if (playing) return <Amnesiac initial={playing} onExit={() => { localStorage.removeItem(PLAYING_KEY); setSave(readSave()); setPlaying(null); }} />;

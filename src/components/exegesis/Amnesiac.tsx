@@ -23,6 +23,9 @@ import { Inventory, inventoryOwners } from './Inventory';
 import { createItem, itemDraft } from '@/lib/inventory';
 import { seedResidentItems } from '@/lib/resident-items';
 import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
+import { generationText, characterReading, retainReading } from '@/lib/recursive-reading';
+import { ManuscriptReadingContext } from './TextFolio';
+import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
 type Surface = 'desk' | 'atlas' | 'chronicle' | 'people';
@@ -31,7 +34,7 @@ const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'],
 const SURFACES: [Surface, string][] = [['desk', 'The Desk'], ['atlas', 'Atlas'], ['chronicle', 'Chronicle'], ['people', 'People']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
-  const [s, setS] = useState(() => seedResidentItems(initial));
+  const [s, setS] = useState(() => seedResidentItems(prepareBook(initial)));
   const [surface, setSurface] = useState<Surface>('desk');
   const [person, setPerson] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
@@ -40,13 +43,13 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const onAsk = (askerId: string, questionId: string) => setDispute({ askerId, questionId });
   const [encounter, setEncounter] = useState<EncounterTarget | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
-  const exportBook = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
+  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
+  const exportBook = () => { const url = URL.createObjectURL(new Blob([encodeBook(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
   // Reading surfaces hold the world still; active time is banked and applied when they close.
   const paused = surface === 'atlas' || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
-  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
+  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); } catch { /* storage full */ } }, [s]);
   useEffect(() => {
     let previous = performance.now();
     const resetClock = () => { previous = performance.now(); };
@@ -69,7 +72,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
 
   if (s.awakening) return <Awakening s={s} setS={setS} onExit={onExit} />;
   return (
-    <div className="min-h-screen">
+    <ManuscriptReadingContext.Provider value={(id, reading) => setS(current => !current.world ? current : { ...current, world: { ...current.world, communities: current.world.communities.map(g => g.id === id ? retainReading(g, reading) : g) } })}><div className="min-h-screen">
       <header className="sticky top-0 z-20 flex h-[4.5rem] flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-paper px-4">
         <div className="min-w-0"><p className="label">EXEGESIS AMNESIAC · Chapter {s.chapter}</p>
           <p className="label text-indigo" aria-live="polite">{paused ? 'The world holds still while you read; it grows on when you return to the desk.' : 'The world is growing.'}</p></div>
@@ -105,13 +108,14 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           {drawer === 'books' && Array.from({ length: TOTAL_BOOKS }, (_, i) => getBook(i)).map(b => <p key={b.id}><span className="seal">{b.id + 1}</span> <span className="font-display">{b.title}</span> — {b.author}, {b.year} · {b.pages} pages · <a className="underline" href={b.source} target="_blank" rel="noreferrer">source</a></p>)}
         </DialogContent>
       </Dialog>
-    </div>
+    </div></ManuscriptReadingContext.Provider>
   );
 }
 
 /** The opening screen of a new book: three places charted, one generated protagonist to accept or rename. */
 function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; onExit: () => void }) {
-  const text = s.current?.text ?? '';
+  const hero = s.characters[0];
+  const text = generationText(hero ? characterReading(s, hero) : undefined, s.current?.text ?? '');
   const [variant, setVariant] = useState(0);
   const draft = awakeningDraft(text, variant);
   const [name, setName] = useState(draft.name), [note, setNote] = useState(draft.note), [memory, setMemory] = useState(draft.memory);
@@ -120,7 +124,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
     <p className="label">A new book · Chapter 1</p><h1 className="text-4xl">You wake on a surveyed shore</h1>
     <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} fit /></div>
     <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
-      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
+      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{s.current?.text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
       <div className="space-y-3">
         <label className="label block">Your name<input className="field mt-1" aria-label="Protagonist name" value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="label block">You remember<input className="field mt-1" aria-label="Foundational memory" value={memory} onChange={e => setMemory(e.target.value)} /></label>

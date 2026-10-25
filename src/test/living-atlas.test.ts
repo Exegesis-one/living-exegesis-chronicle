@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placeDialect, placeName } from '../lib/naming';
 import { nextInfill, surveyBorder, withinSurvey } from '../lib/atlas';
+import { generationText } from '../lib/recursive-reading';
 import { advanceLivingAtlas, applyRoll, chartPlace, emptyAmnesiac, rollDice, suggestEntry, visitCommunity, writeJournal, type AmnesiacState } from '../lib/amnesiac';
 
 function inscribed(s: AmnesiacState) { return writeJournal(applyRoll(s,rollDice(() => 0)), 'A reading', 'The traveller pauses beside a river.'); }
@@ -55,7 +56,9 @@ describe('continuous saved atlas growth', () => {
     if(!resident) throw new Error('Missing resident');
     const entry = resident.entries[0];
     if(!entry) throw new Error('Missing name');
-    expect(entry.value).toBe(suggestEntry(entry.citation.text,'character',{field:'Name',dialectIndex:0}).title);
+    if (!resident.reading) throw new Error('Missing local recursive reading');
+    expect(resident.reading.depth).toBe(2);
+    expect(entry.value).toBe(suggestEntry(generationText(resident.reading, entry.citation.text),'character',{field:'Name',dialectIndex:0}).title);
     expect(entry.citation.cite).toContain('folio');
     s=advanceLivingAtlas(s,30_000);
     expect(s.world?.communities).toHaveLength(1);

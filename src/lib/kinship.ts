@@ -11,6 +11,7 @@ import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
 import { inheritFigure } from './portrait';
 import { personalMemory } from './memory';
+import { generationText, readingForCitation, retainReading } from './recursive-reading';
 
 export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number; /** Which parent each inherited bodily feature came from. */ features?: Partial<Record<string, 'mother' | 'father' | 'own'>> }
 export const KIN_STEPS = 4;
@@ -117,7 +118,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const fem = hash(`${id}#sex`) % 2 === 1;
     const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === g.siteId));
     const text = mother.memory?.citation.text ?? mother.entries[0]!.citation!.text;
-    const given = personName(`${text} ${id}`, tick % 7, fem, dialectIndex).name.split(/\s+/)[0] ?? 'Child';
+    const recursive = readingForCitation({ ...s, world }, g, mother.memory?.citation.cite ?? mother.entries[0]?.citation.cite ?? '');
+    const localText = generationText(recursive, text);
+    const given = personName(`${localText} ${id}`, tick % 7, fem, dialectIndex).name.split(/\s+/)[0] ?? 'Child';
     const name = `${given} ${surnameOf(father)}`;
     const share = (p: CharacterCard) => Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, Math.floor((v ?? 0) / 3)])) as Partial<Record<Material, number>>;
     const keep = (p: CharacterCard, given: Partial<Record<Material, number>>) => ({ ...lifeOf(p), stores: Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, (v ?? 0) - (given[m as Material] ?? 0)])) });
@@ -136,7 +139,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
     const own = personalMemory(text, id, 4 + hash(`${id}#memage`) % 6);
     const child: CharacterCard = {
-      id, communityId: g.id, questions: [], heard: [...(mother.heard ?? []), ...(mother.memory ? [mother.memory.text] : [])].slice(-3), capacities, figure,
+      id, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(mother.heard ?? []), ...(mother.memory ? [mother.memory.text] : [])].slice(-3), capacities, figure,
       ...(mother.memory ? { memory: { ...mother.memory, text: own.replace(/^./, x => x.toUpperCase()), citation: { ...mother.memory.citation, note: own } } } : {}),
       kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: fem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year, features },
       bonds: { [mother.id]: 2, [father.id]: 2 },
@@ -149,7 +152,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     put({ ...mother, kin: { ...mk, children: [...(mk.children ?? []), id] }, life: keep(mother, fromM) });
     put({ ...father, kin: { ...fk, children: [...(fk.children ?? []), id] }, life: keep(father, fromF) });
     put(child);
-    world.communities = world.communities.map(x => x.id === g.id ? { ...x, residents: [...x.residents, id] } : x);
+    world.communities = world.communities.map(x => x.id === g.id ? { ...retainReading(x, recursive), residents: [...x.residents, id] } : x);
     events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, id], text: `${name} was born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
   }
   const order = [...s.characters.map(c => c.id), ...[...chars.keys()].filter(id => !s.characters.some(c => c.id === id))];
