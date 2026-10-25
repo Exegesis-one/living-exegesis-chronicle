@@ -108,9 +108,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
   const total = residents().length;
   const capacity = POPULATION_CAP * (1 + input.places.filter(p => p.founder).length);
   const mothers = residents().filter(c => { const k = kinOf(c); return k.sex === 'f' && k.spouseId && kinAge(c, s) <= 44 && (k.children?.length ?? 0) < MAX_CHILDREN; });
-  for (const mother of mothers.slice(0, total < capacity ? 2 : 0)) {
+  for (const mother of mothers.slice(0, total < capacity ? 4 : 0)) {
     const mk = kinOf(mother), father = chars.get(mk.spouseId!);
-    if (!father || lifeOf(mother).food + lifeOf(father).food < 5 || hash(`${mother.id}:${tick}:birth`) % 3) continue;
+    if (!father || lifeOf(mother).food + lifeOf(father).food < 5 || hash(`${mother.id}:${tick}:birth`) % 2) continue;
     const g = world.communities.find(x => x.id === mother.communityId);
     if (!g) continue;
     const fk = kinOf(father), id = `born-${tick}-${mother.id}`;

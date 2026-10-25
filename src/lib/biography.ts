@@ -64,7 +64,7 @@ export function biographyOf(s: AmnesiacState, c: CharacterCard): Biography {
   const ageAt = (y: number) => Math.max(0, Math.min(age, y - born));
   const uniqueLog = life.log.filter((e, i, xs) => e.kind !== 'tale' && xs.findIndex(x => x.text === e.text) === i);
   for (const e of uniqueLog.slice(-3)) { const y = chronicleYear(e.tick); archive.push({ age: ageAt(y), year: y, kind: 'recent', text: e.text.replace(/\.?$/, '.') }); }
-  for (const r of (c.recollections ?? []).filter(r => r.withId !== 'player').slice(-2)) { const y = chronicleYear(r.tick); archive.push({ age: ageAt(y), year: y, kind: 'recent', text: r.text.replace(/\.?$/, '.') }); }
+  for (const r of (c.recollections ?? []).filter(r => r.withId !== 'player' && chronicleYear(r.tick) - born >= 14).slice(-2)) { const y = chronicleYear(r.tick); archive.push({ age: ageAt(y), year: y, kind: 'recent', text: r.text.replace(/\.?$/, '.') }); }
   // Distinct beats only, in the order they were lived.
   const seen = new Set<string>();
   const distinct = archive.filter(m => !seen.has(m.text) && (seen.add(m.text), true));
@@ -147,7 +147,7 @@ export function lifeEpochs(s: AmnesiacState, c: CharacterCard): LifeEpoch[] {
       const who = name(e.withId);
       add(e.kind === 'environment' ? 'Observations' : e.kind === 'tale' ? 'Beliefs and doubts' : 'Interactions', `age ${chronicleYear(e.tick) - born}: ${e.text}${who && !e.text.includes(who) ? ` (with ${who})` : ''}`);
     }
-    for (const r of (c.recollections ?? []).filter(r => inSpan(chronicleYear(r.tick)))) add(r.stance === 'denied' ? 'Wounds' : 'Interactions', `age ${chronicleYear(r.tick) - born}: ${r.text}`);
+    for (const r of (c.recollections ?? []).filter(r => inSpan(chronicleYear(r.tick)) && chronicleYear(r.tick) - born >= 14)) add(r.stance === 'denied' ? 'Wounds' : 'Interactions', `age ${chronicleYear(r.tick) - born}: ${r.text}`);
     for (const st of (life.stories ?? []).filter(x => inSpan(chronicleYear(x.tick)))) add('Beliefs and doubts', `age ${chronicleYear(st.tick) - born}: ${st.held === 'believes' ? 'came to believe' : st.held === 'doubts' ? 'heard and doubted' : `took to heart that ${st.tenet}, from`} “${st.text}”${st.fromId && name(st.fromId) ? `, as ${name(st.fromId)} told it` : ''}`);
     for (const w of incidentsWitnessed(s, c).filter(w => inSpan(w.year))) add('Interactions', `age ${w.year - born}: was there when ${name(w.ofId)} ${w.text.replace(new RegExp(`\\b${(name(c.id) ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), 'them')}`);
     for (const m of neighbourhood) for (const e of m.episodes.filter(e => inSpan(e.year))) add(m.tone === 'bitter' || m.tone === 'wary' ? 'Wounds' : 'Interactions', `age ${e.year - born}: ${e.text}`);
