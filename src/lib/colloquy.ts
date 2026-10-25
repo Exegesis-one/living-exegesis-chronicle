@@ -62,13 +62,14 @@ function converse(s: AmnesiacState, a: CharacterCard, b: CharacterCard, st: Stra
     memories.set(listener.id, reply.memory);
     const pedagogy = lesson && t === 0 ? exemplarFor(listener, exemplarIndex ?? 0).reading : undefined;
     const text = `${reply.body.replace(/^“|”$/g, '')}${pedagogy ? ` My reading of ${pedagogy.label}: ${pedagogy.maxim}` : ''}`;
+    if (pedagogy) memories.set(listener.id, { ...reply.memory, fact: { topic: 'interpretation', claim: pedagogy.maxim, source: 'interpretation', cite: pedagogy.citation?.cite } });
     lines.push({ by: speaker.id, text: said }, { by: listener.id, text });
     utility.turns++;
     const hostile = ['insult', 'threat'].includes(reply.intent) || /Enough|watch your/i.test(text);
     const engaged = !BALK.test(text) && !hostile;
     const repeated = seen.has(text); seen.add(text);
     if (repeated) utility.repetition++;
-    if (engaged && !repeated && (reply.memory.fact || ['reasoned', 'origin', 'lore', 'preference', 'need', 'belongings', 'story'].includes(reply.intent) || text.length > 60)) utility.grounded++;
+    if (engaged && !repeated && (pedagogy || reply.memory.fact || ['reasoned', 'origin', 'lore', 'preference', 'need', 'belongings', 'story'].includes(reply.intent))) utility.grounded++;
     if (engaged && /\?/.test(text)) utility.reciprocal++;
     if (t > 0 && engaged && /what do you mean|what have you seen|why do you say/i.test(said)) utility.repairs++;
     if (hostile) { utility.hostile = true; break; }
@@ -98,7 +99,11 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
     const record = (i: number, j: number, e: number, st: Strategy, exemplarIndex?: number) => {
       const me = talkers[i], listener = talkers[j], a = people[i], b = people[j];
       if (!me || !listener || !a || !b) return;
-      const form = exemplarIndex === undefined ? preferredForm(me.learning) : 'inquire';
+      // Seeded exploration prevents the first winning form from becoming the only form ever tried.
+      const explore: ConversationForm[] = ['inquire', 'explain', 'repair', 'boundary'];
+      const form = exemplarIndex !== undefined ? 'inquire' : e % 4 === 0
+        ? explore[hash(`${communityId}:${e}:${i}:form`) % explore.length] ?? 'inquire'
+        : preferredForm(me.learning);
       const r = converse(s, a, b, st, form, `${communityId}:${e}:${i}`, new Map(talkers.map(t => [t.id, t.learning])), exemplarIndex);
       const learned = learnConversation(me.learning, form, r.utility, me.adept);
       me.learning = learned.learning;
