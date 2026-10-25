@@ -189,7 +189,7 @@ export function iterateReading(source: LensText, steps: { method: HermeneuticalM
     if (ancestry.length < i) return; // stopped
     const out = OPERATORS[step.method](prop, step.lens.text);
     const c = checkCoherence(out);
-    if (c < 0.3) return;
+    if (c < 0.3 && i > 0) return; // the first reading always stands; later ones must survive questioning
     ancestry.push({ sourceAddress: source.address ?? null, sourceText: i === 0 ? source.text : prop, lensMethod: step.method, lensSource: step.lens.label, outputProposition: out, iteration: i + 1, tick, communityId, ...(source.mutated || step.lens.mutated ? { mutated: true } : {}) });
     prop = out; coherence = c;
   });

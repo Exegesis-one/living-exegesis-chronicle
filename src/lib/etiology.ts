@@ -67,7 +67,7 @@ export function genesisTales(s: AmnesiacState, g: Community): Tale[] {
   const count = 2 + (h % 2);
   const chosen: Phenomenon[] = [];
   for (let i = 0; chosen.length < count && i < pool.length * 2; i++) {
-    const p = pool[(h + i * 7) % pool.length]!;
+    const p = pool[(h + i) % pool.length]!;
     if (!chosen.includes(p)) chosen.push(p);
   }
   const founded = Math.max(0, nowYear(s) - 60);

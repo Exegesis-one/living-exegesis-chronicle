@@ -101,7 +101,7 @@ export function readingProfile(s: AmnesiacState, c: CharacterCard): ReadingProfi
   const born = now - age;
   // Triggers: coming of age, events the person lived through, middle age, old age.
   const triggers: { age: number; year: number; text: string }[] = [];
-  if (age >= 15) triggers.push({ age: 15, year: born + 15, text: 'coming of age, the first reading' });
+  triggers.push(age >= 15 ? { age: 15, year: born + 15, text: 'coming of age, the first reading' } : { age, year: now, text: 'the first tales heard as a child' });
   (s.world?.events ?? []).filter(e => e.year > born + 15 && (e.witnesses?.includes(c.id) || (e.settlementId === c.communityId && /death|raid|ruling|flood|blight|crime/.test(e.kind)))).slice(0, 3)
     .forEach(e => triggers.push({ age: e.year - born, year: e.year, text: `${e.kind}: ${e.text}` }));
   if (age >= 35) triggers.push({ age: 35, year: born + 35, text: 'the middle years, testing what was held' });
