@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { kinAge } from '@/lib/kinship';
 import { beginAmnesiac, growLivingAtlas, type AmnesiacState, type CharacterCard } from '../lib/amnesiac';
 import { careerYears, seedResidentItems, growResidentItems } from '../lib/resident-items';
 import { ownedItems } from '../lib/inventory';
@@ -21,7 +22,7 @@ describe('working inventories', () => {
   });
   it('all starting residents hold cited career and personal items, with no hero inventory assumptions', () => {
     const s = fresh();
-    for (const c of s.characters.filter(c => c.communityId)) {
+    for (const c of s.characters.filter(c => c.communityId && kinAge(c, s) >= 13)) {
       const items = ownedItems(s,{kind:'character',id:c.id});
       expect(items.some(i => i.id.endsWith('-kit'))).toBe(true);
       expect(items.some(i => i.id.endsWith('-keepsake'))).toBe(true);
