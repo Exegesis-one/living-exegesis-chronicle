@@ -5,6 +5,7 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { dictionaryEntry } from './dictionary';
+import { educatedReply } from './education';
 import { lifeOf } from './livelihood';
 import { capacitiesOf } from './niche';
 import type { Mind } from './mind';
@@ -94,6 +95,9 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
     const v = r.verb!, o = (r.object ?? '').trim();
     return [`${cap1(v)}${o ? ` ${o === 'me' ? 'you' : o}` : ''}? I'm a ${trade}, not one who would ${v}. ${adept ? `Find whoever does that work here — or tell me why you'd ask a ${trade}.` : `Ask elsewhere.`}`];
   }
+  // Everyone was schooled as a child: answer any common subject from their own taught opinion.
+  const taught = educatedReply(s, c, asked);
+  if (taught) return [taught];
   if (r.unknown) {
     return [adept ? `"${r.unknown}" — that's no word we use here. Say what it does, and I'll tell you what a ${trade} would make of it.`
       : `I don't know the word "${r.unknown}". Say it plainer.`];
