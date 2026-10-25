@@ -32,7 +32,7 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>{children}</g>;
 }
 
-export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: (x: number, y: number) => void }) {
+export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: ((x: number, y: number) => void) | undefined }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));

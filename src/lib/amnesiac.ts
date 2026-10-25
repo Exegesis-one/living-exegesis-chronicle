@@ -311,7 +311,7 @@ export function surveyCellAt(s: AmnesiacState, x: number, y: number): AmnesiacSt
   const nearest = [...s.places].sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y)).slice(0, 3);
   const site: InfillSite = {
     id: `infill-${world.infill.length}`, ...point, name: cell.name, terrain: cell.terrain, description: cell.description,
-    anchors: nearest.map(p => p.id), rule: 'field survey', flora: cell.flora, fauna: cell.fauna[0], stage: cell.stage,
+    anchors: nearest.map(p => p.id), rule: 'field survey', flora: cell.flora, stage: cell.stage, ...(cell.fauna[0] ? { fauna: cell.fauna[0] } : {}),
   };
   return { ...s,
     world: { ...world, infill: [...world.infill, site] },

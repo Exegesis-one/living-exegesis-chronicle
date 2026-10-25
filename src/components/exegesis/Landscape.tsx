@@ -27,7 +27,7 @@ export function LandscapePlate({ name, description, terrain, seed, className }: 
 }
 
 /** A full woodblock scene of one surveyed cell: named species from the field guide drawn as engraved forms. */
-export function ScenePlate({ name, flora, fauna, stage = 1, seed = 0 }: { name: string; flora?: string[]; fauna?: string[]; stage?: number; seed?: number }) {
+export function ScenePlate({ name, flora, fauna, stage = 1, seed = 0 }: { name: string; flora?: string[] | undefined; fauna?: string[] | undefined; stage?: number | undefined; seed?: number | undefined }) {
   const species = (flora ?? []).map(f => f.split(' (')[0] ?? f);
   const trees = species.slice(0, 2), plants = species.slice(2, 5);
   const beasts = (fauna ?? []).map(f => f.split(' — ')[0] ?? f);
