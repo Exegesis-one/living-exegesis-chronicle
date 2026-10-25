@@ -3,7 +3,8 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { FOODS, lifeOf } from './livelihood';
-import { conceptsIn, knownConcepts, type Category } from './ontology';
+import { normalise, knownConcepts, type Category } from './ontology';
+import { dictionaryEntry } from './dictionary';
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour';
 const occupationOf = (c: CharacterCard) => c.entries.find(e => e.field === 'Occupation')?.value ?? 'labourer';
@@ -21,8 +22,8 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
   const known = knownConcepts(job, terrain);
   const familiar = known.includes(word);
   const items = (s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id);
-  const related = conceptsIn(category).filter(w => w !== word);
-  const matches = items.filter(i => new RegExp(`\\b${word}`, 'i').test(`${i.name} ${i.description}`) || related.slice(0, 12).some(r => new RegExp(`\\b${r}`, 'i').test(i.name)));
+  const matches = items.filter(i => (`${i.name} ${i.description}`.toLowerCase().match(/[a-z]+/g) ?? []).some(w => normalise(w) === word));
+  const gloss = dictionaryEntry(word)?.gloss;
   const asksHave = /\b(have|got|own|carry|any|spare)\b/.test(asked);
   const place = community?.name ?? 'here';
   const remembered = [...life.log].reverse().find(e => new RegExp(`\\b${word}`, 'i').test(e.text));
@@ -30,8 +31,8 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
   switch (category) {
     case 'clothing': {
       const worn = matches[0];
-      const own = worn ? `${worn.name.replace(/^./, x => x.toUpperCase())} — ${wears(worn.id)}.` : `Aye. One ${word} on my back and another hanging by the hearth, though both have seen better years.`;
-      return [asksHave ? own : `A ${word}? ${own}`, `${seasonOf(s) === 'winter' ? 'In this cold' : 'Most days'} a ${job} wears what lasts. Mine is ${wears(word)}.${memoryLine}`];
+      const own = worn ? `${worn.name.replace(/^./, x => x.toUpperCase())} — ${wears(worn.id)}.` : `No ${word} among the garments I can account for. ${gloss ? `I know the word: ${gloss}` : 'We wear what lasts here.'}`;
+      return [asksHave ? own + memoryLine : `A ${word}? ${own}${memoryLine}`];
     }
     case 'food': {
       const food = FOODS.find(f => (life.stores[f] ?? 0) > 0);
@@ -54,7 +55,7 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
     }
     case 'tools': {
       const tool = matches[0];
-      return [tool ? `I keep ${tool.name}. ${wears(tool.id).replace(/^./, x => x.toUpperCase())}, but it does the job.` : familiar ? `Of course — no ${job} works without ${article(word)} ${word}. Mine is ${wears(word)}.` : `I've no ${word}. A ${job} has little call for one.`];
+      return [tool ? `I keep ${tool.name}. ${wears(tool.id).replace(/^./, x => x.toUpperCase())}, but it does the job.` : `I've no ${word} in my belongings. ${familiar ? `A ${job} has use for ${article(word)} ${word}.` : gloss ? `I know the word: ${gloss}` : `A ${job} has little call for one.`}${memoryLine}`];
     }
     case 'family': {
       const surname = nameOf(c).split(/\s+/).at(-1) ?? '';

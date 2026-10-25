@@ -4,6 +4,7 @@ import { ledgerOf, distanceTo, type WorldEvent } from './events';
 import { hash } from './library';
 import { lifeOf } from './livelihood';
 import { ownedItems } from './inventory';
+import { cohereResponse } from './coherence';
 
 export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
 /** Trade interests are entitlements a speaker argues for, never historical proof. */
@@ -98,8 +99,8 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
     const style = hash(`${c.id}:${e.id}:${concern}`) % 3;
     const fact = `year ${e.year}: ${e.text.replace(/[.]+$/, '')}`;
     const text = style === 0 ? `${source} ${fact}. In my ${trade}'s work, that bears on ${reason.risk}; we should ${reason.safeguard}.`
-      : style === 1 ? `Before we decide “${concern}”, consider ${fact}. ${witnessed ? 'I was involved' : 'I know it through the surviving account'}, not through a claim to own it. A ${trade} needs us to ${reason.safeguard}.`
-      : `My work as a ${trade} makes me ask us to ${reason.check}. Why? In ${fact}; ${witnessed ? 'I saw the consequences' : 'that is the recorded history, not my own eyewitness testimony'}.`;
+      : style === 1 ? `Before we decide “${concern}”, consider this: ${fact}. ${witnessed ? 'I was involved' : 'I know it through the surviving account'}, not through a claim to own it. A ${trade} needs us to ${reason.safeguard}.`
+      : `My work as a ${trade} makes me ask us to ${reason.check}. Why? The record for ${fact}. ${witnessed ? 'I saw the consequences' : 'That is the recorded history, not my own eyewitness testimony'}.`;
     g.push({ key: `event:${e.id}:${domain}`, weight: 4 + (witnessed ? 1 : 0), text, citation: e.citation, eventId: e.id, domain });
   }
   for (const domain of domains.length ? domains : [primary]) {
@@ -111,7 +112,7 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   if (domains.includes('food') && l.food <= 2) g.push({ key: 'need:food', weight: 3, domain: 'food', text: `My own food reserve is ${l.food}. That makes ${EFFECT.food.risk} urgent for me, but I still need an honest count before we divide anything.` });
   const item = ownedItems(s, { kind: 'character', id: c.id }).find(i => domainsOf(`${i.name} ${i.description}`).some(d => domains.includes(d)));
   if (item) g.push({ key: `item:${item.id}`, weight: 2.5, domain: primary, citation: item.citation, text: `I own ${item.name}; its history is recorded as ${item.citation.note}. That is the possession I can account for, not a claim to everything mentioned in “${concern}”.` });
-  return g.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
+  return g.map(ground => ({ ...ground, text: cohereResponse(ground.text) })).sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
 }
 export function councilProposal(c: CharacterCard, ground: ObjectionGround): string {
   return `calls for evidence from ${responsibility(tradeOf(c))} so the council can ${EFFECT[ground.domain].check}`;

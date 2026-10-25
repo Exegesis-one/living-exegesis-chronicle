@@ -8,6 +8,8 @@ import { mindsetOf, reflect } from './mythos';
 import { thinkerOf } from './philosophy';
 import { conceptsMentioned } from './ontology';
 import { commonAnswer } from './common-knowledge';
+import { definitionAsked } from './dictionary';
+import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
 export { parseSpeech } from './speech';
@@ -70,11 +72,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = c.bonds?.['player'] ?? 0;
+  const definition = definitionAsked(p0.text);
   const socialPlan = planSocial(p0, m, prior);
   const thread = prior?.thread;
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
-  const followup = !socialPlan && !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
+  const followup = !definition && !socialPlan && !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
     && !['offer', 'promise', 'evidence', 'confession', 'request', 'trade', 'insult', 'threat', 'greeting', 'farewell', 'proof', 'contradict', 'repeat', 'curiosity'].includes(p0.act);
   const p = { ...p0, act: followup ? 'followup' as SpeechAct : p0.act };
   let fact: ConversationFact | undefined = followup || ['proof', 'contradict', 'detail', 'repeat', 'cause', 'challenge'].includes(p.act) ? prior?.fact : undefined;
@@ -84,7 +87,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const tellMemory = (x: MindMemory, opener = true) => {
     const e = x.event.replace(/^(the stranger|they)\b/i, w => w);
     const clause = x.kind === 'childhood' ? `I remember ${e}` : x.kind === 'turning' ? (/^i (was|remember)\b/i.test(e) ? e.replace(/^./, ch => ch.toUpperCase()) : `I was changed by ${e}`) : /^learned\b/i.test(e) ? `I ${e}` : firstPerson(e.replace(/^./, ch => ch.toUpperCase()));
-    return opener ? `When I was ${spokenAge(x.ageAtEvent)}, ${clause.replace(/^I\b/, 'I')}` : clause;
+    return opener ? /^I was there when\b/.test(clause) ? `${clause}. I was ${spokenAge(x.ageAtEvent)} then` : `When I was ${spokenAge(x.ageAtEvent)}, ${clause}` : clause;
   };
   const asMemory = (x: MindMemory) => { fact = { topic: 'memory', claim: x.kind === 'childhood' && c.memory ? c.memory.text : x.event, source: 'remembered', cite: c.memory?.citation.cite }; next = { kind: 'memory', id: x.id }; };
   const asBelief = (b: MindBelief) => { fact = { topic: 'belief', claim: b.statement, source: b.source === 'heard' ? 'heard' : 'interpretation' }; next = { kind: 'belief', id: b.id }; };
@@ -105,7 +108,11 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const common = conceptsMentioned(p.text).find(x => !(x.category === 'food' && p.topic === 'food'));
   const neighbour = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && p.text.includes(name(x).toLowerCase()));
 
-  if (socialPlan) {
+  if (definition) {
+    options = [definition.gloss];
+    fact = { topic: 'definition', claim: definition.gloss, source: 'heard', cite: definition.cite };
+    next = undefined; intent = 'definition';
+  } else if (socialPlan) {
     options = socialPlan.options; fact = socialPlan.fact; next = undefined;
   } else if (p.act === 'followup' && thread) {
     const sub = /\b(say|said|words|tell|told|speak)\b/.test(p.text) ? 'said' : /^who\b/.test(p.text) ? 'who' : /^when\b|how old/.test(p.text) ? 'when' : /^where\b/.test(p.text) ? 'where' : /^why\b|how come/.test(p.text) ? 'why' : 'next';
@@ -226,9 +233,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const planned = body;
   const cadence = speechPedigree(s, c).cadence;
   if (!['acknowledge', 'thanks', 'farewell'].includes(p.act)) {
-    if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
+    if (cadence === 1 && !definition) body = body.replace(/\. (I|The|A|An|That|This|It|We|They|He|She|My|Our|But|And)\b/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
+  body = cohereResponse(body);
   const memory: ConversationMemory = { asked, reply: body, fact, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
   return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
 }
