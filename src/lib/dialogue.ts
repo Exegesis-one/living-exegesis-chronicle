@@ -240,6 +240,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       options = [reasoned.body];
       fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
       next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
+    } else if (thread?.kind === 'belief' && short) {
+      // A short press on an open claim ("Decide what?", "Why?") walks one step deeper.
+      const prop = claimChain(s, c).find(x => x.id === thread.id) ?? claimChain(s, c)[0];
+      if (prop) {
+        fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
+        options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
+      } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
     } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
   }
 
