@@ -15,7 +15,7 @@ const at = <T,>(xs: T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
 const cap1 = (t: string) => t.replace(/^./, x => x.toUpperCase());
 
 /** Verb stems a trade can hear as a command about its own work. */
-const TRADE_VERBS: [RegExp, RegExp, string][] = [
+export const TRADE_VERBS: [RegExp, RegExp, string][] = [
   [/herd|shep|graz|drover/, /^(herd|graze|shepherd|drove|pen)$/, 'beasts with four legs'],
   [/fish|net|boat/, /^(fish|net|catch|gut)$/, 'fish, and they at least hold still once caught'],
   [/smith|forge|iron/, /^(forge|hammer|shoe|temper|smith)$/, 'iron'],

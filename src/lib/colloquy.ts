@@ -90,6 +90,8 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
   const key = `${communityId}|${people.map(p => p.id).join(',')}|${era}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  computing = true;
+  try {
   const talkers: Talker[] = people.map(p => ({ id: p.id, weights: blank(), fluency: 0, talks: 0, wins: 0, best: 'ask-work', adept: aptitudeOf(p) }));
   const exchanges: Exchange[] = [];
   const n = people.length;
@@ -122,6 +124,7 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
   if (cache.size > 64) cache.clear();
   cache.set(key, out);
   return out;
+  } finally { computing = false; }
 }
 
 /** Which strategy a player line resembles, so listeners can judge it by what has worked locally. */
@@ -145,6 +148,23 @@ export function colloquialReception(s: AmnesiacState, c: CharacterCard, text: st
   if (!heard.length) return 0;
   const rate = heard.filter(x => x.success).length / heard.length;
   return rate >= 0.6 ? 1 : rate <= 0.25 ? -1 : 0;
+}
+
+let computing = false;
+
+/** Pairs whose exchanges keep failing carry a standing quarrel; derived from the record, never saved. */
+export function feudsOf(s: AmnesiacState, c: CharacterCard): { otherId: string; clashes: number }[] {
+  // Never rebuild the colloquy from inside one of its own exchanges.
+  if (computing) return [];
+  const col = c.communityId ? colloquyOf(s, c.communityId) : undefined;
+  if (!col) return [];
+  const count = new Map<string, number>();
+  for (const x of col.exchanges) {
+    if (x.success) continue;
+    const other = x.speakerId === c.id ? x.listenerId : x.listenerId === c.id ? x.speakerId : undefined;
+    if (other) count.set(other, (count.get(other) ?? 0) + 1);
+  }
+  return [...count].filter(([, n]) => n >= 2).map(([otherId, clashes]) => ({ otherId, clashes }));
 }
 
 /** Ranks residents for authority by fluency: talkers who win conversations are trusted to settle them. */
