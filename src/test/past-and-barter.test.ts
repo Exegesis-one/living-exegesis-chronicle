@@ -11,7 +11,7 @@ const resident = s.characters.find(x => x.id === g.residents[0])!;
 
 describe('questions about the past', () => {
   it.each(['what happened here before?', 'what was it like when you were young?', 'tell me about the old days', 'do you remember your childhood?'])('%s gets a real answer', q => {
-    const r = answerDialogue(s, resident, q, '', undefined, { kind: 'visit' });
+    const r = answerDialogue(s, resident, q, '', undefined, { kind: 'visit', withId: resident.id });
     expect(r.body.length).toBeGreaterThan(10);
     expect(r.body).not.toMatch(/don't follow|means nothing|say it plainer|don't know the word/i);
   });
