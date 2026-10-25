@@ -108,7 +108,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           {drawer === 'books' && Array.from({ length: TOTAL_BOOKS }, (_, i) => getBook(i)).map(b => <p key={b.id}><span className="seal">{b.id + 1}</span> <span className="font-display">{b.title}</span> — {b.author}, {b.year} · {b.pages} pages · <a className="underline" href={b.source} target="_blank" rel="noreferrer">source</a></p>)}
         </DialogContent>
       </Dialog>
-    </div>
+    </div></ManuscriptReadingContext.Provider>
   );
 }
 
