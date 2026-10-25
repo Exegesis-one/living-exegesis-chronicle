@@ -23,6 +23,7 @@ import { Inventory, inventoryOwners } from './Inventory';
 import { createItem, itemDraft } from '@/lib/inventory';
 import { seedResidentItems } from '@/lib/resident-items';
 import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
+import { generationText, characterReading } from '@/lib/recursive-reading';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
 type Surface = 'desk' | 'atlas' | 'chronicle' | 'people';
@@ -111,7 +112,8 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
 
 /** The opening screen of a new book: three places charted, one generated protagonist to accept or rename. */
 function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; onExit: () => void }) {
-  const text = s.current?.text ?? '';
+  const hero = s.characters[0];
+  const text = generationText(hero ? characterReading(s, hero) : undefined, s.current?.text ?? '');
   const [variant, setVariant] = useState(0);
   const draft = awakeningDraft(text, variant);
   const [name, setName] = useState(draft.name), [note, setNote] = useState(draft.note), [memory, setMemory] = useState(draft.memory);
@@ -120,7 +122,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
     <p className="label">A new book · Chapter 1</p><h1 className="text-4xl">You wake on a surveyed shore</h1>
     <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} fit /></div>
     <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
-      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
+      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{s.current?.text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
       <div className="space-y-3">
         <label className="label block">Your name<input className="field mt-1" aria-label="Protagonist name" value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="label block">You remember<input className="field mt-1" aria-label="Foundational memory" value={memory} onChange={e => setMemory(e.target.value)} /></label>

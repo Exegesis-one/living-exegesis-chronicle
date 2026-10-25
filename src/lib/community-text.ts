@@ -48,12 +48,16 @@ function sourceCorpus(): readonly CommunityPassage[] {
 export function createCommunityText(communityId: string): CommunityText {
   return { communityId, passages: [...sourceCorpus()], overallDivergence: 0, lastMutatedTick: -1 };
 }
-export function textOf(g: Community): CommunityText { return g.text ?? createCommunityText(g.id); }
+const legacyTexts = new Map<string, CommunityText>();
+export function textOf(g: Community): CommunityText {
+  if (g.text) return g.text;
+  const text = legacyTexts.get(g.id) ?? createCommunityText(g.id); legacyTexts.set(g.id, text); return text;
+}
 export function sourceForm(a: CitationCoordinate | null): string { sourceCorpus(); return a ? sources.get(addressKey(a)) ?? '' : ''; }
 export function passageIn(g: Community, address: CitationCoordinate): CommunityPassage | undefined {
   return textOf(g).passages.find(p => addressKey(p.sourceAddress) === addressKey(address));
 }
-const words = (s: string) => s.toLowerCase().match(/[a-z]+/g) ?? [];
+const words = (s: string): string[] => s.toLowerCase().match(/[a-z]+/g) ?? [];
 function similarity(a: string, b: string): number {
   if (a === b) return 1;
   if (a === '[lost]' || b === '[lost]') return 0;
