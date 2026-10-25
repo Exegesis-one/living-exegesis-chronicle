@@ -25,3 +25,35 @@ export function Landscape({ description, terrain, seed = 0 }: { description: str
 export function LandscapePlate({ name, description, terrain, seed, className }: { name: string; description: string; terrain?: Terrain | undefined; seed: number; className?: string }) {
   return <svg viewBox="0 0 160 90" className={className ?? 'aspect-video w-full border border-ink/40 bg-paper'} role="img" aria-label={`Illustrated atlas of ${name}`}><Landscape description={description} terrain={terrain} seed={seed} /></svg>;
 }
+
+/** A full woodblock scene of one surveyed cell: named species from the field guide drawn as engraved forms. */
+export function ScenePlate({ name, flora, fauna, stage = 1, seed = 0 }: { name: string; flora?: string[]; fauna?: string[]; stage?: number; seed?: number }) {
+  const species = (flora ?? []).map(f => f.split(' (')[0] ?? f);
+  const trees = species.slice(0, 2), plants = species.slice(2, 5);
+  const beasts = (fauna ?? []).map(f => f.split(' — ')[0] ?? f);
+  const treeCount = Math.min(5, Math.max(trees.length, stage >= 3 ? 4 : stage >= 2 ? 3 : 1));
+  const r = (i: number, salt: number) => (seed >>> (i * 5 + salt)) % 100 / 100;
+  return <svg viewBox="0 0 200 120" className="aspect-[5/3] w-full border border-ink/40 bg-paper" role="img" aria-label={`Woodblock scene of ${name}`}>
+    <path d="M0 96 Q50 90 100 94 T200 92 V120 H0Z" className="fill-paper-deep" />
+    <path d="M0 96 Q50 90 100 94 T200 92" fill="none" className="stroke-ink" strokeWidth="0.7" />
+    {[0, 1, 2].map(i => <path key={i} d={`M${10 + i * 60} ${104 + i * 3} q20 -3 40 0`} fill="none" className="stroke-ink/40" strokeWidth="0.4" />)}
+    {Array.from({ length: treeCount }, (_, i) => {
+      const x = 22 + i * (160 / Math.max(1, treeCount - 1 || 1)) + (r(i, 0) - 0.5) * 18, h = 34 + r(i, 1) * 22, w = 12 + r(i, 2) * 8;
+      const round = (seed >>> (i * 7)) % 2 === 0;
+      return <g key={i} data-species={trees[i % Math.max(1, trees.length)] ?? 'tree'}>
+        <path d={`M${x} 96 v-${h * 0.4}`} className="stroke-ink" strokeWidth="1.6" />
+        {round
+          ? <><circle cx={x} cy={96 - h * 0.4 - w * 0.5} r={w * 0.62} className="fill-ink" /><circle cx={x - w * 0.2} cy={96 - h * 0.4 - w * 0.62} r={w * 0.3} className="fill-paper" opacity="0.25" /></>
+          : <path d={`M${x - w * 0.6} ${96 - h * 0.35} L${x} ${96 - h} L${x + w * 0.6} ${96 - h * 0.35}Z`} className="fill-ink" />}
+      </g>;
+    })}
+    {plants.map((p, i) => { const x = 14 + i * 46 + r(i, 3) * 14; return <g key={p} data-species={p}>
+      <path d={`M${x} 98 q-2 -7 -5 -9 M${x} 98 q0 -8 0 -11 M${x} 98 q2 -7 5 -9`} fill="none" className="stroke-ink" strokeWidth="0.8" />
+      <circle cx={x} cy={86} r="1.1" className="fill-vermilion" /></g>; })}
+    {beasts.map((b, i) => { const x = 40 + i * 70 + r(i, 4) * 20; return <g key={b} data-species={b} transform={`translate(${x} ${i % 2 ? 30 : 22})`}>
+      <path d="M0 0 q3 -4 6 0 q3 4 6 0" fill="none" className="stroke-indigo" strokeWidth="0.9" />
+      <circle cx="3" cy="-1.5" r="0.7" className="fill-indigo" /></g>; })}
+    {stage >= 2 && <g data-succession="scrub">{[0, 1, 2, 3, 4].map(i => <path key={i} d={`M${16 + i * 38} 97 q3 -5 6 0 q3 -5 6 0`} fill="none" className="stroke-ink/60" strokeWidth="0.5" />)}</g>}
+    <text x="6" y="10" className="fill-vermilion font-mono" fontSize="4.5" letterSpacing="1">{name.toUpperCase()}</text>
+  </svg>;
+}
