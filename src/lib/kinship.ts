@@ -1,0 +1,151 @@
+// Kinship, courtship and births. Residents are traced to founding families; desirability follows
+// wealth and spirit, so rivals compete for partners, the rejected nurse grudges, and children
+// inherit a share of their parents' stores — rich lines compound and poor lines thin out.
+// Pure, deterministic and active-tick only; every field is optional so old saves load unchanged.
+import { hash } from './library';
+import { chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
+import { lifeOf, type Material } from './livelihood';
+import { personName } from './naming';
+import { ownedItems } from './inventory';
+import { recordWorldEvent } from './events';
+
+export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number }
+export const KIN_STEPS = 4;
+export const MAX_CHILDREN = 4;
+/** Births stop above this many people per land so the world stays playable. */
+export const POPULATION_CAP = 160;
+
+const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour';
+const surnameOf = (c: CharacterCard) => nameOf(c).replace(/"[^"]*"\s*/g, '').trim().split(/\s+/).at(-1) ?? 'Nobody';
+const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'Forager';
+
+export function kinOf(c: CharacterCard): Kin {
+  return c.kin ?? { lineage: surnameOf(c), generation: 0, sex: hash(`${c.id}#sex`) % 2 ? 'f' : 'm' };
+}
+/** Real age for the born, identity-fixed age for everyone else. */
+export function kinAge(c: CharacterCard, s?: AmnesiacState): number {
+  if (c.kin?.bornYear !== undefined && s) return Math.max(0, chronicleYear(s.world?.ticks ?? 0) - c.kin.bornYear);
+  return 16 + (hash(`${c.id}#age`) % 63);
+}
+const stores = (c: CharacterCard) => Object.values(lifeOf(c).stores).reduce<number>((n, v) => n + (v ?? 0), 0);
+export function wealthOf(s: AmnesiacState, c: CharacterCard): number {
+  return stores(c) + (lifeOf(c).coins ?? 0) + ownedItems(s, { kind: 'character', id: c.id }).length * 2;
+}
+/** What makes someone sought after: wealth, spirit, and a full larder. */
+export const desirability = (s: AmnesiacState, c: CharacterCard) => wealthOf(s, c) + lifeOf(c).morale * 2 + lifeOf(c).food;
+
+const related = (a: Kin, b: Kin, aId: string, bId: string) =>
+  (a.lineage === b.lineage && Math.abs(a.generation - b.generation) <= 1) || (a.parents ?? []).some(p => (b.parents ?? []).includes(p)) || (a.parents ?? []).includes(bId) || (b.parents ?? []).includes(aId);
+
+export function growKinship(input: AmnesiacState): AmnesiacState {
+  const world = input.world;
+  if (!world || world.ticks % KIN_STEPS !== 0) return input;
+  let s = input;
+  const tick = world.ticks, year = chronicleYear(tick);
+  const chars = new Map(s.characters.map(c => [c.id, c]));
+  const put = (c: CharacterCard) => chars.set(c.id, c);
+  const residents = () => [...chars.values()].filter(c => c.communityId && world.communities.some(g => g.residents.includes(c.id)));
+  // 1. Trace everyone to a family: the first two of a community found lines; later arrivals are
+  // kin of an established local household, and keep their own given and family names.
+  for (const g of world.communities) {
+    g.residents.forEach((id, i) => {
+      const c = chars.get(id);
+      if (!c || c.kin) return;
+      const elders = g.residents.slice(0, i).map(r => chars.get(r)).filter((x): x is CharacterCard => !!x?.kin && !!x.kin.spouseId);
+      const parent = i >= 2 ? elders[hash(`${id}#line`) % Math.max(1, elders.length)] : undefined;
+      put({ ...c, kin: parent ? { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!] } : kinOf(c) });
+    });
+  }
+  const events: Parameters<typeof recordWorldEvent>[1][] = [];
+  // 2. Courtship on a rotating slice. Each seeker courts the most desirable free partner;
+  // that partner weighs every suitor and takes the best — losers remember who won.
+  const free = residents().filter(c => !kinOf(c).spouseId && kinAge(c, s) >= 18 && kinAge(c, s) <= 55);
+  const start = (tick / KIN_STEPS) * 2;
+  for (let n = 0; n < Math.min(2, free.length); n++) {
+    const seeker = chars.get(free[(start + n) % free.length]!.id)!;
+    const sk = kinOf(seeker);
+    if (sk.spouseId) continue;
+    const pool = residents().filter(o => o.id !== seeker.id && !kinOf(o).spouseId && kinOf(o).sex !== sk.sex && kinAge(o, s) >= 18 && kinAge(o, s) <= 55
+      && !related(sk, kinOf(o), seeker.id, o.id) && (seeker.bonds?.[o.id] ?? 0) > -2);
+    const near = pool.filter(o => o.communityId === seeker.communityId);
+    const target = [...(near.length ? near : pool)].sort((a, b) => desirability(s, b) - desirability(s, a) || a.id.localeCompare(b.id))[0];
+    if (!target) continue;
+    const rivals = free.filter(r => r.id !== seeker.id && r.id !== target.id && kinOf(r).sex === sk.sex && !kinOf(chars.get(r.id)!).spouseId && r.communityId === target.communityId);
+    const suitors = [seeker, ...rivals.slice(0, 2).map(r => chars.get(r.id)!)];
+    const chosen = [...suitors].sort((a, b) => desirability(s, b) + (target.bonds?.[b.id] ?? 0) * 3 - desirability(s, a) - (target.bonds?.[a.id] ?? 0) * 3 || a.id.localeCompare(b.id))[0]!;
+    if (desirability(s, chosen) < desirability(s, target) / 3) {
+      // Too poor to be considered: the spurned seeker sours.
+      const l = lifeOf(seeker);
+      put({ ...seeker, kin: { ...sk, spurned: (sk.spurned ?? 0) + 1 }, bonds: { ...seeker.bonds, [target.id]: (seeker.bonds?.[target.id] ?? 0) - 1 },
+        life: { ...l, morale: Math.max(0, l.morale - 1), log: [...l.log, { tick, kind: 'social' as const, withId: target.id, text: `Courted ${nameOf(target)} and was turned away for having too little` }].slice(-8) } });
+      continue;
+    }
+    for (const loser of suitors.filter(x => x.id !== chosen.id)) {
+      const lk = kinOf(loser), l = lifeOf(loser);
+      put({ ...loser, kin: { ...lk, spurned: (lk.spurned ?? 0) + 1 }, bonds: { ...loser.bonds, [chosen.id]: (loser.bonds?.[chosen.id] ?? 0) - 2 },
+        recollections: [...(loser.recollections ?? []), { text: `${nameOf(target)} chose ${nameOf(chosen)} over me`, withId: chosen.id, tick, cite: target.memory?.citation.cite ?? '', stance: 'denied' as const }].slice(-8),
+        life: { ...l, morale: Math.max(0, l.morale - 1) } });
+    }
+    const a = chars.get(chosen.id)!, b = chars.get(target.id)!;
+    put({ ...a, kin: { ...kinOf(a), spouseId: b.id }, bonds: { ...a.bonds, [b.id]: (a.bonds?.[b.id] ?? 0) + 2 } });
+    put({ ...b, kin: { ...kinOf(b), spouseId: a.id }, bonds: { ...b.bonds, [a.id]: (b.bonds?.[a.id] ?? 0) + 2 } });
+    const losers = suitors.filter(x => x.id !== chosen.id);
+    const citation = b.memory?.citation ?? b.entries[0]!.citation!;
+    events.push({ id: `marriage-${a.id}-${b.id}`, year, tick, kind: 'marriage', motifs: ['memory'], citation, settlementId: b.communityId, witnesses: [a.id, b.id, ...losers.map(x => x.id)],
+      text: `${nameOf(a)} and ${nameOf(b)} joined households${losers.length ? `, though ${losers.map(nameOf).join(' and ')} had also sought ${nameOf(b)}` : ''}` });
+  }
+  // 3. Births to fed couples. The child takes the father's family name and a third of both larders.
+  const total = residents().length;
+  const capacity = POPULATION_CAP * (1 + input.places.filter(p => p.founder).length);
+  const mothers = residents().filter(c => { const k = kinOf(c); return k.sex === 'f' && k.spouseId && kinAge(c, s) <= 44 && (k.children?.length ?? 0) < MAX_CHILDREN; });
+  for (const mother of mothers.slice(0, total < capacity ? 2 : 0)) {
+    const mk = kinOf(mother), father = chars.get(mk.spouseId!);
+    if (!father || lifeOf(mother).food + lifeOf(father).food < 5 || hash(`${mother.id}:${tick}:birth`) % 3) continue;
+    const g = world.communities.find(x => x.id === mother.communityId);
+    if (!g) continue;
+    const fk = kinOf(father), id = `born-${tick}-${mother.id}`;
+    const fem = hash(`${id}#sex`) % 2 === 1;
+    const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === g.siteId));
+    const text = mother.memory?.citation.text ?? mother.entries[0]!.citation!.text;
+    const given = personName(`${text} ${id}`, tick % 7, fem, dialectIndex).name.split(/\s+/)[0] ?? 'Child';
+    const name = `${given} ${surnameOf(father)}`;
+    const share = (p: CharacterCard) => Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, Math.floor((v ?? 0) / 3)])) as Partial<Record<Material, number>>;
+    const keep = (p: CharacterCard, given: Partial<Record<Material, number>>) => ({ ...lifeOf(p), stores: Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, (v ?? 0) - (given[m as Material] ?? 0)])) });
+    const fromM = share(mother), fromF = share(father);
+    const inherited: Partial<Record<Material, number>> = { ...fromM };
+    for (const [m, v] of Object.entries(fromF)) inherited[m as Material] = (inherited[m as Material] ?? 0) + (v ?? 0);
+    const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
+    const child: CharacterCard = {
+      id, communityId: g.id, questions: [], heard: [...(mother.heard ?? [])].slice(-2),
+      ...(mother.memory ? { memory: { ...mother.memory, text: `Grew up on ${nameOf(mother)}'s telling: ${mother.memory.text.replace(/^./, x => x.toLowerCase())}` } } : {}),
+      kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: fem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year },
+      bonds: { [mother.id]: 2, [father.id]: 2 },
+      life: { drive: lifeOf(hash(id) % 2 ? mother : father).drive, food: 3, morale: 3, stores: inherited, log: [], coins: Math.floor(((lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0)) / 4) },
+      entries: [
+        { section: 'Basics', field: 'Name', value: name, points: null, citation, chapter: input.chapter },
+        { section: 'Basics', field: 'Occupation', value: tradeOf(hash(id) % 3 ? father : mother), points: null, citation: { ...citation, note: `${name} learns the family trade.` }, chapter: input.chapter },
+      ],
+    };
+    put({ ...mother, kin: { ...mk, children: [...(mk.children ?? []), id] }, life: keep(mother, fromM) });
+    put({ ...father, kin: { ...fk, children: [...(fk.children ?? []), id] }, life: keep(father, fromF) });
+    put(child);
+    world.communities = world.communities.map(x => x.id === g.id ? { ...x, residents: [...x.residents, id] } : x);
+    events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, id], text: `${name} was born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
+  }
+  const order = [...s.characters.map(c => c.id), ...[...chars.keys()].filter(id => !s.characters.some(c => c.id === id))];
+  s = { ...s, characters: order.map(id => chars.get(id)!), world: { ...world, communities: world.communities } };
+  for (const e of events) s = recordWorldEvent(s, e);
+  return s;
+}
+
+/** Plain words for "who are your people?" grounded in the kin record. */
+export function familyLine(s: AmnesiacState, c: CharacterCard): string {
+  const k = kinOf(c), find = (id?: string) => s.characters.find(x => x.id === id);
+  const parents = (k.parents ?? []).map(find).filter((x): x is CharacterCard => !!x).map(nameOf);
+  const spouse = find(k.spouseId), kids = (k.children ?? []).map(find).filter((x): x is CharacterCard => !!x).map(nameOf);
+  const parts = [parents.length ? `I'm ${parents.join(' and ')}'s child, of the ${k.lineage} line` : k.generation === 0 ? `My people founded the ${k.lineage} line here` : `I come of the ${k.lineage} line`];
+  if (spouse) parts.push(`I'm joined to ${nameOf(spouse)}`);
+  else if ((k.spurned ?? 0) > 0) parts.push(`nobody would have me — I was turned away ${k.spurned === 1 ? 'once' : `${k.spurned} times`}`);
+  if (kids.length) parts.push(`we've ${kids.length === 1 ? `a child, ${kids[0]}` : `children: ${kids.join(', ')}`}`);
+  return `${parts.join('; ')}.`;
+}
