@@ -4,7 +4,9 @@ import type { EncounterTarget } from './Encounter';
 import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { Inventory } from './Inventory';
 import { Figure } from './Portrait';
-import { biographyOf } from '@/lib/biography';
+import { biographyOf, lifeEpochs } from '@/lib/biography';
+import { mythCycle } from '@/lib/mythos';
+import { resemblance } from '@/lib/portrait';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
@@ -71,6 +73,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       <div className="min-w-0">
         <h2 className="break-words text-3xl">{characterName(c, s.characters.indexOf(c))}</h2>
         {occupationOf(c) && <p className="mt-1 font-display text-lg text-indigo">{occupationOf(c)}</p>}
+        {c.kin?.parents?.length === 2 && (() => { const [mo, fa] = c.kin!.parents!.map(id => s.characters.find(x => x.id === id)); const r = mo && fa ? resemblance(c, characterName(mo, 0), characterName(fa, 0), c.kin!.lineage) : null; return r ? <p className="mt-2 text-sm">{r}</p> : null; })()}
         {c.memory && <p className="mt-4 italic">Remembers: “{c.memory.text}.”</p>}
         {!!c.heard?.length && <p className="mt-2 text-sm text-muted-foreground">Has heard told: {c.heard.map(h => `“${h}”`).join(' · ')}</p>}
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
@@ -79,6 +82,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
     <div className="mt-8"><Inventory s={s} setS={setS} owner={{kind: 'character', id: c.id}} /></div>
+    {community && <CycleSection s={s} id={community.id} />}
     {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
@@ -107,17 +111,35 @@ function LifeSection({ c }: { c: CharacterCard }) {
     <p className="mt-2">Wants most {DRIVE_LABEL[l.drive]}.</p>
     <p className="mt-1 text-sm text-muted-foreground">Fed: {m.sustenance} · Spirits: {m.morale} · Temper: <span className={m.temper === 'composed' ? '' : 'text-vermilion'}>{m.temper}</span></p>
     {!!stores.length && <p className="mt-1 text-sm">Holds: {stores.map(([k, n]) => `${n} ${k}`).join(' · ')}</p>}
-    {!!l.log.length && <ul className="mt-3 space-y-1">{[...l.log].reverse().map((e, i) => <li key={i} className={e.kind === 'tale' ? 'italic' : ''}>{e.text}</li>)}</ul>}
+    {!!l.log.length && <ul className="mt-3 space-y-1">{[...l.log].reverse().filter((e, i, xs) => xs.findIndex(x => x.text === e.text) === i).map((e, i) => <li key={i} className={e.kind === 'tale' ? 'italic' : ''}>{e.text}</li>)}</ul>}
     {!!l.tales?.length && <p className="mt-3 text-sm text-muted-foreground">Tells: {l.tales.map(t => `“${t}”`).join(' · ')}</p>}
     {l.coins !== undefined && <p className="mt-3 text-sm">Coins: {l.coins}</p>}
     {!!l.stories?.length && <div className="mt-3 text-sm"><p className="label">Stories known</p><ul className="space-y-1">{l.stories.map((st, i) => <li key={i}><span className={st.held === 'believes' ? 'text-indigo' : st.held === 'doubts' ? 'text-muted-foreground line-through' : ''}>“{st.text}”</span> <span className="text-muted-foreground">— {st.held === 'believes' ? 'believes it' : st.held === 'doubts' ? 'doubts it' : `believes in part: ${st.tenet}`}</span></li>)}</ul></div>}
   </section>;
 }
 
+function CycleSection({ s, id }: { s: AmnesiacState; id: string }) {
+  const cy = mythCycle(s, id); if (!cy) return null;
+  return <details className="mt-8"><summary className="label cursor-pointer hover:text-vermilion">{cy.title} — {cy.recension}</summary>
+    <div className="mt-3 space-y-4 border-l-2 border-ink pl-4">{cy.cantos.map(k => <div key={k.title}><p className="font-display text-indigo">{k.title}</p>{k.verses.map((v, i) => <p key={i} className="italic">{v}</p>)}</div>)}</div>
+  </details>;
+}
+
 function BiographySection({ s, c }: { s: AmnesiacState; c: CharacterCard }) {
   const b = biographyOf(s, c);
+  const epochs = useMemo(() => lifeEpochs(s, c), [s, c]);
+  const [open, setOpen] = useState<number | null>(null);
   return <section className="mt-8"><h3 className="label">A life · age {b.age}</h3>
-    <ol className="mt-2 space-y-1">{b.archive.map((m, i) => <li key={i} className="flex gap-3"><span className="w-20 shrink-0 font-display text-indigo">age {m.age}</span><span>{m.text}</span></li>)}</ol>
+    <ol className="mt-2 space-y-1">{epochs.map(ep => <li key={ep.from}>
+      <div className="flex gap-3">
+        <button aria-expanded={open === ep.from} className="w-20 shrink-0 text-left font-display text-indigo underline decoration-indigo/30 underline-offset-2 hover:text-vermilion" onClick={() => setOpen(open === ep.from ? null : ep.from)}>{open === ep.from ? '▾' : '▸'} age {ep.from}</button>
+        <span>{b.archive.filter(m => m.age === ep.from).map(m => m.text).join(' ')}</span>
+      </div>
+      {open === ep.from && <div className="panel my-2 ml-6 p-4 ink-in">
+        <p className="label">{ep.heading}</p>
+        {ep.sections.map(sec => <div key={sec.label} className="mt-3"><p className={sec.label === 'Wounds' ? 'label text-vermilion' : 'label'}>{sec.label}</p><ul className="mt-1 space-y-1 text-sm">{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul></div>)}
+      </div>}
+    </li>)}</ol>
     <dl className="mt-4 space-y-2 text-sm">
       <div><dt className="label">Believes</dt><dd className="italic">{b.belief}</dd></div>
       <div><dt className="label">Because</dt><dd>{b.because}</dd></div>
