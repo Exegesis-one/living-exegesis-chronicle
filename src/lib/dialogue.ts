@@ -269,7 +269,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
         fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
         options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
       } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
-    } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+    } else {
+      // Anchor to the last understood topic before falling back to bewilderment.
+      const topic = prior?.fact?.claim ?? (prior?.asked && prior.asked !== asked ? prior.asked.replace(/[.?!]+$/, '') : undefined);
+      options = context.kind === 'ambient' && topic
+        ? [`I follow you as far as "${clean(topic).slice(0, 80)}". What are you asking about that?`, ...bewildered(m, bond, asked, context, s, c)]
+        : bewildered(m, bond, asked, context, s, c);
+      intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread;
+    }
   }
 
   void bio;
