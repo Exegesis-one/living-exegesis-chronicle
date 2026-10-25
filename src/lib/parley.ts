@@ -98,7 +98,7 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   let next: ParleyState = { ...prior, claims: claims.slice(-12), asks, turns: prior.turns + 1, last: low };
   const say = (line: string) => `${who} “${line.replace('{place}', w.place)}”`;
   // The way it was said matters too: local speaking habits, learned in practice, colour the reception.
-  const heard = receive(s, c, text);
+  let heard = receive(s, c, text);
   const done = (state: AmnesiacState, reply: string, extra: Partial<ParleyState> = {}, joined = false): ParleyResult => {
     const p = { ...next, ...extra };
     const patience = Math.max(0, Math.min(5, (p.patience ?? prior.patience) + heard.delta));
@@ -107,6 +107,7 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
 
   // Persistence: a request already answered is answered as persistence; patience runs out.
   if ((kind === 'recruit' && prior.answered && prior.answered !== 'joins' && (prior.asks.recruit ?? 0) >= 1) || (repeat >= 1 && prior.last === low)) {
+    heard = { register: heard.register, delta: 0 }; // asking again is never charming
     const patience = prior.patience - 1;
     if (patience <= 0) {
       const reply = `${who} turns back to ${w.place} and does not look up again. “Go on. I've work, and you've had your answers.”`;
