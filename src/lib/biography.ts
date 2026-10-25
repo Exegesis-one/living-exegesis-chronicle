@@ -150,7 +150,7 @@ export function lifeEpochs(s: AmnesiacState, c: CharacterCard): LifeEpoch[] {
     if (i === 0 && c.kin?.parents?.length) add('Seminal moments', `born to ${c.kin.parents.map(name).filter(Boolean).join(' and ')} of the ${c.kin.lineage} line`);
     if ((c.kin?.spurned ?? 0) > 0 && from >= 17 && from < 34) add('Wounds', `was turned away by those they courted${c.kin!.spurned! > 1 ? `, ${c.kin!.spurned} times` : ''}`);
     const h = hash(`${c.id}#epoch#${from}`);
-    if (!sec.Interactions!.length && !sec.Observations!.length) add('Observations', `as a ${from < 17 ? 'child' : job} near ${home?.name ?? 'home'}, ${pick(SEEN, h)!.replace('{t}', terrain)}; ${pick(QUIET, h >>> 3)}`);
+    if (!sec['Interactions']!.length && !sec['Observations']!.length) add('Observations', `as a ${from < 17 ? 'child' : job} near ${home?.name ?? 'home'}, ${pick(SEEN, h)!.replace('{t}', terrain)}; ${pick(QUIET, h >>> 3)}`);
     return { from, to, heading: `${BAND(from)} · ${from === to ? `age ${from}` : `ages ${from}–${to}`}${now - born >= 0 ? '' : ''}`, sections: Object.entries(sec).filter(([, l]) => l.length).map(([label, lines]) => ({ label, lines: lines.slice(0, 8) })) };
   });
 }
