@@ -5,6 +5,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { FOODS, lifeOf } from './livelihood';
 import { normalise, knownConcepts, type Category } from './ontology';
 import { dictionaryEntry } from './dictionary';
+import { familyLine } from './kinship';
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour';
 const occupationOf = (c: CharacterCard) => c.entries.find(e => e.field === 'Occupation')?.value ?? 'labourer';
@@ -60,7 +61,7 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
     case 'family': {
       const surname = nameOf(c).split(/\s+/).at(-1) ?? '';
       const kin = s.characters.filter(x => x.id !== c.id && surname.length > 2 && nameOf(x).endsWith(surname));
-      return [kin.length ? `${kin.slice(0, 2).map(nameOf).join(' and ')} — my blood, by the name we share.` : `My people are mostly gone. I learned my trade from strangers and call ${place} family now.`];
+      return [`${familyLine(s, c)}${kin.length ? ` ${kin.slice(0, 2).map(nameOf).join(' and ')} share my name.` : ''}`];
     }
     case 'geography': return [familiar ? `The ${word}? It's part of every day here at ${place}.${memoryLine}` : `There's no ${word} near ${place} that I know of. ${terrain ? `This is ${terrain} country.` : ''}`];
   }

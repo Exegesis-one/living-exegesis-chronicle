@@ -7,6 +7,7 @@ import { creedOf, DRIVE_LABEL, FOODS, lifeOf } from './livelihood';
 import { mindsetOf } from './mythos';
 import { thinkerOf } from './philosophy';
 import type { Speech } from './speech';
+import { precedentFor } from './corpus-reasoning';
 
 export type Temperament = 'patient' | 'irritable' | 'wary' | 'warm' | 'curious' | 'stoic';
 export type ReasoningStyle = 'traditionalist' | 'skeptic' | 'pragmatist' | 'system' | 'naturalist' | 'questioner';
@@ -62,12 +63,16 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   const beliefs: MindBelief[] = [{ id: 'b0', statement: b.belief, support: strong.slice(0, 2).map(m => m.id), confidence: style === 'skeptic' ? 0.55 : 0.8, challengeability: style === 'traditionalist' ? 'low' : style === 'skeptic' || style === 'questioner' ? 'high' : 'medium', source: creed ? 'heard' : 'lived' }];
   if (strong[0]) beliefs.push({ id: 'b1', statement: strong[0].interpretation, support: [strong[0].id], confidence: 0.85, challengeability: 'medium', source: 'lived' });
   if (mind) beliefs.push({ id: 'b2', statement: mind.myth.practice, support: [], confidence: stance === 'doubter' ? 0.3 : 0.65, challengeability: stance === 'doubter' ? 'high' : 'medium', source: 'custom' });
+  const creedHeld = s.world?.communities.find(g => g.id === c.communityId)?.creed;
+  if (creedHeld) beliefs.push({ id: 'b3', statement: creedHeld.tenet, support: strong.slice(0, 1).map(m => m.id), confidence: 0.9, challengeability: 'low', source: 'custom' });
+  const precedent = precedentFor(c, b.belief);
   return {
+    heritage: precedent.label, maxim: precedent.maxim,
     age: b.age, trade, temperament, style, memories, beliefs,
     doubts: [DOUBTS[h % DOUBTS.length], DOUBTS[(h >>> 3) % DOUBTS.length]].filter((x): x is string => typeof x === 'string').filter((x, i, a) => a.indexOf(x) === i),
     commitments: [DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'), `to finish the ${trade}'s work owed this season`],
     questions: [QUESTIONS[(h >>> 2) % QUESTIONS.length]].filter((x): x is string => typeof x === 'string'),
-    concern: DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
+    concern: creedHeld ? `to see that ${creedHeld.tenet}` : DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
     needs: { hunger: Math.max(FOODS.some(f => (life.stores[f] ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 },

@@ -91,7 +91,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   };
   const asMemory = (x: MindMemory) => { fact = { topic: 'memory', claim: x.kind === 'childhood' && c.memory ? c.memory.text : x.event, source: 'remembered', cite: c.memory?.citation.cite }; next = { kind: 'memory', id: x.id }; };
   const asBelief = (b: MindBelief) => { fact = { topic: 'belief', claim: b.statement, source: b.source === 'heard' ? 'heard' : 'interpretation' }; next = { kind: 'belief', id: b.id }; };
-  const whyBelief = (b: MindBelief): string[] => {
+  const whyBelief = (b: MindBelief): string[] => [...whyBy(b), `${m.maxim} That's how ${m.heritage} raised me to think about it.`];
+  const whyBy = (b: MindBelief): string[] => {
     const sup = b.support.map(id => mem(id)).filter(Boolean) as MindMemory[];
     const ground = sup[0] ? tellMemory(sup[0]) : `I've watched it hold every season`;
     switch (m.style) {
