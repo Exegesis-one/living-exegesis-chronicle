@@ -30,7 +30,7 @@ describe('speculation on framed phrases', () => {
 describe('barter and recruit', () => {
   it('asking for something for nothing is refused and no item moves', () => {
     const hero = heroOf(s)!;
-    const item = { id: 'i1', name: 'Rake', kind: 'tool' as const, description: 'a rake', use: 'raking', citation: { text: '', cite: '' }, owner: { kind: 'character' as const, id: resident.id }, equipped: false, chapter: 1 };
+    const item = { id: 'i1', name: 'Rake', kind: 'tool' as const, description: 'a rake', use: 'raking', citation: { text: '', cite: '', note: '' }, owner: { kind: 'character' as const, id: resident.id }, equipped: false, chapter: 1 };
     const st = { ...s, items: [item] };
     const r = barter(st, resident.id, [], ['i1']);
     expect(r.accepted).toBe(false);
