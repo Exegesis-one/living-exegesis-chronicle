@@ -66,6 +66,6 @@ describe('zoomed-in field survey', () => {
     expect(site.flora?.length).toBeGreaterThan(0);
     expect(after.journal.at(-1)?.heading).toBe(`Surveyed: ${site.name}`);
     expect(surveyCellAt(after, 80, 70).world!.infill.length).toBe(after.world!.infill.length);
-    expect(surveyCellAt(s, 500, 500).world!.infill.length).toBe(0);
+    expect(surveyCellAt(s, 500, 500)).toBe(s);
   });
 });
