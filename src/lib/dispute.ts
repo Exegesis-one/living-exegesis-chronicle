@@ -3,8 +3,8 @@ import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amn
 import type { ResidentQuestion } from './social';
 import { rubricReply, type Intent } from './rubric';
 import { type ConversationMemory } from './dialogue';
-import { objectionGrounds } from './objections';
-import { recordWorldEvent } from './events';
+import { domainsOf, objectionGrounds, stakeOf, type ConcernDomain } from './objections';
+import { ledgerOf, recordWorldEvent } from './events';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -26,16 +26,6 @@ const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.f
 const tradeOf = (c?: CharacterCard) => c?.entries.find(e => e.field === 'Occupation')?.value ?? '';
 const concernOf = (q: ResidentQuestion) => q.text.replace(/^(At|Concerning) [^:]+:\s*/, '');
 
-/** A trade's stake: the thing it speaks for when someone else's claim touches it. */
-const STAKE: Record<string, string> = {
-  'net mender': 'commons', fisher: 'commons', 'well digger': 'commons', 'harbour master': 'commons', miller: 'commons',
-  'provision keeper': 'stores', baker: 'stores', forager: 'stores',
-  woodcutter: 'land', woodworker: 'land', mason: 'land', 'clay gatherer': 'land', herder: 'land',
-  copyist: 'records', chronicler: 'records', reeve: 'records', bailiff: 'records', 'toll warden': 'records',
-  healer: 'care', chandler: 'care', weaver: 'care',
-  smith: 'fire', 'charcoal burner': 'fire', potter: 'fire', tanner: 'fire',
-};
-const stakeOf = (c?: CharacterCard) => STAKE[tradeOf(c).toLowerCase()] ?? 'stores';
 export const FRONTIER_TRADES = ['forager', 'woodcutter', 'herder', 'fisher', 'clay gatherer', 'charcoal burner', 'net mender'];
 
 export const bondOf = (c: CharacterCard | undefined, otherId: string) => c?.bonds?.[otherId] ?? 0;
@@ -61,15 +51,16 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
   const past = asker.recollections?.filter(r => r.withId === PLAYER_ID).at(-1);
   const opener = trust > 0 ? `${who} greets you warmly; ${past ? `they remember: “${past.text}”` : 'they trust your judgement'}.`
     : trust < 0 ? `${who} eyes you warily${past ? `, remembering: “${past.text}”` : ''}.` : `${who} sets down their work to speak.`;
-  const reason = ` “${objectionGrounds(s, asker, q.text)[0]?.text ?? 'I ask the neighbours to hear the evidence before they decide.'}”`;
-  const petition = `${opener} “${concernOf(q)}”${reason}`;
   const other = interjectorFor(s, asker, q);
+  const reason = ` “${objectionGrounds(s, asker, q.text, other)[0]?.text ?? 'I ask the neighbours to hear the evidence before they decide.'}”`;
+  const petition = `${opener} “${concernOf(q)}”${reason}`;
   let interjection: string | undefined;
   const evidence: NonNullable<Dispute['evidence']> = [];
   if (other) {
-    const ground = objectionGrounds(s, other, q.text)[0];
+    const grounds = objectionGrounds(s, other, q.text, asker);
+    const ground = grounds[0];
     const line = ground?.text ?? `I need the evidence for “${concernOf(q)}” before I can accept this claim.`;
-    if (ground?.citation) evidence.push({ eventId: ground.eventId, citation: ground.citation });
+    for (const g of grounds) if (g.citation) evidence.push({ eventId: g.eventId, citation: g.citation });
     const tie = bondOf(other, asker.id);
     const lead = tie < 0 ? `“Again, ${who}?”` : tie > 0 ? `“I would stand with ${who} in part, but—”` : '';
     interjection = `${nameOf(other)}, ${tradeOf(other).toLowerCase() || 'neighbour'}, steps forward. ${lead} “${line}”`.replace(/\s+/g, ' ');
@@ -93,7 +84,7 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
   const asker = s.characters.find(c => c.id === d.askerId), other = s.characters.find(c => c.id === d.interjectorId);
   const community = s.world?.communities.find(g => g.id === d.communityId);
   if (!asker || !s.world || !community || !asker.questions?.some(q => q.id === d.questionId)) return { state: s, reactions: [] };
-  const tick = s.world.ticks, judge = by === PLAYER_ID ? 'The stranger' : `The neighbours of ${community.name}`;
+  const tick = s.world.ticks, judge = by === PLAYER_ID ? 'The stranger' : by === NEIGHBOURS_ID ? `The neighbours of ${community.name}` : `${nameOf(s.characters.find(c => c.id === by))}, arbiter of ${community.name}`;
   const concern = concernOf(d.question), cite = d.question.citation.cite;
   const outcome = (c: CharacterCard, won: boolean | null): Recollection => ({ withId: by, tick, cite,
     stance: won === null ? 'deferred' : won ? 'favoured' : 'denied',
@@ -124,8 +115,57 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
   const state = recordWorldEvent({ ...s, characters, world: { ...s.world, communities }, journal: [...s.journal, entry] }, {
     id: `ruling-${d.communityId}-${d.questionId}`, year: Math.floor(tick / 12) + 1, tick, kind: 'ruling', text,
     motifs: d.question.motifs, citation, settlementId: community.id, witnesses: [asker.id, ...(other ? [other.id] : [])],
+    ...(by !== PLAYER_ID ? { arbitration: { domain: domainOf(d), pair: pairOf(d), outcome: by === NEIGHBOURS_ID ? 'informal' as const : 'formal' as const, questionId: d.questionId,
+      ...(stance !== 'common' ? { winnerId: stance === 'asker' ? asker.id : other?.id } : {}), ...(by !== NEIGHBOURS_ID ? { arbiterId: by } : {}) } } : {}),
   });
-  return { state, reactions };
+  return { state: by === PLAYER_ID ? state : appointArbiter(state, d), reactions };
+}
+
+const domainOf = (d: Dispute): ConcernDomain => domainsOf(d.question.text)[0] ?? 'authority';
+const pairOf = (d: Dispute) => [d.askerId, ...(d.interjectorId ? [d.interjectorId] : [])].sort();
+/** Standing offices come from actual episodes, not a second mutable set of counters. */
+export function arbiterFor(s: AmnesiacState, communityId: string, domain: ConcernDomain): CharacterCard | undefined {
+  const appointment = [...ledgerOf(s)].reverse().find(e => e.settlementId === communityId && e.arbitration?.domain === domain && e.arbitration.outcome === 'appointment');
+  return s.characters.find(c => c.id === appointment?.arbitration?.arbiterId && c.communityId === communityId);
+}
+function appointArbiter(s: AmnesiacState, d: Dispute): AmnesiacState {
+  const domain = domainOf(d), pair = pairOf(d);
+  if (arbiterFor(s, d.communityId, domain)) return s;
+  const episodes = ledgerOf(s).filter(e => e.settlementId === d.communityId && e.arbitration?.domain === domain);
+  const clashes = episodes.filter(e => e.arbitration?.outcome === 'self-help' && e.arbitration.pair.join('|') === pair.join('|'));
+  const wins = new Map<string, number>();
+  for (const e of episodes) if (e.arbitration?.outcome === 'informal' && e.arbitration.winnerId) wins.set(e.arbitration.winnerId, (wins.get(e.arbitration.winnerId) ?? 0) + 1);
+  if (clashes.length < 2 && ![...wins.values()].some(n => n >= 2)) return s;
+  const candidates = s.characters.filter(c => c.communityId === d.communityId && !pair.includes(c.id));
+  const arbiter = candidates.sort((a, b) => Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(b))) - Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(a))) || grievance(a) - grievance(b) || a.id.localeCompare(b.id))[0];
+  if (!arbiter) return s; // A two-person settlement cannot appoint an independent third party yet.
+  const tick = s.world?.ticks ?? 0;
+  const text = `${nameOf(arbiter)} is named standing arbiter for ${domain} in ${s.world?.communities.find(g => g.id === d.communityId)?.name ?? 'the settlement'}, after ${clashes.length >= 2 ? 'repeated unilateral acts between the same neighbours' : 'repeated one-sided informal verdicts'}.`;
+  const citation = { ...d.question.citation, note: text };
+  return recordWorldEvent({ ...s, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: 'A standing arbiter', text, citation, tick }] }, {
+    id: `arbiter-${d.communityId}-${domain}`, kind: 'ruling', text, citation, motifs: d.question.motifs, year: Math.floor(tick / 12) + 1, tick, settlementId: d.communityId, witnesses: [...pair, arbiter.id],
+    arbitration: { domain, pair, outcome: 'appointment', arbiterId: arbiter.id, questionId: d.questionId },
+  });
+}
+
+/** A recorded unilateral assertion of access, not an invented inventory transfer or legal title. */
+export function applySelfHelp(s: AmnesiacState, d: Dispute, actorId: string, player = false): AmnesiacState {
+  const actor = s.characters.find(c => c.id === actorId);
+  const episodeId = `self-help-${d.communityId}-${d.questionId}`;
+  if (!s.world || !actor || !pairOf(d).includes(actorId) || !s.characters.find(c => c.id === d.askerId)?.questions?.some(q => q.id === d.questionId) || ledgerOf(s).some(e => e.id === episodeId)) return s;
+  const rivalId = pairOf(d).find(id => id !== actorId), tick = s.world.ticks;
+  const text = `${nameOf(actor)} acts without a ruling: they assert access on “${concernOf(d.question)}” despite ${nameOf(s.characters.find(c => c.id === rivalId))}’s objection. The right remains contested.`;
+  const citation = { ...d.question.citation, note: text };
+  const characters = s.characters.map(c => {
+    let next = c;
+    if (c.id === actorId || c.id === rivalId) next = remember(c, { withId: c.id === actorId ? rivalId ?? NEIGHBOURS_ID : actorId, tick, cite: citation.cite, stance: c.id === actorId ? 'favoured' : 'denied', text }, c.id === actorId ? rivalId ?? NEIGHBOURS_ID : actorId, -1, []);
+    return !player && c.id === d.askerId ? { ...next, questions: (next.questions ?? []).filter(q => q.id !== d.questionId) } : next;
+  });
+  const state = recordWorldEvent({ ...s, characters, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: 'Unilateral action', text, citation, tick }] }, {
+    id: episodeId, kind: 'dispute', text, citation, motifs: d.question.motifs, year: Math.floor(tick / 12) + 1, tick, settlementId: d.communityId, witnesses: pairOf(d),
+    arbitration: { domain: domainOf(d), pair: pairOf(d), outcome: 'self-help', actorId, questionId: d.questionId },
+  });
+  return appointArbiter(state, d);
 }
 
 /** Neighbours settle an old question themselves, weighing concern, loyalties and precedent. */
@@ -139,7 +179,10 @@ export function settleAmongNeighbours(s: AmnesiacState, askerId: string, questio
     - grievance(c) * 0.5;
   const a = weight(asker, 'asker'), b = weight(other, 'interjector');
   const stance: Stance = Math.abs(a - b) < 1 ? 'common' : a > b ? 'asker' : 'interjector';
-  return resolveDispute(s, d, stance, '', NEIGHBOURS_ID).state;
+  const loser = stance === 'asker' ? other : stance === 'interjector' ? asker : undefined;
+  if (loser && grievance(loser) >= 2) return applySelfHelp(s, d, loser.id);
+  const arbiter = arbiterFor(s, d.communityId, domainOf(d));
+  return resolveDispute(s, d, stance, '', arbiter?.id ?? NEIGHBOURS_ID).state;
 }
 
 /** The player's own question: the resident answers from their trade, memory and what they hold against others. */
