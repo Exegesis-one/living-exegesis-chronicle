@@ -10,6 +10,7 @@ import { hash } from './library';
 import { lifeOf } from './livelihood';
 import { mindOf, type Temperament } from './mind';
 import { capacitiesOf } from './niche';
+import { receive } from './pragmatics';
 
 export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms';
 export type Frame = 'idle' | 'help' | 'recruitment' | 'hostile';
@@ -96,8 +97,13 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const seed = `${c.id}:${kind}:${prior.turns}`;
   let next: ParleyState = { ...prior, claims: claims.slice(-12), asks, turns: prior.turns + 1, last: low };
   const say = (line: string) => `${who} “${line.replace('{place}', w.place)}”`;
-  const done = (state: AmnesiacState, reply: string, extra: Partial<ParleyState> = {}, joined = false): ParleyResult =>
-    ({ state, reply, parley: { ...next, ...extra }, handled: true, joined });
+  // The way it was said matters too: local speaking habits, learned in practice, colour the reception.
+  const heard = receive(s, c, text);
+  const done = (state: AmnesiacState, reply: string, extra: Partial<ParleyState> = {}, joined = false): ParleyResult => {
+    const p = { ...next, ...extra };
+    const patience = Math.max(0, Math.min(5, (p.patience ?? prior.patience) + heard.delta));
+    return { state, reply: heard.remark && p.frame !== 'hostile' ? `${reply} ${heard.remark}` : reply, parley: { ...p, patience }, handled: true, joined };
+  };
 
   // Persistence: a request already answered is answered as persistence; patience runs out.
   if ((kind === 'recruit' && prior.answered && prior.answered !== 'joins' && (prior.asks.recruit ?? 0) >= 1) || (repeat >= 1 && prior.last === low)) {
