@@ -514,7 +514,7 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
   const residents = characters.filter(c => world.communities.some(g => g.residents.includes(c.id)));
   if (residents.length < 2) return { ...s, characters };
-  const asker = residents[(world.ticks / ATLAS_QUESTION_STEPS - 1) % residents.length];
+  const asker = residents[Math.floor(world.ticks / ATLAS_QUESTION_STEPS - 1) % residents.length];
   const community = world.communities.find(g => g.id === asker?.communityId);
   const origin = world.infill.find(p => p.id === community?.siteId);
   if (!asker || !origin || !community) return { ...s, characters };
