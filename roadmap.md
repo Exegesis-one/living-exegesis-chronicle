@@ -1,9 +1,9 @@
 # EXEGESIS non-AI update
 ## Public-domain vocabulary and dialogue coherence
-- [ ] Bundle a public-domain dictionary with source provenance, everyday categories and concise definitions.
-- [ ] Connect definitions and expanded vocabulary to ordinary conversation without inventing possessions or changing social intent.
-- [ ] Smooth generated dialogue seams while preserving dialect, facts, citations and player wording.
-- [ ] Test dictionary/coherence rules and verify definitions in visits and councils with saved reload.
+- [x] Bundle 5,531 public-domain headwords (3,495 categorized), concise definitions, source revision, license and reproducible extraction.
+- [x] Connect definitions and expanded vocabulary to ordinary conversation without inventing possessions or changing social intent.
+- [x] Smooth generated dialogue seams while preserving dialect, facts, citations and player wording.
+- [x] Test dictionary/coherence rules and verify definitions in visits and councils with saved reload (200 tests pass; both council speakers answer and saved citations persist).
 
 ## Opposed claims and community arbitration
 - [x] Share rival-aware trade claims between disputes and councils.
