@@ -5,6 +5,7 @@ import { recursiveReading, lensDepth } from '../lib/recursive-reading';
 import { endLife, rebirth, fragmentIn } from '../lib/rebirth';
 import { recordWorldEvent } from '../lib/events';
 import { openDispute, resolveDispute } from '../lib/dispute';
+import { encodeBook, decodeBook } from '../lib/book-save';
 
 const town = (id: string): Community => ({ id, name: id, siteId: id, residents: [], customs: [], visits: 0, foundedTick: 0, text: createCommunityText(id) });
 const A = town('A'), B = town('B');
@@ -16,6 +17,11 @@ const cite = { text: leaf.currentForm, cite: addressLabel(coordinate), note: '' 
 const drift = (g: Community) => ({ ...g, text: appendMutation(textOf(g), source, 'semantic-drift', leaf.currentForm, 'old-moral-metaphor', 504, { word: 'road', sourceDenotation: 'physical path', localDenotation: 'covenant', divergedAt: 504 }) });
 const state = (a = A, b = B): AmnesiacState => ({ ...emptyAmnesiac(), worldSeed: 123, playerCommunityId: a.id, world: { ticks: 600, infill: [], communities: [a, b], events: [] }, characters: [] });
 describe('community manuscripts', () => {
+  it('compact saves restore every leaf and log without repeating the source', () => {
+    const s = state(A, drift(B)), encoded = encodeBook(s);
+    expect(encoded.length).toBeLessThan(JSON.stringify(s).length / 10);
+    expect(decodeBook(encoded)).toEqual(s);
+  });
   it('all communities receive the entire identical corpus independently', () => {
     expect(textOf(A).passages.length).toBeGreaterThan(1000);
     expect(textOf(A).passages).toEqual(textOf(B).passages);
@@ -88,7 +94,7 @@ describe('recursive lenses and returning lives', () => {
     expect(next.world?.events?.at(-1)?.textInteraction?.conflicts[0]?.dangerLevel).toBe('dangerous');
   });
   it('cross-community disputes expose divergence and mark unclarified rulings unstable', () => {
-    const q = { id: 'q', text: 'Who keeps the road?', motifs: ['memory'] as const, citation: cite, createdTick: 600, targetResidentId: 'b', claimFragment: 'The road is ours', targetId: 'b' };
+    const q = { id: 'q', askerId: 'a', targetKind: 'resident' as const, text: 'Who keeps the road?', motifs: ['memory'] as const, citation: cite, createdTick: 600, targetResidentId: 'b', claimFragment: 'The road is ours', targetId: 'b' };
     const s: AmnesiacState = { ...state(A, drift(B)), characters: [{ id: 'a', communityId: A.id, entries: [], questions: [{ ...q, motifs: ['memory'] }] }, { id: 'b', communityId: B.id, entries: [] }] };
     const d = openDispute(s, 'a', 'q'); if (!d) throw new Error('No dispute');
     expect(d.intelligibility?.semanticFalseMatches[0]?.word).toBe('road');

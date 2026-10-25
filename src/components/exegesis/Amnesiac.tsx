@@ -24,6 +24,7 @@ import { createItem, itemDraft } from '@/lib/inventory';
 import { seedResidentItems } from '@/lib/resident-items';
 import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
 import { generationText, characterReading } from '@/lib/recursive-reading';
+import { encodeBook, prepareBook } from '@/lib/book-save';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
 type Surface = 'desk' | 'atlas' | 'chronicle' | 'people';
@@ -32,7 +33,7 @@ const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'],
 const SURFACES: [Surface, string][] = [['desk', 'The Desk'], ['atlas', 'Atlas'], ['chronicle', 'Chronicle'], ['people', 'People']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
-  const [s, setS] = useState(() => seedResidentItems(initial));
+  const [s, setS] = useState(() => seedResidentItems(prepareBook(initial)));
   const [surface, setSurface] = useState<Surface>('desk');
   const [person, setPerson] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
@@ -41,13 +42,13 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const onAsk = (askerId: string, questionId: string) => setDispute({ askerId, questionId });
   const [encounter, setEncounter] = useState<EncounterTarget | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
-  const exportBook = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
+  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, encodeBook(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
+  const exportBook = () => { const url = URL.createObjectURL(new Blob([encodeBook(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
   // Reading surfaces hold the world still; active time is banked and applied when they close.
   const paused = surface === 'atlas' || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
-  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, JSON.stringify(s)); } catch { /* storage full */ } }, [s]);
+  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, encodeBook(s)); } catch { /* storage full */ } }, [s]);
   useEffect(() => {
     let previous = performance.now();
     const resetClock = () => { previous = performance.now(); };
