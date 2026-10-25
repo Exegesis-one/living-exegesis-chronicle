@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
 import { askOwnQuestion } from '@/lib/dispute';
-import { barter, heroOf, itemWorth, recruit } from '@/lib/encounter';
+import { barter, heroOf, itemWorth } from '@/lib/encounter';
+import { freshParley, parley, type ParleyState } from '@/lib/parley';
 import { ownedItems } from '@/lib/inventory';
 import { playerCommunity } from '@/lib/community-text';
 import { interactionBetween } from '@/lib/text-interactions';
@@ -16,14 +17,22 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const c = s.characters.find(x => x.id === residentId);
   const hero = heroOf(s);
   const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string }[]>([]);
+  const [talk, setTalk] = useState<ParleyState>(freshParley);
   const [own, setOwn] = useState('');
   const [trading, setTrading] = useState(false);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]);
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
   const say = (who: 'you' | 'them' | 'act', text: string) => setLines(l => [...l, { who, text }].slice(-40));
-  const ask = () => { const q = own.trim(); if (!q) return; const r = askOwnQuestion(s, c.id, q); setS(r.state); say('you', q); say('them', r.reply); setOwn(''); };
-  const doRecruit = () => { const r = recruit(s, c.id); setS(r.state); say('you', 'Will you come with me?'); say('act', r.reply); };
+  const ask = () => {
+    const q = own.trim(); if (!q) return;
+    const p = parley(s, c.id, q, talk);
+    say('you', q); setOwn('');
+    if (p.handled) { setTalk(p.parley); setS(p.state); say(p.joined ? 'act' : 'them', p.reply); return; }
+    const r = askOwnQuestion(s, c.id, q); setS(r.state); say('them', r.reply);
+  };
+  const doRecruit = () => ask2('Will you come with me?');
+  const ask2 = (q: string) => { const p = parley(s, c.id, q, talk); setTalk(p.parley); setS(p.state); say('you', q); say('act', p.reply); };
   const doBarter = () => { const r = barter(s, c.id, give, take); setS(r.state); say('act', r.reply); if (r.accepted) { setGive([]); setTake([]); setTrading(false); } };
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
