@@ -1,4 +1,5 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
+import { starterKit } from './starter-kit';
 import type { FigureSlot } from './portrait';
 import { createCommunityText, growCommunityTexts, worldSeedOf, type CommunityText } from './community-text';
 import { generationText, readingForCitation, retainReading, type RecursiveReading } from './recursive-reading';
@@ -215,7 +216,9 @@ export function awaken(s: AmnesiacState, name: string, note: string, memory: str
   const next = inscribe(s, hero.id, 'Basics', 'Name', name, null, note);
   const c: Citation = { text: reading.text, cite: reading.cite, note: memory };
   const found = foundationalMemory(reading.text);
-  return { ...next, awakening: false, characters: next.characters.map(x => x.id === hero.id ? { ...x, memory: { text: memory.trim() || found.text, myth: found.myth, citation: c } } : x) };
+  const has = (next.items ?? []).some(i => i.owner.kind === 'character' && i.owner.id === hero.id);
+  const kit = has ? [] : starterKit(hero.id, reading, memory.trim() || found.text, next.chapter);
+  return { ...next, awakening: false, items: [...(next.items ?? []), ...kit], characters: next.characters.map(x => x.id === hero.id ? { ...x, memory: { text: memory.trim() || found.text, myth: found.myth, citation: c } } : x) };
 }
 
 function journal(s: AmnesiacState, heading: string, text: string, c: Citation | null): AmnesiacState {
