@@ -16,10 +16,12 @@ export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
 import { claimChain, contestsAuthority, pressedGround, reasonAbout } from './hermeneutics';
+import { hermeneuticReply, type DialogueContext, type QueryKind, type SemanticWarning } from './hermeneutic-dialogue';
+export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -67,13 +69,23 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory): { body: string; intent: string; memory: ConversationMemory } {
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }): { body: string; intent: string; memory: ConversationMemory } {
   const saved = [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = c.bonds?.['player'] ?? 0;
   const definition = definitionAsked(p0.text);
+  // Context first: an open council or argument is answered from the speaker's reading, never from
+  // surface keywords; ambient talk only hands over questions about nature, tracing and meaning.
+  const reading = hermeneuticReply(s, c, asked, context, prior?.reading?.level ?? -1, prior?.reading?.kind);
+  if (reading) {
+    const said = cohereResponse(reading.body);
+    const memory: ConversationMemory = { asked, reply: said, turns: turn + 1, recent: [...recent, said].slice(-24), thread: prior?.thread,
+      fact: reading.claim ? { topic: 'belief', claim: reading.claim.proposition, source: 'interpretation', cite: reading.claim.ancestry[0]?.lensSource } : undefined,
+      reading: { kind: reading.kind, level: reading.level }, ...(reading.warning ? { warning: reading.warning } : {}) };
+    return { body: `“${/[.!?]$/.test(said) ? said : said + '.'}”`, intent: 'reasoned', memory };
+  }
   const socialPlan = planSocial(p0, m, prior);
   const thread = prior?.thread;
   // Short wh-questions continue the topic already on the table instead of searching from zero.

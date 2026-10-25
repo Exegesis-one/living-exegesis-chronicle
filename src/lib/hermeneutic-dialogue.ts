@@ -72,6 +72,8 @@ function respondWhatIsDecided(s: AmnesiacState, c: CharacterCard, ctx: Extract<D
   return `Whether ${low1(ctx.claim.subject.replace(/^(who|whether)\s+/i, m => /who/i.test(m) ? 'anyone, and who, ' : ''))} — that is, ${low1(ctx.claim.predicate)}. As a ${tradeOf(c)}, what rides on it for me is ${stake}.${claim ? ` My own reading: ${stop(claim.proposition)}` : ''}`;
 }
 
+const ADVERB: Record<HermeneuticalMethod, string> = { skeptical: 'skeptically', synthetic: 'synthetically', dialectical: 'dialectically', necessitarian: 'as necessity', questioning: 'questioningly', harmonizing: 'for harmony', hermeneutical: 'for its hidden meaning' };
+
 function respondWhy(claim: SyntheticClaim, level: number): string {
   const steps = claim.ancestry;
   if (!steps.length) return `Because it is how it was told to me, and nothing has shaken it yet.`;
@@ -79,7 +81,7 @@ function respondWhy(claim: SyntheticClaim, level: number): string {
   const step = steps[i]!;
   if (level >= steps.length) return `There is nothing further back than the words themselves: “${step.sourceText.slice(0, 160)}”. That is where it starts.`;
   const before = i > 0 ? steps[i - 1]!.outputProposition : step.sourceText;
-  return `Because, read ${METHOD_LABEL[step.lensMethod].split(' ')[0]}ly through ${step.lensSource}, ${low1(before.replace(/[.?]$/, ''))}. From that, ${low1(step.outputProposition.replace(/[.?]$/, ''))}.`.replace(/skeptically/, 'skeptically').replace(/syntheticly/, 'synthetically').replace(/dialecticaly|dialecticlly/, 'dialectically').replace(/questioningly/, 'questioningly');
+  return `Because, read ${ADVERB[step.lensMethod]} through ${step.lensSource}, ${low1(before.replace(/[.?]$/, ''))}. From that, ${low1(step.outputProposition.replace(/[.?]$/, ''))}.`;
 }
 
 export function respondTrace(claim: SyntheticClaim): string {
