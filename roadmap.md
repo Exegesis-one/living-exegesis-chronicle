@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Hash-selection regression repair
+- [x] Audit and repair signed-shift array selections across the game rules.
+- [x] Test high-bit hashes in minds, names, skills and council interactions (182 tests pass).
+- [x] Verify the live council and visit controls, action rounds and saved-book reload without page errors.
+
 - [x] Store and index authentic public-domain texts with stable citations.
 - [x] Replace AI with seeded mysteries and rule-based character interactions.
 - [x] Add citation-pinning deduction ledger and preserve browser saves.

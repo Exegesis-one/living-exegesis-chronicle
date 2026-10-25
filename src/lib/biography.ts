@@ -15,7 +15,7 @@ export interface Biography { age: number; born: number; archive: LifeMoment[]; b
 
 const trade = (c: CharacterCard) => (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/[.]+$/, '');
-const pick = <T,>(xs: T[], seed: number) => xs[seed % xs.length]!;
+const pick = <T,>(xs: T[], seed: number) => xs[(seed >>> 0) % xs.length];
 
 /** Age is fixed by identity (16–78), so it never drifts between reloads. */
 export const ageOf = (c: CharacterCard, _s?: AmnesiacState) => 16 + (hash(`${c.id}#age`) % 63);

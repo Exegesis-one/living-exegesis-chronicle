@@ -1,4 +1,5 @@
 ## src/lib rules
+- Hash-based array selections must use unsigned shifts (`>>>`), never signed shifts (`>>`); regression tests cover high-bit seeds because signed shifts turn valid hashes into negative indexes.
 - Conflict rules live in browser-safe `src/lib/conflict.ts`; optional wound/guard fields preserve old saves, and a saved pending outcome captures its own citation before editable journal inscription so consequences apply only once.
 - Cited items live in the optional top-level Amnesiac item collection; pure `src/lib/inventory.ts` owns creation, validated single-owner transfers and equipment markers without automatic stat bonuses, preserving old saves and preventing duplicate inventories.
 - Social bookkeeping and question rules live in browser-safe `src/lib/social.ts`; optional resident vectors and bounded cited question pools preserve legacy saves, while active atlas ticks select nearby residents or structures without changing player readings.
