@@ -3,7 +3,8 @@ import data from './corpus/dictionary.json';
 import type { Category } from './ontology';
 
 export interface DictionaryEntry { word: string; category?: Category; gloss: string; cite: string }
-const entries = data as Record<string, [Category | null, string]>;
+const entries: Record<string, (string | null)[]> = data;
+const categories = new Set<string>(['clothing', 'food', 'weather', 'animals', 'trees', 'buildings', 'occupations', 'tools', 'family', 'geography']);
 export const DICTIONARY_CITE = "Webster's Revised Unabridged Dictionary (1913)";
 
 export function dictionaryEntry(input: string): DictionaryEntry | undefined {
@@ -13,7 +14,8 @@ export function dictionaryEntry(input: string): DictionaryEntry | undefined {
     word.endsWith('es') ? word.slice(0, -2) : '', word.endsWith('s') ? word.slice(0, -1) : ''];
   for (const key of candidates) {
     const entry = Object.hasOwn(entries, key) ? entries[key] : undefined;
-    if (entry) return { word: key, category: entry[0] ?? undefined, gloss: entry[1], cite: `${DICTIONARY_CITE}, “${key}”` };
+    const gloss = entry?.[1], category = entry?.[0];
+    if (typeof gloss === 'string') return { word: key, ...(typeof category === 'string' && categories.has(category) ? { category: category as Category } : {}), gloss, cite: `${DICTIONARY_CITE}, “${key}”` };
   }
   return undefined;
 }

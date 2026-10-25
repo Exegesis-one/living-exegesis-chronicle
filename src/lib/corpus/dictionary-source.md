@@ -21,3 +21,6 @@ uncategorized rather than forced into physical-object categories. Glosses retain
 historical wording and support definitions, never fabricated possessions.
 
 Rebuild from the pinned JSON using the script; no network access occurs in play.
+
+Source JSON SHA256: `83995d75eb109cc53b22b03179366e9e2b0a51dd838ab2e0dd31f1baa90a5d40`.
+Current bundle: 5,531 headwords, including 3,495 categorized concepts; approximately 499 KB of JSON.
