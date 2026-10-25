@@ -352,10 +352,10 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   const id = `resident-${world.ticks}`;
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
-  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text), citation: c } };
+  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text, 0, id), citation: c } };
   const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
     : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
-  const remembered = foundationalMemory(reading.text);
+  const remembered = foundationalMemory(reading.text, 0, id);
   const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
@@ -546,7 +546,7 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   characters = characters.map(c => {
     const name = c.communityId && !c.memory ? c.entries.find(e => e.field === 'Name') : undefined;
     if (!name) return c;
-    const m = foundationalMemory(name.citation.text);
+    const m = foundationalMemory(name.citation.text, 0, c.id);
     return { ...c, heard: c.heard ?? [], memory: { ...m, citation: { ...name.citation, note: m.text } } };
   });
   if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
