@@ -233,7 +233,15 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (/\b(work|taught|learn|craft|job|skill|teach|lesson)\b/.test(p.text)) { options = [lore, `I learned it under ${m.teacher}. ${lore}`]; fact = { topic: 'work', claim: lore, source: 'interpretation' }; intent = 'lore'; }
   else if (/\b(how are|feel|fare|tired)\b/.test(p.text)) { options = [`I am ${life.food < 1 ? 'hungry' : life.food < 3 ? 'getting by on little' : 'fed for now'}, and ${life.morale < 2 ? 'worn down' : 'still able to work'}.`]; intent = 'wellbeing'; }
   else if (p.act === 'question' && /\b(why|who|how)\b/.test(p.text) && /\b(people|town|village|we|you all|everyone|here)\b/.test(p.text)) { const b = m.beliefs[0]!; asBelief(b); options = whyBelief(b); intent = 'story'; }
-  else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+  else {
+    // Before confessing bewilderment, reason from the character's own claim chain.
+    const reasoned = reasonAbout(s, c, asked);
+    if (reasoned) {
+      options = [reasoned.body];
+      fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
+      next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
+    } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+  }
 
   void bio;
   // Pressing a topic walks deeper into the mind instead of looping one line.
