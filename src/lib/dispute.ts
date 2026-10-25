@@ -7,6 +7,7 @@ import { domainsOf, objectionGrounds, stakeOf, type ConcernDomain } from './obje
 import { ledgerOf, recordWorldEvent } from './events';
 import { interactionBetween, recordTextInteraction, recordVisitInteraction } from './text-interactions';
 import type { IntelligibilityResult } from './community-text';
+import { fluencyOf } from './colloquy';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -143,7 +144,9 @@ function appointArbiter(s: AmnesiacState, d: Dispute): AmnesiacState {
   for (const e of episodes) if (e.arbitration?.outcome === 'informal' && e.arbitration.winnerId) wins.set(e.arbitration.winnerId, (wins.get(e.arbitration.winnerId) ?? 0) + 1);
   if (clashes.length < 2 && ![...wins.values()].some(n => n >= 2)) return s;
   const candidates = s.characters.filter(c => c.communityId === d.communityId && !pair.includes(c.id));
-  const arbiter = candidates.sort((a, b) => Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(b))) - Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(a))) || grievance(a) - grievance(b) || a.id.localeCompare(b.id))[0];
+  // Fluent talkers — those who win real conversations — are trusted first to settle quarrels.
+  const fluent = new Map(candidates.map(c => [c.id, fluencyOf(s, c)]));
+  const arbiter = candidates.sort((a, b) => (fluent.get(b.id)! - fluent.get(a.id)!) || Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(b))) - Number(/reeve|bailiff|copyist|chronicler/.test(tradeOf(a))) || grievance(a) - grievance(b) || a.id.localeCompare(b.id))[0];
   if (!arbiter) return s; // A two-person settlement cannot appoint an independent third party yet.
   const tick = s.world?.ticks ?? 0;
   const text = `${nameOf(arbiter)} is named standing arbiter for ${domain} in ${s.world?.communities.find(g => g.id === d.communityId)?.name ?? 'the settlement'}, after ${clashes.length >= 2 ? 'repeated unilateral acts between the same neighbours' : 'repeated one-sided informal verdicts'}.`;

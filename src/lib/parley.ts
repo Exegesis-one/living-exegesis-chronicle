@@ -11,6 +11,7 @@ import { lifeOf } from './livelihood';
 import { mindOf, type Temperament } from './mind';
 import { capacitiesOf } from './niche';
 import { receive } from './pragmatics';
+import { colloquialReception } from './colloquy';
 
 export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms' | 'recognition' | 'rebuke';
 export type Frame = 'idle' | 'help' | 'recruitment' | 'hostile';
@@ -123,6 +124,9 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const say = (line: string) => `${who} “${line.replace('{place}', w.place)}”`;
   // The way it was said matters too: local speaking habits, learned in practice, colour the reception.
   let heard = receive(s, c, text);
+  // What the listener has learned from real conversations with neighbours also shapes reception.
+  const learned = colloquialReception(s, c, text);
+  if (learned) heard = { ...heard, delta: Math.max(-1, Math.min(1, heard.delta + learned)) };
   const said = prior.said ?? [];
   const done = (state: AmnesiacState, reply: string, extra: Partial<ParleyState> = {}, joined = false): ParleyResult => {
     const p = { ...next, ...extra };
