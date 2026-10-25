@@ -2,7 +2,7 @@
 import type { FigureSlot } from './portrait';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { growSuccession, surveyCell } from './ecology';
-import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
+import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage, uniqueId } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
 import { worldEvents, type WorldEvent } from './events';
@@ -482,7 +482,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
       if (!position) continue;
       const name = functionalName(reading.text, 'building', 0, { buildingKind: 'workshop', discoveryIndex: s.places.length }).name;
       const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
-      buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind: 'outbuilding', use, parentId: parent.id, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
+      buildings.push({ id: uniqueId(buildings.map(b => b.id), `${community.id}-building-${existing.length}`), communityId: community.id, builderId: builder.id, name, kind: 'outbuilding', use, parentId: parent.id, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
       notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: description, citation, tick: world.ticks });
       continue;
     }
@@ -519,7 +519,7 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     }).find(p => withinSurvey(p, border) && buildings.every(b => Math.hypot(b.x-p.x,b.y-p.y) >= 1.5));
     if (!position) continue;
     const citation: Citation = { text: reading.text, cite: reading.cite, note: description };
-    buildings.push({ id: `${community.id}-building-${existing.length}`, communityId: community.id, builderId: builder.id, name, kind, use, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
+    buildings.push({ id: uniqueId(buildings.map(b => b.id), `${community.id}-building-${existing.length}`), communityId: community.id, builderId: builder.id, name, kind, use, description, citation, ...position, progress: 0, startedTick: world.ticks, chapter: s.chapter });
     notes.push({ chapter: s.chapter, phase: s.phase, heading: `Construction: ${name}`, text: `${who} lays out the foundations. ${description}`, citation, tick: world.ticks });
   }
   return { ...s, world: { ...world, buildings }, journal: [...s.journal, ...notes] };

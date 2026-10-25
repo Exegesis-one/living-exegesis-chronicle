@@ -2,7 +2,7 @@
 // techniques into ever new technologies (an open, compounding set rather than a fixed list), each
 // niche and invention raises its own building, buildings decay, are repurposed, ruined and cleared,
 // and illicit trades act on their neighbours. Pure and deterministic; every field is optional.
-import { hash, rng } from './library';
+import { hash, rng, uniqueId } from './library';
 import { characterName, chronicleYear, landCapacity, readAt, rollDice, type AmnesiacState, type CharacterCard, type Citation, type Community, type JournalEntry, type SettlementBuilding } from './amnesiac';
 import { surveyBorder, withinSurvey } from './atlas';
 import { capacitiesOf, groundOf, nicheOf, ILLICIT_TRADES } from './niche';
@@ -138,7 +138,7 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
         const who = characterName(need.builder!, 0);
         const description = `${who} builds ${/^[aeiou]/i.test(need.use) ? 'an' : 'a'} ${need.use}, ${need.detail}.`;
         const citation = cite(hash(`${g.id}#niche-building#${need.use}`), description);
-        buildings.push({ id: `${g.id}-building-${mine.length}-${tick}`, communityId: g.id, builderId: need.builder!.id, name: need.use.replace(/\b\w/g, m => m.toUpperCase()), kind: 'workshop', use: need.use, description, citation, ...pos, progress: 0, startedTick: tick, chapter: input.chapter });
+        buildings.push({ id: uniqueId(buildings.map(b => b.id), `${g.id}-building-${mine.length}-${tick}`), communityId: g.id, builderId: need.builder!.id, name: need.use.replace(/\b\w/g, m => m.toUpperCase()), kind: 'workshop', use: need.use, description, citation, ...pos, progress: 0, startedTick: tick, chapter: input.chapter });
         note(`Construction: ${need.use}`, description, citation);
       }
     }
