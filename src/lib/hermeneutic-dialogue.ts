@@ -6,7 +6,8 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { Dispute } from './dispute';
 import { CLAIM, domainsOf, stakeOf } from './objections';
 import { readingProfile, rulingClaims } from './character-reading';
-import { taleFor, type LivingTale } from './etiology';
+import { livingTales, taleFor, type LivingTale } from './etiology';
+import { hash } from './library';
 import { METHOD_LABEL, type HermeneuticalMethod, type SyntheticClaim } from './hermeneutics';
 import { textOf } from './community-text';
 import { dictionaryEntry } from './dictionary';
@@ -17,7 +18,7 @@ export type DialogueContext =
   | { kind: 'argument'; withId: string; topic: SyntheticClaim }
   | { kind: 'visit'; withId: string }
   | { kind: 'ambient' };
-export type QueryKind = 'what-is-decided' | 'why' | 'trace' | 'what-does-X-mean' | 'who-said' | 'challenge' | 'agree' | 'nature' | 'unknown';
+export type QueryKind = 'what-is-decided' | 'why' | 'trace' | 'what-does-X-mean' | 'who-said' | 'challenge' | 'agree' | 'nature' | 'speculate' | 'unknown';
 export interface SemanticWarning { word: string; speakerMeaning: string; otherMeaning: string }
 export interface HermeneuticReply { body: string; kind: QueryKind; claim?: SyntheticClaim | undefined; level: number; warning?: SemanticWarning | undefined }
 
@@ -28,8 +29,10 @@ export function councilClaim(d: Dispute): CouncilClaim {
 }
 export const councilContext = (d: Dispute): DialogueContext => ({ kind: 'council', disputeId: d.questionId, claim: councilClaim(d) });
 
-export function classifyQuery(text: string): { kind: QueryKind; word?: string } {
+export function classifyQuery(text: string): { kind: QueryKind; word?: string; frame?: string } {
   const t = text.toLowerCase().trim().replace(/[“”"]/g, '');
+  const framed = speculationFrame(t);
+  if (framed) return { kind: 'speculate', word: framed.referent, frame: framed.frame };
   const mean = t.match(/what (?:do|did) you mean by (?:the |a |an )?([a-z]+)|what is (?:a |an |the )?([a-z]+) to you|what does (?:the word )?([a-z]+) mean|meaning of (?:the word )?([a-z]+)|define ([a-z]+)/);
   if (mean) return { kind: 'what-does-X-mean', word: (mean[1] ?? mean[2] ?? mean[3] ?? mean[4] ?? mean[5])! };
   if (/\b(trace|show me the chain|where does (this|that|it) come from|how did you come to|the chain|lineage of)\b/.test(t)) return { kind: 'trace' };
@@ -137,7 +140,57 @@ const CHALLENGE: Record<HermeneuticalMethod, (claim: SyntheticClaim) => string> 
   hermeneutical: x => `You heard what I said; you have not yet heard what I meant. ${x.ancestry[0] ? `It begins in “${x.ancestry[0].sourceText.slice(0, 80)}”.` : ''}`,
 };
 
-export function respondUnknown(input: string, ctx: DialogueContext): string {
+const FRAME_WORDS = 'tale|tales|story|stories|legend|myth|origin|meaning|secret|nature|power|source|cause|spirit|song|truth|curse|law|custom|keeper|lord|mother|father';
+/** "What is the tale of the fog?" → frame "tale", referent "fog". Pure lexical decomposition. */
+export function speculationFrame(t: string): { frame: string; referent: string } | undefined {
+  const m = t.match(new RegExp(`\\b(${FRAME_WORDS}) of (?:the |a |an |our |your |this |that )?([a-z][a-z' -]{1,40}?)\\s*[?.!]*$`));
+  if (!m) return undefined;
+  const referent = m[2]!.trim().split(/\s+/).filter(w => !STOPS.has(w)).join(' ');
+  return referent ? { frame: m[1]!.replace(/s$/, '').replace(/^storie$/, 'story'), referent } : undefined;
+}
+const STOPS = new Set('the a an of and or to in on at is was are be it this that what who why how do does did you your i me my we our they their'.split(' '));
+const headNoun = (phrase: string) => phrase.split(/\s+/).filter(w => w.length > 2 && !STOPS.has(w)).at(-1) ?? phrase;
+
+/** A tale whose phenomenon, agent or key the referent names. */
+function taleNaming(tales: LivingTale[], referent: string): LivingTale | undefined {
+  const r = referent.toLowerCase(), head = headNoun(r);
+  return tales.find(t => t.phenomenon.question.test(r) || t.phenomenon.what.includes(head) || t.phenomenon.key === head || t.agent.toLowerCase().includes(head));
+}
+
+const SPECULATE: Record<HermeneuticalMethod, (thing: string, gloss: string | undefined, trade: string, kin?: LivingTale) => string> = {
+  skeptical: (x, g, tr) => `I have heard no tale of ${x}, and I would not trust one I had not seen proven.${g ? ` What I know is that ${x} is ${g}.` : ''} As a ${tr} I would want to see it before I named a cause.`,
+  synthetic: (x, g, tr, k) => `There is no tale of ${x} told here — but if there were, it would have to say what ${x} makes possible${g ? `, since ${x} is ${g}` : ''}. ${k ? `Our tale of ${k.phenomenon.what} would be its elder: whatever ${k.agent} gives, ${x} must take its measure from.` : `A ${tr} would ask what work could not be done without it.`}`,
+  dialectical: (x, g, _tr, k) => `No one tells it here. But I would guess any tale of ${x} is really a quarrel — one side says it gives, the other that it takes.${g ? ` It is ${g}, after all.` : ''}${k ? ` Ours of ${k.phenomenon.what} is the same quarrel in other clothes.` : ''}`,
+  necessitarian: (x, g, tr) => `If there is a tale of ${x}, it must end where everything ends: ${x} does what its nature forces.${g ? ` And its nature is plain — ${g}.` : ''} A ${tr} learns that nothing happens that could have happened otherwise.`,
+  questioning: (x, g, _tr, k) => `A tale of ${x}? Who would tell it, and what would they gain by it?${g ? ` I know ${x} only as ${g}.` : ''}${k ? ` Our tale of ${k.phenomenon.what} began as somebody's answer to a hard winter — perhaps yours did too.` : ''}`,
+  harmonizing: (x, g, tr, k) => `I don't know that tale, but I can guess its shape: ${x} keeps some share, and so long as each gives it a little, it harms no one.${g ? ` It is ${g}.` : ''}${k ? ` That is how ours of ${k.phenomenon.what} goes, and the ${tr}s keep to it.` : ''}`,
+  hermeneutical: (x, g, _tr, k) => `Nobody here tells of ${x}. But a tale is never about the thing it names — a tale of ${x}${g ? `, which is ${g},` : ''} would be about what we owe and what we fear.${k ? ` As ${k.agent} in our own tale is really the ground remembering us.` : ''}`,
+};
+
+/** Speculate from lived position when a framed noun phrase is asked about: tale, dictionary, trade, lens. */
+export function speculateOn(s: AmnesiacState, c: CharacterCard, frame: string, referent: string): string {
+  const mine = s.world?.communities.find(g => g.id === c.communityId) ?? s.world?.communities.find(g => g.id === s.playerCommunityId);
+  const tales = mine ? livingTales(s, mine) : [];
+  const lens = readingProfile(s, c).lensAffinity[0]?.method ?? 'questioning';
+  const tale = taleNaming(tales, referent);
+  if (tale && /tale|story|legend|myth|origin|cause|song|truth|spirit|keeper|lord|mother|father|power|secret|curse/.test(frame)) {
+    const told = tale.current.split(/(?<=\.)\s/).slice(0, 2).join(' ').replace(/[,;:—–-]+\s*$/, '.');
+    const rival = (lens === 'skeptical' || lens === 'questioning') ? tale.rivals[0] : undefined;
+    return `${told} ${TALE_STANCE[lens](tale)}${rival ? ` Some here tell it otherwise: ${low1(rival.text)}` : ''}`;
+  }
+  const head = headNoun(referent);
+  const entry = dictionaryEntry(head);
+  const gloss = entry?.gloss.replace(/^[^:]*:\s*/, '').split(/[;.]/)[0]?.trim().replace(/^./, x => x.toLowerCase());
+  const kin = tales.find(t => t.phenomenon.domain === (entry?.categories?.[0] ?? '')) ?? tales[hash(c.id + head) % Math.max(1, tales.length)];
+  const thing = referent.split(/\s+/).length > 1 ? `the ${referent}` : `the ${head}`;
+  if (/meaning|nature/.test(frame)) return `${gloss ? `As I understand it, ${thing} is ${gloss}.` : `I have never had to take ${thing} apart.`} ${SPECULATE[lens](thing, undefined, tradeOf(c), kin).split('. ').slice(-1)[0]}`;
+  return SPECULATE[lens](thing, gloss, tradeOf(c), kin);
+}
+
+export function respondUnknown(input: string, ctx: DialogueContext, s?: AmnesiacState, c?: CharacterCard): string {
+  const nouns = (input.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !STOPS.has(w) && !/^(that|this|what|with|have|your|from|they|them|then|there|about|would|could|should|tell|know|think)$/.test(w));
+  const noun = nouns.find(w => dictionaryEntry(w)) ?? nouns.at(-1);
+  if (s && c && noun) return speculateOn(s, c, 'nature', noun) + (ctx.kind === 'council' ? ` But the matter before us is ${low1(ctx.claim.subject.replace(/[.?]$/, ''))}.` : '');
   const known = (input.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !/^(that|this|what|with|have|your|from|they|them|then|there)$/.test(w))[0];
   const topic = ctx.kind === 'council' ? ctx.claim.subject : ctx.kind === 'argument' ? ctx.topic.proposition : 'what we were speaking of';
   return known
@@ -150,12 +203,13 @@ export function respondUnknown(input: string, ctx: DialogueContext): string {
  * question is not one this layer owns, so the ordinary planner keeps everyday conversation.
  */
 export function hermeneuticReply(s: AmnesiacState, c: CharacterCard, asked: string, ctx: DialogueContext, prevLevel = -1, prevKind?: QueryKind): HermeneuticReply | undefined {
-  const { kind, word } = classifyQuery(asked);
+  const { kind, word, frame } = classifyQuery(asked);
   const profile = readingProfile(s, c);
   const claim = profile.currentClaim ?? undefined;
   const structured = ctx.kind === 'council' || ctx.kind === 'argument';
   const mine = s.world?.communities.find(g => g.id === c.communityId);
   const lens = profile.lensAffinity[0]?.method ?? 'questioning';
+  if (kind === 'speculate' && word) return { body: speculateOn(s, c, frame ?? 'nature', word), kind, claim, level: 0 };
   if (kind === 'nature' || (!structured && /\bwhy (do|does|is|are)\b/i.test(asked))) {
     const tale = taleFor(s, mine, asked);
     if (tale) {

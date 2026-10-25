@@ -50,8 +50,8 @@ const TRADE_WORLD = (job: string) =>
   : /wood|carp|join/.test(job) ? 'timber or the bench' : /provision|granar|store/.test(job) ? 'the stores' : /copy|scrib|clerk/.test(job) ? 'the records' : /mason|stone/.test(job) ? 'stone or the wall' : `the ${job}'s work`;
 
 /** In-character reaction when meaning cannot be recovered: temperament × trade × bond, never an error. */
-function bewildered(m: Mind, bond: number, asked: string, context: DialogueContext = { kind: 'ambient' }): string[] {
-  if (context.kind === 'council' || context.kind === 'argument') return [respondUnknown(asked, context), `I would answer you, but I need the question put plainly — is it the ruling, the reason, or the evidence you want?`];
+function bewildered(m: Mind, bond: number, asked: string, context: DialogueContext = { kind: 'ambient' }, s?: AmnesiacState, c?: CharacterCard): string[] {
+  if (context.kind === 'council' || context.kind === 'argument') return [respondUnknown(asked, context, s, c), `I would answer you, but I need the question put plainly — is it the ruling, the reason, or the evidence you want?`];
   const world = TRADE_WORLD(m.trade), q = /\?$/.test(asked.trim());
   const by: Record<Temperament, string[]> = {
     patient: [`I've heard stranger talk, but not often. What are you really asking me?`, `You'll have to come at that another way. I'm a ${m.trade}; I think in ${world}.`],
