@@ -51,9 +51,10 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     g.residents.forEach((id, i) => {
       const c = chars.get(id);
       if (!c || c.kin) return;
-      const elders = g.residents.slice(0, i).map(r => chars.get(r)).filter((x): x is CharacterCard => !!x?.kin && !!x.kin.spouseId);
+      const elders = g.residents.slice(0, i).map(r => chars.get(r)).filter((x): x is CharacterCard => !!x?.kin?.spouseId);
       const parent = i >= 2 ? elders[hash(`${id}#line`) % Math.max(1, elders.length)] : undefined;
-      put({ ...c, kin: parent ? { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!] } : kinOf(c) });
+      // Founders stay derived (nothing saved); later arrivals are attached to a married local household.
+      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!] } });
     });
   }
   const events: Parameters<typeof recordWorldEvent>[1][] = [];

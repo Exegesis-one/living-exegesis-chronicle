@@ -13,7 +13,8 @@ describe('kinship and asymmetry', () => {
   it('traces every resident to a family line', () => {
     const residents = world.characters.filter(c => c.communityId);
     expect(residents.length).toBeGreaterThan(0);
-    expect(residents.every(c => !!c.kin?.lineage)).toBe(true);
+    expect(residents.every(c => !!kinOf(c).lineage)).toBe(true);
+    expect(residents.some(c => c.kin?.parents?.length)).toBe(true);
   });
   it('records marriages and births, children carrying a parent lineage', () => {
     const kinds = new Set(ledgerOf(world).map(e => e.kind));
