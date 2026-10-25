@@ -139,7 +139,7 @@ export function mutateCommunityText(g: Community, s: AmnesiacState, tick: number
     if (m) { const [word, , localDenotation] = m;
       const found = pick(live.filter(({ p }) => words(p.currentForm).includes(word) && !p.semanticLayer.some(e => e.word === word)));
       if (found) text = appendMutation(text, found.i, 'semantic-drift', text.passages[found.i]?.currentForm ?? found.p.currentForm, 'generational-metaphor', tick,
-        { word, sourceDenotation: dictionaryEntry(word)?.definition ?? (word === 'road' ? 'physical path' : `literal ${word}`), localDenotation, divergedAt: tick });
+        { word, sourceDenotation: dictionaryEntry(word)?.gloss ?? (word === 'road' ? 'physical path' : `literal ${word}`), localDenotation, divergedAt: tick });
     }
   }
   const ascetic = g.creed?.kind === 'ascetics', shame = events.some(e => e.kind === 'crime' || e.kind === 'raid');
