@@ -9,6 +9,7 @@ import { chronicleYear, characterName, type AmnesiacState, type CharacterCard } 
 import { creedOf, lifeOf } from './livelihood';
 import { thinkerOf, type Thinker } from './philosophy';
 import { mindsetOf } from './mythos';
+import { incidentsOf, incidentsWitnessed, neighbourhoodOf } from './upbringing';
 import { chainFor, distanceTo, recallEvent, ledgerOf, type WorldEvent } from './events';
 
 export interface LifeMoment { age: number; year: number; text: string; kind: 'childhood' | 'apprenticeship' | 'turning' | 'recent' }
@@ -47,7 +48,8 @@ export function biographyOf(s: AmnesiacState, c: CharacterCard): Biography {
   const childhoodEvent = events.find(e => e.kind !== 'founding' && distanceTo(e.year, age, now) === 'childhood');
   if (c.memory) archive.push({ age: Math.min(6 + h % 7, age), year: born + Math.min(6 + h % 7, age), kind: 'childhood', text: `Remembers ${lower(c.memory.text)}.` });
   else if (childhoodEvent) archive.push({ age: age - (now - childhoodEvent.year), year: childhoodEvent.year, kind: 'childhood', text: `${recallEvent(childhoodEvent, age, now, think, h).text}.` });
-  archive.push({ age: Math.min(13 + h % 4, age), year: born + Math.min(13 + h % 4, age), kind: 'apprenticeship', text: `Learned to work as a ${job} under ${teacher}.` });
+  for (const i of incidentsOf(s, c)) archive.push({ age: i.age, year: i.year, kind: 'childhood', text: `${i.text.replace(/^./, x => x.toUpperCase())}; ever since, ${i.quirk}.` });
+  if (age >= 13) archive.push({ age: Math.min(13 + h % 4, age), year: born + Math.min(13 + h % 4, age), kind: 'apprenticeship', text: `Learned to work as a ${job} under ${teacher}.` });
   // The formative chain: one real event, the lesson drawn from it, the belief it became.
   const chain = chainFor(events, age, now, think, h);
   if (chain && age > 20) {
@@ -122,6 +124,7 @@ export function lifeEpochs(s: AmnesiacState, c: CharacterCard): LifeEpoch[] {
   const name = (id?: string) => { const x = s.characters.find(y => y.id === id); return x ? characterName(x, 0) : null; };
   const events = historyOf(s), home = s.world?.communities.find(g => g.id === c.communityId);
   const terrain = s.world?.infill.find(p => p.id === home?.siteId)?.terrain ?? 'land';
+  const neighbourhood = neighbourhoodOf(s, c).slice(0, 12);
   return ages.map((from, i) => {
     const to = Math.max(from, (ages[i + 1] ?? b.age + 1) - 1), y0 = born + from, y1 = born + to;
     const inSpan = (y: number) => y >= y0 && y <= y1;
@@ -146,6 +149,10 @@ export function lifeEpochs(s: AmnesiacState, c: CharacterCard): LifeEpoch[] {
     }
     for (const r of (c.recollections ?? []).filter(r => inSpan(chronicleYear(r.tick)))) add(r.stance === 'denied' ? 'Wounds' : 'Interactions', `age ${chronicleYear(r.tick) - born}: ${r.text}`);
     for (const st of (life.stories ?? []).filter(x => inSpan(chronicleYear(x.tick)))) add('Beliefs and doubts', `age ${chronicleYear(st.tick) - born}: ${st.held === 'believes' ? 'came to believe' : st.held === 'doubts' ? 'heard and doubted' : `took to heart that ${st.tenet}, from`} “${st.text}”${st.fromId && name(st.fromId) ? `, as ${name(st.fromId)} told it` : ''}`);
+    for (const w of incidentsWitnessed(s, c).filter(w => inSpan(w.year))) add('Interactions', `age ${w.year - born}: was there when ${name(w.ofId)} ${w.text.replace(new RegExp(`\\b${(name(c.id) ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), 'them')}`);
+    for (const m of neighbourhood) for (const e of m.episodes.filter(e => inSpan(e.year))) add(m.tone === 'bitter' || m.tone === 'wary' ? 'Wounds' : 'Interactions', `age ${e.year - born}: ${e.text}`);
+    const met = neighbourhood.filter(m => (m.count / Math.max(1, b.age - 3)) * (to - from + 1) >= 1).length;
+    if (met && from >= 4) add('Observations', `met ${met} neighbour${met > 1 ? 's' : ''} day in, day out — roughly ${neighbourhood.reduce((n, m) => n + Math.round(m.count / Math.max(1, b.age - 3) * (to - from + 1)), 0)} meetings in these years`);
     if (i === ages.length - 1) add('Beliefs and doubts', `holds that ${b.belief} — and would change their mind ${b.unless}`);
     if (i === 0 && c.kin?.parents?.length) add('Seminal moments', `born to ${c.kin.parents.map(name).filter(Boolean).join(' and ')} of the ${c.kin.lineage} line`);
     if ((c.kin?.spurned ?? 0) > 0 && from >= 17 && from < 34) add('Wounds', `was turned away by those they courted${c.kin!.spurned! > 1 ? `, ${c.kin!.spurned} times` : ''}`);
