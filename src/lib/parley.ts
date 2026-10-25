@@ -106,14 +106,16 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const text = asked.trim(), low = text.toLowerCase();
   if (!c || !text) return { state: s, reply: '', parley: prior, handled: false };
   let kind = classifyDeclaration(text);
-  // Short answers inside an open frame are answers to what was just asked, not fresh remarks.
-  if (!kind && prior.frame !== 'idle' && low.split(/\s+/).length <= 5 && !/\?$/.test(low)) kind = prior.frame === 'recruitment' ? 'terms' : 'help';
+  // Any remark inside an open frame answers what was just asked, whatever its length, unless it is a fresh question.
+  const anchored = !kind && prior.frame !== 'idle' && prior.frame !== 'hostile' && !/\?$/.test(low) && !/^(who|what|where|when|why|how|is|are|do|does|did)\b/.test(low);
+  if (anchored) kind = prior.frame === 'recruitment' ? 'terms' : 'help';
   if (!kind) return { state: s, reply: '', parley: prior, handled: false };
 
   const who = nameOf(c), w = workOf(c), sit = situation(s, c), t = sit.mind.temperament;
   const claims = [...prior.claims, { kind, text, turn: prior.turns }];
   const has = (k: Declaration) => claims.some(x => x.kind === k);
-  const armyWord = claims.map(x => x.text.toLowerCase().match(/\b(army|band|company|crew|quest|cause)\b/)?.[1]).find(Boolean);
+  const armyWord = claims.map(x => x.text.toLowerCase().match(/\b(army|host|militia|warband|band|company|crew|quest|cause|rebellion|uprising|fighters|soldiers)\b/)?.[1]).find(Boolean);
+  const lastBig = [...prior.claims].reverse().find(x => ['recruit', 'ambition', 'help', 'terms'].includes(x.kind));
   const repeat = (prior.asks[kind] ?? 0) + (prior.last === low ? 1 : 0);
   const asks = { ...prior.asks, [kind]: (prior.asks[kind] ?? 0) + 1 };
   const seed = `${c.id}:${kind}:${prior.turns}`;
@@ -121,10 +123,13 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const say = (line: string) => `${who} “${line.replace('{place}', w.place)}”`;
   // The way it was said matters too: local speaking habits, learned in practice, colour the reception.
   let heard = receive(s, c, text);
+  const said = prior.said ?? [];
   const done = (state: AmnesiacState, reply: string, extra: Partial<ParleyState> = {}, joined = false): ParleyResult => {
     const p = { ...next, ...extra };
     const patience = Math.max(0, Math.min(5, (p.patience ?? prior.patience) + heard.delta));
-    return { state, reply: heard.remark && p.frame !== 'hostile' ? `${reply} ${heard.remark}` : reply, parley: { ...p, patience }, handled: true, joined };
+    // Never say the same line twice in one visit: a repeated answer is acknowledged as repeated.
+    const fresh = said.includes(reply) ? reply.replace(/“/, '“As I said — ') : reply;
+    return { state, reply: heard.remark && p.frame !== 'hostile' ? `${fresh} ${heard.remark}` : fresh, parley: { ...p, patience, said: [...said, reply].slice(-24) }, handled: true, joined };
   };
 
   // Persistence: a request already answered is answered as persistence; patience runs out.
@@ -136,6 +141,26 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
       return done(note(s, c, `${who} is done with you`, reply, -1, 'The stranger would not stop asking the same thing.'), reply, { patience: 0, frame: 'hostile' });
     }
     return done(s, say(pick(PERSIST[t], seed)), { patience });
+  }
+
+  if (kind === 'recognition') {
+    const met = (c.recollections ?? []).filter(r => r.withId === PLAYER_ID);
+    const lastMet = met.at(-1)?.text;
+    const line = met.length > 1 && lastMet
+      ? `I know you. You're the stranger. ${/^The stranger/.test(lastMet) ? `${lastMet.replace(/^The stranger/, 'You')}` : `Last time: ${lastMet.replace(/[.]$/, '')}.`} ${sit.bond > 0 ? 'I have not forgotten it kindly.' : sit.bond < 0 ? 'I have not forgotten it, either.' : ''}`
+      : sit.mind.temperament === 'wary' ? `No. I know every face that comes up this lane, and yours isn't one. Who are you, and where did you come from?`
+      : sit.mind.temperament === 'warm' ? `I don't know your face, friend. You have the look of someone who woke up somewhere strange. Are you new to these parts?`
+      : `I don't know your face. There's talk of a stranger who woke on the stones without a name. Is that you?`;
+    return done(s, say(line.trim()), { frame: prior.frame });
+  }
+
+  if (kind === 'rebuke') {
+    const topic = armyWord ? `you want ${/^(a|e|i|o|u)/.test(armyWord) ? 'an' : 'a'} ${armyWord}` : lastBig ? `you want "${lastBig.text.replace(/[.?!]+$/, '')}"` : '';
+    const proud = sit.mind.temperament === 'irritable' || sit.cap.scruple < 0;
+    const line = topic
+      ? `I know what I know. ${topic.replace(/^./, x => x.toUpperCase())}. Tell me what you are marching toward, and I'll tell you whether a ${w.trade}'s knowledge is any use to you.`
+      : proud ? `Should I? I know ${w.place} better than anyone living. What do you know, that you'd lecture me?` : `Maybe I should. Then teach me — what is it I'm missing?`;
+    return done(s, say(line), { frame: prior.frame === 'idle' ? 'help' : prior.frame });
   }
 
   if (kind === 'threat') {
