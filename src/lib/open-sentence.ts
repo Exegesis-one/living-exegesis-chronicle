@@ -35,7 +35,7 @@ function contentWords(text: string) {
   return (text.toLowerCase().match(/[a-z']+/g) ?? []).filter(w => w.length > 2 && !STOP.has(w));
 }
 
-export interface OpenReading { frame: 'invitation' | 'trade-command' | 'command' | 'question' | 'statement'; verb?: string; object?: string; unknown?: string }
+export interface OpenReading { frame: 'invitation' | 'trade-command' | 'command' | 'question' | 'statement'; verb?: string; object?: string; unknown?: string; foreign?: boolean }
 
 export function readSentence(text: string, trade: string): OpenReading {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z'\s?]/g, ' ').trim();
@@ -45,9 +45,13 @@ export function readSentence(text: string, trade: string): OpenReading {
   const first = words[0] ?? '';
   const tv = TRADE_VERBS.find(([re, verbs]) => re.test(trade) && verbs.test(first));
   if (tv) return { frame: 'trade-command', verb: first, object: words.slice(1).join(' ') || undefined };
+  if (TRADE_VERBS.some(([, verbs]) => verbs.test(first)) && words.length <= 4) return { frame: 'command', verb: first, object: words.slice(1).join(' ') || undefined, foreign: true };
   const content = contentWords(t);
-  const unknown = content.find(w => !dictionaryEntry(w)) ?? undefined;
-  const object = content.find(w => dictionaryEntry(w));
+  // Only a sentence with no recognisable word at all is treated as foreign speech; the excerpted
+  // dictionary lacks many inflections, so one missing word is not proof of nonsense.
+  const known = (w: string) => [w, w.replace(/(ed|ing|es|s)$/, ''), w.replace(/(ied|ies)$/, 'y'), w.replace(/(.)\1(ed|ing)$/, '$1')].some(x => x.length > 2 && dictionaryEntry(x));
+  const unknown = content.length && !content.some(known) ? content[0] : undefined;
+  const object = content.find(known);
   if (/\?$/.test(t) || /^(who|what|where|when|why|how|is|are|do|does|did|can|could|will|would)\b/.test(t)) return { frame: 'question', object, unknown };
   if (/^(give|tell|show|bring|take|go|get|fetch|make|stop|teach|help|come)\b/.test(first)) return { frame: 'command', verb: first, object: words.slice(1).join(' ') || undefined };
   return { frame: 'statement', object, unknown };
@@ -64,15 +68,16 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
   const seed = `${c.id}:${asked}`;
   const work = `the ${trade}'s work`;
   if (r.frame === 'invitation') {
-    const v = r.verb!.replace(/ing$/, '').replace(/(m|n|p)\1$/, '$1');
+    const gerund = /ing$/.test(r.verb!) ? r.verb! : `${r.verb!.replace(/e$/, '')}ing`;
+    const v = gerund.replace(/ing$/, '').replace(/(m|n|p|g|t)\1$/, '$1');
     const cold = season === 'winter' || (season === 'autumn' && /water|swim|bathe|sail/.test(v));
     const reason = cold && /swim|bathe|sail/.test(v) ? `In ${season}? The water would stop your heart.`
       : life.food <= 1 ? `I can't spare the hours; my store is near empty.`
       : `Not while ${work} waits — it won't do itself.`;
     const warm = m.temperament === 'warm' || m.temperament === 'curious';
     const lines = m.temperament === 'wary' ? [`${cap1(v)}? With a stranger I met this morning? No. ${reason}`]
-      : warm ? [`${cap1(v)}ing — now there's a thought. ${reason} Ask me again when the day's done.`]
-      : [`${cap1(v)}ing? ${reason}`];
+      : warm ? [`${cap1(gerund)} — now there's a thought. ${reason} Ask me again when the day's done.`]
+      : [`${cap1(gerund)}? ${reason}`];
     if (adept) lines[0] += ` ${terrain === 'coast' ? 'The cove by the rocks is the place for it, if you go.' : terrain === 'marsh' ? 'Mind the soft ground if you go.' : 'Ask the young ones; they know the good spots.'}`;
     return lines;
   }
@@ -84,6 +89,10 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
       ? `${cap1(v)} you? You're no stray, though you wander like one. I ${v} ${what}, not people.`
       : `I ${v} ${what}, stranger, not wanderers. Find someone else to drive about.`];
     return [`${cap1(v)} ${target || 'it'}? That's my work, and I know it. ${adept ? `Tell me what you want done and what it's worth to you.` : `What do you want of it?`}`];
+  }
+  if (r.frame === 'command' && r.foreign) {
+    const v = r.verb!, o = (r.object ?? '').trim();
+    return [`${cap1(v)}${o ? ` ${o === 'me' ? 'you' : o}` : ''}? I'm a ${trade}, not one who would ${v}. ${adept ? `Find whoever does that work here — or tell me why you'd ask a ${trade}.` : `Ask elsewhere.`}`];
   }
   if (r.unknown) {
     return [adept ? `"${r.unknown}" — that's no word we use here. Say what it does, and I'll tell you what a ${trade} would make of it.`
