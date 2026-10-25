@@ -2,7 +2,8 @@
 import type { AmnesiacState, Community } from './amnesiac';
 import { createCommunityText, worldSeedOf, type CommunityPassage } from './community-text';
 import { readingForCitation } from './recursive-reading';
-import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+import LZString from 'lz-string';
+const { compressToUTF16, decompressFromUTF16 } = LZString;
 export const compressBook = (s: AmnesiacState) => `EXEGESIS-LZ1:${compressToUTF16(encodeBook(s))}`;
 type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
 export function encodeBook(s: AmnesiacState): string {
