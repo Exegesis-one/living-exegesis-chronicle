@@ -15,6 +15,21 @@ describe('parley', () => {
     expect(classifyDeclaration('what is the weather')).toBeUndefined();
   });
 
+  it('hears recognition, army plans and rebukes, and never repeats a line in the transcript', () => {
+    expect(classifyDeclaration('do you know me')).toBe('recognition');
+    expect(classifyDeclaration('I need to form an army')).toBe('recruit');
+    expect(classifyDeclaration('You should know more')).toBe('rebuke');
+    const s = awaken(beginAmnesiac(seq(0.1, 0.3, 0.7), 60), 'Crard', 'n', 'm');
+    const r = s.characters.find(c => c.communityId)!;
+    let p = freshParley(), st = s; const replies: string[] = [];
+    for (const q of ['do you know me', 'WIll you help me', 'I need to form an army', 'You should know more']) {
+      const x = parley(st, r.id, q, p); expect(x.handled).toBe(true); st = x.state; p = x.parley; replies.push(x.reply);
+    }
+    expect(new Set(replies).size).toBe(4);
+    expect(replies[3]).toMatch(/army/);
+    expect(p.claims.map(c => c.kind)).toEqual(['recognition', 'help', 'recruit', 'rebuke']);
+  });
+
   it('accumulates claims and answers repeated asks as persistence', () => {
     const s = awaken(beginAmnesiac(seq(0.1, 0.3, 0.7)), 'Crard', 'n', 'm');
     const r = s.characters.find(c => c.communityId)!;
