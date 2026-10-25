@@ -15,6 +15,7 @@ import { parseSpeech, type SpeechAct } from './speech';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
+import { claimChain, pressedGround, reasonAbout } from './hermeneutics';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
@@ -126,8 +127,17 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
         : sub === 'why' ? [`Why it happened, I can't tell you for certain. What I took from it is that ${x.interpretation}.`, `I've turned it over for years. My best answer: ${x.interpretation}.`]
         : (() => { const i = m.memories.indexOf(x), after = m.memories[i + 1]; if (after) { asMemory(after); return [`After that? ${tellMemory(after)}.`]; } return [`That's where it ends for me. Life went on.`]; })();
     } else if (thread.kind === 'belief') {
-      const b = m.beliefs.find(o => o.id === thread.id) ?? m.beliefs[0]!; asBelief(b);
-      options = sub === 'who' ? [b.source === 'heard' ? `I heard it told before I could judge it. Since then, I've made it my own.` : `Nobody. I came to it myself.`] : sub === 'why' || sub === 'next' ? whyBelief(b) : [`I'd change my mind ${m.unless}.`];
+      const b = m.beliefs.find(o => o.id === thread.id);
+      const prop = b ? undefined : claimChain(s, c).find(x => x.id === thread.id);
+      if (prop) {
+        fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
+        options = sub === 'who' ? [`It was not given to me by any one person. It grew out of the telling, generation by generation.`]
+          : sub === 'why' || sub === 'next' ? [pressedGround(s, c, prop)]
+          : [`If the reading itself were shown false, I would have to begin again. Until then, I hold it.`];
+      } else {
+        const bb = b ?? m.beliefs[0]!; asBelief(bb);
+        options = sub === 'who' ? [bb.source === 'heard' ? `I heard it told before I could judge it. Since then, I've made it my own.` : `Nobody. I came to it myself.`] : sub === 'why' || sub === 'next' ? whyBelief(bb) : [`I'd change my mind ${m.unless}.`];
+      }
     } else if (thread.kind === 'doubt') options = [`Because nobody can show me otherwise. That's the trouble with old certainties.`, `I'd stop doubting ${m.unless}.`];
     else if (thread.kind === 'self') { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. That stayed with me.`]; } }
     else options = bewildered(m, bond, asked);
