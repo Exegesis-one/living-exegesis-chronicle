@@ -12,6 +12,7 @@ import { definitionAsked } from './dictionary';
 import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
+import { openReply } from './open-sentence';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
@@ -270,12 +271,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
         options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
       } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
     } else {
-      // Anchor to the last understood topic before falling back to bewilderment.
-      const topic = prior?.fact?.claim ?? (prior?.asked && prior.asked !== asked ? prior.asked.replace(/[.?!]+$/, '') : undefined);
-      options = context.kind === 'ambient' && topic
-        ? [`I follow you as far as "${clean(topic).slice(0, 80)}". What are you asking about that?`, ...bewildered(m, bond, asked, context, s, c)]
-        : bewildered(m, bond, asked, context, s, c);
-      intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread;
+      // Read the sentence itself (frame, verb, object) and answer the action from lived life;
+      // never parrot an earlier line back as if it were the topic.
+      options = context.kind === 'ambient' ? [...openReply(s, c, m, asked), ...bewildered(m, bond, asked, context, s, c)] : bewildered(m, bond, asked, context, s, c);
+      intent = context.kind === 'ambient' ? 'open' : p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
     }
   }
 
