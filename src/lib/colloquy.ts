@@ -47,7 +47,7 @@ const choose = (w: Record<Strategy, number>, seed: string): Strategy => {
 const BALK = /(riddles|another way|you've lost me|don't follow|means nothing|no time for it|not playing|say it plainer|I don't know the word|Enough\.)/i;
 let computing = false;
 
-function converse(s: AmnesiacState, a: CharacterCard, b: CharacterCard, st: Strategy, form: ConversationForm, key: string, exemplarIndex?: number) {
+function converse(s: AmnesiacState, a: CharacterCard, b: CharacterCard, st: Strategy, form: ConversationForm, key: string, profiles: Map<string, ConversationLearning>, exemplarIndex?: number) {
   const lesson = exemplarIndex === undefined ? undefined : exemplarFor(a, exemplarIndex);
   const lines: Exchange['lines'] = [];
   // Separate working memories for the two interlocutors; never inherit the player's visit.
@@ -57,9 +57,11 @@ function converse(s: AmnesiacState, a: CharacterCard, b: CharacterCard, st: Stra
   let speaker = a, listener = b;
   const seen = new Set<string>();
   for (let t = 0; t < MAX_TURNS; t++) {
-    const reply = answerDialogue(s, listener, said, `I learned the ${tradeOf(listener)}'s work by practice.`, memories.get(listener.id), { kind: 'ambient' }, { simulation: true });
+    const profile = profiles.get(listener.id);
+    const reply = answerDialogue(s, listener, said, `I learned the ${tradeOf(listener)}'s work by practice.`, memories.get(listener.id), { kind: 'ambient' }, { simulation: true, ...(profile ? { learning: profile } : {}) });
     memories.set(listener.id, reply.memory);
-    const text = reply.body.replace(/^“|”$/g, '');
+    const pedagogy = lesson && t === 0 ? exemplarFor(listener, exemplarIndex ?? 0).reading : undefined;
+    const text = `${reply.body.replace(/^“|”$/g, '')}${pedagogy ? ` My reading of ${pedagogy.label}: ${pedagogy.maxim}` : ''}`;
     lines.push({ by: speaker.id, text: said }, { by: listener.id, text });
     utility.turns++;
     const hostile = ['insult', 'threat'].includes(reply.intent) || /Enough|watch your/i.test(text);
@@ -97,7 +99,7 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
       const me = talkers[i], listener = talkers[j], a = people[i], b = people[j];
       if (!me || !listener || !a || !b) return;
       const form = exemplarIndex === undefined ? preferredForm(me.learning) : 'inquire';
-      const r = converse(s, a, b, st, form, `${communityId}:${e}:${i}`, exemplarIndex);
+      const r = converse(s, a, b, st, form, `${communityId}:${e}:${i}`, new Map(talkers.map(t => [t.id, t.learning])), exemplarIndex);
       const learned = learnConversation(me.learning, form, r.utility, me.adept);
       me.learning = learned.learning;
       // Listening is educational too, but cannot award the listener another speaker victory.

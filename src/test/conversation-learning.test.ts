@@ -25,8 +25,10 @@ describe('cooperative conversation learning', () => {
   });
   it('uses authentic sayings from all six books, without inventing source passages', () => {
     const c = state.characters[0]; if (!c) throw new Error('Missing pupil');
+    const entry = c.entries[0]; if (!entry) throw new Error('Missing inscription');
     for (let book = 0; book < TOTAL_BOOKS; book++) {
-      const source = { ...c, memory: undefined, entries: [{ ...c.entries[0], field: 'Name' as const, value: 'Reader', citation: { text: '', cite: `${getBook(book).title} — source`, note: '' } }] };
+      const source = { ...c, entries: [{ ...entry, field: 'Name' as const, value: 'Reader', citation: { text: '', cite: `${getBook(book).title} — source`, note: '' } }] };
+      delete source.memory;
       const reading = exemplarFor(source, 0).reading;
       expect(reading.citation).toBeDefined();
       const citation = reading.citation;
@@ -40,7 +42,8 @@ describe('cooperative conversation learning', () => {
     const col = colloquyOf(state, community.id);
     expect(col?.exchanges.filter(x => x.exemplar).length).toBe(community.residents.length * 3);
     expect(col?.exchanges.some(x => x.exemplar && x.success)).toBe(true);
-    const later = { ...state, world: state.world ? { ...state.world, ticks: state.world.ticks + ERA_TICKS * 10 } : undefined };
+    if (!state.world) throw new Error('Missing world');
+    const later = { ...state, world: { ...state.world, ticks: state.world.ticks + ERA_TICKS * 10 } };
     const next = colloquyOf(later, community.id);
     for (const id of community.residents) expect(next?.talkers[id]?.talks).toBe((col?.talkers[id]?.talks ?? 0) + 10);
     expect(colloquyOf(JSON.parse(JSON.stringify(state)), community.id)).toEqual(col);

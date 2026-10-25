@@ -14,7 +14,7 @@ import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
 import { openReply, TRADE_VERBS } from './open-sentence';
 import { feudsOf, learningOf } from './colloquy';
-import { cooperativeRepair, preferredForm } from './conversation-learning';
+import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -74,13 +74,13 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean } = {}): { body: string; intent: string; memory: ConversationMemory } {
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = mode.simulation ? 0 : c.bonds?.['player'] ?? 0;
-  const learning = mode.simulation ? undefined : learningOf(s, c);
+  const learning = mode.learning ?? (mode.simulation ? undefined : learningOf(s, c));
   const definition = definitionAsked(p0.text);
   // Context first: an open council or argument is answered from the speaker's reading, never from
   // surface keywords; ambient talk only hands over questions about nature, tracing and meaning.
