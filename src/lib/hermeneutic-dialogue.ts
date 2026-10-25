@@ -167,7 +167,7 @@ export function hermeneuticReply(s: AmnesiacState, c: CharacterCard, asked: stri
   }
   if (kind === 'trace' && claim) return { body: respondTrace(claim), kind, claim, level: claim.depth };
   if (kind === 'what-does-X-mean' && word) {
-    if (!structured && !dictionaryEntry(word)) return undefined;
+    if (!structured) return undefined; // ambient definitions stay with the dictionary planner
     const r = respondWhatDoesXMean(s, c, word, ctx.kind === 'council' ? ctx.claim.otherCommunityId : undefined);
     return { body: r.body, kind, claim, level: 0, warning: r.warning };
   }
