@@ -11,6 +11,7 @@ import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
 import { Conversation, Encounter, type EncounterTarget } from './Encounter';
 import { capacitiesOf } from '@/lib/niche';
+import { pragmaticsOf } from '@/lib/pragmatics';
 import { lifeOf, moodOf } from '@/lib/livelihood';
 import { wornFigure } from '@/lib/upbringing';
 import { toast } from 'sonner';
@@ -312,6 +313,9 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
     <dl className="grid grid-cols-5 gap-1 text-center">{(Object.entries(cap) as [string, number][]).map(([k, v]) => <div key={k} className="border border-ink/30 py-1"><dt className="label">{k.slice(0, 5)}</dt><dd className="font-display">{v > 0 ? `+${v}` : v}</dd></div>)}</dl>
     <dl className="grid grid-cols-3 gap-2">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display">{row.value}</dd></div>)}</dl>
     <p className="text-sm text-muted-foreground">Fed: {mood.sustenance} · Spirits: {mood.morale} · Temper: <span className={mood.temper === 'composed' ? '' : 'text-vermilion'}>{mood.temper}</span>{life.coins !== undefined ? ` · ${life.coins} coins` : ''} · trust {c.bonds?.['player'] ?? 0}</p>
+    {(() => { const p = c.communityId ? pragmaticsOf(s, c.communityId) : undefined, me = p?.speakers[c.id]; if (!p || !me) return null;
+      const teacher = me.teacherId && s.characters.find(x => x.id === me.teacherId), ex = p.exemplarId && p.exemplarId !== c.id && s.characters.find(x => x.id === p.exemplarId);
+      return <p className="text-sm"><span className="label">Speaks</span> {me.register}{teacher ? `, learned from ${characterName(teacher, 0)} (once ${me.innate})` : ''} · <span className="text-indigo">here people win by speaking {p.norm}</span>{ex ? ` · best talker: ${characterName(ex, 0)}` : ''}</p>; })()}
     <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
   </div>;
 }
