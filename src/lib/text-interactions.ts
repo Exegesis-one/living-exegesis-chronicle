@@ -1,7 +1,7 @@
 import type { AmnesiacState, Citation } from './amnesiac';
 import { calculateIntelligibility, playerCommunity, type IntelligibilityResult, type SemanticConflict } from './community-text';
 import { recordWorldEvent } from './events';
-export interface TextInteraction { communities: [string, string]; score: number; degreeLabel: string; conflicts: SemanticConflict[]; unstable: boolean }
+export interface TextInteraction { communities: [string, string]; score: number; degreeLabel: string; conflicts: SemanticConflict[]; unstable: boolean; contact?: boolean }
 export function interactionBetween(s: AmnesiacState, a?: string, b?: string): IntelligibilityResult | undefined {
   if (!a || !b || a === b) return undefined;
   const A = s.world?.communities.find(g => g.id === a), B = s.world?.communities.find(g => g.id === b);
@@ -15,7 +15,7 @@ export function recordTextInteraction(s: AmnesiacState, a: string, b: string, id
   const unstable = resolution && conflicts.length > 0 && !explained;
   return recordWorldEvent(s, { id: `text-${id}`, tick: s.world.ticks, year: Math.floor(s.world.ticks / 12) + 1, kind: resolution ? 'ruling' : 'trade', text,
     citation, motifs: ['memory'], settlementId: a, witnesses,
-    textInteraction: { communities: [a, b], score: result.score, degreeLabel: result.degreeLabel, conflicts, unstable } });
+    textInteraction: { communities: [a, b], score: result.score, degreeLabel: result.degreeLabel, conflicts, unstable, contact: false } });
 }
 export function recordVisitInteraction(s: AmnesiacState, communityId: string, text: string, citation: Citation, residentId: string): AmnesiacState {
   const home = playerCommunity(s); return home && home.id !== communityId

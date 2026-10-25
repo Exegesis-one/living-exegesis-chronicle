@@ -5,7 +5,7 @@ import { recursiveReading, lensDepth } from '../lib/recursive-reading';
 import { endLife, rebirth, fragmentIn } from '../lib/rebirth';
 import { recordWorldEvent } from '../lib/events';
 import { openDispute, resolveDispute } from '../lib/dispute';
-import { encodeBook, decodeBook } from '../lib/book-save';
+import { compressBook, encodeBook, decodeBook } from '../lib/book-save';
 
 const town = (id: string): Community => ({ id, name: id, siteId: id, residents: [], customs: [], visits: 0, foundedTick: 0, text: createCommunityText(id) });
 const A = town('A'), B = town('B');
@@ -21,6 +21,7 @@ describe('community manuscripts', () => {
     const s = state(A, drift(B)), encoded = encodeBook(s);
     expect(encoded.length).toBeLessThan(JSON.stringify(s).length / 10);
     expect(decodeBook(encoded)).toEqual(s);
+    expect(decodeBook(compressBook(s))).toEqual(s);
   });
   it('all communities receive the entire identical corpus independently', () => {
     expect(textOf(A).passages.length).toBeGreaterThan(1000);

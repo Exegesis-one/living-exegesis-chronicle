@@ -2,6 +2,8 @@
 import type { AmnesiacState, Community } from './amnesiac';
 import { createCommunityText, worldSeedOf, type CommunityPassage } from './community-text';
 import { readingForCitation } from './recursive-reading';
+import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+export const compressBook = (s: AmnesiacState) => `EXEGESIS-LZ1:${compressToUTF16(encodeBook(s))}`;
 type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
 export function encodeBook(s: AmnesiacState): string {
   if (!s.world) return JSON.stringify(s);
@@ -12,7 +14,9 @@ export function encodeBook(s: AmnesiacState): string {
   return JSON.stringify({ ...s, world: { ...s.world, communities } });
 }
 export function decodeBook(input: string): AmnesiacState {
-  const parsed = JSON.parse(input) as AmnesiacState;
+  const raw = input.startsWith('EXEGESIS-LZ1:') ? decompressFromUTF16(input.slice(13)) : input;
+  if (!raw) throw new Error('Unreadable compressed book');
+  const parsed = JSON.parse(raw) as AmnesiacState;
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.characters) || !Array.isArray(parsed.journal)) throw new Error('Not an EXEGESIS book');
   if (!parsed.world) return parsed;
   const communities = (parsed.world.communities as PackedCommunity[]).map(g => {

@@ -90,7 +90,7 @@ export const communityAge = (g: Community, tick: number) => Math.max(0, tick - (
 export function worldSeedOf(s: AmnesiacState) { return s.worldSeed ?? hash(s.places.slice(0, 3).map(p => `${p.id}:${p.citation.cite}`).join('|')); }
 export function tradeContact(s: AmnesiacState, a: string, b?: string): boolean {
   const tick = s.world?.ticks ?? 0;
-  return (s.world?.events ?? []).some(e => e.kind === 'trade' && tick - (e.tick ?? -1000) <= 48 && e.witnesses?.some(id => s.characters.find(c => c.id === id)?.communityId === a)
+  return (s.world?.events ?? []).some(e => e.kind === 'trade' && e.textInteraction?.contact !== false && tick - (e.tick ?? -1000) <= 48 && e.witnesses?.some(id => s.characters.find(c => c.id === id)?.communityId === a)
     && e.witnesses?.some(id => { const g = s.characters.find(c => c.id === id)?.communityId; return g && g !== a && (!b || g === b); }));
 }
 function interpolate(text: CommunityText, e: WorldEvent, tick: number): CommunityText {

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Amnesiac } from "@/components/exegesis/Amnesiac";
 import { AMNESIAC_SAVE_KEY, beginAmnesiac, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
-import { decodeBook, encodeBook } from "@/lib/book-save";
+import { compressBook, decodeBook } from "@/lib/book-save";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
@@ -35,7 +35,7 @@ function Page() {
   const fresh = () => { setConfirm(false); play(beginAmnesiac()); };
   const importBook = async (f?: File) => {
     if (!f) return;
-    try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, encodeBook(p)); setError(""); play(p); }
+    try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(p)); setError(""); play(p); }
     catch { setError("That file is not an Exegesis Amnesiac book."); }
   };
   if (playing) return <Amnesiac initial={playing} onExit={() => { localStorage.removeItem(PLAYING_KEY); setSave(readSave()); setPlaying(null); }} />;
