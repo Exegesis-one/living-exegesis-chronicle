@@ -14,6 +14,7 @@ import { characterReading } from '@/lib/recursive-reading';
 import { addressLabel, playerCommunity } from '@/lib/community-text';
 import { endLife, fragmentIn, rebirth } from '@/lib/rebirth';
 import { TextFolio } from './TextFolio';
+import { DerivationPanel, TalesPanel } from './Derivation';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
 
@@ -123,6 +124,8 @@ function ReadingSection({ s, c, setS, onOpen }: { s: AmnesiacState; c: Character
   const [destination, setDestination] = useState(c.communityId ?? playerCommunity(s)?.id ?? '');
   const r = characterReading(s, c), home = c.communityId ?? playerCommunity(s)?.id;
   return <section className="mt-6 border-t border-ink/20 pt-3" aria-label="Inherited reading">
+    <DerivationPanel s={s} c={c} />
+    {c.communityId && <TalesPanel s={s} communityId={c.communityId} />}
     {r && <><p className="label text-indigo">Lens depth {r.depth} · {r.passes.at(-1)?.kind}{r.depth === 6 ? ' · ✧ mythic' : ''}{!c.reading ? ' · reconstructed legacy reading' : ''}</p>
       <p className="label mt-1">{addressLabel(r.sourceAddress)}</p>
       {!!r.finalOutput.obligations.length && <p className="mt-2 text-sm">{r.finalOutput.obligations.join(' · ')}</p>}
