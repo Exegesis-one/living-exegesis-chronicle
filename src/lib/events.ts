@@ -6,6 +6,7 @@
 import { hash, rng, getBook, getParagraph, cite as citeOf, motifs, type Motif } from './library';
 import type { AmnesiacState, Citation } from './amnesiac';
 import type { Thinker } from './philosophy';
+import { calculateIntelligibility } from './community-text';
 
 export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom';
 export interface ArbitrationEpisode { domain: import('./objections').ConcernDomain; pair: string[]; outcome: 'self-help' | 'informal' | 'formal' | 'appointment'; actorId?: string; winnerId?: string | undefined; arbiterId?: string; questionId: string }
@@ -126,5 +127,12 @@ export function ledgerOf(s: AmnesiacState): WorldEvent[] {
 }
 export function recordWorldEvent(s: AmnesiacState, event: WorldEvent): AmnesiacState {
   if (!s.world || s.world.events?.some(e => e.id === event.id)) return s;
-  return { ...s, world: { ...s.world, events: [...ledgerOf(s), event] } };
+  const ids = [...new Set((event.witnesses ?? []).flatMap(id => { const c = s.characters.find(c => c.id === id); return c?.communityId ? [c.communityId] : []; }))];
+  const A = s.world.communities.find(g => g.id === ids[0]), B = s.world.communities.find(g => g.id === ids[1]);
+  let recorded = event;
+  if (!event.textInteraction && A && B && /^(trade|raid|marriage|dispute|ruling)$/.test(event.kind)) {
+    const result = calculateIntelligibility(A, B);
+    recorded = { ...event, textInteraction: { communities: [A.id, B.id], score: result.score, degreeLabel: result.degreeLabel, conflicts: result.semanticFalseMatches, unstable: event.kind === 'ruling' && result.semanticFalseMatches.some(c => c.dangerLevel === 'dangerous') } };
+  }
+  return { ...s, world: { ...s.world, events: [...ledgerOf(s), recorded] } };
 }
