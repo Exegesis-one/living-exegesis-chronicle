@@ -12,6 +12,7 @@ import { DisputeFolio } from './DisputeFolio';
 import { Conversation, Encounter, type EncounterTarget } from './Encounter';
 import { capacitiesOf } from '@/lib/niche';
 import { pragmaticsOf } from '@/lib/pragmatics';
+import { colloquyOf } from '@/lib/colloquy';
 import { lifeOf, moodOf } from '@/lib/livelihood';
 import { wornFigure } from '@/lib/upbringing';
 import { toast } from 'sonner';
@@ -316,6 +317,15 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
     {(() => { const p = c.communityId ? pragmaticsOf(s, c.communityId) : undefined, me = p?.speakers[c.id]; if (!p || !me) return null;
       const teacher = me.teacherId && s.characters.find(x => x.id === me.teacherId), ex = p.exemplarId && p.exemplarId !== c.id && s.characters.find(x => x.id === p.exemplarId);
       return <p className="text-sm"><span className="label">Speaks</span> {me.register}{teacher ? `, learned from ${characterName(teacher, 0)} (once ${me.innate})` : ''} · <span className="text-indigo">here people win by speaking {p.norm}</span>{ex ? ` · best talker: ${characterName(ex, 0)}` : ''}</p>; })()}
+    {(() => { const col = c.communityId ? colloquyOf(s, c.communityId) : undefined, me = col?.talkers[c.id]; if (!col || !me) return null;
+      const heard = [...col.exchanges].reverse().find(x => x.speakerId === c.id || x.listenerId === c.id);
+      const master = col.masterId && s.characters.find(x => x.id === col.masterId), teacher = me.teacherId && s.characters.find(x => x.id === me.teacherId);
+      const who = (id: string) => { const x = s.characters.find(y => y.id === id); return x ? characterName(x, 0) : 'someone'; };
+      return <div className="space-y-1 text-sm">
+        <p><span className="label">Talk</span> fluency {Math.round(me.fluency)} · wins {me.wins}/{me.talks} · favours {me.best.replace('-', ' ')}{teacher ? `, copied from ${characterName(teacher, 0)}` : ''}{master ? ` · master talker: ${characterName(master, 0)}` : ''}</p>
+        {heard && <details><summary className="label cursor-pointer">Overheard ({heard.success ? 'went well' : 'went badly'})</summary>
+          <ul className="mt-1 space-y-1 italic">{heard.lines.map((l, i) => <li key={i}><span className="not-italic font-display">{who(l.by)}:</span> “{l.text}”</li>)}</ul></details>}
+      </div>; })()}
     <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
   </div>;
 }
