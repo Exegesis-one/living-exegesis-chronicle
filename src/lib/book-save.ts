@@ -2,7 +2,7 @@
 import type { AmnesiacState, Community } from './amnesiac';
 import { createCommunityText, worldSeedOf, type CommunityPassage } from './community-text';
 import { readingForCitation } from './recursive-reading';
-type PackedCommunity = Omit<Community, 'text'> & { text?: Community['text']; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
+type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
 export function encodeBook(s: AmnesiacState): string {
   if (!s.world) return JSON.stringify(s);
   const communities: PackedCommunity[] = s.world.communities.map(g => {
