@@ -90,6 +90,8 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
   const key = `${communityId}|${people.map(p => p.id).join(',')}|${era}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  computing = true;
+  try {
   const talkers: Talker[] = people.map(p => ({ id: p.id, weights: blank(), fluency: 0, talks: 0, wins: 0, best: 'ask-work', adept: aptitudeOf(p) }));
   const exchanges: Exchange[] = [];
   const n = people.length;
