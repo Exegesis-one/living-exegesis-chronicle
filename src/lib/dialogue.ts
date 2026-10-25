@@ -15,7 +15,7 @@ import { parseSpeech, type SpeechAct } from './speech';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
-import { claimChain, pressedGround, reasonAbout } from './hermeneutics';
+import { claimChain, contestsAuthority, pressedGround, reasonAbout } from './hermeneutics';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
