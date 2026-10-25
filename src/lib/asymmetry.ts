@@ -50,7 +50,7 @@ export function growAsymmetry(input: AmnesiacState): AmnesiacState {
   const communities = input.world.communities.map(g => {
     const row = table.find(x => x.community.id === g.id)!;
     const poorer = g.id !== richest.id && row.wealth < mean * 0.75;
-    const resentment = Math.max(0, (g.resentment ?? 0) + (poorer ? 1 + Math.round(row.hunger * 2) : -1));
+    const resentment = Math.min(12, Math.max(0, (g.resentment ?? 0) + (poorer ? 1 + Math.round(row.hunger * 2) : -1)));
     let next: Community = { ...g, resentment };
     if (!g.creed && resentment >= RADICAL_THRESHOLD) {
       // The creed follows the reasoning tradition most of its people were raised in.
@@ -80,9 +80,9 @@ export function growAsymmetry(input: AmnesiacState): AmnesiacState {
     const victims = (target?.residents ?? []).map(id => chars.get(id)).filter((c): c is CharacterCard => !!c);
     if (g.creed!.kind === 'raiders' && victims.length) {
       const victim = [...victims].sort((a, b) => wealthOf(input, b) - wealthOf(input, a))[0]!;
-      const food = FOODS.find(f => (lifeOf(victim).stores[f] ?? 0) >= 2);
+      const food = FOODS.find(f => (lifeOf(victim).stores[f] ?? 0) >= 1);
       if (!food) continue;
-      let a = addStore(actor, food, 2), v = addStore(victim, food, -2);
+      let a = addStore(actor, food, 1), v = addStore(victim, food, -1);
       a = logOn({ ...a, bonds: { ...a.bonds, [v.id]: (a.bonds?.[v.id] ?? 0) - 1 } }, tick, `Took ${food} from ${nameOf(v)}'s store, as is owed`, v.id);
       v = logOn({ ...v, bonds: { ...v.bonds, [a.id]: (v.bonds?.[a.id] ?? 0) - 2 }, recollections: [...(v.recollections ?? []), { text: `${nameOf(a)} of ${g.name} raided my ${food}`, withId: a.id, tick, cite: g.creed!.citation.cite, stance: 'denied' as const }].slice(-8) }, tick, `${nameOf(a)} raided my ${food}`, a.id);
       chars.set(a.id, a); chars.set(v.id, v);
