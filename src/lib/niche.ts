@@ -22,8 +22,24 @@ export function capacitiesOf(c: CharacterCard): Capacities {
   const text = `${c.memory?.citation.text ?? ''} ${c.entries.find(e => e.field === 'Name')?.citation.text ?? ''}`;
   const out = {} as Capacities;
   for (const [k, plus, minus] of CUES) {
+    const saved = c.capacities?.[k];
+    if (saved !== undefined) { out[k] = clamp(saved); continue; }
     const roll = (hash(`${c.id}#cap#${k}`) >>> 0) % 5 - 2;
     out[k] = clamp(roll + (plus.test(text) ? 1 : 0) - (minus.test(text) ? 1 : 0));
+  }
+  return out;
+}
+/** A child's capacities: the parents' mean, a small seeded mutation, then the childhood they had
+ *  (a hungry house thins the frame; a poor one sharpens the wits and loosens the law). */
+export function inheritCapacities(id: string, mother: CharacterCard, father: CharacterCard, childhood: { hungry: boolean; poor: boolean }): Capacities {
+  const m = capacitiesOf(mother), f = capacitiesOf(father), out = {} as Capacities;
+  for (const [k] of CUES) {
+    const drift = ((hash(`${id}#inherit#${k}`) >>> 0) % 3) - 1;
+    let v = Math.round((m[k] + f[k]) / 2 + drift);
+    if (childhood.hungry && k === 'brawn') v -= 1;
+    if (childhood.poor && k === 'cunning') v += 1;
+    if (childhood.poor && k === 'scruple') v -= 1;
+    out[k] = clamp(v);
   }
   return out;
 }
