@@ -38,8 +38,8 @@ const related = (a: Kin, b: Kin, aId: string, bId: string) =>
   (a.lineage === b.lineage && Math.abs(a.generation - b.generation) <= 1) || (a.parents ?? []).some(p => (b.parents ?? []).includes(p)) || (a.parents ?? []).includes(bId) || (b.parents ?? []).includes(aId);
 
 export function growKinship(input: AmnesiacState): AmnesiacState {
-  const world = input.world;
-  if (!world || world.ticks % KIN_STEPS !== 0) return input;
+  if (!input.world || input.world.ticks % KIN_STEPS !== 0) return input;
+  const world = { ...input.world, communities: [...input.world.communities] };
   let s = input;
   const tick = world.ticks, year = chronicleYear(tick);
   const chars = new Map(s.characters.map(c => [c.id, c]));
