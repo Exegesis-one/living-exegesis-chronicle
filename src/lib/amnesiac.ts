@@ -1,6 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
+import { growSuccession, surveyCell } from './ecology';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
