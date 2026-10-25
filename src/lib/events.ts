@@ -27,7 +27,7 @@ function eventCitation(seed: string): Citation {
   return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >>> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
 }
 
-const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade' | 'marriage' | 'raid' | 'creed'>, string[]> = {
+const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom'>, string[]> = {
   founding: ['the first households raised their roofs along the survey line', 'the founders marked the boundary with stones and called it enough'],
   blight: ['a blight took the stores and the leanest winter in memory followed', 'the grain failed black in the ear and neighbours weighed every crust'],
   flood: ['the water came up over the lower fields and stayed three days', 'the tide took the eastern path and gave back a beach of wrack'],
