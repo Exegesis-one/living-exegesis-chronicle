@@ -177,6 +177,15 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
     return done(s, say(`${line}${has('recruit') || armyWord ? ` And that is what your ${armyWord ?? 'company'} is for, is it?` : ''}`), { frame: 'recruitment' });
   }
 
+  if (kind === 'help' && anchored) {
+    // The player is answering "help with what?" — take their words as the answer, not as a new ask.
+    const what = text.replace(/[.!]+$/, '');
+    const line = t === 'warm' ? `"${what}" — all right, I hear you. What part of that could a ${w.trade} carry?`
+      : t === 'irritable' ? `"${what}." That's still not something I can lift with ${w.tools}. What do you want my hands for?`
+      : `"${what}." I can turn that over. But what would you have a ${w.trade} do about it, today?`;
+    return done(s, say(line), { frame: 'help' });
+  }
+
   if (kind === 'help') {
     const ambitious = has('ambition') || has('recruit');
     const line = ambitious ? `You keep circling it. You want help with ${armyWord ? `your ${armyWord}` : 'something big'}. Say what the help is and what it costs me.`
