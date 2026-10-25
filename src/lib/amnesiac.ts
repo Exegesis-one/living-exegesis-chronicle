@@ -186,6 +186,11 @@ export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, 
 /** Active ticks of history (40 years) simulated before the protagonist wakes, so the opening land is lived in. */
 export const PREHISTORY_TICKS = 480;
 export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): AmnesiacState {
+  const steps = beginSteps(r, prehistory);
+  for (;;) { const n = steps.next(); if (n.done) return n.value; }
+}
+/** The same world start as `beginAmnesiac`, yielding progress (0–1) so a loading screen can breathe. */
+export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): Generator<{ stage: 'books' | 'history'; progress: number }, AmnesiacState> {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {
     s = applyRoll(s, rollDice(r));
@@ -193,7 +198,11 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
     const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
-  for (let i = 0; i < prehistory; i++) s = growLivingAtlas(s);
+  yield { stage: 'books', progress: 1 };
+  for (let i = 0; i < prehistory; i++) { s = growLivingAtlas(s); if (i % 8 === 7) yield { stage: 'history', progress: (i + 1) / prehistory }; }
+  return finishBegin(s, r);
+}
+function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
   if (s.world) {
     const baseline = worldEvents(s.places.slice(0, 3).map(p => p.id).join('|'), Math.floor(s.world.ticks / 12) + 1);
     const recorded = s.world.events ?? [];
