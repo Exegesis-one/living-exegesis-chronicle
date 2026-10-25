@@ -107,8 +107,16 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
   let body: React.ReactNode = null;
   if (pick.kind === 'place') {
     const p = s.places.find(x => x.id === pick.id);
-    if (p) body = <><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.name)} /><h3 className="mt-3 break-words text-2xl">{p.name}</h3><p className="label text-indigo">{p.terrain ?? p.kind} · {p.citation.cite}</p><p className="mt-2 whitespace-pre-line">{p.description}</p>
-      {!!p.attributes?.length && <p className="mt-2 text-sm">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value}`).join(' · ')}</p>}</>;
+    if (p) {
+      const commons = (world?.infill ?? []).filter(i => i.anchors.includes(p.id)).map(i => world?.communities.find(c => c.siteId === i.id)).filter((c): c is NonNullable<typeof c> => !!c);
+      const seen = new Set<string>();
+      const neighbours = s.characters.filter(x => commons.some(c => c.residents.includes(x.id)) && !seen.has(x.id) && !!seen.add(x.id));
+      body = <><LandscapePlate name={p.name} description={p.description} terrain={p.terrain} seed={hash(p.name)} /><h3 className="mt-3 break-words text-2xl">{p.name}</h3><p className="label text-indigo">{p.terrain ?? p.kind} · {p.citation.cite}</p><p className="mt-2 whitespace-pre-line">{p.description}</p>
+        {!!p.attributes?.length && <p className="mt-2 text-sm">{p.attributes.map(a => `${a.name} ${a.value >= 0 ? '+' : ''}${a.value}`).join(' · ')}</p>}
+        {!!neighbours.length && <section className="mt-3"><p className="label">Neighbours of {commons.map(c => c.name).filter((n, i, xs) => xs.indexOf(n) === i).join(' · ')}</p>
+          <ul className="mt-1 space-y-1">{neighbours.map(x => <li key={x.id}><button className="text-left underline decoration-ink/30 underline-offset-2 hover:text-vermilion" onClick={() => onPerson(x.id)}>{characterName(x, 0)}</button> <span className="label">{x.entries.find(e => e.field === 'Occupation')?.value}</span></li>)}</ul></section>}
+      </>;
+    }
   }
   if (pick.kind === 'infill') {
     const p = world?.infill.find(x => x.id === pick.id);
