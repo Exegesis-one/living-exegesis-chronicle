@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, PHASE_LABEL, SECTIONS, addCharacter, advancePhase, applyRoll, awaken, awakeningDraft, characterName, chartPlace,
   characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
-  suggestEntry, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
+  suggestEntry, surveyCellAt, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
@@ -80,7 +80,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           <Button size="sm" variant="outline" onClick={() => { saveNow(); onExit(); }}>Close book</Button>
         </nav>
       </header>
-      {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} />}
+      {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} onSurvey={(x, y) => setS(surveyCellAt(s, x, y))} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
       {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
       {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} onVisit={setEncounter} />}

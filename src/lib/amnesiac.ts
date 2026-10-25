@@ -1,6 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
+import { growSuccession, surveyCell } from './ecology';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
 import type { ItemCard } from './inventory';
@@ -286,7 +287,35 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growAtlasPopulation(s)))))));
+  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))));
+}
+
+/** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
+function growEcology(s: AmnesiacState): AmnesiacState {
+  const world = s.world;
+  if (!world?.infill.length) return s;
+  const homes = world.communities.map(c => world.infill.find(i => i.id === c.siteId)).filter((i): i is InfillSite => !!i);
+  const infill = growSuccession(world.infill, world.buildings ?? [], homes);
+  return infill === world.infill ? s : { ...s, world: { ...world, infill } };
+}
+
+/** A fully zoomed-in click on blank ground surveys that cell deterministically and inscribes what is found. */
+export function surveyCellAt(s: AmnesiacState, x: number, y: number): AmnesiacState {
+  const world = s.world ?? { ticks: 0, infill: [], communities: [] };
+  const border = surveyBorder(s.places);
+  const point = { x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2 };
+  if (!withinSurvey(point, border)) return s;
+  const known = [...s.places, ...world.infill, ...(world.buildings ?? [])];
+  const cell = surveyCell(point.x, point.y, [...s.places, ...world.infill], known);
+  if (!cell) return s;
+  const nearest = [...s.places].sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y)).slice(0, 3);
+  const site: InfillSite = {
+    id: `infill-${world.infill.length}`, ...point, name: cell.name, terrain: cell.terrain, description: cell.description,
+    anchors: nearest.map(p => p.id), rule: 'field survey', flora: cell.flora, stage: cell.stage, ...(cell.fauna[0] ? { fauna: cell.fauna[0] } : {}),
+  };
+  return { ...s,
+    world: { ...world, infill: [...world.infill, site] },
+    journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `Surveyed: ${cell.name}`, text: `${cell.description}\n\n${cell.fauna.join('. ')}.`, citation: null, tick: world.ticks }] };
 }
 
 function growAtlasPopulation(s: AmnesiacState): AmnesiacState {

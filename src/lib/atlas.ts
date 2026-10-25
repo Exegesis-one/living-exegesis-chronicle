@@ -68,7 +68,7 @@ export function atlasConnections<T extends AtlasSite>(places: T[]) {
   });
 }
 
-export interface InfillSite extends AtlasSite { name: string; terrain: Terrain; anchors: string[]; rule: string; fauna?: string }
+export interface InfillSite extends AtlasSite { name: string; terrain: Terrain; anchors: string[]; rule: string; fauna?: string; flora?: string[]; stage?: number; tended?: boolean }
 type Point = { x: number; y: number };
 const cross = (a: Point, b: Point, c: Point) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 /** Convex survey border; collinear discoveries do not enclose land. */
