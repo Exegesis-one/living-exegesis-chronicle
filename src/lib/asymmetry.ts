@@ -35,7 +35,7 @@ export function standings(s: AmnesiacState): { community: Community; wealth: num
   });
 }
 
-const addStore = (c: CharacterCard, m: Material, d: number): CharacterCard => { const l = lifeOf(c); return { ...c, life: { ...l, stores: { ...l.stores, [m]: Math.max(0, (l.stores[m] ?? 0) + d) } } }; };
+const addStore = (c: CharacterCard, m: Material, d: number): CharacterCard => { const l = lifeOf(c); if (l.log.some(e => e.text === text && e.withId === withId)) return c; return { ...c, life: { ...l, stores: { ...l.stores, [m]: Math.max(0, (l.stores[m] ?? 0) + d) } } }; };
 const logOn = (c: CharacterCard, tick: number, text: string, withId?: string): CharacterCard => { const l = lifeOf(c); return { ...c, life: { ...l, log: [...l.log, { tick, kind: 'social' as const, text, ...(withId ? { withId } : {}) }].slice(-8) } }; };
 
 export function growAsymmetry(input: AmnesiacState): AmnesiacState {
