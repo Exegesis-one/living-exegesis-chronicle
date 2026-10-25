@@ -60,12 +60,12 @@ describe('ecological succession', () => {
 describe('zoomed-in field survey', () => {
   it('clicking blank ground inscribes a cited, deterministic site once', () => {
     const s = threePlaces();
-    const after = surveyCellAt(s, 55, 45);
+    const after = surveyCellAt(s, 80, 70);
     const site = after.world!.infill.at(-1)!;
     expect(site.rule).toBe('field survey');
     expect(site.flora?.length).toBeGreaterThan(0);
     expect(after.journal.at(-1)?.heading).toBe(`Surveyed: ${site.name}`);
-    expect(surveyCellAt(after, 55, 45).world!.infill.length).toBe(after.world!.infill.length);
+    expect(surveyCellAt(after, 80, 70).world!.infill.length).toBe(after.world!.infill.length);
     expect(surveyCellAt(s, 500, 500).world!.infill.length).toBe(0);
   });
 });
