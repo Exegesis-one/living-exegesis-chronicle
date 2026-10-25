@@ -35,7 +35,7 @@ export function classifyQuery(text: string): { kind: QueryKind; word?: string } 
   if (/\b(trace|show me the chain|where does (this|that|it) come from|how did you come to|the chain|lineage of)\b/.test(t)) return { kind: 'trace' };
   if (/^(decide what|what is (being )?decided|what are we deciding|what is at stake|what is this about|what are (we|you) arguing|what('s| is) the (question|matter|dispute)|about what|what specifically)/.test(t) || /\bwhat (specifically )?is (going to be|being) decided\b/.test(t)) return { kind: 'what-is-decided' };
   if (/^(who (ruled|said|decided|judged)|what (is|was) the precedent|has this been ruled|was there a ruling)/.test(t) || /\bprecedent\b/.test(t)) return { kind: 'who-said' };
-  if (/^(why|how come|on what (ground|principle)|under what principle|what is your reason|what('s| is) your reason|justify|prove|says who)\b/.test(t)) {
+  if (/^(why|how come|on what (ground|principle)|under what principle|what is your reason|what('s| is) your reason|justify|says who)\b/.test(t)) {
     if (/\bwhy (do|does|is|are|did)\b/.test(t) && !/\byou\b|\bthis\b|\bthat\b|\bit\b/.test(t.replace(/^why (do|does|is|are|did) /, '').split(' ').slice(0, 1).join(' '))) return { kind: 'nature' };
     return { kind: 'why' };
   }
