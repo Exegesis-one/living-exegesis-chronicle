@@ -39,7 +39,7 @@ export function inheritCapacities(id: string, mother: CharacterCard, father: Cha
     if (childhood.hungry && k === 'brawn') v -= 1;
     if (childhood.poor && k === 'cunning') v += 1;
     if (childhood.poor && k === 'scruple') v -= 1;
-    out[k] = clamp(v);
+    out[k] = clamp(v) || 0; // never -0, so saves round-trip exactly
   }
   return out;
 }
