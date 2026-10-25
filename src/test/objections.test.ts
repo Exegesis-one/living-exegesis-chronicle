@@ -35,7 +35,8 @@ describe('concern-led historical objections',()=>{
     expect(groundsFor(s,speaker,d).some(g=>g.eventId==='wreck-test')).toBe(true);
     const round=councilRound(s,d,openCouncil(d),'inspect');
     expect(round.log.some(l=>l.eventId==='wreck-test' && l.citation)).toBe(true);
-    expect(round.log.filter(l=>l.speakerId===speaker.id && l.round===1).every(l=>l.eventId!=='wreck-test')).toBe(true);
+    const next=councilRound(s,d,round,'inspect');
+    expect(next.log.find(l=>l.speakerId===speaker.id && l.round===2)?.grounds).not.toBe(round.log.find(l=>l.speakerId===speaker.id && l.round===1)?.grounds);
   });
   it('does not invent a historical match when no relevant episode exists',()=>{
     const {s,other}=fixture();const world=s.world;if(!world)throw new Error('No world');

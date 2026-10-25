@@ -4,7 +4,7 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard, JournalEntry } from './amnesiac';
 import { lifeOf } from './livelihood';
-import { bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
+import { applySelfHelp, bondOf, grievance, PLAYER_ID, type Dispute } from './dispute';
 import { thinkerOf, type Thinker } from './philosophy';
 import { objectionGrounds, councilProposal, type ObjectionGround } from './objections';
 import type { Citation } from './amnesiac';
@@ -36,8 +36,9 @@ export function openCouncil(d: Dispute): Council {
 export const speakersOf = (d: Dispute) => [d.askerId, ...(d.interjectorId ? [d.interjectorId] : [])];
 
 /** Relevant episodes and tangible stakes only; an unrelated belief is never evidence. */
-export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, _rivalId?: string): ObjectionGround[] {
-  return objectionGrounds(s, c, d.question.text);
+export function groundsFor(s: AmnesiacState, c: CharacterCard, d: Dispute, rivalId?: string): ObjectionGround[] {
+  const otherId = rivalId ?? (c.id === d.askerId ? d.interjectorId : d.askerId);
+  return objectionGrounds(s, c, d.question.text, s.characters.find(x => x.id === otherId));
 }
 
 const COUNTER: Record<Thinker, string> = {
@@ -138,5 +139,9 @@ export function adjournCouncil(s: AmnesiacState, d: Dispute, council: Council): 
   const characters = s.characters.map(c => speakersOf(d).includes(c.id)
     ? { ...c, recollections: [...(c.recollections ?? []), { withId: PLAYER_ID, tick, cite: d.question.citation.cite, stance: 'asked' as const, text: `The stranger heard us out for ${council.round} round${council.round > 1 ? 's' : ''} but left the matter open.` }].slice(-6) }
     : c);
-  return { ...s, characters, journal: [...s.journal, councilRecord(s, d, council, true)] };
+  const recorded = { ...s, characters, journal: [...s.journal, councilRecord(s, d, council, true)] };
+  const firm = speakersOf(d).filter(id => firmness(council, id) > 0);
+  if (!firm.length || !d.interjectorId) return recorded;
+  const actorId = firm.sort((a, b) => firmness(council, b) - firmness(council, a))[0];
+  return actorId ? applySelfHelp(recorded, d, actorId, true) : recorded;
 }

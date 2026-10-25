@@ -6,6 +6,24 @@ import { lifeOf } from './livelihood';
 import { ownedItems } from './inventory';
 
 export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
+/** Trade interests are entitlements a speaker argues for, never historical proof. */
+export const STAKE: Record<string, ConcernDomain> = {
+  'net mender': 'water', fisher: 'water', 'well digger': 'water', 'harbour master': 'water', miller: 'water',
+  'provision keeper': 'food', baker: 'food', forager: 'food',
+  woodcutter: 'land', woodworker: 'land', mason: 'land', 'clay gatherer': 'land', herder: 'land',
+  copyist: 'records', chronicler: 'records', reeve: 'authority', bailiff: 'authority', 'toll warden': 'authority',
+  healer: 'care', chandler: 'care', weaver: 'craft', smith: 'craft', 'charcoal burner': 'craft', potter: 'craft', tanner: 'craft',
+};
+export const CLAIM: Record<ConcernDomain, string> = {
+  water: 'the crews who recover and maintain it should control access and the catch',
+  food: 'those keeping the reserves should decide how much can be released',
+  land: 'those tending the ground should control its use and take its yield',
+  records: 'those preserving the accounts should retain custody of the evidence',
+  care: 'those providing care should direct the resources needed to protect their patients',
+  craft: 'those supplying skilled labour should retain the tools and be paid for the work',
+  inheritance: 'the surviving kin should retain the absent household’s property',
+  authority: 'those charged with enforcing obligations should be able to bind the households involved',
+};
 const CUES: Record<ConcernDomain, RegExp> = {
   water: /\b(water|well|river|stream|net|catch|fish|shore|boat|salvage|wreck|berth|moor|drown|flood|tide)\w*/i,
   food: /\b(food|grain|bread|meal|granary|famine|harvest|store|eat|hungry|hunger|winter|plant|forag|seed|crop|fruit)\w*/i,
@@ -39,6 +57,7 @@ function economicFit(e: WorldEvent, concern: string): boolean {
 export const domainsOf = (text: string): ConcernDomain[] => (Object.keys(CUES) as ConcernDomain[]).filter(d => CUES[d].test(text));
 const ageOf = (c: CharacterCard) => 16 + hash(`${c.id}#age`) % 63;
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+export const stakeOf = (c: CharacterCard) => STAKE[tradeOf(c)] ?? 'food';
 function responsibility(trade: string): string {
   if (/net|fish|harbour/.test(trade)) return 'the crews whose catch depends on shared access';
   if (/forag|wood|herd/.test(trade)) return 'the households depending on ground that must yield again';
@@ -58,10 +77,17 @@ export function relevantEvents(s: AmnesiacState, c: CharacterCard, question: str
     && domainsOf(e.text).some(d => domains.includes(d)))
     .sort((a, b) => score(b) - score(a) || b.year - a.year || a.id.localeCompare(b.id)).slice(0, 8);
 }
-export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: string): ObjectionGround[] {
+export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: string, rival?: CharacterCard): ObjectionGround[] {
   const concern = concernOf(question), domains = domainsOf(concern), trade = tradeOf(c);
   const primary = domains[0] ?? 'authority';
   const g: ObjectionGround[] = [];
+  if (rival && domains.includes(stakeOf(c))) {
+    const domain = stakeOf(c);
+    const who = [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'my household';
+    const other = [...rival.entries].reverse().find(e => e.field === 'Name')?.value ?? 'the other household';
+    g.push({ key: `claim:${domain}`, weight: stakeOf(rival) === domain ? 7 : 6, domain,
+      text: `On “${concern}”, I claim responsibility for ${who}’s household rather than leave it to ${other}: ${CLAIM[domain]}. My ${trade}’s work serves ${responsibility(trade)}. ${stakeOf(rival) === domain ? `We both work in this domain, but ${other}’s claim does not establish custody for my household.` : `That conflicts with ${other}’s ${tradeOf(rival)} interests.`} This is my stake, not proof of the right.` });
+  }
   const now = Math.floor((s.world?.ticks ?? 0) / 12) + 1;
   for (const e of relevantEvents(s, c, concern)) {
     const domain = domainsOf(e.text).find(d => domains.includes(d)) ?? primary;

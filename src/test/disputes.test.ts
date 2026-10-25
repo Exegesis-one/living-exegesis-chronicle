@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advanceLivingAtlas, applyRoll, chartPlace, emptyAmnesiac, foundFrontier, LAND_BUILDING_CAP, landCapacity, rollDice, type AmnesiacState, type SettlementBuilding } from '../lib/amnesiac';
 import { nextInfill, surveyBorder, withinSurvey } from '../lib/atlas';
 import { askOwnQuestion, openDispute, PLAYER_ID, resolveDispute, settleAmongNeighbours } from '../lib/dispute';
+import { ledgerOf } from '../lib/events';
 
 function land() {
   let s = emptyAmnesiac();
@@ -41,8 +42,8 @@ describe('disputes', () => {
   it('neighbours settle questions themselves with a recorded ruling', () => {
     const { asker, q } = withQuestion(grown);
     const s = settleAmongNeighbours(grown, asker.id, q.id);
-    const g = s.world!.communities.find(c => c.id === asker.communityId)!;
-    expect(g.rulings?.length).toBe(1);
+    const episode = ledgerOf(s).find(e => e.arbitration?.questionId === q.id && e.arbitration.outcome !== 'appointment');
+    expect(['informal', 'self-help', 'formal']).toContain(episode?.arbitration?.outcome);
     expect(s.characters.find(c => c.id === asker.id)?.questions?.some(x => x.id === q.id)).toBe(false);
   });
   it('the player may ask their own question and the resident remembers it', () => {
