@@ -59,3 +59,30 @@ export function figureFor(c: CharacterCard): Record<FigureSlot, number> {
 export const setFigure = (s: AmnesiacState, id: string, slot: FigureSlot, index: number): AmnesiacState => ({
   ...s, characters: s.characters.map(c => c.id !== id ? c : { ...c, figure: { ...figureFor(c), [slot]: ((index % FIGURE_OPTIONS[slot].length) + FIGURE_OPTIONS[slot].length) % FIGURE_OPTIONS[slot].length } }),
 });
+
+/** Bodily slots pass down; dress and carried things are the child's own. */
+const HERITABLE: FigureSlot[] = ['race', 'skin', 'body', 'face', 'hair', 'eyes', 'nose', 'mouth'];
+export type FeatureSource = 'mother' | 'father' | 'own';
+/** ~45% mother, ~45% father, ~10% new for each heritable feature; deterministic by the child's id. */
+export function inheritFigure(id: string, mother: CharacterCard, father: CharacterCard) {
+  const m = figureFor(mother), f = figureFor(father);
+  const figure: Partial<Record<FigureSlot, number>> = {}, features: Partial<Record<FigureSlot, FeatureSource>> = {};
+  for (const slot of HERITABLE) {
+    const r = (hash(`${id}#gene#${slot}`) >>> 0) % 20;
+    const from: FeatureSource = r < 9 ? 'mother' : r < 18 ? 'father' : 'own';
+    features[slot] = from;
+    figure[slot] = from === 'mother' ? m[slot] : from === 'father' ? f[slot] : (hash(`${id}#novo#${slot}`) >>> 0) % FIGURE_OPTIONS[slot].length;
+  }
+  return { figure, features };
+}
+const FEATURE_WORD: Partial<Record<FigureSlot, string>> = { race: 'blood', skin: 'colouring', body: 'build', face: 'face', hair: 'hair', eyes: 'eyes', nose: 'nose', mouth: 'mouth' };
+/** Plain words for the family resemblance, read from what was inherited at birth. */
+export function resemblance(c: CharacterCard, motherName: string, fatherName: string, lineage: string): string | null {
+  const f = c.kin?.features; if (!f) return null;
+  const by = (src: FeatureSource) => HERITABLE.filter(k => f[k] === src && k !== 'race').map(k => {
+    const opt = FIGURE_OPTIONS[k][figureFor(c)[k]]; return `${(opt?.name.split(' · ')[0] ?? '').toLowerCase()} ${FEATURE_WORD[k]}`.trim();
+  });
+  const mo = by('mother'), fa = by('father'), own = by('own');
+  const parts = [mo.length ? `${motherName}'s ${mo.slice(0, 3).join(', ')}` : '', fa.length ? `the ${lineage} ${fa.slice(0, 3).join(', ')} of ${fatherName}` : ''].filter(Boolean);
+  return `Has ${parts.join(', and ') || 'no plain likeness to either parent'}${own.length ? `; the ${own.map(x => x.split(' ').pop()).join(' and ')} ${own.length > 1 ? 'are' : 'is'} their own` : ''}.`;
+}

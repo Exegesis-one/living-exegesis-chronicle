@@ -85,3 +85,40 @@ export function reflect(asked: string): Reflection {
   return { words, focus, insult, tone, question: /\?|^(what|why|how|who|where|when|is|are|do|does|can)\b/.test(normalized), normalized };
 }
 
+
+// ——— The epic cycle ———
+// The regional myth grows into a cycle of cantos. Each settlement keeps its own recension: the same
+// founder is praised or blamed depending on that town's fortunes, and real ledger events older than a
+// few years enter as later songs, so the cycle keeps changing and never has one authorised version.
+export interface Canto { title: string; verses: string[] }
+export interface MythCycle { title: string; recension: string; cantos: Canto[] }
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+const KIND_SONG: Partial<Record<string, string>> = { raid: 'The Song of the Taking', creed: 'The Song of the Hard Word', crime: 'The Song of the Night Hand', invention: 'The Song of the Cunning Craft', marriage: 'The Song of the Joined Houses', birth: 'The Song of the New Name', ruling: 'The Song of the Judgement', dispute: 'The Song of the Quarrel', custom: 'The Song of the Kept Way', repurpose: 'The Song of the Changed Hall' };
+export function mythCycle(s: AmnesiacState, communityId?: string): MythCycle | null {
+  const myth = regionMyth(s); if (!myth) return null;
+  const g = s.world?.communities.find(x => x.id === communityId);
+  const h = hash(`${myth.title}#${g?.id ?? 'region'}`);
+  const folk = s.characters.filter(c => c.communityId && (!g || c.communityId === g.id));
+  const founders = folk.filter(c => !c.kin?.parents?.length);
+  const nameOf = (c?: CharacterCard) => c?.entries.find(e => e.field === 'Name')?.value.split(/\s+/).pop() ?? 'the First Walker';
+  const hero = nameOf(founders[h % Math.max(1, founders.length)]), rival = nameOf(founders[(h >>> 3) % Math.max(1, founders.length)]);
+  const bitter = (g?.resentment ?? 0) >= 4 || !!g?.creed;
+  const epithet = bitter ? ['the Hoarder', 'the Fence-Builder', 'Who Ate First'][h % 3]! : ['the Open-Handed', 'the Far-Walker', 'Who Kept Faith'][h % 3]!;
+  const place = s.places.filter(p => p.kind === 'region').map(p => p.name);
+  const A = place[0] ?? 'the shore', B = place[1] ?? A, C = place[2] ?? A;
+  const cantos: Canto[] = [
+    { title: 'I · The Origin', verses: [myth.telling, `And this is why ${myth.claims[0]}.`] },
+    { title: 'II · The Crossing', verses: [`${hero} ${epithet} led the first households from ${C} toward ${A}, ${bitter ? 'and took the best ground before the rest had crossed' : 'and would not eat until the last child was over'}.`, `On the crossing ${rival} ${['lost a brother to the water', 'found the spring that still runs', 'turned back once and was shamed for it'][(h >>> 5) % 3]}.`] },
+    { title: 'III · The Broken Oath', verses: [`At ${B} the households swore that ${myth.claims[2] ?? myth.claims[0]}; ${bitter ? `${hero} was first to break it` : `${rival} broke it, and ${hero} forgave him`}.`, `Since then ${myth.practice}.`] },
+  ];
+  const ledger = (s.world?.events ?? []).filter(e => e.kind !== 'founding' && (!g || !e.settlementId || e.settlementId === g.id));
+  const now = (s.world?.events ?? []).reduce((n, e) => Math.max(n, e.year), 0);
+  const trial = ledger.find(e => /raid|crime|dispute|ruling/.test(e.kind));
+  const fire = ledger.find(e => e.kind === 'invention');
+  cantos.push({ title: 'IV · The Great Trial', verses: [trial ? `In the year ${trial.year}, ${trial.text.replace(/^./, x => x.toLowerCase())}; the elders say it was ${myth.sign} come again.` : `A hard year came, and ${myth.sign} was seen, and the households held together — or so this telling says.`] });
+  cantos.push({ title: 'V · The First Fire', verses: [fire ? `${fire.text.replace(/\.?$/, '')}: the first craft that was not carried from ${C}.` : `The first hearth at ${A} was lit from a coal carried the whole crossing in a clay pot.`] });
+  // Living additions: events old enough to have been retold become later songs.
+  const old = ledger.filter(e => now - e.year >= 3 && KIND_SONG[e.kind]).filter((e, i, xs) => xs.findIndex(x => x.kind === e.kind) === i).slice(0, 6);
+  old.forEach((e, i) => cantos.push({ title: `${['VI', 'VII', 'VIII', 'IX', 'X', 'XI'][i]} · ${KIND_SONG[e.kind]}`, verses: [`In the ${ORDINAL[Math.min(7, Math.floor((now - e.year) / 10))]} age of the telling, ${e.text.replace(/^./, x => x.toLowerCase())}.`, bitter ? 'The rich tell it one way; we tell it as it was.' : 'So the elders sing it, and the children add a line each winter.'] }));
+  return { title: `The Cycle of ${myth.title.replace(/^The /, '')}`, recension: g ? `${bitter ? 'The bitter' : 'The kindly'} recension of ${g.name}` : 'The common telling', cantos };
+}

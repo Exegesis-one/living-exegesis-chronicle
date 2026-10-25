@@ -58,15 +58,36 @@ const LAND: Pair[] = [
 ];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** One formative event per reading: the passage chooses the bucket and supplies a noun. */
-export function foundationalMemory(text: string, seed = 0): FoundationalMemory {
-  const h = hash(`${text}#memory#${seed}`);
+
+// Personal grammar: a private moment built from independent slots (who, when, what, a sensory
+// detail). Shared myths come from the bucket pairs; the individual memory is one's own.
+const WHO = ['my mother', 'my father', 'my grandmother', 'an older brother', 'a sister who later left', 'the miller’s boy', 'a neighbour’s widow', 'a drover passing through', 'the woman who mended nets', 'my uncle', 'a child I never saw again', 'the old reeve', 'a stranger in a grey coat', 'my first friend', 'the smith’s daughter', 'a pedlar with one boot'];
+const WHEN = ['the first frost I remember', 'a wet harvest', 'the spring I turned {age}', 'a night of high wind', 'the summer of the long drought', 'a market morning', 'the week of the fever', 'a feast day', 'the hour before dawn', 'the autumn the geese came early', 'a still noon', 'the winter my teeth came loose'];
+const ACT = ['taught me to {verb} the {n}', 'hid the {n} under the floor and told no one but me', 'struck me for losing the {n}', 'wept over a {n} and would not say why', 'carried me across the ford on their back', 'showed me where the {n} was buried', 'gave away our only {n} to a beggar', 'swore me to secrecy about the {n}', 'left a {n} on the doorstep and was gone by morning', 'sang the same three lines over the {n} until dark', 'traded a {n} for a sack of meal', 'broke the {n} in anger and mended it in shame', 'let me hold the {n} for the first time', 'pointed out a {animal} and named it for me'];
+const SENSE = ['I still smell the smoke of it', 'my hands remember the cold', 'nobody else recalls it the same way', 'I have never told it right', 'the light was the colour of rust', 'a dog barked the whole time', 'it is the first thing I knew for certain', 'I dream of it some winters', 'I was too small to understand', 'I understood it only years later'];
+const VERB = ['mend', 'carry', 'sharpen', 'hide', 'count', 'bury', 'read', 'tie', 'weigh', 'tend'];
+const ANIMAL = ['hare', 'heron', 'adder', 'fox', 'owl', 'stag', 'otter', 'kestrel', 'badger', 'lark'];
+const at = <T,>(xs: readonly T[], n: number) => xs[(n >>> 0) % xs.length]!;
+
+/** A private formative moment: same inputs, same memory; different person, different memory. */
+export function personalMemory(text: string, salt: string, age = 7): string {
+  const h = hash(`${salt}#own#${text.slice(0, 80)}`);
+  const n = memoryNoun(text, h >>> 4);
+  const act = at(ACT, h >>> 2).replace('{n}', n).replace('{verb}', at(VERB, h >>> 9)).replace('{animal}', at(ANIMAL, h >>> 11));
+  return `${at(WHEN, h >>> 6).replace('{age}', String(age))}, when ${at(WHO, h)} ${act} — ${at(SENSE, h >>> 13)}`;
+}
+
+/** One formative event per reading: the passage chooses the bucket and supplies a noun; `salt`
+ *  (a person's id or lineage) individuates it so siblings and neighbours rarely share one. */
+export function foundationalMemory(text: string, seed = 0, salt = ''): FoundationalMemory {
+  const h = hash(`${text}#memory#${seed}#${salt}`);
   const bucket = BUCKETS.filter(([re]) => re.test(text)).map(([, pairs]) => pairs);
   const pool = bucket.length ? bucket[h % bucket.length] ?? LAND : LAND;
   const pair = pool[(h >>> 3) % pool.length] ?? LAND[0]!;
   const n = memoryNoun(text, h >>> 5);
   const fill = (s: string) => s.replaceAll('{n}', n).replaceAll('{N}', cap(n));
-  return { text: cap(fill(pair[0])), myth: fill(pair[1]) };
+  const own = salt ? personalMemory(text, salt, 5 + (h >>> 7) % 8) : fill(pair[0]);
+  return { text: cap(own), myth: fill(pair[1]) };
 }
 
 /** A memory becomes communal once three residents carry it. */

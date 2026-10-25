@@ -11,7 +11,7 @@ import { growKinship, type Kin } from './kinship';
 import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
-import { capacitiesOf, chooseNiche, nicheContext, nicheOf } from './niche';
+import { capacitiesOf, chooseNiche, nicheContext, nicheOf, type Capacities } from './niche';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
@@ -27,7 +27,7 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood; kin?: Kin }
+export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities> }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
 export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
@@ -352,10 +352,10 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   const id = `resident-${world.ticks}`;
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
-  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text), citation: c } };
+  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text, 0, id), citation: c } };
   const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
     : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
-  const remembered = foundationalMemory(reading.text);
+  const remembered = foundationalMemory(reading.text, 0, id);
   const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
@@ -546,7 +546,7 @@ function growResidentQuestions(s: AmnesiacState): AmnesiacState {
   characters = characters.map(c => {
     const name = c.communityId && !c.memory ? c.entries.find(e => e.field === 'Name') : undefined;
     if (!name) return c;
-    const m = foundationalMemory(name.citation.text);
+    const m = foundationalMemory(name.citation.text, 0, c.id);
     return { ...c, heard: c.heard ?? [], memory: { ...m, citation: { ...name.citation, note: m.text } } };
   });
   if (world.ticks % ATLAS_QUESTION_STEPS !== 0) return { ...s, characters };
