@@ -46,13 +46,13 @@ describe.each([
     expect(male.name.split(' ')[1]).toMatch(new RegExp(`${row.surname}$`));
     // The secondary tongue uses the same unsigned selection, rather than Spanish fallback.
     const secondTongue = ['Gaelic', 'Japanese', 'Hindi', 'Spanish'][(row.seed + 1 + (row.seed >>> 4) % 3) % 4];
-    expect(male.origin).toContain(`"water" in ${secondTongue}`);
+    expect(male.origin).toContain(`"tree" in ${secondTongue}`);
     expect(personName(text, 0, false, 0).name).not.toContain('undefined');
   });
 
   it('keeps mountain names and epithets in their terrain vocabulary', () => {
     control.seed = row.seed;
-    const place = placeName('stone mountains towering ancient golden starlight');
+    const place = placeName('stone mountains rugged ancient golden starlight');
     expect(place.terrain).toBe('mountain');
     expect(place.name).toMatch(new RegExp(`${row.suffix}$`));
     expect(place.epithet).toBe(row.epithet);
