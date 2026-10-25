@@ -1,11 +1,11 @@
 # EXEGESIS non-AI update
 ## Recursive text mutation and community divergence
-- [ ] Independent community corpora, deterministic mutations, sacred protection and append-only transmission records.
-- [ ] Cached intelligibility, semantic conflicts and interaction history.
-- [ ] Lazy age-dependent recursive lenses integrated into people and myths.
-- [ ] Death/rebirth fragments, lost-passage survival and cross-community reinterpretation.
-- [ ] Atlas, People, Chronicle and debate indicators; inspect local texts and histories.
-- [ ] Regression tests, saved-game compatibility and end-to-end browser verification.
+- [x] Independent community corpora, deterministic mutations, sacred protection and append-only transmission records.
+- [x] Cached intelligibility, semantic conflicts and interaction history.
+- [x] Lazy age-dependent recursive lenses integrated into people and myths; explicit inspections retain their passes.
+- [x] Explicit death/rebirth fragments, lost-passage survival and cross-community reinterpretation.
+- [x] Atlas, People, Chronicle and debate indicators; inspect local texts and histories.
+- [x] 254 regression tests pass; compact, compressed saves preserve legacy books and all logs. Browser checks verify rebirth/reload, manuscripts and visible false-comprehension/unstable-ruling warnings.
 ## Families, inequality and book-born reasoning
 - [x] Each of the six books is a reasoning heritage with cited sayings used in why-answers and council grounds.
 - [x] Residents trace to founding families; courtship favours the wealthy, rejected suitors hold grudges, children inherit stores and the family name.
