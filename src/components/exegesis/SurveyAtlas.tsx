@@ -31,13 +31,23 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>{children}</g>;
 }
 
-export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean }) {
+export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: (x: number, y: number) => void }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   const is = (kind: AtlasPick['kind'], id: string) => picked?.kind === kind && picked.id === id;
+  const blankClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (!detail || !onBlank) return;
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const ctm = svg.getScreenCTM(); if (!ctm) return;
+    const p = pt.matrixTransform(ctm.inverse());
+    if (withinSurvey(p, border)) onBlank(p.x, p.y);
+  };
   return <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={fit ? '100%' : `${zoom * 100}%`} height={fit ? '100%' : undefined} preserveAspectRatio="xMidYMid meet" className="block" role="img" aria-label="Illustrated world atlas">
+    {detail && onBlank && <rect x={minX} y={minY} width={width} height={height} fill="transparent" data-testid="blank-survey-layer" onClick={blankClick} />}
     <text x={minX + 3} y={minY + 4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
     {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
     {groundCover(border, [...places, ...(world?.infill ?? []), ...(world?.buildings ?? [])], [...places, ...(world?.infill ?? [])]).map(g => <g key={`${g.x},${g.y}`} transform={`translate(${g.x} ${g.y})`} data-cover={g.cover} aria-hidden>
