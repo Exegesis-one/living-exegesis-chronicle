@@ -204,6 +204,16 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
     return done(s, say(line + (has('ambition') ? ' A small price for the whole world, you would have me believe.' : '')), { frame: prior.frame === 'idle' ? 'help' : prior.frame });
   }
 
+  // A declared plan ("I need to form an army") is not yet an ask: engage it through the resident's own trade.
+  const directAsk = /\b(recruit|join|come with|follow me|walk with|fight (for|with) me|enlist|ride with|will you|would you|can you)\b/.test(low);
+  if (!directAsk && !prior.asks.recruit) {
+    const force = armyWord ?? 'company';
+    const open = t === 'wary' ? `${force.replace(/^./, x => x.toUpperCase())}. People don't say that word to a stranger by accident.`
+      : t === 'irritable' ? `${force.replace(/^./, x => x.toUpperCase())}? Everyone wants one; nobody wants to feed one.`
+      : `${/^(a|e|i|o|u)/.test(force) ? 'An' : 'A'} ${force}. I know something of that — not the fighting, but the making of it.`;
+    const ask = sit.cap.cunning > 0 ? ' Who are you gathering, and do you know the difference between the ones who hold and the ones who bolt?' : ' What are you marching toward, and who goes hungry while you do?';
+    return done(s, say(`${open} ${bridgeOf(w.trade)}.${ask}`), { frame: 'recruitment' });
+  }
   // Recruitment: the lived preface first, then the same mechanical outcome as the recruit button.
   const preface = armyWord === 'army' ? `An army. And what does your army eat?` : armyWord ? `Your ${armyWord}. Where does it go, and who feeds it?` : `Come with you?`;
   const stake = sit.ties ? ` I have ${sit.ties}, and ${w.place} that feed them.` : ` ${w.place.replace(/^./, x => x.toUpperCase())} won't tend themselves.`;
