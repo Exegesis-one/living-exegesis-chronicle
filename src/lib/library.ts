@@ -14,7 +14,8 @@ export function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.leng
 export function uniqueId(taken: readonly string[], base: string): string {
   const used = new Set(taken);
   if (!used.has(base)) return base;
-  for (let n = 2; used.has(`${base}-${n}`); n++);
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
 export function getBook(id: number): Book {
