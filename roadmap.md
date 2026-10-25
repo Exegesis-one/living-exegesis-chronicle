@@ -109,3 +109,9 @@
 - [x] Atlas: switch between picked places without closing.
 - [x] Atlas fill: roads, woods and features between everything.
 - [x] More architecture with causal dependents (farm → barn/well, chapel → rectory/graveyard).
+
+## Adaptive livelihoods and evolving societies
+- [x] Person capacities and dispositions shape trade choice; crowding pushes people into untapped local niches.
+- [x] Illicit trades (gambling, poaching, stills, dreamweed, fencing) with crimes, constables and jails.
+- [x] Open-ended inventions and buildings (saloons, race tracks, jails, compounding techniques); decay, repurposing, ruin and clearing.
+- [x] Path-dependent cultures where ground only tilts values slightly.
