@@ -4,11 +4,14 @@ import { hash } from './library';
 import { itemDraft, ownedItems, transferItem, type ItemCard } from './inventory';
 import { lifeOf, WARES, FOODS, LIVELIHOOD_STEPS, RESIDENTS_PER_STEP, type Material } from './livelihood';
 import { recordWorldEvent } from './events';
+import { nicheOf } from './niche';
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? c.id;
 export const careerYears = (age: number) => Math.max(0, age - 14);
 export function tradeKit(trade: string): string {
+  const niche = nicheOf(trade);
+  if (niche) return niche.kit;
   if (/net|fish|harbour/.test(trade)) return 'hemp fishing net and bone netting needle';
   if (/wood|charcoal/.test(trade)) return 'iron axe and wood carving tools';
   if (/copy|chronic|reeve|bailiff|toll/.test(trade)) return 'reed pen and wooden tally board';

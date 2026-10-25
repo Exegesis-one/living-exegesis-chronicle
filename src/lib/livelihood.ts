@@ -2,6 +2,7 @@
 // Pure and deterministic (seeded by tick and ids); no AI. All fields are optional so old saves load.
 import { hash, motifs, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
+import { nicheOf } from './niche';
 
 export type Drive = 'provision' | 'mastery' | 'kinship' | 'autonomy' | 'reverence' | 'restitution';
 export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' | 'clay' | 'fleece' | 'pelt' | 'goods';
@@ -76,7 +77,8 @@ export function moodOf(c: CharacterCard): Mood {
 /** What a trade gathers, adjusted by the ground under the settlement and the animals that live there. */
 export function gatherFor(trade: string, terrain: string, fauna?: string): Material[] {
   const t = trade.toLowerCase();
-  const out: Material[] = [];
+  const out: Material[] = [...(nicheOf(t)?.gathers ?? [])];
+  if (out.length) return out;
   if (/net|fish|harbour|sail/.test(t)) out.push('fish');
   if (/wood|carpent|charcoal/.test(t)) out.push('timber');
   if (/mason|stone/.test(t)) out.push('stone');
@@ -139,7 +141,8 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     // Gather by trade and ground; a craftsperson with spare raw stuff makes goods.
     const yields = gatherFor(tradeOf(c), terrain, site?.fauna);
     const got = yields[seed % yields.length]!;
-    const amount = 1 + (seed % 2);
+    // A settlement's own inventions make its people's work go further.
+    const amount = 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0);
     l = { ...l, stores: add(l.stores, got, amount) };
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
     if (raw && seed % 3 === 0) { l = logOn({ ...l, stores: add(add(l.stores, raw, -3), 'goods', 1), morale: Math.min(6, l.morale + (l.drive === 'mastery' ? 2 : 1)) }, { tick, kind: 'craft', text: `Worked ${raw} into ${WARES[raw][seed % WARES[raw].length]}` }); l = { ...l, possessions: [...(l.possessions ?? []), WARES[raw][seed % WARES[raw].length]!].slice(-MAX_POSSESSIONS) }; }

@@ -7,7 +7,7 @@ import { hash, rng, getBook, getParagraph, cite as citeOf, motifs, type Motif } 
 import type { AmnesiacState, Citation } from './amnesiac';
 import type { Thinker } from './philosophy';
 
-export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed';
+export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom';
 export interface ArbitrationEpisode { domain: import('./objections').ConcernDomain; pair: string[]; outcome: 'self-help' | 'informal' | 'formal' | 'appointment'; actorId?: string; winnerId?: string | undefined; arbiterId?: string; questionId: string }
 export interface WorldEvent { id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation; settlementId?: string | undefined; witnesses?: string[]; tick?: number; arbitration?: ArbitrationEpisode }
 

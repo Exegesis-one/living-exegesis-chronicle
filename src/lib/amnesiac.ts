@@ -8,6 +8,9 @@ import { worldEvents, type WorldEvent } from './events';
 import { growResidentItems } from './resident-items';
 import { growKinship, type Kin } from './kinship';
 import { growAsymmetry, type Creed } from './asymmetry';
+import { growEvolution, type Technology } from './evolution';
+import type { Culture } from './culture';
+import { capacitiesOf, chooseNiche, nicheContext, nicheOf } from './niche';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
@@ -25,8 +28,8 @@ export interface SheetEntry { section: Section; field: string; value: string; po
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
 export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood; kin?: Kin }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed }
-export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string }
+export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
+export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[] }
 export const ATLAS_GROWTH_MS = 5_000;
 export const ATLAS_RESIDENT_STEPS = 3;
@@ -283,7 +286,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growAtlasPopulation(s))))));
+  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growAtlasPopulation(s)))))));
 }
 
 function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
@@ -317,8 +320,12 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
   const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
   const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
-  const occupation = occupationFor(reading.text, settlementTier(built, population), hash(`${reading.cite}#trade#${world.ticks}`));
+  const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   const id = `resident-${world.ticks}`;
+  // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
+  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text), citation: c } };
+  const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
+    : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
   const remembered = foundationalMemory(reading.text);
   const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
@@ -459,10 +466,10 @@ function growSettlementBuildings(s: AmnesiacState): AmnesiacState {
     const stone = /stone|rock|iron|mountain|wall/i.test(reading.text);
     const hallUse = /book|word|letter|learn/i.test(reading.text) ? 'reading hall' : /god|pray|holy|faith|heaven|soul/i.test(reading.text) ? 'chapel'
       : /field|corn|grain|harvest|plough|cattle|sheep|farm/i.test(reading.text) ? 'farmstead' : /trade|sell|buy|gold|coin|market|merchant/i.test(reading.text) ? 'market hall' : 'common hall';
-    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? hallUse : 'shelter';
+    const use = kind === 'workshop' ? TRADE_BUILDINGS[occupation.toLowerCase()] ?? nicheOf(occupation)?.building ?? `${occupation.toLowerCase()}'s workshop` : kind === 'hall' ? hallUse : 'shelter';
     const material = timber ? 'split timber' : stone ? 'dry stone' : 'woven reed and salvaged timber';
     const form = kind === 'shelter' ? `a low shelter of ${material}, with a sloping roof and a sleeping bench`
-      : kind === 'workshop' ? `${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material}, ${USE_DETAIL[use] ?? 'with an open workbench and a covered tool rack'}`
+      : kind === 'workshop' ? `${/^[aeiou]/i.test(use) ? 'an' : 'a'} ${use} of ${material}, ${USE_DETAIL[use] ?? nicheOf(occupation)?.detail ?? 'with an open workbench and a covered tool rack'}`
       : use === 'reading hall' ? `a reading hall of ${material}, with shelves above a long shared table`
       : use === 'chapel' ? `a chapel of ${material}, with a lamp niche above the altar and a sheltered porch`
       : use === 'farmstead' ? `a farmstead of ${material}, a long house with fields marked out beyond the yard`
