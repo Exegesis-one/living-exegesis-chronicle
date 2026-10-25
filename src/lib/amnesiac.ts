@@ -286,7 +286,35 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growAtlasPopulation(s)))))));
+  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))));
+}
+
+/** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
+function growEcology(s: AmnesiacState): AmnesiacState {
+  const world = s.world;
+  if (!world?.infill.length) return s;
+  const homes = world.communities.map(c => world.infill.find(i => i.id === c.siteId)).filter((i): i is InfillSite => !!i);
+  const infill = growSuccession(world.infill, world.buildings ?? [], homes);
+  return infill === world.infill ? s : { ...s, world: { ...world, infill } };
+}
+
+/** A fully zoomed-in click on blank ground surveys that cell deterministically and inscribes what is found. */
+export function surveyCellAt(s: AmnesiacState, x: number, y: number): AmnesiacState {
+  const world = s.world ?? { ticks: 0, infill: [], communities: [] };
+  const border = surveyBorder(s.places);
+  const point = { x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2 };
+  if (!withinSurvey(point, border)) return s;
+  const known = [...s.places, ...world.infill, ...(world.buildings ?? [])];
+  const cell = surveyCell(point.x, point.y, [...s.places, ...world.infill], known);
+  if (!cell) return s;
+  const nearest = [...s.places].sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y)).slice(0, 3);
+  const site: InfillSite = {
+    id: `infill-${world.infill.length}`, ...point, name: cell.name, terrain: cell.terrain, description: cell.description,
+    anchors: nearest.map(p => p.id), rule: 'field survey', flora: cell.flora, fauna: cell.fauna[0], stage: cell.stage,
+  };
+  return { ...s,
+    world: { ...world, infill: [...world.infill, site] },
+    journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `Surveyed: ${cell.name}`, text: `${cell.description}\n\n${cell.fauna.join('. ')}.`, citation: null, tick: world.ticks }] };
 }
 
 function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
