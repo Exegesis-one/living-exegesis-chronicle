@@ -10,6 +10,10 @@ import { resemblance } from '@/lib/portrait';
 import { ambitionOf, incidentsOf, lifeStage, neighbourhoodOf, wornFigure } from '@/lib/upbringing';
 import { kinAge } from '@/lib/kinship';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
+import { characterReading } from '@/lib/recursive-reading';
+import { addressLabel, playerCommunity } from '@/lib/community-text';
+import { endLife, fragmentIn, rebirth } from '@/lib/rebirth';
+import { TextFolio } from './TextFolio';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
 
@@ -85,10 +89,12 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
       </div>
     </div>
+    <ReadingSection s={s} c={c} setS={setS} onOpen={onOpen} />
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
     <div className="mt-8"><Inventory s={s} setS={setS} owner={{kind: 'character', id: c.id}} /></div>
     {community && <CycleSection s={s} id={community.id} />}
+    {community && <TextFolio s={s} community={community} />}
     {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
@@ -110,6 +116,31 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       </div></section>}
     {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
   </article>;
+}
+
+function ReadingSection({ s, c, setS, onOpen }: { s: AmnesiacState; c: CharacterCard; setS: (s: AmnesiacState) => void; onOpen?: ((id: string) => void) | undefined }) {
+  const [confirm, setConfirm] = useState(false);
+  const [destination, setDestination] = useState(c.communityId ?? playerCommunity(s)?.id ?? '');
+  const r = characterReading(s, c), home = c.communityId ?? playerCommunity(s)?.id;
+  return <section className="mt-6 border-t border-ink/20 pt-3" aria-label="Inherited reading">
+    {r && <><p className="label text-indigo">Lens depth {r.depth} · {r.passes.at(-1)?.kind}{r.depth === 6 ? ' · ✧ mythic' : ''}{!c.reading ? ' · reconstructed legacy reading' : ''}</p>
+      <p className="label mt-1">{addressLabel(r.sourceAddress)}</p>
+      {!!r.finalOutput.obligations.length && <p className="mt-2 text-sm">{r.finalOutput.obligations.join(' · ')}</p>}
+      {r.finalOutput.mythicAccretions.map((m, i) => <p key={i} className="mt-2 italic text-indigo">✧ {m}</p>)}
+      <details className="mt-3"><summary className="label cursor-pointer">Layers of this reading</summary>{r.passes.map(pass => <div key={pass.kind} className="mt-2 border-l border-ink/20 pl-3 text-sm"><p className="label">{pass.kind} · tick {pass.tick} · {pass.communityId}</p><p>{[...pass.output.keywords, ...pass.output.relationships, ...pass.output.principles, ...pass.output.obligations, ...pass.output.characterTraits, ...pass.output.mythicAccretions].join(' · ')}</p></div>)}</details></>}
+    {(c.rebirthFragments ?? []).map((f, i) => { const carried = home ? fragmentIn(s, f, home) : null; return <div key={i} className="mt-4 border-l-2 border-indigo/30 pl-4 font-mono text-sm italic text-ink/60" aria-label="Previous-life fragment">
+      <p className="label">A different hand · depth {f.passDepth} · {f.communityOrigin} · death tick {f.tick}</p>
+      <p className="mt-1">{carried?.status === 'unknown' ? '[fragment in unknown form]' : f.fragmentText}</p>
+      <p className={carried?.status === 'sole-copy' ? 'mt-1 text-vermilion' : 'mt-1'}>{carried?.divergenceNote}</p>
+      {carried?.status === 'readable' && <details className="mt-2"><summary className="cursor-pointer">Read in this life</summary><p>{carried.reading}</p></details>}
+      <p className="label mt-1">{addressLabel(f.sourceAddress)}</p>
+    </div>; })}
+    {c.previousLifeId && <Button size="sm" variant="ghost" className="mt-2" onClick={() => onOpen?.(c.previousLifeId ?? '')}>The previous life</Button>}
+    {c.rebornAs ? <Button size="sm" variant="ghost" className="mt-2" onClick={() => onOpen?.(c.rebornAs ?? '')}>The returning life</Button> : c.diedAt !== undefined ? <div className="mt-3"><p className="label text-vermilion">Died at tick {c.diedAt}</p>
+      <select className="field mt-2" aria-label="Community for rebirth" value={destination} onChange={e => setDestination(e.target.value)}>{s.world?.communities.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+      <Button variant="outline" className="mt-2" disabled={!destination} onClick={() => { const next = rebirth(s, c.id, destination); setS(next); const id = next.characters.find(x => x.previousLifeId === c.id)?.id; if (id) onOpen?.(id); }}>Begin the returning life</Button></div>
+      : c.id === s.characters[0]?.id && r && <div className="mt-3"><Button size="sm" variant="ghost" onClick={() => setConfirm(v => !v)}>End this life…</Button>{confirm && <div className="mt-2"><p className="text-sm text-vermilion">This death is permanent. The sheet remains in the register; only its deepest fragments return.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => { setS(endLife(s, c.id)); setConfirm(false); }}>Confirm death</Button></div>}</div>}
+  </section>;
 }
 
 function LifeSection({ c }: { c: CharacterCard }) {

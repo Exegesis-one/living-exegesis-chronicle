@@ -5,6 +5,7 @@ import { characterName, type AmnesiacState } from '@/lib/amnesiac';
 import { openDispute, resolveDispute, PLAYER_ID, type Dispute, type Stance } from '@/lib/dispute';
 import { adjournCouncil, councilRecord, councilRound, firmness, openCouncil, rememberCouncil, PLAYER_MOVES, speakersOf, type Council, type PlayerMove } from '@/lib/council';
 import { Figure } from './Portrait';
+import { IntelligibilityNote } from './TextFolio';
 
 const PRESETS = ['Why does this matter to you?', 'Who would lose most?', 'Whom do you trust here?'];
 
@@ -39,6 +40,8 @@ export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: Amn
       <DialogTitle className="font-display text-2xl">A council in {community?.name ?? 'the settlement'}</DialogTitle>
       <DialogDescription className="label">Round {council?.round ?? 0} · {d?.question.citation.cite} · the world holds still while the council sits</DialogDescription>
       {!d || !council ? <p className="text-muted-foreground">This matter has already been settled.</p> : <div className="space-y-4">
+        <IntelligibilityNote result={d.intelligibility} />
+        {!!d.intelligibility?.semanticFalseMatches.length && <p className="text-sm italic text-vermilion">The arbiter’s note: this may be a quarrel over meanings, not interests. A ruling without clarification may not hold.</p>}
         <div className="flex flex-wrap gap-4">{speakersOf(d).map(id => { const c = s.characters.find(x => x.id === id); const f = firmness(council, id); return c && <div key={id} className="flex items-center gap-2">
           <div className="w-10"><Figure c={c} /></div><div><p className="font-display">{nameOf(id)}</p><p className="label">{f > 0 ? `digging in · ${f}` : f < 0 ? `ready to yield · ${-f}` : 'undecided'}</p></div></div>; })}</div>
         <ol className="space-y-3" aria-label="The council so far">{council.log.map((l, i) => <li key={i} className={l.speakerId === PLAYER_ID ? 'border-l-2 border-ink pl-3 text-sm' : `border-l-2 pl-3 ${l.kind === 'action' ? 'border-vermilion' : l.kind === 'question' ? 'border-indigo' : 'border-ink/30'}`}>

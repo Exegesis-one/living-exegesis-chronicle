@@ -5,6 +5,9 @@ import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/am
 import { askOwnQuestion } from '@/lib/dispute';
 import { lendAHand } from '@/lib/encounter';
 import { Figure } from './Portrait';
+import { playerCommunity } from '@/lib/community-text';
+import { interactionBetween } from '@/lib/text-interactions';
+import { IntelligibilityNote } from './TextFolio';
 
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic }
 
@@ -27,6 +30,7 @@ export function Encounter({ s, setS, target, onClose }: { s: AmnesiacState; setS
     <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto bg-paper">
       <DialogTitle className="font-display text-2xl">{c ? characterName(c, 0) : 'A resident'}{community ? ` · ${community.name}` : ''}</DialogTitle>
       <DialogDescription className="label">A visit · everything said is written into the journal</DialogDescription>
+      <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community?.id)} />
       {c && <div className="grid grid-cols-[4rem_1fr] gap-3"><div className="w-16"><Figure c={c} /></div>
         <div className="space-y-2">{lines.map((l, i) => <p key={i} className={l.startsWith('You:') ? 'text-sm' : 'text-lg leading-snug'}>{l}</p>)}</div></div>}
       <div className="flex flex-wrap gap-2 border-t border-ink/20 pt-3">

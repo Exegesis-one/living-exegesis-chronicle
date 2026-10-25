@@ -7,6 +7,8 @@ import { SUCCESSION } from '@/lib/ecology';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate, ScenePlate } from './Landscape';
 import { BuildingGlyph } from './SettlementBuildings';
+import { calculateIntelligibility, playerCommunity, textOf } from '@/lib/community-text';
+import { TextFolio, IntelligibilityNote } from './TextFolio';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
 
@@ -89,8 +91,14 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
       if (!site) return null;
       const q = annotate ? latestCommunityQuestion(s, c.id) : undefined;
       const lines = q ? wrap(q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')) : [];
+      const home = playerCommunity(s), manuscript = textOf(c);
+      const intelligibility = home ? calculateIntelligibility(home, c) : undefined;
+      const neighbours = world.communities.filter(g => g.id !== c.id).map(g => ({ g, site: world.infill.find(p => p.id === g.siteId) })).filter(x => x.site).sort((a, b) => Math.hypot((a.site?.x ?? 0) - site.x, (a.site?.y ?? 0) - site.y) - Math.hypot((b.site?.x ?? 0) - site.x, (b.site?.y ?? 0) - site.y)).slice(0, 2);
+      const divergent = neighbours.some(({ g }) => calculateIntelligibility(c, g).score < 0.7);
       return <Clickable key={c.id} label={`Inspect ${c.name}`} onPick={() => onPick({ kind: 'community', id: c.id })}>
+        <title>{c.name} · {(manuscript.overallDivergence * 100).toFixed(2)}% source divergence · {intelligibility?.degreeLabel ?? 'No home text'}</title>
         <g transform={`translate(${site.x} ${site.y})`}>
+          {divergent && <circle r="1.8" fill="none" className="stroke-indigo/60" strokeWidth="0.2" strokeDasharray="0.5 0.3" />}
           <path d="M-1 1 V-0.5 L0 -1.5 L1 -0.5 V1Z" className={is('community', c.id) ? 'fill-vermilion stroke-vermilion' : 'fill-paper stroke-vermilion'} strokeWidth="0.3" />
           <text y="-2.4" textAnchor="middle" className="fill-vermilion font-display" fontSize="1.3">{c.name}</text>
           {lines.map((line, i) => <text key={i} y={-3.9 - (lines.length - 1 - i) * 1.25} textAnchor="middle" className="fill-indigo font-body italic" fontSize="1">{line}</text>)}
@@ -134,6 +142,8 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
     if (c) {
       const people = s.characters.filter(x => c.residents.includes(x.id));
       body = <><h3 className="text-2xl">{c.name}</h3><p className="label">{people.length} residents · {(world?.buildings ?? []).filter(b => b.communityId === c.id).length} buildings</p>
+        <IntelligibilityNote result={playerCommunity(s) ? calculateIntelligibility(playerCommunity(s) ?? c, c) : undefined} />
+        <TextFolio s={s} community={c} />
         {c.myths?.map((m, i) => <p key={i} className="mt-2 italic text-vermilion">{m.text}</p>)}
         {c.customs.map((x, i) => <p key={i} className="mt-2 text-sm">{x.text}</p>)}
         <ul className="mt-3 space-y-1">{people.map(x => <li key={x.id}><button className="text-left underline decoration-ink/30 underline-offset-2 hover:text-vermilion" onClick={() => onPerson(x.id)}>{characterName(x, 0)}</button> <span className="label">{x.entries.find(e => e.field === 'Occupation')?.value}</span></li>)}</ul></>;
