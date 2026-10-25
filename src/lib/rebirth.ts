@@ -1,7 +1,7 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { characterName } from './amnesiac';
-import { coordinateFromCite, passageIn, playerCommunity, calculateIntelligibility, type CitationCoordinate } from './community-text';
-import { characterReading, generationText, interpretiveFrame, readingForCitation, recursiveReading } from './recursive-reading';
+import { passageIn, playerCommunity, calculateIntelligibility, type CitationCoordinate } from './community-text';
+import { characterReading, generationText, interpretiveFrame, readingForCitation, recursiveReading, retainReading } from './recursive-reading';
 import { recordWorldEvent } from './events';
 import { hash } from './library';
 import { personName } from './naming';
@@ -36,8 +36,11 @@ export function rebirth(s: AmnesiacState, id: string, communityId: string): Amne
   const old = s.characters.find(c => c.id === id), g = s.world?.communities.find(g => g.id === communityId);
   if (!old || old.diedAt === undefined || old.rebornAs || !g || !s.world) return s;
   const citation = old.memory?.citation ?? old.entries[0]?.citation; if (!citation) return s;
-  const newId = `reborn-${id}-${s.world.ticks}`, reading = readingForCitation(s, g, citation.cite);
   const fragments = (old.rebirthFragments ?? []).slice(0, 2);
+  const newId = `reborn-${id}-${s.world.ticks}`;
+  const baseReading = readingForCitation(s, g, citation.cite);
+  const readable = fragments.filter(f => fragmentIn(s, f, g.id).status !== 'unknown').map(f => f.fragmentText).join('; ');
+  const reading = baseReading && readable ? recursiveReading(g, baseReading.sourceAddress, s.world.ticks, undefined, readable) : baseReading;
   const text = generationText(reading, citation.text), name = personName(`${text} ${newId}`, hash(newId) % 7, undefined, Math.max(0, s.world.infill.findIndex(p => p.id === g.siteId))).name;
   const c: CharacterCard = { id: newId, communityId, entries: [{ section: 'Basics', field: 'Name', value: name, points: null, chapter: s.chapter, citation: { ...citation, note: text } }],
     ...(reading ? { reading } : {}), rebirthFragments: fragments, previousLifeId: id,
@@ -47,6 +50,6 @@ export function rebirth(s: AmnesiacState, id: string, communityId: string): Amne
   // The player's next life becomes the current sheet; other archived people remain in place.
   const ordered = id === s.characters[0]?.id ? [c, ...characters.filter(x => x.id !== newId)] : characters;
   return { ...s, characters: ordered, playerCommunityId: id === s.characters[0]?.id ? communityId : s.playerCommunityId ?? playerCommunity(s)?.id ?? communityId,
-    world: { ...s.world, communities: s.world.communities.map(x => x.id === communityId ? { ...x, residents: [...x.residents, newId] } : x) },
+    world: { ...s.world, communities: s.world.communities.map(x => x.id === communityId ? { ...retainReading(x, reading), residents: [...x.residents, newId] } : x) },
     journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `A returning fragment in ${g.name}`, text: `${name} carries ${fragments.length} fragments from ${characterName(old, 0)}.`, citation, tick: s.world.ticks }] };
 }

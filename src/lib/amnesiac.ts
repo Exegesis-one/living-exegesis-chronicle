@@ -1,7 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
 import { createCommunityText, growCommunityTexts, worldSeedOf, type CommunityText } from './community-text';
-import { generationText, readingForCitation, type RecursiveReading } from './recursive-reading';
+import { generationText, readingForCitation, retainReading, type RecursiveReading } from './recursive-reading';
 import type { RebirthFragment } from './rebirth';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { growSuccession, surveyCell } from './ecology';
@@ -380,7 +380,7 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
     death: 'Tools belonging to the dead are lent, never sold.',
   };
   const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
-  const updated: Community = { ...community, residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
+  const updated: Community = { ...retainReading(community, recursive), residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
   return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
 }
