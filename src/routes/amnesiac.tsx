@@ -5,6 +5,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Amnesiac } from "@/components/exegesis/Amnesiac";
 import { AMNESIAC_SAVE_KEY, beginSteps, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
 import { schoolingOf } from "@/lib/education";
+import { colloquyOf } from "@/lib/colloquy";
 import { compressBook, decodeBook } from "@/lib/book-save";
 
 export const Route = createFileRoute("/amnesiac")({
@@ -29,6 +30,7 @@ const STAGES = [
   "Living forty years of history: births, trades, quarrels",
   "Schooling every child: pupils question their teachers",
   "Each mind finds its own passions and opinions",
+  "Reading together: questions, disagreements and second thoughts",
   "You wake",
 ];
 
@@ -76,10 +78,17 @@ function Page() {
     }
     const people = st.characters;
     for (let i = 0; i < people.length; i++) {
-      schoolingOf(st, people[i]!);
-      if (i % 6 === 5) { setLoading({ stage: i < people.length / 2 ? 2 : 3, progress: 0.7 + (i / people.length) * 0.28 }); await tick(); }
+      const pupil = people[i];
+      if (pupil) schoolingOf(st, pupil);
+      if (i % 6 === 5) { setLoading({ stage: i < people.length / 2 ? 2 : 3, progress: 0.7 + (i / people.length) * 0.12 }); await tick(); }
     }
-    setLoading({ stage: 4, progress: 1 }); await tick();
+    const communities = st.world?.communities ?? [];
+    for (let i = 0; i < communities.length; i++) {
+      setLoading({ stage: 4, progress: 0.82 + i / Math.max(1, communities.length) * 0.17 }); await tick();
+      const community = communities[i];
+      if (community) colloquyOf(st, community.id);
+    }
+    setLoading({ stage: 5, progress: 1 }); await tick();
     setLoading(null); play(st);
   };
   const importBook = async (f?: File) => {

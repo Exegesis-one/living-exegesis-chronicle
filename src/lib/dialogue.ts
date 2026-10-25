@@ -13,7 +13,8 @@ import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
 import { openReply, TRADE_VERBS } from './open-sentence';
-import { feudsOf } from './colloquy';
+import { feudsOf, learningOf } from './colloquy';
+import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -73,12 +74,13 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }): { body: string; intent: string; memory: ConversationMemory } {
-  const saved = [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
+  const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
-  const bond = c.bonds?.['player'] ?? 0;
+  const bond = mode.simulation ? 0 : c.bonds?.['player'] ?? 0;
+  const learning = mode.learning ?? (mode.simulation ? undefined : learningOf(s, c));
   const definition = definitionAsked(p0.text);
   // Context first: an open council or argument is answered from the speaker's reading, never from
   // surface keywords; ambient talk only hands over questions about nature, tracing and meaning.
@@ -303,12 +305,20 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       // Read the sentence itself (frame, verb, object) and answer the action from lived life;
       // never parrot an earlier line back as if it were the topic.
       const taught = educatedReply(s, c, asked);
-      options = context.kind === 'ambient' ? [...openReply(s, c, m, asked), ...bewildered(m, bond, asked, context, s, c)] : taught ? [taught] : bewildered(m, bond, asked, context, s, c);
+      const open = openReply(s, c, m, asked);
+      const dismissive = /not something|little to say|no answer|no word we use|don't know the word|what has that to do/.test(open[0] ?? '');
+      const repair = learning && learning.openness >= 0.55 && dismissive
+        ? cooperativeRepair(c, conceptsMentioned(asked)[0]?.word, preferredForm(learning)) : undefined;
+      options = context.kind === 'ambient' ? [...(repair ? [repair] : []), ...open, ...bewildered(m, bond, asked, context, s, c)] : taught ? [taught] : bewildered(m, bond, asked, context, s, c);
       intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
     }
   }
 
   void bio;
+  // Learned curiosity invites grounds after a useful answer, not after abuse or a binding offer.
+  if (learning && learning.openness >= 0.55 && !structured && !socialPlan && ['preference', 'lore', 'story'].includes(intent)) {
+    options = options.map(o => /\?/.test(o) ? o : `${o} ${preferredForm(learning) === 'explain' ? 'What have you found yourself?' : 'What makes you ask?'}`);
+  }
   // Pressing a topic walks deeper into the mind instead of looping one line.
   if (!socialPlan && ['proof', 'contradict', 'detail', 'cause', 'followup', 'challenge'].includes(p.act)) options = [...options,
     `I'd change my mind ${m.unless}.`, `If I'm honest, I doubt ${m.doubts[0]}.`, `The question I can't settle is ${m.questions[0]}.`,
