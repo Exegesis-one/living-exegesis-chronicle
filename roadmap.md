@@ -135,3 +135,8 @@
 - [x] Council questions answered context-first (decided / why / trace / meaning / precedent / challenge)
 - [x] Derivation panel on character sheets and in councils; origin tales panel
 - [ ] Record each council ruling's harmonizing synthesis of both parties' chains as its own claim (currently rulings become claims from the ledger text only)
+
+## Conversation memory and deeper history
+- [x] Recognition ("do you know me"), declared army plans bridged through the resident's trade, rebukes answered from what was said, no repeated lines per visit.
+- [x] Answers to "help with what?" are taken as answers; ambient fallback anchors to the last topic.
+- [x] Prehistory deepened from 30 to 40 years.
