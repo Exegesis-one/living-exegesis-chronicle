@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { beginAmnesiac } from '@/lib/amnesiac';
+import { rng } from '@/lib/library';
 import { kinOf, desirability, familyLine } from '@/lib/kinship';
 import { standings } from '@/lib/asymmetry';
 import { heritageOf, precedentFor, HERITAGES } from '@/lib/corpus-reasoning';
 import { ledgerOf } from '@/lib/events';
 import { objectionGrounds } from '@/lib/objections';
 
-const world = beginAmnesiac(12345);
+const world = beginAmnesiac(rng(12345));
 
 describe('kinship and asymmetry', () => {
   it('traces every resident to a family line', () => {
