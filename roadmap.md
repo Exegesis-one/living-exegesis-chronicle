@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Cooperative book-inspired conversation learning
+- [ ] Seed cited exemplar conversations, reward useful exchanges and repair, and retain learning across active eras.
+- [ ] Apply learned openness and conversational forms to resident/player replies without overriding threats, evidence or transactions.
+- [ ] Prepare conversations during staged loading; test learning and verify a saved live conversation.
 ## Hermeneutical claim-chain reasoning
 - [x] `hermeneutics.ts`: every resident carries an inspectable claim chain (source passage → lens passes → living claim with ground and citation).
 - [x] Authority challenges ("who gave X the right…") are answered from duties/principles before any generic branch; short presses ("Decide what?", "why?") walk one step deeper down the same claim.
