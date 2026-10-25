@@ -72,7 +72,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = c.bonds?.['player'] ?? 0;
-  const definition = p0.act === 'question' ? definitionAsked(p0.text) : undefined;
+  const definition = definitionAsked(p0.text);
   const socialPlan = planSocial(p0, m, prior);
   const thread = prior?.thread;
   // Short wh-questions continue the topic already on the table instead of searching from zero.
@@ -233,7 +233,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const planned = body;
   const cadence = speechPedigree(s, c).cadence;
   if (!['acknowledge', 'thanks', 'farewell'].includes(p.act)) {
-    if (cadence === 1) body = body.replace(/\. ([A-Z])/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
+    if (cadence === 1 && !definition) body = body.replace(/\. (I|The|A|An|That|This|It|We|They|He|She|My|Our|But|And)\b/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
   body = cohereResponse(body);
