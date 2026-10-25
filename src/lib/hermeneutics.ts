@@ -73,6 +73,8 @@ export function reasonAbout(s: AmnesiacState, c: CharacterCard, question: string
     if (authority && (p.kind === 'obligation' || p.kind === 'principle')) sc += 2; // authority questions engage duties first
     if (sc > bestScore) { best = p; bestScore = sc; }
   }
+  // An authority challenge always engages the strongest duty or principle, even without word overlap.
+  if (!best && authority) best = chain.find(p => p.kind === 'obligation') ?? chain.find(p => p.kind === 'principle') ?? chain[0];
   if (!best || (bestScore < 1 && !authority)) return undefined;
   const m = mindOf(s, c);
   const cite = best.cite ? ` So it is kept at ${best.cite}.` : '';
