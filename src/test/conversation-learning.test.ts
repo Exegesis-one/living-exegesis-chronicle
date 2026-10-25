@@ -24,7 +24,7 @@ describe('cooperative conversation learning', () => {
     expect(adept.learning.repairs).toBe(1);
   });
   it('uses authentic sayings from all six books, without inventing source passages', () => {
-    const c = state.characters[0]; if (!c) throw new Error('Missing pupil');
+    const c = state.characters.find(person => person.entries.length > 0); if (!c) throw new Error('Missing pupil');
     const entry = c.entries[0]; if (!entry) throw new Error('Missing inscription');
     for (let book = 0; book < TOTAL_BOOKS; book++) {
       const source = { ...c, entries: [{ ...entry, field: 'Name' as const, value: 'Reader', citation: { text: '', cite: `${getBook(book).title} — source`, note: '' } }] };
