@@ -11,9 +11,10 @@ import type { Citation } from './amnesiac';
 import { rubricReply } from './rubric';
 import type { ConversationMemory } from './dialogue';
 
+import { councilContext } from './hermeneutic-dialogue';
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
-export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation | undefined; eventId?: string | undefined }
+export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
 export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
@@ -79,9 +80,10 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const who = nameOf(c);
     // A direct question gets a direct answer from the person's own life, not a recited argument.
     if (move === 'ask' && said.trim() && addressed) {
-      const result = rubricReply(s, c, said, undefined, conversations[id]);
+      const result = rubricReply(s, c, said, undefined, conversations[id], councilContext(d));
       conversations[id] = result.memory;
-      log.push({ speakerId: id, kind: result.memory.social?.move?.awaiting ? 'question' : 'opinion', round, grounds: ground.key, text: result.reply });
+      const w = result.memory.warning;
+      log.push({ speakerId: id, kind: result.memory.social?.move?.awaiting ? 'question' : 'opinion', round, grounds: ground.key, text: result.reply, ...(w ? { warning: `Divergent sense: by “${w.word}” this speaker means ${w.speakerMeaning}; elsewhere it means ${w.otherMeaning}.` } : {}) });
       return; // A direct answer is the whole turn; never append an unrelated argument or deed.
     }
     if (move === 'ask' && !addressed) {

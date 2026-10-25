@@ -16,10 +16,12 @@ export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
 import { claimChain, contestsAuthority, pressedGround, reasonAbout } from './hermeneutics';
+import { hermeneuticReply, respondUnknown, type DialogueContext, type QueryKind, type SemanticWarning } from './hermeneutic-dialogue';
+export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -48,7 +50,8 @@ const TRADE_WORLD = (job: string) =>
   : /wood|carp|join/.test(job) ? 'timber or the bench' : /provision|granar|store/.test(job) ? 'the stores' : /copy|scrib|clerk/.test(job) ? 'the records' : /mason|stone/.test(job) ? 'stone or the wall' : `the ${job}'s work`;
 
 /** In-character reaction when meaning cannot be recovered: temperament × trade × bond, never an error. */
-function bewildered(m: Mind, bond: number, asked: string): string[] {
+function bewildered(m: Mind, bond: number, asked: string, context: DialogueContext = { kind: 'ambient' }): string[] {
+  if (context.kind === 'council' || context.kind === 'argument') return [respondUnknown(asked, context), `I would answer you, but I need the question put plainly — is it the ruling, the reason, or the evidence you want?`];
   const world = TRADE_WORLD(m.trade), q = /\?$/.test(asked.trim());
   const by: Record<Temperament, string[]> = {
     patient: [`I've heard stranger talk, but not often. What are you really asking me?`, `You'll have to come at that another way. I'm a ${m.trade}; I think in ${world}.`],
@@ -67,13 +70,23 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory): { body: string; intent: string; memory: ConversationMemory } {
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }): { body: string; intent: string; memory: ConversationMemory } {
   const saved = [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = c.bonds?.['player'] ?? 0;
   const definition = definitionAsked(p0.text);
+  // Context first: an open council or argument is answered from the speaker's reading, never from
+  // surface keywords; ambient talk only hands over questions about nature, tracing and meaning.
+  const reading = hermeneuticReply(s, c, asked, context, prior?.reading?.level ?? -1, prior?.reading?.kind);
+  if (reading) {
+    const said = cohereResponse(reading.body);
+    const memory: ConversationMemory = { asked, reply: said, turns: turn + 1, recent: [...recent, said].slice(-24), thread: prior?.thread,
+      fact: reading.claim ? { topic: 'belief', claim: reading.claim.proposition, source: 'interpretation', cite: reading.claim.ancestry[0]?.lensSource } : undefined,
+      reading: { kind: reading.kind, level: reading.level }, ...(reading.warning ? { warning: reading.warning } : {}) };
+    return { body: `“${/[.!?]$/.test(said) ? said : said + '.'}”`, intent: 'reasoned', memory };
+  }
   const socialPlan = planSocial(p0, m, prior);
   const thread = prior?.thread;
   // Short wh-questions continue the topic already on the table instead of searching from zero.
@@ -107,7 +120,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   };
   let options: string[] = [];
   const lq = lifeQuestionOf(p.text);
-  const common = conceptsMentioned(p.text).find(x => !(x.category === 'food' && p.topic === 'food'));
+  const structured = context.kind === 'council' || context.kind === 'argument';
+  const common = structured ? undefined : conceptsMentioned(p.text).find(x => !(x.category === 'food' && p.topic === 'food'));
   const neighbour = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && p.text.includes(name(x).toLowerCase()));
 
   if (definition) {
@@ -140,7 +154,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       }
     } else if (thread.kind === 'doubt') options = [`Because nobody can show me otherwise. That's the trouble with old certainties.`, `I'd stop doubting ${m.unless}.`];
     else if (thread.kind === 'self') { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. That stayed with me.`]; } }
-    else options = bewildered(m, bond, asked);
+    else options = bewildered(m, bond, asked, context);
     intent = 'followup';
   } else if (contestsAuthority(p.text) && !neighbour) {
     // A challenge to right or obligation is answered from the claim chain before anything generic.
@@ -149,7 +163,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       options = [reasoned.body];
       fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
       next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
-    } else { options = bewildered(m, bond, asked); intent = p.act; }
+    } else { options = bewildered(m, bond, asked, context); intent = p.act; }
   } else if (lq) {
     intent = 'origin';
     const b = m.beliefs[0]!;
@@ -254,8 +268,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       if (prop) {
         fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
         options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
-      } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
-    } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+      } else { options = bewildered(m, bond, asked, context); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
+    } else { options = bewildered(m, bond, asked, context); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
   }
 
   void bio;

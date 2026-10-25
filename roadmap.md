@@ -127,3 +127,11 @@
 - [x] Illicit trades (gambling, poaching, stills, dreamweed, fencing) with crimes, constables and jails.
 - [x] Open-ended inventions and buildings (saloons, race tracks, jails, compounding techniques); decay, repurposing, ruin and clearing.
 - [x] Path-dependent cultures where ground only tilts values slightly.
+
+## Living myth & active reasoning
+- [x] Genesis tales (2–3 per community) that accrete, are retold, drift and split
+- [x] Seven reading methods, Socratic coherence check, traceable claim ancestry
+- [x] Residents read by temperament until a claim resonates; life events trigger new readings
+- [x] Council questions answered context-first (decided / why / trace / meaning / precedent / challenge)
+- [x] Derivation panel on character sheets and in councils; origin tales panel
+- [ ] Record each council ruling's harmonizing synthesis of both parties' chains as its own claim (currently rulings become claims from the ledger text only)

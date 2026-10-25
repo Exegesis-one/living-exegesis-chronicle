@@ -2,7 +2,7 @@
 // Pure and deterministic; keyword intents, no AI.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
-import { answerDialogue, parseSpeech, type ConversationMemory } from './dialogue';
+import { answerDialogue, parseSpeech, type ConversationMemory, type DialogueContext } from './dialogue';
 
 export type Intent = 'need' | 'lore' | 'story' | 'people' | 'wellbeing' | 'belongings' | 'origin' | 'doubt' | 'thanks' | 'threat' | 'open';
 /** Compatibility classification uses the same normalization as the conversation planner. */
@@ -58,10 +58,10 @@ const loreOf = (trade: string, id: string, n = 0) => {
 };
 
 /** All speaking surfaces share one contextual planner. */
-export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, _last?: Intent, previous?: ConversationMemory) {
+export function rubricReply(s: AmnesiacState, c: CharacterCard, asked: string, _last?: Intent, previous?: ConversationMemory, context?: DialogueContext) {
   const trade = [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
   const count = previous?.turns ?? [...(c.recollections ?? [])].reverse().find(r => r.conversation)?.conversation?.turns ?? 0;
-  const result = answerDialogue(s, c, asked, loreOf(trade, c.id, count), previous);
+  const result = answerDialogue(s, c, asked, loreOf(trade, c.id, count), previous, context);
   const who = [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour';
   return { intent: result.intent, reply: `${who} ${result.body}`, memory: result.memory };
 }

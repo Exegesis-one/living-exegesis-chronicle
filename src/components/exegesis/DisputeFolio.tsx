@@ -1,3 +1,4 @@
+import { DerivationPanel } from './Derivation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -46,7 +47,8 @@ export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: Amn
           <div className="w-10"><Figure c={c} /></div><div><p className="font-display">{nameOf(id)}</p><p className="label">{f > 0 ? `digging in · ${f}` : f < 0 ? `ready to yield · ${-f}` : 'undecided'}</p></div></div>; })}</div>
         <ol className="space-y-3" aria-label="The council so far">{council.log.map((l, i) => <li key={i} className={l.speakerId === PLAYER_ID ? 'border-l-2 border-ink pl-3 text-sm' : `border-l-2 pl-3 ${l.kind === 'action' ? 'border-vermilion' : l.kind === 'question' ? 'border-indigo' : 'border-ink/30'}`}>
           <p className="label">{l.round === 0 ? 'Opening' : `Round ${l.round}`} · {l.speakerId === PLAYER_ID ? 'You' : `${nameOf(l.speakerId)} · ${l.kind === 'action' ? 'acts' : l.kind === 'question' ? 'asks' : 'speaks'}`}</p>
-          <p className={l.speakerId === PLAYER_ID ? '' : 'text-lg leading-snug'}>{l.text}</p>{l.citation && <p className="label mt-1 text-indigo">{l.citation.cite}</p>}</li>)}</ol>
+          <p className={l.speakerId === PLAYER_ID ? '' : 'text-lg leading-snug'}>{l.text}</p>{l.citation && <p className="label mt-1 text-indigo">{l.citation.cite}</p>}{l.warning && <p className="label mt-1 text-vermilion" role="note">⚠ {l.warning}</p>}</li>)}</ol>
+        <details className="text-sm"><summary className="label cursor-pointer">Trace each speaker's position</summary>{speakersOf(d).map(id => { const c = s.characters.find(x => x.id === id); return c && <div key={id}><p className="font-display mt-2">{nameOf(id)}</p><DerivationPanel s={s} c={c} /></div>; })}</details>
         {done ? <section className="space-y-2 border-t border-ink/20 pt-3" aria-label="Reactions">
           <p className="label">The ruling is given</p>
           {done.map((r, i) => <p key={i} className="italic text-indigo">{r}</p>)}
