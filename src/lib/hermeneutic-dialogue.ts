@@ -79,7 +79,17 @@ function respondWhy(claim: SyntheticClaim, level: number): string {
   if (!steps.length) return `Because it is how it was told to me, and nothing has shaken it yet.`;
   const i = Math.max(0, steps.length - 1 - level);
   const step = steps[i]!;
-  if (level >= steps.length) return `There is nothing further back than the words themselves: “${step.sourceText.slice(0, 160)}”. That is where it starts.`;
+  if (level >= steps.length) {
+    const root = steps[0]!, past = level - steps.length;
+    const ends = [
+      `There is nothing further back than the words themselves: “${root.sourceText.slice(0, 160)}”. That is where it starts.`,
+      `Before those words there is only how I read: ${METHOD_LABEL[root.lensMethod]}. Another reader would have found another thing in them.`,
+      `If you want to move me, bring me a witness against ${low1(claim.proposition.split(/[,;:]/)[0]!.replace(/[.?]$/, ''))}. Reasons alone will not do it.`,
+      `I have walked you down to the root and back up. Ask the others what their root is; I suspect it is not mine.`,
+      `You keep asking why, and I keep arriving at the same words. Perhaps that is the answer: I hold it because I cannot read it otherwise.`,
+    ];
+    return past < ends.length ? ends[past]! : `${ends[past % ends.length]!} (You have pressed me ${level + 1} times now.)`;
+  }
   const before = i > 0 ? steps[i - 1]!.outputProposition : step.sourceText;
   return `Because, read ${ADVERB[step.lensMethod]} through ${step.lensSource}, ${low1(before.replace(/[.?]$/, ''))}. From that, ${low1(step.outputProposition.replace(/[.?]$/, ''))}.`;
 }
