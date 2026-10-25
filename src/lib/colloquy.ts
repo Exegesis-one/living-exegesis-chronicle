@@ -147,8 +147,12 @@ export function colloquialReception(s: AmnesiacState, c: CharacterCard, text: st
   return rate >= 0.6 ? 1 : rate <= 0.25 ? -1 : 0;
 }
 
+let computing = false;
+
 /** Pairs whose exchanges keep failing carry a standing quarrel; derived from the record, never saved. */
 export function feudsOf(s: AmnesiacState, c: CharacterCard): { otherId: string; clashes: number }[] {
+  // Never rebuild the colloquy from inside one of its own exchanges.
+  if (computing) return [];
   const col = c.communityId ? colloquyOf(s, c.communityId) : undefined;
   if (!col) return [];
   const count = new Map<string, number>();
