@@ -141,7 +141,7 @@ export function adjournCouncil(s: AmnesiacState, d: Dispute, council: Council): 
     : c);
   const recorded = { ...s, characters, journal: [...s.journal, councilRecord(s, d, council, true)] };
   const firm = speakersOf(d).filter(id => firmness(council, id) > 0);
-  if (firm.length < 2) return recorded;
-  const actorId = firm.sort((a, b) => firmness(council, b) - firmness(council, a) || a.localeCompare(b))[0];
+  if (!firm.length || !d.interjectorId) return recorded;
+  const actorId = firm.sort((a, b) => firmness(council, b) - firmness(council, a))[0];
   return actorId ? applySelfHelp(recorded, d, actorId, true) : recorded;
 }

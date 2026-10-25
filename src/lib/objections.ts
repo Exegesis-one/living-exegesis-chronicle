@@ -81,9 +81,9 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   const concern = concernOf(question), domains = domainsOf(concern), trade = tradeOf(c);
   const primary = domains[0] ?? 'authority';
   const g: ObjectionGround[] = [];
-  if (rival && stakeOf(c) !== stakeOf(rival)) {
+  if (rival && domains.includes(stakeOf(c))) {
     const domain = stakeOf(c);
-    g.push({ key: `claim:${domain}`, weight: 6, domain,
+    g.push({ key: `claim:${domain}`, weight: stakeOf(rival) === domain ? 7 : 6, domain,
       text: `On “${concern}”, my claim as a ${trade} is that ${CLAIM[domain]}. That serves ${responsibility(trade)}, not merely my rival’s ${tradeOf(rival)} interests. This is my stake in the decision; the evidence must still establish the right.` });
   }
   const now = Math.floor((s.world?.ticks ?? 0) / 12) + 1;
