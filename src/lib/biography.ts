@@ -4,6 +4,7 @@
 // of thought. A belief is always the lesson of a real event, so "why do you believe that?" walks
 // back to something that genuinely happened. Pure, offline.
 import { hash } from './library';
+import { kinAge } from './kinship';
 import { chronicleYear, characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { creedOf, lifeOf } from './livelihood';
 import { thinkerOf, type Thinker } from './philosophy';
@@ -18,7 +19,7 @@ const lower = (t: string) => t.replace(/^./, m => m.toLowerCase()).replace(/[.]+
 const pick = <T,>(xs: T[], seed: number) => xs[(seed >>> 0) % xs.length];
 
 /** Age is fixed by identity (16–78), so it never drifts between reloads. */
-export const ageOf = (c: CharacterCard, _s?: AmnesiacState) => 16 + (hash(`${c.id}#age`) % 63);
+export const ageOf = (c: CharacterCard, s?: AmnesiacState) => kinAge(c, s);
 
 /** The ledger seed is the founding geography, so every resident of one survey shares one history. */
 export const historySeed = (s: AmnesiacState) => s.places.map(p => p.id).join('|') || 'empty-survey';
