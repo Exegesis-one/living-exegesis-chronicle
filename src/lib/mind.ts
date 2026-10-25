@@ -16,6 +16,7 @@ export interface MindBelief { id: string; statement: string; support: string[]; 
 export type ReactiveAttitude = 'gratitude' | 'suspicion' | 'resentment' | 'forgiveness' | 'curiosity' | 'concern' | 'receptivity' | 'reserve';
 export interface SocialAppraisal { attitude: ReactiveAttitude; need: string; trust: number; stake: 'urgent' | 'relevant' | 'incidental'; reason: string }
 export interface Mind {
+  heritage: string; maxim: string;
   age: number; trade: string; temperament: Temperament; style: ReasoningStyle;
   memories: MindMemory[]; beliefs: MindBelief[]; doubts: string[]; commitments: string[]; questions: string[];
   concern: string; teacher: string; unless: string;
