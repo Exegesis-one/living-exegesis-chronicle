@@ -37,9 +37,9 @@ describe('ecological succession', () => {
     expect(isTended({ x: 10, y: 10 }, [{ x: 40, y: 10 }], [])).toBe(false);
   });
   it('grows scrub over untended infill while ground near homes stays tended', () => {
-    const infill = [
-      { id: 'a', x: 0, y: 0, name: 'Far Plot', terrain: 'plain' as const, description: '', anchors: [], rule: 'field survey', stage: 1 },
-      { id: 'b', x: 100, y: 100, name: 'Home Plot', terrain: 'plain' as const, description: '', anchors: [], rule: 'field survey', stage: 3 },
+    const infill: import('../lib/atlas').InfillSite[] = [
+      { id: 'a', x: 0, y: 0, name: 'Far Plot', terrain: 'plain', description: '', anchors: [], rule: 'field survey', stage: 1 },
+      { id: 'b', x: 100, y: 100, name: 'Home Plot', terrain: 'plain', description: '', anchors: [], rule: 'field survey', stage: 3 },
     ];
     const grown = growSuccession(infill, [], [{ x: 100, y: 100 }]);
     expect(grown[0]?.stage).toBe(2);
