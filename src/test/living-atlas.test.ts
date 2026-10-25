@@ -58,7 +58,7 @@ describe('continuous saved atlas growth', () => {
     if(!entry) throw new Error('Missing name');
     if (!resident.reading) throw new Error('Missing local recursive reading');
     expect(resident.reading.depth).toBe(2);
-    expect(entry.value).toBe(suggestEntry(generationText(resident.reading),'character',{field:'Name',dialectIndex:0}).title);
+    expect(entry.value).toBe(suggestEntry(generationText(resident.reading, entry.citation.text),'character',{field:'Name',dialectIndex:0}).title);
     expect(entry.citation.cite).toContain('folio');
     s=advanceLivingAtlas(s,30_000);
     expect(s.world?.communities).toHaveLength(1);
