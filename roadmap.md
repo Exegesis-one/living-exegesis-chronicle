@@ -140,3 +140,8 @@
 - [x] Recognition ("do you know me"), declared army plans bridged through the resident's trade, rebukes answered from what was said, no repeated lines per visit.
 - [x] Answers to "help with what?" are taken as answers; ambient fallback anchors to the last topic.
 - [x] Prehistory deepened from 30 to 40 years.
+
+## Foundational education
+- [x] Every resident schooled by local elders across eight common domains, asking questions shaped by their capacities; keeps or rejects each lesson.
+- [x] One or two personal passions per resident answered with depth.
+- [x] Staged loading screen while the world's history and schooling are prepared.
