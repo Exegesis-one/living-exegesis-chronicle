@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Hermeneutical claim-chain reasoning
+- [x] `hermeneutics.ts`: every resident carries an inspectable claim chain (source passage → lens passes → living claim with ground and citation).
+- [x] Authority challenges ("who gave X the right…") are answered from duties/principles before any generic branch; short presses ("Decide what?", "why?") walk one step deeper down the same claim.
+- [x] Claims trace back to their immutable source; reasoning is deterministic and voiced by reasoning style.
+- [x] 8 new tests pass; full suite green (isolated), build OK.
 ## Recursive text mutation and community divergence
 - [x] Independent community corpora, deterministic mutations, sacred protection and append-only transmission records.
 - [x] Cached intelligibility, semantic conflicts and interaction history.

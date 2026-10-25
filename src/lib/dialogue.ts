@@ -15,6 +15,7 @@ import { parseSpeech, type SpeechAct } from './speech';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
+import { claimChain, contestsAuthority, pressedGround, reasonAbout } from './hermeneutics';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
@@ -126,12 +127,29 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
         : sub === 'why' ? [`Why it happened, I can't tell you for certain. What I took from it is that ${x.interpretation}.`, `I've turned it over for years. My best answer: ${x.interpretation}.`]
         : (() => { const i = m.memories.indexOf(x), after = m.memories[i + 1]; if (after) { asMemory(after); return [`After that? ${tellMemory(after)}.`]; } return [`That's where it ends for me. Life went on.`]; })();
     } else if (thread.kind === 'belief') {
-      const b = m.beliefs.find(o => o.id === thread.id) ?? m.beliefs[0]!; asBelief(b);
-      options = sub === 'who' ? [b.source === 'heard' ? `I heard it told before I could judge it. Since then, I've made it my own.` : `Nobody. I came to it myself.`] : sub === 'why' || sub === 'next' ? whyBelief(b) : [`I'd change my mind ${m.unless}.`];
+      const b = m.beliefs.find(o => o.id === thread.id);
+      const prop = b ? undefined : claimChain(s, c).find(x => x.id === thread.id);
+      if (prop) {
+        fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
+        options = sub === 'who' ? [`It was not given to me by any one person. It grew out of the telling, generation by generation.`]
+          : sub === 'why' || sub === 'next' ? [pressedGround(s, c, prop)]
+          : [`If the reading itself were shown false, I would have to begin again. Until then, I hold it.`];
+      } else {
+        const bb = b ?? m.beliefs[0]!; asBelief(bb);
+        options = sub === 'who' ? [bb.source === 'heard' ? `I heard it told before I could judge it. Since then, I've made it my own.` : `Nobody. I came to it myself.`] : sub === 'why' || sub === 'next' ? whyBelief(bb) : [`I'd change my mind ${m.unless}.`];
+      }
     } else if (thread.kind === 'doubt') options = [`Because nobody can show me otherwise. That's the trouble with old certainties.`, `I'd stop doubting ${m.unless}.`];
     else if (thread.kind === 'self') { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. That stayed with me.`]; } }
     else options = bewildered(m, bond, asked);
     intent = 'followup';
+  } else if (contestsAuthority(p.text) && !neighbour) {
+    // A challenge to right or obligation is answered from the claim chain before anything generic.
+    const reasoned = reasonAbout(s, c, asked);
+    if (reasoned) {
+      options = [reasoned.body];
+      fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
+      next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
+    } else { options = bewildered(m, bond, asked); intent = p.act; }
   } else if (lq) {
     intent = 'origin';
     const b = m.beliefs[0]!;
@@ -223,7 +241,22 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (/\b(work|taught|learn|craft|job|skill|teach|lesson)\b/.test(p.text)) { options = [lore, `I learned it under ${m.teacher}. ${lore}`]; fact = { topic: 'work', claim: lore, source: 'interpretation' }; intent = 'lore'; }
   else if (/\b(how are|feel|fare|tired)\b/.test(p.text)) { options = [`I am ${life.food < 1 ? 'hungry' : life.food < 3 ? 'getting by on little' : 'fed for now'}, and ${life.morale < 2 ? 'worn down' : 'still able to work'}.`]; intent = 'wellbeing'; }
   else if (p.act === 'question' && /\b(why|who|how)\b/.test(p.text) && /\b(people|town|village|we|you all|everyone|here)\b/.test(p.text)) { const b = m.beliefs[0]!; asBelief(b); options = whyBelief(b); intent = 'story'; }
-  else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+  else {
+    // Before confessing bewilderment, reason from the character's own claim chain.
+    const reasoned = reasonAbout(s, c, asked);
+    if (reasoned) {
+      options = [reasoned.body];
+      fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
+      next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
+    } else if (thread?.kind === 'belief' && short) {
+      // A short press on an open claim ("Decide what?", "Why?") walks one step deeper.
+      const prop = claimChain(s, c).find(x => x.id === thread.id) ?? claimChain(s, c)[0];
+      if (prop) {
+        fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
+        options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
+      } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
+    } else { options = bewildered(m, bond, asked); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+  }
 
   void bio;
   // Pressing a topic walks deeper into the mind instead of looping one line.
