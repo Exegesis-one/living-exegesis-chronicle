@@ -21,16 +21,16 @@ const SUBSTANCES: [RegExp, string, Material][] = [
   [/chalk|lime/i, 'lime', 'stone'], [/clay|silt/i, 'clay', 'clay'], [/eel/i, 'eel', 'fish'], [/trout|pike|fish/i, 'fish', 'fish'],
   [/bee|honey/i, 'honey', 'herbs'], [/hazel|willow|osier|coppice/i, 'withy', 'timber'], [/oak|alder|birch|tree|wood/i, 'oak', 'timber'],
   [/goat|sheep|fleece|wool/i, 'wool', 'fleece'], [/deer|hare|boar|pelt/i, 'hide', 'pelt'], [/bog|iron|rust/i, 'bog iron', 'stone'],
-  [/kelp|weed|seal/i, 'kelp', 'goods'], [/grain|barley|stubble|field/i, 'barley', 'grain'], [/herb|flower|heath|gorse/i, 'simple', 'herbs'],
+  [/kelp|weed|seal/i, 'kelp', 'goods'], [/grain|barley|stubble|field/i, 'barley', 'grain'], [/herb|flower|heath|gorse/i, 'herb', 'herbs'],
   [/stone|flint|scree|gravel|cairn/i, 'flint', 'stone'], [/pony|ponies|horse/i, 'horse', 'pelt'], [/water|spring|brook|stream|river/i, 'water', 'goods'],
 ];
 /** Processes; each turns a substance into a technique and the house that does it. */
-const PROCESSES: [string, string, string][] = [
-  ['smoking', 'smokehouse', 'with racks under a louvred roof'], ['drying', 'drying loft', 'with slatted floors open to the wind'], ['boiling', 'boiling shed', 'with pans set over a long hearth'],
-  ['pressing', 'press house', 'with a screw press and draining trough'], ['firing', 'kiln', 'with a vaulted firing chamber'], ['weaving', 'weaving shed', 'with looms set under high windows'],
-  ['fermenting', 'cellar', 'with vats sunk into the cool floor'], ['splitting', 'riving shed', 'with benches of wedges and mallets'], ['grinding', 'grinding house', 'with millstones turned by hand or beast'],
-  ['tanning', 'tan yard', 'with pits of bark liquor'], ['dyeing', 'dye house', 'with coppers of coloured liquor'], ['casting', 'foundry', 'with sand moulds and a crucible hearth'],
-  ['salting', 'salting house', 'with tubs of brine along the wall'], ['carving', 'carving shop', 'with a bench under the window'], ['breeding', 'stud yard', 'with paddocks and a covering barn'],
+const PROCESSES: [string, string, string, string][] = [
+  ['smoking', 'smokehouse', 'with racks under a louvred roof', 'fish eel hide herb'], ['drying', 'drying loft', 'with slatted floors open to the wind', 'fish eel herb reed peat honey barley kelp'], ['boiling', 'boiling shed', 'with pans set over a long hearth', 'salt kelp water honey'],
+  ['pressing', 'press house', 'with a screw press and draining trough', 'honey barley herb oak'], ['firing', 'kiln', 'with a vaulted firing chamber', 'clay lime flint slate bog iron'], ['weaving', 'weaving shed', 'with looms set under high windows', 'wool reed withy'],
+  ['fermenting', 'cellar', 'with vats sunk into the cool floor', 'barley honey herb'], ['splitting', 'riving shed', 'with benches of wedges and mallets', 'slate oak withy flint'], ['grinding', 'grinding house', 'with millstones turned by hand or beast', 'barley lime flint salt water'],
+  ['tanning', 'tan yard', 'with pits of bark liquor', 'hide oak'], ['dyeing', 'dye house', 'with coppers of coloured liquor', 'wool herb oak kelp'], ['casting', 'foundry', 'with sand moulds and a crucible hearth', 'bog iron clay'],
+  ['salting', 'salting house', 'with tubs of brine along the wall', 'fish eel hide'], ['carving', 'carving shop', 'with a bench under the window', 'oak hide flint slate'], ['breeding', 'stud yard', 'with paddocks and a covering barn', 'horse wool hide'],
 ];
 /** Ways two known techniques compound into a third, so the set keeps growing. */
 const COMPOUNDS: [string, string][] = [['{a}-fired {b}', 'heated by {a}'], ['{a}-driven {b}', 'turned by {a}'], ['{b} sealed with {a}', 'sealed with {a}'], ['{b} by {a} measure', 'gauged by {a} measures'], ['{a}-lined {b}', 'lined with {a}']];
@@ -60,7 +60,9 @@ export function inventFor(s: AmnesiacState, g: Community, tick: number): Technol
     return { id: `${g.id}-tech-${known.length}`, name, building: `${b.building.split(' (')[0]} (${a.substance})`, detail: `${b.detail}, ${how.replace('{a}', a.substance)}`, material: b.material, gathers: a.material, substance: b.substance, depth: Math.max(a.depth, b.depth) + 1, parents: [a.id, b.id], inventorId: inventor.id, tick };
   }
   const [, substance, material] = pick(local, seed >>> 5);
-  const [process, house, detail] = pick(PROCESSES, seed >>> 9);
+  const fitting = PROCESSES.filter(p => p[3].split(' ').some(w => substance.includes(w)));
+  if (!fitting.length) return undefined;
+  const [process, house, detail] = pick(fitting, seed >>> 9);
   const name = `${substance} ${process}`;
   if (known.some(t => t.name === name)) return undefined;
   return { id: `${g.id}-tech-${known.length}`, name, building: `${substance} ${house}`, detail, material, substance, depth: 1, inventorId: inventor.id, tick };
