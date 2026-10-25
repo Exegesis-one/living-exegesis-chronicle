@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { AmnesiacState, Community } from '@/lib/amnesiac';
 import { addressLabel, calculateIntelligibility, playerCommunity, sourceForm, textOf, type IntelligibilityResult } from '@/lib/community-text';
-import { inspectReading } from '@/lib/recursive-reading';
+import { inspectReading, type RecursiveReading } from '@/lib/recursive-reading';
+export const ManuscriptReadingContext = createContext<((communityId: string, reading: RecursiveReading) => void) | null>(null);
 
 export function IntelligibilityNote({ result }: { result?: IntelligibilityResult | undefined }) {
   if (!result) return null;
@@ -33,9 +34,10 @@ export function TextFolio({ s, community }: { s: AmnesiacState; community: Commu
 }
 function ReadingPasses({ community, index, tick }: { community: Community; index: number; tick: number }) {
   const [open, setOpen] = useState(false);
+  const retain = useContext(ManuscriptReadingContext);
   // Explicit inspection is the only trigger; collapsed leaves do not run lenses.
   const r = open ? inspectReading(community, index, tick) : null;
-  return <details className="mt-2" onToggle={e => setOpen(e.currentTarget.open)}><summary className="label cursor-pointer">Read through the lenses</summary>
+  return <details className="mt-2" onToggle={e => { const opened = e.currentTarget.open; setOpen(opened); if (opened) { const reading = inspectReading(community, index, tick); if (reading) retain?.(community.id, reading); } }}><summary className="label cursor-pointer">Read through the lenses</summary>
     {r?.passes.map(pass => <div key={pass.kind} className="mt-2 text-sm"><p className="label text-indigo">{pass.kind} · tick {pass.tick}</p>
       <p className="whitespace-pre-line text-muted-foreground">{pass.input}</p><p className="mt-1">{[...pass.output.relationships, ...pass.output.principles, ...pass.output.obligations, ...pass.output.characterTraits, ...pass.output.mythicAccretions].join(' · ') || pass.output.keywords.join(' · ')}</p></div>)}
   </details>;

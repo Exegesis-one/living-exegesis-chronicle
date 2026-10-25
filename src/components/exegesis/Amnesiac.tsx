@@ -23,7 +23,8 @@ import { Inventory, inventoryOwners } from './Inventory';
 import { createItem, itemDraft } from '@/lib/inventory';
 import { seedResidentItems } from '@/lib/resident-items';
 import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
-import { generationText, characterReading } from '@/lib/recursive-reading';
+import { generationText, characterReading, retainReading } from '@/lib/recursive-reading';
+import { ManuscriptReadingContext } from './TextFolio';
 import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
@@ -71,7 +72,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
 
   if (s.awakening) return <Awakening s={s} setS={setS} onExit={onExit} />;
   return (
-    <div className="min-h-screen">
+    <ManuscriptReadingContext.Provider value={(id, reading) => setS(current => !current.world ? current : { ...current, world: { ...current.world, communities: current.world.communities.map(g => g.id === id ? retainReading(g, reading) : g) } })}><div className="min-h-screen">
       <header className="sticky top-0 z-20 flex h-[4.5rem] flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-paper px-4">
         <div className="min-w-0"><p className="label">EXEGESIS AMNESIAC · Chapter {s.chapter}</p>
           <p className="label text-indigo" aria-live="polite">{paused ? 'The world holds still while you read; it grows on when you return to the desk.' : 'The world is growing.'}</p></div>
