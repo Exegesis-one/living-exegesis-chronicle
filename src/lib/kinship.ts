@@ -61,7 +61,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       const elders = g.residents.slice(0, i).map(r => chars.get(r)).filter((x): x is CharacterCard => !!x?.kin?.spouseId);
       const parent = i >= 2 ? elders[hash(`${id}#line`) % Math.max(1, elders.length)] : undefined;
       // Founders stay derived (nothing saved); later arrivals are attached to a married local household.
-      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!] } });
+      // About a third of the household's later members are still children when the book opens.
+      const young = hash(`${id}#young`) % 3 === 0 ? { bornYear: chronicleYear(world.ticks) - (3 + hash(`${id}#youngage`) % 14) } : {};
+      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!], ...young } });
     });
   }
   const events: Parameters<typeof recordWorldEvent>[1][] = [];
