@@ -158,7 +158,7 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
 const MIN_ZOOM = 0.5, MAX_ZOOM = 10;
 const clamp = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 /** Full-screen atlas surface: wheel, pinch and drag to explore, plus a description card for anything clicked. */
-export function AtlasSurface({ s, onPerson, onSurvey }: { s: AmnesiacState; onPerson: (id: string) => void; onSurvey?: (x: number, y: number) => void }) {
+export function AtlasSurface({ s, onPerson, onSurvey, className }: { s: AmnesiacState; onPerson: (id: string) => void; onSurvey?: (x: number, y: number) => void; className?: string }) {
   const [pick, setPick] = useState<AtlasPick | null>(null);
   const [view, setView] = useState({ z: 1, x: 0, y: 0 });
   const box = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -177,7 +177,7 @@ export function AtlasSurface({ s, onPerson, onSurvey }: { s: AmnesiacState; onPe
   }, []);
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<number | null>(null);
   const w = s.world;
-  return <div className="flex h-[calc(100dvh-4.5rem)] overflow-hidden bg-paper">
+  return <div className={`flex overflow-hidden bg-paper ${className ?? 'h-[calc(100dvh-4.5rem)]'}`}>
     <div className="relative min-w-0 flex-1">
     <div ref={box} className="h-full cursor-grab touch-none active:cursor-grabbing" data-testid="atlas-viewport"
       onPointerDown={e => { pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}

@@ -50,8 +50,8 @@ const TRADE_WORLD = (job: string) =>
   : /wood|carp|join/.test(job) ? 'timber or the bench' : /provision|granar|store/.test(job) ? 'the stores' : /copy|scrib|clerk/.test(job) ? 'the records' : /mason|stone/.test(job) ? 'stone or the wall' : `the ${job}'s work`;
 
 /** In-character reaction when meaning cannot be recovered: temperament × trade × bond, never an error. */
-function bewildered(m: Mind, bond: number, asked: string, context: DialogueContext = { kind: 'ambient' }): string[] {
-  if (context.kind === 'council' || context.kind === 'argument') return [respondUnknown(asked, context), `I would answer you, but I need the question put plainly — is it the ruling, the reason, or the evidence you want?`];
+function bewildered(m: Mind, bond: number, asked: string, context: DialogueContext = { kind: 'ambient' }, s?: AmnesiacState, c?: CharacterCard): string[] {
+  if (context.kind === 'council' || context.kind === 'argument') return [respondUnknown(asked, context, s, c), `I would answer you, but I need the question put plainly — is it the ruling, the reason, or the evidence you want?`];
   const world = TRADE_WORLD(m.trade), q = /\?$/.test(asked.trim());
   const by: Record<Temperament, string[]> = {
     patient: [`I've heard stranger talk, but not often. What are you really asking me?`, `You'll have to come at that another way. I'm a ${m.trade}; I think in ${world}.`],
@@ -154,7 +154,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       }
     } else if (thread.kind === 'doubt') options = [`Because nobody can show me otherwise. That's the trouble with old certainties.`, `I'd stop doubting ${m.unless}.`];
     else if (thread.kind === 'self') { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. That stayed with me.`]; } }
-    else options = bewildered(m, bond, asked, context);
+    else options = bewildered(m, bond, asked, context, s, c);
     intent = 'followup';
   } else if (contestsAuthority(p.text) && !neighbour) {
     // A challenge to right or obligation is answered from the claim chain before anything generic.
@@ -163,7 +163,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       options = [reasoned.body];
       fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
       next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
-    } else { options = bewildered(m, bond, asked, context); intent = p.act; }
+    } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act; }
   } else if (lq) {
     intent = 'origin';
     const b = m.beliefs[0]!;
@@ -268,8 +268,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       if (prop) {
         fact = { topic: 'belief', claim: prop.claim, source: 'interpretation', cite: prop.cite };
         options = [pressedGround(s, c, prop)]; next = thread; intent = 'reasoned';
-      } else { options = bewildered(m, bond, asked, context); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
-    } else { options = bewildered(m, bond, asked, context); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
+      } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; }
+    } else { options = bewildered(m, bond, asked, context, s, c); intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = thread; }
   }
 
   void bio;
