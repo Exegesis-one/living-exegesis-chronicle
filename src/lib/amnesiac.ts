@@ -183,8 +183,8 @@ export const applyRoll = (s: AmnesiacState, roll: Roll): AmnesiacState => ({ ...
 export const readOn = (s: AmnesiacState): AmnesiacState => (s.current ? { ...s, current: readAt(s.current.roll, s.current.index + 1) } : s);
 
 /** A new book opens with three cited places already charted and the protagonist's reading on the desk. */
-/** Active ticks of history (30 years) simulated before the protagonist wakes, so the opening land is lived in. */
-export const PREHISTORY_TICKS = 360;
+/** Active ticks of history (40 years) simulated before the protagonist wakes, so the opening land is lived in. */
+export const PREHISTORY_TICKS = 480;
 export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): AmnesiacState {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {

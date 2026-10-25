@@ -27,5 +27,5 @@ describe('livelihoods', () => {
     expect(lived.length).toBeGreaterThan(0);
     expect(JSON.stringify(a.characters.map(c => c.life))).toBe(JSON.stringify(b.characters.map(c => c.life)));
     expect(lived.every(c => c.life!.log.length <= 8)).toBe(true);
-  });
+  }, 60000);
 });
