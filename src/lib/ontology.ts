@@ -2,10 +2,11 @@
 // supplemented by occupation and geography corpora. No AI — a category lexicon is attested against
 // the corpus at boot, so every concept the books mention carries a real citation.
 import corpus from './corpus/books.json';
+import { dictionaryConcepts } from './dictionary';
 
 export type Category = 'clothing' | 'food' | 'weather' | 'animals' | 'trees' | 'buildings' | 'occupations' | 'tools' | 'family' | 'geography';
 export type ConceptKind = 'thing' | 'action' | 'relation';
-export interface Concept { word: string; category: Category | 'action' | 'relation'; kind: ConceptKind; source: 'literary' | 'occupation' | 'geography'; attested: number; cite?: string }
+export interface Concept { word: string; category: Category | 'action' | 'relation'; kind: ConceptKind; source: 'literary' | 'occupation' | 'geography' | 'dictionary'; attested: number; cite?: string }
 
 /** Seed lexicon: words the extractor looks for. Only words attested in the corpus become 'literary'. */
 const LEXICON: Record<Category, string[]> = {
@@ -64,6 +65,8 @@ const EXTRA_CATEGORY: Record<string, Category> = {
   parchment: 'tools', book: 'tools', fever: 'weather', kiln: 'buildings', clay: 'geography', jar: 'tools', tallow: 'tools', wick: 'tools',
 };
 for (const [w, c] of Object.entries(EXTRA_CATEGORY)) if (!CATEGORY_OF.has(w)) CATEGORY_OF.set(w, c);
+const DICTIONARY_CONCEPTS = dictionaryConcepts();
+for (const entry of DICTIONARY_CONCEPTS) if (entry.category && !CATEGORY_OF.has(entry.word)) CATEGORY_OF.set(entry.word, entry.category);
 
 const singular = (w: string) => w === 'children' ? 'child' : w === 'oxen' ? 'ox' : w === 'geese' ? 'goose' : w === 'mice' ? 'mouse' : w === 'sheep' || w === 'fish' ? w
   : /(ss|us)$/.test(w) ? w : /ies$/.test(w) && w.length > 4 ? w.slice(0, -3) + 'y' : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /ves$/.test(w) && w.length > 4 ? w.slice(0, -3) + 'f' : /s$/.test(w) && w.length > 3 ? w.slice(0, -1) : w;
@@ -93,6 +96,7 @@ export function ontology(): Map<string, Concept> {
   for (const [, words] of OCCUPATION_CORPUS) words.forEach(w => supplement(w, 'occupation'));
   for (const words of Object.values(GEOGRAPHY_CORPUS)) words.forEach(w => supplement(w, 'geography'));
   for (const words of Object.values(LEXICON)) words.forEach(w => supplement(w, 'literary'));
+  for (const entry of DICTIONARY_CONCEPTS) if (!map.has(entry.word) && entry.category) map.set(entry.word, { word: entry.word, category: entry.category, kind: 'thing', source: 'dictionary', attested: 0, cite: entry.cite });
   ONTOLOGY = map;
   return map;
 }
