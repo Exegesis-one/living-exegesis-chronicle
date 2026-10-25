@@ -44,7 +44,7 @@ export interface Niche {
   illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; culture?: Record<string, number> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },

@@ -120,10 +120,10 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const fromM = share(mother), fromF = share(father);
     const inherited: Partial<Record<Material, number>> = { ...fromM };
     for (const [m, v] of Object.entries(fromF)) inherited[m as Material] = (inherited[m as Material] ?? 0) + (v ?? 0);
-    const inherited = tradeOf(hash(id) % 3 ? father : mother);
+    const familyTrade = tradeOf(hash(id) % 3 ? father : mother);
     const probe: CharacterCard = { id, entries: [], ...(mother.memory ? { memory: mother.memory } : {}) };
     const ctx = nicheContext({ ...s, characters: [...chars.values()], world }, g);
-    const trade = keepsFamilyTrade(capacitiesOf(probe), inherited, ctx) ? inherited : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`)).trade;
+    const trade = keepsFamilyTrade(capacitiesOf(probe), familyTrade, ctx) ? familyTrade : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`)).trade;
     const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
     const child: CharacterCard = {
       id, communityId: g.id, questions: [], heard: [...(mother.heard ?? [])].slice(-2),
@@ -133,7 +133,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       life: { drive: lifeOf(hash(id) % 2 ? mother : father).drive, food: 3, morale: 3, stores: inherited, log: [], coins: Math.floor(((lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0)) / 4) },
       entries: [
         { section: 'Basics', field: 'Name', value: name, points: null, citation, chapter: input.chapter },
-        { section: 'Basics', field: 'Occupation', value: trade, points: null, citation: { ...citation, note: trade === inherited ? `${name} learns the family trade.` : `${name} turns from the crowded ${inherited.toLowerCase()}'s work to become a ${trade.toLowerCase()}.` }, chapter: input.chapter },
+        { section: 'Basics', field: 'Occupation', value: trade, points: null, citation: { ...citation, note: trade === familyTrade ? `${name} learns the family trade.` : `${name} turns from the crowded ${familyTrade.toLowerCase()}'s work to become a ${trade.toLowerCase()}.` }, chapter: input.chapter },
       ],
     };
     put({ ...mother, kin: { ...mk, children: [...(mk.children ?? []), id] }, life: keep(mother, fromM) });
