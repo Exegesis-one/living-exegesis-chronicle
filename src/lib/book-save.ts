@@ -2,12 +2,12 @@
 import type { AmnesiacState, Community } from './amnesiac';
 import { createCommunityText, worldSeedOf, type CommunityPassage } from './community-text';
 import { readingForCitation } from './recursive-reading';
-type PackedCommunity = Omit<Community, 'text'> & { text?: Community['text']; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number } };
+type PackedCommunity = Omit<Community, 'text'> & { text?: Community['text']; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
 export function encodeBook(s: AmnesiacState): string {
   if (!s.world) return JSON.stringify(s);
   const communities: PackedCommunity[] = s.world.communities.map(g => {
     const { text, ...rest } = g; if (!text) return rest;
-    return { ...rest, manuscript: { leaves: text.passages.flatMap((p, index) => p.transmissionLog.length || p.sacred || p.divergenceScore || !p.sourceAddress ? [{ index, passage: p }] : []), overallDivergence: text.overallDivergence, lastMutatedTick: text.lastMutatedTick } };
+    return { ...rest, manuscript: { leaves: text.passages.flatMap((p, index) => p.transmissionLog.length || p.sacred || p.divergenceScore || !p.sourceAddress ? [{ index, passage: p }] : []), overallDivergence: text.overallDivergence, lastMutatedTick: text.lastMutatedTick, ...(text.readings ? { readings: text.readings } : {}) } };
   });
   return JSON.stringify({ ...s, world: { ...s.world, communities } });
 }
@@ -23,7 +23,7 @@ export function decodeBook(input: string): AmnesiacState {
       if (passage.sourceAddress && JSON.stringify(passage.sourceAddress) !== JSON.stringify(passages[index]?.sourceAddress)) throw new Error('Source coordinate changed');
       passages[index] = { ...passage, sourceAddress: passage.sourceAddress ? Object.freeze({ ...passage.sourceAddress }) : null };
     }
-    return { ...rest, text: { communityId: g.id, passages, overallDivergence: manuscript.overallDivergence, lastMutatedTick: manuscript.lastMutatedTick } };
+    return { ...rest, text: { communityId: g.id, passages, overallDivergence: manuscript.overallDivergence, lastMutatedTick: manuscript.lastMutatedTick, ...(manuscript.readings ? { readings: manuscript.readings } : {}) } };
   });
   return { ...parsed, world: { ...parsed.world, communities } };
 }

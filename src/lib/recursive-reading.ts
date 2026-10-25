@@ -18,7 +18,7 @@ const readings = new WeakMap<CommunityPassage, Map<string, RecursiveReading>>();
 export function recursiveReading(g: Community, address: CitationCoordinate, tick: number, previous?: RecursiveReading, additionalFrame = ''): RecursiveReading {
   const p = passageIn(g, address);
   const current = p?.currentForm ?? '[lost]', age = communityAge(g, tick), depth = lensDepth(age);
-  const key = `${depth}:${g.creed?.kind ?? 'none'}:${previous?.depth ?? 0}:${additionalFrame}`;
+  const key = `${g.id}:${tick}:${depth}:${g.creed?.kind ?? 'none'}:${previous?.depth ?? 0}:${additionalFrame}`;
   const hit = !previous && p ? readings.get(p)?.get(key) : undefined; if (hit) return hit;
   const passes = previous ? [...previous.passes] : [];
   let out = previous?.finalOutput ?? empty();
@@ -62,13 +62,23 @@ export function characterReading(s: AmnesiacState, c: CharacterCard): RecursiveR
   return g && coordinate ? recursiveReading(g, coordinate, s.world?.ticks ?? 0) : undefined;
 }
 export function readingForCitation(s: AmnesiacState, g: Community, label: string) {
-  const a = coordinateFromCite(label); return a ? recursiveReading(g, a, s.world?.ticks ?? 0) : undefined;
+  const a = coordinateFromCite(label);
+  const previous = a ? g.text?.readings?.find(r => addressKey(r.sourceAddress) === addressKey(a)) : undefined;
+  return a ? recursiveReading(g, a, s.world?.ticks ?? 0, previous) : undefined;
+}
+export function retainReading(g: Community, reading: RecursiveReading | undefined): Community {
+  if (!reading) return g;
+  const text = textOf(g), prior = text.readings ?? [];
+  if (prior.some(r => addressKey(r.sourceAddress) === addressKey(reading.sourceAddress) && r.depth >= reading.depth)) return g;
+  return { ...g, text: { ...text, readings: [...prior.filter(r => addressKey(r.sourceAddress) !== addressKey(reading.sourceAddress)), reading] } };
 }
 export function generationText(r: RecursiveReading | undefined, fallback: string) {
   if (!r) return fallback;
   return interpretiveFrame(r.finalOutput) || 'A keeper of an absent passage';
 }
 export function inspectReading(g: Community, index: number, tick: number): RecursiveReading | null {
-  const p = textOf(g).passages[index]; return p?.sourceAddress ? recursiveReading(g, p.sourceAddress, tick) : null;
+  const p = textOf(g).passages[index];
+  const previous = p?.sourceAddress ? g.text?.readings?.find(r => addressKey(r.sourceAddress) === addressKey(p.sourceAddress)) : undefined;
+  return p?.sourceAddress ? recursiveReading(g, p.sourceAddress, tick, previous) : null;
 }
 export const readingIdentity = (r: RecursiveReading) => hash(`${addressKey(r.sourceAddress)}:${r.passes[0]?.communityId}:${interpretiveFrame(r.finalOutput)}`);

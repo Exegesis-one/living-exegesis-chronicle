@@ -13,7 +13,7 @@ export interface CommunityPassage {
   readonly currentForm: string; readonly semanticLayer: readonly SemanticEntry[];
   readonly transmissionLog: readonly Mutation[]; readonly divergenceScore: number; readonly sacred: boolean;
 }
-export interface CommunityText { readonly communityId: string; readonly passages: readonly CommunityPassage[]; readonly overallDivergence: number; readonly lastMutatedTick: number }
+export interface CommunityText { readonly communityId: string; readonly passages: readonly CommunityPassage[]; readonly overallDivergence: number; readonly lastMutatedTick: number; readonly readings?: readonly import('./recursive-reading').RecursiveReading[] }
 export interface SemanticConflict { word: string; meaningInA: string; meaningInB: string; dangerLevel: 'minor' | 'significant' | 'dangerous' }
 export interface IntelligibilityResult { score: number; degreeLabel: string; sharedPassages: number; lacunae: string[]; semanticFalseMatches: SemanticConflict[]; bridgePassages: CommunityPassage[] }
 export const COMMUNITY_TEXT_STEPS = 8;
@@ -109,7 +109,7 @@ const substitutions: [RegExp, string, string][] = [
 /** Once per community cadence; randomness is only world seed × community × tick. */
 export function mutateCommunityText(g: Community, s: AmnesiacState, tick: number): Community {
   let text = textOf(g);
-  if (tick % COMMUNITY_TEXT_STEPS || text.lastMutatedTick === tick) return g.text ? g : { ...g, text };
+  if (tick % COMMUNITY_TEXT_STEPS || g.lastTextTick === tick) return g.text ? g : { ...g, text };
   const r = rng(hash(`${worldSeedOf(s)}:${g.id}:${tick}:text`));
   const age = communityAge(g, tick), ground = s.world?.infill.find(p => p.id === g.siteId);
   const frontier = ground?.anchors.some(id => s.places.find(p => p.id === id)?.founder);
@@ -118,7 +118,7 @@ export function mutateCommunityText(g: Community, s: AmnesiacState, tick: number
   const events = (s.world?.events ?? []).filter(e => e.settlementId === g.id && (e.tick ?? -1) > tick - COMMUNITY_TEXT_STEPS && (e.tick ?? Infinity) <= tick);
   for (const e of events.filter(e => /^(raid|blight|invention|founding)$/.test(e.kind)))
     if (r() < 0.18 * rate) text = interpolate(text, e, tick);
-  const live = text.passages.map((p, i) => ({ p, i })).filter(({ p }) => !p.sacred && p.currentForm !== '[lost]' && p.sourceAddress);
+  const live = text.passages.map((p, i) => ({ p, i })).filter(({ p }) => !p.sacred && p.currentForm !== '[lost]');
   const pick = (pool: typeof live) => pool[Math.floor(r() * pool.length)];
   const swap = substitutions.find(([re]) => re.test(`${ground?.terrain} ${ground?.description}`));
   if (swap && r() < 0.12 * rate) {
@@ -148,11 +148,12 @@ export function mutateCommunityText(g: Community, s: AmnesiacState, tick: number
   }
   const ascetic = g.creed?.kind === 'ascetics', shame = events.some(e => e.kind === 'crime' || e.kind === 'raid');
   if ((ascetic && r() < 0.2) || (shame && r() < 0.08) || (age > 200 && r() < 0.008 * rate)) {
-    const eligible = live.filter(({ p }) => !ascetic || /gold|wealth|rich|silver|money/i.test(p.currentForm));
+    const shameAddresses = events.filter(e => e.kind === 'crime' || e.kind === 'raid').map(e => coordinateFromCite(e.citation.cite)).filter(Boolean).map(a => addressKey(a));
+    const eligible = live.filter(({ p }) => ascetic ? /gold|wealth|rich|silver|money/i.test(p.currentForm) : shame ? shameAddresses.includes(addressKey(p.sourceAddress)) : true);
     const found = pick(eligible);
     if (found) text = appendMutation(text, found.i, 'lacuna', '[lost]', ascetic ? 'ascetic-creed' : shame ? 'shameful-event' : 'generational-loss', tick);
   }
-  return g.text === text ? g : { ...g, text };
+  return { ...g, text, lastTextTick: tick };
 }
 export function growCommunityTexts(s: AmnesiacState): AmnesiacState {
   if (!s.world) return s;
@@ -175,8 +176,10 @@ export function calculateIntelligibility(a: Community | CommunityText, b: Commun
     const q = map.get(key(p)); if (!q) continue;
     if ((p.currentForm === '[lost]') !== (q.currentForm === '[lost]')) lacunae.push(addressLabel(p.sourceAddress));
     if (p.currentForm === '[lost]' && q.currentForm === '[lost]') continue; // absence is not shared understanding
+    if (p.currentForm === q.currentForm && !p.semanticLayer.length && !q.semanticLayer.length) { total++; sharedPassages++; if (bridges.length < 5) bridges.push({ p, score: 1 }); continue; }
     let score = similarity(p.currentForm, q.currentForm);
-    const common = new Set(words(p.currentForm).filter(w => words(q.currentForm).includes(w)));
+    const qWords = new Set(words(q.currentForm));
+    const common = new Set(words(p.currentForm).filter(w => qWords.has(w)));
     for (const word of new Set([...p.semanticLayer, ...q.semanticLayer].map(e => e.word))) {
       if (!common.has(word)) continue;
       const ap = p.semanticLayer.find(e => e.word === word), bp = q.semanticLayer.find(e => e.word === word);
