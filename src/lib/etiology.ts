@@ -31,7 +31,7 @@ export interface Tale {
 }
 export interface LivingTale extends Tale { current: string; versions: Recension[]; rivals: Recension[] }
 
-const STOP = new Set('which there their these those would could should shall about upon every other being where while whose great little after before under'.split(' '));
+const STOP = new Set('which there their these those would could should shall about upon every other being where while whose great little after before under again never always still though thing things often seven three almost rather above below within without among along'.split(' '));
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a founder' : 'a founder';
 const tradeOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '' : '';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
