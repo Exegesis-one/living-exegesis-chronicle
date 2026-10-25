@@ -111,9 +111,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
     })}</ul></section>}
     {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Visit</Button>
-        <Button size="sm" variant="ghost" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'work' })}>Ask about work</Button>
-        <Button size="sm" variant="ghost" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'custom' })}>Ask about customs</Button>
+        <Button size="sm" variant="outline" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Speak, barter or recruit</Button>
       </div></section>}
     {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
   </article>;

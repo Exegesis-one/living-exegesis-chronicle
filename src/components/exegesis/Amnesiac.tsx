@@ -9,7 +9,10 @@ import {
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
-import { Encounter, type EncounterTarget } from './Encounter';
+import { Conversation, Encounter, type EncounterTarget } from './Encounter';
+import { capacitiesOf } from '@/lib/niche';
+import { lifeOf, moodOf } from '@/lib/livelihood';
+import { wornFigure } from '@/lib/upbringing';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Figure, Portrait } from './Portrait';
@@ -28,14 +31,15 @@ import { ManuscriptReadingContext } from './TextFolio';
 import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
-type Surface = 'desk' | 'atlas' | 'chronicle' | 'people';
+type Surface = 'world' | 'desk' | 'debates' | 'chronicle' | 'people';
 type Drawer = 'journal' | 'cards' | 'books' | 'conflict' | null;
 const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['item', 'Item'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
-const SURFACES: [Surface, string][] = [['desk', 'The Desk'], ['atlas', 'Atlas'], ['chronicle', 'Chronicle'], ['people', 'People']];
+const SURFACES: [Surface, string][] = [['world', 'The World'], ['desk', 'The Desk'], ['debates', 'Matters Under Debate'], ['chronicle', 'Chronicle'], ['people', 'People']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
   const [s, setS] = useState(() => seedResidentItems(prepareBook(initial)));
-  const [surface, setSurface] = useState<Surface>('desk');
+  const [surface, setSurface] = useState<Surface>('world');
+  const [focus, setFocus] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [coin, setCoin] = useState<string | null>(null);
@@ -46,7 +50,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
   const exportBook = () => { const url = URL.createObjectURL(new Blob([encodeBook(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
   // Reading surfaces hold the world still; active time is banked and applied when they close.
-  const paused = surface === 'atlas' || surface === 'people' || !!dispute || !!encounter;
+  const paused = (surface === 'world' && !!focus && focus !== s.characters.find(c => !c.communityId)?.id) || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
   useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); } catch { /* storage full */ } }, [s]);
@@ -75,7 +79,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
     <ManuscriptReadingContext.Provider value={(id, reading) => setS(current => !current.world ? current : { ...current, world: { ...current.world, communities: current.world.communities.map(g => g.id === id ? retainReading(g, reading) : g) } })}><div className="min-h-screen">
       <header className="sticky top-0 z-20 flex h-[4.5rem] flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-paper px-4">
         <div className="min-w-0"><p className="label">EXEGESIS AMNESIAC · Chapter {s.chapter}</p>
-          <p className="label text-indigo" aria-live="polite">{paused ? 'The world holds still while you read; it grows on when you return to the desk.' : 'The world is growing.'}</p></div>
+          <p className="label text-indigo" aria-live="polite">{paused ? 'The world holds still while you speak or read; it grows on when you step back.' : 'The world is growing.'}</p></div>
         <nav aria-label="Surfaces" className="flex flex-wrap gap-1">
           {SURFACES.map(([k, v]) => <Button key={k} size="sm" variant={surface === k ? 'default' : 'ghost'} onClick={() => { setSurface(k); if (k === 'people') setPerson(null); }}>{v}</Button>)}
           <Button size="sm" variant="outline" onClick={saveNow} title={savedAt ? `Last saved ${savedAt}` : 'Saves automatically too'}>Save{savedAt ? ` · ${savedAt}` : ''}</Button>
@@ -83,10 +87,14 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           <Button size="sm" variant="outline" onClick={() => { saveNow(); onExit(); }}>Close book</Button>
         </nav>
       </header>
-      {surface === 'atlas' && <AtlasSurface s={s} onPerson={openPerson} onSurvey={(x, y) => setS(surveyCellAt(s, x, y))} />}
+      {surface === 'world' && <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <AtlasSurface s={s} onPerson={setFocus} onSurvey={(x, y) => setS(surveyCellAt(s, x, y))} className="h-[60dvh] lg:h-[calc(100dvh-4.5rem)]" />
+        <aside className="border-l-2 border-ink lg:h-[calc(100dvh-4.5rem)] lg:overflow-y-auto" aria-label="Character"><Focus s={s} setS={setS} id={focus} onBack={() => setFocus(null)} onPage={openPerson} sheet={sheet} /></aside>
+      </div>}
+      {surface === 'debates' && <Debates s={s} onPerson={openPerson} onAsk={onAsk} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
       {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
-      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('atlas')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} onVisit={setEncounter} />}
+      {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('world')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} onVisit={setEncounter} />}
       {encounter && <Encounter s={s} setS={setS} target={encounter} onClose={() => setEncounter(null)} />}
       <Toaster />
       {dispute && <DisputeFolio s={s} setS={setS} askerId={dispute.askerId} questionId={dispute.questionId} onClose={() => setDispute(null)} />}
@@ -146,11 +154,8 @@ function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk, onVi
   const near = here && world ? [...world.communities].map(g => ({ g, site: world.infill.find(p => p.id === g.siteId) }))
     .filter(x => x.site).sort((a, b) => Math.hypot(a.site!.x - here.x, a.site!.y - here.y) - Math.hypot(b.site!.x - here.x, b.site!.y - here.y))[0]?.g : undefined;
   const neighbours = s.characters.filter(c => near?.residents.includes(c.id));
-  const debates = s.characters.flatMap(c => (c.questions ?? []).map(q => ({ q, c, g: world?.communities.find(x => x.id === c.communityId) })))
-    .sort((a, b) => b.q.createdTick - a.q.createdTick).slice(0, 6);
   const hero = s.characters.find(c => !c.communityId);
   return <div className="mx-auto max-w-[1400px] space-y-5 p-4 lg:p-6">
-    <button className="block h-56 w-full overflow-hidden border border-ink/40 bg-paper text-left" aria-label="Open the full atlas" onClick={onAtlas}><Survey s={s} onPick={onAtlas} fit /></button>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <section className="panel min-w-0 space-y-4 p-4" aria-label="The open book">
         <nav aria-label="Phase" className="grid grid-cols-3 border border-ink">
@@ -172,15 +177,6 @@ function Desk({ s, setS, coin, setCoin, onAtlas, onPerson, onDrawer, onAsk, onVi
         </div> : <p className="text-muted-foreground">The book lies closed. Roll the dice to open it.</p>}
       </section>
       <div className="min-w-0 space-y-5">
-        <section className="panel p-4" aria-label="Matters under debate">
-          <h2 className="text-2xl">Matters Under Debate</h2>
-          {!debates.length && <p className="mt-2 text-sm text-muted-foreground">No one has yet raised a question. Communities form as the world grows.</p>}
-          {debates.map(({ q, c, g }) => <div key={`${c.id}-${q.id}`} className="mt-4 border-l-2 border-vermilion pl-3">
-            <p className="text-lg leading-snug">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
-            <p className="label mt-1">In {g?.name ?? 'the survey'} · asked by <button className="underline" onClick={() => onPerson(c.id)}>{characterName(c, 0)}</button>, {occupationOf(c)?.toLowerCase()}</p>
-            {g && <Button size="sm" variant="ghost" className="btn-ghost mt-1 px-0" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
-          </div>)}
-        </section>
         {here && <section className="panel p-4" aria-label="Current location">
           <p className="label">Where you stand</p>
           <div className="mt-2 grid grid-cols-[7rem_1fr] gap-3"><LandscapePlate name={here.name} description={here.description} terrain={here.terrain} seed={hash(here.name)} />
@@ -296,4 +292,41 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
             {e.citation.note && <p className="text-xs whitespace-pre-line">{e.citation.note}</p>}</div>)}</dl></section>) : null; })}
     </article>
   );
+}
+
+/** The right third of the world view: your own full sheet, or the chosen person with a conversation under them. */
+function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string | null; onBack: () => void; onPage: (id: string) => void; sheet: (c: CharacterCard) => React.ReactNode }) {
+  const hero = s.characters.find(c => !c.communityId);
+  const c = (id && s.characters.find(x => x.id === id)) || hero;
+  if (!c) return <p className="p-4 text-muted-foreground">No one stands here yet.</p>;
+  if (c === hero) return <div className="space-y-3 p-4"><p className="label">You</p>{sheet(c)}</div>;
+  const cap = capacitiesOf(c), mood = moodOf(c), life = lifeOf(c), g = s.world?.communities.find(x => x.id === c.communityId);
+  return <div className="space-y-3 p-4">
+    <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={onBack}>← Your own sheet</Button>
+    <div className="grid grid-cols-[6rem_1fr] gap-3"><div className="w-24"><Figure c={{ ...c, figure: wornFigure(s, c) }} /></div>
+      <div className="min-w-0"><h2 className="break-words text-2xl">{characterName(c, 0)}</h2>
+        <p className="font-display text-indigo">{occupationOf(c) ?? 'Neighbour'}{g ? ` · ${g.name}` : ''}</p>
+        <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.companion ? ' · walks with you' : ''}</p>
+        {c.memory && <p className="mt-1 text-sm italic">Remembers: “{c.memory.text}.”</p>}
+        <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={() => onPage(c.id)}>Open the full page</Button></div></div>
+    <dl className="grid grid-cols-5 gap-1 text-center">{(Object.entries(cap) as [string, number][]).map(([k, v]) => <div key={k} className="border border-ink/30 py-1"><dt className="label">{k.slice(0, 5)}</dt><dd className="font-display">{v > 0 ? `+${v}` : v}</dd></div>)}</dl>
+    <dl className="grid grid-cols-3 gap-2">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display">{row.value}</dd></div>)}</dl>
+    <p className="text-sm text-muted-foreground">Fed: {mood.sustenance} · Spirits: {mood.morale} · Temper: <span className={mood.temper === 'composed' ? '' : 'text-vermilion'}>{mood.temper}</span>{life.coins !== undefined ? ` · ${life.coins} coins` : ''} · trust {c.bonds?.['player'] ?? 0}</p>
+    <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
+  </div>;
+}
+
+function Debates({ s, onPerson, onAsk }: { s: AmnesiacState; onPerson: (id: string) => void; onAsk: (askerId: string, questionId: string) => void }) {
+  const world = s.world;
+  const debates = s.characters.flatMap(c => (c.questions ?? []).map(q => ({ q, c, g: world?.communities.find(x => x.id === c.communityId) })))
+    .sort((a, b) => b.q.createdTick - a.q.createdTick).slice(0, 30);
+  return <section className="mx-auto max-w-3xl px-6 py-10" aria-label="Matters under debate">
+    <h2 className="text-3xl">Matters Under Debate</h2>
+    {!debates.length && <p className="mt-2 text-sm text-muted-foreground">No one has yet raised a question. Communities form as the world grows.</p>}
+    {debates.map(({ q, c, g }) => <div key={`${c.id}-${q.id}`} className="mt-4 border-l-2 border-vermilion pl-3">
+      <p className="text-lg leading-snug">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
+      <p className="label mt-1">In {g?.name ?? 'the survey'} · asked by <button className="underline" onClick={() => onPerson(c.id)}>{characterName(c, 0)}</button>, {occupationOf(c)?.toLowerCase()}</p>
+      {g && <Button size="sm" variant="ghost" className="btn-ghost mt-1 px-0" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
+    </div>)}
+  </section>;
 }
