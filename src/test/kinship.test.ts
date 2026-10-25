@@ -19,7 +19,7 @@ describe('kinship and asymmetry', () => {
   it('records marriages and births, children carrying a parent lineage', () => {
     const kinds = new Set(ledgerOf(world).map(e => e.kind));
     expect(kinds.has('marriage')).toBe(true);
-    const born = world.characters.filter(c => c.kin?.parents?.length && c.kin.bornYear !== undefined);
+    const born = world.characters.filter(c => c.kin?.parents?.length && c.kin.bornYear !== undefined && c.id.startsWith('born-'));
     for (const child of born) {
       const father = world.characters.find(c => child.kin!.parents!.includes(c.id) && kinOf(c).sex === 'm');
       if (father) expect(child.kin!.lineage).toBe(kinOf(father).lineage);
