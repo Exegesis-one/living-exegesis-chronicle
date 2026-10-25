@@ -181,7 +181,7 @@ export function speculateOn(s: AmnesiacState, c: CharacterCard, frame: string, r
   const head = headNoun(referent);
   const entry = dictionaryEntry(head);
   const gloss = entry?.gloss.replace(/^[^:]*:\s*/, '').split(/[;.]/)[0]?.trim().replace(/^./, x => x.toLowerCase());
-  const kin = tales.find(t => t.phenomenon.domain === (entry?.categories?.[0] ?? '')) ?? tales[hash(c.id + head) % Math.max(1, tales.length)];
+  const kin = tales.find(t => t.phenomenon.domain === (entry?.category ?? '')) ?? tales[hash(c.id + head) % Math.max(1, tales.length)];
   const thing = referent.split(/\s+/).length > 1 ? `the ${referent}` : `the ${head}`;
   if (/meaning|nature/.test(frame)) return `${gloss ? `As I understand it, ${thing} is ${gloss}.` : `I have never had to take ${thing} apart.`} ${SPECULATE[lens](thing, undefined, tradeOf(c), kin).split('. ').slice(-1)[0]}`;
   return SPECULATE[lens](thing, gloss, tradeOf(c), kin);
