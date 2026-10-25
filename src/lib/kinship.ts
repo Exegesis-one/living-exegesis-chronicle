@@ -10,7 +10,7 @@ import { ownedItems } from './inventory';
 import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, keepsFamilyTrade, nicheContext } from './niche';
 
-export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number }
+export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number; /** Which parent each inherited bodily feature came from. */ features?: Partial<Record<string, 'mother' | 'father' | 'own'>> }
 export const KIN_STEPS = 4;
 export const MAX_CHILDREN = 4;
 /** Births stop above this many people per land so the world stays playable. */
