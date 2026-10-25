@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import {
   AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, PHASE_LABEL, SECTIONS, addCharacter, advancePhase, applyRoll, awaken, awakeningDraft, characterName, chartPlace,
   characterStats, drawCard, flipCoin, inscribe, keywords, omen, readOn, recordCoin, resolveAction, rollDice,
-  suggestEntry, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
+  suggestEntry, surveyCellAt, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
 } from '@/lib/amnesiac';
 import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
 import { Conflict } from './Conflict';
