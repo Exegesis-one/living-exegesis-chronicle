@@ -35,7 +35,7 @@ function contentWords(text: string) {
   return (text.toLowerCase().match(/[a-z']+/g) ?? []).filter(w => w.length > 2 && !STOP.has(w));
 }
 
-export interface OpenReading { frame: 'invitation' | 'trade-command' | 'command' | 'question' | 'statement'; verb?: string; object?: string; unknown?: string; foreign?: boolean }
+export interface OpenReading { frame: 'invitation' | 'trade-command' | 'command' | 'question' | 'statement'; verb?: string | undefined; object?: string | undefined; unknown?: string | undefined; foreign?: boolean }
 
 export function readSentence(text: string, trade: string): OpenReading {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z'\s?]/g, ' ').trim();
