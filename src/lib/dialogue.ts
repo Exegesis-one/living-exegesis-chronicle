@@ -274,7 +274,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       // Read the sentence itself (frame, verb, object) and answer the action from lived life;
       // never parrot an earlier line back as if it were the topic.
       options = context.kind === 'ambient' ? [...openReply(s, c, m, asked), ...bewildered(m, bond, asked, context, s, c)] : bewildered(m, bond, asked, context, s, c);
-      intent = context.kind === 'ambient' ? 'open' : p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
+      intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
     }
   }
 
