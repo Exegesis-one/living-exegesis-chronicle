@@ -7,6 +7,8 @@ import { Figure } from './Portrait';
 import { biographyOf, lifeEpochs } from '@/lib/biography';
 import { mythCycle } from '@/lib/mythos';
 import { resemblance } from '@/lib/portrait';
+import { ambitionOf, incidentsOf, lifeStage, neighbourhoodOf, wornFigure } from '@/lib/upbringing';
+import { kinAge } from '@/lib/kinship';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
 
 export const occupationOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation' || e.field === 'Class')?.value;
@@ -54,7 +56,7 @@ export function Directory({ s, onOpen }: { s: AmnesiacState; onOpen: (id: string
     <p className="label text-center">The Register</p><h2 className="mt-1 text-center text-3xl">People of the survey</h2>
     <input className="field mx-auto mt-6 block max-w-sm" placeholder="Search by name" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
     {groups.map(([town, people]) => <section key={town} className="mt-8"><h3 className="border-b border-ink pb-1 font-display text-xl">{town}</h3>
-      <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">{people.map(c => <li key={c.id}><button className="w-full py-1 text-left hover:text-vermilion" onClick={() => onOpen(c.id)}><span className="font-display">{characterName(c, s.characters.indexOf(c))}</span> <span className="label">{occupationOf(c) ?? ''}</span></button></li>)}</ul>
+      <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">{people.map(c => <li key={c.id}><button className="w-full py-1 text-left hover:text-vermilion" onClick={() => onOpen(c.id)}><span className="font-display">{characterName(c, s.characters.indexOf(c))}</span> <span className="label">{(() => { const st = lifeStage(s, c); return st === 'child' || st === 'youth' ? `${st} · ${kinAge(c, s)}` : occupationOf(c) ?? ''; })()}</span></button></li>)}</ul>
     </section>)}
   </article>;
 }
@@ -69,10 +71,14 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
   return <article className="mx-auto max-w-2xl px-6 py-10">
     <Button variant="ghost" className="btn-ghost px-0" onClick={onBack}>← The register</Button>
     <div className="mt-4 grid gap-6 sm:grid-cols-[10rem_1fr]">
-      <div className="mx-auto w-40"><Figure c={c} /></div>
+      <div className="mx-auto w-40"><Figure c={{ ...c, figure: wornFigure(s, c) }} /></div>
       <div className="min-w-0">
         <h2 className="break-words text-3xl">{characterName(c, s.characters.indexOf(c))}</h2>
-        {occupationOf(c) && <p className="mt-1 font-display text-lg text-indigo">{occupationOf(c)}</p>}
+        {(() => { const am = ambitionOf(s, c); return am
+          ? <p className="mt-1 font-display text-lg text-indigo">{lifeStage(s, c) === 'child' ? 'Child' : 'Youth'}, age {kinAge(c, s)} · dreams of being a {am.aim}</p>
+          : occupationOf(c) && <p className="mt-1 font-display text-lg text-indigo">{occupationOf(c)}</p>; })()}
+        {(() => { const am = ambitionOf(s, c); return am ? <p className="mt-1 text-sm">Spends every spare hour on {am.interest}.</p> : null; })()}
+        {incidentsOf(s, c).map((i, n) => <p key={n} className="mt-1 text-sm"><span className="label">Quirk</span> {i.quirk.replace(/^./, x => x.toUpperCase())} — since age {i.age}.</p>)}
         {c.kin?.parents?.length === 2 && (() => { const [mo, fa] = c.kin!.parents!.map(id => s.characters.find(x => x.id === id)); const r = mo && fa ? resemblance(c, characterName(mo, 0), characterName(fa, 0), c.kin!.lineage) : null; return r ? <p className="mt-2 text-sm">{r}</p> : null; })()}
         {c.memory && <p className="mt-4 italic">Remembers: “{c.memory.text}.”</p>}
         {!!c.heard?.length && <p className="mt-2 text-sm text-muted-foreground">Has heard told: {c.heard.map(h => `“${h}”`).join(' · ')}</p>}
@@ -89,6 +95,8 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}
     </div>)}</section>}
     {!!c.recollections?.length && <section className="mt-8"><h3 className="label">Remembers of late</h3><ul className="mt-2 space-y-1">{[...c.recollections].reverse().map((r, i) => <li key={i} className={r.stance === 'denied' ? 'text-vermilion' : r.stance === 'favoured' ? 'text-indigo' : ''}>{r.text}</li>)}</ul></section>}
+    {(() => { const ns = neighbourhoodOf(s, c); return ns.length ? <section className="mt-8"><h3 className="label">Neighbours · about {ns.reduce((n, m) => n + m.count, 0).toLocaleString()} meetings</h3><ul className="mt-2 space-y-1 text-sm">{ns.slice(0, 10).map(m => { const o = s.characters.find(x => x.id === m.otherId)!; return <li key={m.otherId}>
+      <button className="font-display underline decoration-ink/30 underline-offset-2" onClick={() => onOpen?.(o.id)}>{characterName(o, 0)}</button> <span className={m.tone === 'bitter' || m.tone === 'wary' ? 'text-vermilion' : 'text-indigo'}>{m.tone}</span> · {m.count.toLocaleString()} times{m.episodes[0] ? ` — year ${m.episodes.at(-1)!.year}: ${m.episodes.at(-1)!.text}` : ''}</li>; })}</ul></section> : null; })()}
     {!!Object.keys(c.bonds ?? {}).length && <section className="mt-8"><h3 className="label">Ties</h3><ul className="mt-2 space-y-1">{Object.entries(c.bonds ?? {}).filter(([, v]) => v).map(([id, v]) => {
       const other = s.characters.find(x => x.id === id);
       const label = id === 'player' ? 'You' : id === 'neighbours' ? 'The neighbours' : other ? characterName(other, 0) : 'Someone gone';

@@ -1,4 +1,6 @@
 import { chronicleYear, type AmnesiacState, type JournalEntry } from '@/lib/amnesiac';
+import { ledgerOf, type WorldEvent } from '@/lib/events';
+import { settlementStory } from '@/lib/upbringing';
 
 /** World history: the opening survey, then living-atlas events dated by active years. */
 export function chronicleEntries(s: AmnesiacState) {
@@ -12,15 +14,33 @@ export function chronicleEntries(s: AmnesiacState) {
   return [...years.entries()].sort((a, b) => a[0] - b[0]);
 }
 
+const KIND_LABEL: Partial<Record<string, string>> = { marriage: 'A joining', birth: 'A birth', raid: 'A raid', crime: 'A crime', invention: 'A new craft', repurpose: 'A building changed', custom: 'A new custom', creed: 'A creed taken up' };
+
 export function Chronicle({ s }: { s: AmnesiacState }) {
-  const years = chronicleEntries(s);
+  const journal = new Map(chronicleEntries(s));
+  const ledger = new Map<number, WorldEvent[]>();
+  for (const e of ledgerOf(s)) if (e.kind !== 'founding') ledger.set(e.year, [...(ledger.get(e.year) ?? []), e]);
+  const years = [...new Set([...journal.keys(), ...ledger.keys()])].sort((a, b) => a - b);
+  const towns = (s.world?.communities ?? []).map(g => ({ g, story: settlementStory(s, g.id) })).filter(x => x.story.people);
   return <article className="mx-auto max-w-2xl px-6 py-10">
     <p className="label text-center">The Chronicle</p>
     <h2 className="mt-1 text-center text-3xl">A history of the survey</h2>
+    {!!towns.length && <section className="mt-8">
+      <h3 className="border-b border-ink pb-1 font-display text-2xl">The people, together</h3>
+      {towns.map(({ g, story }) => <div key={g.id} className="mt-4 text-sm">
+        <p className="text-lg">{g.name}</p>
+        <p>{story.people} souls{story.children ? `, ${story.children} of them children` : ''}, who have crossed paths some {story.total.toLocaleString()} times.</p>
+        {!!story.friends.length && <p className="text-indigo">Fast friends: {story.friends.join('; ')}.</p>}
+        {!!story.feuds.length && <p className="text-vermilion">Old feuds: {story.feuds.join('; ')}.</p>}
+      </div>)}
+    </section>}
     {!years.length && <p className="mt-8 text-center text-muted-foreground">Nothing has happened yet that the world remembers.</p>}
-    {years.map(([year, entries]) => <section key={year} className="mt-10">
+    {years.map(year => <section key={year} className="mt-10">
       <h3 className="border-b border-ink pb-1 font-display text-2xl">Year {year}</h3>
-      {entries.map((j, i) => <div key={i} className="mt-5">
+      {(ledger.get(year) ?? []).slice(0, 12).map(e => <div key={e.id} className="mt-3 text-sm">
+        <span className="label">{KIND_LABEL[e.kind] ?? 'Among the people'}</span> {e.text.replace(/^./, x => x.toUpperCase())}.
+      </div>)}
+      {(journal.get(year) ?? []).map((j, i) => <div key={i} className="mt-5">
         <p className={/myth/i.test(j.heading) ? 'text-lg italic text-vermilion' : /dispute/i.test(j.heading) ? 'text-lg text-indigo' : 'text-lg'}>{j.heading}</p>
         <p className="mt-1 whitespace-pre-line text-sm">{j.text.split('\n\n')[0]}</p>
         {j.citation && <p className="label mt-1">Citation: {j.citation.cite}</p>}

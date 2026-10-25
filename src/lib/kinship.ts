@@ -61,7 +61,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       const elders = g.residents.slice(0, i).map(r => chars.get(r)).filter((x): x is CharacterCard => !!x?.kin?.spouseId);
       const parent = i >= 2 ? elders[hash(`${id}#line`) % Math.max(1, elders.length)] : undefined;
       // Founders stay derived (nothing saved); later arrivals are attached to a married local household.
-      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!] } });
+      // About a third of the household's later members are still children when the book opens.
+      const young = hash(`${id}#young`) % 3 === 0 ? { bornYear: chronicleYear(world.ticks) - (3 + hash(`${id}#youngage`) % 14) } : {};
+      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!], ...young } });
     });
   }
   const events: Parameters<typeof recordWorldEvent>[1][] = [];
@@ -106,9 +108,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
   const total = residents().length;
   const capacity = POPULATION_CAP * (1 + input.places.filter(p => p.founder).length);
   const mothers = residents().filter(c => { const k = kinOf(c); return k.sex === 'f' && k.spouseId && kinAge(c, s) <= 44 && (k.children?.length ?? 0) < MAX_CHILDREN; });
-  for (const mother of mothers.slice(0, total < capacity ? 2 : 0)) {
+  for (const mother of mothers.slice(0, total < capacity ? 4 : 0)) {
     const mk = kinOf(mother), father = chars.get(mk.spouseId!);
-    if (!father || lifeOf(mother).food + lifeOf(father).food < 5 || hash(`${mother.id}:${tick}:birth`) % 3) continue;
+    if (!father || lifeOf(mother).food + lifeOf(father).food < 5 || hash(`${mother.id}:${tick}:birth`) % 2) continue;
     const g = world.communities.find(x => x.id === mother.communityId);
     if (!g) continue;
     const fk = kinOf(father), id = `born-${tick}-${mother.id}`;

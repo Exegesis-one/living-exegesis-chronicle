@@ -287,7 +287,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growEvolution(growAsymmetry(growKinship(growResidentItems(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))));
+  return growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
