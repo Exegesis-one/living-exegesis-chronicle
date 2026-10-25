@@ -12,29 +12,51 @@ import { mindOf, type Temperament } from './mind';
 import { capacitiesOf } from './niche';
 import { receive } from './pragmatics';
 
-export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms';
+export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms' | 'recognition' | 'rebuke';
 export type Frame = 'idle' | 'help' | 'recruitment' | 'hostile';
 export interface PlayerClaim { kind: Declaration; text: string; turn: number }
 export interface ParleyState {
   frame: Frame; claims: PlayerClaim[]; asks: Partial<Record<Declaration, number>>;
   turns: number; last?: string; answered?: 'joins' | 'demands' | 'refuses' | 'mocks' | 'acts'; patience: number;
+  /** Replies already given this visit, so no line is said twice. */
+  said?: string[];
 }
-export const freshParley = (): ParleyState => ({ frame: 'idle', claims: [], asks: {}, turns: 0, patience: 3 });
+export const freshParley = (): ParleyState => ({ frame: 'idle', claims: [], asks: {}, turns: 0, patience: 3, said: [] });
 
+const FORCE = '(army|host|militia|warband|war band|force|band|company|crew|fighters|soldiers|rebellion|uprising)';
 const RULES: [Declaration, RegExp][] = [
   ['threat', /\b(you'?ll regret|or else|i('ll| will) (hurt|kill|burn|break)|do as i say|i could make (things|it) (hard|difficult))\b/],
-  ['recruit', /\b(recruit|join (me|my|us)|come with me|follow me|walk with me|my (army|band|company|crew|quest|cause)|fight (for|with) me|need (fighters|soldiers|men|hands)|enlist|ride with me)\b/],
+  ['recruit', new RegExp(`\\b(recruit|join (me|my|us)|come with me|follow me|walk with me|my ${FORCE}|my (quest|cause)|fight (for|with) me|need (fighters|soldiers|men|hands)|enlist|ride with me|(form|raise|build|gather|muster|start|lead|need|want|make) (an? |the |my |some )?${FORCE})\\b`)],
   ['ambition', /\b(take over|rule (the|this)|conquer|overthrow|seize|be king|crown|the (whole )?world|empire)\b/],
+  ['recognition', /\b(do you know (me|who i am)|know who i am|who am i|have you seen me|seen me before|recogni[sz]e me|remember me|heard of me|know my (name|face))\b/],
+  ['rebuke', /\b(you should know|you ought to know|you must know|you don'?t know (much|anything)|you know nothing|think harder|use your head|you should (understand|see))\b/],
   ['help', /\b(lend (me )?a hand|help me|your help|need help|assist|aid me|help)\b/],
   ['terms', /\b(just your time|only your time|i('ll| will| can) pay|coin|payment|reward|share of|i('ll| will) give|food for|feed (you|your)|what do you want|your price|in return)\b/],
 ];
-const RANK: Declaration[] = ['threat', 'recruit', 'ambition', 'terms', 'help'];
+const RANK: Declaration[] = ['threat', 'recruit', 'ambition', 'recognition', 'rebuke', 'terms', 'help'];
 
 /** Every clause is examined so "sorry. Can you lend me a hand" is heard as a request, not only an apology. */
 export function classifyDeclaration(input: string): Declaration | undefined {
   const text = input.toLowerCase().replace(/[’‘]/g, "'");
   const found = text.split(/[.!?;]+/).flatMap(clause => RULES.filter(([, re]) => re.test(clause)).map(([k]) => k));
   return RANK.find(k => found.includes(k));
+}
+
+/** How a trade's daily knowledge reaches a large or foreign undertaking; never claims expertise it lacks. */
+const BRIDGES: [RegExp, string][] = [
+  [/horse|groom|stable|drover|herd|shep|graz/, `Breaking a horse to the saddle is not so different from breaking a man to orders. You learn which ones will hold and which will bolt at the first noise`],
+  [/lime|kiln|charcoal|burn|potter/, `A kiln teaches you that nothing changes quickly. Raw stone sits in the fire three days before it is worth anything. Men are slower`],
+  [/fish|net|boat|sail/, `A boat crew pulls together or drowns together. One man rowing against the rest is worse than no man at all`],
+  [/smith|forge|iron/, `I know what a blade needs and what it costs. Iron is the cheap part; the hand holding it is dear`],
+  [/hunt|trap|fowl|warren/, `I know how to wait and how to come at a thing from downwind. Most fights are won before anyone sees the hunter`],
+  [/farm|plough|till|reap/, `Every man you take is a field nobody reaps. Armies eat the harvest before they win anything`],
+  [/mason|stone|quarr|build|carp|wood|join/, `I know walls. Whoever holds the wall can make the other side starve and wait`],
+  [/scrib|copy|clerk|priest|preach|teach/, `I know words move more men than swords. Someone must write down why they fight, or they forget by winter`],
+  [/bak|mill|brew|cook/, `I know what a crowd eats in a day, and it is more than you think`],
+  [/gambl|thief|smuggl|fence|cutpurse/, `I know men who would fight for coin and run for more coin. That kind is easy to find and hard to keep`],
+];
+function bridgeOf(trade: string): string {
+  return BRIDGES.find(([re]) => re.test(trade))?.[1] ?? `I'm a ${trade}; I think in the ${trade}'s work. But any work with many hands needs someone who knows who will hold`;
 }
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'The neighbour';
