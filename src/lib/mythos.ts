@@ -7,6 +7,8 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { Terrain } from './naming';
 import { thinkerOf, type Thinker } from './philosophy';
 import { lifeOf, moodOf } from './livelihood';
+import { inspectReading } from './recursive-reading';
+import { textOf } from './community-text';
 
 export type Geology = 'drowned' | 'raised' | 'rooted' | 'hollow' | 'fallen' | 'open';
 const GEOLOGY: Record<Terrain, Geology> = { coast: 'drowned', island: 'drowned', lake: 'drowned', river: 'drowned', marsh: 'drowned', mountain: 'raised', forest: 'rooted', cave: 'hollow', ruin: 'fallen', tower: 'fallen', shrine: 'fallen', plain: 'open' };
@@ -120,5 +122,14 @@ export function mythCycle(s: AmnesiacState, communityId?: string): MythCycle | n
   // Living additions: events old enough to have been retold become later songs.
   const old = ledger.filter(e => now - e.year >= 3 && KIND_SONG[e.kind]).filter((e, i, xs) => xs.findIndex(x => x.kind === e.kind) === i).slice(0, 6);
   old.forEach((e, i) => cantos.push({ title: `${['VI', 'VII', 'VIII', 'IX', 'X', 'XI'][i]} · ${KIND_SONG[e.kind]}`, verses: [`In the ${ORDINAL[Math.min(7, Math.floor((now - e.year) / 10))]} age of the telling, ${e.text.replace(/^./, x => x.toLowerCase())}.`, bitter ? 'The rich tell it one way; we tell it as it was.' : 'So the elders sing it, and the children add a line each winter.'] }));
+  if (g) {
+    const manuscript = textOf(g);
+    const selected = manuscript.passages.map((p, i) => ({ p, i })).filter(({ p }) => p.sourceAddress && p.currentForm !== '[lost]');
+    const chosen = selected[h % Math.max(1, selected.length)];
+    const reading = chosen ? inspectReading(g, chosen.i, s.world?.ticks ?? 0) : null;
+    if (reading?.finalOutput.mythicAccretions.length) cantos.push({ title: 'The Deepest Telling', verses: reading.finalOutput.mythicAccretions });
+    const additions = manuscript.passages.filter(p => !p.sourceAddress).slice(-3);
+    if (additions.length) cantos.push({ title: 'The Local Leaves', verses: additions.map(p => p.currentForm) });
+  }
   return { title: `The Cycle of ${myth.title.replace(/^The /, '')}`, recension: g ? `${bitter ? 'The bitter' : 'The kindly'} recension of ${g.name}` : 'The common telling', cantos };
 }

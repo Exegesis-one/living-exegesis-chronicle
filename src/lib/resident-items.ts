@@ -93,7 +93,8 @@ export function growResidentItems(input: AmnesiacState): AmnesiacState {
     }
     const own = ownedItems(s, owner);
     const item = own.find(x => !x.equipped && !x.id.endsWith('-kit') && !x.id.endsWith('-keepsake'));
-    let other = s.characters.find(x => x.id !== c?.id && x.communityId === c?.communityId && lifeOf(x).inventorySeeded && ownedItems(s, { kind: 'character', id: x.id }).length < 16);
+    const crossBorder = seed % 7 === 0 && s.world?.communities.find(g => g.id === c?.communityId)?.creed?.kind !== 'refusers';
+    let other = s.characters.find(x => x.id !== c?.id && x.communityId && x.diedAt === undefined && (crossBorder ? x.communityId !== c?.communityId && s.world?.communities.find(g => g.id === x.communityId)?.creed?.kind !== 'refusers' : x.communityId === c?.communityId) && lifeOf(x).inventorySeeded && ownedItems(s, { kind: 'character', id: x.id }).length < 16);
     if (item && other && seed % 3 === 0) {
       let ol = lifeOf(other);
       const payment = (ol.coins ?? 0) > 0 && seed % 2 === 0;

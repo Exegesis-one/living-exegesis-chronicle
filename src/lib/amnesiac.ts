@@ -1,5 +1,8 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import type { FigureSlot } from './portrait';
+import { createCommunityText, growCommunityTexts, worldSeedOf, type CommunityText } from './community-text';
+import { generationText, readingForCitation, type RecursiveReading } from './recursive-reading';
+import type { RebirthFragment } from './rebirth';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { growSuccession, surveyCell } from './ecology';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage, uniqueId } from './library';
@@ -27,9 +30,9 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities> }
+export interface CharacterCard { id: string; entries: SheetEntry[]; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities> }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { id: string; name: string; siteId: string; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
+export interface Community { id: string; name: string; siteId: string; foundedTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
 export interface LivingAtlas { ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[] }
 export const ATLAS_GROWTH_MS = 5_000;
@@ -48,6 +51,7 @@ export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: str
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
+  worldSeed?: number; playerCommunityId?: string;
   version: 1; chapter: number; phase: Phase; rolls: number;
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
   current: Reading | null;
@@ -194,8 +198,11 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
     const recorded = s.world.events ?? [];
     s = { ...s, world: { ...s.world, events: [...baseline, ...recorded.filter(e => !baseline.some(b => b.id === e.id))].sort((a, b) => a.year - b.year) } };
   }
-  const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1)!;
-  return { ...woke, characters: [hero, ...woke.characters.slice(0, -1)], awakening: true };
+  const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1);
+  if (!hero) return woke;
+  const home = woke.world?.communities[0];
+  const recursive = home && woke.current ? readingForCitation(woke, home, woke.current.cite) : undefined;
+  return { ...woke, worldSeed: worldSeedOf(woke), ...(home ? { playerCommunityId: home.id } : {}), characters: [{ ...hero, ...(recursive ? { reading: recursive } : {}) }, ...woke.characters.slice(0, -1)], awakening: true };
 }
 /** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
 export function awakeningDraft(text: string, variant = 0) {
@@ -287,7 +294,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))));
+  return growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s)))))))));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
@@ -336,14 +343,17 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
     const site = world.infill.find(p => !world.communities.some(c => c.siteId === p.id));
     if (!site) return constructed;
     const anchor = regions.find(p => p.id === site.anchors[0]);
-    community = { id: `community-${world.communities.length}`, name: `${anchor?.name.split(',')[0] ?? 'The hollow'} Commons`, siteId: site.id, residents: [], customs: [], visits: 0 };
+    const communityId = `community-${world.communities.length}`;
+    community = { id: communityId, name: `${anchor?.name.split(',')[0] ?? 'The hollow'} Commons`, siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: [], customs: [], visits: 0 };
     world.communities.push(community);
   }
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
   const reading = readAt(rollDice(random));
   // Names follow the map's dialect continuum: a settlement's people sound like its ground.
-  const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === community!.siteId));
-  const suggestion = suggestEntry(reading.text, 'character', { field: 'Name', dialectIndex });
+  const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === community.siteId));
+  const recursive = readingForCitation({ ...constructed, world }, community, reading.cite);
+  const localReading = generationText(recursive, reading.text);
+  const suggestion = suggestEntry(localReading, 'character', { field: 'Name', dialectIndex });
   const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
   // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
@@ -352,11 +362,11 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   const id = `resident-${world.ticks}`;
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
-  const probe: CharacterCard = { id, entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(reading.text, 0, id), citation: c } };
+  const probe: CharacterCard = { id, ...(recursive ? { reading: recursive } : {}), entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(localReading, 0, id), citation: c } };
   const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
     : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
-  const remembered = foundationalMemory(reading.text, 0, id);
-  const character: CharacterCard = { id, communityId: community.id, questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
+  const remembered = foundationalMemory(localReading, 0, id);
+  const character: CharacterCard = { id, communityId: community.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
     { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
@@ -401,7 +411,8 @@ export function foundFrontier(s: AmnesiacState): AmnesiacState {
   const companion = s.characters.filter(c => home.residents.includes(c.id) && c.id !== pioneer.id && (c.bonds?.[pioneer.id] ?? 0) > 0)
     .sort((a, b) => (b.bonds?.[pioneer.id] ?? 0) - (a.bonds?.[pioneer.id] ?? 0))[0];
   const leaving = [pioneer.id, ...(companion ? [companion.id] : [])];
-  const community: Community = { id: `community-${world.communities.length}`, name: `${place.name.split(',')[0]} Commons`, siteId: site.id, residents: leaving, customs: [], visits: 0 };
+  const communityId = `community-${world.communities.length}`;
+  const community: Community = { id: communityId, name: `${place.name.split(',')[0]} Commons`, siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: leaving, customs: [], visits: 0 };
   const denied = pioneer.recollections?.filter(r => r.stance === 'denied').at(-1);
   const why = denied ? `remembering that ${denied.text.replace(/^./, m => m.toLowerCase())}` : grievance(pioneer) ? 'unable to settle old quarrels' : 'looking for open ground';
   const text = `${who}, ${why}, crossed the survey border${companion ? ` with ${characterName(companion, 0)}` : ''} and founded ${community.name}.\n\n${description}`;

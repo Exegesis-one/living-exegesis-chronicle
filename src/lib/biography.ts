@@ -10,6 +10,7 @@ import { creedOf, lifeOf } from './livelihood';
 import { thinkerOf, type Thinker } from './philosophy';
 import { mindsetOf } from './mythos';
 import { incidentsOf, incidentsWitnessed, neighbourhoodOf } from './upbringing';
+import { characterReading } from './recursive-reading';
 import { chainFor, distanceTo, recallEvent, ledgerOf, type WorldEvent } from './events';
 
 export interface LifeMoment { age: number; year: number; text: string; kind: 'childhood' | 'apprenticeship' | 'turning' | 'recent' }
@@ -72,7 +73,8 @@ export function biographyOf(s: AmnesiacState, c: CharacterCard): Biography {
   archive.sort((a, b) => a.age - b.age || a.year - b.year);
   const creed = creedOf(c), mind = mindsetOf(s, c);
   // Belief bottoms out in the chain: creed or myth as the statement, the event as the reason.
-  const statement = creed ? lower(creed.tenet) : mind ? lower(mind.claim) : `a ${job}'s work is worth more than talk about it`;
+  const recursive = characterReading(s, c);
+  const statement = creed ? lower(creed.tenet) : recursive?.finalOutput.principles[0] ? lower(recursive.finalOutput.principles[0]) : mind ? lower(mind.claim) : `a ${job}'s work is worth more than talk about it`;
   const teller = creed?.fromId ? s.characters.find(x => x.id === creed.fromId) : undefined;
   const because = chain
     ? `${chain.memory}${creed && teller ? `, and ${characterName(teller, 0)}'s telling of it at ${community?.name ?? 'home'} is how I came to hold it` : ''}`
