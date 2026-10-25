@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Opposed claims and community arbitration
+- [ ] Share rival-aware trade claims between disputes and councils.
+- [ ] Record unilateral self-help after firm council impasses and unfair background verdicts; clear background dockets once.
+- [ ] Derive named domain arbiters from repeated clashes or one-sided informal victories, preserving chronic-grievance self-help.
+- [ ] Test thresholds, provenance, repeat safety and saved council play.
+
 ## Hash-selection regression repair
 - [x] Audit and repair signed-shift array selections across the game rules.
 - [x] Test high-bit hashes in minds, names, skills and council interactions (182 tests pass).
