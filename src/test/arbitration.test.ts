@@ -43,7 +43,7 @@ describe('opposed claims and arbitration episodes', () => {
     expect(ledgerOf(after).find(e => e.arbitration)?.arbitration?.actorId).toBe('asker');
     expect(after.characters.find(c => c.id === 'asker')?.questions?.[0]?.id).toBe('case-1');
     expect(applySelfHelp(after, d, 'asker', true)).toBe(after);
-    expect(after.characters.find(c => c.id === 'rival')?.bonds?.asker).toBe(-1);
+    expect(after.characters.find(c => c.id === 'rival')?.bonds?.['asker']).toBe(-1);
     expect(after.characters.find(c => c.id === 'rival')?.recollections?.at(-1)?.stance).toBe('denied');
   });
   it('an undecided adjournment does not create unilateral action', () => {
