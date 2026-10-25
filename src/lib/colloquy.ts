@@ -124,6 +124,7 @@ export function colloquyOf(s: AmnesiacState, communityId: string): Colloquy | un
   if (cache.size > 64) cache.clear();
   cache.set(key, out);
   return out;
+  } finally { computing = false; }
 }
 
 /** Which strategy a player line resembles, so listeners can judge it by what has worked locally. */
