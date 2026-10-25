@@ -142,6 +142,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     else if (thread.kind === 'self') { const x = mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}. That stayed with me.`]; } }
     else options = bewildered(m, bond, asked);
     intent = 'followup';
+  } else if (contestsAuthority(p.text) && !neighbour) {
+    // A challenge to right or obligation is answered from the claim chain before anything generic.
+    const reasoned = reasonAbout(s, c, asked);
+    if (reasoned) {
+      options = [reasoned.body];
+      fact = { topic: 'belief', claim: reasoned.prop.claim, source: 'interpretation', cite: reasoned.prop.cite };
+      next = { kind: 'belief', id: reasoned.prop.id }; intent = 'reasoned';
+    } else { options = bewildered(m, bond, asked); intent = p.act; }
   } else if (lq) {
     intent = 'origin';
     const b = m.beliefs[0]!;
