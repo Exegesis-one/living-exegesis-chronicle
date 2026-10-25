@@ -183,7 +183,7 @@ export function AtlasSurface({ s, onPerson, onSurvey }: { s: AmnesiacState; onPe
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
       onClickCapture={e => { if (drag.current?.moved) { e.stopPropagation(); drag.current = null; } }}>
       <div className="h-full w-full origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
-        <Survey s={s} picked={pick} onPick={setPick} fit detail={view.z >= 4} onBlank={onSurvey ? (x, y) => { onSurvey(x, y); } : undefined} />
+        <Survey s={s} picked={pick} onPick={setPick} fit detail={view.z >= 4} onBlank={onSurvey ? (x, y) => { const id = `infill-${s.world?.infill.length ?? 0}`; onSurvey(x, y); setPick({ kind: 'infill', id }); } : undefined} />
       </div>
     </div>
     <div className="absolute left-3 top-3 flex items-center gap-2">
