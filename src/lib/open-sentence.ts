@@ -50,7 +50,7 @@ export function readSentence(text: string, trade: string): OpenReading {
   // Only a sentence with no recognisable word at all is treated as foreign speech; the excerpted
   // dictionary lacks many inflections, so one missing word is not proof of nonsense.
   const known = (w: string) => [w, w.replace(/(ed|ing|es|s)$/, ''), w.replace(/(ied|ies)$/, 'y'), w.replace(/(.)\1(ed|ing)$/, '$1')].some(x => x.length > 2 && dictionaryEntry(x));
-  const unknown = content.length && !content.some(known) ? content[0] : undefined;
+  const unknown = content.length > 0 && !content.some(known) ? content[0] : undefined;
   const object = content.find(known);
   if (/\?$/.test(t) || /^(who|what|where|when|why|how|is|are|do|does|did|can|could|will|would)\b/.test(t)) return { frame: 'question', object, unknown };
   if (/^(give|tell|show|bring|take|go|get|fetch|make|stop|teach|help|come)\b/.test(first)) return { frame: 'command', verb: first, object: words.slice(1).join(' ') || undefined };
