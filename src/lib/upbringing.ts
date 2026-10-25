@@ -156,11 +156,11 @@ export function meetingBetween(s: AmnesiacState, a: CharacterCard, b: CharacterC
   const episodes = Array.from({ length: n }, (_, i) => {
     const he = hash(`${pairKey(a.id, b.id)}#ep#${i}`);
     const year = now - ((he >>> 2) % shared);
-    const [first, second] = he % 2 ? [a, b] : [b, a];
+    const [lo, hi] = a.id < b.id ? [a, b] : [b, a], [first, second] = he % 2 ? [lo, hi] : [hi, lo];
     const text = at(EPISODE[tone], he >>> 6).replaceAll('{a}', nameOf(first)).replaceAll('{b}', nameOf(second))
       .replaceAll('{plant}', home.life.plants[0]?.name ?? 'cress').replaceAll('{animal}', home.life.animals[0]?.name ?? 'goat');
     return { year, text };
-  }).filter((e, i, xs) => xs.findIndex(x => x.text === e.text) === i).sort((x, y) => x.year - y.year);
+  }).filter((e, i, xs) => xs.findIndex(x => x.text === e.text) === i).sort((x, y) => x.year - y.year || x.text.localeCompare(y.text));
   return { otherId: b.id, count, tone, episodes };
 }
 
