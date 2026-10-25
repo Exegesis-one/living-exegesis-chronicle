@@ -5,6 +5,8 @@ import { hash } from './library';
 import { lifeOf } from './livelihood';
 import { ownedItems } from './inventory';
 import { cohereResponse } from './coherence';
+import { kinAge } from './kinship';
+import { precedentFor } from './corpus-reasoning';
 
 export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
 /** Trade interests are entitlements a speaker argues for, never historical proof. */
@@ -56,7 +58,7 @@ function economicFit(e: WorldEvent, concern: string): boolean {
   return RESOURCES.some(re => re.test(concern) && re.test(e.text));
 }
 export const domainsOf = (text: string): ConcernDomain[] => (Object.keys(CUES) as ConcernDomain[]).filter(d => CUES[d].test(text));
-const ageOf = (c: CharacterCard) => 16 + hash(`${c.id}#age`) % 63;
+const ageOf = (c: CharacterCard, s?: AmnesiacState) => kinAge(c, s);
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
 export const stakeOf = (c: CharacterCard) => STAKE[tradeOf(c)] ?? 'food';
 function responsibility(trade: string): string {
@@ -92,7 +94,7 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   const now = Math.floor((s.world?.ticks ?? 0) / 12) + 1;
   for (const e of relevantEvents(s, c, concern)) {
     const domain = domainsOf(e.text).find(d => domains.includes(d)) ?? primary;
-    const distance = distanceTo(e.year, ageOf(c), now);
+    const distance = distanceTo(e.year, ageOf(c, s), now);
     const witnessed = e.witnesses ? e.witnesses.includes(c.id) : distance === 'witnessed';
     const source = witnessed ? 'I witnessed' : distance === 'childhood' ? 'I was a child during' : 'The account handed down describes';
     const reason = EFFECT[domain];
@@ -108,6 +110,12 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
     g.push({ key: `trade:${domain}`, weight: 2, domain, text: `My ${trade}'s work makes me answer for ${responsibility(trade)}. “${concern}” affects ${role.risk}, so I ask us to ${role.safeguard}.` });
     g.push({ key: `check:${domain}`, weight: 1, domain, text: `I cannot settle “${concern}” from a saying. First ${role.check}; then we can judge the claim rather than the speaker.` });
   }
+  const p = precedentFor(c, concern);
+  g.push({ key: `precedent:${p.heritage}`, weight: 1.5, domain: primary, ...(p.citation ? { citation: p.citation } : {}),
+    text: `${p.maxim}${p.citation ? ` That's how ${p.label} taught me to weigh it — “${p.citation.text}”` : ''}` });
+  const creed = s.world?.communities.find(x => x.id === c.communityId)?.creed;
+  if (creed) g.push({ key: `creed:${creed.kind}`, weight: domains.some(d => d === 'food' || d === 'land' || d === 'authority') ? 6.5 : 3.5, domain: primary, citation: creed.citation,
+    text: `We of ${creed.name} hold that ${creed.tenet}. On “${concern}” I will not pretend otherwise because a council asks politely.` });
   const l = lifeOf(c);
   if (domains.includes('food') && l.food <= 2) g.push({ key: 'need:food', weight: 3, domain: 'food', text: `My own food reserve is ${l.food}. That makes ${EFFECT.food.risk} urgent for me, but I still need an honest count before we divide anything.` });
   const item = ownedItems(s, { kind: 'character', id: c.id }).find(i => domainsOf(`${i.name} ${i.description}`).some(d => domains.includes(d)));

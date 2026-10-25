@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Families, inequality and book-born reasoning
+- [x] Each of the six books is a reasoning heritage with cited sayings used in why-answers and council grounds.
+- [x] Residents trace to founding families; courtship favours the wealthy, rejected suitors hold grudges, children inherit stores and the family name.
+- [x] Poorer communities build resentment and adopt radical creeds (raiding, levelling, renouncing, refusing) that act in the background and shape arguments.
+- [x] Test kinship, inheritance, divergence and precedent citations (206 tests pass; new book starts without errors).
 ## Public-domain vocabulary and dialogue coherence
 - [x] Bundle 5,531 public-domain headwords (3,495 categorized), concise definitions, source revision, license and reproducible extraction.
 - [x] Connect definitions and expanded vocabulary to ordinary conversation without inventing possessions or changing social intent.
