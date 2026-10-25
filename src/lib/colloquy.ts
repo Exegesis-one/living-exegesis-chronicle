@@ -147,6 +147,19 @@ export function colloquialReception(s: AmnesiacState, c: CharacterCard, text: st
   return rate >= 0.6 ? 1 : rate <= 0.25 ? -1 : 0;
 }
 
+/** Pairs whose exchanges keep failing carry a standing quarrel; derived from the record, never saved. */
+export function feudsOf(s: AmnesiacState, c: CharacterCard): { otherId: string; clashes: number }[] {
+  const col = c.communityId ? colloquyOf(s, c.communityId) : undefined;
+  if (!col) return [];
+  const count = new Map<string, number>();
+  for (const x of col.exchanges) {
+    if (x.success) continue;
+    const other = x.speakerId === c.id ? x.listenerId : x.listenerId === c.id ? x.speakerId : undefined;
+    if (other) count.set(other, (count.get(other) ?? 0) + 1);
+  }
+  return [...count].filter(([, n]) => n >= 2).map(([otherId, clashes]) => ({ otherId, clashes }));
+}
+
 /** Ranks residents for authority by fluency: talkers who win conversations are trusted to settle them. */
 export function fluencyOf(s: AmnesiacState, c: CharacterCard): number {
   return c.communityId ? colloquyOf(s, c.communityId)?.talkers[c.id]?.fluency ?? 0 : 0;

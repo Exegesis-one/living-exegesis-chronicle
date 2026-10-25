@@ -12,7 +12,8 @@ import { definitionAsked } from './dictionary';
 import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
-import { openReply } from './open-sentence';
+import { openReply, TRADE_VERBS } from './open-sentence';
+import { feudsOf } from './colloquy';
 import { educatedReply } from './education';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -179,7 +180,24 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const food = FOODS.find(f => (life.stores[f] ?? 0) > 0), sandwich = /sandwich/.test(p.text);
     options = [food ? `${sandwich ? 'No sandwich ready. ' : ''}I have ${life.stores[food]} measure${life.stores[food] === 1 ? '' : 's'} of ${food}. ${bond < 0 || (life.stores[food] ?? 0) < 2 ? 'I need it for my household; do you have something to trade?' : 'We can discuss sharing a portion; it is still in my store.'}` : `I have no food left in my stores. I cannot offer you ${sandwich ? 'a sandwich' : 'a meal'}; I need to find food myself.`];
     fact = { topic: 'food', claim: food ? `I have ${life.stores[food]} measures of ${food}` : 'My food stores are empty', source: 'observed' }; next = { kind: 'food' };
-  } else if (common && !['trade', 'insult', 'threat', 'challenge', 'greeting', 'farewell', 'thanks', 'apology', 'offer', 'promise', 'confession'].includes(p.act) && !neighbour) {
+  } else if (/^you('re| are) (a |an |the )?/.test(p.text) && m.trade.split(/\s+/).some(w => w.length > 3 && p.text.includes(w))) {
+    // An assertion about the resident's own trade is owned, never treated as wildlife or weather.
+    const x = mem();
+    options = [`That I am, and have been since ${m.teacher} took me on. ${x ? tellMemory(x) : `The ${m.trade}'s work is all I've known.`}`];
+    if (x) asMemory(x); next = { kind: 'self' }; intent = 'self';
+  } else if (/\b(like|love|enjoy|fancy|care for)\b/.test(p.text) && p.topic !== 'food') {
+    // Preference questions are answered personally: trade affinity first, then schooling.
+    const subject = common?.word ?? p.text.match(/(?:like|love|enjoy|fancy|care for)\s+(?:the |a |an |to )?([a-z]+)/)?.[1] ?? '';
+    const trade = m.trade.toLowerCase();
+    const mine = !!subject && (trade.includes(subject.replace(/s$/, '')) || TRADE_VERBS.some(([re]) => re.test(trade) && re.test(subject)));
+    const taught = educatedReply(s, c, asked);
+    if (mine) {
+      options = [`Like ${subject}? It's my whole life, stranger. ${m.temperament === 'warm' || m.temperament === 'curious' ? `Come by when I'm working and I'll show you why.` : `Ask a ${m.trade} something harder than that.`}`];
+      fact = { topic: 'work', claim: `${subject} is my trade`, source: 'observed' }; next = { kind: 'trade' };
+    } else if (taught) options = [taught];
+    else options = [m.temperament === 'warm' ? `I've no strong feeling on ${subject || 'it'}, but I'll not say no to new things.` : `${subject ? `${subject[0]!.toUpperCase() + subject.slice(1)}?` : 'That?'} I've no opinion worth giving. My mind's on the ${m.trade}'s work.`];
+    intent = 'preference';
+  } else if (common && !['trade', 'insult', 'threat', 'challenge', 'greeting', 'farewell', 'thanks', 'apology', 'offer', 'promise', 'confession'].includes(p.act) && !neighbour && !/^you('re| are| do| did| have)\b/.test(p.text)) {
     options = commonAnswer(s, c, common.word, common.category, p.text);
     fact = { topic: common.category, claim: common.word, source: 'observed' }; next = undefined; intent = 'common';
   } else if (p.act === 'trade') {
@@ -219,7 +237,16 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       irritable: p.act === 'insult' ? `Watch your mouth in my ${/net|fish/.test(m.trade) ? 'shed' : 'house'}.` : `${by[m.style]} And mind your tone.`,
       wary: `I'll remember you said that.`, curious: p.act === 'insult' ? `Why would you say that to someone you've just met?` : by[m.style],
     };
-    options = p.act === 'threat' ? [m.temperament === 'irritable' || m.temperament === 'stoic' ? `Try it, and see who walks away.` : `I'll call the neighbours if you come a step closer.`]
+    const sensory: Record<Temperament, string> = {
+      irritable: `And you've a tongue like a dung fork. We're even.`,
+      warm: `Honest work leaves a smell. I'll not apologise for it.`,
+      stoic: `The work smells. I don't.`,
+      wary: `Mind your nose and your manners, stranger.`,
+      patient: `Maybe I do. The ${m.trade}'s work is not perfumed. Was there something you wanted?`,
+      curious: `Hm. Nobody else mentioned it. Is that what you came to say?`,
+    };
+    options = p.act === 'insult' && /smell|stink|dirty|filthy|ugly|greasy|disgusting/.test(p.text) ? [sensory[m.temperament]]
+      : p.act === 'threat' ? [m.temperament === 'irritable' || m.temperament === 'stoic' ? `Try it, and see who walks away.` : `I'll call the neighbours if you come a step closer.`]
       : /brain|crazy|insane|mad/.test(p.text) ? [m.temperament === 'irritable' ? `My head is clearer than your manners.` : `My mind's sound enough to mend what you can't. Why ask such a thing?`] : [tone[m.temperament], by[m.style]];
     if (bond < -1) options = [`Enough. I won't keep talking while you speak to me like that.`];
     intent = p.act === 'challenge' ? 'challenge' : 'insult';
@@ -234,7 +261,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   } else if (p.act === 'greeting') options = [`Hello. I was in the middle of my ${m.trade}'s work.`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
   else if (p.act === 'acknowledge') options = [`All right.`, `Mm.`];
-  else if (p.act === 'agreement') options = [m.style === 'skeptic' || m.style === 'questioner' ? `Don't agree too quickly. I'm not sure of it myself.` : `Good. Not everyone sees it.`];
+  else if (p.act === 'agreement') options = [fact || thread ? `I said what I meant, and I'll stand by it.` : m.style === 'skeptic' || m.style === 'questioner' ? `Don't agree too quickly. I'm not sure of it myself.` : `Good. Not everyone sees it.`];
   else if (p.act === 'thanks') options = [`You're welcome.`];
   else if (p.act === 'apology') options = [`I hear you. Let us start again.`];
   else if (p.act === 'joke') options = [m.temperament === 'stoic' || m.temperament === 'irritable' ? `I don't see what's funny.` : `Ha. You'd fit in at the table, at least.`];
@@ -243,7 +270,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   else if (neighbour) {
     const story = life.stories?.find(x => x.fromId === neighbour.id);
     const encounter = [...life.log].reverse().find(e => e.withId === neighbour.id) ?? [...(c.recollections ?? [])].reverse().find(e => e.withId === neighbour.id);
-    options = [story ? `${name(neighbour)} told me ${lower(story.tenet)}. I ${story.held === 'believes' ? 'believed it' : story.held === 'doubts' ? 'doubted it' : 'believed part of it'}.` : encounter ? `${firstPerson(clean(encounter.text))}. That's how I know them.` : `I don't know ${name(neighbour)} well. Ask them yourself.`];
+    const feud = feudsOf(s, c).find(f => f.otherId === neighbour.id);
+    options = [feud ? `${name(neighbour)} and I have quarrelled more times than I can count — it never ends well between us.` : story ? `${name(neighbour)} told me ${lower(story.tenet)}. I ${story.held === 'believes' ? 'believed it' : story.held === 'doubts' ? 'doubted it' : 'believed part of it'}.` : encounter ? `${firstPerson(clean(encounter.text))}. That's how I know them.` : `I don't know ${name(neighbour)} well. Ask them yourself.`];
     if (story) fact = { topic: 'people', claim: story.tenet, source: 'heard', personId: neighbour.id };
     next = { kind: 'person', id: neighbour.id };
   } else if (/\b(remember|memories|past)\b/.test(p.text)) { const x = m.memories.find(y => y.kind === 'childhood') ?? mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}.`, ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)]; } intent = 'origin'; }
