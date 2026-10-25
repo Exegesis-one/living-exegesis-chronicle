@@ -108,6 +108,7 @@ export function traceClaim(s: AmnesiacState, c: CharacterCard, propId: string): 
 // pure string algebra over the claim's own terms and the lens's terms, so every output can be
 // traced: no term appears that was not in the claim or the lens.
 import type { CitationCoordinate } from './community-text';
+import { hash } from './library';
 
 export type HermeneuticalMethod = 'skeptical' | 'synthetic' | 'dialectical' | 'necessitarian' | 'questioning' | 'harmonizing' | 'hermeneutical';
 export const METHODS: HermeneuticalMethod[] = ['skeptical', 'synthetic', 'dialectical', 'necessitarian', 'questioning', 'harmonizing', 'hermeneutical'];

@@ -67,7 +67,7 @@ function chainOf(s: AmnesiacState, c: CharacterCard): SyntheticClaim | null {
 }
 
 function respondWhatIsDecided(s: AmnesiacState, c: CharacterCard, ctx: Extract<DialogueContext, { kind: 'council' }>): string {
-  const stake = STAKE_WORDS[stakeOf(c)] ?? STAKE_WORDS.authority!;
+  const stake = STAKE_WORDS[stakeOf(c)] ?? STAKE_WORDS['authority']!;
   const claim = chainOf(s, c);
   return `Whether ${low1(ctx.claim.subject.replace(/^(who|whether)\s+/i, m => /who/i.test(m) ? 'anyone, and who, ' : ''))} — that is, ${low1(ctx.claim.predicate)}. As a ${tradeOf(c)}, what rides on it for me is ${stake}.${claim ? ` My own reading: ${stop(claim.proposition)}` : ''}`;
 }
