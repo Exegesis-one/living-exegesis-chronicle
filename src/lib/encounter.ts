@@ -51,7 +51,10 @@ export function barter(s: AmnesiacState, residentId: string, giveIds: string[], 
   const accepted = got >= lost + greed && (give.length > 0 || trust >= 2);
   if (!accepted) {
     const short = lost + greed - got;
-    const reply = !give.length ? `${name} folds their arms. “You'd have it for nothing? I'm a ${tradeOf(c)}, not a fool.”`
+    // When the gap is small, the resident names a counter-offer instead of a flat no.
+    const counter = give.length && short <= 2 ? mine.find(i => !giveIds.includes(i.id) && itemWorth(c, i) >= short) : undefined;
+    const reply = counter ? `${name} turns the offer over. “Not as it stands. Throw in your ${counter.name} and we have a deal.”`
+      : !give.length ? `${name} folds their arms. “You'd have it for nothing? I'm a ${tradeOf(c)}, not a fool.”`
       : cap.scruple <= -1 && cap.cunning > 0 ? `${name} laughs in your face. “That? For this? Come back when you've something worth my time.”`
       : `${name} turns the offer over and shakes their head. “It's ${short > 2 ? 'nowhere near' : 'not quite'} enough. Add something.”`;
     return { state: remember(s, c, `Barter refused by ${name}`, reply, 0, 'asked', 'The stranger tried to bargain with me.'), reply, accepted: false };

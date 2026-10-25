@@ -276,7 +276,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     options = [feud ? `${name(neighbour)} and I have quarrelled more times than I can count — it never ends well between us.` : story ? `${name(neighbour)} told me ${lower(story.tenet)}. I ${story.held === 'believes' ? 'believed it' : story.held === 'doubts' ? 'doubted it' : 'believed part of it'}.` : encounter ? `${firstPerson(clean(encounter.text))}. That's how I know them.` : `I don't know ${name(neighbour)} well. Ask them yourself.`];
     if (story) fact = { topic: 'people', claim: story.tenet, source: 'heard', personId: neighbour.id };
     next = { kind: 'person', id: neighbour.id };
-  } else if (/\b(remember|memories|past)\b/.test(p.text)) { const x = m.memories.find(y => y.kind === 'childhood') ?? mem(); if (x) { asMemory(x); options = [`${tellMemory(x)}.`, ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)]; } intent = 'origin'; }
+  } else if (/\b(remember|memories|past|happened|before|used to|when you were|grew up|old days|long ago|history|was it like|younger|childhood|years? ago|earlier)\b/.test(p.text)) {
+    const x = m.memories.find(y => y.kind === 'childhood') ?? mem();
+    const pastEvent = [...life.log].reverse()[0] ?? [...(c.recollections ?? [])].reverse()[0];
+    options = [x ? `${tellMemory(x)}.` : '', pastEvent ? `Later, ${firstPerson(clean(pastEvent.text))}.` : '', ...m.memories.filter(y => y !== x).slice(-2).map(y => `${tellMemory(y)}.`)].filter(Boolean);
+    if (!options.length) options = [`Those years are dim to me now. What I kept is that ${m.concern}.`];
+    if (x) asMemory(x);
+    intent = 'origin';
+  }
   else if (p.topic === 'food' && /\b(like|enjoy|love|fun|pleasure)\b/.test(p.text)) options = [`Eating for pleasure? ${life.food < 3 ? 'I am too short of food to treat it as amusement.' : `I can enjoy a meal, but ${m.concern} matters more to me.`}`];
   else if (/\b(customs?|myth|legend|stories|story|serpent|gods?|faith|belie[fv]|doubt)\b/.test(p.text)) {
     if (/doubt/.test(p.text)) { options = [`I doubt ${m.doubts[0]}.`, ...(m.doubts[1] ? [`And lately, ${m.doubts[1]}.`] : [])]; next = { kind: 'doubt' }; }

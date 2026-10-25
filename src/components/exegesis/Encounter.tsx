@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
@@ -21,6 +21,9 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const [own, setOwn] = useState('');
   const [trading, setTrading] = useState(false);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // New replies (including barter outcomes) must scroll into view, or they look like nothing happened.
+  useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, trading]);
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
   const say = (who: 'you' | 'them' | 'act', text: string) => setLines(l => [...l, { who, text }].slice(-40));
@@ -39,7 +42,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const isHero = hero?.id === c.id;
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
-    <div className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
+    <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} looks up from the work.`}</p>}
       {lines.map((l, i) => <p key={i} className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>)}
     </div>
