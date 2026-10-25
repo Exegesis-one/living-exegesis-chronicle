@@ -105,14 +105,14 @@ export function personName(text: string, variant = 0, feminine = false, dialectI
     tongue = (pair[0] === 'French' || pair[0] === 'German' || pair[0] === 'Russian' ? 'Gaelic' : pair[0]) as Tongue;
     tongue2 = (pair[1] === 'French' || pair[1] === 'German' || pair[1] === 'Russian' ? 'Spanish' : pair[1]) as Tongue;
   } else {
-    tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic'; tongue2 = TONGUES[(h + variant + 1 + (h >> 4) % 3) % 4] ?? 'Spanish';
+    tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic'; tongue2 = TONGUES[(h + variant + 1 + (h >>> 4) % 3) % 4] ?? 'Spanish';
     foreign = g[2][tongue]; foreign2 = g2[2][tongue2];
   }
   const stem = anglicize(foreign), stem2 = anglicize(foreign2);
   const given = dialectIndex !== undefined
-    ? cap(stem.replace(/[aeiouy]$/, '') + phoneticEnding(stem, feminine, h >> 3)).replace(/(.)\1\1/g, '$1$1')
-    : join(stem, (feminine ? GIVEN_F : GIVEN_M)[(h >> 3) % 8] ?? 'ric');
-  const surname = join(stem2, SURNAME[(h >> 6) % SURNAME.length] ?? 'ley');
+    ? cap(stem.replace(/[aeiouy]$/, '') + phoneticEnding(stem, feminine, h >>> 3)).replace(/(.)\1\1/g, '$1$1')
+    : join(stem, (feminine ? GIVEN_F : GIVEN_M)[(h >>> 3) % 8] ?? 'ric');
+  const surname = join(stem2, SURNAME[(h >>> 6) % SURNAME.length] ?? 'ley');
   const vivid = text.match(VIVID)?.[1], role = text.match(ROLE)?.[1];
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
   const nickname = vivid && role ? `The ${cap(vivid.toLowerCase())} ${cap(role.toLowerCase())}` : vivid && rich ? `${cap(vivid.toLowerCase())}` : role && rich ? `The ${cap(role.toLowerCase())}` : null;
@@ -184,7 +184,7 @@ function placeRoot(g: Gloss, language: PlaceTongue) {
 export function placeName(text: string, variant = 0, discoveryIndex?: number): GeneratedPlace {
   const gs = glosses(text), h = hash(`${text}#place#${variant}`);
   const g = gs[variant % gs.length] ?? FALLBACK, tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic', foreign = g[2][tongue];
-  const terrain = terrainOf(text), suffix = SUFFIX[terrain][(h >> 2) % SUFFIX[terrain].length] ?? 'field';
+  const terrain = terrainOf(text), suffix = SUFFIX[terrain][(h >>> 2) % SUFFIX[terrain].length] ?? 'field';
   if (discoveryIndex !== undefined) {
     const dialect = placeDialect(discoveryIndex), stage = PLACE_DIALECTS.indexOf(dialect);
     const pair = DIALECT_PAIRS[stage] ?? ['Gaelic', 'Gaelic'];
@@ -197,7 +197,7 @@ export function placeName(text: string, variant = 0, discoveryIndex?: number): G
   }
   const name = join(anglicize(foreign), suffix);
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
-  const epithet = rich ? EPITHET[terrain][(h >> 5) % 2] ?? null : null;
+  const epithet = rich ? EPITHET[terrain][(h >>> 5) % 2] ?? null : null;
   return { name, epithet, full: epithet ? `${name}, ${epithet}` : name, terrain, origin: `"${g[1]}" in ${tongue} is "${foreign}"; with the old ${terrain} ending "-${suffix}" it became ${name}.` };
 }
 
@@ -218,7 +218,7 @@ const SKILL_FORMS = ['{X}-Reading', '{X} Lore', 'Tracking by {X}', 'Speaking wit
 export function skillName(text: string, variant = 0) {
   const words = (text.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter(w => !/which|their|there|these|those|would|could|should|about|other|being|every|where|after|before|while|shall/.test(w));
   const root = words[(hash(text) + variant) % Math.max(1, words.length)] ?? 'silence';
-  return (SKILL_FORMS[(hash(text + variant) >> 2) % SKILL_FORMS.length] ?? '{X} Lore').replace('{X}', cap(root));
+  return (SKILL_FORMS[(hash(text + variant) >>> 2) % SKILL_FORMS.length] ?? '{X} Lore').replace('{X}', cap(root));
 }
 
 /** The gamble: the player stakes a strength 1–5; the Coin of Fate decides its sign. */

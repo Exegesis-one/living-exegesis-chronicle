@@ -55,7 +55,7 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   const memories: MindMemory[] = b.archive.map((m, i) => ({
     id: `m${i}`, ageAtEvent: Math.max(0, m.age), year: m.year, event: low(m.text), kind: m.kind,
     weight: m.kind === 'childhood' ? 8 : m.kind === 'turning' ? 9 : m.kind === 'apprenticeship' ? 6 : 3,
-    interpretation: INTERPRET[style][(h + i) % 2]!,
+    interpretation: INTERPRET[style][(h + i) % 2] ?? INTERPRET[style][0] ?? '',
   }));
   const strong = [...memories].sort((a, b) => b.weight - a.weight);
   const creed = creedOf(c), mind = mindsetOf(s, c);
@@ -64,9 +64,9 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   if (mind) beliefs.push({ id: 'b2', statement: mind.myth.practice, support: [], confidence: stance === 'doubter' ? 0.3 : 0.65, challengeability: stance === 'doubter' ? 'high' : 'medium', source: 'custom' });
   return {
     age: b.age, trade, temperament, style, memories, beliefs,
-    doubts: [DOUBTS[h % DOUBTS.length]!, DOUBTS[(h >> 3) % DOUBTS.length]!].filter((x, i, a) => a.indexOf(x) === i),
+    doubts: [DOUBTS[h % DOUBTS.length], DOUBTS[(h >>> 3) % DOUBTS.length]].filter((x): x is string => typeof x === 'string').filter((x, i, a) => a.indexOf(x) === i),
     commitments: [DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'), `to finish the ${trade}'s work owed this season`],
-    questions: [QUESTIONS[(h >> 2) % QUESTIONS.length]!],
+    questions: [QUESTIONS[(h >>> 2) % QUESTIONS.length]].filter((x): x is string => typeof x === 'string'),
     concern: DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
