@@ -8,7 +8,9 @@ import { lifeOf, type Material } from './livelihood';
 import { personName } from './naming';
 import { ownedItems } from './inventory';
 import { recordWorldEvent } from './events';
-import { capacitiesOf, chooseNiche, keepsFamilyTrade, nicheContext } from './niche';
+import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
+import { inheritFigure } from './portrait';
+import { personalMemory } from './memory';
 
 export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number; /** Which parent each inherited bodily feature came from. */ features?: Partial<Record<string, 'mother' | 'father' | 'own'>> }
 export const KIN_STEPS = 4;
@@ -121,14 +123,20 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const inherited: Partial<Record<Material, number>> = { ...fromM };
     for (const [m, v] of Object.entries(fromF)) inherited[m as Material] = (inherited[m as Material] ?? 0) + (v ?? 0);
     const familyTrade = tradeOf(hash(id) % 3 ? father : mother);
-    const probe: CharacterCard = { id, entries: [], ...(mother.memory ? { memory: mother.memory } : {}) };
+    // Causal heritability: body from the two parents (with a little that is the child's own),
+    // capacities from their mean bent by the house the child grows up in.
+    const poorHouse = lifeOf(mother).food + lifeOf(father).food < 8 && (lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0) < 6;
+    const capacities = inheritCapacities(id, mother, father, { hungry: lifeOf(mother).food + lifeOf(father).food < 6, poor: poorHouse });
+    const { figure, features } = inheritFigure(id, mother, father);
+    const probe: CharacterCard = { id, entries: [], capacities, ...(mother.memory ? { memory: mother.memory } : {}) };
     const ctx = nicheContext({ ...s, characters: [...chars.values()], world }, g);
     const trade = keepsFamilyTrade(capacitiesOf(probe), familyTrade, ctx) ? familyTrade : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`)).trade;
     const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
+    const own = personalMemory(text, id, 4 + hash(`${id}#memage`) % 6);
     const child: CharacterCard = {
-      id, communityId: g.id, questions: [], heard: [...(mother.heard ?? [])].slice(-2),
-      ...(mother.memory ? { memory: { ...mother.memory, text: `Grew up on ${nameOf(mother)}'s telling: ${mother.memory.text.replace(/^./, x => x.toLowerCase())}` } } : {}),
-      kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: fem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year },
+      id, communityId: g.id, questions: [], heard: [...(mother.heard ?? []), ...(mother.memory ? [mother.memory.text] : [])].slice(-3), capacities, figure,
+      ...(mother.memory ? { memory: { ...mother.memory, text: own.replace(/^./, x => x.toUpperCase()), citation: { ...mother.memory.citation, note: own } } } : {}),
+      kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: fem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year, features },
       bonds: { [mother.id]: 2, [father.id]: 2 },
       life: { drive: lifeOf(hash(id) % 2 ? mother : father).drive, food: 3, morale: 3, stores: inherited, log: [], coins: Math.floor(((lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0)) / 4) },
       entries: [
