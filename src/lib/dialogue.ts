@@ -13,6 +13,7 @@ import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
 import { openReply } from './open-sentence';
+import { educatedReply } from './education';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
@@ -273,7 +274,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     } else {
       // Read the sentence itself (frame, verb, object) and answer the action from lived life;
       // never parrot an earlier line back as if it were the topic.
-      options = context.kind === 'ambient' ? [...openReply(s, c, m, asked), ...bewildered(m, bond, asked, context, s, c)] : bewildered(m, bond, asked, context, s, c);
+      const taught = educatedReply(s, c, asked);
+      options = context.kind === 'ambient' ? [...openReply(s, c, m, asked), ...bewildered(m, bond, asked, context, s, c)] : taught ? [taught] : bewildered(m, bond, asked, context, s, c);
       intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
     }
   }

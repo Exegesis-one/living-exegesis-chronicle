@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Amnesiac } from "@/components/exegesis/Amnesiac";
-import { AMNESIAC_SAVE_KEY, beginAmnesiac, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
+import { AMNESIAC_SAVE_KEY, beginSteps, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
+import { schoolingOf } from "@/lib/education";
 import { compressBook, decodeBook } from "@/lib/book-save";
 
 export const Route = createFileRoute("/amnesiac")({
@@ -23,21 +24,70 @@ export const Route = createFileRoute("/amnesiac")({
 const PLAYING_KEY = "exegesis.amnesiac.open";
 const readSave = (): AmnesiacState | null => { try { return decodeBook(localStorage.getItem(AMNESIAC_SAVE_KEY) ?? "null"); } catch { return null; } };
 
+const STAGES = [
+  "Opening the six books and charting the first lands",
+  "Living forty years of history: births, trades, quarrels",
+  "Schooling every child: pupils question their teachers",
+  "Each mind finds its own passions and opinions",
+  "You wake",
+];
+
+function Loading({ stage, progress }: { stage: number; progress: number }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-8 px-6 text-center" role="status" aria-live="polite">
+      <div className="relative h-24 w-24">
+        <div className="absolute inset-0 animate-spin rounded-full border-4 border-ink/15 border-t-vermilion" style={{ animationDuration: "2.4s" }} />
+        <div className="absolute inset-5 animate-pulse rounded-full bg-indigo/80" />
+      </div>
+      <div className="space-y-2">
+        <p className="label">The world is being read into being</p>
+        <p className="font-display text-2xl">{STAGES[stage]}…</p>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
+        <div className="h-full bg-vermilion transition-all duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
+      </div>
+      <ol className="space-y-1 text-sm">
+        {STAGES.map((t, i) => <li key={t} className={i < stage ? "text-ink/50 line-through" : i === stage ? "text-ink" : "text-ink/30"}>{t}</li>)}
+      </ol>
+    </main>
+  );
+}
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+
 function Page() {
   const nav = useNavigate();
   const [save, setSave] = useState<AmnesiacState | null>(null);
   const [playing, setPlaying] = useState<AmnesiacState | null>(null);
   const [confirm, setConfirm] = useState(false), [error, setError] = useState("");
+  const [loading, setLoading] = useState<{ stage: number; progress: number } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   // A book left open is reopened on reload, so refreshes never drop the player onto the title page.
   useEffect(() => { const p = readSave(); setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }, []);
   const play = (st: AmnesiacState) => { localStorage.setItem(PLAYING_KEY, "1"); setPlaying(st); };
-  const fresh = () => { setConfirm(false); play(beginAmnesiac()); };
+  const fresh = async () => {
+    setConfirm(false); setLoading({ stage: 0, progress: 0 }); await tick();
+    const steps = beginSteps();
+    let st: AmnesiacState;
+    for (;;) {
+      const n = steps.next();
+      if (n.done) { st = n.value; break; }
+      setLoading({ stage: n.value.stage === "books" ? 1 : 1, progress: 0.05 + n.value.progress * 0.65 }); await tick();
+    }
+    const people = st.characters;
+    for (let i = 0; i < people.length; i++) {
+      schoolingOf(st, people[i]!);
+      if (i % 6 === 5) { setLoading({ stage: i < people.length / 2 ? 2 : 3, progress: 0.7 + (i / people.length) * 0.28 }); await tick(); }
+    }
+    setLoading({ stage: 4, progress: 1 }); await tick();
+    setLoading(null); play(st);
+  };
   const importBook = async (f?: File) => {
     if (!f) return;
     try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(p)); setError(""); play(p); }
     catch { setError("That file is not an Exegesis Amnesiac book."); }
   };
+  if (loading) return <Loading {...loading} />;
   if (playing) return <Amnesiac initial={playing} onExit={() => { localStorage.removeItem(PLAYING_KEY); setSave(readSave()); setPlaying(null); }} />;
   const hasBook = !!save && (save.rolls > 0 || save.characters.length > 0);
   return (
