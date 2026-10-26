@@ -190,11 +190,14 @@ export function settleAmongNeighbours(s: AmnesiacState, askerId: string, questio
   if (!asker) return s;
   const argA = argueCase(s, asker, concern, other), argB = other ? argueCase(s, other, concern, asker) : undefined;
   const verdict = judgeArguments(s, arbiter, argA, argB);
-  const stance: Stance = verdict.winner;
+  // When reasons weigh evenly, standing interest and precedent still tip the scale.
+  const weight = (c: CharacterCard | undefined, st: Stance) => !c ? -1 : d.question.motifs.reduce((n, m) => n + (c.motifVector?.[m] ?? 0), 0)
+    + (community?.rulings ?? []).filter(r => r.stance === st && r.motifs.some(m => d.question.motifs.includes(m))).length - grievance(c) * 0.5;
+  const wa = weight(asker, 'asker'), wb = weight(other, 'interjector');
+  const stance: Stance = verdict.winner !== 'common' ? verdict.winner : Math.abs(wa - wb) < 1 ? 'common' : wa > wb ? 'asker' : 'interjector';
   const loser = stance === 'asker' ? other : stance === 'interjector' ? asker : undefined;
   if (loser && grievance(loser) >= 2) return applySelfHelp(s, d, loser.id);
   const decree = `${nameOf(asker)}: “${argA.line}”${argB && other ? ` ${nameOf(other)}: “${argB.line}”` : ''} — ${verdict.decree}`;
-  void community;
   return resolveDispute(s, d, stance, decree, arbiter?.id ?? NEIGHBOURS_ID).state;
 }
 

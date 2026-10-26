@@ -94,6 +94,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       return keep({ body: `“${said}”`, intent: 'contradict', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: prior?.thread, fact: prior?.fact } });
     }
     if (WHY.test(asked.trim()) && asked.trim().split(/\s+/).length <= 12) {
+      // A thread already on the table (a reading, a pending offer, a remembered fact) keeps its own
+      // deeper "why"; the web answers only when that would repeat itself or nothing is on the table.
+      if (prior?.fact || prior?.social || prior?.reading) {
+        const core = answerDialogueCore(s, c, asked, lore, previous, context, mode);
+        const plain = core.body.replace(/^“|”$/g, '');
+        if (!prior.recent?.includes(plain) && !/lost me|don't follow|riddles/i.test(plain)) return keep(core);
+      }
       const about = asked.replace(WHY, '').trim() || prior?.fact?.claim || prior?.reply;
       let said = cohereResponse(reasonFor(s, c, about, speaker));
       if (prior?.recent?.includes(said)) said = `As I said — ${said.replace(/^./, x => x.toLowerCase())}`;
