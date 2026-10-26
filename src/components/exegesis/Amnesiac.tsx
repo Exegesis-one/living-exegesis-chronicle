@@ -56,7 +56,18 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const paused = (surface === 'world' && !!focus && focus !== s.characters.find(c => !c.communityId)?.id) || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
-  useEffect(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); } catch { /* storage full */ } }, [s]);
+  // Saves are debounced, so compression never blocks each action; flushed on hide/exit.
+  const latest = useRef(s); latest.current = s;
+  useEffect(() => {
+    const t = setTimeout(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } }, 4000);
+    return () => clearTimeout(t);
+  }, [s]);
+  useEffect(() => {
+    const flush = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } };
+    const hide = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', hide);
+    return () => { flush(); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', hide); };
+  }, []);
   useEffect(() => {
     let previous = performance.now();
     const resetClock = () => { previous = performance.now(); };
