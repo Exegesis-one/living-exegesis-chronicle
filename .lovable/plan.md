@@ -91,7 +91,10 @@ Characters will feel far more like distinct people with things to say. They stil
 - `open-sentence.ts`: phrase lexicon checked before the dictionary gloss; the gloss only runs for explicit definition requests.
 - `dialogue.ts`: discourse runs first (corrections and topic closing), then repertoire, then the existing branches. Remove the blanket curiosity suffix at line ~364 and gate questions on persona curiosity plus discourse state. Every reply goes through persona voice before `cohereResponse`.
 - `ConversationMemory` gains optional `moves`, `openTopic` and `mood`, so old saves keep working.
-- `lens-model.ts`: lens transformation (vocabulary and motif substitution between books, with source traces), chained readings, seeded phrase tables (trigram plus sentence shapes) per lens, cached per community, and `voice(content, lens)` that words a planned reply. `phrase-corpus.json` adds extra public-domain text with sources. Phrase tables are derived and cached; only the chain position is saved.
+- `master-myth.ts`: seeded book-through-book translation of themes and key words, applied to myth text only; output is episodes of cited propositions, built once per book and cached. Extends the existing `etiology.ts`/`mythos.ts` rather than replacing them.
+- `myth-model.ts`: interpretive operators per school (building on `philosophy.ts` thinkers and `hermeneutics.ts` operators); `ModelWeights` per resident (about 20 numbers, saved, optional); `readEpisode(model, episode)` returns a reading of claim, lesson and confidence.
+- `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
+- `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
 - Record the module rule in `src/lib/AGENTS.md`. Tests: `src/test/persona-depth.test.ts`.
