@@ -16,6 +16,8 @@ import { openReply, TRADE_VERBS } from './open-sentence';
 import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
+import { answerMove } from './discourse';
+import { personaOf, voiced } from './persona';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -26,7 +28,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -92,6 +94,15 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (hit) {
       const said = answerContradiction(s, c, hit, toKin);
       return keep({ body: `“${said}”`, intent: 'contradict', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: prior?.thread, fact: prior?.fact } });
+    }
+    // What the interlocutor is doing (story request, correction, challenge, small talk, everyday offer)
+    // is answered by the person, from their repertoire, before topic engines get a chance to misread it.
+    const move = answerMove(s, c, asked, prior);
+    if (move) {
+      let said = cohereResponse(move.body);
+      if (prior?.recent?.includes(said)) said = `As I said — ${said.replace(/^./, x => x.toLowerCase())}`;
+      return keep({ body: `“${/[.!?]$/.test(said) ? said : said + '.'}”`, intent: move.intent, memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+        thread: move.dropTopic ? undefined : prior?.thread, fact: move.dropTopic ? undefined : prior?.fact, social: prior?.social, mood: move.mood } });
     }
     if (WHY.test(asked.trim()) && asked.trim().split(/\s+/).length <= 12) {
       // A thread already on the table (a reading, a pending offer, a remembered fact) keeps its own
@@ -361,7 +372,9 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   void bio;
   // Learned curiosity invites grounds after a useful answer, not after abuse or a binding offer.
   if (learning && learning.openness >= 0.55 && !structured && !socialPlan && ['preference', 'lore', 'story'].includes(intent)) {
-    options = options.map(o => /\?/.test(o) ? o : `${o} ${preferredForm(learning) === 'explain' ? 'What have you found yourself?' : 'What makes you ask?'}`);
+    // Only a curious person asks back, and only now and then — never as a stock tag on every reply.
+    if (personaOf(s, c).curiosity >= 0.6 && (hash(`${c.id}:${asked}`) >>> 0) % 3 === 0 && !/\b(i didn'?t ask|not asking)\b/i.test(asked) && /\?\s*$/.test(asked))
+      options = options.map(o => /\?/.test(o) ? o : `${o} ${preferredForm(learning) === 'explain' ? 'What have you found yourself?' : 'What makes you ask?'}`);
   }
   // Pressing a topic walks deeper into the mind instead of looping one line.
   if (!socialPlan && ['proof', 'contradict', 'detail', 'cause', 'followup', 'challenge'].includes(p.act)) options = [...options,
@@ -374,7 +387,8 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     if (cadence === 1 && !definition) body = body.replace(/\. (I|The|A|An|That|This|It|We|They|He|She|My|Our|But|And)\b/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
+  if (!mode.simulation && !definition && context.kind === 'ambient') body = voiced(personaOf(s, c), body, `${c.id}:${turn}:${asked}`);
   body = cohereResponse(body);
-  const memory: ConversationMemory = { asked, reply: body, fact, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
+  const memory: ConversationMemory = { asked, reply: body, fact, mood: prior?.mood, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
   return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
 }
