@@ -68,7 +68,12 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   nodes.push({ id: `heritage:${h.id}`, layer: 'inner', claim: pre.maxim.replace(/[.]+$/, ''), ground: { kind: 'heritage', text: `${h.label} says it`, cite: pre.citation?.cite }, confidence: 0.75, dependsOn: [] });
   const domain = STAKE[tradeOf(c)];
   if (domain) nodes.push({ id: `craft:${domain}`, layer: 'middle', claim: CLAIM[domain], ground: { kind: 'craft', text: `I have done the ${tradeOf(c)}'s work and know what it costs` }, confidence: 0.7, dependsOn: [`heritage:${h.id}`] });
-  for (const b of mindOf(s, c).beliefs.slice(0, 2)) nodes.push({ id: `mind:${b.id}`, layer: 'middle', claim: b.statement.replace(/[.]+$/, ''), ground: { kind: 'witnessed', text: b.support[0] ?? b.source }, confidence: b.confidence, dependsOn: [] });
+  const mind = mindOf(s, c);
+  for (const b of mind.beliefs.slice(0, 2)) {
+    const mem = mind.memories.find(x => b.support.includes(x.id));
+    const text = mem ? `when I was ${mem.ageAtEvent}, ${mem.event.replace(/[.]+$/, '').replace(/^./, x => x.toLowerCase())}` : `it is how ${mind.teacher || 'my elders'} lived`;
+    nodes.push({ id: `mind:${b.id}`, layer: 'middle', claim: b.statement.replace(/[.]+$/, ''), ground: { kind: mem ? 'witnessed' : 'teacher', text }, confidence: b.confidence, dependsOn: [] });
+  }
   const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
   for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
   nodes.push(...heardBeliefs(s, c, nodes));
