@@ -66,7 +66,7 @@ describe('persistent civic learning', () => {
     const trained = train(fixture(), 12).state;
     if (!trained.world) throw new Error('Missing world');
     const next = growCivic({ ...trained, world: { ...trained.world, ticks: 600 } });
-    expect(next.world?.civic?.profiles.a?.exchanges).toBe(13);
+    expect(next.world?.civic?.profiles['a']?.exchanges).toBe(13);
     expect(next.current).toBe(trained.current);
     expect(growCivic(next)).toBe(next);
   });
