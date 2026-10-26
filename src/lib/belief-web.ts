@@ -69,8 +69,8 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const domain = STAKE[tradeOf(c)];
   if (domain) nodes.push({ id: `craft:${domain}`, layer: 'middle', claim: CLAIM[domain], ground: { kind: 'craft', text: `I have done the ${tradeOf(c)}'s work and know what it costs` }, confidence: 0.7, dependsOn: [`heritage:${h.id}`] });
   for (const b of mindOf(s, c).beliefs.slice(0, 2)) nodes.push({ id: `mind:${b.id}`, layer: 'middle', claim: b.statement.replace(/[.]+$/, ''), ground: { kind: 'witnessed', text: b.support[0] ?? b.source }, confidence: b.confidence, dependsOn: [] });
-  const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id)).slice(-3);
-  for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '').replace(/^./, x => x.toLowerCase())}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
+  const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
+  for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
   nodes.push(...heardBeliefs(s, c, nodes));
   const out: Web = { stance: stanceOf(c), coherence: coherenceOf(c), nodes };
   bucket.set(c.id, out); webCache.set(s, bucket);
@@ -145,7 +145,7 @@ export function reasonFor(s: AmnesiacState, c: CharacterCard, about: string | un
   const words = (about ?? '').toLowerCase().match(/[a-z]{4,}/g) ?? [];
   const domains = domainsOf(about ?? '');
   const scored = web.nodes.filter(n => n.layer !== 'core').map(n => ({ n, score: words.filter(w => n.claim.toLowerCase().includes(w)).length * 2
-    + (domains.some(d => n.id.endsWith(`:${d}`)) ? 3 : 0) + n.confidence }));
+    + (domains.some(d => n.id.endsWith(`:${d}`)) ? 3 : 0) + n.confidence + (!words.length && (n.layer === 'middle' || n.layer === 'inner') ? 1 : 0) }));
   const node = scored.sort((a, b) => b.score - a.score || a.n.id.localeCompare(b.n.id))[0]?.n;
   if (web.stance === 'strongman' && !toKin) {
     const seed = hash(`${c.id}:power:${about ?? ''}`) >>> 0;
