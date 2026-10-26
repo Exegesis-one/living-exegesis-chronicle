@@ -16,6 +16,7 @@ import { openReply, TRADE_VERBS } from './open-sentence';
 import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
+import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
 import { mindOf, spokenAge, type Mind, type MindBelief, type MindMemory, type ReasoningStyle, type Temperament } from './mind';
@@ -25,7 +26,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -74,7 +75,36 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
 }
 
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
+/** Reason-giving comes first outside councils: "why?" walks the web of belief, and a self-contradiction
+ *  by the interlocutor is met according to the listener's stance. Assertions are kept per conversation. */
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
+  const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
+  const prior = previous ?? saved;
+  const claims = prior?.claims ?? [];
+  const speaker = mode.speakerId ? s.characters.find(x => x.id === mode.speakerId) : undefined;
+  const toKin = !!speaker && isKin(c, speaker);
+  const keep = (r: { body: string; intent: string; memory: ConversationMemory }) => {
+    const p = propositionOf(asked);
+    return { ...r, memory: { ...r.memory, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
+  };
+  if (context.kind !== 'council' && context.kind !== 'argument') {
+    const hit = findContradiction(claims, asked);
+    if (hit) {
+      const said = answerContradiction(s, c, hit, toKin);
+      return keep({ body: `“${said}”`, intent: 'contradict', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: prior?.thread, fact: prior?.fact } });
+    }
+    if (WHY.test(asked.trim()) && asked.trim().split(/\s+/).length <= 12) {
+      const about = asked.replace(WHY, '').trim() || prior?.fact?.claim || prior?.reply;
+      let said = cohereResponse(reasonFor(s, c, about, speaker));
+      if (prior?.recent?.includes(said)) said = `As I said — ${said.replace(/^./, x => x.toLowerCase())}`;
+      return keep({ body: `“${said}”`, intent: 'reasoned', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: prior?.thread,
+        fact: { topic: 'belief', claim: said, source: 'interpretation' } } });
+    }
+  }
+  return keep(answerDialogueCore(s, c, asked, lore, previous, context, mode));
+}
+
+function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
