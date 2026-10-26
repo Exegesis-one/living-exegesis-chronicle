@@ -3,7 +3,8 @@ import { beginAmnesiac } from '@/lib/amnesiac';
 import { AXIOMS, contradicts, findContradiction, judgeArguments, propositionOf, reasonFor, webOf, type Argument } from '@/lib/belief-web';
 import { answerDialogue } from '@/lib/dialogue';
 
-const book = () => beginAmnesiac('belief-web-seed');
+const seq = (...xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]!; };
+const book = () => beginAmnesiac(seq(0.1, 0.3, 0.7), 60);
 const arg = (speakerId: string, o: Partial<Argument>): Argument => ({ speakerId, claim: 'the ground is ours', ground: undefined, grounded: false, selfContradicts: false, bluster: false, line: '', ...o });
 
 describe('webs of belief', () => {
