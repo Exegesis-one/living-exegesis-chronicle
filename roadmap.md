@@ -156,4 +156,6 @@
 - [x] Stage 2: full Webster 1913 word web (83,801 words) with usage links per book and myth links; 3,957 Britannica 1911 articles gated by who would know them
 - [ ] Stage 2 follow-up: successful conversations strengthen the word links people use (learning on the web itself)
 - [ ] Stage 3: master myth (books translated through each other), per-resident interpretive models (Spinozist, Humean, Kantian, Socratic, Jamesian, Leibnizian), models of other minds, 10,000+ pre-game exchanges
+- [ ] Build 10,000 initiated reason exchanges per NPC with saved learning, strategic deception and imitation; record every simulated verdict and grow precedent-based legal institutions through active play.
+- [ ] Verify loading, trained dialogue, Chronicle proceedings and save/reload end to end.
 - [ ] Stage 4: learned wording from book sentence shapes, trained by argument success
