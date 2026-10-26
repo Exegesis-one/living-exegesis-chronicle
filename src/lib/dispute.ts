@@ -21,7 +21,7 @@ export const MAX_LASTING = 40;
 /** Vivid recent memories stay word for word; rulings, grudges and kindnesses pushed out are kept as lasting. */
 export function keepMemories(c: CharacterCard, all: Recollection[]): Pick<CharacterCard, 'recollections' | 'lasting'> {
   const vivid = all.slice(-MAX_RECOLLECTIONS), out = all.slice(0, Math.max(0, all.length - MAX_RECOLLECTIONS)).filter(r => r.stance !== 'asked');
-  return { recollections: vivid, ...(out.length || c.lasting ? { lasting: [...(c.lasting ?? []), ...out.map(r => ({ ...r, conversation: undefined }))].slice(-MAX_LASTING) } : {}) };
+  return { recollections: vivid, ...(out.length || c.lasting ? { lasting: [...(c.lasting ?? []), ...out.map(({ conversation: _drop, ...r }) => r)].slice(-MAX_LASTING) } : {}) };
 }
 
 /** Each dispute has at most two speakers, who speak in turn before anyone decides. */
