@@ -16,6 +16,9 @@ export function lastTransaction(c: CharacterCard): ConversationTransaction | und
 }
 export function actionReply(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): { body: string; transaction?: ConversationTransaction; claim: string } | undefined {
   const transaction = prior?.transaction ?? lastTransaction(c);
+  // Describing the terms of a pending offer is not claiming a completed handover.
+  const giftTerms = /\bit (?:was|is) a gift\b/i.test(text) && prior?.social && !/\b(?:gave|paid|received|accepted|took)\b/i.test(text);
+  if (giftTerms) return undefined;
   const past = completedExchangeClaim(text);
   const follow = itemFollowup(text);
   if (!past && !follow) return undefined;
