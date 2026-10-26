@@ -91,8 +91,9 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   };
   if (context.kind !== 'council' && context.kind !== 'argument') {
     const profile = s.world?.civic?.profiles[c.id];
-    const mythQuestion = /\b(myth|gods?|creation|first law|flood|first death|founding quarrel)\b/i.test(asked);
-    const mindQuestion = /\b(what .* (think|believe)|who disagrees|what do .* think of you)\b/i.test(asked);
+    const socialAct = parseSpeech(asked).act;
+    const mythQuestion = !['insult', 'threat', 'offer', 'request', 'promise'].includes(socialAct) && /\b(myth|gods?|creation|first law|flood|first death|founding quarrel)\b/i.test(asked);
+    const mindQuestion = /\bwho disagrees\b/i.test(asked) || profile?.minds.some(m => /\b(think|believe)\b/i.test(asked) && asked.toLowerCase().includes(name(s.characters.find(x => x.id === m.id)).toLowerCase())) === true;
     if (!mode.simulation && profile && (mythQuestion || mindQuestion)) {
       const other = mindQuestion ? profile.minds.find(m => asked.toLowerCase().includes(name(s.characters.find(x => x.id === m.id)).toLowerCase())) ?? profile.minds[0] : undefined;
       const episodeIndex = /flood/i.test(asked) ? 2 : /death/i.test(asked) ? 3 : /law/i.test(asked) ? 1 : /quarrel/i.test(asked) ? 4 : 0;

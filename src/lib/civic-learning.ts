@@ -53,16 +53,17 @@ export function reasoningReward(success: boolean, aptitude: number, exposed = fa
   return exposed ? -12 : success ? 4 * (1 + Math.max(0, aptitude) * 3) : -2;
 }
 /** Every attempt includes an assertion, a request for grounds, a defence and an appraisal. */
-export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfile, q: CivicProfile, episode: MythEpisode, seed: number, forced?: ReasonForm): CivicExchange {
+export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfile, q: CivicProfile, episode: MythEpisode, seed: number, forced?: ReasonForm, arbiter?: CharacterCard): CivicExchange {
   const form = forced ?? chooseReasonForm(p, seed), ka = capacitiesOf(a), kb = capacitiesOf(b);
   const own = p.readings.find(r => r.episodeId === episode.id) ?? interpretEpisode(episode, schoolFor(p), a);
   const other = q.readings.find(r => r.episodeId === episode.id) ?? interpretEpisode(episode, schoolFor(q), b);
   const lie = form === 'deceive' && ka.scruple <= 0;
-  const checking = Math.max(0.12, Math.min(0.9, 0.4 + kb.cunning * 0.12 + kb.scruple * 0.08 + q.exposed / Math.max(1, q.heard) * 0.2));
+  const judge = arbiter ? capacitiesOf(arbiter) : kb;
+  const checking = Math.max(0.12, Math.min(0.9, 0.4 + judge.cunning * 0.12 + judge.scruple * 0.08 + q.exposed / Math.max(1, q.heard) * 0.2));
   const exposed = lie && ((seed >>> 9) % 100) / 100 < checking;
   const rich = ['ask', 'evidence', 'repair'].includes(form);
   const compatible = own.school === other.school;
-  const success = exposed ? false : form === 'force' ? ka.brawn > kb.brawn && kb.scruple <= 0 : lie ? true : rich ? ((seed >>> 16) % 100) < 70 + kb.plasticity * 5 : compatible || (seed >>> 16) % 100 < 35;
+  const success = exposed ? false : form === 'force' ? ka.brawn > kb.brawn && judge.scruple <= 0 : lie ? true : rich ? ((seed >>> 16) % 100) < 70 + judge.scruple * 5 + kb.plasticity * 5 : compatible || (seed >>> 16) % 100 < 35;
   const defence = lie ? `I saw the first households prove this myself.` : form === 'force' ? 'My household can enforce it. That is my reason.' : form === 'repair' ? `We may mean different things. My reason is ${own.reason}. What would count against your reading?` : `Because ${own.reason}. The tale is an interpretation, not an eyewitness account.`;
   const reply = exposed ? 'You could not have witnessed the founding. Your claimed evidence is false; I will remember that.' : success ? `That gives me a reason to reconsider ${episode.title.toLowerCase()}. I can use your account without pretending it is certain.` : `I still hold that ${other.claim}, because ${other.reason}. Your answer does not settle my objection.`;
   const reward = reasoningReward(success, ka.cunning + ka.plasticity + 1, exposed);
@@ -72,10 +73,10 @@ export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfi
   const outcome = { turns: 4, grounded: lie || form === 'force' ? 0 : 2, reciprocal: rich ? 2 : 0, repairs: form === 'repair' ? 1 : 0, repetition: 0, hostile: exposed || !success };
   p.learning = learnConversation(p.learning, cf, outcome, Math.max(0, ka.cunning + ka.plasticity + 1)).learning;
   // Observed usefulness encourages imitation, not omniscient access to private beliefs.
-  if (success && kb.plasticity >= -1 && (seed >>> 4) % 5 === 0) {
+  if (success && kb.plasticity >= -1 && (form !== 'deceive' || kb.scruple <= 0) && (seed >>> 4) % 5 === 0) {
     q.forms[form] = Math.min(100, q.forms[form] + 0.8 + Math.max(0, kb.plasticity)); q.teacherId = a.id;
     q.schools[own.school] = Math.min(12, q.schools[own.school] + 0.03);
-    q.readings = q.readings.map(r => r.episodeId === episode.id ? { ...own, confidence: clamp(r.confidence + 0.01), fromId: a.id } : r);
+    q.readings = q.readings.map(r => r.episodeId === episode.id ? { ...interpretEpisode(episode, own.school, b), confidence: clamp(r.confidence + 0.01), fromId: a.id } : r);
   }
   const memory: OtherMind = { id: a.id, belief: own.claim, aboutMe: success ? 'expects me to consider their reasons' : 'expects resistance from me', confidence: clamp(0.35 + (q.minds.find(m => m.id === a.id)?.observed ?? 0) * 0.015), trust: exposed ? -1 : success ? 1 : 0, observed: (q.minds.find(m => m.id === a.id)?.observed ?? 0) + 1 };
   q.minds = [...q.minds.filter(m => m.id !== a.id), memory].slice(-12);
@@ -94,7 +95,7 @@ export function legalSystem(s: AmnesiacState, communityId: string) {
   return { stage, count: rulings.length, years, rules: stage === 'court' ? ['Both parties must be heard', 'Grounds must be stated and preserved', 'Witness claims may be challenged', 'Earlier rulings may be distinguished on appeal'] : stage === 'hearings' ? ['Both parties must be heard', 'Witness claims may be challenged'] : stage === 'precedent' ? ['Earlier rulings must be considered'] : [] };
 }
 function rulingEvent(s: AmnesiacState, a: CharacterCard, b: CharacterCard, arbiter: CharacterCard, x: CivicExchange, episode: MythEpisode, round: number, p: CivicProfile): WorldEvent {
-  const domain: ConcernDomain = (['authority', 'land', 'water', 'inheritance', 'records'] as const)[round % 5] ?? 'authority';
+  const domain: ConcernDomain = (['authority', 'land', 'water', 'inheritance', 'records'] as const)[Math.floor(p.exchanges / DISPUTE_INTERVAL) % 5] ?? 'authority';
   const year = Math.max(1, Math.floor((s.world?.ticks ?? 0) / 12) + 1 - 40 + Math.floor(round / EXCHANGES_PER_CHARACTER * 40));
   const winnerId = x.success ? a.id : b.id, evidence = x.exposed ? 'the claimed eyewitness ground was exposed as false' : x.lie ? 'an unverified witness claim persuaded the arbiter' : x.success ? 'the answer supplied responsive grounds' : 'the defence failed to answer the objection';
   const text = `${name(arbiter)} heard ${name(a)} and ${name(b)} on ${episode.title.toLowerCase()} and ${domain}; found for ${name(x.success ? a : b)} because ${evidence}`;
@@ -118,18 +119,24 @@ export function* trainCivic(s: AmnesiacState, target = EXCHANGES_PER_CHARACTER, 
       const neighbours = people.filter(c => c.id !== a.id && c.communityId === a.communityId);
       const pool = neighbours.length ? neighbours : people.filter(c => c.id !== a.id);
       const seed = hash(`${s.worldSeed ?? 0}:reason:${a.id}:${p.exchanges}`), b = pool[seed % pool.length];
-      const episode = myth.episodes[round % myth.episodes.length];
+      const episode = myth.episodes[(p.exchanges + Math.floor(p.exchanges / DISPUTE_INTERVAL)) % myth.episodes.length];
       if (!b || !episode) continue;
       const q = profiles[b.id]; if (!q) continue;
-      const x = reasonExchange(a, b, p, q, episode, seed); completed++;
+      const isDispute = (p.exchanges + 1) % DISPUTE_INTERVAL === 0 || live;
+      const judge = isDispute ? neighbours.filter(c => c.id !== b.id).sort((c, d) => (profiles[d.id]?.reward ?? 0) - (profiles[c.id]?.reward ?? 0))[0] : undefined;
+      const x = reasonExchange(a, b, p, q, episode, seed, undefined, judge); completed++;
       if (p.exchanges % DISPUTE_INTERVAL === 0 || live) {
-        const judge = neighbours.filter(c => c.id !== b.id).sort((c, d) => (profiles[d.id]?.reward ?? 0) - (profiles[c.id]?.reward ?? 0))[0];
         if (judge) {
           const event = rulingEvent(s, a, b, judge, x, episode, round, p);
           if (live) event.year = Math.floor(s.world.ticks / 12) + 1;
           const previous = events.filter(e => e.settlementId === a.communityId && e.arbitration?.domain === event.arbitration?.domain && e.kind === 'ruling').slice(-3);
           if (event.arbitration) event.arbitration.precedentIds = previous.map(e => e.id);
           events.push(event);
+          const local = events.filter(e => e.settlementId === a.communityId && e.kind === 'ruling' && e.arbitration);
+          const age = Math.max(...local.map(e => e.year)) - Math.min(...local.map(e => e.year));
+          const stage = legalStage(local.length, age);
+          const id = `legal:${a.communityId}:${stage}`;
+          if (stage !== 'custom' && !events.some(e => e.id === id)) events.push({ ...event, id, kind: 'custom', text: `${name(judge)} and the households establish ${stage === 'court' ? 'a standing court with preserved grounds and a right to challenge earlier rulings' : stage === 'hearings' ? 'formal hearings in which both parties speak and witness claims may be challenged' : 'a practice of comparing earlier verdicts before deciding new disputes'}` });
         }
       }
       if (p.exchanges % 1000 === 0) { samples.push(x); if (samples.length > 36) samples.shift(); }

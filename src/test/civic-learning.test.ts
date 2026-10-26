@@ -23,10 +23,10 @@ describe('persistent civic learning', () => {
     expect(Object.values(state.world?.civic?.profiles ?? {}).map(p => p.exchanges)).toEqual([10_000, 10_000, 10_000]);
     expect(Object.values(state.world?.civic?.profiles ?? {}).reduce((n, p) => n + p.heard, 0)).toBe(30_000);
     expect(yields).toBeGreaterThan(100);
-    expect(state.world?.events).toHaveLength(300);
-    expect(state.world?.events?.every(e => e.arbitration?.proceedings?.length === 4)).toBe(true);
+    expect(state.world?.events?.filter(e => e.kind === 'ruling')).toHaveLength(300);
+    expect(state.world?.events?.filter(e => e.kind === 'ruling').every(e => e.arbitration?.proceedings?.length === 4)).toBe(true);
     const again = train(state).state;
-    expect(again.world?.events).toHaveLength(300);
+    expect(again.world?.events).toEqual(state.world?.events);
     const restored = decodeBook(compressBook(state));
     expect(restored.world?.civic).toEqual(state.world?.civic);
     expect(restored.world?.events).toEqual(state.world?.events);
