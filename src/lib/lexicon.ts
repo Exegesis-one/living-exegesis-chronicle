@@ -110,7 +110,7 @@ export function bridge(input: string, known: Set<string>, lens: Lens = {}, depth
   let frontier = [start];
   for (let d = 0; d < depth && frontier.length; d++) {
     const next: string[] = [];
-    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' && (words.get(x.word)?.[0] ?? 'n').startsWith('n')).slice(0, 6)) {
+    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' && !/^(adv|pron|prep|conj|interj)/.test(words.get(x.word)?.[0] ?? '') && !/^(somewhat|something|anything|certain|various|general|common|usually|especially|denote|denoting|relating|pertaining)$/.test(x.word)).slice(0, 6)) {
       if (seen.has(a.word)) continue;
       seen.set(a.word, w);
       if (known.has(a.word)) { const path = [a.word]; let p = seen.get(a.word); while (p) { path.unshift(p); p = seen.get(p) ?? null; } return path; }
