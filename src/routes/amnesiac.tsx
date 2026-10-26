@@ -7,6 +7,7 @@ import { AMNESIAC_SAVE_KEY, beginSteps, isAmnesiacSave, type AmnesiacState } fro
 import { schoolingOf } from "@/lib/education";
 import { colloquyOf } from "@/lib/colloquy";
 import { compressBook, decodeBook } from "@/lib/book-save";
+import { loadLexicon } from "@/lib/lexicon";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
@@ -26,6 +27,7 @@ const PLAYING_KEY = "exegesis.amnesiac.open";
 const readSave = (): AmnesiacState | null => { try { return decodeBook(localStorage.getItem(AMNESIAC_SAVE_KEY) ?? "null"); } catch { return null; } };
 
 const STAGES = [
+  "Learning every word: the full dictionary, the books and the encyclopedia",
   "Opening the six books and charting the first lands",
   "Living forty years of history: births, trades, quarrels",
   "Schooling every child: pupils question their teachers",
@@ -65,30 +67,31 @@ function Page() {
   const [loading, setLoading] = useState<{ stage: number; progress: number } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   // A book left open is reopened on reload, so refreshes never drop the player onto the title page.
-  useEffect(() => { const p = readSave(); setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }, []);
+  useEffect(() => { void loadLexicon(); const p = readSave(); setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }, []);
   const play = (st: AmnesiacState) => { localStorage.setItem(PLAYING_KEY, "1"); setPlaying(st); };
   const fresh = async () => {
     setConfirm(false); setLoading({ stage: 0, progress: 0 }); await tick();
+    await loadLexicon(p => setLoading({ stage: 0, progress: p * 0.05 }));
     const steps = beginSteps();
     let st: AmnesiacState;
     for (;;) {
       const n = steps.next();
       if (n.done) { st = n.value; break; }
-      setLoading({ stage: n.value.stage === "books" ? 1 : 1, progress: 0.05 + n.value.progress * 0.65 }); await tick();
+      setLoading({ stage: 2, progress: 0.05 + n.value.progress * 0.65 }); await tick();
     }
     const people = st.characters;
     for (let i = 0; i < people.length; i++) {
       const pupil = people[i];
       if (pupil) schoolingOf(st, pupil);
-      if (i % 6 === 5) { setLoading({ stage: i < people.length / 2 ? 2 : 3, progress: 0.7 + (i / people.length) * 0.12 }); await tick(); }
+      if (i % 6 === 5) { setLoading({ stage: i < people.length / 2 ? 3 : 4, progress: 0.7 + (i / people.length) * 0.12 }); await tick(); }
     }
     const communities = st.world?.communities ?? [];
     for (let i = 0; i < communities.length; i++) {
-      setLoading({ stage: 4, progress: 0.82 + i / Math.max(1, communities.length) * 0.17 }); await tick();
+      setLoading({ stage: 5, progress: 0.82 + i / Math.max(1, communities.length) * 0.17 }); await tick();
       const community = communities[i];
       if (community) colloquyOf(st, community.id);
     }
-    setLoading({ stage: 5, progress: 1 }); await tick();
+    setLoading({ stage: 6, progress: 1 }); await tick();
     setLoading(null); play(st);
   };
   const importBook = async (f?: File) => {
