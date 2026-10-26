@@ -52,6 +52,17 @@ Today each person saves only a few recent items. That will become three layers:
 
 Important memories are kept by how much they mattered, not how recent they are. Saves stay well within the browser's storage, and any history that can be rebuilt is worked out again rather than saved.
 
+### 7. Book-lens language model ("offline LLM")
+**Will it work?** Partly, and the part that works is worth building. A small model trained offline on the books can give every character a distinct, fluent-sounding voice and an evolving mythic vocabulary. It cannot understand questions or reason the way Claude does; meaning still comes from the persona, repertoire and web-of-belief systems above. The model's job is wording, not thinking.
+
+How it works:
+- **Lens = a transformation of a text, not just a label.** Reading book A through book B swaps A's key words and themes for B's (A's "king" becomes B's "urn", A's "harvest" becomes B's "vanity"), shifts its sentence patterns, and keeps a trace of which words came from where.
+- **Chained readings.** The output of A-through-B becomes a new lens for reading C, and so on. Each settlement's founding myth and each resident's reading sits at some point in this chain, so the myth drifts from one community and generation to the next.
+- **A phrase model per lens.** From each transformed text, build a compact phrase table: which words tend to follow which, and the shapes of common sentences. It's built when a book starts, small enough to save, and seeded so it's repeatable.
+- **Speaking with it.** When a resident answers, the persona and repertoire pick what to say (a story, an opinion, a reason). The phrase model then chooses how to say it: the words, images and rhythm of that resident's lens. Two people telling the same founding tale will word it differently, and their grandchildren differently again.
+- **More text for more voice.** About 240 KB of book text is too little for rich phrasing. We'll add more public-domain prose and verse (still offline, about 1–3 MB) as extra material for the phrase models, each piece with its source recorded.
+- **Recovering the original.** Because every word keeps its trace back to the source, a player can still work back toward the original text. That keeps the endgame you described.
+
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
 - A spread test: 30 residents asked the same 10 questions must give clearly different answers, keyed to their personality.
@@ -67,4 +78,7 @@ Characters will feel far more like distinct people with things to say. They stil
 - `open-sentence.ts`: phrase lexicon checked before the dictionary gloss; the gloss only runs for explicit definition requests.
 - `dialogue.ts`: discourse runs first (corrections and topic closing), then repertoire, then the existing branches. Remove the blanket curiosity suffix at line ~364 and gate questions on persona curiosity plus discourse state. Every reply goes through persona voice before `cohereResponse`.
 - `ConversationMemory` gains optional `moves`, `openTopic` and `mood`, so old saves keep working.
+- `lens-model.ts`: lens transformation (vocabulary and motif substitution between books, with source traces), chained readings, seeded phrase tables (trigram plus sentence shapes) per lens, cached per community, and `voice(content, lens)` that words a planned reply. `phrase-corpus.json` adds extra public-domain text with sources. Phrase tables are derived and cached; only the chain position is saved.
+- Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
+- Add the deeper-personality and book-lens tasks to `roadmap.md`.
 - Record the module rule in `src/lib/AGENTS.md`. Tests: `src/test/persona-depth.test.ts`.
