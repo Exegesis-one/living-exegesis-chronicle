@@ -58,12 +58,32 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   pausedRef.current = paused;
   // Saves are debounced, so compression never blocks each action; flushed on hide/exit.
   const latest = useRef(s); latest.current = s;
+  // Autosave compression runs in a background worker; the main thread only encodes.
+  const worker = useRef<Worker | null>(null), jobId = useRef(0);
   useEffect(() => {
-    const t = setTimeout(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } }, 4000);
+    try {
+      const w = new Worker(new URL('../../lib/save-worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<{ id: number; packed: string }>) => {
+        if (e.data.id !== jobId.current) return; // a newer save superseded this one
+        try { localStorage.setItem(AMNESIAC_SAVE_KEY, e.data.packed); } catch { /* storage full */ }
+      };
+      worker.current = w;
+      return () => { w.terminate(); worker.current = null; };
+    } catch { return; }
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const w = worker.current;
+      try {
+        if (w) w.postMessage({ id: ++jobId.current, encoded: encodeBook(latest.current) });
+        else localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current));
+      } catch { /* storage full */ }
+    }, 4000);
     return () => clearTimeout(t);
   }, [s]);
   useEffect(() => {
-    const flush = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } };
+    // Leaving must save synchronously; bumping the job id discards any slower worker result.
+    const flush = () => { jobId.current++; try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } };
     const hide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', hide);
     return () => { flush(); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', hide); };
@@ -76,11 +96,12 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       const now = performance.now(), elapsed = now - previous;
       previous = now;
       // Suspended or hidden tabs never accumulate time to replay later.
-      if (document.visibilityState !== 'visible' || elapsed > 2_000) return;
+      // Ticks are batched every 3s: same total growth, a third as many full redraws.
+      if (document.visibilityState !== 'visible' || elapsed > 6_000) return;
       if (pausedRef.current) { banked.current += elapsed; return; }
       const total = elapsed + banked.current; banked.current = 0;
       setS(current => current.awakening ? current : advanceLivingAtlas(current, total));
-    }, 1_000);
+    }, 3_000);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', resetClock); };
   }, []);
   // Conflict is a separate folio: it opens itself when an outcome awaits inscription.
