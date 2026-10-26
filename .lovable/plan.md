@@ -86,7 +86,11 @@ A resident's model is a weighted mix of these moves. Most lean on one school, bu
 - Expand to the full public-domain Webster's 1913, about 100,000 words, loaded in pieces as needed.
 - Link every word to the words in its definitions, so meanings form a network that can be followed outward several steps.
 - When you say something, the resident follows those links out from your words, through their own lens, to what they know: their beliefs, trade, everyday objects and the myth. That is how they work out what you mean, including words and phrases they've never met.
-- Links they use often get stronger, so each person builds up their own associations over a lifetime.
+- **Usage layer:** run the dictionary through every public-domain text we hold. For each word, record which words it actually appears near, and in which book. This adds how words are really used to what they mean, and each book gives a word its own shades (Burton's "melancholy" is not Ecclesiastes' "vanity").
+- **Myth layer:** run the dictionary through the master myth as well, so words pick up mythic links (water → the flood → punishment or necessity, depending on how you read it).
+- One combined web: definition links, usage links per book, and myth links, each traced to its source.
+- **Pre-game training:** in the 10,000+ exchanges, residents use this web to understand each other, find common ground and spot when they mean different things by the same word. Links that help them win or settle an argument get stronger for that person and spread to their neighbours. Links that mislead them weaken.
+- **Keeps learning in play:** your conversations and new events keep reshaping each person's links, so their associations grow over a lifetime.
 
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
