@@ -16,7 +16,13 @@ export interface Ruling { text: string; stance: Stance; motifs: Motif[]; tick: n
 export type Stance = 'asker' | 'interjector' | 'common';
 export const PLAYER_ID = 'player';
 export const NEIGHBOURS_ID = 'neighbours';
-export const MAX_RECOLLECTIONS = 6;
+export const MAX_RECOLLECTIONS = 12;
+export const MAX_LASTING = 40;
+/** Vivid recent memories stay word for word; rulings, grudges and kindnesses pushed out are kept as lasting. */
+export function keepMemories(c: CharacterCard, all: Recollection[]): Pick<CharacterCard, 'recollections' | 'lasting'> {
+  const vivid = all.slice(-MAX_RECOLLECTIONS), out = all.slice(0, Math.max(0, all.length - MAX_RECOLLECTIONS)).filter(r => r.stance !== 'asked');
+  return { recollections: vivid, ...(out.length || c.lasting ? { lasting: [...(c.lasting ?? []), ...out.map(r => ({ ...r, conversation: undefined }))].slice(-MAX_LASTING) } : {}) };
+}
 
 /** Each dispute has at most two speakers, who speak in turn before anyone decides. */
 export interface Dispute {
@@ -81,7 +87,7 @@ export function openDispute(s: AmnesiacState, askerId: string, questionId: strin
 function remember(c: CharacterCard, r: Recollection, bondWith: string, delta: number, gain: Motif[]): CharacterCard {
   const vector = { ...(c.motifVector ?? {}) };
   for (const m of new Set(gain)) vector[m] = (vector[m] ?? 0) + 1;
-  return { ...c, motifVector: vector, recollections: [...(c.recollections ?? []), r].slice(-MAX_RECOLLECTIONS),
+  return { ...c, motifVector: vector, ...keepMemories(c, [...(c.recollections ?? []), r]),
     bonds: delta ? { ...(c.bonds ?? {}), [bondWith]: (c.bonds?.[bondWith] ?? 0) + delta } : c.bonds ?? {} };
 }
 
