@@ -44,6 +44,14 @@ A built-in list of common phrases (back rub, a drink, a walk, a song, a hand wit
 ### 5. Small talk and tone
 Apologies with nothing before them, "how are you", remarks about life, challenges ("do you have a problem?"), jokes and flirting each get persona-shaped answers that can say more (a worry, a complaint about the weather, a dig at a neighbour).
 
+### 6. Larger, layered memory
+Today each person saves only a few recent items. That will become three layers:
+- **Vivid:** about 12 recent things they lived through, kept word for word.
+- **Lasting:** about 40 important memories (grudges, kindnesses, rulings, losses, conversations with you), compressed to a line and a reason.
+- **Summary:** older life folded into running totals and a short life story ("quarrelled with Ena eleven times").
+
+Important memories are kept by how much they mattered, not how recent they are. Saves stay well within the browser's storage, and any history that can be rebuilt is worked out again rather than saved.
+
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
 - A spread test: 30 residents asked the same 10 questions must give clearly different answers, keyed to their personality.
