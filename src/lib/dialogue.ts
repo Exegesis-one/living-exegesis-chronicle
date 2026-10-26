@@ -1,3 +1,4 @@
+import { activityOf, angleOf, pastimeReply } from './pastime';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -118,6 +119,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const about = asked.toLowerCase().match(/\b(?:tell me (?:about|of)|what do you know (?:about|of)|do you know (?:anything )?(?:about|of)|know anything (?:about|of)|heard (?:of|about)|what can you tell me about)\s+(?:the |a |an |your |any )?([a-z]+)/)?.[1];
     const learned = about && !mode.simulation ? knowledgeReply(s, c, about, `the ${(c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase()}'s work`, `${c.id}:${asked}`) : undefined;
     if (learned && !prior?.recent?.includes(learned)) return keep({ body: `“${cohereResponse(voiced(personaOf(s, c), learned, `${c.id}:${asked}`, true))}”`, intent: 'lore', memory: { asked, reply: learned, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), learned].slice(-24), thread: undefined, fact: undefined, social: prior?.social, mood: prior?.mood } });
+    const pastime = !mode.simulation ? pastimeReply(s, c, asked) : undefined;
+    if (pastime && !prior?.recent?.includes(pastime)) return keep({ body: `“${cohereResponse(voiced(personaOf(s, c), pastime, `${c.id}:${asked}`, true))}”`, intent: 'pastime', memory: { asked, reply: pastime, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), pastime].slice(-24), social: prior?.social, mood: prior?.mood } });
     const move = answerMove(s, c, asked, prior);
     if (move) {
       let said = cohereResponse(move.body);
@@ -266,7 +269,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
       options = [`Like ${subject}? It's my whole life, stranger. ${m.temperament === 'warm' || m.temperament === 'curious' ? `Come by when I'm working and I'll show you why.` : `Ask a ${m.trade} something harder than that.`}`];
       fact = { topic: 'work', claim: `${subject} is my trade`, source: 'observed' }; next = { kind: 'trade' };
     } else if (taught) options = [taught];
-    else options = [m.temperament === 'warm' ? `I've no strong feeling on ${subject || 'it'}, but I'll not say no to new things.` : `${subject ? `${subject[0]!.toUpperCase() + subject.slice(1)}?` : 'That?'} I've no opinion worth giving. My mind's on the ${m.trade}'s work.`];
+    else options = [m.temperament === 'warm' ? `I've no strong feeling on ${subject || 'it'}, but I'll not say no to new things.` : `${subject ? `${subject[0]!.toUpperCase() + subject.slice(1)}?` : 'That?'} I've no strong opinion. ${angleOf(s, c).line}`];
     intent = 'preference';
   } else if (common && !['trade', 'insult', 'threat', 'challenge', 'greeting', 'farewell', 'thanks', 'apology', 'offer', 'promise', 'confession'].includes(p.act) && !neighbour && !/^you('re| are| do| did| have)\b/.test(p.text)) {
     options = commonAnswer(s, c, common.word, common.category, p.text);
@@ -329,7 +332,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   else if (p.act === 'detail' || p.act === 'cause') {
     const x = thread?.kind === 'memory' ? mem(thread.id) : undefined;
     options = x ? [`What I took from it is that ${x.interpretation}. More than that, I can't honestly say.`] : (asBelief(m.beliefs[0]!), whyBelief(m.beliefs[0]!));
-  } else if (p.act === 'greeting') options = [`Hello. I was in the middle of my ${m.trade}'s work.`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
+  } else if (p.act === 'greeting') options = [`Hello. ${activityOf(s, c).working ? `You've caught me at the ${m.trade}'s work, but I'll stop.` : `I'm ${activityOf(s, c).doing}.`} ${angleOf(s, c).line}`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
   else if (p.act === 'acknowledge') options = [`All right.`, `Mm.`];
   else if (p.act === 'agreement') options = [fact || thread ? `I said what I meant, and I'll stand by it.` : m.style === 'skeptic' || m.style === 'questioner' ? `Don't agree too quickly. I'm not sure of it myself.` : `Good. Not everyone sees it.`];
