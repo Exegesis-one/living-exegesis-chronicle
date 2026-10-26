@@ -71,7 +71,7 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const mind = mindOf(s, c);
   for (const b of mind.beliefs.slice(0, 2)) {
     const mem = mind.memories.find(x => b.support.includes(x.id));
-    const text = mem ? `when I was ${mem.ageAtEvent}, ${mem.event.replace(/[.]+$/, '').replace(/^./, x => x.toLowerCase())}` : `it is how ${mind.teacher || 'my elders'} lived`;
+    const text = mem ? `when I was ${mem.ageAtEvent}, ${mem.event.replace(/^i was/i, 'I was').replace(/\.,/g, ',').replace(/[.]+$/, '')}` : `it is how ${mind.teacher || 'my elders'} lived`;
     nodes.push({ id: `mind:${b.id}`, layer: 'middle', claim: b.statement.replace(/[.]+$/, ''), ground: { kind: mem ? 'witnessed' : 'teacher', text }, confidence: b.confidence, dependsOn: [] });
   }
   const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
