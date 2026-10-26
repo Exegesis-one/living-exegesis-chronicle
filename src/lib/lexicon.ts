@@ -110,7 +110,7 @@ export function bridge(input: string, known: Set<string>, lens: Lens = {}, depth
   let frontier = [start];
   for (let d = 0; d < depth && frontier.length; d++) {
     const next: string[] = [];
-    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' || d === 0).slice(0, 6)) {
+    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' && (words.get(x.word)?.[0] ?? 'n').startsWith('n')).slice(0, 6)) {
       if (seen.has(a.word)) continue;
       seen.set(a.word, w);
       if (known.has(a.word)) { const path = [a.word]; let p = seen.get(a.word); while (p) { path.unshift(p); p = seen.get(p) ?? null; } return path; }
@@ -142,13 +142,13 @@ export function articleOf(topic: string): Article | undefined {
   return a ? { topic: w, text: a[0], cite: `${BRITANNICA_CITE}, “${w}” (Project Gutenberg #${a[1]})` } : undefined;
 }
 
-export type Familiarity = 'expert' | 'schooled' | 'hearsay' | 'none';
+export type Familiarity = 'expert' | 'common' | 'schooled' | 'hearsay' | 'none';
 /** How much of an encyclopedia article a resident could plausibly know. */
 export function familiarity(s: AmnesiacState, c: CharacterCard, topic: string): Familiarity {
   const w = lemma(topic) ?? topic.toLowerCase();
   const known = knownWorld(s, c);
   const k = capacitiesOf(c);
-  if (known.has(w)) return 'expert';
+  if (known.has(w)) return everyday().has(w) ? 'common' : 'expert';
   const sch = schoolingOf(s, c);
   // A subject is schooled if it, or what Webster says it is about, falls in a kept lesson or a passion.
   const about = [w, ...(meaningOf(w)?.links ?? []).slice(0, 4)].join(' ');
@@ -156,3 +156,6 @@ export function familiarity(s: AmnesiacState, c: CharacterCard, topic: string): 
   if (k.cunning + k.plasticity >= 1 || bridge(w, known, lensOf(s, c), 2)) return 'hearsay';
   return 'none';
 }
+
+let everydaySet: Set<string> | undefined;
+const everyday = () => everydaySet ??= new Set(knownConcepts('', undefined).map(x => lemma(x) ?? x));

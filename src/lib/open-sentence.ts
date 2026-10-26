@@ -120,12 +120,13 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
   return [at([`I've no answer to that. My mind's on ${work}.`, `Hm. Go on — what are you after?`, `Say what you want plainly.`], seed)];
 }
 
-const first = (t: string) => t.replace(/^[A-Z][a-z]+, /, '').split(/(?<=[a-z]{2})\. /)[0]!.replace(/[.…]+$/, '');
+const first = (t: string) => t.replace(/^[A-Z][a-z]+, /, '').replace(/^(?:a |the )?(?:name|term) (?:properly |popularly |commonly |generally )?(?:given|applied|used|restricted)(?: to| for)?(?: the)? /, 'the ').split(/(?<=[a-z]{2})\. /)[0]!.replace(/[.…]+$/, '');
 /** What a resident can say of a subject: an expert speaks fully, the schooled from a lesson, others by hearsay or by walking the word web. */
 export function knowledgeReply(s: AmnesiacState, c: CharacterCard, topic: string, work: string, seed: string): string | undefined {
   const a = articleOf(topic), f = familiarity(s, c, topic);
   if (a && f === 'expert') return `${cap1(a.topic)}? That I know. ${cap1(first(a.text))}. It's bread and salt to ${work}.`;
-  if (a && f === 'schooled') return `${at(['My teacher made us learn it', 'We had it at lessons as children', 'I took an interest, once'], seed)}: ${first(a.text).split(/[,;]/).slice(0, 2).join(',')}. More than that I couldn't swear to.`;
+  if (a && f === 'common') return `${cap1(a.topic)}? Everyone knows ${a.topic}. ${cap1(first(a.text).split(/;/)[0]!)}. ${at(['Why, have you none?', 'What of it?', 'Do they not have it where you come from?'], seed)}`;
+  if (a && f === 'schooled') return `${at(['My teacher made us learn it', 'We had it at lessons as children', 'I took an interest, once'], seed)}: ${first(a.text).split(/;/)[0]!.replace(/^./, x => x.toLowerCase())}. More than that I couldn't swear to.`;
   if (a && f === 'hearsay') return `Only hearsay. They say ${first(a.text).split(/[,;]/)[0]!.replace(/^a /, 'it is a ').replace(/^the /, 'it is the ')} — but I've never had to know it.`;
   return associateLine(s, c, topic, work, seed) ?? (a ? `${cap1(a.topic)}? Not a thing I know. Ask a learned person.` : undefined);
 }
