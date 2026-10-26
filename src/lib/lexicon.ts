@@ -89,7 +89,7 @@ export function mythLinks(s: AmnesiacState, communityId: string | undefined): Ma
   return out;
 }
 
-export interface Lens { books?: string[]; myth?: Map<string, string[]>; learned?: Record<string, number> }
+export interface Lens { books?: string[]; myth?: Map<string, string[]>; learned?: Record<string, number> | undefined }
 export interface Association { word: string; via: 'definition' | 'book' | 'myth'; weight: number }
 /** One step out from a word: what Webster says it is made of, how the chosen books use it, and what the myth ties to it. */
 export function associations(input: string, lens: Lens = {}): Association[] {

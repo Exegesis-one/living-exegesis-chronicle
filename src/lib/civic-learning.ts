@@ -102,18 +102,19 @@ function rulingEvent(s: AmnesiacState, a: CharacterCard, b: CharacterCard, arbit
   return { id: `civic-ruling:${a.id}:${p.exchanges}`, kind: 'ruling', year, tick: s.world?.ticks ?? 0, text, motifs: motifs(text), citation: { ...citation, note: 'Source of interpretation; verdict records a simulated proceeding' }, settlementId: a.communityId, witnesses: [a.id, b.id, arbiter.id], arbitration: { domain, pair: [a.id, b.id].sort(), outcome: 'formal', arbiterId: arbiter.id, winnerId, questionId: `civic:${a.id}:${p.exchanges}`, reasons: [evidence], proceedings: x.lines, deceptive: x.lie, exposed: x.exposed } };
 }
 /** Batched full exchanges; each resident initiates the target count (listening never inflates it). */
-export function* trainCivic(s: AmnesiacState, target = EXCHANGES_PER_CHARACTER): Generator<{ completed: number; total: number }, AmnesiacState> {
+export function* trainCivic(s: AmnesiacState, target = EXCHANGES_PER_CHARACTER, live = false): Generator<{ completed: number; total: number }, AmnesiacState> {
   if (!s.world) return s;
   const myth = s.world.masterMyth ?? buildMasterMyth(s);
   const people = s.characters.filter(c => c.communityId && c.diedAt === undefined);
   const profiles: Record<string, CivicProfile> = JSON.parse(JSON.stringify(s.world.civic?.profiles ?? {}));
   for (const c of people) profiles[c.id] ??= freshCivicProfile(c, myth);
+  const targets = new Map(people.map(c => [c.id, live ? (profiles[c.id]?.exchanges ?? 0) + 1 : target]));
   const events = [...(s.world.events ?? [])], samples = [...(s.world.civic?.samples ?? [])];
-  const total = people.reduce((n, c) => n + Math.max(0, target - (profiles[c.id]?.exchanges ?? 0)), 0);
+  const total = people.reduce((n, c) => n + Math.max(0, (targets.get(c.id) ?? 0) - (profiles[c.id]?.exchanges ?? 0)), 0);
   let completed = 0;
-  for (let round = 0; round < target; round++) {
+  for (let round = 0; round < (live ? 1 : target); round++) {
     for (const a of people) {
-      const p = profiles[a.id]; if (!p || p.exchanges >= target) continue;
+      const p = profiles[a.id]; if (!p || p.exchanges >= (targets.get(a.id) ?? 0)) continue;
       const neighbours = people.filter(c => c.id !== a.id && c.communityId === a.communityId);
       const pool = neighbours.length ? neighbours : people.filter(c => c.id !== a.id);
       const seed = hash(`${s.worldSeed ?? 0}:reason:${a.id}:${p.exchanges}`), b = pool[seed % pool.length];
@@ -121,9 +122,15 @@ export function* trainCivic(s: AmnesiacState, target = EXCHANGES_PER_CHARACTER):
       if (!b || !episode) continue;
       const q = profiles[b.id]; if (!q) continue;
       const x = reasonExchange(a, b, p, q, episode, seed); completed++;
-      if (p.exchanges % DISPUTE_INTERVAL === 0) {
+      if (p.exchanges % DISPUTE_INTERVAL === 0 || live) {
         const judge = neighbours.filter(c => c.id !== b.id).sort((c, d) => (profiles[d.id]?.reward ?? 0) - (profiles[c.id]?.reward ?? 0))[0];
-        if (judge) events.push(rulingEvent(s, a, b, judge, x, episode, round, p));
+        if (judge) {
+          const event = rulingEvent(s, a, b, judge, x, episode, round, p);
+          if (live) event.year = Math.floor(s.world.ticks / 12) + 1;
+          const previous = events.filter(e => e.settlementId === a.communityId && e.arbitration?.domain === event.arbitration?.domain && e.kind === 'ruling').slice(-3);
+          if (event.arbitration) event.arbitration.precedentIds = previous.map(e => e.id);
+          events.push(event);
+        }
       }
       if (p.exchanges % 1000 === 0) { samples.push(x); if (samples.length > 36) samples.shift(); }
       if (completed % 256 === 0) yield { completed, total };
@@ -135,6 +142,5 @@ export function* trainCivic(s: AmnesiacState, target = EXCHANGES_PER_CHARACTER):
 export function growCivic(s: AmnesiacState): AmnesiacState {
   if (!s.world?.civic || s.world.ticks % CIVIC_INTERVAL || s.world.civic.lastTick === s.world.ticks) return s;
   // Increment, never replay prehistory or overwrite the reader's pending passage.
-  const target = Math.max(...Object.values(s.world.civic.profiles).map(p => p.exchanges), EXCHANGES_PER_CHARACTER) + 1;
-  const steps = trainCivic(s, target); for (;;) { const n = steps.next(); if (n.done) return n.value; }
+  const steps = trainCivic(s, 1, true); for (;;) { const n = steps.next(); if (n.done) return n.value; }
 }

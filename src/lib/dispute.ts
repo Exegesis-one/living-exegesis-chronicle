@@ -9,6 +9,7 @@ import { interactionBetween, recordTextInteraction, recordVisitInteraction } fro
 import type { IntelligibilityResult } from './community-text';
 import { fluencyOf } from './colloquy';
 import { argueCase, judgeArguments } from './belief-web';
+import { legalSystem } from './civic-learning';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -191,7 +192,8 @@ export function settleAmongNeighbours(s: AmnesiacState, askerId: string, questio
   const asker = s.characters.find(c => c.id === askerId), other = s.characters.find(c => c.id === d.interjectorId);
   const community = s.world?.communities.find(g => g.id === d.communityId);
   // Each side gives (or refuses to give) reasons; the arbiter weighs them, imperfectly.
-  const arbiter = arbiterFor(s, d.communityId, domainOf(d));
+  const law = legalSystem(s, d.communityId);
+  const arbiter = arbiterFor(s, d.communityId, domainOf(d)) ?? (law.stage !== 'custom' ? s.characters.filter(c => c.communityId === d.communityId && c.diedAt === undefined && !pairOf(d).includes(c.id)).sort((a, b) => fluencyOf(s, b) - fluencyOf(s, a))[0] : undefined);
   const concern = concernOf(d.question);
   if (!asker) return s;
   const argA = argueCase(s, asker, concern, other), argB = other ? argueCase(s, other, concern, asker) : undefined;
@@ -203,7 +205,8 @@ export function settleAmongNeighbours(s: AmnesiacState, askerId: string, questio
   const stance: Stance = verdict.winner !== 'common' ? verdict.winner : Math.abs(wa - wb) < 1 ? 'common' : wa > wb ? 'asker' : 'interjector';
   const loser = stance === 'asker' ? other : stance === 'interjector' ? asker : undefined;
   if (loser && grievance(loser) >= 2) return applySelfHelp(s, d, loser.id);
-  const decree = `${nameOf(asker)}: “${argA.line}”${argB && other ? ` ${nameOf(other)}: “${argB.line}”` : ''} — ${verdict.decree}`;
+  const precedents = ledgerOf(s).filter(e => e.settlementId === d.communityId && e.arbitration?.domain === domainOf(d) && e.kind === 'ruling').slice(-2);
+  const decree = `${nameOf(asker)}: “${argA.line}”${argB && other ? ` ${nameOf(other)}: “${argB.line}”` : ''} — ${verdict.decree}${law.stage !== 'custom' ? ` Both sides were heard under the ${law.stage === 'court' ? 'standing court' : 'recorded hearing'}; ${precedents.length ? `the rulings of years ${precedents.map(e => e.year).join(' and ')} were considered, with this case judged on its own grounds` : 'no relevant precedent was found'}.` : ''}`;
   return resolveDispute(s, d, stance, decree, arbiter?.id ?? NEIGHBOURS_ID).state;
 }
 
