@@ -12,7 +12,7 @@ import { definitionAsked } from './dictionary';
 import { cohereResponse } from './coherence';
 import { planSocial, type SocialContext } from './social-conversation';
 import { parseSpeech, type SpeechAct } from './speech';
-import { openReply, TRADE_VERBS } from './open-sentence';
+import { knowledgeReply, openReply, TRADE_VERBS } from './open-sentence';
 import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
@@ -97,6 +97,10 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     }
     // What the interlocutor is doing (story request, correction, challenge, small talk, everyday offer)
     // is answered by the person, from their repertoire, before topic engines get a chance to misread it.
+    // "What do you know about X?" is answered from the encyclopedia as far as this person could know it.
+    const about = asked.toLowerCase().match(/\b(?:tell me (?:about|of)|what do you know (?:about|of)|do you know (?:anything )?(?:about|of)|know anything (?:about|of)|heard (?:of|about)|what can you tell me about)\s+(?:the |a |an |your |any )?([a-z]+)/)?.[1];
+    const learned = about && !mode.simulation ? knowledgeReply(s, c, about, `the ${(c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase()}'s work`, `${c.id}:${asked}`) : undefined;
+    if (learned && !prior?.recent?.includes(learned)) return keep({ body: `“${cohereResponse(voiced(personaOf(s, c), learned, `${c.id}:${asked}`, true))}”`, intent: 'lore', memory: { asked, reply: learned, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), learned].slice(-24), thread: undefined, fact: undefined, social: prior?.social, mood: prior?.mood } });
     const move = answerMove(s, c, asked, prior);
     if (move) {
       let said = cohereResponse(move.body);

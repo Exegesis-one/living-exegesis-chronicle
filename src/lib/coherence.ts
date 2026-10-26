@@ -15,5 +15,5 @@ function smooth(text: string): string {
 
 /** Quotes may contain a player's wording or a corpus excerpt: keep them byte-for-byte. */
 export function cohereResponse(text: string): string {
-  return text.split(/(“[^”]*”|"[^"]*")/g).map((part, i) => i % 2 ? part : smooth(part)).join('').trim();
+  return text.split(/(“[^”]*”|"[^"]*")/g).map((part, i) => i % 2 ? part : smooth(part)).join('').trim().replace(/\b([Aa]) (?=[aeio][a-z])/g, '$1n ');
 }
