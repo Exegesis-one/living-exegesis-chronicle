@@ -148,7 +148,7 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
     heard = { register: heard.register, delta: 0 }; // asking again is never charming
     const patience = prior.patience - 1;
     if (patience <= 0) {
-      const reply = `${who} turns back to ${w.place} and does not look up again. “Go on. I've work, and you've had your answers.”`;
+      const reply = `${who} turns back to ${w.place} and does not look up again. “Go on. You've had your answers.”`;
       return done(note(s, c, `${who} is done with you`, reply, -1, 'The stranger would not stop asking the same thing.'), reply, { patience: 0, frame: 'hostile' });
     }
     return done(s, say(pick(PERSIST[t], seed)), { patience });

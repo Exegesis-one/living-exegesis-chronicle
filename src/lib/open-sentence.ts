@@ -117,7 +117,7 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
       : `${cap1(r.object)}? ${at([`I've little to say about that.`, `That's not something a ${trade} thinks on.`, `Ask someone who knows more of it than me.`], seed)}`];
   }
   if (r.frame === 'command') return [m.temperament === 'irritable' ? `Don't order me about.` : `What do you want me to ${r.verb}, exactly?`];
-  return [at([`I've no answer to that. My mind's on ${work}.`, `Hm. Go on — what are you after?`, `Say what you want plainly.`], seed)];
+  return [at([`I've no answer to that. But tell me — what brings you this way?`, `Hm. Go on — what are you after?`, `Say what you want plainly.`], seed)];
 }
 
 const first = (t: string) => t.replace(/^[A-Z][a-z]+, /, '').replace(/^(?:a |the )?(?:name|term) (?:properly |popularly |commonly |generally )?(?:given|applied|used|restricted)(?: to| for)?(?: the)? /, 'the ').split(/(?<=[a-z]{2})\. /)[0]!.replace(/[.…]+$/, '');
