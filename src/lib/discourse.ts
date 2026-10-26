@@ -46,7 +46,7 @@ export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, pr
   const move = moveOf(asked); if (!move) return undefined;
   const p = personaOf(s, c), mood0 = prior?.mood ?? 0, seed = `${c.id}:${asked}:${prior?.turns ?? 0}`;
   const recent = prior?.recent ?? [], trust = (c.bonds?.['player'] ?? 0) + mood0;
-  const say = (text: string, intent: string, dm = 0, dropTopic = false): DiscourseReply => ({ body: voiced(p, text, seed), intent, mood: Math.max(-3, Math.min(3, mood0 + dm)), dropTopic });
+  const say = (text: string, intent: string, dm = 0, dropTopic = false): DiscourseReply => ({ body: voiced(p, text, seed, intent === 'story'), intent, mood: Math.max(-3, Math.min(3, mood0 + dm)), dropTopic });
   const t = asked.toLowerCase();
   switch (move) {
     case 'correction': {

@@ -57,9 +57,9 @@ export function personaOf(s: AmnesiacState, c: CharacterCard): Persona {
 }
 
 /** Their voice over a planned line: oaths and pet phrases sparingly, short speakers cut to the bone. */
-export function voiced(p: Persona, text: string, seed: string): string {
+export function voiced(p: Persona, text: string, seed: string, long = false): string {
   let t = text.trim();
-  if (p.terse) t = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+  if (p.terse && !long) t = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
   const r = (hash(seed) >>> 0) % 10;
   if (r < 2) t = `${p.oath}. ${t}`;
   else if (r === 3 && !p.terse) t = t.replace(/[.!]$/, `, ${p.pet}.`);

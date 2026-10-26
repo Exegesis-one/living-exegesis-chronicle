@@ -28,7 +28,7 @@ export function storiesOf(s: AmnesiacState, c: CharacterCard): Told[] {
   for (const i of incidentsOf(s, c).slice(0, 3)) out.push({ text: `When I was ${i.age} — ${low(i.text)}. ${i.quirk ? `Ever since, ${low(i.quirk)}.` : ''}`.trim(), source: 'childhood' });
   for (const m of neighbourhoodOf(s, c).slice(0, 3)) {
     const e = m.episodes[0]; const o = s.characters.find(x => x.id === m.otherId);
-    if (e && o) out.push({ text: `There was the year ${e.text.replace(/\{a\}|\bI\b/g, 'I')} — that was with ${nameOf(o)}. We've been ${m.tone === 'close' ? 'thick as thieves' : m.tone === 'bitter' ? 'at odds' : m.tone === 'wary' ? 'careful with each other' : 'easy together'} since.`, source: 'neighbour' });
+    if (e && o) out.push({ text: `There was the year ${e.text.replace(/\{a\}|\bI\b/g, 'I')} ${e.text.includes(nameOf(o)) ? '' : ` — that was with ${nameOf(o)}`}. We've been ${m.tone === 'close' ? 'thick as thieves' : m.tone === 'bitter' ? 'at odds' : m.tone === 'wary' ? 'careful with each other' : 'easy together'} since.`, source: 'neighbour' });
   }
   for (const st of lifeOf(c).stories ?? []) out.push({ text: `${nameOf(s.characters.find(x => x.id === st.fromId))} told me how ${low(st.text)}. ${st.held === 'doubts' ? 'I don\'t believe a word of it.' : st.held === 'in part' ? 'Some of it may be true.' : 'I believe it.'}`, source: 'heard' });
   return out;
