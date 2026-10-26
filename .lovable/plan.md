@@ -82,6 +82,12 @@ A resident's model is a weighted mix of these moves. Most lean on one school, bu
 - Wording learns too. In the pre-game exchanges, shapes that win arguments get weighted up and spread to neighbours; shapes that fail fade. Each community ends up with its own phrasing.
 - No exact repeats: each person avoids shapes they've already used in the conversation.
 
+### 9. A web of word meanings from the dictionary
+- Expand to the full public-domain Webster's 1913, about 100,000 words, loaded in pieces as needed.
+- Link every word to the words in its definitions, so meanings form a network that can be followed outward several steps.
+- When you say something, the resident follows those links out from your words, through their own lens, to what they know: their beliefs, trade, everyday objects and the myth. That is how they work out what you mean, including words and phrases they've never met.
+- Links they use often get stronger, so each person builds up their own associations over a lifetime.
+
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
 - A spread test: 30 residents asked the same 10 questions must give clearly different answers, keyed to their personality.
@@ -101,6 +107,7 @@ Characters will feel far more like distinct people with things to say. They stil
 - `myth-model.ts`: interpretive operators per school (building on `philosophy.ts` thinkers and `hermeneutics.ts` operators); `ModelWeights` per resident (about 20 numbers, saved, optional); `readEpisode(model, episode)` returns a reading of claim, lesson and confidence.
 - `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
 - `phrasing.ts`: extracts sentence templates (clause skeletons with slots) from the corpus at boot and caches them; `phrase(meaning, speaker)` fills a template weighted by book heritage, school and learned shape weights; shape weights are trained in `myth-colloquy` and saved compactly per community.
+- `word-web.ts`: definition graph (headword → content words of its definitions, stemmed), built lazily from a full Webster 1913 file split into lazy-loaded letter chunks under `public/`; `spread(words, lens, depth)` returns weighted related concepts; `understand(text, c)` maps the result to the resident's web of belief, trade, ontology and myth episodes. Link reinforcement is saved per resident as a small bounded map. `scripts/build-dictionary.py` is extended to produce the full chunked set with licence and provenance.
 - `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
