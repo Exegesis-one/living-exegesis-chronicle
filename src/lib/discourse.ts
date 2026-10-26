@@ -25,7 +25,7 @@ export function moveOf(text: string): Move | undefined {
   const t = text.toLowerCase().replace(/[“”"]/g, '').trim();
   if (/^(no,? )?(i (didn'?t|did not|never) (ask|say|mean)|that'?s not what i (asked|said|meant)|i (asked|was asking) (about|for)|i meant\b|not what i asked)/.test(t) || /\bi (asked|was asking) (about|for)\b|\bthat'?s not what i\b/.test(t)) return 'correction';
   if (/\b(do you have a problem|what'?s your problem|got a problem|you got a problem|what are you looking at|something to say)\b/.test(t)) return 'challenge';
-  if (/\b(story|stories|tale|tales|legend|myth)\b/.test(t) && !/\bwhy\b/.test(t)) return 'story';
+  if (/\b(story|stories|tale|tales|legend|myth)\b/.test(t) && !/\b(why|wrong|false|lie|lies|think|believe|true)\b/.test(t)) return 'story';
   if (/\b(secret|never told|tell me something true)\b/.test(t)) return 'secret';
   if (/\b(what do you (want|wish for|hope for)|what are you after|what do you fear|what scares you|afraid of)\b/.test(t)) return 'wants';
   if (/\b(what do you (think|make) of|how do you feel about|your opinion of)\b/.test(t)) return 'opinion';
@@ -35,7 +35,7 @@ export function moveOf(text: string): Move | undefined {
   if (/^(how are you|how'?s it going|how do you do|how have you been|are you well|how'?s life)\b/.test(t)) return 'howareyou';
   if (/\b(beautiful|handsome|pretty|gorgeous|kiss|darling|sweetheart|lovely eyes|fancy you|marry me)\b/.test(t)) return 'flirt';
   if (/\b(haha|lol|joke|kidding|only joking)\b/.test(t)) return 'joke';
-  if (/\b(how about|want|would you like|can i (give|get|offer)|let me|i('ll| will| can) (give|get|buy|offer)|fancy)\b/.test(t) && EVERYDAY.some(e => e.re.test(t))) return 'everyday-offer';
+  if (/\b(how about|want|would you like|can i (give|get|offer)|let me|i('ll| will| can) (give|get|buy|offer)|fancy)\b/.test(t) && EVERYDAY.some(e => e.re.test(t)) && !/\b(gift|in return|for nothing|trade|swap|for your|coin|pay)\b/.test(t)) return 'everyday-offer';
   if (/^(life|the world|people|everyone|nobody|work|time|it)('?s| is| are)? .{3,}/.test(t) && !/\?$/.test(t)) return 'remark';
   return undefined;
 }

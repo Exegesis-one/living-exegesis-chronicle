@@ -387,7 +387,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     if (cadence === 1 && !definition) body = body.replace(/\. (I|The|A|An|That|This|It|We|They|He|She|My|Our|But|And)\b/, (_, n: string) => `; ${n === 'I' ? n : n.toLowerCase()}`);
     if (cadence === 3) body = body.replace(/^I don't /, 'I honestly don\'t ');
   }
-  if (!mode.simulation && !definition) body = voiced(personaOf(s, c), body, `${c.id}:${turn}:${asked}`);
+  if (!mode.simulation && !definition && context.kind === 'ambient') body = voiced(personaOf(s, c), body, `${c.id}:${turn}:${asked}`);
   body = cohereResponse(body);
   const memory: ConversationMemory = { asked, reply: body, fact, mood: prior?.mood, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
   return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
