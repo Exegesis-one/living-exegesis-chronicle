@@ -4,7 +4,7 @@
 // answer more fully. Pure and deterministic; no AI.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
-import { dictionaryEntry } from './dictionary';
+import { articleOf, bridge, familiarity, knownWorld, lensOf, meaningOf } from './lexicon';
 import { educatedReply } from './education';
 import { lifeOf } from './livelihood';
 import { capacitiesOf } from './niche';
@@ -50,7 +50,7 @@ export function readSentence(text: string, trade: string): OpenReading {
   const content = contentWords(t);
   // Only a sentence with no recognisable word at all is treated as foreign speech; the excerpted
   // dictionary lacks many inflections, so one missing word is not proof of nonsense.
-  const known = (w: string) => [w, w.replace(/(ed|ing|es|s)$/, ''), w.replace(/(ied|ies)$/, 'y'), w.replace(/(.)\1(ed|ing)$/, '$1')].some(x => x.length > 2 && dictionaryEntry(x));
+  const known = (w: string) => [w, w.replace(/(ed|ing|es|s)$/, ''), w.replace(/(ied|ies)$/, 'y'), w.replace(/(.)\1(ed|ing)$/, '$1')].some(x => x.length > 2 && meaningOf(x));
   const unknown = content.length > 0 && !content.some(known) ? content[0] : undefined;
   const object = content.find(known);
   if (/\?$/.test(t) || /^(who|what|where|when|why|how|is|are|do|does|did|can|could|will|would)\b/.test(t)) return { frame: 'question', object, unknown };
@@ -95,6 +95,9 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
     const v = r.verb!, o = (r.object ?? '').trim();
     return [`${cap1(v)}${o ? ` ${o === 'me' ? 'you' : o}` : ''}? I'm a ${trade}, not one who would ${v}. ${adept ? `Find whoever does that work here — or tell me why you'd ask a ${trade}.` : `Ask elsewhere.`}`];
   }
+  // Asked what they know of a subject: the encyclopedia, as far as this person could know it.
+  const about = asked.toLowerCase().match(/\b(?:tell me (?:about|of)|what do you know (?:about|of)|do you know (?:anything )?(?:about|of)|know anything (?:about|of)|heard (?:of|about)|what can you tell me about)\s+(?:the |a |an |your )?([a-z]+)/)?.[1];
+  if (about) { const k = knowledgeReply(s, c, about, work, seed); if (k) return [k]; }
   // Everyone was schooled as a child: answer any common subject from their own taught opinion.
   const taught = educatedReply(s, c, asked);
   if (taught) return [taught];
@@ -103,13 +106,36 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
       : `I don't know the word "${r.unknown}". Say it plainer.`];
   }
   if (r.object) {
-    const gloss = dictionaryEntry(r.object)?.gloss.replace(/[.;].*$/, '');
+    const gloss = meaningOf(r.object)?.gloss;
     if (r.frame === 'command') return [`${cap1(r.verb!)} ${r.object}? ${m.temperament === 'irritable' ? `Do it yourself.` : `Why should I, and what's it to you?`}`];
-    // Definitions answer only explicit definition requests; here a meaning is offered as understanding, not a recital.
+    // Definitions answer only explicit definition requests; here the word web carries the meaning
+    // across to something this person knows, through their own books and myth.
     void gloss;
+    const walk = associateLine(s, c, r.object, work, seed);
+    if (walk) return [walk];
     return [adept ? `${cap1(r.object)}? ${at([`I know a little of it, though it's far from ${work}. What about it?`, `Now that's a turn from ${work}. Go on.`, `I'd have to think on that. What's your interest?`], seed)}`
       : `${cap1(r.object)}? ${at([`I've little to say about that.`, `That's not something a ${trade} thinks on.`, `Ask someone who knows more of it than me.`], seed)}`];
   }
   if (r.frame === 'command') return [m.temperament === 'irritable' ? `Don't order me about.` : `What do you want me to ${r.verb}, exactly?`];
   return [at([`I've no answer to that. My mind's on ${work}.`, `Hm. Go on — what are you after?`, `Say what you want plainly.`], seed)];
+}
+
+const first = (t: string) => t.replace(/^[A-Z][a-z]+, /, '').split(/(?<=[a-z]{2})\. /)[0]!.replace(/[.…]+$/, '');
+/** What a resident can say of a subject: an expert speaks fully, the schooled from a lesson, others by hearsay or by walking the word web. */
+export function knowledgeReply(s: AmnesiacState, c: CharacterCard, topic: string, work: string, seed: string): string | undefined {
+  const a = articleOf(topic), f = familiarity(s, c, topic);
+  if (a && f === 'expert') return `${cap1(a.topic)}? That I know. ${cap1(first(a.text))}. It's bread and salt to ${work}.`;
+  if (a && f === 'schooled') return `${at(['My teacher made us learn it', 'We had it at lessons as children', 'I took an interest, once'], seed)}: ${first(a.text).split(/[,;]/).slice(0, 2).join(',')}. More than that I couldn't swear to.`;
+  if (a && f === 'hearsay') return `Only hearsay. They say ${first(a.text).split(/[,;]/)[0]!.replace(/^a /, 'it is a ').replace(/^the /, 'it is the ')} — but I've never had to know it.`;
+  return associateLine(s, c, topic, work, seed) ?? (a ? `${cap1(a.topic)}? Not a thing I know. Ask a learned person.` : undefined);
+}
+
+/** Walk the word web from an unfamiliar word to the listener's own world, and speak from where it lands. */
+export function associateLine(s: AmnesiacState, c: CharacterCard, word: string, work: string, seed: string): string | undefined {
+  const w = word.toLowerCase().trim().split(/\s+/).pop() ?? '';
+  if (!meaningOf(w)) return undefined;
+  const path = bridge(w, knownWorld(s, c), lensOf(s, c));
+  if (!path || path.length < 2) return undefined;
+  const end = path[path.length - 1]!, mid = path.slice(1, -1);
+  return `${cap1(w)}? ${mid.length ? `That runs to ${mid.join(', then ')}, and so to ${end}` : `That puts me in mind of ${end}`} — ${at([`and ${end} I know from ${work}`, `and ${end} is something I can speak to`, `which is as near as ${work} comes to it`], seed)}. What about it?`;
 }
