@@ -149,3 +149,10 @@
 - [x] Every resident schooled by local elders across eight common domains, asking questions shaped by their capacities; keeps or rejects each lesson.
 - [x] One or two personal passions per resident answered with depth.
 - [x] Staged loading screen while the world's history and schooling are prepared.
+
+## Deeper NPCs (approved plan, staged)
+- [x] Stage 1: personas, repertoire (stories, opinions, news, work life), conversation moves (corrections, story requests, challenges, small talk, flirting, everyday offers), no stock "What makes you ask?", no dictionary recitals, vivid 12 + lasting 40 memories
+- [x] Webs of belief, reason-giving, reason-judged disputes
+- [ ] Stage 2: full Webster 1913 word web with usage links per book and myth links; curated Britannica 1911 knowledge gated by who would know it
+- [ ] Stage 3: master myth (books translated through each other), per-resident interpretive models (Spinozist, Humean, Kantian, Socratic, Jamesian, Leibnizian), models of other minds, 10,000+ pre-game exchanges
+- [ ] Stage 4: learned wording from book sentence shapes, trained by argument success
