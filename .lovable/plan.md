@@ -86,7 +86,11 @@ A resident's model is a weighted mix of these moves. Most lean on one school, bu
 - Expand to the full public-domain Webster's 1913, about 100,000 words, loaded in pieces as needed.
 - Link every word to the words in its definitions, so meanings form a network that can be followed outward several steps.
 - When you say something, the resident follows those links out from your words, through their own lens, to what they know: their beliefs, trade, everyday objects and the myth. That is how they work out what you mean, including words and phrases they've never met.
-- Links they use often get stronger, so each person builds up their own associations over a lifetime.
+- **Usage layer:** run the dictionary through every public-domain text we hold. For each word, record which words it actually appears near, and in which book. This adds how words are really used to what they mean, and each book gives a word its own shades (Burton's "melancholy" is not Ecclesiastes' "vanity").
+- **Myth layer:** run the dictionary through the master myth as well, so words pick up mythic links (water → the flood → punishment or necessity, depending on how you read it).
+- One combined web: definition links, usage links per book, and myth links, each traced to its source.
+- **Pre-game training:** in the 10,000+ exchanges, residents use this web to understand each other, find common ground and spot when they mean different things by the same word. Links that help them win or settle an argument get stronger for that person and spread to their neighbours. Links that mislead them weaken.
+- **Keeps learning in play:** your conversations and new events keep reshaping each person's links, so their associations grow over a lifetime.
 
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
@@ -108,6 +112,7 @@ Characters will feel far more like distinct people with things to say. They stil
 - `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
 - `phrasing.ts`: extracts sentence templates (clause skeletons with slots) from the corpus at boot and caches them; `phrase(meaning, speaker)` fills a template weighted by book heritage, school and learned shape weights; shape weights are trained in `myth-colloquy` and saved compactly per community.
 - `word-web.ts`: definition graph (headword → content words of its definitions, stemmed), built lazily from a full Webster 1913 file split into lazy-loaded letter chunks under `public/`; `spread(words, lens, depth)` returns weighted related concepts; `understand(text, c)` maps the result to the resident's web of belief, trade, ontology and myth episodes. Link reinforcement is saved per resident as a small bounded map. `scripts/build-dictionary.py` is extended to produce the full chunked set with licence and provenance.
+- Usage and myth layers: an offline build script computes windowed co-occurrence (PMI-weighted, top-k neighbours per word) for each corpus book and for the generated master myth, and ships them as compact per-book edge files; the myth layer is computed at book start from the seeded master myth. `spread` mixes definition, per-heritage usage and myth edges with weights from the resident's lens. Edge weights for each resident are trained in `myth-colloquy` (reinforced when understanding leads to a reward) and saved as a bounded top-N delta map.
 - `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
