@@ -44,6 +44,8 @@ export interface DiscourseReply { body: string; intent: string; mood: number; dr
 /** Answers the move, or undefined so the ordinary engine takes over. Mood runs -3..3 across the conversation. */
 export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, prior: ConversationMemory | undefined): DiscourseReply | undefined {
   const move = moveOf(asked); if (!move) return undefined;
+  // A pending offer or claim owns plain remarks: "it is a gift" answers the offer, not the weather.
+  if (move === 'remark' && prior?.social) return undefined;
   const p = personaOf(s, c), mood0 = prior?.mood ?? 0, seed = `${c.id}:${asked}:${prior?.turns ?? 0}`;
   const recent = prior?.recent ?? [], trust = (c.bonds?.['player'] ?? 0) + mood0;
   const say = (text: string, intent: string, dm = 0, dropTopic = false): DiscourseReply => ({ body: voiced(p, text, seed, intent === 'story'), intent, mood: Math.max(-3, Math.min(3, mood0 + dm)), dropTopic });
