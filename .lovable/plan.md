@@ -76,6 +76,12 @@ A resident's model is a weighted mix of these moves. Most lean on one school, bu
 
 **Will it work?** Yes, as a way of thinking. Each person really applies a distinct reading procedure, and those procedures really evolve by competing, so their answers come from a model rather than a script. It is not a language model: the wording still comes from built-up sentence parts in each person's voice, so the prose will be varied but not unlimited.
 
+### 8. Learned wording from the books
+- Pull thousands of sentence shapes out of the six books and any added public-domain text: where the subject sits, how clauses link up ("for as much as…", "and yet…", "it is not that… but that…"), and their rhythm.
+- A resident's planned meaning (a claim, a reason, a lesson, a story beat) is poured into a shape from their own book and school, then cleaned up for grammar.
+- Wording learns too. In the pre-game exchanges, shapes that win arguments get weighted up and spread to neighbours; shapes that fail fade. Each community ends up with its own phrasing.
+- No exact repeats: each person avoids shapes they've already used in the conversation.
+
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
 - A spread test: 30 residents asked the same 10 questions must give clearly different answers, keyed to their personality.
@@ -94,6 +100,7 @@ Characters will feel far more like distinct people with things to say. They stil
 - `master-myth.ts`: seeded book-through-book translation of themes and key words, applied to myth text only; output is episodes of cited propositions, built once per book and cached. Extends the existing `etiology.ts`/`mythos.ts` rather than replacing them.
 - `myth-model.ts`: interpretive operators per school (building on `philosophy.ts` thinkers and `hermeneutics.ts` operators); `ModelWeights` per resident (about 20 numbers, saved, optional); `readEpisode(model, episode)` returns a reading of claim, lesson and confidence.
 - `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
+- `phrasing.ts`: extracts sentence templates (clause skeletons with slots) from the corpus at boot and caches them; `phrase(meaning, speaker)` fills a template weighted by book heritage, school and learned shape weights; shape weights are trained in `myth-colloquy` and saved compactly per community.
 - `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
