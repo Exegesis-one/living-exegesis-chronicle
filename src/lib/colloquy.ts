@@ -152,7 +152,7 @@ export function strategyOf(text: string): Strategy | undefined {
   return undefined;
 }
 export function learningOf(s: AmnesiacState, c: CharacterCard): ConversationLearning | undefined {
-  return c.communityId ? colloquyOf(s, c.communityId)?.talkers[c.id]?.learning : undefined;
+  return s.world?.civic?.profiles[c.id]?.learning ?? (c.communityId ? colloquyOf(s, c.communityId)?.talkers[c.id]?.learning : undefined);
 }
 export function colloquialReception(s: AmnesiacState, c: CharacterCard, text: string): number {
   const st = strategyOf(text), col = c.communityId ? colloquyOf(s, c.communityId) : undefined;
@@ -173,5 +173,5 @@ export function feudsOf(s: AmnesiacState, c: CharacterCard): { otherId: string; 
   return [...count].filter(([, n]) => n >= 2).map(([otherId, clashes]) => ({ otherId, clashes }));
 }
 export function fluencyOf(s: AmnesiacState, c: CharacterCard): number {
-  return c.communityId ? colloquyOf(s, c.communityId)?.talkers[c.id]?.fluency ?? 0 : 0;
+  return s.world?.civic?.profiles[c.id]?.reward ?? (c.communityId ? colloquyOf(s, c.communityId)?.talkers[c.id]?.fluency ?? 0 : 0);
 }

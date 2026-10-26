@@ -154,6 +154,8 @@
 - [x] Stage 1: personas, repertoire (stories, opinions, news, work life), conversation moves (corrections, story requests, challenges, small talk, flirting, everyday offers), no stock "What makes you ask?", no dictionary recitals, vivid 12 + lasting 40 memories
 - [x] Webs of belief, reason-giving, reason-judged disputes
 - [x] Stage 2: full Webster 1913 word web (83,801 words) with usage links per book and myth links; 3,957 Britannica 1911 articles gated by who would know them
-- [ ] Stage 2 follow-up: successful conversations strengthen the word links people use (learning on the web itself)
-- [ ] Stage 3: master myth (books translated through each other), per-resident interpretive models (Spinozist, Humean, Kantian, Socratic, Jamesian, Leibnizian), models of other minds, 10,000+ pre-game exchanges
+- [x] Stage 2 follow-up: successful civic exchanges strengthen saved word-link deltas used by the lexicon.
+- [x] Stage 3 baseline: five source-traced founding episodes with chained motif readings; saved philosophical interpretations, bounded fallible neighbour models and 10,000 initiated exchanges per opening resident. Prose remains rule-based rather than an unconstrained language model.
+- [x] Build 10,000 initiated reason exchanges per NPC with saved learning, strategic deception and imitation; record every simulated verdict and grow precedent-based legal institutions through active play.
+- [x] Verify loading, trained dialogue, opened Chronicle proceedings and save/reload end to end; browser reported no errors and the generated save stayed below 1.7 MB.
 - [ ] Stage 4: learned wording from book sentence shapes, trained by argument success

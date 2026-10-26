@@ -90,6 +90,17 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     return { ...r, memory: { ...r.memory, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
   };
   if (context.kind !== 'council' && context.kind !== 'argument') {
+    const profile = s.world?.civic?.profiles[c.id];
+    const socialAct = parseSpeech(asked).act;
+    const mythQuestion = !['insult', 'threat', 'offer', 'request', 'promise'].includes(socialAct) && /\b(myth|gods?|creation|first law|flood|first death|founding quarrel)\b/i.test(asked);
+    const mindQuestion = /\bwho disagrees\b/i.test(asked) || profile?.minds.some(m => /\b(think|believe)\b/i.test(asked) && asked.toLowerCase().includes(name(s.characters.find(x => x.id === m.id)).toLowerCase())) === true;
+    if (!mode.simulation && profile && (mythQuestion || mindQuestion)) {
+      const other = mindQuestion ? profile.minds.find(m => asked.toLowerCase().includes(name(s.characters.find(x => x.id === m.id)).toLowerCase())) ?? profile.minds[0] : undefined;
+      const episodeIndex = /flood/i.test(asked) ? 2 : /death/i.test(asked) ? 3 : /law/i.test(asked) ? 1 : /quarrel/i.test(asked) ? 4 : 0;
+      const held = profile.readings[episodeIndex];
+      const said = other ? `From our ${other.observed} exchanges, I think ${name(s.characters.find(x => x.id === other.id))} holds that ${other.belief}. They ${other.aboutMe}. That is my impression, not their private mind.` : held ? `I read it this way: ${held.claim}. Because ${held.reason}. ${held.fromId ? `I reconsidered after hearing ${name(s.characters.find(x => x.id === held.fromId))}.` : 'I still leave room for a better account.'}` : undefined;
+      if (said) return keep({ body: `“${cohereResponse(said)}”`, intent: 'reasoned', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), fact: { topic: 'myth', claim: held?.claim ?? other?.belief ?? '', source: 'interpretation' } } });
+    }
     const hit = findContradiction(claims, asked);
     if (hit) {
       const said = answerContradiction(s, c, hit, toKin);

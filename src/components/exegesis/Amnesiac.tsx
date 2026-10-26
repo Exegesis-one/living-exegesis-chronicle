@@ -327,6 +327,7 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
         {heard && <details><summary className="label cursor-pointer">Overheard ({heard.success ? 'went well' : 'went badly'})</summary>
           <ul className="mt-1 space-y-1 italic">{heard.lines.map((l, i) => <li key={i}><span className="not-italic font-display">{who(l.by)}:</span> “{l.text}”</li>)}</ul></details>}
       </div>; })()}
+    {s.world?.civic?.profiles[c.id] && <p className="text-sm text-indigo">{s.world.civic.profiles[c.id]?.exchanges.toLocaleString()} reason exchanges · {s.world.civic.profiles[c.id]?.wins.toLocaleString()} successful · {s.world.civic.profiles[c.id]?.exposed} false claims exposed</p>}
     {(() => { const w = webOf(s, c), held = w.nodes.filter(n => n.layer !== 'core').slice(0, 5);
       return <details className="text-sm"><summary className="label cursor-pointer">Web of belief · reasons like a {w.stance} (cares for coherence {Math.round(w.coherence * 100)}%)</summary>
         <ul className="mt-1 space-y-1">{held.map(n => <li key={n.id}><span className="label">{n.layer}</span> {n.claim} <span className="text-muted-foreground">— because {n.ground.text}</span></li>)}</ul></details>; })()}
