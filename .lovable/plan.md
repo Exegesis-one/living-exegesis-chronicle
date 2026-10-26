@@ -92,6 +92,23 @@ A resident's model is a weighted mix of these moves. Most lean on one school, bu
 - **Pre-game training:** in the 10,000+ exchanges, residents use this web to understand each other, find common ground and spot when they mean different things by the same word. Links that help them win or settle an argument get stronger for that person and spread to their neighbours. Links that mislead them weaken.
 - **Keeps learning in play:** your conversations and new events keep reshaping each person's links, so their associations grow over a lifetime.
 
+### 10. Encyclopedias: detailed knowledge of the world
+- Add the public-domain **Encyclopaedia Britannica, 11th edition (1911)**, possibly with Chambers's, as a bundled offline source. The full Britannica is very large, so we take a chosen selection (crafts, farming, animals, plants, weather, medicine, law, religion, myth, history, astronomy, music, games, about several thousand articles) and load it in pieces as needed.
+- Each article becomes facts with a source, and its text also feeds the word web's usage layer.
+- **Not everyone knows everything.** What a person knows depends on their trade, schooling, passions, kin and the books their settlement holds. A miller knows mills in depth, a healer knows herbs and fevers, a curious child knows a scattering of odd facts. Knowledge passes between people in conversation and can get garbled as it does.
+
+### 11. What they believe others believe
+Each person keeps a model of the people they know:
+- **In general:** how they think a neighbour reads the myth, what that neighbour values, what school of thought they hold, and which arguments work on them.
+- **About themselves:** whether they think that person trusts, respects, fears, resents or desires them, and what that person wants from them.
+- **About you:** what they think you're after and whether you can be trusted.
+
+These models are built from real exchanges, gossip, rulings and watching others. They can be wrong, and are corrected when the two actually talk. They shape behaviour:
+- arguing with what they expect the other person to accept;
+- knowing who to flatter, avoid or bring in on their side;
+- lying when they think the other person won't check;
+- answering you with "Ena thinks the flood was punishment, but she only says that because of her father."
+
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
 - A spread test: 30 residents asked the same 10 questions must give clearly different answers, keyed to their personality.
@@ -112,6 +129,8 @@ Characters will feel far more like distinct people with things to say. They stil
 - `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
 - `phrasing.ts`: extracts sentence templates (clause skeletons with slots) from the corpus at boot and caches them; `phrase(meaning, speaker)` fills a template weighted by book heritage, school and learned shape weights; shape weights are trained in `myth-colloquy` and saved compactly per community.
 - `word-web.ts`: definition graph (headword → content words of its definitions, stemmed), built lazily from a full Webster 1913 file split into lazy-loaded letter chunks under `public/`; `spread(words, lens, depth)` returns weighted related concepts; `understand(text, c)` maps the result to the resident's web of belief, trade, ontology and myth episodes. Link reinforcement is saved per resident as a small bounded map. `scripts/build-dictionary.py` is extended to produce the full chunked set with licence and provenance.
+- `encyclopedia.ts` + `scripts/build-encyclopedia.py`: curated Britannica 1911 subset, chunked lazy JSON under `public/`, articles as cited facts with topic tags; `knowsArticle(c, id)` gates by a seeded pass over schooling, trade, passions, kin and heritage; facts enter `belief-web` as heard/teacher grounds and their text feeds the usage layer.
+- `other-minds.ts`: per-resident bounded `models` map (otherId → { beliefs: claim→confidence, aboutMe: trust/respect/fear/grievance/intent guesses }), optional and saved. Updated in `myth-colloquy`, `colloquy`, disputes and gossip; it may be wrong, and is corrected against the other person's real stated readings when the two talk. Consulted by argument planning, recruit/barter, disputes and the player-facing answers ("what does X think of you?").
 - Usage and myth layers: an offline build script computes windowed co-occurrence (PMI-weighted, top-k neighbours per word) for each corpus book and for the generated master myth, and ships them as compact per-book edge files; the myth layer is computed at book start from the seeded master myth. `spread` mixes definition, per-heritage usage and myth edges with weights from the resident's lens. Edge weights for each resident are trained in `myth-colloquy` (reinforced when understanding leads to a reward) and saved as a bounded top-N delta map.
 - `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
