@@ -27,7 +27,7 @@ def short(t, n=110):
 entries = {}
 for e in src:
   w = e.get('word', '')
-  if not re.fullmatch(r"[A-Za-z][a-z]+", w): continue
+  if not re.fullmatch(r"[A-Za-z]{2,}", w): continue
   w = w.lower()
   defs = [d for d in e.get('definitions', []) if d and not d.startswith('"')]
   if not defs: continue
