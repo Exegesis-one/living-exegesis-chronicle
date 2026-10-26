@@ -58,8 +58,27 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   pausedRef.current = paused;
   // Saves are debounced, so compression never blocks each action; flushed on hide/exit.
   const latest = useRef(s); latest.current = s;
+  // Autosave compression runs in a background worker; the main thread only encodes.
+  const worker = useRef<Worker | null>(null), jobId = useRef(0);
   useEffect(() => {
-    const t = setTimeout(() => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } }, 4000);
+    try {
+      const w = new Worker(new URL('../../lib/save-worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<{ id: number; packed: string }>) => {
+        if (e.data.id !== jobId.current) return; // a newer save superseded this one
+        try { localStorage.setItem(AMNESIAC_SAVE_KEY, e.data.packed); } catch { /* storage full */ }
+      };
+      worker.current = w;
+      return () => { w.terminate(); worker.current = null; };
+    } catch { return; }
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const w = worker.current;
+      try {
+        if (w) w.postMessage({ id: ++jobId.current, encoded: encodeBook(latest.current) });
+        else localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current));
+      } catch { /* storage full */ }
+    }, 4000);
     return () => clearTimeout(t);
   }, [s]);
   useEffect(() => {
