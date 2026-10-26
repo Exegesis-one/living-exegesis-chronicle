@@ -33,7 +33,7 @@ export function moveOf(text: string): Move | undefined {
   if (/\b(what'?s it like (being|to be)|do you (like|enjoy|love|hate) (your|the) (work|job|trade)|how'?s (work|the work))\b/.test(t)) return 'worklife';
   if (/^(sorry|i'?m sorry|my apologies|apologies|forgive me|pardon)\W*$/.test(t)) return 'apology';
   if (/^(how are you|how'?s it going|how do you do|how have you been|are you well|how'?s life)\b/.test(t)) return 'howareyou';
-  if (/\b(beautiful|handsome|pretty|gorgeous|kiss|darling|sweetheart|lovely eyes|fancy you|marry me)\b/.test(t)) return 'flirt';
+  if (/\b(kiss|darling|sweetheart|lovely eyes|fancy you|marry me)\b/.test(t) || /\byou(?:'re| are| look)\b.*\b(beautiful|handsome|pretty|gorgeous|lovely)\b/.test(t)) return 'flirt';
   if (/\b(haha|lol|joke|kidding|only joking)\b/.test(t)) return 'joke';
   if (/\b(how about|want|would you like|can i (give|get|offer)|let me|i('ll| will| can) (give|get|buy|offer)|fancy)\b/.test(t) && EVERYDAY.some(e => e.re.test(t)) && !/\b(gift|in return|for nothing|trade|swap|for your|coin|pay)\b/.test(t)) return 'everyday-offer';
   if (/^(life|the world|people|everyone|nobody|work|time|it)('?s| is| are)? .{3,}/.test(t) && !/\?$/.test(t)) return 'remark';

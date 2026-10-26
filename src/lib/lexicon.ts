@@ -110,7 +110,7 @@ export function bridge(input: string, known: Set<string>, lens: Lens = {}, depth
   let frontier = [start];
   for (let d = 0; d < depth && frontier.length; d++) {
     const next: string[] = [];
-    for (const w of frontier) for (const a of associations(w, lens).slice(0, 8)) {
+    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' || d === 0).slice(0, 6)) {
       if (seen.has(a.word)) continue;
       seen.set(a.word, w);
       if (known.has(a.word)) { const path = [a.word]; let p = seen.get(a.word); while (p) { path.unshift(p); p = seen.get(p) ?? null; } return path; }
@@ -126,7 +126,8 @@ export function knownWorld(s: AmnesiacState, c: CharacterCard): Set<string> {
   const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? '').toLowerCase();
   const g = s.world?.communities.find(x => x.id === c.communityId);
   const terrain = s.world?.infill.find(p => p.id === g?.siteId)?.terrain as string | undefined;
-  return new Set([...knownConcepts(trade, terrain), ...trade.split(/\s+/).filter(x => x.length > 2)].map(x => lemma(x) ?? x));
+  const GENERIC = /^(father|mother|son|daughter|man|woman|person|people|child|thing|time|day|year|place|part|name|family|house|home)$/;
+  return new Set([...knownConcepts(trade, terrain), ...trade.split(/\s+/).filter(x => x.length > 2)].map(x => lemma(x) ?? x).filter(x => !GENERIC.test(x)));
 }
 
 /** A resident's lens: the books their heritage favours plus their own community's myth. */
@@ -149,7 +150,9 @@ export function familiarity(s: AmnesiacState, c: CharacterCard, topic: string): 
   const k = capacitiesOf(c);
   if (known.has(w)) return 'expert';
   const sch = schoolingOf(s, c);
-  if (sch.passions.some(p => p.words.test(w)) || sch.lessons.some(l => l.kept && DOMAINS[l.domain].words.test(w))) return 'schooled';
+  // A subject is schooled if it, or what Webster says it is about, falls in a kept lesson or a passion.
+  const about = [w, ...(meaningOf(w)?.links ?? []).slice(0, 4)].join(' ');
+  if (sch.passions.some(p => p.words.test(about)) || sch.lessons.some(l => l.kept && DOMAINS[l.domain].words.test(about))) return 'schooled';
   if (k.cunning + k.plasticity >= 1 || bridge(w, known, lensOf(s, c), 2)) return 'hearsay';
   return 'none';
 }
