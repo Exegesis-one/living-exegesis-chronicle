@@ -8,6 +8,7 @@ import { schoolingOf } from "@/lib/education";
 import { colloquyOf } from "@/lib/colloquy";
 import { compressBook, decodeBook } from "@/lib/book-save";
 import { loadLexicon } from "@/lib/lexicon";
+import { trainCivic } from "@/lib/civic-learning";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
@@ -33,10 +34,11 @@ const STAGES = [
   "Schooling every child: pupils question their teachers",
   "Each mind finds its own passions and opinions",
   "Reading together: questions, disagreements and second thoughts",
+  "Learning to give reasons: ten thousand exchanges for every neighbour",
   "You wake",
 ];
 
-function Loading({ stage, progress }: { stage: number; progress: number }) {
+function Loading({ stage, progress, detail }: { stage: number; progress: number; detail?: string }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-8 px-6 text-center" role="status" aria-live="polite">
       <div className="relative h-24 w-24">
@@ -46,6 +48,7 @@ function Loading({ stage, progress }: { stage: number; progress: number }) {
       <div className="space-y-2">
         <p className="label">The world is being read into being</p>
         <p className="font-display text-2xl">{STAGES[stage]}…</p>
+        {detail && <p className="label">{detail}</p>}
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
         <div className="h-full bg-vermilion transition-all duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -64,7 +67,7 @@ function Page() {
   const [save, setSave] = useState<AmnesiacState | null>(null);
   const [playing, setPlaying] = useState<AmnesiacState | null>(null);
   const [confirm, setConfirm] = useState(false), [error, setError] = useState("");
-  const [loading, setLoading] = useState<{ stage: number; progress: number } | null>(null);
+  const [loading, setLoading] = useState<{ stage: number; progress: number; detail?: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   // A book left open is reopened on reload, so refreshes never drop the player onto the title page.
   useEffect(() => { void loadLexicon(); const p = readSave(); setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }, []);
@@ -91,7 +94,14 @@ function Page() {
       const community = communities[i];
       if (community) colloquyOf(st, community.id);
     }
-    setLoading({ stage: 6, progress: 1 }); await tick();
+    const training = trainCivic(st);
+    for (;;) {
+      const n = training.next();
+      if (n.done) { st = n.value; break; }
+      setLoading({ stage: 6, progress: 0.9 + n.value.completed / Math.max(1, n.value.total) * 0.09, detail: `${n.value.completed.toLocaleString()} / ${n.value.total.toLocaleString()} exchanges` });
+      await tick();
+    }
+    setLoading({ stage: 7, progress: 1 }); await tick();
     setLoading(null); play(st);
   };
   const importBook = async (f?: File) => {
@@ -108,7 +118,7 @@ function Page() {
       <h1 className="text-4xl md:text-6xl">Exegesis Amnesiac</h1>
       <p className="text-lg leading-relaxed">You remember nothing. Six books lie open on the desk. Roll the D6 to choose a book, the D50 and D9 to choose a page, and read the first full sentence. What it means is up to you: a coastline, a name, a scar, a quest. Three places are already charted when you wake, and the world begins to grow at once. Each chapter moves through Read, Interpret and Record.</p>
       <div className="flex flex-wrap gap-3">
-        {hasBook && <Button className="btn-ink" onClick={() => play(save!)}>Continue — Chapter {save!.chapter}</Button>}
+        {hasBook && save && <Button className="btn-ink" onClick={() => play(save)}>Continue — Chapter {save.chapter}</Button>}
         <Button variant={hasBook ? "outline" : "default"} className={hasBook ? "" : "btn-ink"} onClick={() => hasBook ? setConfirm(true) : fresh()}>Begin a new book</Button>
         <Button variant="outline" onClick={() => file.current?.click()}>Import a saved book</Button>
         <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import a saved book" onChange={e => { void importBook(e.target.files?.[0]); e.target.value = ""; }} />

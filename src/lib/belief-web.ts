@@ -57,7 +57,8 @@ const webCache = new WeakMap<AmnesiacState, Map<string, Web>>();
 export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const bucket = webCache.get(s) ?? new Map<string, Web>();
   const hit = bucket.get(c.id); if (hit) return hit;
-  const nodes: BeliefNode[] = [...AXIOMS];
+  const learned = s.world?.civic?.profiles[c.id];
+  const nodes: BeliefNode[] = [...AXIOMS, ...(learned?.readings ?? []).map(r => ({ id: `learned:${r.episodeId}`, layer: 'inner' as const, claim: r.claim, ground: { kind: 'heritage' as const, text: r.reason, ...(r.fromId ? { fromId: r.fromId } : {}) }, confidence: r.confidence, dependsOn: ['axiom:sufficient-reason'] }))];
   const school = schoolingOf(s, c);
   for (const l of school.lessons.slice(0, 4)) {
     nodes.push({ id: `teacher:${l.domain}`, layer: 'inner', claim: `on ${DOMAINS[l.domain].label.toLowerCase()}, the ${l.outlook} view is the true one`,

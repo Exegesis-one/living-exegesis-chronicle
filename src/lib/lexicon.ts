@@ -89,7 +89,7 @@ export function mythLinks(s: AmnesiacState, communityId: string | undefined): Ma
   return out;
 }
 
-export interface Lens { books?: string[]; myth?: Map<string, string[]> }
+export interface Lens { books?: string[]; myth?: Map<string, string[]>; learned?: Record<string, number> }
 export interface Association { word: string; via: 'definition' | 'book' | 'myth'; weight: number }
 /** One step out from a word: what Webster says it is made of, how the chosen books use it, and what the myth ties to it. */
 export function associations(input: string, lens: Lens = {}): Association[] {
@@ -99,6 +99,7 @@ export function associations(input: string, lens: Lens = {}): Association[] {
   meaningOf(w)?.links.forEach((x, i) => add(x, 'definition', 1 - i * 0.1));
   for (const b of lens.books ?? BOOK_IDS) usage[b]?.[w]?.forEach((x, i) => add(x, 'book', 0.8 - i * 0.1));
   lens.myth?.get(w)?.forEach((x, i) => add(x, 'myth', 1.2 - i * 0.15));
+  for (const [edge, weight] of Object.entries(lens.learned ?? {})) { const [a, b] = edge.split('|'); if (a === w && b && weight > 0) add(b, 'myth', weight); }
   return [...out.values()].sort((a, b) => b.weight - a.weight || a.word.localeCompare(b.word));
 }
 
@@ -133,7 +134,7 @@ export function knownWorld(s: AmnesiacState, c: CharacterCard): Set<string> {
 /** A resident's lens: the books their heritage favours plus their own community's myth. */
 export function lensOf(s: AmnesiacState, c: CharacterCard): Lens {
   const h = (hash(`${c.communityId ?? c.id}:books`) >>> 0);
-  return { books: [String(h % 6), String((h >> 3) % 6)], myth: mythLinks(s, c.communityId) };
+  return { books: [String(h % 6), String((h >>> 3) % 6)], myth: mythLinks(s, c.communityId), learned: s.world?.civic?.profiles[c.id]?.links };
 }
 
 export function articleOf(topic: string): Article | undefined {
