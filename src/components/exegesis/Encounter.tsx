@@ -30,13 +30,14 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const ask = () => {
     const q = own.trim(); if (!q) return;
     const p = parley(s, c.id, q, talk);
+    setTalk(p.parley);
     say('you', q); setOwn('');
     if (p.handled) { setTalk(p.parley); setS(p.state); say(p.joined ? 'act' : 'them', p.reply); return; }
     const r = askOwnQuestion(s, c.id, q); setS(r.state); say('them', r.reply);
   };
   const doRecruit = () => ask2('Will you come with me?');
   const ask2 = (q: string) => { const p = parley(s, c.id, q, talk); setTalk(p.parley); setS(p.state); say('you', q); say('act', p.reply); };
-  const doBarter = () => { const r = barter(s, c.id, give, take); setS(r.state); say('act', r.reply); if (r.accepted) { setGive([]); setTake([]); setTrading(false); } };
+  const doBarter = () => { const r = barter(s, c.id, give, take); setS(r.state); say('act', r.reply); if (r.accepted) { setTalk(p => ({ ...p, frame: 'idle' })); setGive([]); setTake([]); setTrading(false); } };
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const isHero = hero?.id === c.id;

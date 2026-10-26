@@ -6,6 +6,7 @@ import { hash } from './library';
 import { personaOf, voiced, type Persona } from './persona';
 import { newsOf, opinionOf, tellStory, workLife } from './repertoire';
 import { lifeOf, moodOf } from './livelihood';
+import { purposeQuestion } from './conversation-actions';
 
 export type Move = 'correction' | 'story' | 'opinion' | 'news' | 'worklife' | 'apology' | 'howareyou' | 'remark' | 'challenge' | 'flirt' | 'joke' | 'everyday-offer' | 'secret' | 'wants';
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
@@ -23,6 +24,7 @@ export const EVERYDAY: { re: RegExp; what: string; kind: 'touch' | 'drink' | 'fo
 
 export function moveOf(text: string): Move | undefined {
   const t = text.toLowerCase().replace(/[“”"]/g, '').trim();
+  if (purposeQuestion(t)) return 'wants';
   if (/^(no,? )?(i (didn'?t|did not|never) (ask|say|mean)|that'?s not what i (asked|said|meant)|i (asked|was asking) (about|for)|i meant\b|not what i asked)/.test(t) || /\bi (asked|was asking) (about|for)\b|\bthat'?s not what i\b/.test(t)) return 'correction';
   if (/\b(do you have a problem|what'?s your problem|got a problem|you got a problem|what are you looking at|something to say)\b/.test(t)) return 'challenge';
   if (/\b(story|stories|tale|tales|legend|myth)\b/.test(t) && !/\b(why|wrong|false|lie|lies|think|believe|true)\b/.test(t)) return 'story';

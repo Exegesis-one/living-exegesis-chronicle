@@ -159,3 +159,6 @@
 - [x] Build 10,000 initiated reason exchanges per NPC with saved learning, strategic deception and imitation; record every simulated verdict and grow precedent-based legal institutions through active play.
 - [x] Verify loading, trained dialogue, opened Chronicle proceedings and save/reload end to end; browser reported no errors and the generated save stayed below 1.7 MB.
 - [ ] Stage 4: learned wording from book sentence shapes, trained by argument success
+## Live conversation repairs
+- [x] Route personal goals before bargaining, remember accepted exchanges, resolve item follow-ups and acknowledge gifts without inventing payment or recruitment.
+- [x] Verify the reported conversation, rejected offers, save/reload and the live barter flow (47 targeted tests; live gift acknowledgement and item follow-up persisted after reload).
