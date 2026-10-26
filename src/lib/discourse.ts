@@ -23,7 +23,7 @@ export const EVERYDAY: { re: RegExp; what: string; kind: 'touch' | 'drink' | 'fo
 
 export function moveOf(text: string): Move | undefined {
   const t = text.toLowerCase().replace(/[“”"]/g, '').trim();
-  if (/^(no,? )?(i (didn'?t|did not|never) (ask|say|mean)|that'?s not what i (asked|said|meant)|i (asked|was asking) (about|for)|i meant\b|not what i asked)/.test(t)) return 'correction';
+  if (/^(no,? )?(i (didn'?t|did not|never) (ask|say|mean)|that'?s not what i (asked|said|meant)|i (asked|was asking) (about|for)|i meant\b|not what i asked)/.test(t) || /\bi (asked|was asking) (about|for)\b|\bthat'?s not what i\b/.test(t)) return 'correction';
   if (/\b(do you have a problem|what'?s your problem|got a problem|you got a problem|what are you looking at|something to say)\b/.test(t)) return 'challenge';
   if (/\b(story|stories|tale|tales|legend|myth)\b/.test(t) && !/\bwhy\b/.test(t)) return 'story';
   if (/\b(secret|never told|tell me something true)\b/.test(t)) return 'secret';
@@ -45,7 +45,7 @@ export interface DiscourseReply { body: string; intent: string; mood: number; dr
 export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, prior: ConversationMemory | undefined): DiscourseReply | undefined {
   const move = moveOf(asked); if (!move) return undefined;
   const p = personaOf(s, c), mood0 = prior?.mood ?? 0, seed = `${c.id}:${asked}:${prior?.turns ?? 0}`;
-  const recent = prior?.recent ?? [], trust = (c.bonds?.player ?? 0) + mood0;
+  const recent = prior?.recent ?? [], trust = (c.bonds?.['player'] ?? 0) + mood0;
   const say = (text: string, intent: string, dm = 0, dropTopic = false): DiscourseReply => ({ body: voiced(p, text, seed), intent, mood: Math.max(-3, Math.min(3, mood0 + dm)), dropTopic });
   const t = asked.toLowerCase();
   switch (move) {

@@ -45,7 +45,7 @@ export function personaOf(s: AmnesiacState, c: CharacterCard): Persona {
   const crime = ledgerOf(s).find(e => e.kind === 'crime' && e.witnesses?.includes(c.id));
   const secret = crime ? `I know more than I said about ${crime.text.replace(/[.]+$/, '').replace(/^./, x => x.toLowerCase())}` : m.doubts[0] ? `I doubt ${m.doubts[0]}, though I would never say so at the hearth` : `I have thought of leaving, more than once`;
   const out: Persona = {
-    temperament: m.temperament, warmth: clamp(warmBase + (c.bonds?.player ?? 0) * 0.05), humour,
+    temperament: m.temperament, warmth: clamp(warmBase + (c.bonds?.['player'] ?? 0) * 0.05), humour,
     pride: clamp(0.4 + k.brawn * 0.1 + k.dexterity * 0.1), candour: clamp(0.5 + k.scruple * 0.15 - k.cunning * 0.05),
     touchy: clamp((m.temperament === 'irritable' ? 0.7 : m.temperament === 'wary' ? 0.55 : 0.3) + (mood.temper === 'aggrieved' ? 0.2 : 0)),
     curiosity: clamp((m.temperament === 'curious' ? 0.75 : 0.35) + k.plasticity * 0.1 + k.cunning * 0.05),
