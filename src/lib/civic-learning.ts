@@ -82,7 +82,7 @@ export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfi
   q.minds = [...q.minds.filter(m => m.id !== a.id), memory].slice(-12);
   const terms = `${episode.title} ${own.reason}`.toLowerCase().match(/[a-z]{5,}/g) ?? [];
   for (let i = 0; i < Math.min(3, terms.length - 1); i++) { const edge = `${terms[i]}|${terms[i + 1]}`; p.links[edge] = Math.max(-3, Math.min(8, (p.links[edge] ?? 0) + (success ? 0.02 : -0.01))); }
-  return { speakerId: a.id, listenerId: b.id, form, success, lie, exposed, lines: [{ by: a.id, text: `I hold that ${own.claim}.` }, { by: b.id, text: `Why? I read it differently: ${other.claim}. What grounds do you have?` }, { by: a.id, text: defence }, { by: b.id, text: reply }] };
+  return { speakerId: a.id, listenerId: b.id, form, success, lie, exposed, lines: [{ by: a.id, text: `I hold that ${own.claim}.` }, { by: b.id, text: compatible ? `We share that reading, but why should it guide a ruling? What grounds do you have?` : `Why? I read it differently: ${other.claim}. What grounds do you have?` }, { by: a.id, text: defence }, { by: b.id, text: reply }] };
 }
 export type LegalStage = 'custom' | 'precedent' | 'hearings' | 'court';
 export function legalStage(count: number, years: number): LegalStage {

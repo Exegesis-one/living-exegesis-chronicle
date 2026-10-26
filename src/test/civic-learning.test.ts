@@ -32,6 +32,8 @@ describe('persistent civic learning', () => {
     expect(restored.world?.events).toEqual(state.world?.events);
     const g = state.world?.communities[0]; if (!g) throw new Error('Missing community');
     expect(legalSystem(state, g.id).stage).toBe('court');
+    expect(new Set(state.world?.events?.filter(e => e.kind === 'ruling').map(e => e.arbitration?.domain)).size).toBe(5);
+    expect(state.world?.events?.filter(e => e.kind === 'custom').map(e => e.id)).toEqual([`legal:${g.id}:precedent`, `legal:${g.id}:hearings`, `legal:${g.id}:court`]);
   }, 30_000);
   it('gives linguistically adept winners much higher rewards', () => {
     expect(reasoningReward(true, 0)).toBe(4);
@@ -55,6 +57,16 @@ describe('persistent civic learning', () => {
     const x = reasonExchange(a, b, p, q, e, 0, 'repair');
     expect(x.success).toBe(true); expect(q.forms.repair).toBeGreaterThan(before); expect(q.teacherId).toBe(a.id);
     expect(q.readings[0]?.fromId).toBe(a.id);
+  });
+  it('an arbiter’s scrutiny changes whether deceptive grounds are exposed', () => {
+    const s = fixture(), a = s.characters[0], b = s.characters[1], myth = buildMasterMyth(s), e = myth.episodes[0];
+    if (!a || !b || !e) throw new Error('Missing people');
+    const weak = { ...b, capacities: { brawn: 0, dexterity: 0, cunning: -2, plasticity: 0, scruple: -2 } };
+    const careful = { ...b, capacities: { brawn: 0, dexterity: 0, cunning: 2, plasticity: 0, scruple: 2 } };
+    const attempt = (judge: CharacterCard) => reasonExchange(a, b, freshCivicProfile(a, myth), freshCivicProfile(b, myth), e, 50 * 512, 'deceive', judge);
+    expect(attempt(weak).success).toBe(true);
+    expect(attempt(careful).exposed).toBe(true);
+    expect(attempt(careful).success).toBe(false);
   });
   it('formalizes only after both enough recorded cases and elapsed years', () => {
     expect(legalStage(100, 0)).toBe('custom');
