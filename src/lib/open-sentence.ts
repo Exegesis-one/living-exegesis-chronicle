@@ -105,7 +105,9 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
   if (r.object) {
     const gloss = dictionaryEntry(r.object)?.gloss.replace(/[.;].*$/, '');
     if (r.frame === 'command') return [`${cap1(r.verb!)} ${r.object}? ${m.temperament === 'irritable' ? `Do it yourself.` : `Why should I, and what's it to you?`}`];
-    return [adept && gloss ? `${cap1(r.object)} — ${gloss.toLowerCase()}. ${at([`What has that to do with ${work}?`, `I've little call for it in ${work}, but go on.`, `Why do you ask me about it?`], seed)}`
+    // Definitions answer only explicit definition requests; here a meaning is offered as understanding, not a recital.
+    void gloss;
+    return [adept ? `${cap1(r.object)}? ${at([`I know a little of it, though it's far from ${work}. What about it?`, `Now that's a turn from ${work}. Go on.`, `I'd have to think on that. What's your interest?`], seed)}`
       : `${cap1(r.object)}? ${at([`I've little to say about that.`, `That's not something a ${trade} thinks on.`, `Ask someone who knows more of it than me.`], seed)}`];
   }
   if (r.frame === 'command') return [m.temperament === 'irritable' ? `Don't order me about.` : `What do you want me to ${r.verb}, exactly?`];
