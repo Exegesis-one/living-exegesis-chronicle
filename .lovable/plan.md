@@ -100,6 +100,7 @@ Characters will feel far more like distinct people with things to say. They stil
 - `master-myth.ts`: seeded book-through-book translation of themes and key words, applied to myth text only; output is episodes of cited propositions, built once per book and cached. Extends the existing `etiology.ts`/`mythos.ts` rather than replacing them.
 - `myth-model.ts`: interpretive operators per school (building on `philosophy.ts` thinkers and `hermeneutics.ts` operators); `ModelWeights` per resident (about 20 numbers, saved, optional); `readEpisode(model, episode)` returns a reading of claim, lesson and confidence.
 - `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
+- `phrasing.ts`: extracts sentence templates (clause skeletons with slots) from the corpus at boot and caches them; `phrase(meaning, speaker)` fills a template weighted by book heritage, school and learned shape weights; shape weights are trained in `myth-colloquy` and saved compactly per community.
 - `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
