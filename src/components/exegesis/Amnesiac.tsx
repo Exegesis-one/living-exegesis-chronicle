@@ -13,6 +13,7 @@ import { Conversation, Encounter, type EncounterTarget } from './Encounter';
 import { capacitiesOf } from '@/lib/niche';
 import { pragmaticsOf } from '@/lib/pragmatics';
 import { colloquyOf } from '@/lib/colloquy';
+import { webOf } from '@/lib/belief-web';
 import { lifeOf, moodOf } from '@/lib/livelihood';
 import { wornFigure } from '@/lib/upbringing';
 import { toast } from 'sonner';
@@ -326,6 +327,9 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
         {heard && <details><summary className="label cursor-pointer">Overheard ({heard.success ? 'went well' : 'went badly'})</summary>
           <ul className="mt-1 space-y-1 italic">{heard.lines.map((l, i) => <li key={i}><span className="not-italic font-display">{who(l.by)}:</span> “{l.text}”</li>)}</ul></details>}
       </div>; })()}
+    {(() => { const w = webOf(s, c), held = w.nodes.filter(n => n.layer !== 'core').slice(0, 5);
+      return <details className="text-sm"><summary className="label cursor-pointer">Web of belief · reasons like a {w.stance} (cares for coherence {Math.round(w.coherence * 100)}%)</summary>
+        <ul className="mt-1 space-y-1">{held.map(n => <li key={n.id}><span className="label">{n.layer}</span> {n.claim} <span className="text-muted-foreground">— because {n.ground.text}</span></li>)}</ul></details>; })()}
     <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
   </div>;
 }

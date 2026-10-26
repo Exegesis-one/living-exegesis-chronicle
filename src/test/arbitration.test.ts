@@ -58,7 +58,7 @@ describe('opposed claims and arbitration episodes', () => {
   });
   it('background grievance 2 triggers self-help and clears the question, but 1 accepts a verdict', () => {
     const { s, d } = fixture();
-    const state = (n: number) => ({ ...s, characters: s.characters.map(c => c.id === 'asker' ? { ...c, motifVector: { water: 10 } } : c.id === 'rival' ? { ...c, bonds: { asker: -n } } : c) });
+    const state = (n: number) => ({ ...s, characters: s.characters.map(c => c.id === 'asker' ? { ...c, motifVector: { water: 10 }, bonds: { rival: -n } } : c.id === 'rival' ? { ...c, bonds: { asker: -n } } : c) });
     const after = settleAmongNeighbours(state(2), d.askerId, d.questionId);
     expect(ledgerOf(after)[0]?.arbitration?.outcome).toBe('self-help');
     expect(after.characters.find(c => c.id === 'asker')?.questions).toHaveLength(0);

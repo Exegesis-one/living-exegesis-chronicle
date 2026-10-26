@@ -1,0 +1,221 @@
+// Webs of belief: concentric commitments, each with a ground, plus how much a person cares about
+// keeping them coherent. Pure and derived on demand; nothing here is saved, so old books load unchanged.
+// Logic is a core commitment, not a guarantee: strongmen and sophists hold it loosely toward outsiders.
+import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { hash } from './library';
+import { capacitiesOf } from './niche';
+import { kinOf } from './kinship';
+import { mindOf } from './mind';
+import { heritageOf, precedentFor } from './corpus-reasoning';
+import { schoolingOf, DOMAINS } from './education';
+import { ledgerOf } from './events';
+import { CLAIM, STAKE, domainsOf } from './objections';
+
+export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
+export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard';
+export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined }
+export interface BeliefNode { id: string; layer: Layer; claim: string; ground: Ground; confidence: number; dependsOn: string[] }
+export type EpistemicStance = 'jurist' | 'sophist' | 'strongman' | 'traditionalist' | 'common';
+export interface Web { stance: EpistemicStance; coherence: number; nodes: BeliefNode[] }
+
+export const AXIOMS: BeliefNode[] = [
+  { id: 'axiom:non-contradiction', layer: 'core', claim: 'a thing cannot both be and not be in the same respect at once', ground: { kind: 'axiom', text: 'it cannot be otherwise' }, confidence: 1, dependsOn: [] },
+  { id: 'axiom:sufficient-reason', layer: 'core', claim: 'nothing should be believed without a ground', ground: { kind: 'axiom', text: 'a word without an eye behind it is only breath' }, confidence: 1, dependsOn: [] },
+  { id: 'axiom:modus-ponens', layer: 'core', claim: 'what follows from a rule and a fact must be owned', ground: { kind: 'axiom', text: 'if the rule holds and the deed was done, the debt is owed' }, confidence: 1, dependsOn: [] },
+];
+
+const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
+const first = (c?: CharacterCard) => nameOf(c).split(/\s+/)[0] ?? 'neighbour';
+const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? '').toLowerCase();
+
+/** How a person relates to their own web. Capacities decide; the seed breaks ties so equals still differ. */
+export function stanceOf(c: CharacterCard): EpistemicStance {
+  const k = capacitiesOf(c);
+  if (k.brawn >= 1 && k.scruple <= 0 && k.brawn >= k.cunning) return 'strongman';
+  if (k.cunning >= 1 && k.scruple <= 0) return 'sophist';
+  if (k.scruple >= 1 && k.plasticity <= -1) return 'traditionalist';
+  if (k.scruple >= 1 && k.cunning >= 0) return 'jurist';
+  return 'common';
+}
+/** 0..1: how much a contradiction troubles them. Never 1 — nobody is a perfect logician. */
+export function coherenceOf(c: CharacterCard): number {
+  const k = capacitiesOf(c);
+  const base = { jurist: 0.85, traditionalist: 0.6, common: 0.5, sophist: 0.35, strongman: 0.2 }[stanceOf(c)];
+  const jitter = (((hash(`${c.id}:coherence`) >>> 0) % 11) - 5) / 100;
+  return Math.max(0.05, Math.min(0.92, base + k.scruple * 0.03 + jitter));
+}
+
+export function isKin(a: CharacterCard, b: CharacterCard): boolean {
+  if (a.id === b.id) return true;
+  const ka = kinOf(a), kb = kinOf(b);
+  if (ka.lineage && ka.lineage === kb.lineage) return true;
+  const ties = [...(ka.parents ?? []), ...(ka.children ?? []), ...(ka.spouseId ? [ka.spouseId] : [])];
+  return ties.includes(b.id) || (ka.parents ?? []).some(p => (kb.parents ?? []).includes(p));
+}
+
+const webCache = new WeakMap<AmnesiacState, Map<string, Web>>();
+export function webOf(s: AmnesiacState, c: CharacterCard): Web {
+  const bucket = webCache.get(s) ?? new Map<string, Web>();
+  const hit = bucket.get(c.id); if (hit) return hit;
+  const nodes: BeliefNode[] = [...AXIOMS];
+  const school = schoolingOf(s, c);
+  for (const l of school.lessons.slice(0, 4)) {
+    nodes.push({ id: `teacher:${l.domain}`, layer: 'inner', claim: `on ${DOMAINS[l.domain].label.toLowerCase()}, the ${l.outlook} view is the true one`,
+      ground: { kind: 'teacher', text: l.kept ? `${l.teacherName} taught me so when I asked "${l.question}"` : `I asked ${l.teacherName} "${l.question}" and found the answer wanting`, ...(l.teacherId ? { fromId: l.teacherId } : {}) },
+      confidence: l.kept ? 0.8 : 0.65, dependsOn: ['axiom:sufficient-reason'] });
+  }
+  const h = heritageOf(c), pre = precedentFor(c, h.worldview);
+  nodes.push({ id: `heritage:${h.id}`, layer: 'inner', claim: pre.maxim.replace(/[.]+$/, ''), ground: { kind: 'heritage', text: `${h.label} says it`, cite: pre.citation?.cite }, confidence: 0.75, dependsOn: [] });
+  const domain = STAKE[tradeOf(c)];
+  if (domain) nodes.push({ id: `craft:${domain}`, layer: 'middle', claim: CLAIM[domain], ground: { kind: 'craft', text: `I have done the ${tradeOf(c)}'s work and know what it costs` }, confidence: 0.7, dependsOn: [`heritage:${h.id}`] });
+  const mind = mindOf(s, c);
+  for (const b of mind.beliefs.slice(0, 2)) {
+    const mem = mind.memories.find(x => b.support.includes(x.id));
+    const text = mem ? `when I was ${mem.ageAtEvent}, ${mem.event.replace(/^i was/i, 'I was').replace(/\.,/g, ',').replace(/[.]+$/, '')}` : `it is how ${mind.teacher || 'my elders'} lived`;
+    nodes.push({ id: `mind:${b.id}`, layer: 'middle', claim: b.statement.replace(/[.]+$/, ''), ground: { kind: mem ? 'witnessed' : 'teacher', text }, confidence: b.confidence, dependsOn: [] });
+  }
+  const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
+  for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
+  nodes.push(...heardBeliefs(s, c, nodes));
+  const out: Web = { stance: stanceOf(c), coherence: coherenceOf(c), nodes };
+  bucket.set(c.id, out); webCache.set(s, bucket);
+  return out;
+}
+
+/** Diffusion: a neighbour's grounded craft or witnessed belief is adopted, with attribution, by listeners
+ *  whose own coherence accepts the ground. Kin take each other's word more readily. */
+function heardBeliefs(s: AmnesiacState, c: CharacterCard, own: BeliefNode[]): BeliefNode[] {
+  if (!c.communityId) return [];
+  const g = s.world?.communities.find(x => x.id === c.communityId);
+  const out: BeliefNode[] = [];
+  for (const id of g?.residents ?? []) {
+    const n = s.characters.find(x => x.id === id);
+    if (!n || n.id === c.id || n.diedAt !== undefined) continue;
+    const roll = ((hash(`${c.id}:hears:${n.id}`) >>> 0) % 100) / 100;
+    const kin = isKin(c, n);
+    if (roll > (kin ? 0.55 : 0.2)) continue;
+    const domain = STAKE[tradeOf(n)];
+    if (!domain || own.some(x => x.id === `craft:${domain}`) || out.some(x => x.id === `heard:${domain}`)) continue;
+    // A jurist adopts only what a ground supports; a strongman adopts only from kin.
+    const st = stanceOf(c);
+    if (st === 'strongman' && !kin) continue;
+    out.push({ id: `heard:${domain}`, layer: 'periphery', claim: CLAIM[domain], ground: { kind: 'heard', text: `${nameOf(n)} showed me from the ${tradeOf(n)}'s work`, fromId: n.id }, confidence: kin ? 0.6 : 0.45, dependsOn: [] });
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
+// ---------- Propositions and contradiction ----------
+export interface Proposition { subject: string; predicate: string; negated: boolean; text: string }
+const NEG = /\b(not|never|no|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|haven't|hasn't|can't|cannot|won't)\b/;
+const STOP = new Set(['i', 'a', 'an', 'the', 'any', 'some', 'my', 'me', 'have', 'has', 'had', 'got', 'do', 'does', 'did', 'is', 'are', 'was', 'were', 'am', 'be', 'not', 'never', 'no', 'dont', 'doesnt', 'didnt', 'isnt', 'arent', 'wasnt', 'werent', 'havent', 'hasnt', 'cant', 'cannot', 'wont', 'of', 'to', 'for', 'and', 'but', 'so', 'just', 'really', 'at', 'all', 'it']);
+/** A small, honest proposition reader: subject + content words, with polarity. Questions are not claims. */
+export function propositionOf(text: string): Proposition | undefined {
+  const t = text.toLowerCase().replace(/[“”"]/g, '').trim();
+  if (!t || /\?$/.test(t) || /^(why|what|who|how|when|where|do you|did you|are you|will you|can you)\b/.test(t)) return undefined;
+  const m = t.match(/^(i|we|you|he|she|they|it|there|[a-z]+)\b/);
+  if (!m) return undefined;
+  const subject = m[1] === 'we' ? 'i' : m[1]!;
+  const words = t.replace(/['’]/g, '').split(/[^a-z]+/).filter(w => w && !STOP.has(w) && w !== subject).map(w => w.replace(/s$/, ''));
+  if (!words.length) return undefined;
+  return { subject, predicate: words.slice(0, 3).join(' '), negated: NEG.test(t), text: text.trim() };
+}
+/** ¬(p ∧ ¬p): same subject, overlapping predicate, opposite polarity. */
+export function contradicts(a: Proposition, b: Proposition): boolean {
+  if (a.subject !== b.subject || a.negated === b.negated) return false;
+  const wa = a.predicate.split(' '), wb = b.predicate.split(' ');
+  return wa.some(w => w.length > 2 && wb.includes(w));
+}
+export function findContradiction(earlier: string[], said: string): { earlier: string; now: string } | undefined {
+  const p = propositionOf(said); if (!p) return undefined;
+  for (const e of [...earlier].reverse()) { const q = propositionOf(e); if (q && contradicts(q, p)) return { earlier: e, now: said }; }
+  return undefined;
+}
+
+/** How this person meets a contradiction, depending on stance, heritage and whether the speaker is kin. */
+export function answerContradiction(s: AmnesiacState, c: CharacterCard, hit: { earlier: string; now: string }, toKin: boolean): string {
+  const st = stanceOf(c), h = heritageOf(c).id, seed = hash(`${c.id}:${hit.now}`) >>> 0;
+  const was = hit.earlier.replace(/[.!]+$/, ''), now = hit.now.replace(/[.!]+$/, '');
+  if (st === 'strongman' && !toKin) return [`You said "${was}", now "${now}". Hold both ends of the rope if you like — I hold the rope.`, `Words go one way, then the other. Mine don't need to; I have the hands to back them.`][seed % 2]!;
+  if (st === 'sophist') return `"${was}", and now "${now}"? Clever, if you meant to be. If you didn't, choose one, and then we can bargain.`;
+  if (h === 'contraries') return `You said "${was}" and now "${now}". If they are contraries, both may live; if they are contradictions, one of them is a lie. Which is it?`;
+  if (h === 'preacher') return `First "${was}", then "${now}". A fool multiplies words. Both cannot stand.`;
+  if (h === 'melancholy') return `"${was}" — then "${now}". Either you are mistaken, or you hope I am not listening.`;
+  return `You said "${was}", and now "${now}". Both cannot be true in the same respect. Which do you stand by?`;
+}
+
+/** Asking "why?": walk the web backward to a ground, with a dual standard toward outsiders. */
+export function reasonFor(s: AmnesiacState, c: CharacterCard, about: string | undefined, listener?: CharacterCard): string {
+  const web = webOf(s, c), toKin = !!listener && isKin(c, listener);
+  const words = (about ?? '').toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const domains = domainsOf(about ?? '');
+  const scored = web.nodes.filter(n => n.layer !== 'core').map(n => ({ n, score: words.filter(w => n.claim.toLowerCase().includes(w)).length * 2
+    + (domains.some(d => n.id.endsWith(`:${d}`)) ? 3 : 0) + n.confidence + (!words.length && (n.layer === 'middle' || n.layer === 'inner') ? 1 : 0) }));
+  const node = scored.sort((a, b) => b.score - a.score || a.n.id.localeCompare(b.n.id))[0]?.n;
+  if (web.stance === 'strongman' && !toKin) {
+    const seed = hash(`${c.id}:power:${about ?? ''}`) >>> 0;
+    return [`Why? Because I say it, and there are more of my blood on this ground than of yours.`, `You want a reason, stranger? The reason is I hold the ${tradeOf(c) || 'ground'}'s tools and you hold none.`, `Reasons are for kin. For you, it is enough that it is so.`][seed % 3]!;
+  }
+  if (!node) return `I hold it because ${AXIOMS[1]!.ground.text}, and I have not seen better.`;
+  const ground = groundLine(s, node);
+  const dep = node.dependsOn.map(id => web.nodes.find(x => x.id === id)).find(Boolean);
+  const kinNote = toKin && web.stance === 'strongman' ? `You are my own blood, ${first(listener)}, so I'll give you the true reason: ` : toKin ? `Between kin: ` : '';
+  return `${kinNote}I hold that ${node.claim}, because ${ground}${dep && dep.layer !== 'core' ? `; and that rests on this — ${dep.claim}` : ''}.`.replace(/\s+/g, ' ');
+}
+function groundLine(s: AmnesiacState, n: BeliefNode): string {
+  const from = n.ground.fromId ? s.characters.find(x => x.id === n.ground.fromId) : undefined;
+  switch (n.ground.kind) {
+    case 'witnessed': return n.ground.text === 'I was there' ? 'I was there and saw it' : n.ground.text.replace(/^./, x => x.toLowerCase()).replace(/[.]+$/, '');
+    case 'heard': return `${from ? nameOf(from) : 'a neighbour'} showed me, and I could find no fault in it`;
+    default: return n.ground.text.replace(/[.]+$/, '');
+  }
+}
+
+// ---------- Arguments and reason-based arbitration ----------
+export interface Argument { speakerId: string; claim: string; ground: Ground | undefined; grounded: boolean; selfContradicts: boolean; bluster: boolean; line: string }
+/** What a disputant actually puts forward: their best-matching node, or bluster when they don't care to ground it. */
+export function argueCase(s: AmnesiacState, c: CharacterCard, concern: string, rival?: CharacterCard): Argument {
+  const web = webOf(s, c), seed = hash(`${c.id}:argue:${concern}`) >>> 0;
+  const domains = domainsOf(concern);
+  const words = concern.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const relevant = web.nodes.filter(n => n.layer !== 'core').map(n => ({ n, r: (domains.some(d => n.id.endsWith(`:${d}`)) ? 3 : 0) + words.filter(w => n.claim.toLowerCase().includes(w)).length }))
+    .sort((a, b) => b.r - a.r || b.n.confidence - a.n.confidence)[0];
+  const careless = ((seed % 100) / 100) > web.coherence;
+  const bluster = (web.stance === 'strongman' && !(rival && isKin(c, rival))) || (careless && web.stance !== 'jurist');
+  const node = relevant?.n;
+  // Careless arguers sometimes claim the ground is shared and theirs alone in one breath.
+  const selfContradicts = careless && web.stance !== 'jurist' && seed % 3 === 0;
+  const claim = node?.claim ?? `my household should have its way on ${concern}`;
+  const line = bluster
+    ? `${selfContradicts ? `It is common ground, and it is mine to keep. ` : ''}I need give no reason beyond this: it is mine, and I will not be moved.`
+    : `${selfContradicts ? `The ground is common to all — yet none but my household may take from it. ` : ''}I hold that ${claim}, because ${node ? groundLine(s, node) : 'it has always been so'}.`;
+  return { speakerId: c.id, claim, ground: node?.ground, grounded: !bluster && !!node && node.ground.kind !== 'axiom', selfContradicts, bluster, line: line.replace(/\s+/g, ' ') };
+}
+
+export interface Verdict { winner: 'asker' | 'interjector' | 'common'; decree: string; scores: [number, number]; reasons: string[] }
+const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, axiom: 0 };
+/** The arbiter weighs reasons, but is a person: their stance tilts the scale and kin pull at them. */
+export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefined, a: Argument, b: Argument | undefined): Verdict {
+  const coherence = arbiter ? coherenceOf(arbiter) : 0.5, st = arbiter ? stanceOf(arbiter) : 'common';
+  const people = s.characters;
+  const score = (x: Argument) => {
+    const reasons: string[] = [];
+    let n = 0;
+    if (x.grounded && x.ground) { n += GROUND_WEIGHT[x.ground.kind] * (0.5 + coherence); reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} gave a ground (${x.ground.kind})`); }
+    if (x.selfContradicts) { n -= 3 * coherence; reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} contradicted themself`); }
+    if (x.bluster) { n += st === 'strongman' ? 1.5 : -1.5 * coherence; reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} ${st === 'strongman' ? 'stood firm' : 'offered only force'}`); }
+    const sp = people.find(p => p.id === x.speakerId);
+    if (arbiter && sp && isKin(arbiter, sp)) { n += 2 * (1 - coherence); if (1 - coherence > 0.4) reasons.push(`blood pulled at the arbiter`); }
+    return { n, reasons };
+  };
+  const sa = score(a), sb = b ? score(b) : { n: 0, reasons: [] };
+  const winner = !b || Math.abs(sa.n - sb.n) < 0.75 ? 'common' : sa.n > sb.n ? 'asker' : 'interjector';
+  const win = winner === 'asker' ? a : winner === 'interjector' ? b : undefined, lose = winner === 'asker' ? b : winner === 'interjector' ? a : undefined;
+  const wn = first(people.find(p => p.id === win?.speakerId)), ln = first(people.find(p => p.id === lose?.speakerId));
+  const decree = !win ? `Neither reason outweighs the other; the custom stands until better grounds are brought.`
+    : st === 'strongman' && win.bluster ? `${wn} holds firm and has the strength to keep it. So it stands.`
+    : `I find for ${wn}: ${win.grounded ? `they showed a ground — ${groundLine(s, { id: '', layer: 'middle', claim: win.claim, ground: win.ground!, confidence: 1, dependsOn: [] })}` : 'theirs was the steadier word'}${lose?.selfContradicts ? `, while ${ln} said a thing and its opposite at once` : lose?.bluster ? `, while ${ln} gave force where a reason was asked` : ''}.`;
+  return { winner, decree, scores: [sa.n, sb.n], reasons: [...sa.reasons, ...sb.reasons] };
+}
+
+export const WHY = /^(but )?why\b|\bon what (ground|grounds)\b|\bwhat makes you (think|say|believe)\b|\bhow do you know\b|\bwhat('s| is) your reason\b/i;

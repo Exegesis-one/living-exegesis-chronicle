@@ -58,7 +58,7 @@ function converse(s: AmnesiacState, a: CharacterCard, b: CharacterCard, st: Stra
   const seen = new Set<string>();
   for (let t = 0; t < MAX_TURNS; t++) {
     const profile = profiles.get(listener.id);
-    const reply = answerDialogue(s, listener, said, `I learned the ${tradeOf(listener)}'s work by practice.`, memories.get(listener.id), { kind: 'ambient' }, { simulation: true, ...(profile ? { learning: profile } : {}) });
+    const reply = answerDialogue(s, listener, said, `I learned the ${tradeOf(listener)}'s work by practice.`, memories.get(listener.id), { kind: 'ambient' }, { simulation: true, speakerId: speaker.id, ...(profile ? { learning: profile } : {}) });
     memories.set(listener.id, reply.memory);
     const pedagogy = lesson && t === 0 ? exemplarFor(listener, exemplarIndex ?? 0).reading : undefined;
     const text = `${reply.body.replace(/^“|”$/g, '')}${pedagogy ? ` My reading of ${pedagogy.label}: ${pedagogy.maxim}` : ''}`;

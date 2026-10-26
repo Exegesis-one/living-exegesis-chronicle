@@ -8,6 +8,7 @@ import { ledgerOf, recordWorldEvent } from './events';
 import { interactionBetween, recordTextInteraction, recordVisitInteraction } from './text-interactions';
 import type { IntelligibilityResult } from './community-text';
 import { fluencyOf } from './colloquy';
+import { argueCase, judgeArguments } from './belief-web';
 
 /** What a person remembers of an exchange; it shapes how they speak and act later. */
 export interface Recollection { text: string; withId: string; tick: number; cite: string; stance: 'favoured' | 'denied' | 'deferred' | 'asked'; intent?: string; conversation?: ConversationMemory }
@@ -183,15 +184,21 @@ export function settleAmongNeighbours(s: AmnesiacState, askerId: string, questio
   if (!d) return s;
   const asker = s.characters.find(c => c.id === askerId), other = s.characters.find(c => c.id === d.interjectorId);
   const community = s.world?.communities.find(g => g.id === d.communityId);
-  const weight = (c: CharacterCard | undefined, stance: Stance) => !c ? -1 : d.question.motifs.reduce((n, m) => n + (c.motifVector?.[m] ?? 0), 0)
-    + (community?.rulings ?? []).filter(r => r.stance === stance && r.motifs.some(m => d.question.motifs.includes(m))).length
-    - grievance(c) * 0.5;
-  const a = weight(asker, 'asker'), b = weight(other, 'interjector');
-  const stance: Stance = Math.abs(a - b) < 1 ? 'common' : a > b ? 'asker' : 'interjector';
+  // Each side gives (or refuses to give) reasons; the arbiter weighs them, imperfectly.
+  const arbiter = arbiterFor(s, d.communityId, domainOf(d));
+  const concern = concernOf(d.question);
+  if (!asker) return s;
+  const argA = argueCase(s, asker, concern, other), argB = other ? argueCase(s, other, concern, asker) : undefined;
+  const verdict = judgeArguments(s, arbiter, argA, argB);
+  // When reasons weigh evenly, standing interest and precedent still tip the scale.
+  const weight = (c: CharacterCard | undefined, st: Stance) => !c ? -1 : d.question.motifs.reduce((n, m) => n + (c.motifVector?.[m] ?? 0), 0)
+    + (community?.rulings ?? []).filter(r => r.stance === st && r.motifs.some(m => d.question.motifs.includes(m))).length - grievance(c) * 0.5;
+  const wa = weight(asker, 'asker'), wb = weight(other, 'interjector');
+  const stance: Stance = verdict.winner !== 'common' ? verdict.winner : Math.abs(wa - wb) < 1 ? 'common' : wa > wb ? 'asker' : 'interjector';
   const loser = stance === 'asker' ? other : stance === 'interjector' ? asker : undefined;
   if (loser && grievance(loser) >= 2) return applySelfHelp(s, d, loser.id);
-  const arbiter = arbiterFor(s, d.communityId, domainOf(d));
-  return resolveDispute(s, d, stance, '', arbiter?.id ?? NEIGHBOURS_ID).state;
+  const decree = `${nameOf(asker)}: “${argA.line}”${argB && other ? ` ${nameOf(other)}: “${argB.line}”` : ''} — ${verdict.decree}`;
+  return resolveDispute(s, d, stance, decree, arbiter?.id ?? NEIGHBOURS_ID).state;
 }
 
 /** The player's own question: the resident answers from their trade, memory and what they hold against others. */
