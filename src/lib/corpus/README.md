@@ -8,3 +8,7 @@ Motif matching uses explicit keyword rules. Printed quotations supply imagery, n
 
 `dictionary.json` adds compact Webster 1913 lexical excerpts. See `dictionary-source.md`
 for provenance, deterministic extraction rules and reproducible source revision.
+## Full word web and encyclopedia (public/lexicon)
+- Full Webster 1913 (same ssvivian transcription as above): first-definition glosses and up to six definition links per headword.
+- Usage links: sentence co-occurrence within each of the six bundled books.
+- Encyclopaedia Britannica, 11th edition (1911), Project Gutenberg slices: general-subject articles only (no people or real places), first one or two sentences. Each entry records its Gutenberg ebook number.
