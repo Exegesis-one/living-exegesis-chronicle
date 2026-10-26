@@ -30,6 +30,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const ask = () => {
     const q = own.trim(); if (!q) return;
     const p = parley(s, c.id, q, talk);
+    setTalk(p.parley);
     say('you', q); setOwn('');
     if (p.handled) { setTalk(p.parley); setS(p.state); say(p.joined ? 'act' : 'them', p.reply); return; }
     const r = askOwnQuestion(s, c.id, q); setS(r.state); say('them', r.reply);

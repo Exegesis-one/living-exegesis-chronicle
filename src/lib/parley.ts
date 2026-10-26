@@ -12,6 +12,8 @@ import { mindOf, type Temperament } from './mind';
 import { capacitiesOf } from './niche';
 import { receive } from './pragmatics';
 import { colloquialReception } from './colloquy';
+import { completedExchangeClaim, itemFollowup, purposeQuestion } from './conversation-actions';
+import { moveOf } from './discourse';
 
 export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms' | 'recognition' | 'rebuke';
 export type Frame = 'idle' | 'help' | 'recruitment' | 'hostile';
@@ -39,6 +41,7 @@ const RANK: Declaration[] = ['threat', 'recruit', 'ambition', 'recognition', 're
 /** Every clause is examined so "sorry. Can you lend me a hand" is heard as a request, not only an apology. */
 export function classifyDeclaration(input: string): Declaration | undefined {
   const text = input.toLowerCase().replace(/[’‘]/g, "'");
+  if (purposeQuestion(text) || completedExchangeClaim(text)) return undefined;
   const found = text.split(/[.!?;]+/).flatMap(clause => RULES.filter(([, re]) => re.test(clause)).map(([k]) => k));
   return RANK.find(k => found.includes(k));
 }
@@ -106,9 +109,13 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const c = s.characters.find(x => x.id === residentId);
   const text = asked.trim(), low = text.toLowerCase();
   if (!c || !text) return { state: s, reply: '', parley: prior, handled: false };
+  // New personal topics and observed actions belong to shared dialogue, not an old price negotiation.
+  if (purposeQuestion(text) || completedExchangeClaim(text) || itemFollowup(text) || moveOf(text)) {
+    return { state: s, reply: '', parley: { ...prior, frame: 'idle' }, handled: false };
+  }
   let kind = classifyDeclaration(text);
   // Any remark inside an open frame answers what was just asked, whatever its length, unless it is a fresh question.
-  const anchored = !kind && prior.frame !== 'idle' && prior.frame !== 'hostile' && !/\?$/.test(low) && !/^(who|what|where|when|why|how|is|are|do|does|did)\b/.test(low);
+  const anchored = !kind && prior.frame !== 'idle' && prior.frame !== 'hostile' && /^(?:to |with |for |just |only |a |an |the |my |our )/.test(low) && !/\?$/.test(low);
   if (anchored) kind = prior.frame === 'recruitment' ? 'terms' : 'help';
   if (!kind) return { state: s, reply: '', parley: prior, handled: false };
 

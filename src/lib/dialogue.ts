@@ -17,6 +17,7 @@ import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
 import { answerMove } from './discourse';
+import { actionReply, type ConversationTransaction } from './conversation-actions';
 import { personaOf, voiced } from './persona';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
@@ -28,7 +29,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -87,9 +88,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   const toKin = !!speaker && isKin(c, speaker);
   const keep = (r: { body: string; intent: string; memory: ConversationMemory }) => {
     const p = propositionOf(asked);
-    return { ...r, memory: { ...r.memory, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
+    return { ...r, memory: { ...r.memory, transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
   };
   if (context.kind !== 'council' && context.kind !== 'argument') {
+    const action = !mode.simulation ? actionReply(s, c, asked, prior) : prior?.transaction ? actionReply(s, c, asked, prior) : undefined;
+    if (action) {
+      const said = cohereResponse(action.body);
+      return keep({ body: `“${said}”`, intent: 'acknowledge', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), transaction: action.transaction, mood: prior?.mood, fact: { topic: 'exchange', claim: action.claim, source: 'observed' } } });
+    }
     const profile = s.world?.civic?.profiles[c.id];
     const socialAct = parseSpeech(asked).act;
     const mythQuestion = !['insult', 'threat', 'offer', 'request', 'promise'].includes(socialAct) && /\b(myth|gods?|creation|first law|flood|first death|founding quarrel)\b/i.test(asked);

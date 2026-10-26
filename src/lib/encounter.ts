@@ -5,16 +5,19 @@ import { hash } from './library';
 import { capacitiesOf } from './niche';
 import { lifeOf, moodOf } from './livelihood';
 import { ownedItems, type ItemCard } from './inventory';
+import type { ConversationTransaction } from './conversation-actions';
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'The neighbour';
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 /** The player's own figure: the first character without a community. */
 export const heroOf = (s: AmnesiacState) => s.characters.find(c => !c.communityId && c.diedAt === undefined) ?? s.characters[0];
 
-function remember(s: AmnesiacState, c: CharacterCard, heading: string, reply: string, bond: number, stance: 'favoured' | 'denied' | 'asked', note: string): AmnesiacState {
+function remember(s: AmnesiacState, c: CharacterCard, heading: string, reply: string, bond: number, stance: 'favoured' | 'denied' | 'asked', note: string, transaction?: ConversationTransaction): AmnesiacState {
   const tick = s.world?.ticks ?? 0, cite = c.entries[0]?.citation;
+  const previous = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.conversation)?.conversation;
+  const conversation = transaction ? { ...previous, asked: '', reply, turns: previous?.turns ?? 0, recent: previous?.recent ?? [], social: undefined, thread: undefined, reading: undefined, fact: undefined, transaction } : undefined;
   const characters = s.characters.map(x => x.id === c.id ? { ...x, bonds: { ...(x.bonds ?? {}), [PLAYER_ID]: (x.bonds?.[PLAYER_ID] ?? 0) + bond },
-    recollections: [...(x.recollections ?? []), { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance, text: note }].slice(-6) } : x);
+    recollections: [...(x.recollections ?? []), { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance, text: note, ...(conversation ? { conversation } : {}) }].slice(-12) } : x);
   return { ...s, characters, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading, text: reply, citation: cite ? { ...cite, note: reply } : null, tick }] };
 }
 
@@ -44,6 +47,7 @@ export function barter(s: AmnesiacState, residentId: string, giveIds: string[], 
   if (!c || !hero || (!giveIds.length && !takeIds.length)) return { state: s, reply: '', accepted: false };
   const mine = ownedItems(s, { kind: 'character', id: hero.id }), theirs = ownedItems(s, { kind: 'character', id: c.id });
   const give = mine.filter(i => giveIds.includes(i.id)), take = theirs.filter(i => takeIds.includes(i.id));
+  if (c.id === hero.id || !give.length && !take.length || give.length !== new Set(giveIds).size || take.length !== new Set(takeIds).size) return { state: s, reply: 'Those items are no longer available for this exchange. Choose what each of you actually carries.', accepted: false };
   const got = give.reduce((n, i) => n + itemWorth(c, i), 0), lost = take.reduce((n, i) => n + itemWorth(c, i), 0);
   const cap = capacitiesOf(c), trust = c.bonds?.[PLAYER_ID] ?? 0, temper = moodOf(c).temper;
   const greed = (cap.cunning > 0 ? 1 : 0) + (temper === 'aggrieved' || temper === 'desperate' ? 1 : 0) - (trust >= 3 ? 1 : 0);
@@ -63,7 +67,8 @@ export function barter(s: AmnesiacState, residentId: string, giveIds: string[], 
   items = items.map(i => giveIds.includes(i.id) && give.includes(i) ? { ...i, owner: { kind: 'character' as const, id: c.id }, equipped: false }
     : takeIds.includes(i.id) && take.includes(i) ? { ...i, owner: { kind: 'character' as const, id: hero.id }, equipped: false } : i);
   const reply = `${name} ${got > lost + 1 ? 'grins and takes the deal before you can change your mind' : 'nods slowly and shakes on it'}. ${give.length ? `You hand over ${give.map(i => i.name).join(', ')}` : 'You give nothing'}${take.length ? ` and receive ${take.map(i => i.name).join(', ')}` : ''}.`;
-  return { state: remember({ ...s, items }, c, `Barter with ${name}`, reply, got > lost ? 1 : 0, 'favoured', `I traded with the stranger${take.length ? ` and parted with ${take[0]!.name}` : ''}.`), reply, accepted: true };
+  const transaction: ConversationTransaction = { kind: give.length && !take.length ? 'gift' : 'barter', tick: s.world?.ticks ?? 0, received: give, given: take };
+  return { state: remember({ ...s, items }, c, `Barter with ${name}`, reply, got > lost ? 1 : 0, 'favoured', `I traded with the stranger${take[0] ? ` and parted with ${take[0].name}` : ''}.`, transaction), reply, accepted: true };
 }
 
 export type RecruitOutcome = 'joins' | 'demands' | 'refuses' | 'mocks' | 'acts';
