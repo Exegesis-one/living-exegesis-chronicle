@@ -52,16 +52,29 @@ Today each person saves only a few recent items. That will become three layers:
 
 Important memories are kept by how much they mattered, not how recent they are. Saves stay well within the browser's storage, and any history that can be rebuilt is worked out again rather than saved.
 
-### 7. Book-lens language model ("offline LLM")
-**Will it work?** Partly, and the part that works is worth building. A small model trained offline on the books can give every character a distinct, fluent-sounding voice and an evolving mythic vocabulary. It cannot understand questions or reason the way Claude does; meaning still comes from the persona, repertoire and web-of-belief systems above. The model's job is wording, not thinking.
+### 7. The master myth, and residents who build their own models of it
 
-How it works:
-- **Lens = a transformation of a text, not just a label.** Reading book A through book B swaps A's key words and themes for B's (A's "king" becomes B's "urn", A's "harvest" becomes B's "vanity"), shifts its sentence patterns, and keeps a trace of which words came from where.
-- **Chained readings.** The output of A-through-B becomes a new lens for reading C, and so on. Each settlement's founding myth and each resident's reading sits at some point in this chain, so the myth drifts from one community and generation to the next.
-- **A phrase model per lens.** From each transformed text, build a compact phrase table: which words tend to follow which, and the shapes of common sentences. It's built when a book starts, small enough to save, and seeded so it's repeatable.
-- **Speaking with it.** When a resident answers, the persona and repertoire pick what to say (a story, an opinion, a reason). The phrase model then chooses how to say it: the words, images and rhythm of that resident's lens. Two people telling the same founding tale will word it differently, and their grandchildren differently again.
-- **More text for more voice.** About 240 KB of book text is too little for rich phrasing. We'll add more public-domain prose and verse (still offline, about 1–3 MB) as extra material for the phrase models, each piece with its source recorded.
-- **Recovering the original.** Because every word keeps its trace back to the source, a player can still work back toward the original text. That keeps the endgame you described.
+**Step A: build the master myth (once per book).** The six books are translated through one another like a code: book A's key words and themes are swapped for book B's, then the result for C's. The output is one large founding myth, broken into episodes (creation, the first law, the flood, the first death, the founding quarrel). Each episode is stored as plain claims with traces back to the book lines they came from. Only the myth is built this way. Objects, items and ordinary words in the world stay as they are.
+
+**Step B: each resident gets an interpretive model of the myth.** A model is a way of reading, not a list of sayings. Each philosophical school becomes a set of reading moves applied to every episode:
+- **Spinozist:** God and nature are one; no miracles and no purposes in nature; the flood is necessity, not punishment; anger is a confused idea; freedom is understanding why things had to happen; a good life increases your power to act.
+- **Humean:** cause is only habit; doubt the tellers; custom holds the town together.
+- **Kantian:** what duty the episode lays down for everyone, whatever happened.
+- **Socratic:** what the episode leaves unanswered; question the tellers.
+- **Jamesian:** what believing it does for the people who believe it.
+- **Leibnizian:** why this was the best possible way for it to go.
+
+A resident's model is a weighted mix of these moves. Most lean on one school, but with their own twists from temperament, schooling, trade and the book their settlement holds. Two Spinozists can still disagree about the flood. Applying the model to the myth gives each person a **reading**: their own version of each episode, the lesson they take from it, and how sure they are.
+
+**Step C: train them through 10,000+ exchanges before play.** During the history before your arrival, residents meet over a myth episode they read differently and argue it out using webs of belief:
+- They state their reading, ask "why?", give reasons and point out contradictions.
+- After each exchange, each side updates its model: it adopts a move that beat it, holds firm, or digs in. How they update depends on openness, coherence and kinship.
+- Skilled arguers are rewarded strongly. Their readings spread, forming schools, rival readings and local dialects of the myth.
+- Every exchange is seeded, so the same book always produces the same history. Load time grows, with the loading screen showing progress.
+
+**Step D: in play.** When you ask about the myth, the gods, death, why the flood came, or what is right, the resident answers from their own model and reading. They can explain how a neighbour reads it differently, and argue with you as they argued with others. Their model keeps shifting during play, from what you say and from new events.
+
+**Will it work?** Yes, as a way of thinking. Each person really applies a distinct reading procedure, and those procedures really evolve by competing, so their answers come from a model rather than a script. It is not a language model: the wording still comes from built-up sentence parts in each person's voice, so the prose will be varied but not unlimited.
 
 ## How we check it works
 - Your Sango transcript becomes a regression test. Each reply must be relevant to what you just said, must not repeat, must not give a dictionary meaning, and must not tag on an unprompted question.
@@ -78,7 +91,10 @@ Characters will feel far more like distinct people with things to say. They stil
 - `open-sentence.ts`: phrase lexicon checked before the dictionary gloss; the gloss only runs for explicit definition requests.
 - `dialogue.ts`: discourse runs first (corrections and topic closing), then repertoire, then the existing branches. Remove the blanket curiosity suffix at line ~364 and gate questions on persona curiosity plus discourse state. Every reply goes through persona voice before `cohereResponse`.
 - `ConversationMemory` gains optional `moves`, `openTopic` and `mood`, so old saves keep working.
-- `lens-model.ts`: lens transformation (vocabulary and motif substitution between books, with source traces), chained readings, seeded phrase tables (trigram plus sentence shapes) per lens, cached per community, and `voice(content, lens)` that words a planned reply. `phrase-corpus.json` adds extra public-domain text with sources. Phrase tables are derived and cached; only the chain position is saved.
+- `master-myth.ts`: seeded book-through-book translation of themes and key words, applied to myth text only; output is episodes of cited propositions, built once per book and cached. Extends the existing `etiology.ts`/`mythos.ts` rather than replacing them.
+- `myth-model.ts`: interpretive operators per school (building on `philosophy.ts` thinkers and `hermeneutics.ts` operators); `ModelWeights` per resident (about 20 numbers, saved, optional); `readEpisode(model, episode)` returns a reading of claim, lesson and confidence.
+- `myth-colloquy.ts`: pre-game training loop of 10,000+ seeded exchanges in batches that yield to the loading screen; uses `belief-web.ts` for reasons and contradiction; updates weights by reward and openness; records a bounded sample of exchanges for the Chronicle.
+- `dialogue.ts`: myth, cosmos, death and morality questions route to `myth-model` readings, including "how does X read it?".
 - Memory tiers: `recollections` grow to a vivid list (about 12) plus `lasting` (about 40, kept by how much they mattered) and a `summary` tally, all optional so old saves load.
 - Add the deeper-personality and book-lens tasks to `roadmap.md`.
 - Record the module rule in `src/lib/AGENTS.md`. Tests: `src/test/persona-depth.test.ts`.
