@@ -106,7 +106,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const p = propositionOf(asked);
     let r = r0;
     const want = personaOf(s, c).want;
-    if (context.kind === 'ambient' && !r.memory.thread) {
+    if (context.kind === 'ambient' && r.memory.reply.includes(want) && r.memory.thread?.kind !== 'agenda') r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
+    else if (context.kind === 'ambient' && !r.memory.thread) {
       if (r.memory.reply.includes(want)) r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
       else if (prior?.thread?.kind === 'agenda' && !['farewell', 'insult', 'threat', 'agenda'].includes(r.intent) && !/^(bye|goodbye|farewell)/i.test(asked.trim())) {
         // Drifting off their aim earns one steer back; a second drift lets it go.
@@ -136,7 +137,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     // Their trade is who they are, not something to barter.
     if (/\b(what('s| is) your (trade|work|job|craft|occupation|calling)|what do you do( for a living)?|what are you\b(?! (doing|saying|after|talking))|what work do you)\b/.test(lowAsked)) {
       const m = mindOf(s, c);
-      return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', { kind: 'trade' });
+      return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', prior?.thread?.kind === 'agenda' ? prior.thread : { kind: 'trade' });
     }
     // Weather is real: the same sky the atlas shows.
     if (/\b(weather|rain|raining|wind|windy|cold|warm out|sky|storm|snow|season)\b/.test(lowAsked) && !/\b(myth|story|god)\b/.test(lowAsked)) {
