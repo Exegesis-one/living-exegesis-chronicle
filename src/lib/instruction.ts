@@ -60,7 +60,7 @@ export function socraticScore(input: string, lesson: Lesson): { score: number; k
   return { score, kinds };
 }
 
-export interface LessonResult { state: AmnesiacState; lesson: Lesson; reply: string; learned?: TaughtSkill }
+export interface LessonResult { state: AmnesiacState; lesson: Lesson; reply: string; learned?: TaughtSkill | undefined }
 
 export function lessonTurn(s: AmnesiacState, residentId: string, input: string, lesson: Lesson): LessonResult {
   const c = s.characters.find(x => x.id === residentId);
