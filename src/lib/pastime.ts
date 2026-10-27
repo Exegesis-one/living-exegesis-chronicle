@@ -117,7 +117,7 @@ export function petitionOf(s: AmnesiacState, c: CharacterCard): Petition {
 /** Answers about current doings, games and non-work problems; undefined when the question is elsewhere. */
 export function pastimeReply(s: AmnesiacState, c: CharacterCard, asked: string): string | undefined {
   const t = asked.toLowerCase();
-  if (/\b(how (can|could|may) i help|what (can|could) i do for you|do you need (help|anything)|need (my|a) hand|any work for me|is there (something|anything) i can do)\b/.test(t)) {
+  if (/\b(how (can|could|may) i help|what (can|could) i do for you|do you need help|need (my|a) hand|any work for me|is there (something|anything) i can do)\b/.test(t)) {
     const p = petitionOf(s, c);
     return `Since you ask — ${p.concern.text} gnaws at me. I need someone to ${p.task}. Do it, and ${p.offer}.`;
   }
