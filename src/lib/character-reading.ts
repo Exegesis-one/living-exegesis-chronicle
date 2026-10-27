@@ -89,12 +89,13 @@ export function computeResonance(c: CharacterCard, claim: SyntheticClaim, life: 
   return Math.min(1, Math.round(score * 100) / 100);
 }
 
-const cache = new Map<string, ReadingProfile>();
+const cache = new WeakMap<AmnesiacState, Map<string, ReadingProfile>>();
 
 export function readingProfile(s: AmnesiacState, c: CharacterCard): ReadingProfile {
   const age = kinAge(c, s), now = (s.world?.events ?? []).reduce((m, e) => Math.max(m, e.year), 0);
   const key = `${c.id}:${age}:${(s.world?.events ?? []).length}:${s.world?.communities.find(x => x.id === c.communityId)?.text?.lastMutatedTick ?? 0}`;
-  const hit = cache.get(key); if (hit) return hit;
+  const bucket = cache.get(s) ?? new Map<string, ReadingProfile>();
+  const hit = bucket.get(key); if (hit) return hit;
   const g = s.world?.communities.find(x => x.id === c.communityId);
   const lenses = lensAffinity(s, c), texts = readableTexts(s, c, g), k = capacitiesOf(c);
   const threshold = Math.round((0.3 + (1 - n(k.plasticity)) * 0.2) * 100) / 100;
@@ -122,9 +123,10 @@ export function readingProfile(s: AmnesiacState, c: CharacterCard): ReadingProfi
         const method = lenses[li]!.method;
         const second = lenses[(li + 1 + si) % lenses.length]!.method;
         const lensA = texts[(ti + si + 1) % texts.length]!, lensB = texts[(ti + si + 2) % texts.length]!;
-        const base: LensText = current && si > 0 ? { text: current.proposition, label: 'my former position', address: text.address ?? null } : text;
+        const former = current;
+        const base: LensText = former && si > 0 ? { text: former.proposition, label: 'my former position', address: former.ancestry[0]?.sourceAddress ?? null } : text;
         const claim = iterateReading(base, [{ method, lens: lensA }, ...(t.age >= 25 ? [{ method: second, lens: lensB }] : [])], c.communityId ?? '', c.id, t.year);
-        if (current && si > 0) claim.ancestry = [...current.ancestry, ...claim.ancestry.map(a => ({ ...a, iteration: a.iteration + current!.depth }))];
+        if (former && si > 0) claim.ancestry = [...former.ancestry, ...claim.ancestry.map(a => ({ ...a, iteration: a.iteration + former.depth }))];
         claim.depth = claim.ancestry.length;
         const cand = { claim, text: text.label, lens: method, resonance: computeResonance(c, claim, lifeWords, t.text, current) };
         tries.push(cand); read = text; lens = method;
@@ -137,8 +139,8 @@ export function readingProfile(s: AmnesiacState, c: CharacterCard): ReadingProfi
     sessions.push({ age: t.age, year: t.year, trigger: t.text, textRead: read.label, lensApplied: lens, candidates: tries, adopted: chosen?.claim ?? null });
   });
   const profile: ReadingProfile = { characterId: c.id, lensAffinity: lenses, textAffinity: texts.map(t => ({ label: t.label, weight: t.weight })), resonanceThreshold: threshold, sessions, adoptedClaims: adopted, currentClaim: current };
-  if (cache.size > 500) cache.clear();
-  cache.set(key, profile);
+  if (bucket.size > 500) bucket.clear();
+  bucket.set(key, profile); cache.set(s, bucket);
   return profile;
 }
 

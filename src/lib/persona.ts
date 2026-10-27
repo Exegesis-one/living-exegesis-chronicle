@@ -64,8 +64,8 @@ export function voiced(p: Persona, text: string, seed: string, long = false): st
   let t = text.trim();
   if (p.terse && !long) t = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
   const r = (hash(seed) >>> 0) % 10;
-  if (p.register === 'blunt') t = t.replace(/\b(perhaps|I think|it seems|more or less),?\s*/gi, '').replace(/^./, x => x.toUpperCase());
-  else if (p.register === 'learned' && r === 5) t = t.replace(/^([A-Z])/, (_, x) => `If I reason rightly, ${x.toLowerCase()}`);
+  // A register never removes uncertainty or qualifies a request as if it were a logical claim.
+  if (p.register === 'learned' && r === 5 && !/\?/.test(t) && /^(It|That|This|The|We)\b/.test(t)) t = t.replace(/^([A-Z])/, (_, x) => `If I reason rightly, ${x.toLowerCase()}`);
   if (r < 2) t = `${p.oath}. ${t}`;
   else if (r === 3 && !p.terse) t = t.replace(/[.!]$/, `, ${p.pet}.`);
   return t;

@@ -37,6 +37,46 @@ describe('Socratic instruction', () => {
 });
 
 describe('lesson coherence', () => {
+  it('generic questions do not inscribe understanding', () => {
+    const s = state([card('generic')]);
+    let { lesson } = startLesson(s.characters[0] as CharacterCard);
+    for (const q of ['Why?', 'What makes you important?', 'Why do you say that?', 'What do you mean?']) {
+      const r = lessonTurn(s, 'generic', q, lesson);
+      expect(r.learned).toBeUndefined();
+      lesson = r.lesson;
+    }
+    expect(lesson.insight).toBe(0);
+    expect(lesson.depth).toBe(0);
+  });
+  it('repeating a counterexample does not count as a new demonstration', () => {
+    const s = state([card('repeat')]);
+    const { lesson } = startLesson(s.characters[0] as CharacterCard);
+    const first = lessonTurn(s, 'repeat', 'But what if the stones lean against each other?', lesson);
+    const again = lessonTurn(s, 'repeat', 'But what if the stones lean against each other?', first.lesson);
+    expect(again.lesson.insight).toBe(first.lesson.insight);
+    expect(again.lesson.demonstrations).toBe(1);
+    expect(again.learned).toBeUndefined();
+  });
+  it('a bare why stays on the current craft without awarding a skill', () => {
+    const c = card('salt', { entries: [...card('salt').entries, { field: 'Occupation', value: 'Salt boiler' } as never] });
+    const s = state([c]);
+    const first = lessonTurn(s, c.id, 'What is vital to your work?', startLesson(c).lesson);
+    const second = lessonTurn(s, c.id, 'Why?', first.lesson);
+    expect(first.reply).toMatch(/steady heat/);
+    expect(second.lesson.domain).toBe('craft');
+    expect(second.reply).toMatch(/weak brine/);
+    expect(second.learned).toBeUndefined();
+  });
+  it('a blunt student still understands a why about the work just discussed', () => {
+    const c = card('blunt', { capacities: { brawn: 2, dexterity: 0, cunning: -2, scruple: 0, plasticity: 0 }, entries: [...card('blunt').entries, { field: 'Occupation', value: 'Fisher' } as never] });
+    const s = state([c]);
+    const first = lessonTurn(s, c.id, 'What is vital to your work?', startLesson(c).lesson);
+    const next = lessonTurn(s, c.id, 'Why?', first.lesson);
+    expect(next.lesson.domain).toBe('craft');
+    expect(next.reply).toMatch(/changed current/);
+    expect(next.reply).not.toMatch(/Riddles/);
+    expect(next.learned).toBeUndefined();
+  });
   it('filler gains no insight and changing subject re-routes the domain', () => {
     const s = state([card('cy')]);
     let { lesson } = startLesson(s.characters[0]!);

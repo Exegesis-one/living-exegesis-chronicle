@@ -23,6 +23,7 @@ import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
 import { weatherAt } from './hydrology';
 import { pursuitRedirect, pursuitReply } from './pursuit';
+import { craftAnswer } from './instruction';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -124,7 +125,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       const said = cohereResponse(action.body);
       return keep({ body: `“${said}”`, intent: 'acknowledge', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), transaction: action.transaction, mood: prior?.mood, fact: { topic: 'exchange', claim: action.claim, source: 'observed' } } });
     }
-    if (prior?.thread?.kind === 'agenda') {
+    if (prior?.thread?.kind === 'agenda' && (!prior.social?.move || prior.social.move.status === 'withdrawn') && !definitionAsked(asked)) {
       const { src, stage } = agendaStage(prior.thread.id);
       const r = pursuitReply(s, c, asked, stage, src);
       if (r) {
@@ -135,6 +136,9 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     }
     const lowAsked = asked.toLowerCase().replace(/[’‘]/g, "'").trim();
     const plainReply = (said: string, intent: string, thread?: Thread) => keep({ body: `“${cohereResponse(said)}”`, intent, memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread, social: prior?.social, mood: prior?.mood } });
+    const workQuestion = /\b(your (work|craft|tools)|vital to|essential to|do you (make|produce)|how do you work)\b/.test(lowAsked);
+    const workFollowup = prior?.thread?.kind === 'trade' && /^(why|why is that|how so|what do you mean)[?.!]*$/.test(lowAsked);
+    if (workQuestion || workFollowup) return plainReply(craftAnswer(mindOf(s, c).trade, asked), 'lore', { kind: 'trade' });
     // Their trade is who they are, not something to barter.
     if (/\b(what('s| is) your (trade|work|job|craft|occupation|calling)|what do you do( for a living)?|what are you\b(?! (doing|saying|after|talking))|what work do you)\b/.test(lowAsked)) {
       const m = mindOf(s, c);
@@ -228,7 +232,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   const thread = prior?.thread;
   // A resident who named their own aim keeps hold of it: replies to it are answered before anything else.
   const ag = agendaStage(thread?.id), stage = thread?.kind === 'agenda' ? ag.stage : -1;
-  const pursuit = stage >= 0 && context.kind === 'ambient' && !definition ? pursuitReply(s, c, asked, stage, ag.src) : undefined;
+  const pursuit = stage >= 0 && context.kind === 'ambient' && !definition && (!prior?.social?.move || prior.social.move.status === 'withdrawn') ? pursuitReply(s, c, asked, stage, ag.src) : undefined;
   const socialPlan = pursuit ? undefined : planSocial(p0, m, prior);
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
