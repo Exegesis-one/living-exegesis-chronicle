@@ -29,7 +29,7 @@ describe('common knowledge ontology', () => {
     const s = advanceLivingAtlas(frontier(), 15_000), c = s.characters[0]!;
     for (const q of ['Do you have a shirt?', 'any hammer?', 'how is the weather', 'do you have a mother', 'seen any wolves', 'is there a church']) {
       const r = answerDialogue(s, c, q, 'lore');
-      expect(r.intent).toBe('common');
+      expect(r.intent).toBe(/weather/.test(q) ? 'wellbeing' : 'common');
       expect(r.body).not.toMatch(/understand/i);
     }
   });

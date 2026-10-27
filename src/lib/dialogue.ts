@@ -106,12 +106,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const p = propositionOf(asked);
     let r = r0;
     const want = personaOf(s, c).want;
-    if (context.kind === 'ambient' && !r.memory.thread) {
+    if (context.kind === 'ambient' && r.memory.reply.includes(want) && !(r.memory.thread?.kind === 'agenda' && r.memory.thread.id?.startsWith('w'))) r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
+    else if (context.kind === 'ambient' && !r.memory.thread) {
       if (r.memory.reply.includes(want)) r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
       else if (prior?.thread?.kind === 'agenda' && !['farewell', 'insult', 'threat', 'agenda'].includes(r.intent) && !/^(bye|goodbye|farewell)/i.test(asked.trim())) {
         // Drifting off their aim earns one steer back; a second drift lets it go.
         const ag = agendaStage(prior.thread.id);
-        if (!ag.steered) { const steer = pursuitRedirect(s, c, ag.src); r = { ...r, body: r.body.replace(/”$/, ` ${steer}”`), memory: { ...r.memory, reply: `${r.memory.reply} ${steer}`, thread: { kind: 'agenda', id: `${ag.src}${ag.stage}s` } } }; }
+        if (ag.stage >= 2) r = { ...r, memory: { ...r.memory, thread: prior.thread } };
+        else if (!ag.steered) { const steer = pursuitRedirect(s, c, ag.src); r = { ...r, body: r.body.replace(/”$/, ` ${steer}”`), memory: { ...r.memory, reply: `${r.memory.reply} ${steer}`, thread: { kind: 'agenda', id: `${ag.src}${ag.stage}s` } } }; }
       }
     }
     return { ...r, memory: { ...r.memory, transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
@@ -136,7 +138,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     // Their trade is who they are, not something to barter.
     if (/\b(what('s| is) your (trade|work|job|craft|occupation|calling)|what do you do( for a living)?|what are you\b(?! (doing|saying|after|talking))|what work do you)\b/.test(lowAsked)) {
       const m = mindOf(s, c);
-      return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', { kind: 'trade' });
+      return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', prior?.thread?.kind === 'agenda' ? prior.thread : { kind: 'trade' });
     }
     // Weather is real: the same sky the atlas shows.
     if (/\b(weather|rain|raining|wind|windy|cold|warm out|sky|storm|snow|season)\b/.test(lowAsked) && !/\b(myth|story|god)\b/.test(lowAsked)) {
@@ -230,7 +232,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   const socialPlan = pursuit ? undefined : planSocial(p0, m, prior);
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
-  const followup = !definition && !socialPlan && !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
+  const followup = !definition && !socialPlan && !!thread && thread.kind !== 'agenda' && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
     && !['offer', 'promise', 'evidence', 'confession', 'request', 'trade', 'insult', 'threat', 'greeting', 'farewell', 'proof', 'contradict', 'repeat', 'curiosity'].includes(p0.act);
   const p = { ...p0, act: followup ? 'followup' as SpeechAct : p0.act };
   let fact: ConversationFact | undefined = followup || ['proof', 'contradict', 'detail', 'repeat', 'cause', 'challenge'].includes(p.act) ? prior?.fact : undefined;
