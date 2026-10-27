@@ -52,7 +52,7 @@ for w, row in letters.items():
 freq = collections.Counter()
 for c in web.values(): freq.update(c)
 import math
-def top(c): return collections.Counter({n: v / math.sqrt(freq[n]) for n, v in c.items()}).most_common(KEEP)
+def top(c): return collections.Counter({n: v / freq[n] ** 0.3 for n, v in c.items() if v >= 1.5}).most_common(KEEP)
 cur = {w: dict(top(c)) for w, c in web.items()}
 rng = random.Random(1913)
 for p in range(PASSES):
