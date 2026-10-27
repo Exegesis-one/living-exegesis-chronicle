@@ -79,7 +79,7 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   const offered = domainOf(input), switched = !!(offered && lesson.domain && offered.id !== lesson.domain);
   if (/\b(learn a (trade|skill|craft)|teach you (something|a skill)|what (do you|would you) want to (know|learn))\b/i.test(raw) && !offered) {
     const fit = domainOf(trade) ?? DOMAINS.find(x => x.id === 'trade')!;
-    return { state: s, lesson: { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 }, reply: `${n} considers. "${trade ? `I'm a ${trade}. ` : ''}Something I could use — ${fit.practice.replace(/^\w+s /, m => m)}, say. Ask me about ${fit.id === 'building' ? 'walls and arches' : fit.id === 'water' ? 'water and fish' : fit.id === 'soil' ? 'fields and seed' : fit.id === 'justice' ? 'fairness and rules' : fit.id === 'body' ? 'sickness and healing' : fit.id === 'trade' ? 'prices and worth' : 'why things are true'}."` };
+    return { state: s, lesson: { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 }, reply: `${n} considers. "${trade ? `I'm a ${trade}. ` : ''}Something I could use — one who ${fit.practice}, say. Ask me about ${fit.id === 'building' ? 'walls and arches' : fit.id === 'water' ? 'water and fish' : fit.id === 'soil' ? 'fields and seed' : fit.id === 'justice' ? 'fairness and rules' : fit.id === 'body' ? 'sickness and healing' : fit.id === 'trade' ? 'prices and worth' : 'why things are true'}."` };
   }
   const d = (switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || DOMAINS.find(x => x.id === 'reason')!;
   const carry = switched ? 0 : lesson.insight;
@@ -98,13 +98,13 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   else if (insight < DEPTH_AT[0]!) reply = `${lead}${n}: "${fresh(d.naive)}"${echo && kinds.includes('question') ? ` …"${echo[0]!.toUpperCase() + echo.slice(1).toLowerCase()} — is that what you're driving at?"` : ''}`;
   else reply = `${lead}${n} pauses. "${fresh(d.doubt)}"`;
   let state = s, learned: TaughtSkill | undefined;
-  if (reached > lesson.depth) {
+  if (reached > priorDepth) {
     learned = { name: d.skill[reached - 1]!, domain: d.id, depth: reached, fromId: 'player', tick: s.world?.ticks ?? 0, socratic: reached >= 2 || d.id === 'reason' };
     state = inscribe(s, c.id, learned, 2);
     reply += reached === 1 ? ` …"I think I see the shape of it."` : reached === 2 ? ` …"Yes — I see where the error lay."` : ` …"Now I could teach this myself, the same way you taught me."`;
   }
   const words2 = [...new Set([...lesson.studentWords, ...words(reply), ...words(input)])].slice(-40);
-  const next: Lesson = { ...lesson, domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: Math.max(lesson.depth, reached) };
+  const next: Lesson = { ...lesson, domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: switched ? reached : Math.max(lesson.depth, reached) };
   if (patience <= 0) return endLesson(state, state.characters.find(x => x.id === c.id)!, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
   return { state, lesson: next, reply, learned };
 }
