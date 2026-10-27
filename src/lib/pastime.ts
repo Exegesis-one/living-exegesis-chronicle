@@ -92,7 +92,7 @@ export function angleOf(s: AmnesiacState, c: CharacterCard): { angle: Angle; lin
     trade: `You'll be wanting things, and I've things. Let's see what you carry.`,
     gossip: `New face! Sit — tell me where you've come from. Nothing happens here but the same faces.`,
     sport: g ? `Do you play ${g.game.name}? I've beaten most of this place at it, and I'm bored.` : `Do you know any games? I'm dying of boredom.`,
-    help: `Maybe you're the one to help with ${concern.text}. I've an idea, if anyone would listen.`,
+    help: `Maybe you're the one to help with ${concern.text}. I've a task for someone like you, and I'd make it worth your while.`,
   }[angle];
   return { angle, line };
 }
