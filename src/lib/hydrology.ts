@@ -25,7 +25,7 @@ export function elevation(p: Point, sites: Ground[], seed = 0): number {
   let num = 0, den = 0;
   for (const s of sites) {
     const d2 = (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + 1;
-    const w = 1 / (d2 * d2);
+    const w = 1 / (d2 * Math.sqrt(d2));
     num += w * heightOf(s.terrain); den += w;
   }
   return Math.max(0, Math.min(1, num / den + 0.04 * ridge(p.x, p.y, seed)));
@@ -57,7 +57,7 @@ function traceStreams(sites: Ground[], seed: number, border?: Point[]): Point[][
     for (let i = 0; i < 60; i++) {
       const cur = line[line.length - 1]!;
       if (sinks.some(s => Math.hypot(s.x - cur.x, s.y - cur.y) < 3)) break;
-      const here = elevation(cur, sites, seed);
+      const sinkHere = nearest(cur, sinks), here = elevation(cur, sites, seed) + (sinkHere ? Math.hypot(sinkHere.x - cur.x, sinkHere.y - cur.y) * 0.0015 : 0);
       let best: Point | null = null, bestH = here;
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2, q = { x: cur.x + Math.cos(a) * 1.6, y: cur.y + Math.sin(a) * 1.6 };
