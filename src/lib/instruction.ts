@@ -123,7 +123,8 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   const carry = switched ? 0 : lesson.insight;
   const { score, kinds } = socraticScore(input, lesson);
   const brawny = capacitiesOf(c).brawn > capacitiesOf(c).cunning + 1;
-  const abstract = !d.words.test(input) && kinds.includes('question');
+  const f = craftFacts(trade), concrete = new RegExp(`\\b(${[f.ground, ...f.gathers.split(' and '), f.tool.split(' ').pop(), 'tide|shore|weather|season|rain|wind'].filter(Boolean).join('|')})`, 'i').test(input);
+  const abstract = !d.words.test(input) && !concrete && kinds.includes('question');
   const gain = Math.min(3.5, Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25));
   const insight = Math.max(0, carry + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
   const priorDepth = switched ? 0 : lesson.depth, reached = Math.min(priorDepth + 1, DEPTH_AT.filter(x => insight >= x).length);
