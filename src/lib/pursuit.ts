@@ -74,5 +74,5 @@ export function pursuitReply(s: AmnesiacState, c: CharacterCard, text: string, s
 /** One brief steer back to the resident's own aim when the stranger drifts off it. */
 export function pursuitRedirect(s: AmnesiacState, c: CharacterCard, src: 'w' | 'p' = 'w'): string {
   const g = goalOf(s, c, src);
-  return at([`But you didn't answer me — will you help with it?`, `Still — what I asked you. ${g.ask}. Will you?`], `${c.id}:${g.want}:steer`);
+  return at([`But you didn't answer me — will you help with it?`, `Still — will you help me with what I asked, or not?`], `${c.id}:${g.want}:steer`);
 }
