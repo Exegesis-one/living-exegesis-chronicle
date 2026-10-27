@@ -67,6 +67,16 @@ describe('lesson coherence', () => {
     expect(second.reply).toMatch(/weak brine/);
     expect(second.learned).toBeUndefined();
   });
+  it('a blunt student still understands a why about the work just discussed', () => {
+    const c = card('blunt', { capacities: { brawn: 2, dexterity: 0, cunning: -2, scruple: 0, plasticity: 0 }, entries: [...card('blunt').entries, { field: 'Occupation', value: 'Fisher' } as never] });
+    const s = state([c]);
+    const first = lessonTurn(s, c.id, 'What is vital to your work?', startLesson(c).lesson);
+    const next = lessonTurn(s, c.id, 'Why?', first.lesson);
+    expect(next.lesson.domain).toBe('craft');
+    expect(next.reply).toMatch(/changed current/);
+    expect(next.reply).not.toMatch(/Riddles/);
+    expect(next.learned).toBeUndefined();
+  });
   it('filler gains no insight and changing subject re-routes the domain', () => {
     const s = state([card('cy')]);
     let { lesson } = startLesson(s.characters[0]!);

@@ -125,6 +125,7 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   if (factual && trade) return tick(`${n}: "${craftAnswer(trade, raw)}"`, { domain: lesson.domain ?? 'craft', studentWords: [...new Set([...lesson.studentWords, ...words(raw)])].slice(-40) });
   // A bare request for a reason continues the current subject; it does not start a logic lesson.
   const followReason = /^(why|why is that|why do you say that|how so|what do you mean)[?.!]*$/i.test(raw);
+  if (followReason && lesson.domain === 'craft' && trade) return tick(`${n}: "${craftAnswer(trade, 'why does the work fail?')}"`);
   const d = (!followReason && switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || domainOf(trade) || DOMAINS.find(x => x.id === 'craft');
   if (!d) return tick(`${n}: "What would you like us to examine?"`);
   const changed = !followReason && switched;
