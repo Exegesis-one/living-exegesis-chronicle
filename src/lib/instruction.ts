@@ -1,0 +1,130 @@
+// Socratic instruction: the player teaches a resident by typed questioning for as many turns as the
+// student will tolerate. Pure and deterministic; lesson state lives with the visit, learned skills on the card.
+import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { capacitiesOf } from './niche';
+import { hash } from './library';
+
+export interface TaughtSkill { name: string; domain: string; depth: number; fromId: string; tick: number; socratic: boolean }
+export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number }
+export const freshLesson = (): Lesson => ({ active: false, turns: 0, insight: 0, patience: 0, studentWords: [], depth: 0 });
+
+interface Domain { id: string; words: RegExp; skill: [string, string, string]; naive: string[]; doubt: string[]; practice: string; theory: string }
+export const DOMAINS: Domain[] = [
+  { id: 'building', words: /\b(arch|stone|wall|beam|timber|roof|wedge|keystone|foundation|weight|load|build|bridge)\w*/i, skill: ['Rough Building', 'Load and Thrust', 'Keystone Geometry'],
+    naive: ['Weight holds a thing up. Heavy enough, and it stays.', 'You pile it straight and hope. That is building.'], doubt: ['If weight held it up, a heavy wall would never fall… yet they do.', 'Then it is the leaning, not the heaping, that matters?'], practice: 'sets beams so they bear each other', theory: 'asks what each part pushes against' },
+  { id: 'water', words: /\b(water|river|fish|weir|drain|flood|silt|well|pond|stream|rain)\w*/i, skill: ['Water Sense', 'Drainage and Flow', 'Watershed Reckoning'],
+    naive: ['Fish come and go as they please. Nothing to be done.', 'Water finds its way. A body only gets wet.'], doubt: ['If the weir stops the silt, then upstream choices starve us downstream…', 'So the flow answers to what is done above it?'], practice: 'cuts ditches where water wants to run', theory: 'traces every shortage back upstream' },
+  { id: 'soil', words: /\b(soil|seed|crop|plant|grow|field|harvest|blight|manure|root|grain|flower)\w*/i, skill: ['Field Lore', 'Rotation and Rest', 'Husbandry of Ground'],
+    naive: ['Good seed makes good crops. The rest is luck.', 'The ground gives what it gives.'], doubt: ['But the same seed fails in the tired field… so the ground keeps a memory?', 'Then resting a field is a kind of sowing.'], practice: 'rests and rotates the tired ground', theory: 'reads a harvest as a record of past seasons' },
+  { id: 'justice', words: /\b(law|fair|just|judge|arbiter|crime|thief|punish|rule|right|wrong|precedent|dispute)\w*/i, skill: ['Rough Fairness', 'Reasons Before Rulings', 'Consensual Jurisprudence'],
+    naive: ['The strong decide and the rest obey.', 'A thief should lose a hand. That is fair.'], doubt: ['If the strong decide, then right changes whenever strength does…', 'So a rule must hold even when it costs the one who made it?'], practice: 'asks both sides for reasons before judging', theory: 'tests a ruling against the next like case' },
+  { id: 'trade', words: /\b(coin|price|trade|barter|market|profit|debt|rich|silver|worth|value|buy|sell)\w*/i, skill: ['Haggling', 'Worth and Want', 'Merchant Reckoning'],
+    naive: ['A thing is worth what it cost me.', 'Get rich by keeping more than you give.'], doubt: ['But my mantle is worth more in winter than in summer… so worth is in the wanting?', 'Then giving well can make a better bargain later.'], practice: 'prices by season and need', theory: 'sees worth as what others will want' },
+  { id: 'body', words: /\b(heal|wound|sick|herb|fever|blood|bone|body|medicine|pain|health)\w*/i, skill: ['Folk Remedy', 'Signs and Causes', 'Physick'],
+    naive: ['Sickness is bad luck, or a curse.', 'Bleed it and pray.'], doubt: ['If it were luck, why does the whole street sicken after the flood?', 'So there are causes we can follow, like tracks?'], practice: 'boils water and cleans wounds', theory: 'looks for the cause behind a sickness' },
+  { id: 'reason', words: /\b(why|reason|true|truth|believe|know|contradict|prove|argument|think|mean|logic|cause)\w*/i, skill: ['Asking Why', 'Testing Claims', 'The Socratic Art'],
+    naive: ['What my mother told me is true. That is enough.', 'I know what I know.'], doubt: ['But my mother and my uncle told me opposite things… both cannot be so.', 'Then I should ask for the reason before I believe it.'], practice: 'asks for reasons before agreeing', theory: 'refuses to hold a thing and its opposite' },
+];
+
+const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'The resident';
+const pick = <T,>(xs: readonly T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
+const words = (t: string) => (t.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+export const taughtOf = (c: CharacterCard) => c.taught ?? [];
+export const DEPTH_AT = [4, 9, 15];
+
+export function domainOf(text: string): Domain | undefined { return DOMAINS.find(d => d.words.test(text)); }
+
+/** How much a student will bear: open, careful minds and trust in you last longer. */
+export function patienceOf(c: CharacterCard): number {
+  const cap = capacitiesOf(c), trust = c.bonds?.['player'] ?? 0;
+  return Math.max(2, Math.round(4 + cap.plasticity + cap.scruple / 2 + cap.cunning / 2 + trust / 2));
+}
+
+export function startLesson(c: CharacterCard): { lesson: Lesson; reply: string } {
+  const p = patienceOf(c), n = nameOf(c);
+  const reply = p >= 6 ? `${n} sets aside what they were doing. "Teach me, then. Ask your questions — I will answer honestly."`
+    : p >= 4 ? `${n} folds their arms. "Go on. I'll listen while it is worth listening."` : `${n} squints. "Teach me? Be quick about it, and don't twist my words."`;
+  return { lesson: { ...freshLesson(), active: true, patience: p }, reply };
+}
+
+/** Score a single teaching move: questions, counter-examples and building on the student's own words count most. */
+export function socraticScore(input: string, lesson: Lesson): { score: number; kinds: string[] } {
+  const t = input.toLowerCase(), kinds: string[] = []; let score = 0;
+  if (/\?\s*$|^(why|how|what|does|do|is|are|can|could|would|should|if)\b/.test(t)) { score += 2; kinds.push('question'); }
+  if (/\b(what if|suppose|but|yet|then why|and if|imagine)\b/.test(t)) { score += 2; kinds.push('counter-example'); }
+  if (/\b(what do you mean|define|what is a|what makes)\b/.test(t)) { score += 1; kinds.push('definition'); }
+  if (/\b(earlier|you said|before you)\b/.test(t)) { score += 1; kinds.push('recall'); }
+  if (words(t).some(w => lesson.studentWords.includes(w))) { score += 2; kinds.push('builds on their words'); }
+  if (/\b(you must|just do|obey|stupid|idiot|fool|shut up)\b/.test(t)) { score -= 3; kinds.push('badgering'); }
+  if (!kinds.length) score += 1;
+  return { score, kinds };
+}
+
+export interface LessonResult { state: AmnesiacState; lesson: Lesson; reply: string; learned?: TaughtSkill }
+
+export function lessonTurn(s: AmnesiacState, residentId: string, input: string, lesson: Lesson): LessonResult {
+  const c = s.characters.find(x => x.id === residentId);
+  if (!c || !lesson.active) return { state: s, lesson, reply: '' };
+  const n = nameOf(c), seed = `${c.id}:${lesson.turns}:${input}`;
+  if (/^(that is all|enough|we are done|lesson over|stop|end lesson)\b/i.test(input.trim())) return endLesson(s, c, lesson, `"Then I'll chew on it," ${n} says.`);
+  const d = (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || domainOf(input) || DOMAINS.find(x => x.id === 'reason')!;
+  const { score, kinds } = socraticScore(input, lesson);
+  const brawny = capacitiesOf(c).brawn > capacitiesOf(c).cunning + 1;
+  const abstract = !d.words.test(input) && kinds.includes('question');
+  const gain = Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25);
+  const insight = Math.max(0, lesson.insight + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
+  const reached = DEPTH_AT.filter(x => insight >= x).length;
+  let reply: string;
+  if (score < 0) reply = `${n} bristles. "Stop barking at me. Ask, if you'd have me learn."`;
+  else if (brawny && abstract) reply = `${n} frowns. "Riddles. Give me something I can hold in my hands."`;
+  else if (insight < DEPTH_AT[0]!) reply = `${n}: "${pick(d.naive, seed)}"`;
+  else reply = `${n} pauses. "${pick(d.doubt, seed)}"`;
+  let state = s, learned: TaughtSkill | undefined;
+  if (reached > lesson.depth) {
+    learned = { name: d.skill[reached - 1]!, domain: d.id, depth: reached, fromId: 'player', tick: s.world?.ticks ?? 0, socratic: reached >= 2 || d.id === 'reason' };
+    state = inscribe(s, c.id, learned, 2);
+    reply += reached === 1 ? ` …"I think I see the shape of it."` : reached === 2 ? ` …"Yes — I see where the error lay."` : ` …"Now I could teach this myself, the same way you taught me."`;
+  }
+  const words2 = [...new Set([...lesson.studentWords, ...words(reply), ...words(input)])].slice(-40);
+  const next: Lesson = { ...lesson, domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: Math.max(lesson.depth, reached) };
+  if (patience <= 0) return endLesson(state, state.characters.find(x => x.id === c.id)!, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
+  return { state, lesson: next, reply, learned };
+}
+
+function endLesson(s: AmnesiacState, c: CharacterCard, lesson: Lesson, reply: string, learned?: TaughtSkill): LessonResult {
+  return { state: s, lesson: { ...lesson, active: false }, reply, learned };
+}
+
+/** Keep the deepest version of each domain; bond the student to the teacher. */
+export function inscribe(s: AmnesiacState, studentId: string, skill: TaughtSkill, bond: number): AmnesiacState {
+  return { ...s, characters: s.characters.map(x => {
+    if (x.id !== studentId) return x;
+    const prior = taughtOf(x).find(t => t.domain === skill.domain);
+    if (prior && prior.depth >= skill.depth) return x;
+    const taught = [...taughtOf(x).filter(t => t.domain !== skill.domain), skill];
+    return { ...x, taught, bonds: { ...(x.bonds ?? {}), [skill.fromId]: (x.bonds?.[skill.fromId] ?? 0) + bond * skill.depth } };
+  }) };
+}
+
+/** How a learned skill shows in a person's life, practically and in argument. */
+export function applicationOf(t: TaughtSkill): string {
+  const d = DOMAINS.find(x => x.id === t.domain);
+  return d ? `${d.practice}; ${d.theory}` : '';
+}
+
+export const SOCRATIC_EVERY = 40;
+/** Background diffusion: socratic students question one neighbour each cadence, passing a shallower version on. */
+export function growSocratic(s: AmnesiacState): AmnesiacState {
+  const tick = s.world?.ticks ?? 0;
+  if (tick % SOCRATIC_EVERY !== 0) return s;
+  let next = s;
+  for (const t of s.characters.filter(c => c.communityId && !c.diedAt && taughtOf(c).some(k => k.socratic))) {
+    const peers = next.characters.filter(p => p.communityId === t.communityId && p.id !== t.id && !p.diedAt);
+    if (!peers.length) continue;
+    const peer = pick(peers, `${t.id}:${tick}`), skill = pick(taughtOf(t).filter(k => k.socratic), `${peer.id}:${tick}`);
+    const depth = Math.max(1, skill.depth - 1), d = DOMAINS.find(x => x.id === skill.domain)!;
+    if (patienceOf(peer) < 3) continue;
+    next = inscribe(next, peer.id, { name: d.skill[depth - 1]!, domain: d.id, depth, fromId: t.id, tick, socratic: depth >= 2 || d.id === 'reason' }, 1);
+  }
+  return next;
+}
