@@ -35,3 +35,4 @@
 
 - Socratic teaching lives in pure `src/lib/instruction.ts`: visit-local lesson state, patience from capacities and trust, optional `taught` skills on cards, and background diffusion on the active-tick cadence, so typed teaching stays deterministic and old saves load.
 - `hydrology.ts` (ground, streams, weather) and `species.ts` (evolving flora/fauna, drawn by `SpecimenPlate.tsx`) are pure replays of places + world ticks; nothing saved, so no migration.
+- Resident agency lives in pure `src/lib/agency.ts`: assertiveness derives from saved civic wins/exposures, and optional bounded `shifts` on CivicProfile record changed readings, so proactive openings need no new saved state and old saves load.
