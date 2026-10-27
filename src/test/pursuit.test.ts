@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { awaken, beginAmnesiac } from '@/lib/amnesiac';
 import { answerDialogue } from '@/lib/dialogue';
-import { pursuitMove } from '@/lib/pursuit';
+import { pursuitMove, pursuitReply } from '@/lib/pursuit';
 import { personaOf } from '@/lib/persona';
 
 const seq = (...xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]!; };
@@ -12,6 +12,18 @@ describe('residents pursue their stated aim', () => {
     expect(pursuitMove('I think I can')).toBe('accept');
     expect(pursuitMove('how can I help?')).toBe('how');
     expect(pursuitMove('no, sorry')).toBe('refuse');
+  });
+  it('does not mistake an unrelated question or tentative answer for a promise', () => {
+    expect(pursuitMove('yes, but what is your work?')).toBeUndefined();
+    expect(pursuitMove('I went fishing yesterday')).toBeUndefined();
+    expect(pursuitMove('Why is the sky blue?')).toBeUndefined();
+    expect(pursuitMove('maybe')).toBeUndefined();
+  });
+  it('does not settle a task on an unverified completion report', () => {
+    const reply = pursuitReply(s, c, 'I did it', 2);
+    expect(reply?.stage).toBe(2);
+    expect(reply?.body).toMatch(/check/);
+    expect(reply?.body).not.toMatch(/owe you|not forget/);
   });
   it('remembers what they asked for across turns', () => {
     const a = answerDialogue(s, c, 'what do you want?', '');
