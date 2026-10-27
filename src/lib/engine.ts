@@ -2,7 +2,7 @@ import { STAT_KEYS, type Character, type GameState, type Stats, type Evidence, t
 import { drawPassages, hash, motifs, passageForMotif, rng, type Motif } from './library';
 export const SAVE_KEY = 'exegesis.save.v2';
 export const LEGACY_SAVE_KEY = 'exegesis.save.v1';
-export const CAMPAIGNS = { kormoraunt: { name: 'Veins of Kormoraunt' }, random: { name: 'An Unwritten World' } } as const;
+export const CAMPAIGNS = { kormoraunt: { name: 'An Old Mystery' }, random: { name: 'An Unwritten World' } } as const;
 export type CampaignKey = keyof typeof CAMPAIGNS;
 export const ASPECTS = ['agent', 'relic', 'site', 'motive'] as const;
 const THEMES: Record<(typeof ASPECTS)[number], Motif> = { agent: 'power', relic: 'memory', site: 'water', motive: 'faith' };
