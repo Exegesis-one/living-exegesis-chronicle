@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Coherence, fluency and agency upgrade
+- [ ] Replace fragmented noun-slot stances with bounded, source-preserving readings and verify provenance.
+- [ ] Keep social intent and goal follow-through coherent without inventing completed tasks.
+- [ ] Ground lessons in actual work; require substantive teaching rather than question-count conversions.
+- [ ] Run regression conversations and verify a multi-turn visit in the live game.
 ## Cooperative book-inspired conversation learning
 - [x] Seed cited exemplar conversations, reward useful exchanges and repair, and retain learning across active eras.
 - [x] Apply learned openness and conversational forms to resident/player replies without overriding threats, evidence or transactions.
