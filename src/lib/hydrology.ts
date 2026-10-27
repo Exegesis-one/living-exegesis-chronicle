@@ -39,7 +39,16 @@ export function humidity(p: Point, sites: Ground[], seed = 0): number {
 }
 
 /** Streams: springs on high ground descend the elevation gradient until they reach wet ground or a basin. */
+const streamCache = new Map<string, Point[][]>();
 export function streams(sites: Ground[], seed = 0, border?: Point[]): Point[][] {
+  const key = `${seed}|${sites.map(s => `${s.terrain}:${s.x.toFixed(1)},${s.y.toFixed(1)}`).join(';')}`;
+  const hit = streamCache.get(key); if (hit) return hit;
+  if (streamCache.size > 6) streamCache.clear();
+  const out = traceStreams(sites, seed, border);
+  streamCache.set(key, out);
+  return out;
+}
+function traceStreams(sites: Ground[], seed: number, border?: Point[]): Point[][] {
   const springs = sites.filter(s => s.terrain === 'mountain' || s.terrain === 'hill');
   const sinks = sites.filter(s => WET.has(s.terrain ?? ''));
   const inside = (p: Point) => !border || border.length < 3 || within(p, border);
