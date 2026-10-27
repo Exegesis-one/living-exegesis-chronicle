@@ -20,7 +20,12 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
     social.move = { act: speech.act, topic: speech.topic, target: speech.target, proposition: speech.proposition, condition: speech.condition, status, awaiting };
   };
   const sources = ['What did you actually see, and when?', 'Did you see it yourself, or did someone tell you?'];
-  if (speech.act === 'offer') {
+  const teaching = /\b(learn|teach|lessons?|show you how|instruct)\w*/;
+  if (speech.act === 'offer' || teaching.test(speech.text) && /\b(would|do) you (like|want) to (learn|be taught)|\bi (can|could|will|'ll) teach\b/.test(speech.text)) {
+    if (teaching.test(speech.text)) {
+      start('offered', 'terms'); social.move!.topic = 'lesson';
+      return { social, options: [appraisal.attitude === 'suspicion' ? 'Learn something from you? What would it be, and what would you want for it?' : 'Learn something? I might. What would you teach me — and is it a gift, or do you want something for it?'] };
+    }
     start('offered', appraisal.attitude === 'suspicion' ? 'reason' : 'terms');
     const opening = appraisal.stake === 'urgent' ? 'I could use that.' : appraisal.attitude === 'gratitude' ? 'That is kind of you.' : 'You would do that for me?';
     return { social, options: appraisal.attitude === 'suspicion'
@@ -82,6 +87,11 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
       : ['What supports that? Give me an observation, a witness, or something we can examine.', ...sources] };
   }
   if (pending.status === 'disclosed' || pending.awaiting === 'repair') return { social, options: ['Who needs to hear this, and what help are you asking of me?', 'What would putting it right involve? I cannot promise before I know.'] };
+  if (pending.topic === 'lesson') {
+    social.move.awaiting = 'terms'; social.move.terms = speech.proposition;
+    if (/\b(gift|free|nothing|no charge|no payment)\b/.test(speech.text)) { social.attitude = 'gratitude'; return { social, options: ['Free? Then I will take it gladly. Begin when you like — ask me something and I will answer honestly.'] }; }
+    return { social, options: [/\blessons?\b/.test(speech.text) ? 'Lessons in what, though? And would you want something for them, or is it freely given?' : 'Teach me that, then — but tell me first whether I would owe you for it.'] };
+  }
   if (/\b(gift|free|nothing|no catch|no payment|no debt|because)\b/.test(speech.text)) {
     social.move.awaiting = 'terms';
     social.move.terms = speech.proposition;
