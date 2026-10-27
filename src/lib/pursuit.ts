@@ -27,11 +27,11 @@ export function goalOf(s: AmnesiacState, c: CharacterCard, src: 'w' | 'p' = 'w')
   if (/coin/.test(want)) return { want, step: `I've ${life.coins ?? 0} coin to my name, and that's not enough to refuse anyone`, ask: `Give me work, or buy something I make. Fair price, nothing more`, why };
   if (/household/.test(want)) {
     const wright = by(/carp|join|wood|mason|thatch|build/);
-    return { want, step: `A roof first — that needs timber and somebody who knows walls`, ask: wright ? `Ask ${nameOf(wright)} the ${tradeOf(wright)} if they'd help me raise one. They won't listen to me, but a stranger might move them` : `Find me timber, or someone with the hands to raise a wall`, why: `I'm tired of sleeping under another's roof, and ${why.toLowerCase()}` };
+    return { want, step: `A roof first — that needs timber and somebody who knows walls`, ask: wright ? `Ask ${nameOf(wright)} the ${tradeOf(wright)} if they'd help me raise one. They won't listen to me, but a stranger might move them` : `Find me timber, or someone with the hands to raise a wall`, why: `I'm tired of sleeping under another's roof, and ${why.replace(/^I'm/, 'I\'m')}` };
   }
   if (/elders|respect/.test(want)) return { want, step: `The elders treat me as if I were still an apprentice`, ask: `When they sit in council next, say you heard sense from me. One voice from outside counts for more than ten from here`, why };
   if (/valley|further/.test(want)) return { want, step: `I've never been past the last field. I don't know the paths`, ask: `Take me with you when you go. I can carry, and I can work`, why: `I won't die here without having seen anything`, recruit: true };
-  if (/best/.test(want)) { const rival = kin.find(x => tradeOf(x) === tradeOf(c)); return { want, step: rival ? `${nameOf(rival)} does the same work, and people go to them first` : `Good tools and better stock — I've neither`, ask: rival ? `Watch ${nameOf(rival)} work and tell me what they do that I don't` : `Bring me something worth working with`, why: `It's ${per.proud.replace(/^my /, 'my ')} I'm proud of, and it isn't enough` }; }
+  if (/best/.test(want)) { const rival = kin.find(x => tradeOf(x) === tradeOf(c)); return { want, step: rival ? `${nameOf(rival)} does the same work, and people go to them first` : `Good tools and better stock — I've neither`, ask: rival ? `Watch ${nameOf(rival)} work and tell me what they do that I don't` : `Bring me something worth working with`, why: `I'm proud of ${per.proud}, but pride isn't standing` }; }
   return { want, step: `It won't happen by itself, and nobody here thinks it can`, ask: `Help me put it to the others plainly. Stand beside me when I do`, why };
 }
 
@@ -65,7 +65,7 @@ export function pursuitReply(s: AmnesiacState, c: CharacterCard, text: string, s
     return { body: `${lead} ${g.step}. ${g.ask}.`, stage: 1 };
   }
   if (stage === 1) {
-    if (move === 'how') return { body: `${g.ask}. That's the whole of it — the rest I can do myself.`, stage: 1 };
+    if (move === 'how') return { body: at([`${g.ask}. That's the whole of it — the rest I can do myself.`, `I told you: ${g.ask.replace(/^./, x => x.toLowerCase())}. Will you, or won't you?`], `${seed}:how`), stage: 1 };
     return { body: `${at([`Then I'll hold you to it.`, `Good. I'll be here.`, `I'll believe it when it's done — but thank you.`], seed)} ${g.recruit ? 'Say the word when you set out, and I\'ll come.' : 'Come back and tell me how it went.'}`, stage: 2, ...(g.recruit ? { recruit: true } : {}) };
   }
   return { body: at([`You said you would. I'm waiting to hear it's done.`, `We've agreed already. ${g.ask}.`], seed), stage: 2 };
