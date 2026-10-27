@@ -10,6 +10,8 @@ import { BuildingGlyph } from './SettlementBuildings';
 import { calculateIntelligibility, playerCommunity, textOf } from '@/lib/community-text';
 import { TextFolio, IntelligibilityNote } from './TextFolio';
 import { TownLife } from './TownLife';
+import { streams } from '@/lib/hydrology';
+import { sitesOf, weatherOf } from './NaturalHistory';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
 
@@ -61,6 +63,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
       {g.cover === 'reeds' && <path d="M-0.6 0.5v-1M0 0.5v-1.3M0.6 0.5v-0.9" className="stroke-indigo/60" strokeWidth="0.12" />}
       {g.cover === 'contours' && <path d="M-1.4 0.4q1.4 -1.4 2.8 0M-0.9 0.4q0.9 -0.8 1.8 0" fill="none" className="stroke-ink/40" strokeWidth="0.12" />}
     </g>)}
+    {streams(sitesOf(s), s.worldSeed ?? 0, border).map((line, i) => <path key={`stream-${i}`} data-stream d={line.map((p, k) => `${k ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')} fill="none" className="stroke-indigo/70" strokeWidth={0.25} strokeLinecap="round" strokeLinejoin="round"><title>Stream running downhill</title></path>)}
     {atlasRoads([...places, ...(world?.communities.flatMap(c => world.infill.filter(i => i.id === c.siteId)) ?? [])]).map(([a, b]) => <path key={`road-${a.id}-${b.id}`} data-road d={`M${a.x} ${a.y + 4} Q${(a.x + b.x) / 2 + (a.y - b.y) * 0.08} ${(a.y + b.y) / 2 + (b.x - a.x) * 0.08} ${b.x} ${b.y}`} fill="none" className="stroke-ink/60" strokeWidth="0.35" strokeDasharray="1.2 0.5" />)}
     {world?.buildings?.map(b => { const site = world.infill.find(i => i.id === world.communities.find(c => c.id === b.communityId)?.siteId); const parent = b.parentId ? world.buildings?.find(x => x.id === b.parentId) : undefined; const to = parent ?? site;
       return to ? <line key={`lane-${b.id}`} x1={b.x} y1={b.y} x2={to.x} y2={to.y} className="stroke-ink/40" strokeWidth="0.18" strokeDasharray="0.4 0.3" /> : null; })}
@@ -211,6 +214,7 @@ export function AtlasSurface({ s, onPerson, onSurvey, className }: { s: Amnesiac
       <Button variant="outline" size="icon" aria-label="Zoom in" disabled={view.z >= MAX_ZOOM} onClick={() => zoomCentre(1.4)}><Plus className="size-4" /></Button>
       <Button variant="outline" size="icon" aria-label="Fit the whole atlas" onClick={() => setView({ z: 1, x: 0, y: 0 })}><Maximize className="size-4" /></Button>
       <p className="label bg-paper/90 px-2 py-1 text-indigo" role="status">{surveyBorder(s.places).length >= 3 ? `${w?.infill.length ?? 0} features · ${w?.communities.length ?? 0} communities · ${w?.buildings?.length ?? 0} buildings` : 'Territory not yet enclosed'}</p>
+      <p className="label bg-paper/90 px-2 py-1 text-vermilion" data-testid="atlas-weather">{weatherOf(s).line}</p>
     </div>
     <p className="label pointer-events-none absolute bottom-3 left-3 bg-paper/90 px-2 py-1">Scroll or pinch to zoom · drag to move{view.z >= 4 ? ' · click blank ground to survey it' : ''}</p>
     </div>
