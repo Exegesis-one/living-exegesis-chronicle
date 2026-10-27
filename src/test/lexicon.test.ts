@@ -5,10 +5,19 @@ import { awaken, beginAmnesiac } from '@/lib/amnesiac';
 import { knowledgeReply, associateLine } from '@/lib/open-sentence';
 
 const read = (f: string) => JSON.parse(readFileSync(`public/lexicon/${f}.json`, 'utf8'));
-beforeAll(() => installLexicon({ letters: Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map(l => [l, read(l)])), usage: read('usage'), britannica: read('britannica') }));
+beforeAll(() => installLexicon({ letters: Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map(l => [l, read(l)])), usage: read('usage'), britannica: read('britannica'), web: read('web') }));
 const seq = (...xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]!; };
 
 describe('word web', () => {
+  it('ranks enriched usage links above dictionary links', () => {
+    const a = associations('sea', { books: [] });
+    const top = a.find(x => x.via === 'usage'), def = a.find(x => x.via === 'definition');
+    expect(top && def && top.weight > def.weight).toBe(true);
+  });
+  it('walks up to 8 hops by default', () => {
+    expect(bridge('zzzz', new Set(['horse']))).toBeUndefined();
+    expect(bridge('whale', new Set(['dismount']))?.length ?? 0).toBeGreaterThan(1);
+  });
   it('holds the full dictionary, not the excerpt', () => {
     expect(lexiconSize()).toBeGreaterThan(80000);
     expect(meaningOf('flowers')?.gloss).toMatch(/blossom/);
