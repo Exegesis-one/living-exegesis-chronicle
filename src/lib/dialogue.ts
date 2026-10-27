@@ -350,6 +350,8 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     options = selling
       ? hungry && edible ? [`${goods![0]!.toUpperCase() + goods!.slice(1)}? My stores are empty, so yes — I'm interested. I've no coin, but I could ${owned[0] ? `part with ${owned[0]}` : `mend something of yours`}.`]
         : edible ? [`${goods![0]!.toUpperCase() + goods!.slice(1)} keeps well enough, but my stores are covered. Try someone hungrier.`] : [`I'm a ${m.trade}, not a merchant. What would I do with ${goods ?? 'that'}?`, `I've no coin for ${goods ?? 'that'}. If you want to barter, offer work.`]
+      : goods && !/^(something|anything|things?|goods|wares|it|that|this|one|some)$/.test(goods) && !owned.some(o => o.toLowerCase().includes(goods.replace(/s$/, '')))
+        ? [`${goods[0]!.toUpperCase() + goods.slice(1)}? I've no ${goods} to sell. ${owned.length ? `What I have is ${listItems(owned)}.` : `I've only my ${m.trade}'s tools, and those I need.`}`]
       : owned.length ? [`I have ${listItems(owned)}. ${m.temperament === 'wary' ? 'Show me what you have first.' : 'What would you give for it?'}`] : [`I've nothing to sell beyond my ${m.trade}'s tools, and those I need.`];
     if (m.temperament === 'irritable' && !hungry) options = options.map(o => `${o} And be quick about it.`);
     fact = { topic: 'trade', claim: goods ?? 'trade', source: 'observed' }; next = { kind: 'trade' }; intent = 'belongings';
