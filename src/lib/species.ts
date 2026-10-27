@@ -88,8 +88,8 @@ const LATIN_TRAIT: Record<string, string> = { fur: 'villosus', feather: 'pennatu
 const PLACE_LATIN = (place: string) => `${place.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6) || 'loc'}ensis`;
 function binomial(l: Pick<Lineage, 'genes' | 'kind'>, place: string) {
   const g = l.genes as Record<string, string>;
-  const root = LATIN_ROOT[g.body ?? g.habit ?? ''] ?? 'varia';
-  const trait = LATIN_TRAIT[g.covering ?? g.leaf ?? ''] ?? 'mutabilis';
+  const root = LATIN_ROOT[g['body'] ?? g['habit'] ?? ''] ?? 'varia';
+  const trait = LATIN_TRAIT[g['covering'] ?? g['leaf'] ?? ''] ?? 'mutabilis';
   return `${root[0]!.toUpperCase()}${root.slice(1)}${l.kind === 'flora' ? 'phyllum' : 'therium'} ${place ? PLACE_LATIN(place) : trait}`;
 }
 
@@ -165,16 +165,16 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
     m.girth = clampM(m.girth + e.cold * 0.02 + jit());
     m.limb = clampM(m.limb - e.cold * 0.015 + jit());
     m.length = clampM(m.length + jit());
-    if (e.cold > 0.4 && g.covering === 'bare' && r() < 0.2) g.covering = 'fur';
-    if (e.drought > 0.3 && g.covering === 'fur' && r() < 0.08) g.covering = 'scale';
+    if (e.cold > 0.4 && g['covering'] === 'bare' && r() < 0.2) g['covering'] = 'fur';
+    if (e.drought > 0.3 && g['covering'] === 'fur' && r() < 0.08) g['covering'] = 'scale';
     if (r() < 0.03) { const k = pickOf(['ornament', 'tail', 'eyes', 'head'] as const, r); g[k] = pickOf(FAUNA_SLOTS[k], r); }
   } else {
     m.height = clampM(m.height - e.cold * 0.02 - wind * 0.01 + jit());
     m.leaf = clampM(m.leaf - e.drought * 0.025 + e.wet * 0.01 + jit());
     m.bloom = clampM(m.bloom + jit());
     if (e.drought > 0.35 && g.stem !== 'succulent' && r() < 0.06) g.stem = 'succulent';
-    if (e.cold > 0.45 && g.leaf !== 'needle' && r() < 0.05) g.leaf = 'needle';
-    if (e.wet > 0.6 && r() < 0.05) g.seed = 'water';
+    if (e.cold > 0.45 && g['leaf'] !== 'needle' && r() < 0.05) g['leaf'] = 'needle';
+    if (e.wet > 0.6 && r() < 0.05) g['seed'] = 'water';
     if (r() < 0.03) { const k = pickOf(['bloom', 'fruit', 'arrangement', 'root'] as const, r); g[k] = pickOf(FLORA_SLOTS[k], r); }
   }
   return { ...l, morph: m, genes: g as Lineage['genes'], tolerance: t };
@@ -184,12 +184,12 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
 function disperse(l: Lineage, sites: Site[], seed: number, wx: { x: number; y: number }, r: () => number): number {
   const here = sites[l.siteIndex]!;
   const g = l.genes as Record<string, string>;
-  if (l.kind === 'flora' && g.seed === 'water') { const d = downstream(here, sites, seed); return d ? sites.indexOf(d) : l.siteIndex; }
+  if (l.kind === 'flora' && g['seed'] === 'water') { const d = downstream(here, sites, seed); return d ? sites.indexOf(d) : l.siteIndex; }
   const scored = sites.map((s, i) => {
     if (i === l.siteIndex) return { i, score: -Infinity };
     const dx = s.x - here.x, dy = s.y - here.y, dist = Math.hypot(dx, dy) || 1;
     const along = (dx * wx.x + dy * wx.y) / dist;
-    const windBias = l.kind === 'flora' && g.seed === 'wind' ? along * 30 : 0;
+    const windBias = l.kind === 'flora' && g['seed'] === 'wind' ? along * 30 : 0;
     return { i, score: -dist + windBias + r() * 8 };
   }).sort((a, b) => b.score - a.score);
   return scored[0]?.i ?? l.siteIndex;
@@ -240,7 +240,7 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
       const a = living[i]!, b = living[j]!;
       if (a.kind !== b.kind || a.siteIndex !== b.siteIndex || a.name === b.name) continue;
       const ga = a.genes as Record<string, string>, gb = b.genes as Record<string, string>;
-      const compatible = a.kind === 'fauna' ? ga.body === gb.body || ga.covering === gb.covering : ga.habit === gb.habit || ga.bloom === gb.bloom;
+      const compatible = a.kind === 'fauna' ? ga['body'] === gb['body'] || ga['covering'] === gb['covering'] : ga['habit'] === gb['habit'] || ga['bloom'] === gb['bloom'];
       if (!compatible || r() > 0.04) continue;
       const mix = cross(a, b, r), site = sites[a.siteIndex]!;
       const child: Lineage = { ...a, ...mix, id: `${a.id}x${b.id}>${gen}`, name: hybridName(a.name, b.name), parents: [a.id, b.id], origin: site.name, generation: gen, note: `${a.kind === 'flora' ? 'cross-pollinated' : 'bred'} from the ${a.name} and the ${b.name}`, cite: `${a.cite}; ${b.cite}` };
@@ -277,8 +277,8 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
 export function describe(l: Lineage): string {
   if (l.kind === 'fauna') {
     const g = l.genes as FaunaGenes;
-    return `A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g.body} ${g.covering === 'bare' ? 'bare-skinned' : `${g.covering}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
+    return `A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g['body']} ${g['covering'] === 'bare' ? 'bare-skinned' : `${g['covering']}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
   }
   const g = l.genes as FloraGenes;
-  return `A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g.habit} on a ${g.root} root, ${g.stem} stem, ${g.arrangement} ${g.leaf} leaves${g.bloom !== 'none' ? `, ${g.bloom} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g.seed}.`.replace(/\s+/g, ' ');
+  return `A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g.stem} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
 }
