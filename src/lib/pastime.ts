@@ -21,7 +21,7 @@ export const GAMES: Game[] = [
   { id: 'dice', name: 'hazard', rule: 'call a main, throw two dice, and pray the nick comes before the out', tip: 'never call seven when you are drunk' },
 ];
 
-export interface GameSkill { game: Game; played: number; won: number; rival?: string; best: boolean }
+export interface GameSkill { game: Game; played: number; won: number; rival?: string | undefined; best: boolean }
 const cache = new WeakMap<AmnesiacState, Map<string, GameSkill[]>>();
 
 /** Three or four games each, with records from rounds played against neighbours in the pregame years. */
