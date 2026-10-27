@@ -20,7 +20,10 @@ export interface CivicProfile {
   exchanges: number; heard: number; wins: number; reward: number; lies: number; exposed: number;
   forms: Record<ReasonForm, number>; schools: Record<Thinker, number>; readings: HeldReading[];
   minds: OtherMind[]; links: Record<string, number>; learning: ConversationLearning; teacherId?: string;
+  /** Optional bounded history of changed readings; absent in old saves. */
+  shifts?: PositionShift[];
 }
+export interface PositionShift { episodeId: string; from: string; to: string; byId: string; at: number }
 export interface CivicExchange { speakerId: string; listenerId: string; form: ReasonForm; success: boolean; lie: boolean; exposed: boolean; lines: { by: string; text: string }[] }
 export interface CivicState { version: 1; lastTick: number; profiles: Record<string, CivicProfile>; samples: CivicExchange[] }
 const name = (c: CharacterCard) => c.entries.find(e => e.field === 'Name')?.value ?? c.id;
@@ -28,16 +31,29 @@ const clamp = (x: number) => Math.max(0.05, Math.min(0.95, x));
 const schoolFor = (p: CivicProfile) => THINKERS.reduce((a, b) => p.schools[b] > p.schools[a] ? b : a, 'socrates');
 export function interpretEpisode(e: MythEpisode, school: Thinker, c: CharacterCard): HeldReading {
   const subject = e.title.toLowerCase(), trade = c.entries.find(x => x.field === 'Occupation')?.value ?? 'household';
-  const views: Record<Thinker, [string, string]> = {
-    spinoza: [`${subject} follows from nature, not a punishment chosen for us`, 'each change follows earlier causes; understanding them gives us more power to act'],
-    hume: [`${subject} is an inherited account, not proof of its cause`, 'repeated tellings establish custom, but only repeated observations test an explanation'],
-    kant: [`${subject} asks for a rule that binds rulers and neighbours alike`, 'a duty cannot excuse my household while binding yours'],
-    socrates: [`${subject} leaves the first households with a question, not a final answer`, 'an account worth keeping must survive the questions we put to its teller'],
-    james: [`${subject} matters through what acting on the story does for us`, 'a reading earns its place when it helps the households live and cooperate'],
-    leibniz: [`${subject} belongs to an order no household sees in full`, 'we should compare accounts and retain the one that explains more without cancelling the rest'],
+  const views: Record<Thinker, [string, string][]> = {
+    spinoza: [[`${subject} follows from nature, not a punishment chosen for us`, 'each change follows earlier causes; understanding them gives us more power to act'],
+      [`${subject} was the world working as it must, and no god sat in judgement`, 'whatever happens has its causes, and knowing them is the only freedom we get'],
+      [`nobody willed ${subject}; it came about as weather comes`, 'once you trace the causes, fear gives way to use']],
+    hume: [[`${subject} is an inherited account, not proof of its cause`, 'repeated tellings establish custom, but only repeated observations test an explanation'],
+      [`${subject} is what our grandparents said, and saying is not seeing`, 'habit makes a story feel certain long before anyone has checked it'],
+      [`we believe ${subject} because we were raised on it`, 'I trust what I have watched happen twice more than what I was told once']],
+    kant: [[`${subject} asks for a rule that binds rulers and neighbours alike`, 'a duty cannot excuse my household while binding yours'],
+      [`${subject} teaches that a law must hold for everyone or it is no law`, 'if I would not accept the rule turned on me, I have no right to press it'],
+      [`the lesson of ${subject} is duty, owed the same by high and low`, 'what is right for one household must be right for all']],
+    socrates: [[`${subject} leaves the first households with a question, not a final answer`, 'an account worth keeping must survive the questions we put to its teller'],
+      [`${subject} is a riddle we keep misreading as an answer`, 'the honest thing is to keep asking until the story either holds or breaks'],
+      [`no one who tells ${subject} has yet explained it to me`, 'if a teller cannot answer a plain question, the tale is not yet understood']],
+    james: [[`${subject} matters through what acting on the story does for us`, 'a reading earns its place when it helps the households live and cooperate'],
+      [`what counts in ${subject} is whether it helps us get on`, 'a belief is good for what it does at the table and in the field'],
+      [`${subject} is worth keeping exactly as long as it keeps us working together`, 'I judge a story by the harvest it brings, not by its pedigree']],
+    leibniz: [[`${subject} belongs to an order no household sees in full`, 'we should compare accounts and retain the one that explains more without cancelling the rest'],
+      [`${subject} fits a larger pattern, even where it looks like misfortune`, 'every account sees one side; set them together and the whole shows through'],
+      [`there is a reason in ${subject} that none of us can see from where we stand`, 'the best reading is the one that reconciles the most of the others']],
   };
-  const [claim, ground] = views[school];
-  return { episodeId: e.id, school, claim, reason: `${ground}; I test that against the ${trade.toLowerCase()}'s obligations`, confidence: 0.55 };
+  const choices = views[school];
+  const [claim, ground] = choices[(hash(`${c.id}:${e.id}:${school}`) >>> 0) % choices.length]!;
+  return { episodeId: e.id, school, claim, reason: `${ground}; ${[`I test that against the ${trade.toLowerCase()}'s obligations`, `that is how it looks from the ${trade.toLowerCase()}'s bench`, `my work as a ${trade.toLowerCase()} bears it out`][(hash(`${c.id}:${e.id}:trade`) >>> 0) % 3]}`, confidence: 0.55 };
 }
 export function freshCivicProfile(c: CharacterCard, myth: MasterMyth): CivicProfile {
   const school = thinkerOf(c);
@@ -64,7 +80,7 @@ export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfi
   const rich = ['ask', 'evidence', 'repair'].includes(form);
   const compatible = own.school === other.school;
   const success = exposed ? false : form === 'force' ? ka.brawn > kb.brawn && judge.scruple <= 0 : lie ? true : rich ? ((seed >>> 16) % 100) < 70 + judge.scruple * 5 + kb.plasticity * 5 : compatible || (seed >>> 16) % 100 < 35;
-  const defence = lie ? `I saw the first households prove this myself.` : form === 'force' ? 'My household can enforce it. That is my reason.' : form === 'repair' ? `We may mean different things. My reason is ${own.reason}. What would count against your reading?` : `Because ${own.reason}. The tale is an interpretation, not an eyewitness account.`;
+  const defence = lie ? `I saw the first households prove this myself.` : form === 'force' ? 'My household can enforce it. That is my reason.' : form === 'repair' ? [`We may mean different things. My reason is ${own.reason}. What would count against your reading?`, `Perhaps we use the same words for different things. I say so because ${own.reason}. Where do you think I go wrong?`][(seed >>> 3) % 2]! : form === 'analogy' ? `Think of it as a ${(a.entries.find(x => x.field === 'Occupation')?.value ?? 'household').toLowerCase()} would: ${own.reason}.` : [`Because ${own.reason}. The tale is an interpretation, not an eyewitness account.`, `My grounds are these: ${own.reason}. None of us saw the founding, so I hold it as a reading.`, `Consider: ${own.reason}. That is why I read it so.`][(seed >>> 3) % 3]!;
   const reply = exposed ? 'You could not have witnessed the founding. Your claimed evidence is false; I will remember that.' : success ? `That gives me a reason to reconsider ${episode.title.toLowerCase()}. I can use your account without pretending it is certain.` : `I still hold that ${other.claim}, because ${other.reason}. Your answer does not settle my objection.`;
   const reward = reasoningReward(success, ka.cunning + ka.plasticity + 1, exposed);
   p.exchanges++; q.heard++; p.reward += reward; if (success) p.wins++; if (lie) p.lies++; if (exposed) p.exposed++;
@@ -76,7 +92,10 @@ export function reasonExchange(a: CharacterCard, b: CharacterCard, p: CivicProfi
   if (success && kb.plasticity >= -1 && (form !== 'deceive' || kb.scruple <= 0) && (seed >>> 4) % 5 === 0) {
     q.forms[form] = Math.min(100, q.forms[form] + 0.8 + Math.max(0, kb.plasticity)); q.teacherId = a.id;
     q.schools[own.school] = Math.min(12, q.schools[own.school] + 0.03);
+    const before = q.readings.find(r => r.episodeId === episode.id);
     q.readings = q.readings.map(r => r.episodeId === episode.id ? { ...interpretEpisode(episode, own.school, b), confidence: clamp(r.confidence + 0.01), fromId: a.id } : r);
+    const after = q.readings.find(r => r.episodeId === episode.id);
+    if (before && after && before.school !== after.school) q.shifts = [...(q.shifts ?? []), { episodeId: episode.id, from: before.claim, to: after.claim, byId: a.id, at: q.heard }].slice(-6);
   }
   const memory: OtherMind = { id: a.id, belief: own.claim, aboutMe: success ? 'expects me to consider their reasons' : 'expects resistance from me', confidence: clamp(0.35 + (q.minds.find(m => m.id === a.id)?.observed ?? 0) * 0.015), trust: exposed ? -1 : success ? 1 : 0, observed: (q.minds.find(m => m.id === a.id)?.observed ?? 0) + 1 };
   q.minds = [...q.minds.filter(m => m.id !== a.id), memory].slice(-12);
