@@ -20,6 +20,7 @@ import { educatedReply } from './education';
 import { answerMove } from './discourse';
 import { actionReply, type ConversationTransaction } from './conversation-actions';
 import { personaOf, voiced } from './persona';
+import { agendaOpening } from './agency';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -332,7 +333,10 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   else if (p.act === 'detail' || p.act === 'cause') {
     const x = thread?.kind === 'memory' ? mem(thread.id) : undefined;
     options = x ? [`What I took from it is that ${x.interpretation}. More than that, I can't honestly say.`] : (asBelief(m.beliefs[0]!), whyBelief(m.beliefs[0]!));
-  } else if (p.act === 'greeting') options = [`Hello. ${activityOf(s, c).working ? `You've caught me at the ${m.trade}'s work, but I'll stop.` : `I'm ${activityOf(s, c).doing}.`} ${angleOf(s, c).line}`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
+  } else if (p.act === 'greeting') {
+    const agenda = agendaOpening(s, c);
+    options = agenda ? [`${m.temperament === 'wary' ? 'You again.' : 'Hello.'} ${agenda}`] : [`Hello. ${activityOf(s, c).working ? `You've caught me at the ${m.trade}'s work, but I'll stop.` : `I'm ${activityOf(s, c).doing}.`} ${angleOf(s, c).line}`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
+  }
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
   else if (p.act === 'acknowledge') options = [`All right.`, `Mm.`];
   else if (p.act === 'agreement') options = [fact || thread ? `I said what I meant, and I'll stand by it.` : m.style === 'skeptic' || m.style === 'questioner' ? `Don't agree too quickly. I'm not sure of it myself.` : `Good. Not everyone sees it.`];
