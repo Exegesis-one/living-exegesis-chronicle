@@ -5,6 +5,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { characterReading, interpretiveFrame, type RecursiveReading } from './recursive-reading';
 import { addressKey } from './community-text';
 import { mindOf, type Mind, type MindBelief } from './mind';
+import { readingExcerpt, readingPair } from './reading-prose';
 
 export interface Proposition {
   id: string;
@@ -128,19 +129,13 @@ export interface SyntheticClaim {
 
 const TERM_STOP = new Set([...STOP, ...'because therefore though only must cannot never always nothing being itself something yet whether while said meant world'.split(' ')]);
 const terms = (s: string) => [...new Set((s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !TERM_STOP.has(w)))];
-const core = (s: string, n = 12) => s.replace(/[“”"]/g, '').replace(/[.?!;]+$/, '').split(/\s+/).slice(0, n).join(' ').replace(/[,;:]$/, '');
-const low1 = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-const up1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-function keyOf(p: string) { const t = terms(p); return { a: t[0] ?? 'the thing', b: t[1] ?? t[0] ?? 'its ground' }; }
-function lensOf(l: string, avoid: string[]) { const t = terms(l).filter(w => !avoid.includes(w)); return { x: t[0] ?? 'the telling', y: t[1] ?? t[0] ?? 'the work' }; }
-
-export function readSkeptically(p: string, lens: string) { const { a, b } = keyOf(p), { x } = lensOf(lens, [a, b]); return `We have seen ${a} and we have seen ${x}, but no one has seen that ${low1(core(p, 10))}; only ${a} itself is witnessed.`; }
-export function readSynthetically(p: string, lens: string) { const { a } = keyOf(p), { x, y } = lensOf(lens, [a]); return `${up1(core(p, 10))} holds only if ${x} is first granted as the measure of ${a}, and ${y} as its frame.`; }
-export function readDialectically(p: string, lens: string) { const { a, b } = keyOf(p), { x } = lensOf(lens, [a, b]); return `${up1(core(p, 10))}, yet ${x} turns ${a} against ${b}; so ${a} must become the ${x} it opposes.`; }
-export function readNecessarily(p: string, lens: string) { const { a } = keyOf(p), { x } = lensOf(lens, [a]); return `If ${low1(core(p, 10))}, then ${a} cannot be otherwise than ${x} makes it, and no will can change it.`; }
-export function readQuestioningly(p: string, lens: string) { const { a, b } = keyOf(p), { x } = lensOf(lens, [a, b]); return `What makes ${a} the measure of ${b}, if ${x} was never asked whether ${low1(core(p, 8))}?`; }
-export function readHarmonizingly(p: string, lens: string) { const { a, b } = keyOf(p), { x } = lensOf(lens, [a, b]); return `${up1(a)} and ${x} each keep a share, so that ${b} is held by all and starves no one.`; }
-export function readHermeneutically(p: string, lens: string) { const { a } = keyOf(p), { x, y } = lensOf(lens, [a]); return `Beneath ${a} lies ${x}: what is said is that ${low1(core(p, 9))}, but what is meant is ${y}.`; }
+export function readSkeptically(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I doubt that the telling alone proves ${subject} Another account says ${comparison} I would need evidence before calling either account witnessed.`; }
+export function readSynthetically(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I take ${subject} as a possible rule, not yet a universal one. If I accept it, I must explain how it fits this other account: ${comparison}`; }
+export function readDialectically(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I hold onto ${subject} Yet I cannot ignore the other telling: ${comparison} A difference between accounts is a reason to examine them, not proof that either must be false.`; }
+export function readNecessarily(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I look for the causes behind ${subject} This account may help: ${comparison} Unless I can connect their causes, I cannot say the outcome was inevitable.`; }
+export function readQuestioningly(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `Before accepting ${subject} I ask what would make it true or false. The question matters because another account says ${comparison}`; }
+export function readHarmonizingly(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I would keep what can be defended in ${subject} alongside ${comparison} If they conflict, we need to name the difference before pretending we agree.`; }
+export function readHermeneutically(p: string, lens: string) { const { subject, comparison } = readingPair(p, lens); return `I read ${subject} as a telling whose meaning depends on who repeats it. Beside ${comparison} it may mean something different; that is my interpretation, not another witnessed event.`; }
 
 export const OPERATORS: Record<HermeneuticalMethod, (p: string, lens: string) => string> = {
   skeptical: readSkeptically, synthetic: readSynthetically, dialectical: readDialectically, necessitarian: readNecessarily,
@@ -160,7 +155,7 @@ export function checkCoherence(p: string): number {
   let score = 0.2;
   // Subject and a distinct predicate: something is said about something else.
   const [subject, ...rest] = t;
-  if (rest.some(w => w !== subject && !w.startsWith(subject!.slice(0, 4)))) score += 0.2;
+  if (subject && rest.some(w => w !== subject && !w.startsWith(subject.slice(0, 4)))) score += 0.2;
   // A pressable ground: condition, cause, necessity or contrast.
   if (/\b(if|because|only|unless|so|then|must|cannot|yet|but|beneath|holds)\b/.test(p.toLowerCase())) score += 0.2;
   // Testable reach: it refers to things (witnessable) rather than only to itself.
@@ -182,7 +177,7 @@ export interface LensText { text: string; label: string; address?: CitationCoord
 
 /** Apply a sequence of methods, each to the previous output; stops when the questioning finds nothing left. */
 export function iterateReading(source: LensText, steps: { method: HermeneuticalMethod; lens: LensText }[], communityId: string, holderId: string, tick: number): SyntheticClaim {
-  let prop = core(source.text, 18);
+  let prop = readingExcerpt(source.text);
   let coherence = checkCoherence(prop);
   const ancestry: ClaimAncestor[] = [];
   steps.forEach((step, i) => {
