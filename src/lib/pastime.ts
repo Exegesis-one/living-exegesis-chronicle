@@ -92,14 +92,39 @@ export function angleOf(s: AmnesiacState, c: CharacterCard): { angle: Angle; lin
     trade: `You'll be wanting things, and I've things. Let's see what you carry.`,
     gossip: `New face! Sit — tell me where you've come from. Nothing happens here but the same faces.`,
     sport: g ? `Do you play ${g.game.name}? I've beaten most of this place at it, and I'm bored.` : `Do you know any games? I'm dying of boredom.`,
-    help: `Maybe you're the one to help with ${concern.text}. I've an idea, if anyone would listen.`,
+    help: `Maybe you're the one to help with ${concern.text}. I've a task for someone like you, and I'd make it worth your while.`,
   }[angle];
   return { angle, line };
+}
+
+export interface Petition { concern: Concern; task: string; offer: string }
+/** What they want the stranger to do for them — residents recruit the player as much as the player recruits them. */
+export function petitionOf(s: AmnesiacState, c: CharacterCard): Petition {
+  const concern = concernsOf(s, c)[0]!, k = capacitiesOf(c), life = lifeOf(c);
+  const task = ({
+    crime: 'find out who is doing the thieving and bring me a name I can stand behind',
+    food: 'speak for resting the shallows when the elders sit — they will hear a stranger',
+    pollution: 'help me persuade the pit-men to dig a settling pond',
+    wealth: 'go halves with me on a venture — your goods, my knowing who wants them',
+    roads: 'gather three neighbours to haul stone for the culvert',
+    quarrels: 'carry a word between two households who will not speak',
+    sickness: 'tell people boiling water is no foolishness — they laugh at me, not at you',
+  } as Record<string, string>)[concern.topic] ?? `help me with ${concern.text}`;
+  const offer = (life.coins ?? 0) >= 4 ? 'I would pay you in coin' : k.scruple >= 1 ? 'I would owe you, and I pay my debts' : 'I would follow you a while, if you asked';
+  return { concern, task, offer };
 }
 
 /** Answers about current doings, games and non-work problems; undefined when the question is elsewhere. */
 export function pastimeReply(s: AmnesiacState, c: CharacterCard, asked: string): string | undefined {
   const t = asked.toLowerCase();
+  if (/\b(how (can|could|may) i help|what (can|could) i do for you|do you need help|need (my|a) hand|any work for me|is there (something|anything) i can do)\b/.test(t)) {
+    const p = petitionOf(s, c);
+    return `Since you ask — ${p.concern.text} gnaws at me. I need someone to ${p.task}. Do it, and ${p.offer}.`;
+  }
+  if (/\b(i('ll| will) (do it|help)|i accept|i'?ll take (it|the job))\b/.test(t)) {
+    const p = petitionOf(s, c);
+    return `Good. Then it's agreed: you'll ${p.task}. Come back to me when it's done — I don't forget who keeps their word.`;
+  }
   const games = gamesOf(s, c);
   const named = GAMES.find(g => t.includes(g.id) || t.includes(g.name) || (g.id === 'dice' && /\bdice\b/.test(t)) || (g.id === 'draughts' && /\bcheckers\b/.test(t)) || (g.id === 'morris' && /\bmorris\b/.test(t)));
   if (named) {

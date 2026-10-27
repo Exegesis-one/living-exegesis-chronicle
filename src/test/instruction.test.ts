@@ -35,3 +35,15 @@ describe('Socratic instruction', () => {
     expect(next.characters.find(c => c.id === 'p')?.taught?.[0]).toMatchObject({ domain: 'building', depth: 1, fromId: 't' });
   });
 });
+
+describe('lesson coherence', () => {
+  it('filler gains no insight and changing subject re-routes the domain', () => {
+    const s = state([card('cy')]);
+    let { lesson } = startLesson(s.characters[0]!);
+    lesson = lessonTurn(s, 'cy', 'Why does an arch of stone stand?', lesson).lesson;
+    const hm = lessonTurn(s, 'cy', 'Hmmm', lesson);
+    expect(hm.lesson.insight).toBe(lesson.insight);
+    const sw = lessonTurn(s, 'cy', 'Why do the fish leave the river?', hm.lesson);
+    expect(sw.lesson.domain).toBe('water');
+  });
+});

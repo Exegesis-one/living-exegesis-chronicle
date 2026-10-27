@@ -66,27 +66,45 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   const c = s.characters.find(x => x.id === residentId);
   if (!c || !lesson.active) return { state: s, lesson, reply: '' };
   const n = nameOf(c), seed = `${c.id}:${lesson.turns}:${input}`;
-  if (/^(that is all|enough|we are done|lesson over|stop|end lesson)\b/i.test(input.trim())) return endLesson(s, c, lesson, `"Then I'll chew on it," ${n} says.`);
-  const d = (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || domainOf(input) || DOMAINS.find(x => x.id === 'reason')!;
+  const raw = input.trim();
+  if (/^(that is all|enough|we are done|lesson over|stop|end lesson|never ?mind|forget it|let'?s talk about something else)\b/i.test(raw)) return endLesson(s, c, lesson, `"Then I'll chew on it," ${n} says.`);
+  // Filler ("hmm", "ok") teaches nothing: the student prompts you instead of reciting.
+  if (/^(h+m+|um+|uh+|ok(ay)?|yes|no|right|i see|go on|\.+)[.!?]*$/i.test(raw)) {
+    const next = { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 };
+    const line = lesson.domain ? `${n} waits. "Well? You were asking me about ${lesson.domain}. Ask the next thing."` : `${n} waits. "You said you'd teach me. Teach me what?"`;
+    return next.patience <= 0 ? endLesson(s, c, next, `${line}\n${n} shrugs. "Another day, then."`) : { state: s, lesson: next, reply: line };
+  }
+  // The student asks what you mean to teach — answer with what they could use.
+  const trade = ([...c.entries].reverse().find(e => /occupation|trade|livelihood/i.test(e.field))?.value ?? '').toLowerCase();
+  const offered = domainOf(input), switched = !!(offered && lesson.domain && offered.id !== lesson.domain);
+  if (/\b(learn a (trade|skill|craft)|teach you (something|a skill)|what (do you|would you) want to (know|learn))\b/i.test(raw) && !offered) {
+    const fit = domainOf(trade) ?? DOMAINS.find(x => x.id === 'trade')!;
+    return { state: s, lesson: { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 }, reply: `${n} considers. "${trade ? `I'm a ${trade}. ` : ''}Something I could use — one who ${fit.practice}, say. Ask me about ${fit.id === 'building' ? 'walls and arches' : fit.id === 'water' ? 'water and fish' : fit.id === 'soil' ? 'fields and seed' : fit.id === 'justice' ? 'fairness and rules' : fit.id === 'body' ? 'sickness and healing' : fit.id === 'trade' ? 'prices and worth' : 'why things are true'}."` };
+  }
+  const d = (switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || DOMAINS.find(x => x.id === 'reason')!;
+  const carry = switched ? 0 : lesson.insight;
   const { score, kinds } = socraticScore(input, lesson);
   const brawny = capacitiesOf(c).brawn > capacitiesOf(c).cunning + 1;
   const abstract = !d.words.test(input) && kinds.includes('question');
   const gain = Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25);
-  const insight = Math.max(0, lesson.insight + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
-  const reached = DEPTH_AT.filter(x => insight >= x).length;
+  const insight = Math.max(0, carry + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
+  const reached = DEPTH_AT.filter(x => insight >= x).length, priorDepth = switched ? 0 : lesson.depth;
+  const echo = (input.match(/\b[a-z]{5,}\b/gi) ?? []).find(w => !/^(what|would|should|could|about|there|their|think|because)$/i.test(w));
+  const lead = switched ? `${n} blinks at the turn. "${d.id[0]!.toUpperCase() + d.id.slice(1)} now? Very well." ` : '';
+  const fresh = (xs: string[]) => xs.find(x => !lesson.studentWords.includes(words(x)[0] ?? '')) ?? pick(xs, seed);
   let reply: string;
   if (score < 0) reply = `${n} bristles. "Stop barking at me. Ask, if you'd have me learn."`;
-  else if (brawny && abstract) reply = `${n} frowns. "Riddles. Give me something I can hold in my hands."`;
-  else if (insight < DEPTH_AT[0]!) reply = `${n}: "${pick(d.naive, seed)}"`;
-  else reply = `${n} pauses. "${pick(d.doubt, seed)}"`;
+  else if (brawny && abstract) reply = `${lead}${n} frowns. "Riddles. Give me something I can hold in my hands."`;
+  else if (insight < DEPTH_AT[0]!) reply = `${lead}${n}: "${fresh(d.naive)}"${echo && kinds.includes('question') ? ` …"${echo[0]!.toUpperCase() + echo.slice(1).toLowerCase()} — is that what you're driving at?"` : ''}`;
+  else reply = `${lead}${n} pauses. "${fresh(d.doubt)}"`;
   let state = s, learned: TaughtSkill | undefined;
-  if (reached > lesson.depth) {
+  if (reached > priorDepth) {
     learned = { name: d.skill[reached - 1]!, domain: d.id, depth: reached, fromId: 'player', tick: s.world?.ticks ?? 0, socratic: reached >= 2 || d.id === 'reason' };
     state = inscribe(s, c.id, learned, 2);
     reply += reached === 1 ? ` …"I think I see the shape of it."` : reached === 2 ? ` …"Yes — I see where the error lay."` : ` …"Now I could teach this myself, the same way you taught me."`;
   }
   const words2 = [...new Set([...lesson.studentWords, ...words(reply), ...words(input)])].slice(-40);
-  const next: Lesson = { ...lesson, domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: Math.max(lesson.depth, reached) };
+  const next: Lesson = { ...lesson, domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: switched ? reached : Math.max(lesson.depth, reached) };
   if (patience <= 0) return endLesson(state, state.characters.find(x => x.id === c.id)!, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
   return { state, lesson: next, reply, learned };
 }

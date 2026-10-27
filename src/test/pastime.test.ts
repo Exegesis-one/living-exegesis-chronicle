@@ -27,3 +27,11 @@ describe('leisure and non-work life', () => {
     expect(askOwnQuestion(s, r.id, 'hello').reply).not.toMatch(/middle of my/);
   });
 });
+
+describe('residents recruit the player', () => {
+  it('asked how to help, a resident names a task tied to their concern and a reward', () => {
+    const reply = pastimeReply(s, r, 'How can I help you?')!;
+    expect(reply).toContain(concernsOf(s, r)[0]!.text);
+    expect(reply).toMatch(/I need someone to/);
+  });
+});
