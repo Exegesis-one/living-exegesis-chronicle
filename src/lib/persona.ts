@@ -14,6 +14,8 @@ export interface Persona {
   temperament: Temperament; warmth: number; humour: Humour; pride: number; candour: number; touchy: number; curiosity: number;
   want: string; fear: string; sore: string; proud: string; secret: string;
   oath: string; pet: string; terse: boolean;
+  /** Speech register from capacities: learned speakers qualify, blunt ones cut hedges. */
+  register?: 'plain' | 'learned' | 'blunt';
 }
 const at = <T,>(xs: readonly T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
@@ -51,6 +53,7 @@ export function personaOf(s: AmnesiacState, c: CharacterCard): Persona {
     curiosity: clamp((m.temperament === 'curious' ? 0.75 : 0.35) + k.plasticity * 0.1 + k.cunning * 0.05),
     want, fear, sore, proud, secret,
     oath: at(OATHS[m.temperament], `${seed}:oath`), pet: at(PETS, `${seed}:pet`), terse: k.plasticity <= -1 || m.temperament === 'stoic',
+    register: k.cunning + k.plasticity >= 2 ? 'learned' : k.brawn >= 1 && k.cunning <= 0 ? 'blunt' : 'plain',
   };
   bucket.set(c.id, out); cache.set(s, bucket);
   return out;
@@ -61,6 +64,8 @@ export function voiced(p: Persona, text: string, seed: string, long = false): st
   let t = text.trim();
   if (p.terse && !long) t = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
   const r = (hash(seed) >>> 0) % 10;
+  if (p.register === 'blunt') t = t.replace(/\b(perhaps|I think|it seems|more or less),?\s*/gi, '').replace(/^./, x => x.toUpperCase());
+  else if (p.register === 'learned' && r === 5) t = t.replace(/^([A-Z])/, (_, x) => `If I reason rightly, ${x.toLowerCase()}`);
   if (r < 2) t = `${p.oath}. ${t}`;
   else if (r === 3 && !p.terse) t = t.replace(/[.!]$/, `, ${p.pet}.`);
   return t;
