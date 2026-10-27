@@ -21,7 +21,7 @@ STOP = set("""a an the of to in on at by for with from as or and but nor not no 
 which who whom whose what when where why how any all some each every one two other such same so than then very more most less
 also into upon over under out up down off about after before see esp etc used use having has have had do does did can may
 shall will would should could thing things act state quality kind sort form part manner way like he she they them his her their
-we our you your i me my him us called especially said say says made make upon unto thee thou thy""".split())
+we our you your i me my him us called especially said say says made make upon unto thee thou thy there yet now still much doth hath unto shall time place man men good great little many first even well only own""".split())
 
 def lemma(x):
   if x in letters: return x
@@ -49,7 +49,10 @@ for w, row in letters.items():
   if w in web:
     for i, n in enumerate(row[2]): web[w][n] += DEF_W * (1 - i * 0.1)
 
-def top(c): return c.most_common(KEEP)
+freq = collections.Counter()
+for c in web.values(): freq.update(c)
+import math
+def top(c): return collections.Counter({n: v / math.sqrt(freq[n]) for n, v in c.items()}).most_common(KEEP)
 cur = {w: dict(top(c)) for w, c in web.items()}
 rng = random.Random(1913)
 for p in range(PASSES):
