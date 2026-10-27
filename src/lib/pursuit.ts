@@ -7,6 +7,7 @@ import { hash } from './library';
 import { lifeOf } from './livelihood';
 import { mindOf } from './mind';
 import { personaOf } from './persona';
+import { petitionOf } from './pastime';
 
 export interface Goal { want: string; step: string; ask: string; why: string; recruit?: boolean }
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
@@ -14,7 +15,8 @@ const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.fiel
 const at = <T,>(xs: T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
 
 /** What the resident wants, and the next concrete thing a willing stranger could do about it. */
-export function goalOf(s: AmnesiacState, c: CharacterCard): Goal {
+export function goalOf(s: AmnesiacState, c: CharacterCard, src: 'w' | 'p' = 'w'): Goal {
+  if (src === 'p') { const p = petitionOf(s, c), per = personaOf(s, c); return { want: p.concern.text, step: `It's ${p.concern.text} — it gnaws at me`, ask: `I need someone to ${p.task}. Do it, and ${p.offer}`, why: `Nobody else here will move on it, and I'm afraid of ${per.fear}` }; }
   const per = personaOf(s, c), m = mindOf(s, c), life = lifeOf(c), want = per.want;
   const kin = s.characters.filter(x => x.id !== c.id && x.communityId === c.communityId);
   const by = (re: RegExp) => kin.find(x => re.test(tradeOf(x)));
@@ -51,9 +53,9 @@ export function pursuitMove(text: string): PursuitMove | undefined {
 }
 
 /** Answer a player line about the resident's own stated aim; stage 0 = named, 1 = asked, 2 = promised. */
-export function pursuitReply(s: AmnesiacState, c: CharacterCard, text: string, stage: number): { body: string; stage: number | undefined; recruit?: boolean } | undefined {
+export function pursuitReply(s: AmnesiacState, c: CharacterCard, text: string, stage: number, src: 'w' | 'p' = 'w'): { body: string; stage: number | undefined; recruit?: boolean } | undefined {
   const move = pursuitMove(text); if (!move) return undefined;
-  const g = goalOf(s, c), m = mindOf(s, c), seed = `${c.id}:${stage}:${text}`;
+  const g = goalOf(s, c, src), m = mindOf(s, c), seed = `${c.id}:${stage}:${text}`;
   const warm = m.temperament === 'warm' || m.temperament === 'patient';
   if (move === 'refuse') return { body: at([`Then I'll manage it myself, as I always have.`, `Fair enough. I didn't expect a stranger to carry it.`, `So. Nobody ever can, when it comes to it.`], seed), stage: undefined };
   if (move === 'why') return { body: `${g.why}. ${stage ? `So will you do it — ${g.ask.replace(/^./, x => x.toLowerCase())}?` : `That's why I said it to you.`}`, stage: Math.max(stage, 0) };
@@ -70,7 +72,7 @@ export function pursuitReply(s: AmnesiacState, c: CharacterCard, text: string, s
 }
 
 /** One brief steer back to the resident's own aim when the stranger drifts off it. */
-export function pursuitRedirect(s: AmnesiacState, c: CharacterCard): string {
-  const g = goalOf(s, c);
+export function pursuitRedirect(s: AmnesiacState, c: CharacterCard, src: 'w' | 'p' = 'w'): string {
+  const g = goalOf(s, c, src);
   return at([`But you didn't answer me — will you help with it?`, `Still — what I asked you. ${g.ask}. Will you?`], `${c.id}:${g.want}:steer`);
 }

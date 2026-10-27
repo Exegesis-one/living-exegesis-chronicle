@@ -76,6 +76,11 @@ function bewildered(m: Mind, bond: number, asked: string, context: DialogueConte
   return bond < 0 ? [`Whatever game you're playing with words, I'm not playing it.`, ...lines] : lines;
 }
 
+/** Agenda thread ids carry whose aim it is (w = their own want, p = a task for the stranger) and the stage. */
+export function agendaStage(id?: string): { src: 'w' | 'p'; stage: number; steered: boolean } {
+  return { src: id?.startsWith('p') ? 'p' : 'w', stage: parseInt((id ?? '').replace(/^[wp]/, ''), 10) || 0, steered: /s$/.test(id ?? '') };
+}
+
 function pickFresh(options: string[], recent: string[], turn: number): string {
   const fresh = options.filter(o => !recent.includes(clean(o)));
   return fresh.length ? fresh[0]! : options[turn % options.length]!;
@@ -98,6 +103,15 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (action) {
       const said = cohereResponse(action.body);
       return keep({ body: `“${said}”`, intent: 'acknowledge', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), transaction: action.transaction, mood: prior?.mood, fact: { topic: 'exchange', claim: action.claim, source: 'observed' } } });
+    }
+    if (prior?.thread?.kind === 'agenda') {
+      const { src, stage } = agendaStage(prior.thread.id);
+      const r = pursuitReply(s, c, asked, stage, src);
+      if (r) {
+        const said = cohereResponse(voiced(personaOf(s, c), r.body, `${c.id}:${asked}`, true));
+        return keep({ body: `“${said}”`, intent: 'agenda', memory: { asked, reply: said, turns: (prior.turns ?? 0) + 1, recent: [...(prior.recent ?? []), said].slice(-24),
+          thread: r.stage === undefined ? undefined : { kind: 'agenda', id: `${src}${r.stage}` }, social: prior.social, mood: prior.mood } });
+      }
     }
     const profile = s.world?.civic?.profiles[c.id];
     const socialAct = parseSpeech(asked).act;
@@ -168,8 +182,8 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   }
   const thread = prior?.thread;
   // A resident who named their own aim keeps hold of it: replies to it are answered before anything else.
-  const stage = thread?.kind === 'agenda' ? parseInt(thread.id ?? '0', 10) || 0 : -1;
-  const pursuit = stage >= 0 && context.kind === 'ambient' && !definition ? pursuitReply(s, c, asked, stage) : undefined;
+  const ag = agendaStage(thread?.id), stage = thread?.kind === 'agenda' ? ag.stage : -1;
+  const pursuit = stage >= 0 && context.kind === 'ambient' && !definition ? pursuitReply(s, c, asked, stage, ag.src) : undefined;
   const socialPlan = pursuit ? undefined : planSocial(p0, m, prior);
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
@@ -212,7 +226,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     next = undefined; intent = 'definition';
   } else if (pursuit) {
     options = [pursuit.body]; intent = 'agenda';
-    next = pursuit.stage === undefined ? undefined : { kind: 'agenda', id: String(pursuit.stage) };
+    next = pursuit.stage === undefined ? undefined : { kind: 'agenda', id: `${ag.src}${pursuit.stage}` };
   } else if (socialPlan) {
     options = socialPlan.options; fact = socialPlan.fact; next = undefined;
   } else if (p.act === 'followup' && thread) {
@@ -342,7 +356,8 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     options = x ? [`What I took from it is that ${x.interpretation}. More than that, I can't honestly say.`] : (asBelief(m.beliefs[0]!), whyBelief(m.beliefs[0]!));
   } else if (p.act === 'greeting') {
     const agenda = agendaOpening(s, c);
-    if (agenda && agenda.includes(personaOf(s, c).want)) next = { kind: 'agenda', id: '0' };
+    if (agenda && agenda.includes(personaOf(s, c).want)) next = { kind: 'agenda', id: 'w0' };
+    else if (!agenda && angleOf(s, c).angle === 'help') next = { kind: 'agenda', id: 'p0' };
     options = agenda ? [`${m.temperament === 'wary' ? 'You again.' : 'Hello.'} ${agenda}`] : [`Hello. ${activityOf(s, c).working ? `You've caught me at the ${m.trade}'s work, but I'll stop.` : `I'm ${activityOf(s, c).doing}.`} ${angleOf(s, c).line}`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
   }
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
@@ -373,7 +388,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     if (/doubt/.test(p.text)) { options = [`I doubt ${m.doubts[0]}.`, ...(m.doubts[1] ? [`And lately, ${m.doubts[1]}.`] : [])]; next = { kind: 'doubt' }; }
     else { const b = m.beliefs.find(x => x.id === 'b2') ?? m.beliefs[0]!; asBelief(b); options = [`Here we keep this: ${b.statement}. ${b.confidence < 0.5 ? 'I keep it, but I don\'t believe the story behind it.' : 'I hold to it.'}`, `${(whyBelief(b)[0])}`]; }
     intent = 'story';
-  } else if (/\b(what do you need|do you need|what do you want|what do you want to talk about|do you want|are you short|lacking)\b/.test(p.text)) { options = [FOODS.every(f => !(life.stores[f] ?? 0)) ? 'Food, plainly. Nothing is left in my stores.' : `What I want is ${personaOf(s, c).want}. Could you help with that?`]; intent = 'need'; next = { kind: 'agenda', id: '0' }; }
+  } else if (/\b(what do you need|do you need|what do you want|what do you want to talk about|do you want|are you short|lacking)\b/.test(p.text)) { options = [FOODS.every(f => !(life.stores[f] ?? 0)) ? 'Food, plainly. Nothing is left in my stores.' : `What I want is ${personaOf(s, c).want}. Could you help with that?`]; intent = 'need'; next = { kind: 'agenda', id: 'w0' }; }
   else if (/\b(own|carry|possess|belongings|items)\b/.test(p.text)) { const owned = s.items ? s.items.filter(i => i.owner.kind === 'character' && i.owner.id === c.id).map(i => i.name) : life.possessions ?? []; options = [owned.length ? `I own ${owned.join(', ')}.` : `Nothing beyond my ${m.trade}'s tools.`]; intent = 'belongings'; }
   else if (/\b(work|taught|learn|craft|job|skill|teach|lesson)\b/.test(p.text)) { options = [lore, `I learned it under ${m.teacher}. ${lore}`]; fact = { topic: 'work', claim: lore, source: 'interpretation' }; intent = 'lore'; }
   else if (/\b(how are|feel|fare|tired)\b/.test(p.text)) { options = [`I am ${life.food < 1 ? 'hungry' : life.food < 3 ? 'getting by on little' : 'fed for now'}, and ${life.morale < 2 ? 'worn down' : 'still able to work'}.`]; intent = 'wellbeing'; }
@@ -419,7 +434,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   let body = clean(pickFresh(options.filter(Boolean), recent, turn));
   // Drifting off their aim earns one steer back; a second drift lets it go.
   if (stage >= 0 && !pursuit && !['farewell', 'insult', 'threat'].includes(p.act) && context.kind === 'ambient') {
-    if (!/s$/.test(thread?.id ?? '')) { body = `${body.replace(/[.!?]?$/, '.')} ${pursuitRedirect(s, c)}`; next = { kind: 'agenda', id: `${stage}s` }; }
+    if (!ag.steered) { body = `${body.replace(/[.!?]?$/, '.')} ${pursuitRedirect(s, c, ag.src)}`; next = { kind: 'agenda', id: `${ag.src}${stage}s` }; }
     else if (next?.kind === 'agenda') next = undefined;
   }
   const planned = body;
