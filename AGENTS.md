@@ -34,3 +34,4 @@
 - Leisure, current activity, non-work concerns, petitions (tasks residents ask of the player) and conversational angles live in pure `src/lib/pastime.ts`, derived from saved state (game records replayed deterministically from seeded neighbour rounds), so residents are not always working and nothing extra is saved.
 
 - Socratic teaching lives in pure `src/lib/instruction.ts`: visit-local lesson state, patience from capacities and trust, optional `taught` skills on cards, and background diffusion on the active-tick cadence, so typed teaching stays deterministic and old saves load.
+- Physical ground (`hydrology.ts`: elevation, streams, humidity, seasons/wind) and natural history (`species.ts`: slot genomes, drift, crossing, domestic breeding, speciation) are pure replays of places + world ticks, rendered as SVG plates in `SpecimenPlate.tsx`; nothing is saved, so old books gain them without migration.
