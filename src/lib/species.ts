@@ -172,7 +172,7 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
     m.height = clampM(m.height - e.cold * 0.02 - wind * 0.01 + jit());
     m.leaf = clampM(m.leaf - e.drought * 0.025 + e.wet * 0.01 + jit());
     m.bloom = clampM(m.bloom + jit());
-    if (e.drought > 0.35 && g.stem !== 'succulent' && r() < 0.06) g.stem = 'succulent';
+    if (e.drought > 0.35 && g['stem'] !== 'succulent' && r() < 0.06) g['stem'] = 'succulent';
     if (e.cold > 0.45 && g['leaf'] !== 'needle' && r() < 0.05) g['leaf'] = 'needle';
     if (e.wet > 0.6 && r() < 0.05) g['seed'] = 'water';
     if (r() < 0.03) { const k = pickOf(['bloom', 'fruit', 'arrangement', 'root'] as const, r); g[k] = pickOf(FLORA_SLOTS[k], r); }
@@ -280,5 +280,5 @@ export function describe(l: Lineage): string {
     return `A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g['body']} ${g['covering'] === 'bare' ? 'bare-skinned' : `${g['covering']}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
   }
   const g = l.genes as FloraGenes;
-  return `A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g.stem} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
+  return `A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g['stem']} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
 }
