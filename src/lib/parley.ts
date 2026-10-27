@@ -114,6 +114,9 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
     return { state: s, reply: '', parley: { ...prior, frame: 'idle' }, handled: false };
   }
   let kind = classifyDeclaration(text);
+  // When the resident has just named their own aim, offers of help answer that aim in shared dialogue.
+  const open = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.conversation)?.conversation;
+  if (open?.thread?.kind === 'agenda' && (!kind || kind === 'help' || kind === 'terms')) return { state: s, reply: '', parley: { ...prior, frame: 'idle' }, handled: false };
   // Any remark inside an open frame answers what was just asked, whatever its length, unless it is a fresh question.
   const anchored = !kind && prior.frame !== 'idle' && prior.frame !== 'hostile' && /^(?:to |with |for |just |only |a |an |the |my |our )/.test(low) && !/\?$/.test(low);
   if (anchored) kind = prior.frame === 'recruitment' ? 'terms' : 'help';

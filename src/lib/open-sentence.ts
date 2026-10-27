@@ -131,7 +131,7 @@ export function knowledgeReply(s: AmnesiacState, c: CharacterCard, topic: string
   return associateLine(s, c, topic, work, seed) ?? (a ? `${cap1(a.topic)}? Not a thing I know. Ask a learned person.` : undefined);
 }
 
-const HEDGE = /^(think|guess|suppose|reckon|maybe|perhaps|probably|sure|could|would|should|might|must|shall|will|want|know|mean|feel|like|just|really|well|okay|yeah)$/;
+const HEDGE = /^(think|guess|suppose|reckon|maybe|perhaps|probably|sure|could|would|should|might|must|shall|will|want|know|mean|feel|like|just|really|well|okay|yeah|makes?|made|making|gets?|does|done|goes|takes?|gives?|keeps?|seems?|important|matters?|things?|stuff|help|able)$/;
 /** Walk the word web from an unfamiliar word to the listener's own world, and speak from where it lands. */
 export function associateLine(s: AmnesiacState, c: CharacterCard, word: string, work: string, seed: string): string | undefined {
   const w = word.toLowerCase().trim().split(/\s+/).pop() ?? '';
