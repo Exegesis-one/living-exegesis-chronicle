@@ -106,13 +106,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const p = propositionOf(asked);
     let r = r0;
     const want = personaOf(s, c).want;
-    if (context.kind === 'ambient' && r.memory.reply.includes(want) && r.memory.thread?.kind !== 'agenda') r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
+    if (context.kind === 'ambient' && r.memory.reply.includes(want) && !(r.memory.thread?.kind === 'agenda' && r.memory.thread.id?.startsWith('w'))) r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
     else if (context.kind === 'ambient' && !r.memory.thread) {
       if (r.memory.reply.includes(want)) r = { ...r, memory: { ...r.memory, thread: { kind: 'agenda', id: 'w0' } } };
       else if (prior?.thread?.kind === 'agenda' && !['farewell', 'insult', 'threat', 'agenda'].includes(r.intent) && !/^(bye|goodbye|farewell)/i.test(asked.trim())) {
         // Drifting off their aim earns one steer back; a second drift lets it go.
         const ag = agendaStage(prior.thread.id);
-        if (!ag.steered) { const steer = pursuitRedirect(s, c, ag.src); r = { ...r, body: r.body.replace(/”$/, ` ${steer}”`), memory: { ...r.memory, reply: `${r.memory.reply} ${steer}`, thread: { kind: 'agenda', id: `${ag.src}${ag.stage}s` } } }; }
+        if (ag.stage >= 2) r = { ...r, memory: { ...r.memory, thread: prior.thread } };
+        else if (!ag.steered) { const steer = pursuitRedirect(s, c, ag.src); r = { ...r, body: r.body.replace(/”$/, ` ${steer}”`), memory: { ...r.memory, reply: `${r.memory.reply} ${steer}`, thread: { kind: 'agenda', id: `${ag.src}${ag.stage}s` } } }; }
       }
     }
     return { ...r, memory: { ...r.memory, transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
