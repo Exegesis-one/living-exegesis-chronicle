@@ -21,7 +21,7 @@ export function planSocial(speech: Speech, m: Mind, prior?: ConversationMemory):
   };
   const sources = ['What did you actually see, and when?', 'Did you see it yourself, or did someone tell you?'];
   const teaching = /\b(learn|teach|lessons?|show you how|instruct)\w*/;
-  if (speech.act === 'offer' || (speech.act !== 'question' || /\b(would|do) you (like|want) to\b/.test(speech.text)) && teaching.test(speech.text) && !pending) {
+  if (speech.act === 'offer' || teaching.test(speech.text) && /\b(would|do) you (like|want) to (learn|be taught)|\bi (can|could|will|'ll) teach\b/.test(speech.text)) {
     if (teaching.test(speech.text)) {
       start('offered', 'terms'); social.move!.topic = 'lesson';
       return { social, options: [appraisal.attitude === 'suspicion' ? 'Learn something from you? What would it be, and what would you want for it?' : 'Learn something? I might. What would you teach me — and is it a gift, or do you want something for it?'] };
