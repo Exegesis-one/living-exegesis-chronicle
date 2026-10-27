@@ -22,6 +22,8 @@ export const DOMAINS: Domain[] = [
     naive: ['A thing is worth what it cost me.', 'Get rich by keeping more than you give.'], doubt: ['But my mantle is worth more in winter than in summer… so worth is in the wanting?', 'Then giving well can make a better bargain later.'], practice: 'prices by season and need', theory: 'sees worth as what others will want' },
   { id: 'body', words: /\b(heal|wound|sick|herb|fever|blood|bone|body|medicine|pain|health)\w*/i, skill: ['Folk Remedy', 'Signs and Causes', 'Physick'],
     naive: ['Sickness is bad luck, or a curse.', 'Bleed it and pray.'], doubt: ['If it were luck, why does the whole street sicken after the flood?', 'So there are causes we can follow, like tracks?'], practice: 'boils water and cleans wounds', theory: 'looks for the cause behind a sickness' },
+  { id: 'craft', words: /\b(work|craft|tool|skill|vital|important|matter|needed|useful|salt|boil|fire|forge|kiln|loom|net|hammer|labou?r|trade'?s?)\w*/i, skill: ['Knowing the Work', 'Why the Steps Matter', 'Mastery of Craft'],
+    naive: ['You do it the way it was shown you. The hands remember.', 'I am needed because the work gets done. That is all there is to it.'], doubt: ['But if I only copy the steps, I could never mend a batch that goes wrong…', 'So each step is there for a reason, and I could find it?'], practice: 'knows why each step of the work is done', theory: 'can change a method when the conditions change' },
   { id: 'reason', words: /\b(why|reason|true|truth|believe|know|contradict|prove|argument|think|mean|logic|cause)\w*/i, skill: ['Asking Why', 'Testing Claims', 'The Socratic Art'],
     naive: ['What my mother told me is true. That is enough.', 'I know what I know.'], doubt: ['But my mother and my uncle told me opposite things… both cannot be so.', 'Then I should ask for the reason before I believe it.'], practice: 'asks for reasons before agreeing', theory: 'refuses to hold a thing and its opposite' },
 ];
@@ -81,7 +83,7 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
     const fit = domainOf(trade) ?? DOMAINS.find(x => x.id === 'trade')!;
     return { state: s, lesson: { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 }, reply: `${n} considers. "${trade ? `I'm a ${trade}. ` : ''}Something I could use — one who ${fit.practice}, say. Ask me about ${fit.id === 'building' ? 'walls and arches' : fit.id === 'water' ? 'water and fish' : fit.id === 'soil' ? 'fields and seed' : fit.id === 'justice' ? 'fairness and rules' : fit.id === 'body' ? 'sickness and healing' : fit.id === 'trade' ? 'prices and worth' : 'why things are true'}."` };
   }
-  const d = (switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || DOMAINS.find(x => x.id === 'reason')!;
+  const d = (switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || domainOf(trade) || DOMAINS.find(x => x.id === 'craft')!;
   const carry = switched ? 0 : lesson.insight;
   const { score, kinds } = socraticScore(input, lesson);
   const brawny = capacitiesOf(c).brawn > capacitiesOf(c).cunning + 1;
@@ -89,13 +91,12 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   const gain = Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25);
   const insight = Math.max(0, carry + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
   const reached = DEPTH_AT.filter(x => insight >= x).length, priorDepth = switched ? 0 : lesson.depth;
-  const echo = (input.match(/\b[a-z]{5,}\b/gi) ?? []).find(w => !/^(what|would|should|could|about|there|their|think|because)$/i.test(w));
   const lead = switched ? `${n} blinks at the turn. "${d.id[0]!.toUpperCase() + d.id.slice(1)} now? Very well." ` : '';
   const fresh = (xs: string[]) => xs.find(x => !lesson.studentWords.includes(words(x)[0] ?? '')) ?? pick(xs, seed);
   let reply: string;
   if (score < 0) reply = `${n} bristles. "Stop barking at me. Ask, if you'd have me learn."`;
   else if (brawny && abstract) reply = `${lead}${n} frowns. "Riddles. Give me something I can hold in my hands."`;
-  else if (insight < DEPTH_AT[0]!) reply = `${lead}${n}: "${fresh(d.naive)}"${echo && kinds.includes('question') ? ` …"${echo[0]!.toUpperCase() + echo.slice(1).toLowerCase()} — is that what you're driving at?"` : ''}`;
+  else if (insight < DEPTH_AT[0]!) reply = `${lead}${n}: "${d.id === 'craft' && trade && !lesson.turns ? `In ${trade.replace(/^(a|an|the) /, '')} work? ` : ''}${fresh(d.naive)}"`;
   else reply = `${lead}${n} pauses. "${fresh(d.doubt)}"`;
   let state = s, learned: TaughtSkill | undefined;
   if (reached > priorDepth) {

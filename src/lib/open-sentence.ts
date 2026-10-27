@@ -131,12 +131,15 @@ export function knowledgeReply(s: AmnesiacState, c: CharacterCard, topic: string
   return associateLine(s, c, topic, work, seed) ?? (a ? `${cap1(a.topic)}? Not a thing I know. Ask a learned person.` : undefined);
 }
 
+const HEDGE = /^(think|guess|suppose|reckon|maybe|perhaps|probably|sure|could|would|should|might|must|shall|will|want|know|mean|feel|like|just|really|well|okay|yeah)$/;
 /** Walk the word web from an unfamiliar word to the listener's own world, and speak from where it lands. */
 export function associateLine(s: AmnesiacState, c: CharacterCard, word: string, work: string, seed: string): string | undefined {
   const w = word.toLowerCase().trim().split(/\s+/).pop() ?? '';
-  if (!meaningOf(w)) return undefined;
+  if (w.length < 4 || HEDGE.test(w) || !meaningOf(w)) return undefined;
   const path = bridge(w, knownWorld(s, c), lensOf(s, c));
   if (!path || path.length < 2) return undefined;
   const end = path[path.length - 1]!, mid = path.slice(1, -1);
-  return `${cap1(w)}? ${mid.length ? `That runs to ${mid.join(', then ')}, and so to ${end}` : `That puts me in mind of ${end}`} — ${at([`and ${end} I know from ${work}`, `and ${end} is something I can speak to`, `which is as near as ${work} comes to it`], seed)}. What about it?`;
+  void mid;
+  // Speak from where the walk lands; the path itself is private reasoning, never recited.
+  return `${cap1(w)}? ${at([`Nearest I come to that is ${end}, in ${work}.`, `That puts me in mind of ${end}, as I know it from ${work}.`, `I'd only know it by way of ${end}. What about it?`], seed)}`;
 }
