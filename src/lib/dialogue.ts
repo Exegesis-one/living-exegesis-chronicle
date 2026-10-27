@@ -125,7 +125,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       const said = cohereResponse(action.body);
       return keep({ body: `“${said}”`, intent: 'acknowledge', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), transaction: action.transaction, mood: prior?.mood, fact: { topic: 'exchange', claim: action.claim, source: 'observed' } } });
     }
-    if (prior?.thread?.kind === 'agenda' && !prior.social?.pending && !definitionAsked(asked)) {
+    if (prior?.thread?.kind === 'agenda' && (!prior.social?.move || prior.social.move.status === 'withdrawn') && !definitionAsked(asked)) {
       const { src, stage } = agendaStage(prior.thread.id);
       const r = pursuitReply(s, c, asked, stage, src);
       if (r) {
@@ -232,7 +232,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   const thread = prior?.thread;
   // A resident who named their own aim keeps hold of it: replies to it are answered before anything else.
   const ag = agendaStage(thread?.id), stage = thread?.kind === 'agenda' ? ag.stage : -1;
-    const pursuit = stage >= 0 && context.kind === 'ambient' && !definition && !prior?.social?.pending ? pursuitReply(s, c, asked, stage, ag.src) : undefined;
+  const pursuit = stage >= 0 && context.kind === 'ambient' && !definition && (!prior?.social?.move || prior.social.move.status === 'withdrawn') ? pursuitReply(s, c, asked, stage, ag.src) : undefined;
   const socialPlan = pursuit ? undefined : planSocial(p0, m, prior);
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;

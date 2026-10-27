@@ -5,7 +5,7 @@ import { readingExcerpt } from '../lib/reading-prose';
 describe('source-preserving philosophical readings', () => {
   const source = "[1000]Lucian's cock spoke to its master. The master listened.";
   const lens = 'The tide carried the boat to shore.';
-  const address = { bookId: 'test', page: 7, paragraph: 2, sentence: 1 };
+  const address = { bookId: 1, page: 7, paragraph: 2, sentence: 1 };
   it('removes apparatus only from derived excerpts', () => {
     expect(readingExcerpt(source)).toBe("Lucian's cock spoke to its master.");
     expect(source.startsWith('[1000]')).toBe(true);
