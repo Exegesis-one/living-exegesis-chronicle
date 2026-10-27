@@ -9,6 +9,7 @@ import { Landscape, LandscapePlate, ScenePlate } from './Landscape';
 import { BuildingGlyph } from './SettlementBuildings';
 import { calculateIntelligibility, playerCommunity, textOf } from '@/lib/community-text';
 import { TextFolio, IntelligibilityNote } from './TextFolio';
+import { TownLife } from './TownLife';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
 
@@ -34,7 +35,7 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>{children}</g>;
 }
 
-export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: ((x: number, y: number) => void) | undefined }) {
+export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank, town = false, onPerson }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: ((x: number, y: number) => void) | undefined; town?: boolean; onPerson?: ((id: string) => void) | undefined }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));
@@ -105,6 +106,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
         </g>
       </Clickable>;
     })}
+    {town && <TownLife s={s} onPerson={onPerson} />}
     {!places.length && <text x={minX + width / 2} y={minY + height / 2} textAnchor="middle" className="fill-muted-foreground font-display" fontSize="3">Terra incognita</text>}
   </svg>;
 }
@@ -201,7 +203,7 @@ export function AtlasSurface({ s, onPerson, onSurvey, className }: { s: Amnesiac
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
       onClickCapture={e => { if (drag.current?.moved) { e.stopPropagation(); drag.current = null; } }}>
       <div className="h-full w-full origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
-        <Survey s={s} picked={pick} onPick={setPick} fit detail={view.z >= 4} onBlank={onSurvey ? (x, y) => { const id = `infill-${s.world?.infill.length ?? 0}`; onSurvey(x, y); setPick({ kind: 'infill', id }); } : undefined} />
+        <Survey s={s} picked={pick} onPick={setPick} fit detail={view.z >= 4} town={view.z >= 3.5} onPerson={onPerson} onBlank={onSurvey ? (x, y) => { const id = `infill-${s.world?.infill.length ?? 0}`; onSurvey(x, y); setPick({ kind: 'infill', id }); } : undefined} />
       </div>
     </div>
     <div className="absolute left-3 top-3 flex items-center gap-2">
