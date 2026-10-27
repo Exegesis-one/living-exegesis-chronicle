@@ -1,3 +1,4 @@
+import { applicationOf } from '@/lib/instruction';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -344,6 +345,8 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
         <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.companion ? ' · walks with you' : ''}</p>
         {c.memory && <p className="mt-1 text-sm italic">Remembers: “{c.memory.text}.”</p>}
         <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={() => onPage(c.id)}>Open the full page</Button></div></div>
+    <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
+    {!!c.taught?.length && <div className="text-sm"><p className="label">Taught skills</p><ul>{c.taught.map(t => <li key={t.domain}><span className="font-display">{t.name}</span> <span className="label">depth {t.depth} · from {t.fromId === 'player' ? 'you' : (s.characters.find(x => x.id === t.fromId) ? characterName(s.characters.find(x => x.id === t.fromId)!, 0) : 'a neighbour')}{t.socratic ? ' · teaches others' : ''}</span><p className="text-xs text-muted-foreground">Now {applicationOf(t)}.</p></li>)}</ul></div>}
     <dl className="grid grid-cols-5 gap-1 text-center">{(Object.entries(cap) as [string, number][]).map(([k, v]) => <div key={k} className="border border-ink/30 py-1"><dt className="label">{k.slice(0, 5)}</dt><dd className="font-display">{v > 0 ? `+${v}` : v}</dd></div>)}</dl>
     <dl className="grid grid-cols-3 gap-2">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display">{row.value}</dd></div>)}</dl>
     <p className="text-sm text-muted-foreground">Fed: {mood.sustenance} · Spirits: {mood.morale} · Temper: <span className={mood.temper === 'composed' ? '' : 'text-vermilion'}>{mood.temper}</span>{life.coins !== undefined ? ` · ${life.coins} coins` : ''} · trust {c.bonds?.['player'] ?? 0}</p>
@@ -363,7 +366,6 @@ function Focus({ s, setS, id, onBack, onPage, sheet }: { s: AmnesiacState; setS:
     {(() => { const w = webOf(s, c), held = w.nodes.filter(n => n.layer !== 'core').slice(0, 5);
       return <details className="text-sm"><summary className="label cursor-pointer">Web of belief · reasons like a {w.stance} (cares for coherence {Math.round(w.coherence * 100)}%)</summary>
         <ul className="mt-1 space-y-1">{held.map(n => <li key={n.id}><span className="label">{n.layer}</span> {n.claim} <span className="text-muted-foreground">— because {n.ground.text}</span></li>)}</ul></details>; })()}
-    <Conversation key={c.id} s={s} setS={setS} residentId={c.id} />
   </div>;
 }
 
