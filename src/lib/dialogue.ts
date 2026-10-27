@@ -113,6 +113,18 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
           thread: r.stage === undefined ? undefined : { kind: 'agenda', id: `${src}${r.stage}` }, social: prior.social, mood: prior.mood } });
       }
     }
+    const lowAsked = asked.toLowerCase().replace(/[’‘]/g, "'").trim();
+    // Asked their worth, they answer from what they are proud of — never a word-association on "makes".
+    if (/\b(what makes you (important|special|worth|different|matter)|why (are you|should i care about you|do you matter)|who are you to|what are you good for|what are you worth|why are you important)\b/.test(lowAsked)) {
+      const per = personaOf(s, c), m = mindOf(s, c);
+      const said = cohereResponse(voiced(per, `Important? ${m.temperament === 'stoic' || m.temperament === 'irritable' ? 'I never said I was.' : 'Not very, to anyone past this commons.'} But I'll tell you what I'm proud of: ${per.proud}. And I want ${per.want.replace(/^to /, 'to ')} — that's more than most here can say.`, `${c.id}:${asked}`, true));
+      return keep({ body: `“${said}”`, intent: 'self', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: { kind: 'agenda', id: 'w0' }, social: prior?.social, mood: prior?.mood } });
+    }
+    // A bare "I can"/"yes" with nothing on the table is met with a puzzled prompt, not a bewildered speech.
+    if (prior?.thread?.kind !== 'agenda' && /^(i think i can|i can|i could|i will|yes|yeah|aye|sure|i'?ll try)[.!]?$/.test(lowAsked)) {
+      const said = `Can what? I've not asked you anything yet — though now you mention it, I want ${personaOf(s, c).want.replace(/^to /, 'to ')}.`;
+      return keep({ body: `“${said}”`, intent: 'agenda', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: { kind: 'agenda', id: 'w0' }, social: prior?.social, mood: prior?.mood } });
+    }
     const profile = s.world?.civic?.profiles[c.id];
     const socialAct = parseSpeech(asked).act;
     const mythQuestion = !['insult', 'threat', 'offer', 'request', 'promise'].includes(socialAct) && /\b(myth|gods?|creation|first law|flood|first death|founding quarrel)\b/i.test(asked);
