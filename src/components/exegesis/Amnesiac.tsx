@@ -22,6 +22,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { Figure, Portrait } from './Portrait';
 import { LandscapePlate } from './Landscape';
 import { AtlasSurface, Survey } from './SurveyAtlas';
+import { NaturalHistory } from './NaturalHistory';
 import { Chronicle } from './Chronicle';
 import { Directory, PersonPage, PersonPicker, occupationOf } from './People';
 import { MAX_STAKE } from '@/lib/naming';
@@ -35,10 +36,10 @@ import { ManuscriptReadingContext } from './TextFolio';
 import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
 
 type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
-type Surface = 'world' | 'desk' | 'debates' | 'chronicle' | 'people';
+type Surface = 'world' | 'desk' | 'debates' | 'chronicle' | 'people' | 'nature';
 type Drawer = 'journal' | 'cards' | 'books' | 'conflict' | null;
 const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['item', 'Item'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
-const SURFACES: [Surface, string][] = [['world', 'The World'], ['desk', 'The Desk'], ['debates', 'Matters Under Debate'], ['chronicle', 'Chronicle'], ['people', 'People']];
+const SURFACES: [Surface, string][] = [['world', 'The World'], ['desk', 'The Desk'], ['debates', 'Matters Under Debate'], ['chronicle', 'Chronicle'], ['people', 'People'], ['nature', 'Natural History']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
   const [s, setS] = useState(() => seedResidentItems(prepareBook(initial)));
@@ -129,6 +130,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       </div>}
       {surface === 'debates' && <Debates s={s} onPerson={openPerson} onAsk={onAsk} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
+      {surface === 'nature' && <NaturalHistory s={s} />}
       {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
       {surface === 'desk' && <Desk s={s} setS={setS} coin={coin} setCoin={setCoin} onAtlas={() => setSurface('world')} onPerson={openPerson} onDrawer={setDrawer} onAsk={onAsk} onVisit={setEncounter} />}
       {encounter && <Encounter s={s} setS={setS} target={encounter} onClose={() => setEncounter(null)} />}
