@@ -5,9 +5,10 @@ import { capacitiesOf } from './niche';
 import { hash } from './library';
 import { nicheOf } from './niche';
 import { tradeKit } from './resident-items';
+import { workMethod } from './work-method';
 
 export interface TaughtSkill { name: string; domain: string; depth: number; fromId: string; tick: number; socratic: boolean }
-export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[] }
+export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number }
 export const freshLesson = (): Lesson => ({ active: false, turns: 0, insight: 0, patience: 0, studentWords: [], depth: 0 });
 
 interface Domain { id: string; words: RegExp; skill: [string, string, string]; naive: string[]; doubt: string[]; practice: string; theory: string }
@@ -33,24 +34,25 @@ export const DOMAINS: Domain[] = [
 /** Concrete facts about a trade, from its niche: what ground, what tools, what comes of it. */
 export function craftFacts(trade: string) {
   const t = trade.replace(/^(a|an|the) /, '').trim() || 'neighbour', n = nicheOf(t);
-  const ground = n ? n.ground.source.split('|')[0]!.replace(/[^a-z ]/gi, '') : 'ground I know';
-  const kit = n?.kit ?? tradeKit(t), gathers = n?.gathers.length ? n.gathers.join(' and ') : 'what the work yields';
-  return { trade: t, ground, kit, tool: kit.split(' and ')[0]!, gathers, building: n?.building ?? 'yard' };
+  const method = workMethod(t), ground = method.ground;
+  const kit = n?.kit ?? tradeKit(t), gathers = method.product ?? (n?.gathers.length ? n.gathers.join(' and ') : 'finished work');
+  return { trade: t, ground, kit, tool: kit.split(' and ')[0] ?? kit, gathers, building: n?.building ?? 'yard', method };
 }
 export function craftAnswer(trade: string, q: string): string {
   const f = craftFacts(trade), t = q.toLowerCase();
-  if (/\b(best|good at|proud)\b/.test(t)) return `Best? Reading the ${f.ground} — I can tell where the ${f.gathers} will be before I've set down my ${f.tool}.`;
-  if (/\b(vital|important|matter|need|essential)\w*/.test(t)) return `Two things: a sound ${f.tool}, and knowing the ${f.ground}. Lose either and there's no ${f.gathers} that day.`;
+  if (/\b(best|good at|proud)\b/.test(t)) return `I know how to ${f.method.action}. The part that takes judgement is ${f.method.condition}.`;
+  if (/\b(vital|important|matter|need|essential)\w*/.test(t)) return `I depend on ${f.method.condition}. Without it, ${f.method.failure}. My tools are ${f.kit}, but tools alone do not make the work good.`;
+  if (/\b(why|fail|wrong|change|reason)\w*/.test(t)) return `Because ${f.method.failure}. I would ${f.method.test} before deciding what to change.`;
   if (/\b(tool|use|kit|carry)\w*/.test(t)) return `My ${f.kit}. Everything else is patience.`;
   if (/\b(learn|taught|teach)\w*/.test(t)) return `Watching, mostly. You copy the hands until your own hands know it.`;
-  return `A ${f.trade} works the ${f.ground}. I take ${f.gathers} with ${f.kit}, and it all comes back to the ${f.building}.`;
+  return `I ${f.method.action}. I use ${f.kit} at the ${f.building}; the work yields ${f.gathers}.`;
 }
 const craftDoubts = (trade: string) => { const f = craftFacts(trade); return [
-  `But the ${f.ground} isn't the same two seasons running… so if I only do what I was shown, some years I'd come home with no ${f.gathers}?`,
-  `Then there's a reason behind each step with the ${f.tool} — and if I knew it, I could change the step when the ${f.ground} changes.`]; };
+  `That would matter in my work: ${f.method.failure}. How would you tell that cause from a fault in the tools?`,
+  `I could ${f.method.test}. What result would show that your explanation was wrong?`]; };
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'The resident';
-const pick = <T,>(xs: readonly T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
+const pick = <T,>(xs: readonly T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length];
 const words = (t: string) => (t.toLowerCase().match(/[a-z]{4,}/g) ?? []);
 export const taughtOf = (c: CharacterCard) => c.taught ?? [];
 export const DEPTH_AT = [4, 9, 15];
@@ -101,7 +103,8 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   const trade = ([...c.entries].reverse().find(e => /occupation|trade|livelihood/i.test(e.field))?.value ?? '').toLowerCase();
   const offered = domainOf(input), switched = !!(offered && lesson.domain && offered.id !== lesson.domain);
   if (/\b(learn a (trade|skill|craft)|teach you (something|a skill)|what (do you|would you) want to (know|learn))\b/i.test(raw) && !offered) {
-    const fit = domainOf(trade) ?? DOMAINS.find(x => x.id === 'trade')!;
+    const fit = domainOf(trade) ?? DOMAINS.find(x => x.id === 'craft');
+    if (!fit) return { state: s, lesson, reply: `${n}: "What would you teach me?"` };
     return { state: s, lesson: { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5 }, reply: `${n} considers. "${trade ? `I'm a ${trade}. ` : ''}Something I could use — one who ${fit.practice}, say. Ask me about ${fit.id === 'building' ? 'walls and arches' : fit.id === 'water' ? 'water and fish' : fit.id === 'soil' ? 'fields and seed' : fit.id === 'justice' ? 'fairness and rules' : fit.id === 'body' ? 'sickness and healing' : fit.id === 'trade' ? 'prices and worth' : 'why things are true'}."` };
   }
   const asked = lesson.asked ?? [], said = lesson.said ?? [];
@@ -115,35 +118,45 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   }
   if (/\b(read back|make[s]? sense|sum (it )?up|recap|what have we (said|covered)|so far)\b/i.test(raw)) {
     const qs = asked.filter(q => /\?|^(what|how|why|where|who|do|does|is|are)\b/i.test(q)).slice(-3);
-    return tick(qs.length ? `${n} thinks back. "You asked ${qs.map(q => `\u201c${q.replace(/[?.!]+$/, '')}\u201d`).join(', then ')}. ${lesson.depth ? `I've come to see that ${(DOMAINS.find(x => x.id === lesson.domain) ?? DOMAINS[0]!).practice.replace(/^knows/, 'a good worker knows')}.` : 'I answered from habit, mostly.'} ${lesson.depth ? 'It hangs together, I think.' : 'Not much sense in it yet — push me with a why.'}"` : `${n}: "We've hardly begun. Ask me something first."`);
+    const lastAnswer = said.at(-1);
+    return tick(qs.length ? `${n} thinks back. "You asked ${qs.map(q => `\u201c${q.replace(/[?.!]+$/, '')}\u201d`).join(', then ')}." ${lastAnswer ? `My last answer was: ${lastAnswer}` : ''} ${lesson.depth ? 'We have a method to test, not proof that it always works.' : 'We have not tested an explanation yet.'}` : `${n}: "We've hardly begun. Ask me something first."`);
   }
-  const factual = /^(what|how|where|which|who|tell me)\b/i.test(raw) && !/\b(why|what if|suppose|but|imagine|what makes)\b/i.test(raw) && (!offered || offered.id === 'craft' || (domainOf(trade)?.id === offered.id)) && (/\b(you|your|do|does|work)\b/i.test(raw) || (!!trade && raw.toLowerCase().includes(trade.split(' ').pop()!.slice(0, 6))));
-  if (factual && trade) return tick(`${n}: "${craftAnswer(trade, raw)}"`, { domain: lesson.domain ?? 'craft', insight: lesson.insight + 1, studentWords: [...new Set([...lesson.studentWords, ...words(raw)])].slice(-40) });
-  const d = (switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || domainOf(trade) || DOMAINS.find(x => x.id === 'craft')!;
-  const carry = switched ? 0 : lesson.insight;
+  const factual = /^(what|how|where|which|who|tell me)\b/i.test(raw) && !/\b(why|what if|suppose|but|imagine|what makes)\b/i.test(raw) && (!offered || offered.id === 'craft' || (domainOf(trade)?.id === offered.id)) && (/\b(you|your|do|does|work)\b/i.test(raw) || (!!trade && raw.toLowerCase().includes((trade.split(' ').pop() ?? trade).slice(0, 6))));
+  if (factual && trade) return tick(`${n}: "${craftAnswer(trade, raw)}"`, { domain: lesson.domain ?? 'craft', studentWords: [...new Set([...lesson.studentWords, ...words(raw)])].slice(-40) });
+  // A bare request for a reason continues the current subject; it does not start a logic lesson.
+  const followReason = /^(why|why is that|why do you say that|how so|what do you mean)[?.!]*$/i.test(raw);
+  const d = (!followReason && switched ? offered : undefined) || (lesson.domain && DOMAINS.find(x => x.id === lesson.domain)) || offered || domainOf(trade) || DOMAINS.find(x => x.id === 'craft');
+  if (!d) return tick(`${n}: "What would you like us to examine?"`);
+  const changed = !followReason && switched;
+  const carry = changed ? 0 : lesson.insight;
   const { score, kinds } = socraticScore(input, lesson);
   const brawny = capacitiesOf(c).brawn > capacitiesOf(c).cunning + 1;
   const f = craftFacts(trade), concrete = new RegExp(`\\b(${[f.ground, ...f.gathers.split(' and '), f.tool.split(' ').pop(), 'tide|shore|weather|season|rain|wind'].filter(Boolean).join('|')})`, 'i').test(input);
   const abstract = !d.words.test(input) && !concrete && kinds.includes('question');
-  const gain = Math.min(3.5, Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25));
+  const repeated = asked.some(q => q.toLowerCase().replace(/[^a-z0-9 ]/g, '') === raw.toLowerCase().replace(/[^a-z0-9 ]/g, ''));
+  const connected = d.words.test(input) && !followReason || concrete || kinds.includes('recall');
+  const substantive = !repeated && connected && (kinds.includes('counter-example') || /\b(because|therefore|so that|depends on|caused by)\b/i.test(raw));
+  const demonstrations = (changed ? 0 : lesson.demonstrations ?? 0) + (substantive ? 1 : 0);
+  const gain = substantive ? Math.min(3.5, Math.max(-2, score - (brawny && abstract ? 1 : 0)) * (1 + Math.max(0, capacitiesOf(c).plasticity) * 0.25)) : score < 0 ? -2 : 0;
   const insight = Math.max(0, carry + gain), patience = lesson.patience - 1 + (score >= 4 ? 0.5 : 0) - (score < 0 ? 1 : 0);
-  const priorDepth = switched ? 0 : lesson.depth, reached = Math.min(priorDepth + 1, DEPTH_AT.filter(x => insight >= x).length);
-  const lead = switched ? `${n} blinks at the turn. "${d.id[0]!.toUpperCase() + d.id.slice(1)} now? Very well." ` : '';
-  const fresh = (xs: string[]) => xs.find(x => !lesson.studentWords.includes(words(x)[0] ?? '')) ?? pick(xs, seed);
+  const priorDepth = changed ? 0 : lesson.depth, reached = Math.max(priorDepth, Math.min(priorDepth + 1, DEPTH_AT.filter(x => insight >= x).length, Math.max(0, demonstrations - 1)));
+  const lead = changed ? `${n} turns to the new subject. ` : '';
+  const fresh = (xs: string[]) => xs.find(x => !said.some(line => line.includes(x))) ?? pick(xs, seed) ?? '';
   let reply: string;
   if (score < 0) reply = `${n} bristles. "Stop barking at me. Ask, if you'd have me learn."`;
   else if (brawny && abstract) reply = `${lead}${n} frowns. "Riddles. Give me something I can hold in my hands."`;
-  else if (insight < DEPTH_AT[0]!) reply = `${lead}${n}: "${d.id === 'craft' && trade && !lesson.turns ? `In ${trade.replace(/^(a|an|the) /, '')} work? ` : ''}${d.id === 'craft' && trade && !kinds.includes('counter-example') ? craftAnswer(trade, input) : fresh(d.naive)}"`;
+  else if (repeated) reply = `${n}: "We have already put that question. Give me a different case, or explain what you think causes it."`;
+  else if (insight < (DEPTH_AT[0] ?? 4)) reply = `${lead}${n}: "${d.id === 'craft' && trade ? craftAnswer(trade, input) : fresh(d.naive)}"`;
   else reply = `${lead}${n} pauses. "${fresh(d.id === 'craft' && trade ? craftDoubts(trade) : d.doubt)}"`;
   let state = s, learned: TaughtSkill | undefined;
   if (reached > priorDepth) {
-    learned = { name: d.skill[reached - 1]!, domain: d.id, depth: reached, fromId: 'player', tick: s.world?.ticks ?? 0, socratic: reached >= 2 || d.id === 'reason' };
+    learned = { name: d.skill[reached - 1] ?? d.skill[0], domain: d.id, depth: reached, fromId: 'player', tick: s.world?.ticks ?? 0, socratic: reached >= 2 || d.id === 'reason' };
     state = inscribe(s, c.id, learned, 2);
-    reply += reached === 1 ? ` …"I think I see the shape of it."` : reached === 2 ? ` …"Yes — I see where the error lay."` : ` …"Now I could teach this myself, the same way you taught me."`;
+    reply += ` "I can try that next time; I won't call it settled until I have."`;
   }
   const words2 = [...new Set([...lesson.studentWords, ...words(reply), ...words(input)])].slice(-40);
-  const next: Lesson = { ...lesson, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, depth: switched ? reached : Math.max(lesson.depth, reached) };
-  if (patience <= 0) return endLesson(state, state.characters.find(x => x.id === c.id)!, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
+  const next: Lesson = { ...lesson, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, demonstrations, depth: changed ? reached : Math.max(lesson.depth, reached) };
+  if (patience <= 0) return endLesson(state, c, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
   return { state, lesson: next, reply, learned };
 }
 
@@ -177,10 +190,14 @@ export function growSocratic(s: AmnesiacState): AmnesiacState {
   for (const t of s.characters.filter(c => c.communityId && !c.diedAt && taughtOf(c).some(k => k.socratic))) {
     const peers = next.characters.filter(p => p.communityId === t.communityId && p.id !== t.id && !p.diedAt);
     if (!peers.length) continue;
-    const peer = pick(peers, `${t.id}:${tick}`), skill = pick(taughtOf(t).filter(k => k.socratic), `${peer.id}:${tick}`);
-    const depth = Math.max(1, skill.depth - 1), d = DOMAINS.find(x => x.id === skill.domain)!;
+    const peer = pick(peers, `${t.id}:${tick}`);
+    if (!peer) continue;
+    const skill = pick(taughtOf(t).filter(k => k.socratic), `${peer.id}:${tick}`);
+    if (!skill) continue;
+    const depth = Math.max(1, skill.depth - 1), d = DOMAINS.find(x => x.id === skill.domain);
+    if (!d) continue;
     if (patienceOf(peer) < 3) continue;
-    next = inscribe(next, peer.id, { name: d.skill[depth - 1]!, domain: d.id, depth, fromId: t.id, tick, socratic: depth >= 2 || d.id === 'reason' }, 1);
+    next = inscribe(next, peer.id, { name: d.skill[depth - 1] ?? d.skill[0], domain: d.id, depth, fromId: t.id, tick, socratic: depth >= 2 || d.id === 'reason' }, 1);
   }
   return next;
 }

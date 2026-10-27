@@ -1,0 +1,14 @@
+// Reusable physical processes, not a response table for individual questions or objects.
+export interface WorkMethod { matches: RegExp; ground: string; product?: string; action: string; condition: string; failure: string; test: string }
+export const WORK_METHODS: WorkMethod[] = [
+  { matches: /salt boiler/, ground: 'tidal shore', product: 'salt', action: 'boil brine down in shallow pans and rake out the crystals', condition: 'steady heat and brine strong enough to yield salt', failure: 'weak brine uses fuel without yielding much salt', test: 'compare the salt left by equal measures of brine' },
+  { matches: /burner|smith|forge|lime|kiln|iron/, ground: 'fuel ground and the firing yard', action: 'prepare the stock and control the firing', condition: 'dry fuel and a steady draught', failure: 'damp fuel lowers the heat and spoils the firing', test: 'compare dry and damp fuel with the same charge' },
+  { matches: /fish|eel|shellfish|ferry|boat/, ground: 'water and its banks', action: 'watch the water before setting the gear', condition: 'the right depth and current', failure: 'a changed current leaves the gear in the wrong place', test: 'compare the catch above and below a change in current' },
+  { matches: /fowl|hunt|trap|poach/, ground: 'cover and feeding ground', action: 'read tracks and feeding places before laying out the gear', condition: 'fresh signs and a quiet approach', failure: 'old signs send me to places the animals have left', test: 'check whether fresh tracks lead to a feeding place' },
+  { matches: /herd|goat|horse|farm|forag|herb|grow|honey/, ground: 'growing and grazing ground', action: 'watch the living stock and tend it according to the season', condition: 'sound ground, water and the right season', failure: 'exhausted ground cannot sustain the same yield', test: 'compare tended and exhausted ground through the same season' },
+  { matches: /wood|coppice|basket|reed|bark|carv|mason|quarr|clay|weav|join|carp/, ground: 'the working ground and yard', action: 'sort the stock before cutting and shaping it', condition: 'sound stock and a sound edge', failure: 'split or rotten stock fails even when the tool is sharp', test: 'compare sound and damaged stock worked with the same tool' },
+  { matches: /./, ground: 'the working yard', action: 'check the stock, prepare the tools and inspect the finished work', condition: 'sound stock and careful checking', failure: 'a fault left unchecked carries into the finished work', test: 'compare a checked batch with one made by habit alone' },
+];
+export function workMethod(trade: string): WorkMethod {
+  return WORK_METHODS.find(m => m.matches.test(trade)) ?? WORK_METHODS[WORK_METHODS.length - 1] as WorkMethod;
+}
