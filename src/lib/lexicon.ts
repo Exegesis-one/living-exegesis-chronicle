@@ -18,15 +18,17 @@ const BOOK_IDS = ['0', '1', '2', '3', '4', '5'];
 const words = new Map<string, Row>();
 let usage: Record<string, Record<string, string[]>> = {};
 let britannica: Record<string, [string, string]> = {};
+/** Build-time enriched usage web (scripts/enrich-lexicon.py): word → [neighbour, weight 1..99]. */
+let web: Record<string, [string, number][]> = {};
 let loaded = false;
 let pending: Promise<void> | undefined;
 
-export interface LexiconData { letters: Record<string, Record<string, Row>>; usage: typeof usage; britannica: typeof britannica }
+export interface LexiconData { letters: Record<string, Record<string, Row>>; usage: typeof usage; britannica: typeof britannica; web?: typeof web }
 /** Install already-read data (tests, or a host that read the files itself). */
 export function installLexicon(d: LexiconData) {
   words.clear();
   for (const part of Object.values(d.letters)) for (const [w, r] of Object.entries(part)) words.set(w, r);
-  usage = d.usage; britannica = d.britannica; loaded = true; mythCache.clear();
+  usage = d.usage; britannica = d.britannica; web = d.web ?? {}; loaded = true; mythCache.clear();
 }
 export const lexiconLoaded = () => loaded;
 export const lexiconSize = () => words.size;
@@ -35,7 +37,7 @@ export const lexiconSize = () => words.size;
 export function loadLexicon(onProgress?: (p: number) => void, base = '/lexicon'): Promise<void> {
   if (loaded) return Promise.resolve();
   if (pending) return pending;
-  const files = [...'abcdefghijklmnopqrstuvwxyz', 'usage', 'britannica'];
+  const files = [...'abcdefghijklmnopqrstuvwxyz', 'usage', 'britannica', 'web'];
   let done = 0;
   pending = Promise.all(files.map(async f => {
     const r = await fetch(`${base}/${f}.json`);
@@ -44,9 +46,9 @@ export function loadLexicon(onProgress?: (p: number) => void, base = '/lexicon')
     return [f, j] as const;
   })).then(parts => {
     const letters: LexiconData['letters'] = {};
-    let u: typeof usage = {}, b: typeof britannica = {};
-    for (const [f, j] of parts) { if (f === 'usage') u = j; else if (f === 'britannica') b = j; else letters[f] = j; }
-    installLexicon({ letters, usage: u, britannica: b });
+    let u: typeof usage = {}, b: typeof britannica = {}, wb: typeof web = {};
+    for (const [f, j] of parts) { if (f === 'usage') u = j; else if (f === 'web') wb = j; else if (f === 'britannica') b = j; else letters[f] = j; }
+    installLexicon({ letters, usage: u, britannica: b, web: wb });
   }).catch(() => { pending = undefined; });
   return pending;
 }
@@ -90,13 +92,15 @@ export function mythLinks(s: AmnesiacState, communityId: string | undefined): Ma
 }
 
 export interface Lens { books?: string[]; myth?: Map<string, string[]>; learned?: Record<string, number> | undefined }
-export interface Association { word: string; via: 'definition' | 'book' | 'myth'; weight: number }
+export interface Association { word: string; via: 'definition' | 'book' | 'usage' | 'myth'; weight: number }
 /** One step out from a word: what Webster says it is made of, how the chosen books use it, and what the myth ties to it. */
 export function associations(input: string, lens: Lens = {}): Association[] {
   const w = lemma(input) ?? input.toLowerCase();
   const out = new Map<string, Association>();
   const add = (x: string, via: Association['via'], weight: number) => { const o = out.get(x); if (x !== w && (!o || o.weight < weight)) out.set(x, { word: x, via, weight: (o?.weight ?? 0) + weight }); };
-  meaningOf(w)?.links.forEach((x, i) => add(x, 'definition', 1 - i * 0.1));
+  // Usage outranks the dictionary: how the books actually use a word says more than its gloss.
+  meaningOf(w)?.links.forEach((x, i) => add(x, 'definition', 0.6 - i * 0.06));
+  web[w]?.forEach(([x, k]) => add(x, 'usage', 0.4 + k / 99));
   for (const b of lens.books ?? BOOK_IDS) usage[b]?.[w]?.forEach((x, i) => add(x, 'book', 0.8 - i * 0.1));
   lens.myth?.get(w)?.forEach((x, i) => add(x, 'myth', 1.2 - i * 0.15));
   for (const [edge, weight] of Object.entries(lens.learned ?? {})) { const [a, b] = edge.split('|'); if (a === w && b && weight > 0) add(b, 'myth', weight); }
@@ -104,20 +108,20 @@ export function associations(input: string, lens: Lens = {}): Association[] {
 }
 
 /** Shortest walk (≤ depth) from an unfamiliar word to something the listener already knows. */
-export function bridge(input: string, known: Set<string>, lens: Lens = {}, depth = 3): string[] | undefined {
+export function bridge(input: string, known: Set<string>, lens: Lens = {}, depth = 8): string[] | undefined {
   const start = lemma(input) ?? input.toLowerCase();
   if (known.has(start)) return [start];
   const seen = new Map<string, string | null>([[start, null]]);
   let frontier = [start];
   for (let d = 0; d < depth && frontier.length; d++) {
     const next: string[] = [];
-    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' && !/^(adv|pron|prep|conj|interj)/.test(words.get(x.word)?.[0] ?? '') && !/^(somewhat|something|anything|certain|various|general|common|usually|especially|denote|denoting|relating|pertaining)$/.test(x.word)).slice(0, 6)) {
+    for (const w of frontier) for (const a of associations(w, lens).filter(x => x.via !== 'book' && !/^(adv|pron|prep|conj|interj)/.test(words.get(x.word)?.[0] ?? '') && !/^(somewhat|something|anything|certain|various|general|common|usually|especially|denote|denoting|relating|pertaining)$/.test(x.word)).slice(0, 5)) {
       if (seen.has(a.word)) continue;
       seen.set(a.word, w);
       if (known.has(a.word)) { const path = [a.word]; let p = seen.get(a.word); while (p) { path.unshift(p); p = seen.get(p) ?? null; } return path; }
       next.push(a.word);
     }
-    frontier = next.slice(0, 120);
+    frontier = next.slice(0, 80);
   }
   return undefined;
 }
@@ -154,7 +158,7 @@ export function familiarity(s: AmnesiacState, c: CharacterCard, topic: string): 
   // A subject is schooled if it, or what Webster says it is about, falls in a kept lesson or a passion.
   const about = [w, ...(meaningOf(w)?.links ?? []).slice(0, 4)].join(' ');
   if (sch.passions.some(p => p.words.test(about)) || sch.lessons.some(l => l.kept && DOMAINS[l.domain].words.test(about))) return 'schooled';
-  if (k.cunning + k.plasticity >= 1 || bridge(w, known, lensOf(s, c), 2)) return 'hearsay';
+  if (k.cunning + k.plasticity >= 1 || bridge(w, known, lensOf(s, c), 5)) return 'hearsay';
   return 'none';
 }
 
