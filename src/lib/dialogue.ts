@@ -231,7 +231,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   const socialPlan = pursuit ? undefined : planSocial(p0, m, prior);
   // Short wh-questions continue the topic already on the table instead of searching from zero.
   const short = p0.text.split(/\s+/).length <= 7;
-  const followup = !definition && !socialPlan && !!thread && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
+  const followup = !definition && !socialPlan && !!thread && thread.kind !== 'agenda' && short && (/^(who|what|where|when|why|how|and|then|did|was|were)\b/.test(p0.text) || /\b(the child|they|he|she|them|it|that)\b/.test(p0.text))
     && !['offer', 'promise', 'evidence', 'confession', 'request', 'trade', 'insult', 'threat', 'greeting', 'farewell', 'proof', 'contradict', 'repeat', 'curiosity'].includes(p0.act);
   const p = { ...p0, act: followup ? 'followup' as SpeechAct : p0.act };
   let fact: ConversationFact | undefined = followup || ['proof', 'contradict', 'detail', 'repeat', 'cause', 'challenge'].includes(p.act) ? prior?.fact : undefined;
