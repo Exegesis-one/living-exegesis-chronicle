@@ -105,6 +105,13 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     return { ...sayStep(restored, restored.trail[restored.cursor] ?? { id: 'unknown', claim: `I have no further account of ${restored.object}`, layer: restored.layer, certainty: 'unknown' }), body: `I misheard you. We were discussing ${restored.object}. ${restored.trail[restored.cursor]?.claim ?? 'Which part should we examine?'}` };
   }
   const inquiry = inquiryOf(t, relates ? previous?.inquiry : undefined);
+  if (relates && previous?.domain === 'work' && previous.inquiry === inquiry && (/^why\b/.test(t) || shortPress(t))) {
+    const current = previous.trail[previous.cursor];
+    const nextIndex = current?.nextId ? previous.trail.findIndex(n => n.id === current.nextId) : -1;
+    const next = previous.trail[nextIndex];
+    return next && !previous.exhausted ? sayStep({ ...previous, question: text, cursor: nextIndex, depth: previous.depth + 1 }, next) : boundary(previous);
+  }
+  if ((workMention || toolMention || explicitItem) && !['method', 'origin', 'meaning'].includes(inquiry) && !shortPress(t)) return undefined;
   if (workMention || toolMention || (explicitItem && inquiry === 'method') || (relates && previous?.domain === 'work' && !shortPress(t) && inquiry === 'origin')) {
     const object = explicitItem?.name ?? (toolMention ? kit : relates && previous?.domain === 'work' ? previous.object : trade);
     const trail = workTrail(s, c, object, inquiry);
@@ -112,7 +119,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const first = trail[0];
     return first ? sayStep(context, first) : boundary(context);
   }
-  if (relates && previous) {
+  if (relates && previous && (anaphor || inquiry === 'evidence')) {
     const context = { ...previous, question: text };
     const current = previous.trail[previous.cursor];
     if (inquiry === 'evidence') {
