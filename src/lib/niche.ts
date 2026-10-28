@@ -6,6 +6,7 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import type { Material } from './livelihood';
+import { resourcesAt } from './living-natural-history';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -57,10 +58,10 @@ export function describeCapacities(c: CharacterCard): string {
 /** A way of living: what ground it needs, who suits it, what it gathers, carries and builds. */
 export interface Niche {
   trade: string; ground: RegExp; fit: Partial<Capacities>; gathers: Material[]; kit: string; building: string; detail: string;
-  illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
+  resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },
@@ -95,13 +96,27 @@ export const NICHES: Niche[] = [
   { trade: 'Pedlar', ground: /./, fit: { cunning: 1, plasticity: 2 }, gathers: ['goods'], kit: 'pack frame and set of brass weights', building: 'pedlar\u2019s lean-to', detail: 'with a shuttered counter onto the path', tier: 1, needs: x => x.coins >= 10 },
   { trade: 'Moneylender', ground: /./, fit: { cunning: 2, scruple: -1 }, gathers: ['goods'], kit: 'notched tally sticks and an iron coffer', building: 'counting house', detail: 'with a barred window and a ledger desk', tier: 1, needs: x => x.coins >= 20 && x.resentment >= 2 },
   { trade: 'Innkeeper', ground: /./, fit: { cunning: 1, scruple: 0 }, gathers: ['grain'], kit: 'pewter tankards and a tapping mallet', building: 'saloon', detail: 'with a long bar, a hearth and a gallery of rooms', tier: 1, needs: x => x.population >= 10 && (x.counts['brewer'] ?? 0) > 0 },
-  { trade: 'Constable', ground: /./, fit: { brawn: 1, scruple: 2 }, gathers: ['grain'], kit: 'iron manacles and an ash cudgel', building: 'jail', detail: 'with a barred cell, a straw pallet and a watch room', tier: 1, needs: x => x.uses.some(u => /hazard|still|den|fence/.test(u)) || x.resentment >= 4 },
+  { trade: 'Constable', ground: /./, fit: { brawn: 1, scruple: 2 }, gathers: ['grain'], kit: 'iron manacles and an ash cudgel', building: 'jail', detail: 'with a barred cell, a straw pallet and a watch room', tier: 1, needs: x => (x.crimes ?? 0) >= 2 || x.uses.some(u => /hazard|casino|narcotics|still|den|fence/.test(u)) || x.resentment >= 4 },
   { trade: 'Race starter', ground: /plain|downs|steppe|prairie|meadow|pony/i, fit: { cunning: 1, plasticity: 1 }, gathers: ['goods'], kit: 'starting flag and a bettor\u2019s slate', building: 'race track', detail: 'with a turf oval, a rail and a judge\u2019s stand', tier: 1, needs: x => (x.counts['horse breaker'] ?? 0) > 0 && x.coins >= 12 },
+  // Biological opportunities branch into work; social institutions require a second cause.
+  { trade: 'Beast milker', ground: /./, resource: 'milk', fit: { dexterity: 1, brawn: 1 }, gathers: ['grain'], kit: 'milking pail and padded beast halter', building: 'beast dairy', detail: 'with wide stalls and a cool milk room', needs: x => x.resources?.some(r => r.value === 'milk') ?? false },
+  { trade: 'Fibre dresser', ground: /./, resource: 'fibre', fit: { dexterity: 2 }, gathers: ['fleece'], kit: 'fibre comb and twisting spindle', building: 'fibre dressing house', detail: 'with washing troughs and stretched drying lines', needs: x => x.resources?.some(r => r.value === 'fibre') ?? false },
+  { trade: 'Dog breeder', ground: /./, resource: 'racing', fit: { dexterity: 1, plasticity: 1 }, gathers: ['goods'], kit: 'coursing leash and breeding register', building: 'coursing kennels', detail: 'with separated breeding pens and a training run', needs: x => x.resources?.some(r => r.kind === 'fauna' && r.value === 'racing') ?? false },
+  { trade: 'Dog race keeper', ground: /./, resource: 'racing', fit: { cunning: 1, plasticity: 1 }, gathers: ['goods'], kit: 'starting flag and race-entry slate', building: 'dog racing track', detail: 'with a fenced oval and a lure carriage', needs: x => (x.counts['dog breeder'] ?? 0) > 0 && x.uses.includes('coursing kennels') && x.coins >= 12 },
+  { trade: 'Casino keeper', ground: /./, fit: { cunning: 2, scruple: -2 }, gathers: ['goods'], kit: 'bone counters and marked gaming ledger', building: 'casino', detail: 'with gaming tables and a guarded cash room', illicit: true, needs: x => x.coins >= 20 && x.population >= 10 && x.uses.some(u => /track|hazard|market/.test(u)) },
+  { trade: 'Narcotics seller', ground: /./, resource: 'narcotic', fit: { cunning: 1, scruple: -2 }, gathers: ['herbs'], kit: 'sealed sap pots and weighing spoon', building: 'narcotics den', detail: 'with shuttered rooms and a watched rear door', illicit: true, needs: x => (x.resources?.some(r => r.value === 'narcotic') ?? false) && (x.counts['dreamweed grower'] ?? 0) > 0 && x.resentment >= 2 },
+  { trade: 'Watch investigator', ground: /./, fit: { cunning: 2, scruple: 2 }, gathers: ['goods'], kit: 'witness notebook and sealed evidence box', building: 'watch inquiry house', detail: 'with witness benches and locked evidence shelves', needs: x => (x.crimes ?? 0) >= 2 && (x.counts['constable'] ?? 0) > 0 },
+  { trade: 'Archaeologist', ground: /ruin|broken|masonry|grave|old stone/i, fit: { cunning: 2, plasticity: 1 }, gathers: ['stone'], kit: 'excavation trowel and layer notebook', building: 'antiquities room', detail: 'with finds arranged by the depth at which they lay', needs: x => x.population >= 6 },
+  { trade: 'Proto scientist', ground: /./, fit: { cunning: 2, plasticity: 2 }, gathers: ['goods'], kit: 'measuring calipers and specimen notebook', building: 'experimental workshop', detail: 'with comparison beds and measured specimen shelves', needs: x => (x.techs ?? 0) >= 1 && (x.resources?.length ?? 0) >= 3 },
+  { trade: 'Philosopher', ground: /./, fit: { cunning: 2, scruple: 1 }, gathers: ['goods'], kit: 'argument tablets and reed pen', building: 'disputation school', detail: 'with opposing benches around a speaking table', needs: x => x.population >= 8 && x.uses.some(u => /hall|school|moot/.test(u)) },
+  { trade: 'Genealogist', ground: /./, fit: { cunning: 2 }, gathers: ['goods'], kit: 'family roll and seal case', building: 'lineage archive', detail: 'with family rolls indexed to marriages and births', needs: x => (x.generations ?? 0) >= 2 && x.population >= 6 },
+  { trade: 'Mystic', ground: /./, fit: { plasticity: 1 }, gathers: ['herbs'], kit: 'ritual bowl and memory cord', building: 'vision shrine', detail: 'with a quiet alcove and remembered family tokens', needs: x => (x.myths ?? 0) >= 1 && (x.culture?.piety ?? 0) >= 1 },
+  { trade: 'Cult leader', ground: /./, fit: { cunning: 2, plasticity: 1, scruple: -1 }, gathers: ['goods'], kit: 'initiation cord and pledge register', building: 'cult meeting house', detail: 'with an assembly floor and an initiation chamber', needs: x => (x.myths ?? 0) >= 2 && x.resentment >= 3 && (x.counts['mystic'] ?? 0) > 0 },
   // Illicit trades open only to the unscrupulous, and only when circumstances reward them.
   { trade: 'Hazard keeper', ground: /./, fit: { cunning: 2, scruple: -2, dexterity: 1 }, gathers: ['goods'], kit: 'carved bone dice and a lead-weighted cup', building: 'hazard den', detail: 'behind a curtain, with a baize board and a lookout slot', illicit: true, needs: x => x.coins >= 12 && x.population >= 6 },
   { trade: 'Poacher', ground: /deer|hare|trout|pike|grouse|partridge|boar/i, fit: { dexterity: 1, scruple: -2 }, gathers: ['meat', 'pelt'], kit: 'brass snare-wire and a short cudgel', building: 'hidden larder', detail: 'dug into a bank under brambles', illicit: true, needs: x => x.resentment >= 1 || (x.counts['hunter'] ?? 0) + (x.counts['small-game trapper'] ?? 0) >= 2 },
   { trade: 'Moonshiner', ground: /marsh|bog|hollow|wood|fen|carr/i, fit: { cunning: 1, scruple: -2, dexterity: 1 }, gathers: ['grain'], kit: 'coiled copper worm and an earthen jug', building: 'still house', detail: 'hidden in the reeds, with a smoke baffle', illicit: true, needs: x => x.population >= 5 },
-  { trade: 'Dreamweed grower', ground: /marsh|heath|moss|hollow|meadow|poppy|herb/i, fit: { cunning: 1, scruple: -2 }, gathers: ['herbs'], kit: 'curing pipe and sealed seed tin', building: 'drying loft', detail: 'with shuttered vents and sweet smoke', illicit: true, needs: x => x.resentment >= 2 || (x.counts['herbalist'] ?? 0) > 0 },
+  { trade: 'Dreamweed grower', ground: /marsh|heath|moss|hollow|meadow|poppy|herb/i, fit: { cunning: 1, scruple: -2 }, gathers: ['herbs'], kit: 'curing pipe and sealed seed tin', building: 'drying loft', detail: 'with shuttered vents and sweet smoke', illicit: true, resource: 'narcotic', needs: x => (x.resources?.some(r => r.value === 'narcotic') ?? false) && (x.resentment >= 2 || (x.counts['herbalist'] ?? 0) > 0) },
   { trade: 'Fence', ground: /./, fit: { cunning: 2, scruple: -2 }, gathers: ['goods'], kit: 'false-bottomed chest and a set of filed seals', building: 'fence\u2019s cellar', detail: 'reached by a trapdoor under the woodpile', illicit: true, needs: x => x.resentment >= 4 || (x.counts['poacher'] ?? 0) + (x.counts['beachcomber'] ?? 0) >= 1 },
 ];
 export const ILLICIT_TRADES = NICHES.filter(n => n.illicit).map(n => n.trade.toLowerCase());
@@ -110,7 +125,8 @@ export const nicheOf = (trade: string) => NICHES.find(n => n.trade.toLowerCase()
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 /** What a settlement's ground holds: its own site, its animals, and the nearest neighbouring places. */
 export function groundOf(s: AmnesiacState, community: Community): string {
-  const world = s.world!;
+  const world = s.world;
+  if (!world) return '';
   const site = world.infill.find(p => p.id === community.siteId);
   if (!site) return '';
   const near = world.infill.filter(p => p.id !== site.id && Math.hypot(p.x - site.x, p.y - site.y) < 12).slice(0, 4);
@@ -124,6 +140,9 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
   return {
     ground: groundOf(s, community), counts, coins: people.reduce((n, c) => n + (c.life?.coins ?? 0), 0), population: people.length,
     resentment: community.resentment ?? 0, uses: (s.world?.buildings ?? []).filter(b => b.communityId === community.id && b.state !== 'ruined').map(b => b.use ?? b.kind),
+    resources: (() => { const home = s.world?.infill.find(p => p.id === community.siteId); return home ? resourcesAt(s, home) : []; })(),
+    crimes: s.world?.events?.filter(e => e.kind === 'crime' && e.settlementId === community.id).length ?? 0,
+    generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
     ...(community.culture ? { culture: community.culture } : {}),
   };
 }
@@ -131,7 +150,7 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
 /** Score every open niche: ground, capacity fit, crowding, culture; the best (seeded tie) wins. */
 export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): { niche: Niche; score: number }[] {
   const culture = ctx.culture ?? {};
-  return NICHES.filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
+  return NICHES.filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
     const key = n.trade.toLowerCase();
     const crowd = ctx.counts[key] ?? 0;
     const groundHits = n.ground.source === '.' ? 0.5 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
