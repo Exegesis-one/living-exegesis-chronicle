@@ -64,8 +64,9 @@ function nextStep(context: ConversationContext, question: string): ContextAnswer
   const current = context.trail[context.cursor];
   const index = current?.nextId ? context.trail.findIndex(n => n.id === current.nextId) : -1;
   const next = context.trail[index];
-  if (context.exhausted || !next || !legalEscalation(context.layer, next.layer)) return boundary({ ...context, question });
-  return sayStep({ ...context, question, cursor: index, depth: context.depth + 1 }, next);
+  // Keep the original question in saved field notes; a bare press is not a usable lead.
+  if (context.exhausted || !next || !legalEscalation(context.layer, next.layer)) return boundary(context);
+  return sayStep({ ...context, cursor: index, depth: context.depth + 1 }, next);
 }
 function boundary(context: ConversationContext): ContextAnswer {
   const step = context.trail[context.cursor];

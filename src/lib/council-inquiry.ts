@@ -4,10 +4,13 @@ import type { ConversationMemory } from './dialogue';
 import { groundsFor } from './council';
 import { contextualAnswer, inquiryOf, shortPress, type ContextAnswer, type ConversationContext, type ExplanationStep } from './conversation-context';
 import { ledgerOf } from './events';
+import { jurisdictionOf } from './jurisdiction';
 
 /** A hearing's attention is its contested claim, not the speaker's whole autobiography. */
 export function councilInquiry(s: AmnesiacState, c: CharacterCard, d: Dispute, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
   const t = text.toLowerCase().trim();
+  const selected = jurisdictionOf(text, prior?.attention);
+  if (selected?.scope === 'DiscourseEpistemicScope') return contextualAnswer(s, c, text, prior);
   const caseQuestion = shortPress(t) || /\b(evidence|proof|prove|remember|claim|right|lose|matter|boundary|witness|reason|why|how do you know)\b/.test(t);
   if (!caseQuestion) return undefined;
   const previous = prior?.attention;
