@@ -2,7 +2,8 @@
 // heritage leans on the joints its own book uses; civic argument success then tilts a speaker toward
 // the frames that suit the reason forms that won for them. Frames only join a claim to its ground,
 // so the wording varies while the meaning (claim because ground) never changes. Pure; nothing saved.
-import { getBook, hash } from './library';
+import { hash } from './library';
+import corpus from './corpus/books.json';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { heritageOf } from './corpus-reasoning';
 import type { ReasonForm } from './civic-learning';
@@ -27,7 +28,7 @@ const bookCounts = new Map<number, Record<FrameId, number>>();
 /** How often each joint occurs in one book (cached; counted from the bundled text). */
 export function frameCounts(book: number): Record<FrameId, number> {
   const hit = bookCounts.get(book); if (hit) return hit;
-  const text = (getBook(book)?.paragraphs ?? []).join(' ');
+  const text = ((corpus as { paragraphs: string[] }[])[book]?.paragraphs ?? []).join(' ');
   const out = Object.fromEntries(FRAMES.map(f => [f.id, f.id === 'plain' ? 2 : (text.match(f.cue) ?? []).length])) as Record<FrameId, number>;
   bookCounts.set(book, out);
   return out;
