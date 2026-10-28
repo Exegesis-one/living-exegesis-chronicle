@@ -11,7 +11,22 @@ import { lifeOf } from './livelihood';
 import { capacitiesOf } from './niche';
 import type { Mind } from './mind';
 
-const STOP = new Set('i me my you your we us our a an the to of and or but is are was were be been am do does did have has had any some it this that there here with for on in at by from go going come want wanna would will can could shall should let lets let\'s just really very so not no yes what who where when why how about like get got make'.split(' '));
+// Contractions keep their apostrophe through the word regex, so they need their own entries or a
+// stray "What's?" or "Anything?" is echoed back as the supposed topic.
+const STOP = new Set('i me my you your we us our a an the to of and or but is are was were be been am do does did have has had any some it this that there here with for on in at by from go going come want wanna would will can could shall should let lets let\'s just really very so not no yes what who where when why how about like get got make what\'s that\'s it\'s there\'s here\'s who\'s how\'s anything something nothing everything around think thinks thought know knows mind way never'.split(' '));
+// The player's word for a role this world names differently — a translation to roles that exist
+// (arbiters/reeves in dispute.ts, constables in evolution.ts, healers in trade lore), not new lore.
+// Words with no analog (car, phone, gun) still fall to the honest unknown path.
+export const ANALOG: Record<string, string> = {
+  mayor: `We have no mayors here. We have arbiters, who settle disputes by right and reason, and reeves, who keep the boundaries and hear both sides.`,
+  president: `We keep no president. The reeve and the arbiters do that work between them, each in their own domain.`,
+  governor: `No governor rules here. Each household answers to the reeve, and to whatever arbiter the custom has named.`,
+  police: `We have no police. A constable catches what the neighbours cannot settle themselves.`,
+  officer: `We have no officers as you mean it. A constable keeps what order there is.`,
+  doctor: `We have no doctors as you'd call them. A healer tends the sick here.`,
+  hospital: `We have no hospital. The healer tends people in their own homes.`,
+  government: `We have no government as you'd name it — the reeve, the arbiters, and the custom of the place do that work between them.`,
+};
 const at = <T,>(xs: T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length]!;
 const cap1 = (t: string) => t.replace(/^./, x => x.toUpperCase());
 
