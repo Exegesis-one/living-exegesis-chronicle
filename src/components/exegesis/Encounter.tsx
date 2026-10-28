@@ -15,6 +15,8 @@ import { resolveIntents, hypotheticalReply, type Intent } from '@/lib/intent';
 import { cluesNow, type Clue } from '@/lib/clues';
 import { followUps, conversationOf } from '@/lib/followups';
 import { IntelligibilityNote } from './TextFolio';
+import { DialogueReply } from './DialogueReply';
+import type { ConversationMemory } from '@/lib/dialogue';
 
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic; question?: string }
 
@@ -22,7 +24,7 @@ export interface EncounterTarget { communityId: string; residentId: string; topi
 export function Conversation({ s, setS, residentId, initialQuestion, onSource }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string; initialQuestion?: string | undefined; onSource?: (residentId: string, question: string) => void }) {
   const c = s.characters.find(x => x.id === residentId);
   const hero = heroOf(s);
-  const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined }[]>([]);
+  const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined; memory?: ConversationMemory }[]>([]);
   const [talk, setTalk] = useState<ParleyState>(freshParley);
   const [own, setOwn] = useState(initialQuestion ?? '');
   const [following, setFollowing] = useState(false);
@@ -40,7 +42,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, trading]);
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
-  const say = (who: 'you' | 'them' | 'act', text: string, cite?: string) => setLines(l => [...l, { who, text, cite }].slice(-40));
+  const say = (who: 'you' | 'them' | 'act', text: string, cite?: string, memory?: ConversationMemory) => setLines(l => [...l, { who, text, cite, memory }].slice(-40));
   const ask = (question = own) => {
     const q = question.trim(); if (!q) return;
     setFollowing(false);
@@ -54,7 +56,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     if (p.handled) { setTalk(p.parley); setS(p.state); say(p.joined ? 'act' : 'them', p.reply); return; }
     const r = askOwnQuestion(s, c.id, q); setS(r.state);
     const memory = r.state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation;
-    say('them', r.reply, memory?.fact?.cite);
+    say('them', memory?.reply ?? r.reply, memory?.fact?.cite, memory);
   };
   const toggleLesson = () => { if (lesson.active) { setLesson(l => ({ ...l, active: false })); say('act', 'You end the lesson.'); return; } const r = startLesson(c); setLesson(r.lesson); say('act', r.reply); };
   const doRecruit = () => ask2('Will you come with me?');
@@ -94,7 +96,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <div key={i}><p className={l.who === 'you' ? 'label break-words text-indigo' : l.who === 'act' ? 'break-words text-sm italic' : 'break-words leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
+      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => { setIntent(undefined); ask(q); }} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
     {!isHero && (lines.length > 0 || conversationOf(c)) && <div className="space-y-2 border-l-2 border-indigo pl-3" aria-label="Response follow-ups">
       <Button size="sm" variant="ghost" className="px-0 text-indigo" aria-expanded={following} onClick={() => setFollowing(v => !v)}>Follow up {following ? '−' : '+'}</Button>
