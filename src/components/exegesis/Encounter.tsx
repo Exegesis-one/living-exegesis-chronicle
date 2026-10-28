@@ -69,10 +69,6 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const isHero = hero?.id === c.id;
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
-    <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
-      {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <p key={i} className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>)}
-    </div>
     {!isHero && <>
       <div className="space-y-1">
         <input className="field" aria-label="Intent" placeholder="What are you doing? e.g. hypothetical, insult, barter, recruit, promise…" value={intentText} onChange={e => { setIntentText(e.target.value); setIntent(undefined); }} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && intents[0] && !intent) { e.preventDefault(); choose(intents[0]); } }} />
@@ -87,6 +83,12 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
         <Button size="sm" variant={contra ? 'default' : 'outline'} disabled={lesson.active} onClick={() => setContra(v => !v)}>Contradict</Button>
         <Button size="sm" variant="outline" className="border-vermilion text-vermilion" onClick={doRecruit}>{c.companion ? 'Walks with you' : 'Try to recruit'}</Button>
       </div>
+    </>}
+    <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
+      {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
+      {lines.map((l, i) => <p key={i} className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>)}
+    </div>
+    {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
         <p className="text-sm">They hold that <span className="italic">{contestable?.claim ?? 'nothing you can name'}</span>.</p>
         <p className="label">How you say it</p>
