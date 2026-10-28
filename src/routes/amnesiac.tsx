@@ -30,7 +30,7 @@ const readSave = (): AmnesiacState | null => { try { return decodeBook(localStor
 const STAGES = [
   "Learning every word: the full dictionary, the books and the encyclopedia",
   "Opening the six books and charting the first lands",
-  "Living forty years of history: births, trades, quarrels",
+  "Two thousand years of life: mutation, migration, then human history",
   "Schooling every child: pupils question their teachers",
   "Each mind finds its own passions and opinions",
   "Reading together: questions, disagreements and second thoughts",

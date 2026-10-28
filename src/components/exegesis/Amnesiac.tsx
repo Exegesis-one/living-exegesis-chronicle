@@ -1,3 +1,4 @@
+import { LineageNotes } from './LineageNotes';
 import { applicationOf } from '@/lib/instruction';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -302,6 +303,7 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
       <div><h3 className="text-xl">{characterName(c, i)}</h3>
         <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.guarding ? ' · Guarded (+2 AC)' : ''}</p></div>
       <Portrait c={c} setS={setS} s={s} />
+      <LineageNotes s={s} c={c} />
       <Inventory s={s} setS={setS} owner={{ kind: 'character', id: c.id }} />
       <section><h4 className="label border-b border-ink/30">Combat</h4>
         <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
@@ -334,6 +336,7 @@ function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource,
         {c.memory && <p className="mt-1 text-sm italic">Remembers: “{c.memory.text}.”</p>}
         <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={() => onPage(c.id)}>Open the full page</Button></div></div>
     <Conversation key={`${c.id}:${initialQuestion ?? ''}`} s={s} setS={setS} residentId={c.id} initialQuestion={initialQuestion} onSource={onSource} />
+    <LineageNotes s={s} c={c} />
     {!!c.taught?.length && <div className="text-sm"><p className="label">Taught skills</p><ul>{c.taught.map(t => <li key={t.domain}><span className="font-display">{t.name}</span> <span className="label">depth {t.depth} · from {t.fromId === 'player' ? 'you' : (s.characters.find(x => x.id === t.fromId) ? characterName(s.characters.find(x => x.id === t.fromId)!, 0) : 'a neighbour')}{t.socratic ? ' · teaches others' : ''}</span><p className="text-xs text-muted-foreground">Now {applicationOf(t)}.</p></li>)}</ul></div>}
     <dl className="grid grid-cols-5 gap-1 text-center">{(Object.entries(cap) as [string, number][]).map(([k, v]) => <div key={k} className="border border-ink/30 py-1"><dt className="label">{k.slice(0, 5)}</dt><dd className="font-display">{v > 0 ? `+${v}` : v}</dd></div>)}</dl>
     <dl className="grid grid-cols-3 gap-2">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display">{row.value}</dd></div>)}</dl>
