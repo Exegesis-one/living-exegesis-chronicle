@@ -117,7 +117,7 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   g.push({ key: `precedent:${p.heritage}`, weight: 1.5, domain: primary, ...(p.citation ? { citation: p.citation } : {}),
     text: 'The old judgement may guide us, but it cannot establish this particular claim without evidence.' });
   const creed = s.world?.communities.find(x => x.id === c.communityId)?.creed;
-  if (creed) g.push({ key: `creed:${creed.kind}`, weight: domains.some(d => d === 'food' || d === 'land' || d === 'authority') ? 6.5 : 3.5, domain: primary, citation: creed.citation,
+  if (creed && domains.some(d => d === 'food' || d === 'land' || d === 'authority') && domainsOf(creed.tenet).some(d => domains.includes(d))) g.push({ key: `creed:${creed.kind}`, weight: 3.5, domain: primary, citation: creed.citation,
     text: `We of ${creed.name} hold that ${creed.tenet}. On “${concern}” I will not pretend otherwise because a council asks politely.` });
   const l = lifeOf(c);
   if (domains.includes('food') && l.food <= 2) g.push({ key: 'need:food', weight: 3, domain: 'food', text: `My own food reserve is ${l.food}. That makes ${EFFECT.food.risk} urgent for me, but I still need an honest count before we divide anything.` });
