@@ -158,6 +158,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       const m = mindOf(s, c);
       return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', prior?.thread?.kind === 'agenda' ? prior.thread : { kind: 'trade' });
     }
+    // A question about the present scene is true or false in the resident's world model; answer the
+    // truth value with its ground in a frame learned from their book, never by word association.
+    const sat = !definitionAsked(asked) ? satisfy(sceneOf(s, c), asked) : undefined;
+    if (sat && (sat.polar || !['raining', 'snowing', 'cold', 'fair', 'windy'].includes(sat.predicate))) {
+      const said = voiced(personaOf(s, c), `${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`, prior?.recent ?? []).text}`, `${c.id}:${asked}`, true);
+      return plainReply(said, 'scene', prior?.thread);
+    }
     // Weather is real: the same sky the atlas shows.
     if (/\b(weather|rain|raining|wind|windy|cold|warm out|sky|storm|snow|season)\b/.test(lowAsked) && !/\b(myth|story|god)\b/.test(lowAsked)) {
       const w = weatherAt(s.world?.ticks ?? 0, s.worldSeed ?? 0, 0.5), m = mindOf(s, c);
