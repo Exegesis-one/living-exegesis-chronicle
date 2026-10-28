@@ -14,6 +14,7 @@ import { activityOf } from './pastime';
 import { ledgerOf } from './events';
 import { eventAccount } from './world-facts';
 import { jurisdictionOf, legalEscalation, normalizeInquiry, type Jurisdiction } from './jurisdiction';
+import { presenceMove } from './situated-conversation';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -97,6 +98,8 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
  * the ordinary planner. Short presses, pronouns and repairs cannot search an unrelated domain. */
 export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
   const t = normalizeInquiry(text), previous = prior?.attention;
+  if (prior?.presence && presenceMove(text, prior.presence)) return undefined;
+  if (prior?.social?.move && shortPress(text)) return undefined;
   const selected = jurisdictionOf(text, previous, prior?.thread?.kind === 'incident');
   if (selected?.scope === 'DiscourseEpistemicScope') {
     const source = previous?.trail[previous.cursor];
@@ -109,7 +112,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   if (selected?.scope === 'PersonalTraitScope' && selected.operation !== 'repair') {
     const bodily = bodilyReply(s, c, text, { id: prior?.thread?.kind === 'incident' ? prior.thread.id : undefined, reply: prior?.reply });
     const step: ExplanationStep | undefined = bodily ? { id: bodily.node.id, claim: bodily.node.claim, ground: bodily.node.ground.text, layer: 'personal', certainty: 'remembered' } : undefined;
-    const context = makeContext('habit', text.replace(/[?.!]+$/, ''), 'personal', 'cause', text, step ? [step] : [], previous);
+    const context = { ...makeContext('habit', text.replace(/[?.!]+$/, ''), 'personal', 'cause', text, step ? [step] : [], previous), layer: 'personal' as const };
     return bodily ? { body: bodily.body, context, step, incidentId: bodily.node.id, intent: 'bodily' } : { body: 'I cannot give a childhood reason for that. I do not have a recollection connecting that habit to an incident.', context: { ...context, exhausted: true }, intent: 'inquiry-boundary' };
   }
   if (selected?.scope === 'HistoricalCivicScope' && !['press', 'repair'].includes(selected.operation)) {
@@ -126,7 +129,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
       trail.push({ id: causal.nextId, claim: event.reason, ground: event.ground, layer: 'personal', certainty: 'interpretation', eventId: record.id, cite: event.cite });
     }
     const context = makeContext(record.text, `the ${record.kind} of year ${record.year}`, 'event', 'cause', text, trail, previous, record.id);
-    return sayStep(context, causal, `In year ${record.year}, ${causal.claim}. ${causal.certainty === 'observed' ? 'I witnessed that outcome.' : 'That is the surviving account, not my own observation.'}`);
+    return { ...sayStep(context, causal, `In year ${record.year}, ${causal.claim}. ${causal.certainty === 'observed' ? 'I witnessed that outcome.' : 'That is the surviving account, not my own observation.'}`), intent: 'reasoned' };
   }
   if (selected?.scope === 'LaborCopresenceScope' && selected.operation === 'observation') {
     const activity = activityOf(s, c);

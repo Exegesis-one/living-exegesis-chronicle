@@ -86,7 +86,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
       if (inquiry) {
         const prev = conversations[id];
         conversations[id] = { ...prev, asked: said, reply: inquiry.body, turns: (prev?.turns ?? 0) + 1, recent: [...(prev?.recent ?? []), inquiry.body].slice(-24), attention: inquiry.context,
-          fact: inquiry.step ? { topic: 'case', claim: inquiry.step.claim, source: inquiry.step.certainty === 'observed' ? 'observed' : inquiry.step.certainty === 'reported' ? 'heard' : 'interpretation', cite: inquiry.step.cite } : prev?.fact };
+          fact: inquiry.step && inquiry.context.certainty !== 'unknown' ? { topic: 'case', claim: inquiry.step.claim, source: inquiry.step.certainty === 'observed' ? 'observed' : inquiry.step.certainty === 'reported' ? 'heard' : 'interpretation', cite: inquiry.step.cite } : undefined };
         const citation = inquiry.step?.cite ? pool.find(g => g.citation?.cite === inquiry.step?.cite)?.citation : undefined;
         log.push({ speakerId: id, kind: 'opinion', round, grounds: inquiry.step?.id, text: `${who}: “${inquiry.body}”`, citation, eventId: inquiry.step?.eventId });
         return;

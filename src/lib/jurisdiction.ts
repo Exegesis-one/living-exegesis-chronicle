@@ -3,7 +3,7 @@ export type Jurisdiction = 'PersonalTraitScope' | 'LaborCopresenceScope' | 'Hist
 export type Operation = 'habit' | 'observation' | 'method' | 'event' | 'practice' | 'warrant' | 'press' | 'repair';
 export interface JurisdictionSelection { scope: Jurisdiction; operation: Operation }
 export const normalizeInquiry = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/[?.!]+$/, '').trim();
-export function jurisdictionOf(text: string, previous?: { scope?: Jurisdiction; domain: string }, incident = false): JurisdictionSelection | undefined {
+export function jurisdictionOf(text: string, previous?: { scope?: Jurisdiction | undefined; domain: string }, incident = false): JurisdictionSelection | undefined {
   const t = normalizeInquiry(text);
   if (/\b(define|definition|what does .* mean|meaning of the word)\b/.test(t)) return undefined;
   // These acts retain the existing offer/permission/transaction planners.
