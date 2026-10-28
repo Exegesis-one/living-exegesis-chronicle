@@ -231,11 +231,14 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
     const ask = sit.cap.cunning > 0 ? ' Who are you gathering, and do you know the difference between the ones who hold and the ones who bolt?' : ' What are you marching toward, and who goes hungry while you do?';
     return done(s, say(`${open} ${bridgeOf(w.trade)}.${ask}`), { frame: 'recruitment' });
   }
+  // Already a companion: answer as a companion, never re-run the recruitment gamble.
+  if (c.companion) return done(s, say(pick([`I'm already walking with you. Where to next?`, `I came, didn't I? Lead on.`, `Still here beside you. Say where we go.`], seed)), { frame: 'idle' });
   // Recruitment: the lived preface first, then the same mechanical outcome as the recruit button.
   const preface = armyWord === 'army' ? `An army. And what does your army eat?` : armyWord ? `Your ${armyWord}. Where does it go, and who feeds it?` : `Come with you?`;
   const stake = sit.ties ? ` I have ${sit.ties}, and ${w.place} that feed them.` : ` ${w.place.replace(/^./, x => x.toUpperCase())} won't tend themselves.`;
   const scale = has('ambition') ? ' And you said you mean to take the world — that is not a walk to the next village.' : '';
   const r = recruit(s, c.id);
-  const reply = `${say(preface + stake + scale)} ${r.reply}`;
+  // A yes must not open with a refusal: hesitation only precedes a refusal or a demand.
+  const reply = r.outcome === 'joins' ? `${say(`${preface} ${pick(['All right.', 'Then I will.', 'Why not, then.'], seed)}`)} ${r.reply}` : `${say(preface + stake + scale)} ${r.reply}`;
   return done(r.state, reply, { frame: r.outcome === 'joins' ? 'idle' : 'recruitment', answered: r.outcome }, r.outcome === 'joins');
 }
