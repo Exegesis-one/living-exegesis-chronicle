@@ -129,12 +129,13 @@ function founders(sites: Site[], seed: number): Lineage[] {
       const rr = rng(hash(`${seed}:${sp.name}`));
       const genes = kind === 'fauna' ? faunaFounder(sp.name, sp.note, rr) : floraFounder(sp.name, sp.note, isTree, rr);
       const l: Lineage = { id: `${kind}-${i}-${sp.name}`, kind, name: sp.name, binomial: '', genes, morph: seedMorph(rr), tolerance: { cold: e.cold, salt: e.salt, drought: e.drought }, siteIndex: i, habitat: site.terrain ?? 'plain', parents: [], origin: site.name, generation: 0, analogue: sp.name, sizeCm: kind === 'flora' ? (isTree ? 900 : 55) : /goat|deer|seal|badger|otter/.test(sp.name) ? 120 : /hare|trout|pike/.test(sp.name) ? 50 : 30, fangCm: 0, value: kind === 'flora' ? (isTree ? 'timber' : 'food') : 'food', cite: sp.cite, note: sp.note };
+      l.name = localName(l, site, 0);
       l.binomial = binomial(l, '');
       return l;
     };
-    if (tree && !out.some(o => o.name === tree.name)) out.push(make(tree, 'flora', true));
-    if (plant && !out.some(o => o.name === plant.name)) out.push(make(plant, 'flora'));
-    if (beast && !out.some(o => o.name === beast.name)) out.push(make(beast, 'fauna'));
+    if (tree && !out.some(o => o.analogue === tree.name)) out.push(make(tree, 'flora', true));
+    if (plant && !out.some(o => o.analogue === plant.name)) out.push(make(plant, 'flora'));
+    if (beast && !out.some(o => o.analogue === beast.name)) out.push(make(beast, 'fauna'));
   });
   return out;
 }
@@ -177,14 +178,14 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
     if (e.wet > 0.6 && r() < 0.05) g['seed'] = 'water';
     if (r() < MUTATION_CHANCE) { const k = pickOf(['bloom', 'fruit', 'arrangement', 'root', 'stem', 'leaf'] as const, r); g[k] = pickOf(FLORA_SLOTS[k], r); }
   }
-  let value = l.value ?? 'food';
+  let value: Lineage['value'] = 'food';
   if (l.kind === 'fauna') {
-    if (g['covering'] === 'fur' && g['legs'] === 'four' && e.wet > 0.35) value = 'milk';
+    if (g['covering'] === 'fur' && g['legs'] === 'four' && /hare|goat|deer|seal|badger|otter|vole|squirrel/.test(l.analogue ?? '') && e.wet > 0.35) value = 'milk';
     else if (g['legs'] === 'four' && m.limb > 1.1) value = 'racing';
     else if (g['covering'] === 'fur' || g['covering'] === 'feather') value = 'fibre';
   } else {
     if (g['bloom'] === 'bell' && g['fruit'] === 'capsule' && e.wet > 0.35) value = 'narcotic';
-    else if (g['stem'] === 'woody') value = 'timber';
+    else if (g['stem'] === 'woody' && (l.sizeCm ?? 0) >= 150) value = 'timber';
     else if (g['root'] === 'rhizome' || g['stem'] === 'ringed') value = 'fibre';
     else if (g['fruit'] === 'berry' && e.salt > 0) value = 'pigment';
   }
@@ -304,10 +305,14 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
 export function describe(l: Lineage): string {
   if (l.kind === 'fauna') {
     const g = l.genes as FaunaGenes;
-    return `A descendant of the ${l.analogue ?? 'ancestral animal'}, about ${Math.round(l.sizeCm ?? 50)} cm long${(l.fangCm ?? 0) > 2 ? ` with ${Math.round(l.fangCm ?? 0)} cm protruding fangs` : ''}. Valued for ${useOf(l)}. A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g['body']} ${g['covering'] === 'bare' ? 'bare-skinned' : `${g['covering']}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
+    const eyes = { pair: 'two eyes', four: 'four eyes', six: 'six eyes', single: 'one eye', stalked: 'eyes on stalks' }[g.eyes];
+    const mouth = { teeth: 'toothed jaws', mandible: 'pincer-like jaws', beak: 'a beak', proboscis: 'a long feeding tube', filter: 'a filtering mouth' }[g.mouth];
+    const covering = { fur: 'furred', feather: 'feathered', scale: 'scaled', plate: 'armoured', bare: 'bare-skinned' }[g.covering];
+    return `A descendant of the ${l.analogue ?? 'ancestral animal'}, about ${Math.round(l.sizeCm ?? 50)} cm long${(l.fangCm ?? 0) > 2 ? ` with ${Math.round(l.fangCm ?? 0)} cm protruding fangs` : ''}. Valued for ${useOf(l)}. A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g.body} ${covering} creature with a ${g.head} head, ${eyes} and ${mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament === 'frill' ? 'a frill' : g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
   }
   const g = l.genes as FloraGenes;
-  return `A descendant of ${l.analogue ?? 'ancestral plants'}, about ${Math.round(l.sizeCm ?? 55)} cm tall. Valued for ${useOf(l)}. A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g['stem']} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
+  const fruit = g.fruit === 'berry' ? 'berries' : `${g.fruit}s`;
+  return `A descendant of ${l.analogue ?? 'ancestral plants'}, about ${Math.round(l.sizeCm ?? 55)} cm tall. Valued for ${useOf(l)}. A ${g.habit} with ${g.root} roots, a ${g.stem} stem and ${g.arrangement} ${g.leaf} leaves${g.bloom !== 'none' ? `, ${g.bloom}-shaped blooms` : ''}, bearing ${fruit}; seeds disperse ${g.seed === 'burst' ? 'from bursting pods' : `by ${g.seed === 'animal' ? 'animals' : g.seed}`}.`.replace(/\s+/g, ' ');
 }
 
 export function useOf(l: Lineage): string {
