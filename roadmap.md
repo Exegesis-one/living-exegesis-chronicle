@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Situated language actions
+- [ ] Replace word-association fallbacks with situated clarification and activity-aware social moves.
+- [ ] Preserve permission and shared-presence follow-ups without inventory or recruitment side effects.
+- [ ] Run conversation regressions and a live multi-turn visit.
 ## Coherence, fluency and agency upgrade
 - [x] Replace fragmented noun-slot stances with bounded, source-preserving readings and verify provenance.
 - [x] Keep social intent and goal follow-through coherent without inventing completed tasks.
