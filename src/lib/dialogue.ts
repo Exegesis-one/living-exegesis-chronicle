@@ -22,6 +22,8 @@ import { actionReply, type ConversationTransaction } from './conversation-action
 import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
 import { weatherAt } from './hydrology';
+import { sceneOf, satisfy, verdict } from './scene-model';
+import { framed } from './sentence-frames';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
 import { presenceReply, type SharedPresence } from './situated-conversation';
