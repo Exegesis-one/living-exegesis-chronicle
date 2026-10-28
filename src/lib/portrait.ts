@@ -63,13 +63,13 @@ export const setFigure = (s: AmnesiacState, id: string, slot: FigureSlot, index:
 /** Bodily slots pass down; dress and carried things are the child's own. */
 const HERITABLE: FigureSlot[] = ['race', 'skin', 'body', 'face', 'hair', 'eyes', 'nose', 'mouth'];
 export type FeatureSource = 'mother' | 'father' | 'own';
-/** ~45% mother, ~45% father, ~10% new for each heritable feature; deterministic by the child's id. */
+/** ~35% mother, ~35% father, ~30% new for each heritable feature; deterministic by the child's id. */
 export function inheritFigure(id: string, mother: CharacterCard, father: CharacterCard) {
   const m = figureFor(mother), f = figureFor(father);
   const figure: Partial<Record<FigureSlot, number>> = {}, features: Partial<Record<FigureSlot, FeatureSource>> = {};
   for (const slot of HERITABLE) {
     const r = (hash(`${id}#gene#${slot}`) >>> 0) % 20;
-    const from: FeatureSource = r < 9 ? 'mother' : r < 18 ? 'father' : 'own';
+    const from: FeatureSource = r < 7 ? 'mother' : r < 14 ? 'father' : 'own';
     features[slot] = from;
     figure[slot] = from === 'mother' ? m[slot] : from === 'father' ? f[slot] : (hash(`${id}#novo#${slot}`) >>> 0) % FIGURE_OPTIONS[slot].length;
   }

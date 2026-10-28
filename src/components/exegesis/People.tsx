@@ -1,3 +1,4 @@
+import { LineageNotes } from './LineageNotes';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
@@ -92,6 +93,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
       </div>
     </div>
+    <div className="mt-6"><LineageNotes s={s} c={c} /></div>
     <ReadingSection s={s} c={c} setS={setS} onOpen={onOpen} />
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}

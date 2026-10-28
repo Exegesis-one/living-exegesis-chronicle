@@ -6,7 +6,7 @@ import { hash } from './library';
 import { chronicleYear, characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { kinAge, kinOf } from './kinship';
 import { capacitiesOf, chooseNiche, nicheContext } from './niche';
-import { cellLife } from './ecology';
+import { evolvedLife } from './living-natural-history';
 import { FIGURE_OPTIONS, figureFor, type FigureSlot } from './portrait';
 
 export type LifeStage = 'child' | 'youth' | 'adult' | 'elder';
@@ -22,7 +22,7 @@ function homeOf(s: AmnesiacState, c: CharacterCard) {
   const g = s.world?.communities.find(x => x.id === c.communityId);
   const site = s.world?.infill.find(p => p.id === g?.siteId);
   const buildings = (s.world?.buildings ?? []).filter(b => b.communityId === g?.id && b.completedTick !== undefined);
-  const life = site ? cellLife(site.x, site.y, site.terrain) : { trees: [], plants: [], animals: [] };
+  const life = site ? evolvedLife(s, site, 0) : { trees: [], plants: [], animals: [] };
   return { g, site, buildings, life, terrain: site?.terrain ?? 'land' };
 }
 

@@ -5,6 +5,7 @@ import { itemDraft, ownedItems, transferItem, type ItemCard } from './inventory'
 import { lifeOf, WARES, FOODS, LIVELIHOOD_STEPS, RESIDENTS_PER_STEP, type Material } from './livelihood';
 import { recordWorldEvent } from './events';
 import { nicheOf } from './niche';
+import { resourcesAt } from './living-natural-history';
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? c.id;
@@ -79,6 +80,10 @@ export function growResidentItems(input: AmnesiacState): AmnesiacState {
     const crafted = l.log.find(e => e.tick === tick && e.kind === 'craft');
     if (crafted && ownedItems(s, owner).length < 16) {
       const item = makeCard(c, `craft-${c.id}-${tick}`, crafted.text, cite, year, crafted.text, 'tool');
+      const home = world.infill.find(p => p.id === world.communities.find(g => g.id === c?.communityId)?.siteId);
+      const resourceKind = nicheOf(tradeOf(c))?.resource;
+      const resource = home ? resourcesAt(s, home).find(r => r.value === resourceKind || (r.value === 'fibre' && /fleece/.test(crafted.text)) || (r.value === 'timber' && /timber/.test(crafted.text))) : undefined;
+      if (resource) item.description += ` Material from ${resource.name}, valued for ${resource.value}.`;
       s = { ...s, items: [...(s.items ?? []), item] };
       l = { ...l, stores: { ...l.stores, goods: Math.max(0, (l.stores.goods ?? 0) - 1) } };
       s = recordWorldEvent(s, { id: item.id, year, tick, kind: 'craft', text: `${nameOf(c)} made ${item.name} through ${tradeOf(c)}'s work`, motifs: ['memory'], citation: item.citation, settlementId: c.communityId, witnesses: [c.id] });

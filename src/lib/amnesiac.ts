@@ -7,6 +7,7 @@ import { createCommunityText, growCommunityTexts, worldSeedOf, type CommunityTex
 import { generationText, readingForCitation, retainReading, type RecursiveReading } from './recursive-reading';
 import type { RebirthFragment } from './rebirth';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
+import { evolvedLife } from './living-natural-history';
 import { growSuccession, surveyCell } from './ecology';
 import { getBook, getParagraph, hash, rng, cite as citeOf, motifs, TOTAL_BOOKS, drawPassage, uniqueId } from './library';
 import { personName, placeName, functionalName, roleFor, skillName, terrainOf, wager, type Terrain } from './naming';
@@ -332,6 +333,12 @@ export function surveyCellAt(s: AmnesiacState, x: number, y: number): AmnesiacSt
   const known = [...s.places, ...world.infill, ...(world.buildings ?? [])];
   const cell = surveyCell(point.x, point.y, [...s.places, ...world.infill], known);
   if (!cell) return s;
+  const life = evolvedLife(s, { ...point, terrain: cell.terrain });
+  cell.flora = [...life.trees, ...life.plants].map(l => `${l.name} — ${l.note} (${l.cite})`);
+  cell.fauna = life.animals.map(l => `${l.name} — ${l.note} (${l.cite})`);
+  const lead = life.trees[0] ?? life.plants[0];
+  if (lead) cell.name = `${lead.name} Acre`;
+  cell.description = [...life.trees, ...life.plants].map(l => `${l.name} — ${l.note}`).join(' ');
   const nearest = [...s.places].sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y)).slice(0, 3);
   const site: InfillSite = {
     id: `infill-${world.infill.length}`, ...point, name: cell.name, terrain: cell.terrain, description: cell.description,
@@ -458,6 +465,14 @@ const USE_DETAIL: Record<string, string> = {
 
 /** Causal chains: a finished building creates needs that later outbuildings answer, nearest the parent. */
 export const DEPENDENTS: Record<string, [string, string][]> = {
+  'beast dairy': [['milk cooling house', 'with shaded troughs fed by clean water']],
+  'coursing kennels': [['lure workshop', 'with repair benches for the training lure']],
+  'dog racing track': [['race infirmary', 'with beast cots and splints beside the track']],
+  casino: [['cash strongroom', 'with double doors and sealed coin chests']],
+  'watch inquiry house': [['evidence archive', 'with locked shelves indexed to witnessed cases']],
+  'experimental workshop': [['comparison garden', 'with paired beds for repeated trials']],
+  'lineage archive': [['family register desk', 'with rolls checked against birth and marriage records']],
+
   farmstead: [['barn', 'with a threshing floor between two great doors'], ['byre', 'with stalls and a dung channel to the midden'], ['well', 'with a stone kerb and a rope windlass'], ['hay rick yard', 'with stacked ricks on stone bases']],
   chapel: [['rectory', 'with a study window facing the chapel door'], ['graveyard', 'walled, with a lychgate and rows of plain markers'], ['bell-cote', 'with a single bell hung under a small gable']],
   'market hall': [['market stalls', 'with trestles under a shared awning'], ['inn', 'with a long room, a brew-house and stabling'], ['weighhouse', 'with a beam balance and sealed measures']],

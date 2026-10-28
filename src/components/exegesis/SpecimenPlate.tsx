@@ -2,10 +2,11 @@ import type { FaunaGenes, FloraGenes, Lineage } from '@/lib/species';
 
 /** Woodblock specimen plate: slot shapes stretched by the lineage's morph ratios, in the four inks. */
 export function SpecimenPlate({ l, size = 120 }: { l: Lineage; size?: number }) {
-  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`Plate of the ${l.name}`} className="block">
+  const scale = 1 / Math.max(1, l.morph.length, l.morph.height, l.morph.limb, l.morph.tail, l.morph.head, l.morph.bloom);
+  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`Plate of the ${l.name}`} className="block max-w-full shrink-0">
     <rect x="1" y="1" width="98" height="98" className="fill-paper stroke-ink" strokeWidth="1.2" />
     <line x1="6" x2="94" y1="86" y2="86" className="stroke-ink/40" strokeWidth="0.5" />
-    {l.kind === 'fauna' ? <Beast g={l.genes as FaunaGenes} m={l.morph} /> : <Plant g={l.genes as FloraGenes} m={l.morph} />}
+    <g transform={`translate(${50 * (1 - scale)} ${86 * (1 - scale)}) scale(${scale})`}>{l.kind === 'fauna' ? <Beast g={l.genes as FaunaGenes} m={l.morph} /> : <Plant g={l.genes as FloraGenes} m={l.morph} />}</g>
     {l.domestic && <circle cx="90" cy="10" r="3" className="fill-vermilion" />}
   </svg>;
 }

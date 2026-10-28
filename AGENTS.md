@@ -32,3 +32,5 @@
 - Spoken episodes belong to the optional conversation archive, never the historical ledger; lossless load migration and the ledger read/write fence keep legacy speech out of evidence while retaining real transactions and rulings.
 - Question-led play shares pure `followups.ts` and `settlement-inquiries.ts`: social continuations use pending moves, explanatory continuations use exact evidence pointers, and field notes derive gaps from the fenced ledger or saved attention boundaries; a lead selects a living resident and pre-fills a question without inventing a quest or outcome.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
+
+- Deep ecology shares `living-natural-history.ts` across surveys, surroundings and resource niches; opening region anchors seed bounded biological prehistory, all species ancestry is retained, and human institutions branch only through resource/social prerequisites so infill never rewrites origins.

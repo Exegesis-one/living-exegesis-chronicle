@@ -18,7 +18,8 @@ d('natural history', () => {
     expect(a.lineages.map(l => l.name)).toEqual(b.lineages.map(l => l.name));
     const founders = naturalHistory(sites, 0, 7).lineages;
     expect(a.lineages.some(l => l.generation > 0)).toBe(true);
-    expect(founders.every(l => l.generation === 0)).toBe(true);
+    expect(founders.some(l => l.generation === 0)).toBe(true);
+    expect(founders.some(l => l.generation > 0 && l.extinct === undefined)).toBe(true);
     const child = a.lineages.find(l => l.parents.length);
     expect(child).toBeTruthy();
   });
