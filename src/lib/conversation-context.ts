@@ -9,6 +9,11 @@ import { tradeKit } from './resident-items';
 import { biographyOf } from './biography';
 import { webOf } from './belief-web';
 import { explainEvent } from './world-facts';
+import { bodilyReply } from './bodily-beliefs';
+import { activityOf } from './pastime';
+import { ledgerOf } from './events';
+import { eventAccount } from './world-facts';
+import { jurisdictionOf, legalEscalation, normalizeInquiry, type Jurisdiction } from './jurisdiction';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -18,13 +23,14 @@ export interface ExplanationStep {
   certainty: Certainty; cite?: string | undefined; eventId?: string | undefined; fromId?: string | undefined;
 }
 export interface ConversationContext {
-  subject: string; object: string; entityId?: string | undefined; domain: 'work' | 'item' | 'event' | 'belief' | 'case';
+  subject: string; object: string; entityId?: string | undefined; domain: 'work' | 'item' | 'event' | 'belief' | 'case' | 'personal' | 'discourse';
+  scope?: Jurisdiction | undefined;
   inquiry: Inquiry; depth: number; layer: ExplanatoryLayer; certainty: Certainty;
   trail: ExplanationStep[]; cursor: number; exhausted?: boolean | undefined; question: string;
   /** Previous subject can be restored by a repair; bounded and without nested history. */
   suspended?: Omit<ConversationContext, 'suspended'> | undefined;
 }
-export interface ContextAnswer { body: string; context: ConversationContext; step?: ExplanationStep | undefined; intent: string }
+export interface ContextAnswer { body: string; context: ConversationContext; step?: ExplanationStep | undefined; intent: string; incidentId?: string | undefined }
 const normal = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[?.!]+$/, '').trim();
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const upper = (t: string) => t.replace(/^./, x => x.toUpperCase());
@@ -44,13 +50,20 @@ export function inquiryOf(text: string, prior?: Inquiry): Inquiry {
 function makeContext(subject: string, object: string, domain: ConversationContext['domain'], inquiry: Inquiry, question: string, trail: ExplanationStep[], prior?: ConversationContext, entityId?: string): ConversationContext {
   const first = trail[0];
   const { suspended: _discard, ...old } = prior ?? {} as ConversationContext;
-  return { subject, object, domain, inquiry, question, entityId, depth: 0, cursor: 0,
+  return { subject, object, domain, inquiry, question, entityId, depth: 0, cursor: 0, scope: domain === 'work' ? 'LaborCopresenceScope' : domain === 'event' || domain === 'case' ? 'HistoricalCivicScope' : domain === 'personal' ? 'PersonalTraitScope' : domain === 'discourse' ? 'DiscourseEpistemicScope' : undefined,
     layer: first?.layer ?? 'material', certainty: first?.certainty ?? 'unknown', trail,
     ...(prior && (prior.object !== object || prior.inquiry !== inquiry) ? { suspended: old } : prior?.suspended ? { suspended: prior.suspended } : {}) };
 }
 function sayStep(context: ConversationContext, step: ExplanationStep, body?: string): ContextAnswer {
   return { body: body ?? `${sentence(step.claim)}${step.ground ? ` ${sentence(step.ground)}` : ''}`, intent: 'inquiry', step,
     context: { ...context, layer: step.layer, certainty: step.certainty, exhausted: false } };
+}
+function nextStep(context: ConversationContext, question: string): ContextAnswer {
+  const current = context.trail[context.cursor];
+  const index = current?.nextId ? context.trail.findIndex(n => n.id === current.nextId) : -1;
+  const next = context.trail[index];
+  if (context.exhausted || !next || !legalEscalation(context.layer, next.layer)) return boundary({ ...context, question });
+  return sayStep({ ...context, question, cursor: index, depth: context.depth + 1 }, next);
 }
 function boundary(context: ConversationContext): ContextAnswer {
   const step = context.trail[context.cursor];
@@ -83,7 +96,54 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
 /** Resolve context and answer only within it. Undefined leaves an explicit new social move to
  * the ordinary planner. Short presses, pronouns and repairs cannot search an unrelated domain. */
 export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
-  const t = normal(text), previous = prior?.attention;
+  const t = normalizeInquiry(text), previous = prior?.attention;
+  const selected = jurisdictionOf(text, previous, prior?.thread?.kind === 'incident');
+  if (selected?.scope === 'DiscourseEpistemicScope') {
+    const source = previous?.trail[previous.cursor];
+    // A warrant examines the statement already made, never re-queries its noun in the ledger.
+    const step: ExplanationStep | undefined = source ? { ...source, nextId: undefined } : prior?.fact ? { id: 'discourse:statement', claim: prior.fact.claim, layer: 'personal', certainty: 'interpretation' } : undefined;
+    const context = makeContext('the statement', 'what I just said', 'discourse', 'evidence', text, step ? [step] : [], previous);
+    const body = source?.ground ? `My reason for saying that was: ${source.ground}.` : prior?.fact?.source === 'observed' ? `I was describing what I observed: ${prior.fact.claim}. That alone does not establish a motive.` : prior?.social?.move ? 'I was responding to the offer we were discussing, not reporting a historical event.' : 'I have no further evidence for that statement. I should not present it as an established fact.';
+    return { body, context: { ...context, exhausted: !source?.ground, certainty: source?.ground ? source.certainty : 'unknown' }, step: source?.ground ? step : undefined, intent: 'inquiry-evidence' };
+  }
+  if (selected?.scope === 'PersonalTraitScope' && selected.operation !== 'repair') {
+    const bodily = bodilyReply(s, c, text, { id: prior?.thread?.kind === 'incident' ? prior.thread.id : undefined, reply: prior?.reply });
+    const step: ExplanationStep | undefined = bodily ? { id: bodily.node.id, claim: bodily.node.claim, ground: bodily.node.ground.text, layer: 'personal', certainty: 'remembered' } : undefined;
+    const context = makeContext('habit', text.replace(/[?.!]+$/, ''), 'personal', 'cause', text, step ? [step] : [], previous);
+    return bodily ? { body: bodily.body, context, step, incidentId: bodily.node.id, intent: 'bodily' } : { body: 'I cannot give a childhood reason for that. I do not have a recollection connecting that habit to an incident.', context: { ...context, exhausted: true }, intent: 'inquiry-boundary' };
+  }
+  if (selected?.scope === 'HistoricalCivicScope' && !['press', 'repair'].includes(selected.operation)) {
+    const event = selected.operation === 'event' ? explainEvent(s, c, text) : undefined;
+    const record = event?.event ?? (selected.operation === 'event' && /\b(news|happened)\b/.test(t) ? [...ledgerOf(s)].reverse().find(e => e.settlementId === c.communityId && !['trade', 'craft'].includes(e.kind)) : undefined);
+    if (!record) {
+      const context = makeContext('the practice', text.replace(/[?.!]+$/, ''), 'event', 'origin', text, [], previous);
+      return { body: 'I do not know the reason for that practice. I have no record establishing its origin, or even that everyone here follows it.', context: { ...context, exhausted: true, layer: 'institutional' }, intent: 'inquiry-boundary' };
+    }
+    const causal: ExplanationStep = { id: `event:${record.id}`, claim: eventAccount(s, c, record), layer: 'material', certainty: record.witnesses?.includes(c.id) ? 'observed' : 'reported', cite: record.citation.cite, eventId: record.id };
+    const trail = [causal];
+    if (event?.ground) {
+      causal.nextId = `reading:${record.id}`;
+      trail.push({ id: causal.nextId, claim: event.reason, ground: event.ground, layer: 'personal', certainty: 'interpretation', eventId: record.id, cite: event.cite });
+    }
+    const context = makeContext(record.text, `the ${record.kind} of year ${record.year}`, 'event', 'cause', text, trail, previous, record.id);
+    return sayStep(context, causal, `In year ${record.year}, ${causal.claim}. ${causal.certainty === 'observed' ? 'I witnessed that outcome.' : 'That is the surviving account, not my own observation.'}`);
+  }
+  if (selected?.scope === 'LaborCopresenceScope' && selected.operation === 'observation') {
+    const activity = activityOf(s, c);
+    const step: ExplanationStep = { id: 'work:presence', claim: `I am ${activity.doing}`, layer: 'material', certainty: 'observed' };
+    return sayStep(makeContext(tradeOf(c), 'the current activity', 'work', 'meaning', text, [step], previous), step, `It takes effort. I am ${activity.doing}.`);
+  }
+  if (selected?.operation === 'press' && previous) return nextStep(previous, text);
+  // Specific physical operations need their own craft evidence, not an arbitrary kit answer.
+  const physical = t.match(/^(?:why|how) do you (salt|tan|cure|boil|forge|mend|weave|shape|cut|rake|dry|use|make)\s+(.+)$/);
+  if (selected?.scope === 'LaborCopresenceScope' && physical && !/^(use|make)$/.test(physical[1] ?? '')) {
+    const trade = tradeOf(c);
+    const tanning = /tann|hide|leather/.test(trade) && /^(salt|tan|cure)$/.test(physical[1] ?? '') && /\b(hide|skin|leather)s?\b/.test(physical[2] ?? '');
+    const context = makeContext(trade, physical[0], 'work', 'method', text, [], previous);
+    if (tanning) { const step: ExplanationStep = { id: 'work:hide-preservation', claim: 'Salt draws moisture from the hide and slows decay before it is worked', layer: 'material', certainty: 'interpretation' }; return sayStep({ ...context, trail: [step] }, step); }
+    // Other methods are supported only when the operation appears in this trade's actual process.
+    if (!workMethod(trade).action.includes(physical[1] ?? '')) return { body: `I cannot explain that operation from my ${trade}'s work. You would need someone who practises it.`, context: { ...context, exhausted: true }, intent: 'inquiry-boundary' };
+  }
   // A bodily incident is already an exact evidence pointer; its planner owns follow-ups.
   if (prior?.thread?.kind === 'incident' && /^(why|who taught|how do you know|when|how old|does that|what would change)\b/.test(t)) return undefined;
   if (!t || /^(hello|hi|bye|goodbye|thanks|thank you|sorry)\b/.test(t)) return undefined;
@@ -112,7 +172,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const current = previous.trail[previous.cursor];
     const nextIndex = current?.nextId ? previous.trail.findIndex(n => n.id === current.nextId) : -1;
     const next = previous.trail[nextIndex];
-    return next && !previous.exhausted ? sayStep({ ...previous, question: text, cursor: nextIndex, depth: previous.depth + 1 }, next) : boundary(previous);
+    return next && !previous.exhausted ? nextStep(previous, text) : boundary(previous);
   }
   if ((workMention || toolMention || explicitItem) && !['method', 'origin', 'meaning'].includes(inquiry) && !shortPress(t)) return undefined;
   if (workMention || toolMention || (explicitItem && inquiry === 'method') || (relates && previous?.domain === 'work' && !shortPress(t) && inquiry === 'origin')) {
@@ -138,7 +198,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
       if (previous.exhausted || nextIndex < 0) return boundary(context);
       const next = previous.trail[nextIndex];
       if (!next) return boundary(context);
-      return sayStep({ ...context, cursor: nextIndex, depth: previous.depth + 1 }, next);
+      return nextStep(context, text);
     }
     if (previous.domain === 'event' && inquiry === 'origin') return { body: 'I cannot name the first teller unless the account records one.', context: { ...context, inquiry, certainty: 'unknown' }, intent: 'inquiry-boundary' };
   }
@@ -156,6 +216,10 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   }
   if (shortPress(t) && !previous && prior?.fact) {
     return boundary(makeContext(prior.fact.topic, prior.fact.claim, 'belief', 'cause', text, [], undefined));
+  }
+  if (selected?.scope === 'LaborCopresenceScope') {
+    const context = makeContext(trade, text.replace(/[?.!]+$/, ''), 'work', inquiry, text, [], previous);
+    return { body: `I have no explanation for that in my ${trade}'s work.`, context: { ...context, exhausted: true }, intent: 'inquiry-boundary' };
   }
   return undefined;
 }
