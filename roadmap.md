@@ -3,7 +3,7 @@
 - [x] Replay 2,000 years of accelerated ecological prehistory with complete traceable ancestry and regional names/descriptions.
 - [x] Expose inherited character features and local evolved surroundings; connect surveys and materials.
 - [x] Branch resource niches into new trades, vice/research institutions and responsive policing through real causal conditions.
-- [ ] Add rule tests and verify the natural history → character → living settlement loop in the browser.
+- [x] All 448 tests passed; verified actual niche building → completed dog track → race infirmary through active ticks. Played a full-history saved book through specimen → ancestor → character features/surroundings → save/reload; no page errors or overflow at 828×889. New institutions emerge only when prerequisites are met, not in every settlement.
 ## Question-led gameplay
 - [x] Derive settlement inquiries from existing evidence and open conversation threads; lead directly to a relevant resident and question.
 - [x] Reveal contextual follow-ups beneath the latest response, supporting deeper evidence, clarification and pragmatic choices.
