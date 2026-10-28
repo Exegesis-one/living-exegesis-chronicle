@@ -23,7 +23,7 @@ const terms = (t: string) => [...new Set((t.toLowerCase().match(/[a-z]+/g) ?? []
 export interface BodilyReply { body: string; node: BeliefNode }
 
 /** Explicit habits or a previously named incident only: no arbitrary childhood answer to bare "why?". */
-export function bodilyReply(s: AmnesiacState, c: CharacterCard, input: string, prior?: { id?: string; reply?: string }): BodilyReply | undefined {
+export function bodilyReply(s: AmnesiacState, c: CharacterCard, input: string, prior?: { id?: string | undefined; reply?: string | undefined }): BodilyReply | undefined {
   const text = input.toLowerCase().replace(/[’‘]/g, "'").trim();
   const nodes = incidentBeliefs(s, c);
   const generic = /\b(your (habits?|quirks?)|do you have (any )?(habits?|quirks?)|what (habits?|quirks?)|why do you do that)\b/.test(text);

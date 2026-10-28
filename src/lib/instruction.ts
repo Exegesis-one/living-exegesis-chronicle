@@ -9,7 +9,7 @@ import { workMethod } from './work-method';
 import { bodilyReply } from './bodily-beliefs';
 
 export interface TaughtSkill { name: string; domain: string; depth: number; fromId: string; tick: number; socratic: boolean }
-export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number; incidentId?: string }
+export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number; incidentId?: string | undefined }
 export const freshLesson = (): Lesson => ({ active: false, turns: 0, insight: 0, patience: 0, studentWords: [], depth: 0 });
 
 interface Domain { id: string; words: RegExp; skill: [string, string, string]; naive: string[]; doubt: string[]; practice: string; theory: string }
