@@ -17,6 +17,7 @@ import { jurisdictionOf, legalEscalation, normalizeInquiry, type Jurisdiction } 
 import { presenceMove } from './situated-conversation';
 import { incidentsOf } from './upbringing';
 import { dictionaryEntry } from './dictionary';
+import { rationalizePractice, SCHEMA_LABEL } from './schemas';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -176,7 +177,19 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const step: ExplanationStep = { id: 'work:presence', claim: `I am ${activity.doing}`, layer: 'material', certainty: 'observed' };
     return sayStep(makeContext(tradeOf(c), 'the current activity', 'work', 'meaning', text, [step], previous), step, `It takes effort. I am ${activity.doing}.`);
   }
-  if (selected?.operation === 'press' && previous) return nextStep(previous, text);
+  if (selected?.operation === 'press' && previous) {
+    // Bartlett: a pressed broken warrant is closed by the community's dominant schema — labelled
+    // as hearsay at the mythic layer, one step above the institutional demurral, never as record.
+    if (previous.subject === 'the practice' && previous.domain === 'event' && previous.trail.length === 0 && !previous.suspended?.trail.some(n => n.id.startsWith('schema:'))) {
+      const r = rationalizePractice(s, c, previous.question);
+      if (r) {
+        const step: ExplanationStep = { id: `schema:${r.primary}`, claim: r.claim, ground: `No record says so; it is the ${SCHEMA_LABEL[r.primary]} way people here explain such things`, layer: 'mythic', certainty: 'interpretation' };
+        const context = { ...makeContext('the practice', previous.object, 'belief', 'origin', previous.question, [step], previous), layer: 'mythic' as const, exhausted: true };
+        return { body: `No one wrote it down, but people here say: ${sentence(r.claim)} That is what is told, not what I know.`, context, step, intent: 'schema-rationalization' };
+      }
+    }
+    return nextStep(previous, text);
+  }
   // Specific physical operations need their own craft evidence, not an arbitrary kit answer.
   const physical = t.match(/^(?:why|how) do you (salt|tan|cure|boil|forge|mend|weave|shape|cut|rake|dry|use|make)\s+(.+)$/);
   if (selected?.scope === 'LaborCopresenceScope' && physical && !/^(use|make)$/.test(physical[1] ?? '')) {

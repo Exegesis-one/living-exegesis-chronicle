@@ -59,7 +59,7 @@ export function practiceClause(question: string): string {
 }
 
 export function rationalizePractice(s: AmnesiacState, c: CharacterCard, question: string): Rationalization | undefined {
-  const g = s.communities.find(x => x.id === c.communityId);
+  const g = (s.world?.communities ?? []).find(x => x.id === c.communityId);
   if (!g) return undefined;
   const weights = schemaWeights(s, g);
   const ranked = [...SCHEMA_KINDS].sort((a, b) => weights[b] - weights[a] || a.localeCompare(b));
@@ -87,7 +87,7 @@ function importLocal(s: AmnesiacState, g: Community, c: CharacterCard, kind: Sch
     const founder = g.residents.filter(id => id !== c.id).map(named).find(Boolean);
     if (founder) return kind === 'lineage' ? `old ${founder.split(' ')[0]}'s people` : `${founder.split(' ')[0]}'s kin`;
   }
-  const built = s.settlement?.buildings?.filter(b => b.communityId === g.id && b.completedTick !== undefined) ?? [];
+  const built = s.world?.buildings?.filter(b => b.communityId === g.id && b.completedTick !== undefined) ?? [];
   const b = built.length ? pick(built) : undefined;
   if (b) return kind === 'purifying' ? `the ${b.name} was raised` : `the folk of the ${b.name}`;
   return kind === 'purifying' ? `${g.name} was first settled` : `the first settlers of ${g.name}`;
