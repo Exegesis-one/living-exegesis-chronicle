@@ -34,3 +34,4 @@
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 
 - Deep ecology shares `living-natural-history.ts` across surveys, surroundings and resource niches; opening region anchors seed bounded biological prehistory, all species ancestry is retained, and human institutions branch only through resource/social prerequisites so infill never rewrites origins.
+- Bartlett schemas live in pure `src/lib/schemas.ts`: four causal grammars weighted by community values/resentment close a pressed broken warrant at the mythic layer as labelled hearsay (omission → conventionalization → rationalization → importation of real local entities only), so folklore never masquerades as record or quotes conversation.
