@@ -126,7 +126,7 @@ describe('Bartlett schema engine', () => {
     const r = ask('Why?', first.memory);
     expect(r.memory.attention?.layer).toBe('mythic');
     expect(r.memory.attention?.certainty).toBe('interpretation');
-    expect(r.memory.fact).toBeUndefined();
+    expect(r.memory.fact?.source).toBe('interpretation');
     const g = state.world!.communities.find(x => x.id === resident.communityId)!;
     const w = schemaWeights(state, g);
     const top = (Object.keys(w) as (keyof typeof w)[]).sort((a, b) => w[b] - w[a] || a.localeCompare(b))[0];
