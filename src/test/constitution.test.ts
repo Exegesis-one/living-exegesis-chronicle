@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { beginAmnesiac, type CharacterCard } from '../lib/amnesiac';
 import { rng } from '../lib/library';
 import { answerDialogue, type ConversationMemory } from '../lib/dialogue';
 import { settlementInquiries } from '../lib/settlement-inquiries';
+import { contextualAnswer, type ConversationContext } from '../lib/conversation-context';
+import { jurisdictionOf } from '../lib/jurisdiction';
+import * as events from '../lib/events';
+import * as beliefs from '../lib/belief-web';
+import * as bodily from '../lib/bodily-beliefs';
 
 const base = beginAmnesiac(rng(7));
 const found = base.characters.find(c => c.communityId);
@@ -61,5 +66,55 @@ describe('live constitutional dispatch', () => {
       expect(r.memory.attention?.trail.some(n => n.layer === 'mythic')).toBe(false);
     }
     expect(r.memory.attention?.exhausted).toBe(true);
+  });
+  it('personal and labor drawers never retrieve civic history or the global belief web', () => {
+    const ledger = vi.spyOn(events, 'ledgerOf');
+    const web = vi.spyOn(beliefs, 'webOf');
+    try {
+      for (const q of ['Why do you squint at strangers?', 'Watching you at the horse breaker work makes me tired', 'Why do you salt the hide?']) {
+        const r = contextualAnswer(state, resident, q);
+        expect(r?.context.scope).toBeDefined();
+      }
+      expect(ledger).not.toHaveBeenCalled();
+      expect(web).not.toHaveBeenCalled();
+    } finally { vi.restoreAllMocks(); }
+  });
+  it('empty historical and discourse drawers never query childhood as replacement evidence', () => {
+    const habits = vi.spyOn(bodily, 'bodilyReply');
+    const ledger = vi.spyOn(events, 'ledgerOf');
+    try {
+      const unknown = contextualAnswer(state, resident, 'Why do you hang dry reeds above the door?');
+      const warrant = contextualAnswer(state, resident, 'Why did you just say Seaner stole it?', { asked: '', reply: 'I suspect it.', turns: 1, recent: [] });
+      expect(unknown?.context.certainty).toBe('unknown');
+      expect(warrant?.context.scope).toBe('DiscourseEpistemicScope');
+      expect(habits).not.toHaveBeenCalled();
+      expect(ledger).not.toHaveBeenCalled();
+    } finally { vi.restoreAllMocks(); }
+  });
+  it('one press follows one supported edge and cannot skip from material to mythic', () => {
+    const attention: ConversationContext = { scope: 'LaborCopresenceScope', domain: 'work', subject: 'craft', object: 'bone', inquiry: 'cause', question: 'Why bone?', depth: 0, layer: 'material', certainty: 'observed', cursor: 0, trail: [
+      { id: 'a', claim: 'Material account', layer: 'material', certainty: 'observed', nextId: 'b' },
+      { id: 'b', claim: 'Personal account', layer: 'personal', certainty: 'remembered', nextId: 'c' },
+      { id: 'c', claim: 'Institutional account', layer: 'institutional', certainty: 'reported', nextId: 'd' },
+      { id: 'd', claim: 'Mythic account', layer: 'mythic', certainty: 'interpretation' },
+    ] };
+    let memory: ConversationMemory = { asked: '', reply: '', turns: 1, recent: [], attention };
+    for (const layer of ['personal', 'institutional', 'mythic']) {
+      const r = ask('Why?', memory); memory = r.memory;
+      expect(memory.attention?.layer).toBe(layer);
+    }
+    const illegal = { ...attention, trail: [{ ...attention.trail[0], id: 'a', claim: 'Material account', layer: 'material' as const, certainty: 'observed' as const, nextId: 'd' }, attention.trail[3]].filter((n): n is NonNullable<typeof n> => !!n) };
+    const end = ask('Why?', { ...memory, attention: illegal });
+    expect(end.memory.attention?.cursor).toBe(0);
+    expect(end.memory.attention?.exhausted).toBe(true);
+    expect(end.memory.attention?.layer).toBe('material');
+  });
+  it('a practising tanner answers materially, while an explicit myth remains a distinct question', () => {
+    const tanner = { ...resident, entries: resident.entries.map(e => e.field === 'Occupation' ? { ...e, value: 'Tanner' } : e) };
+    const r = answerDialogue(state, tanner, 'Why do you salt the hide?', '');
+    expect(r.memory.attention?.trail[0]?.id).toBe('work:hide-preservation');
+    expect(r.memory.attention?.layer).toBe('material');
+    expect(jurisdictionOf('What is your reading of the flood myth?')).toBeUndefined();
+    expect(jurisdictionOf('Can I help you salt the hide?')).toBeUndefined();
   });
 });
