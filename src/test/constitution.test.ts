@@ -118,3 +118,30 @@ describe('live constitutional dispatch', () => {
     expect(jurisdictionOf('Can I help you salt the hide?')).toBeUndefined();
   });
 });
+describe('Bartlett schema engine', () => {
+  it('a pressed unrecorded practice is rationalized by the dominant schema, labelled as hearsay', async () => {
+    const { schemaWeights, rationalizePractice } = await import('../lib/schemas');
+    const first = ask('Why do you hang dry reeds above the door?');
+    expect(first.memory.attention?.certainty).toBe('unknown');
+    const r = ask('Why?', first.memory);
+    expect(r.memory.attention?.layer).toBe('mythic');
+    expect(r.memory.attention?.certainty).toBe('interpretation');
+    expect(r.memory.fact?.source).toBe('interpretation');
+    const g = state.world!.communities.find(x => x.id === resident.communityId)!;
+    const w = schemaWeights(state, g);
+    const top = (Object.keys(w) as (keyof typeof w)[]).sort((a, b) => w[b] - w[a] || a.localeCompare(b))[0];
+    const rat = rationalizePractice(state, resident, 'Why do you hang dry reeds above the door?')!;
+    expect(rat.primary).toBe(top);
+    expect(rat.omitted).toContain('dry');
+    expect(rat.practice).toBe('hang reeds above the door');
+    expect(r.body).toContain('people here say');
+  });
+  it('schema choice follows community values, not randomness', async () => {
+    const { schemaWeights } = await import('../lib/schemas');
+    const g = state.world!.communities[0]!;
+    const pious = schemaWeights(state, { ...g, culture: { piety: 3, openness: -3 }, resentment: 0 });
+    const aggrieved = schemaWeights(state, { ...g, culture: { order: 3, thrift: 3 }, resentment: 12 });
+    expect(pious.purifying).toBeGreaterThan(pious.contractual);
+    expect(aggrieved.contractual).toBeGreaterThan(aggrieved.purifying);
+  });
+});
