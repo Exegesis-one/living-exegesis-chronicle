@@ -231,7 +231,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
   const p0 = parseSpeech(asked), life = lifeOf(c), m = mindOf(s, c), bio = biographyOf(s, c);
   const bond = mode.simulation ? 0 : c.bonds?.['player'] ?? 0;
-  const learning = mode.learning ?? (mode.simulation ? undefined : learningOf(s, c));
+  const learning = mode.learning ?? (mode.simulation ? undefined : c.playerLearning ?? learningOf(s, c));
   const definition = definitionAsked(p0.text);
   // Context first: an open council or argument is answered from the speaker's reading, never from
   // surface keywords; ambient talk only hands over questions about nature, tracing and meaning.
