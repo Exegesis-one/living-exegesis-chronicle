@@ -56,6 +56,7 @@ describe('bodily synthetic beliefs', () => {
     expect(bodilyReply(s, c, 'Can I join you?')).toBeUndefined();
     expect(bodilyReply(s, c, 'What is the weather?')).toBeUndefined();
     expect(bodilyReply(s, c, 'How do you work?')).toBeUndefined();
+    expect(bodilyReply(s, c, 'Why does your work matter?', { id: `incident:${c.id}:0` })).toBeUndefined();
     expect(bodilyClaim('tests any water with a finger before going near it, and owes Pat a debt they never name')).toBe('I test any water with a finger before going near it, and owe Pat a debt I never name');
   });
 });

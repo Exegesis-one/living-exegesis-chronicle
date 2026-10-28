@@ -16,7 +16,7 @@ export function bodilyClaim(claim: string): string {
   const verbs: Record<string, string> = { tests: 'test', sniffs: 'sniff', goes: 'go', owes: 'owe', keeps: 'keep', squints: 'squint', trusts: 'trust', smiles: 'smile', has: 'have', talks: 'talk', haggles: 'haggle', hoards: 'hoard', splits: 'split', notices: 'notice', counts: 'count', carries: 'carry', settles: 'settle', 'over-pays': 'over-pay' };
   const personal = claim.replace(/\bthey\b/g, 'I').replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me').replace(/\bthemselves\b/g, 'myself');
   return 'I ' + personal.replace(/(^|\band |\band still |\band always |\band never |\band only )([a-z-]+)\b/g, (all, lead: string, verb: string) => `${lead}${verbs[verb] ?? verb}`)
-    .replace(/^still talks\b/, 'still talk').replace(/^always splits\b/, 'always split');
+    .replace(/^I still talks\b/, 'I still talk').replace(/^I always splits\b/, 'I always split');
 }
 
 const terms = (t: string) => [...new Set((t.toLowerCase().match(/[a-z]+/g) ?? []).filter(w => w.length >= 3 && !new Set(['why', 'how', 'what', 'when', 'who', 'does', 'you', 'your', 'that', 'this', 'with', 'the', 'any', 'and', 'before', 'always', 'still', 'habit', 'habits', 'quirk', 'quirks']).has(w)).map(w => w.replace(/s$/, '')))];
@@ -28,7 +28,8 @@ export function bodilyReply(s: AmnesiacState, c: CharacterCard, input: string, p
   const nodes = incidentBeliefs(s, c);
   const generic = /\b(your (habits?|quirks?)|do you have (any )?(habits?|quirks?)|what (habits?|quirks?)|why do you do that)\b/.test(text);
   const inquiry = /^(why|how|what|when|who|where|do you|did you|can you|would you|tell me)\b/.test(text);
-  const follow = /^(why|how so|how do you know|what happened|who (was there|helped|was with you|taught you)|when|how old|what would change your mind|would you change|does that (prove|mean)|why do you do that)\b/.test(text);
+  const follow = /^(why( is that| do you do that)?|how so|how do you know|what happened|who (was there|helped|was with you|taught you)|when( was that| did (it|that) happen)?|how old( were you)?)[?.!]*$/.test(text)
+    || /^(what would change your mind|would you change|does that (prove|mean))\b/.test(text);
   if (!inquiry) return undefined;
   const query = terms(text);
   const scored = nodes.map(node => ({ node, score: query.filter(w => terms(node.claim).includes(w)).length })).sort((a, b) => b.score - a.score);
@@ -47,6 +48,6 @@ export function bodilyReply(s: AmnesiacState, c: CharacterCard, input: string, p
     const name = peer ? [...peer.entries].reverse().find(e => e.field === 'Name')?.value : undefined;
     body = `${name ? `${name} was there with me.` : 'I remember what happened better than everyone who was there.'} ${event}. Nobody taught me the habit; it followed from that.`;
   } else if (/^(when|how old)\b/.test(text)) body = `I was ${incident.age}, in year ${incident.year}. ${event}.`;
-  else if (/^(why|how do you know|what happened)\b/.test(text)) body = `${event}. Since then, ${habit.replace(/^I /, 'I ')}. One childhood incident is not proof of a rule for everyone; it is why I do it.`;
+  else if (/^(why|how do you know|what happened)\b/.test(text)) body = `${event}. Since then, ${habit}. One childhood incident is not proof of a rule for everyone; it is why I do it.`;
   return { body, node };
 }
