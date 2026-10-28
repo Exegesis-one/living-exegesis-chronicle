@@ -82,7 +82,7 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
   if (presence) return [presence.body];
   // Questions about the present scene are settled by the world model, then voiced in a learned frame.
   const sat = satisfy(sceneOf(s, c), asked);
-  if (sat) return [`${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`).text}`];
+  if (sat && sat.polar && !(sat.predicate === 'has' && !sat.holds)) return [`${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`).text}`];
   const trade = m.trade.toLowerCase();
   const r = readSentence(asked, trade), cap = capacitiesOf(c), life = lifeOf(c);
   const adept = cap.cunning + cap.plasticity >= 2;

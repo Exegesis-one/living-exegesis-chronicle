@@ -163,7 +163,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     // A question about the present scene is true or false in the resident's world model; answer the
     // truth value with its ground in a frame learned from their book, never by word association.
     const sat = !definitionAsked(asked) ? satisfy(sceneOf(s, c), asked) : undefined;
-    if (sat && (sat.polar || !['raining', 'snowing', 'cold', 'fair', 'windy'].includes(sat.predicate))) {
+    if (sat && /\?\s*$|^(?:is|are|do|does|have|has|can|where|what|who)\b/i.test(asked.trim()) && !(sat.predicate === 'has' && !sat.holds) && (sat.polar || !['raining', 'snowing', 'cold', 'fair', 'windy'].includes(sat.predicate))) {
       const said = voiced(personaOf(s, c), `${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`, prior?.recent ?? []).text}`, `${c.id}:${asked}`, true);
       return plainReply(said, 'scene', prior?.thread);
     }
