@@ -37,6 +37,10 @@ describe('speech fragment inquiries', () => {
     if (!span) throw new Error('Missing selection');
     expect(glossQuestions('bone', span, r.memory).some(q => q.id === 'reason')).toBe(false);
   });
+  it('actual craft replies expose their mentioned tools even without lexical categories', () => {
+    const r = answerDialogue(s, resident, 'Teach me about your work', '');
+    expect(dialogueSpans(s, resident, r.memory.reply, r.memory).some(x => x.kind === 'thread')).toBe(true);
+  });
   it('unknown phrase meanings do not fall into mythology or historical evidence', () => {
     const prior: ConversationMemory = { asked: '', reply: 'three knots above the door', turns: 1, recent: [] };
     const r = answerDialogue(s, resident, 'What do you mean by “three knots”?', '', prior);

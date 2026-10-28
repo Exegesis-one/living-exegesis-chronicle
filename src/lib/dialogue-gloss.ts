@@ -3,6 +3,7 @@ import { characterName, type AmnesiacState, type CharacterCard } from './amnesia
 import type { ConversationMemory } from './dialogue';
 import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
+import { tradeKit } from './resident-items';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
@@ -35,7 +36,10 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
     mention(a.object, 'thread', a.entityId);
-    if (a.domain === 'work') mention(a.subject, 'thread');
+    if (a.domain === 'work') {
+      mention(a.subject, 'thread');
+      for (const tool of tradeKit(a.subject).split(/,|\band\b/).map(x => x.trim()).filter(Boolean)) mention(tool, 'thread');
+    }
   }
   for (const match of reply.matchAll(/\b[A-Za-z][A-Za-z'-]{2,}\b/g)) {
     if (match.index === undefined) continue;
