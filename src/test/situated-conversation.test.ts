@@ -61,3 +61,25 @@ describe('language moves in a shared activity', () => {
     }
   });
 });
+describe('open prompts and craft reasons during shared work', () => {
+  const s = awaken(beginAmnesiac(() => 0.42, 60), 'Scholar', 'n', 'm');
+  const r = s.characters.find(c => c.communityId);
+  if (!r) throw new Error('Expected a resident');
+  const c = { ...r, bonds: { ...r.bonds, player: 2 } };
+  it('treats "Could I help you?" as answering the hand-or-company question', () => {
+    const a = answerDialogue(s, c, 'Can I join you?', '');
+    if (!a.memory.presence?.activity.working) return;
+    expect(a.memory.presence.prompt).toBe('hand-or-company');
+    const b = answerDialogue(s, c, 'Could I help you?', '', a.memory);
+    expect(b.body).not.toMatch(/offering a hand, or wanting company/);
+    expect(b.memory.presence?.helping).toBe(true);
+    expect(answerDialogue(s, c, 'just company', '', a.memory).memory.presence?.accepted).toBe(true);
+  });
+  it('answers "why that way" from the work method, not childhood beliefs', () => {
+    const a = answerDialogue(s, c, 'Can I join you?', '');
+    if (!a.memory.presence?.activity.working) return;
+    const b = answerDialogue(s, c, 'Why do you do it that way?', '', a.memory);
+    expect(b.body).toMatch(/^“Because /);
+    expect(b.body).not.toMatch(/when I was \d/);
+  });
+});
