@@ -39,10 +39,28 @@ export function exemplarFor(c: CharacterCard, index: number): ConversationExempl
   return { concern, question, followups: ['Why do you say that?', 'What would change your mind?'], reading: precedentFor(c, concern) };
 }
 
+// A real A:B::C:D comparison grounded in the speaker's own craft; kept local to avoid an import cycle.
+const ANALOGY_VEHICLE: [RegExp, string][] = [
+  [/net|fish|boat|harbour/, 'A net mender reads the knots before trusting the catch'],
+  [/smith|forge|iron/, 'A smith reads the colour of the iron before trusting the temper'],
+  [/weav|spin|loom/, 'A weaver reads the thread before trusting the cloth'],
+  [/wood|carp|join|cooper/, 'A carpenter reads the grain before trusting the joint'],
+  [/mason|stone|quarr/, 'A mason reads the face of the stone before trusting the wall'],
+  [/bak|mill/, 'A baker reads the dough before trusting the loaf'],
+  [/herd|shep/, 'A herder reads the flock before trusting the count'],
+  [/forag|gather/, 'A forager reads the leaf before trusting the root'],
+  [/clay|potter/, 'A potter reads the clay before trusting the firing'],
+  [/tann|leather|hide/, 'A tanner reads the hide before trusting the leather'],
+];
+export function analogyFor(c: CharacterCard): string {
+  const trade = (c.entries.find(e => e.field === 'Occupation')?.value ?? '').toLowerCase();
+  return ANALOGY_VEHICLE.find(([re]) => re.test(trade))?.[1] ?? 'Any hand reads the material before trusting the made thing';
+}
+
 /** Learned repairs preserve uncertainty instead of giving a dictionary recital or occupational veto. */
 export function cooperativeRepair(c: CharacterCard, subject: string | undefined, form: ConversationForm): string {
   const reading = precedentFor(c, subject ?? 'understanding');
-  if (form === 'explain') return `${subject ? `I have not settled what I think about ${subject}.` : 'I may have misunderstood.'} ${reading.maxim} What have you found yourself?`;
+  if (form === 'explain') return `${subject ? `I have not settled what I think about ${subject}. ${analogyFor(c)}; so I would read ${subject} before I trust what is said of it.` : 'I may have misunderstood.'} ${reading.maxim} What have you found yourself?`;
   if (form === 'boundary') return `I cannot claim to know ${subject ?? 'that'} well. Tell me what you have seen, and I can weigh it without pretending.`;
   return `${subject ? `I know something of ${subject}, but I may be taking your question the wrong way.` : 'Let me try to understand before I disagree.'} Are you asking what I believe, what I have seen, or what I would do?`;
 }

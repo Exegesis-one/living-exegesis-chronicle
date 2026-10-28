@@ -478,8 +478,11 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
       const taught = educatedReply(s, c, asked);
       const open = openReply(s, c, m, asked);
       const dismissive = /not something|little to say|no answer|no word we use|don't know the word|what has that to do/.test(open[0] ?? '');
-      const repair = learning && learning.openness >= 0.55 && dismissive
-        ? cooperativeRepair(c, conceptsMentioned(asked)[0]?.word, preferredForm(learning)) : undefined;
+      // Repair only when a real concept word was found; otherwise its subjectless fallback was one
+      // fixed sentence for every character. Without a subject the varied pools stay untouched.
+      const subject = conceptsMentioned(asked)[0]?.word;
+      const repair = learning && learning.openness >= 0.55 && dismissive && subject
+        ? cooperativeRepair(c, subject, preferredForm(learning)) : undefined;
       options = context.kind === 'ambient' ? [...(repair ? [repair] : []), ...open, ...bewildered(m, bond, asked, context, s, c)] : taught ? [taught] : bewildered(m, bond, asked, context, s, c);
       intent = p.act === 'nonsense' ? 'comment' : p.act; fact = undefined; next = undefined;
     }
