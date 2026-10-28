@@ -22,6 +22,8 @@ import { actionReply, type ConversationTransaction } from './conversation-action
 import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
 import { weatherAt } from './hydrology';
+import { sceneOf, satisfy, verdict } from './scene-model';
+import { framed } from './sentence-frames';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
 import { presenceReply, type SharedPresence } from './situated-conversation';
@@ -157,6 +159,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (/\b(what('s| is) your (trade|work|job|craft|occupation|calling)|what do you do( for a living)?|what are you\b(?! (doing|saying|after|talking))|what work do you)\b/.test(lowAsked)) {
       const m = mindOf(s, c);
       return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', prior?.thread?.kind === 'agenda' ? prior.thread : { kind: 'trade' });
+    }
+    // A question about the present scene is true or false in the resident's world model; answer the
+    // truth value with its ground in a frame learned from their book, never by word association.
+    const sat = !definitionAsked(asked) ? satisfy(sceneOf(s, c), asked) : undefined;
+    if (sat && /\?\s*$|^(?:is|are|do|does|have|has|can|where|what|who)\b/i.test(asked.trim()) && !(sat.predicate === 'has' && !sat.holds) && (sat.polar || !['raining', 'snowing', 'cold', 'fair', 'windy'].includes(sat.predicate))) {
+      const said = voiced(personaOf(s, c), `${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`, prior?.recent ?? []).text}`, `${c.id}:${asked}`, true);
+      return plainReply(said, 'scene', prior?.thread);
     }
     // Weather is real: the same sky the atlas shows.
     if (/\b(weather|rain|raining|wind|windy|cold|warm out|sky|storm|snow|season)\b/.test(lowAsked) && !/\b(myth|story|god)\b/.test(lowAsked)) {

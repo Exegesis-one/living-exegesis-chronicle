@@ -10,6 +10,8 @@ import { educatedReply } from './education';
 import { lifeOf } from './livelihood';
 import { capacitiesOf } from './niche';
 import type { Mind } from './mind';
+import { sceneOf, satisfy, verdict } from './scene-model';
+import { framed } from './sentence-frames';
 
 // Contractions keep their apostrophe through the word regex, so they need their own entries or a
 // stray "What's?" or "Anything?" is echoed back as the supposed topic.
@@ -78,6 +80,9 @@ export function readSentence(text: string, trade: string): OpenReading {
 export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: string): string[] {
   const presence = presenceReply(s, c, m, asked);
   if (presence) return [presence.body];
+  // Questions about the present scene are settled by the world model, then voiced in a learned frame.
+  const sat = satisfy(sceneOf(s, c), asked);
+  if (sat && sat.polar && !(sat.predicate === 'has' && !sat.holds)) return [`${verdict(sat)}${framed(s, c, sat.claim, sat.ground, `${c.id}:${asked}:frame`).text}`];
   const trade = m.trade.toLowerCase();
   const r = readSentence(asked, trade), cap = capacitiesOf(c), life = lifeOf(c);
   const adept = cap.cunning + cap.plasticity >= 2;
