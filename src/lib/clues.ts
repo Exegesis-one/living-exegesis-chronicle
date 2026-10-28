@@ -37,7 +37,7 @@ export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   out.push(c.companion
     ? { id: 'company', kind: 'company', label: 'Your companion', stem: 'Where should we go next', endings: ['?', ' — somewhere you know?'], weight: 4 }
     : { id: 'company', kind: 'company', label: 'Ask them along', stem: 'Will you come with me', endings: ['?', ' past the border?'], weight: (c.bonds?.[PLAYER_ID] ?? 0) > 0 ? 4 : 2 });
-  out.push({ id: 'work', kind: 'work', label: 'What they are doing', stem: `Why do you ${lower(act.doing).replace(/^(is |are )/, '')}`, endings: [' that way?', ' — who taught you?'], weight: 2 });
+  out.push({ id: 'work', kind: 'work', label: 'What they are doing', stem: `Watching you ${act.doing}`, endings: [' — why do you do it that way?', ' — who taught you?'], weight: 2 });
   return out;
 }
 

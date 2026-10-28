@@ -12,6 +12,7 @@ import { ownedItems } from '@/lib/inventory';
 import { playerCommunity } from '@/lib/community-text';
 import { interactionBetween } from '@/lib/text-interactions';
 import { resolveIntents, hypotheticalReply, type Intent } from '@/lib/intent';
+import { cluesNow, type Clue } from '@/lib/clues';
 import { IntelligibilityNote } from './TextFolio';
 
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic }
@@ -29,6 +30,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const [tone, setTone] = useState<ToneOption>('plain');
   const [ground, setGround] = useState<GroundKind | undefined>('witnessed');
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]);
+  const [spent, setSpent] = useState<string[]>([]), [clue, setClue] = useState<Clue | undefined>();
   const [intentText, setIntentText] = useState(''), [intent, setIntent] = useState<Intent | undefined>();
   const askRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -39,7 +41,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const say = (who: 'you' | 'them' | 'act', text: string, cite?: string) => setLines(l => [...l, { who, text, cite }].slice(-40));
   const ask = () => {
     const q = own.trim(); if (!q) return;
-    say('you', q); setOwn('');
+    say('you', q); setOwn(''); if (clue) { setSpent(x => [...x, clue.id]); setClue(undefined); }
     const chosen = intent; setIntent(undefined); setIntentText('');
     // An explicitly named hypothetical is answered as one, even mid-lesson.
     if (chosen?.id === 'hypothesize') { say('them', hypotheticalReply(c, q)); return; }
@@ -72,10 +74,10 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
     {!isHero && <>
-      <div className="space-y-1">
-        <input className="field" aria-label="Intent" placeholder="Say what you mean to do, in any words…" value={intentText} onChange={e => { setIntentText(e.target.value); setIntent(undefined); }} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && intents[0] && !intent) { e.preventDefault(); choose(intents[0]); } }} />
-        {intentText.trim() && !intent && <div className="flex flex-wrap gap-1">{intents.length ? intents.map(i => <Button key={i.id} size="sm" variant="outline" onClick={() => choose(i)}>{i.label}</Button>) : <span className="text-xs italic text-muted-foreground">No move by that name — just speak freely below.</span>}</div>}
-        {intent && <div className="flex flex-wrap items-center gap-1"><span className="label text-indigo">{intent.label}</span>{intent.stems.map(st => <Button key={st} size="sm" variant="ghost" onClick={() => { setOwn(st); askRef.current?.focus(); }}>{st}…</Button>)}</div>}
+      <div className="space-y-1" aria-label="Threads to pull">
+        <p className="label">Threads to pull</p>
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">{cluesNow(s, c, lines.length, spent).map(k => <button key={k.id} type="button" className={`panel p-2 text-left text-sm leading-snug hover:border-vermilion ${clue?.id === k.id ? 'border-vermilion' : ''}`} onClick={() => { if (k.kind === 'company' && !c.companion) { doRecruit(); setSpent(x => [...x, k.id]); return; } setClue(k); setOwn(k.stem); setTimeout(() => { const el = askRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }}><span className="label block text-indigo">{k.label}</span><span className="italic">“{k.stem}…”</span></button>)}</div>
+        {clue && <div className="flex flex-wrap items-center gap-1"><span className="text-xs italic text-muted-foreground">Finish it, or:</span>{clue.endings.map(e => <Button key={e} size="sm" variant="ghost" onClick={() => { setOwn(clue.stem + e); askRef.current?.focus(); }}>…{e.trim()}</Button>)}</div>}
       </div>
       <div className="flex gap-2"><input ref={askRef} className="field" aria-label="Ask anything" placeholder={lesson.active ? 'Teach by asking: why…? what if…?' : 'Ask anything…'} value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(); }} />
         <Button variant="outline" disabled={!own.trim()} onClick={ask}>Ask</Button></div>
