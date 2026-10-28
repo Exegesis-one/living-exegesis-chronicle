@@ -20,7 +20,7 @@ export interface EncounterTarget { communityId: string; residentId: string; topi
 export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string }) {
   const c = s.characters.find(x => x.id === residentId);
   const hero = heroOf(s);
-  const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string }[]>([]);
+  const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined }[]>([]);
   const [talk, setTalk] = useState<ParleyState>(freshParley);
   const [own, setOwn] = useState('');
   const [lesson, setLesson] = useState<Lesson>(freshLesson);
@@ -36,7 +36,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, trading]);
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
-  const say = (who: 'you' | 'them' | 'act', text: string) => setLines(l => [...l, { who, text }].slice(-40));
+  const say = (who: 'you' | 'them' | 'act', text: string, cite?: string) => setLines(l => [...l, { who, text, cite }].slice(-40));
   const ask = () => {
     const q = own.trim(); if (!q) return;
     say('you', q); setOwn('');
@@ -47,7 +47,9 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
     const p = parley(s, c.id, q, talk);
     setTalk(p.parley);
     if (p.handled) { setTalk(p.parley); setS(p.state); say(p.joined ? 'act' : 'them', p.reply); return; }
-    const r = askOwnQuestion(s, c.id, q); setS(r.state); say('them', r.reply);
+    const r = askOwnQuestion(s, c.id, q); setS(r.state);
+    const memory = r.state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation;
+    say('them', r.reply, memory?.fact?.cite);
   };
   const toggleLesson = () => { if (lesson.active) { setLesson(l => ({ ...l, active: false })); say('act', 'You end the lesson.'); return; } const r = startLesson(c); setLesson(r.lesson); say('act', r.reply); };
   const doRecruit = () => ask2('Will you come with me?');
@@ -86,7 +88,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <p key={i} className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>)}
+      {lines.map((l, i) => <div key={i}><p className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">

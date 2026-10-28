@@ -103,7 +103,7 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
   const concern = concernOf(d.question), cite = d.question.citation.cite;
   const outcome = (c: CharacterCard, won: boolean | null): Recollection => ({ withId: by, tick, cite,
     stance: won === null ? 'deferred' : won ? 'favoured' : 'denied',
-    text: won === null ? `${judge} left “${concern}” to custom.` : won ? `${judge} upheld my side on “${concern}”` : `${judge} ruled against me on “${concern}”` });
+    text: (won === null ? `${judge} left “${concern}” to custom.` : won ? `${judge} upheld my side on “${concern}”` : `${judge} ruled against me on “${concern}”`) + (decree.trim() ? ` The ruling was: “${decree.trim()}”` : '') });
   const askerWon = stance === 'asker' ? true : stance === 'interjector' ? false : null;
   const reactions: string[] = [];
   const characters = s.characters.map(c => {
