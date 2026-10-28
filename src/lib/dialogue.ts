@@ -167,7 +167,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       const why = explainEvent(s, c, asked);
       if (why) return plainReply(voiced(personaOf(s, c), why.line, `${c.id}:${asked}`, true), 'reasoned', { kind: 'belief', id: `event:${why.event.id}` });
       const fact = factQuery(s, c, asked);
-      if (fact) return plainReply(voiced(personaOf(s, c), `${fact.holds ? '' : 'No. '}${framed(s, c, fact.claim, fact.ground, `${c.id}:${asked}:fact`, prior?.recent ?? []).text}`, `${c.id}:${asked}`, true), 'scene', prior?.thread);
+      if (fact) return plainReply(voiced(personaOf(s, c), `${fact.holds ? '' : 'No. '}${fact.claim[0]!.toUpperCase()}${fact.claim.slice(1)} — ${fact.ground}.`, `${c.id}:${asked}`, true), 'scene', prior?.thread);
     }
     // A question about the present scene is true or false in the resident's world model; answer the
     // truth value with its ground in a frame learned from their book, never by word association.
