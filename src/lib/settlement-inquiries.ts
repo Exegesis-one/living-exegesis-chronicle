@@ -41,8 +41,9 @@ export function settlementInquiries(s: AmnesiacState, communityId?: string): Set
   }
   const eligible = communityId ? all.filter(x => x.communityId === communityId) : all;
   // Keep different settlements and evidence visible rather than four copies of one episode.
-  const selected: SettlementInquiry[] = [], used = new Set<string>();
-  for (const lead of eligible) {
+  const selected: SettlementInquiry[] = [], used = new Set<string>(), kinds = new Set<InquiryKind>();
+  const varied = eligible.filter(lead => { if (kinds.has(lead.kind)) return false; kinds.add(lead.kind); return true; });
+  for (const lead of [...varied, ...eligible]) {
     const key = lead.eventId ?? lead.id;
     if (used.has(key)) continue;
     used.add(key); selected.push(lead);
