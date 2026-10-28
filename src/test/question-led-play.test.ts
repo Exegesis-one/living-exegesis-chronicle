@@ -5,7 +5,7 @@ import { followUps } from '../lib/followups';
 import { settlementInquiries } from '../lib/settlement-inquiries';
 import { ledgerOf, type WorldEvent } from '../lib/events';
 import { voiced, personaOf } from '../lib/persona';
-import { eventAccount } from '../lib/world-facts';
+import { eventAccount, explainEvent } from '../lib/world-facts';
 import { parley, freshParley } from '../lib/parley';
 
 const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
@@ -60,6 +60,12 @@ describe('question-led play rules', () => {
     expect(eventAccount(s, c, event)).toContain('and I disputed inheritance');
     expect(eventAccount(s, c, event)).toContain('in my favour');
     expect(JSON.stringify(event)).toBe(before);
+  });
+  it('a ruling about death cannot be replaced by an unrelated death or flood', () => {
+    const ruling = { ...event, text: 'The arbiter heard the parties on the first death and inheritance and found for the first.' };
+    const world: AmnesiacState = { ...s, world: { ...worldBase, events: [...ledgerOf(s), ruling] } };
+    expect(explainEvent(world, c, `Why did ${ruling.text}?`)?.event.id).toBe(ruling.id);
+    expect(answerDialogue(world, c, `Why did ${ruling.text}?`, '').body).toContain('in my favour');
   });
   it('temperament cannot attach an oath to gratitude, apology or admitted ignorance', () => {
     const p = { ...personaOf(s, c), temperament: 'irritable' as const, oath: 'Rot it', terse: false };

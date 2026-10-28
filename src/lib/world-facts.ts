@@ -117,7 +117,11 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   if (!/^(why|how come|what caused|what made|how did)\b/.test(t)) return undefined;
   const kind = KIND_WORDS.find(([, re]) => re.test(t))?.[0];
   const tokens = t.split(' ').filter(w => w.length > 3 && !['why', 'did', 'does', 'what', 'happen', 'happened', 'there', 'that', 'come', 'caused', 'made'].includes(w));
-  const pool = ledgerOf(s).filter(e => !kind || e.kind === kind);
+  const history = ledgerOf(s);
+  // A quoted/complete ledger account fixes the subject even when its concern contains another
+  // event-kind word (e.g. a ruling about death). Collateral nouns cannot replace that episode.
+  const exact = history.find(e => norm(e.text).length > 20 && t.includes(norm(e.text)));
+  const pool = exact ? [exact] : history.filter(e => !kind || e.kind === kind);
   if (!kind && !tokens.length) return undefined;
   const hits = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w)).length;
   const score = (e: WorldEvent) => hits(e) * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
