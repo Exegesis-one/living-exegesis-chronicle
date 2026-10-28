@@ -175,3 +175,7 @@
 ## Live conversation repairs
 - [x] Route personal goals before bargaining, remember accepted exchanges, resolve item follow-ups and acknowledge gifts without inventing payment or recruitment.
 - [x] Verify the reported conversation, rejected offers, save/reload and the live barter flow (47 targeted tests; live gift acknowledgement and item follow-up persisted after reload).
+## Situated follow-through
+- [x] Talk box and actions sit directly under the character's picture; transcript follows.
+- [x] Open prompts ("a hand, or company?") resolve from the player's next answer; help offers move into shared work.
+- [x] "Why that way?" during work answers from the trade's method, not childhood beliefs.
