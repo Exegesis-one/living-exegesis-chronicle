@@ -10,22 +10,21 @@ import { lifeOf } from './livelihood';
 import { PLAYER_ID } from './dispute';
 import { ledgerOf } from './events';
 import { bodilyClaim } from './bodily-beliefs';
+import { eventQuestion } from './world-facts';
 
 export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work';
 export interface Clue { id: string; kind: ClueKind; label: string; stem: string; endings: string[]; weight: number }
 
 const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
-const clip = (t: string, n = 8) => t.replace(/[.;:,]+$/, '').split(/\s+/).slice(0, n).join(' ');
-const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 /** All candidate clues for one resident, strongest anomaly first. */
 export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const out: Clue[] = [];
   const life = lifeOf(c), act = activityOf(s, c);
   const quirk = incidentsOf(s, c).at(-1)?.quirk;
-  if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Why do you ${bodilyClaim(quirk.split(/,| and /)[0] ?? quirk).replace(/^I /, '')}`, endings: ['?', ' — what happened to you?'], weight: 7 });
+  if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Why do you ${bodilyClaim(quirk.split(/,| and /)[0] ?? quirk).replace(/^I /, '').replace(/\bI\b/g, 'you').replace(/\bmy\b/g, 'your')}`, endings: ['?', ' — what happened to you?'], weight: 7 });
   const ev = [...ledgerOf(s)].reverse().find(e => e.witnesses?.includes(c.id) || (e.settlementId && e.settlementId === c.communityId && e.kind !== 'founding'));
-  if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: `Why did ${lower(ev.text.replace(/\.$/, ''))}`, endings: ['?', ' — what explains it?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
+  if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: eventQuestion(ev).replace(/ happen\?$/, ''), endings: [' happen?', ' — what explains it?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
   const sour = neighbourhoodOf(s, c).filter(m => m.tone === 'bitter' || m.tone === 'wary').sort((a, b) => b.count - a.count)[0];
   const other = sour && s.characters.find(x => x.id === sour.otherId);
   if (other) out.push({ id: `neighbour:${other.id}`, kind: 'neighbour', label: 'A sour neighbour', stem: `What lies between you and ${characterName(other, 0)}`, endings: ['?', ' — what did they do?'], weight: sour.tone === 'bitter' ? 7 : 5 });

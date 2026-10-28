@@ -99,6 +99,9 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
 export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
+export function eventQuestion(event: WorldEvent): string {
+  return `Why did the ${event.kind} of year ${event.year}${event.arbitration ? ` about ${event.arbitration.domain}` : ''} happen?`;
+}
 
 /** Project an arbitration record through the actual participant, without rewriting its evidence. */
 export function eventAccount(s: AmnesiacState, c: CharacterCard, event: WorldEvent): string {
@@ -118,14 +121,16 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const kind = KIND_WORDS.find(([, re]) => re.test(t))?.[0];
   const tokens = t.split(' ').filter(w => w.length > 3 && !['why', 'did', 'does', 'what', 'happen', 'happened', 'there', 'that', 'come', 'caused', 'made'].includes(w));
   const history = ledgerOf(s);
+  const addressedYear = t.match(/\byear\s+(\d+)\b/)?.[1];
+  const addressedKind = history.find(e => t.includes(`the ${e.kind} of year`))?.kind;
   // A quoted/complete ledger account fixes the subject even when its concern contains another
   // event-kind word (e.g. a ruling about death). Collateral nouns cannot replace that episode.
-  const exact = history.find(e => norm(e.text).length > 20 && t.includes(norm(e.text)));
-  const pool = exact ? [exact] : history.filter(e => !kind || e.kind === kind);
+  const exact = history.find(e => norm(e.text).length > 20 && t.includes(norm(e.text)) && (!addressedYear || e.year === Number(addressedYear)));
+  const pool = exact ? [exact] : history.filter(e => (!addressedKind && !kind || e.kind === (addressedKind ?? kind)) && (!addressedYear || e.year === Number(addressedYear)) && (!addressedYear || !e.arbitration || !/\babout\b/.test(t) || t.includes(`about ${e.arbitration.domain}`)));
   if (!kind && !tokens.length) return undefined;
   const hits = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w)).length;
   const score = (e: WorldEvent) => hits(e) * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
-  const ranked = pool.filter(e => (!e.settlementId || e.settlementId === c.communityId || e.witnesses?.includes(c.id)) && (kind || hits(e) >= 2)).map(e => [e, score(e)] as const).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
+  const ranked = pool.filter(e => (!e.settlementId || e.settlementId === c.communityId || e.witnesses?.includes(c.id)) && (addressedKind || kind || hits(e) >= 2)).map(e => [e, score(e)] as const).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
   const event = ranked[0]?.[0];
   if (!event) return undefined;
   const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
