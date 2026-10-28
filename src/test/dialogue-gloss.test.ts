@@ -56,3 +56,11 @@ describe('speech fragment inquiries', () => {
     expect(r.memory.fact).toBeUndefined();
   });
 });
+describe('situated glosses', () => {
+  it('chained word questions never recite dictionary definitions', () => {
+    const a = answerDialogue(s, resident, 'What do you mean by “holm”?', '', { asked: '', reply: 'There is no holm near here.', turns: 1, recent: [] });
+    expect(a.memory.reply).not.toMatch(/I mean:/);
+    const b = answerDialogue(s, resident, 'What do you mean by “river”?', '', { ...a.memory, reply: a.memory.reply + ' A river, then.' });
+    expect(b.memory.reply).toMatch(/lectures on words/);
+  });
+});

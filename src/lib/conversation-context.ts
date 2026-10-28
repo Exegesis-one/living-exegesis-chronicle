@@ -97,6 +97,25 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
   return process;
 }
 
+/** Residents explain words from their own work, place and the sentence they spoke — never by
+ * reciting a dictionary. A gloss of a gloss is refused: people do not lecture on words. */
+export function situatedGloss(s: AmnesiacState, c: CharacterCard, word: string, prior: ConversationMemory | undefined, sense?: string, reason?: string): string {
+  const w = word.toLowerCase();
+  if (reason) return `When I said ${word}, I meant it because ${reason.replace(/\.$/, '').replace(/^./, x => x.toLowerCase())}.`;
+  if (prior?.attention?.inquiry === 'meaning' && prior.attention.domain === 'discourse')
+    return `I don't hold lectures on words. You know what ${/^[aeiou]/.test(w) ? 'an' : 'a'} ${word} is as well as I do — ask me about something I've seen.`;
+  const trade = tradeOf(c), method = workMethod(trade), kit = (nicheOf(trade)?.kit ?? tradeKit(trade)).toLowerCase();
+  if (kit.includes(w) || method.action.toLowerCase().includes(w) || method.condition.toLowerCase().includes(w))
+    return `It's part of my day as a ${trade}. When I ${method.action}, that's what I mean by ${word} — the thing in my hands, not the word in a book.`;
+  const place = s.places.find(p => p.name.toLowerCase().includes(w) && prior?.reply.includes(p.name));
+  if (place) return `It's in the name of ${place.name}, that's all. Whoever named the place saw one, maybe; I never have, not here.`;
+  const sentence = prior?.reply.split(/(?<=[.!?])\s+/).find(x => x.toLowerCase().includes(w))?.trim();
+  const plain = sense?.split(/[;:.]/)[0]?.trim().replace(/^(an?|the)\s+/i, '').toLowerCase();
+  if (sentence && plain) return `Just ${/^[aeiou]/.test(plain) ? 'an' : 'a'} ${plain}, the ordinary sort. I only meant what I said: “${sentence.replace(/[.!?]$/, '')}.”`;
+  if (plain) return `The ordinary thing — ${plain}. Nothing more to it than you'd see for yourself.`;
+  return `I can't put ${word} plainer than I said it. That phrase alone doesn't carry a reason or a history.`;
+}
+
 /** Resolve context and answer only within it. Undefined leaves an explicit new social move to
  * the ordinary planner. Short presses, pronouns and repairs cannot search an unrelated domain. */
 export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
@@ -109,7 +128,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const lexical = /^[a-z'-]+$/i.test(gloss) ? dictionaryEntry(gloss) : undefined;
     const related = source && [source.claim, source.ground ?? '', previous?.object ?? ''].some(x => x.toLowerCase().includes(gloss.toLowerCase()));
     const context = makeContext('the phrase', gloss, 'discourse', 'meaning', text, [], previous);
-    const body = lexical ? `By ${gloss}, I mean: ${lexical.gloss}` : related && source.ground ? `When I said ${gloss}, my reason was: ${source.ground}.` : `I cannot give a more precise explanation of ${gloss}. That phrase alone does not establish a reason or a history.`;
+    const body = situatedGloss(s, c, gloss, prior, lexical?.gloss, related && source?.ground ? source.ground : undefined);
     return { body, context: { ...context, exhausted: true, certainty: 'unknown' }, intent: lexical ? 'definition' : 'inquiry-boundary' };
   }
   if (prior?.presence && presenceMove(text, prior.presence)) return undefined;
