@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## Interactive dialogue glosses
+- [x] Add grounded clickable phrases and free highlighting with inline inquiry choices; preserve typed questions.
+- [x] All 465 tests passed. Played real craft reply → tool click → meaning answer and arbitrary text highlight → bounded answer; save/reload and 883×889 view checked with no page errors or overflow. NPC attentional learning remains a separate future phase.
 ## Dialogue constitution: Phases 2 and 4
 - [x] Enforce four operation-first jurisdictions without disrupting offers, companions or council evidence.
 - [x] Keep explanations on supported single-step links, with bounded ignorance and evidence-grounded inquiry leads.

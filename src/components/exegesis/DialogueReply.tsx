@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
+import type { ConversationMemory } from '@/lib/dialogue';
+import { dialogueSpans, glossQuestions, selectedSpan, type DialogueSpan } from '@/lib/dialogue-gloss';
+
+/** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
+export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
+  const [selected, setSelected] = useState<DialogueSpan>();
+  const spans = dialogueSpans(s, resident, text, memory);
+  const capture = (el: HTMLParagraphElement) => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return;
+    const before = range.cloneRange();
+    before.selectNodeContents(el); before.setEnd(range.startContainer, range.startOffset);
+    const span = selectedSpan(text, before.toString().length, before.toString().length + range.toString().length);
+    if (span) setSelected(span);
+  };
+  const pieces = [];
+  let cursor = 0;
+  for (const span of spans) {
+    pieces.push(text.slice(cursor, span.start));
+    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) setSelected(span); }}>{span.text}</Button>);
+    cursor = span.end;
+  }
+  pieces.push(text.slice(cursor));
+  const questions = selected ? glossQuestions(text, selected, active ? memory : undefined) : [];
+  return <div>
+    <p className="break-words leading-snug" data-dialogue-reply onPointerUp={e => capture(e.currentTarget)} onKeyUp={e => capture(e.currentTarget)} onTouchEnd={e => capture(e.currentTarget)}>{pieces}</p>
+    {selected && <div className="mt-2 space-y-2 border-l-2 border-vermilion py-1 pl-3" aria-label="Phrase inquiry">
+      <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words font-display text-indigo">“{selected.text}”</p><Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Close phrase inquiry" onClick={() => setSelected(undefined)}><X /></Button></div>
+      <div className="flex flex-wrap gap-1">{questions.map(q => <Button key={q.id} type="button" size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1 text-left" title={q.question} onClick={() => { setSelected(undefined); window.getSelection()?.removeAllRanges(); onAsk(q.question); }}>{q.label}</Button>)}</div>
+    </div>}
+  </div>;
+}

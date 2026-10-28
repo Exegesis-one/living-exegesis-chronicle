@@ -16,6 +16,7 @@ import { eventAccount } from './world-facts';
 import { jurisdictionOf, legalEscalation, normalizeInquiry, type Jurisdiction } from './jurisdiction';
 import { presenceMove } from './situated-conversation';
 import { incidentsOf } from './upbringing';
+import { dictionaryEntry } from './dictionary';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -100,6 +101,17 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
  * the ordinary planner. Short presses, pronouns and repairs cannot search an unrelated domain. */
 export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
   const t = normalizeInquiry(text), previous = prior?.attention;
+  // Quoted glosses examine exactly the selected speech. Lexical meaning is not historical proof.
+  const gloss = text.trim().match(/^What do you mean by [“"](.{1,160})[”"]\?$/i)?.[1];
+  if (gloss) {
+    const attested = prior?.reply.toLowerCase().includes(gloss.toLowerCase());
+    const source = attested ? previous?.trail[previous.cursor] : undefined;
+    const lexical = /^[a-z'-]+$/i.test(gloss) ? dictionaryEntry(gloss) : undefined;
+    const related = source && [source.claim, source.ground ?? '', previous?.object ?? ''].some(x => x.toLowerCase().includes(gloss.toLowerCase()));
+    const context = makeContext('the phrase', gloss, 'discourse', 'meaning', text, [], previous);
+    const body = lexical ? `By ${gloss}, I mean: ${lexical.gloss}` : related && source.ground ? `When I said ${gloss}, my reason was: ${source.ground}.` : `I cannot give a more precise explanation of ${gloss}. That phrase alone does not establish a reason or a history.`;
+    return { body, context: { ...context, exhausted: true, certainty: 'unknown' }, intent: lexical ? 'definition' : 'inquiry-boundary' };
+  }
   if (prior?.presence && presenceMove(text, prior.presence)) return undefined;
   if (prior?.social?.move && shortPress(text)) return undefined;
   const selected = jurisdictionOf(text, previous, prior?.thread?.kind === 'incident');
