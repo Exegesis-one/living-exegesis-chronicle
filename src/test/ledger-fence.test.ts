@@ -4,7 +4,8 @@ import { ledgerOf, recordWorldEvent, type WorldEvent } from '../lib/events';
 import { recordVisitInteraction } from '../lib/text-interactions';
 import { cluesFor } from '../lib/clues';
 import { explainEvent } from '../lib/world-facts';
-import { decodeBook, encodeBook } from '../lib/book-save';
+import { compressBook, decodeBook, encodeBook, prepareBook } from '../lib/book-save';
+import { separateConversationHistory } from '../lib/conversation-archive';
 
 const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
 const resident = base.characters.find(c => c.communityId && c.communityId !== base.playerCommunityId);
@@ -19,6 +20,7 @@ describe('Phase 1 ledger fence', () => {
   it('recording a spoken visit does not add a historical event', () => {
     const next = recordVisitInteraction(base, resident.communityId ?? '', speech, citation, resident.id);
     expect(ledgerOf(next)).toEqual(ledgerOf(base));
+    expect(next.conversationArchive?.at(-1)?.text).toBe(speech);
   });
   it('legacy dialogue cannot become a conversational event clue', () => {
     expect(cluesFor(contaminated, resident).some(c => c.id === `event:${legacy.id}`)).toBe(false);
@@ -29,6 +31,27 @@ describe('Phase 1 ledger fence', () => {
   it('loading an old book removes speech from historical storage', () => {
     const loaded = decodeBook(encodeBook(contaminated));
     expect(loaded.world?.events?.some(e => e.id === legacy.id)).toBe(false);
+    expect(loaded.conversationArchive?.find(e => e.id === legacy.id)).toEqual({ ...legacy, kind: undefined, recordType: 'conversation', originalKind: 'trade' });
+  });
+  it('archive metadata survives compressed reload and migration does not duplicate it', () => {
+    const cleaned = separateConversationHistory(contaminated);
+    const loaded = decodeBook(compressBook(cleaned));
+    expect(loaded.conversationArchive).toEqual(cleaned.conversationArchive);
+    expect(separateConversationHistory(cleaned)).toBe(cleaned);
+    expect(prepareBook(contaminated).world?.events?.some(e => e.id === legacy.id)).toBe(false);
+  });
+  it('the generic event writer cannot reintroduce a legacy spoken record', () => {
+    const next = recordWorldEvent(base, legacy);
+    expect(ledgerOf(next)).toEqual(ledgerOf(base));
+    expect(next.conversationArchive?.at(-1)?.id).toBe(legacy.id);
+    expect(recordWorldEvent(next, legacy).conversationArchive).toHaveLength(1);
+  });
+  it('same-community visits are archived without being promoted to history', () => {
+    const home = base.playerCommunityId;
+    if (!home) throw new Error('Need a home');
+    const next = recordVisitInteraction(base, home, speech, citation, resident.id);
+    expect(next.conversationArchive?.at(-1)?.text).toBe(speech);
+    expect(ledgerOf(next)).toEqual(ledgerOf(base));
   });
   it('real cross-community rulings and transactions remain historical', () => {
     const ruling: WorldEvent = { ...legacy, id: 'text-resolution-case', kind: 'ruling', text: 'The council upheld the common boundary.' };
