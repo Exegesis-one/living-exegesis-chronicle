@@ -103,7 +103,7 @@ export function resolveDispute(s: AmnesiacState, d: Dispute, stance: Stance, dec
   const concern = concernOf(d.question), cite = d.question.citation.cite;
   const outcome = (c: CharacterCard, won: boolean | null): Recollection => ({ withId: by, tick, cite,
     stance: won === null ? 'deferred' : won ? 'favoured' : 'denied',
-    text: won === null ? `${judge} left “${concern}” to custom.` : won ? `${judge} upheld my side on “${concern}”` : `${judge} ruled against me on “${concern}”` });
+    text: (won === null ? `${judge} left “${concern}” to custom.` : won ? `${judge} upheld my side on “${concern}”` : `${judge} ruled against me on “${concern}”`) + (decree.trim() ? ` The ruling was: “${decree.trim()}”` : '') });
   const askerWon = stance === 'asker' ? true : stance === 'interjector' ? false : null;
   const reactions: string[] = [];
   const characters = s.characters.map(c => {
@@ -223,7 +223,9 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   // Repetition is keyed on the question's topic, not the reply text, which always varies.
   const topic = questionTopicOf(asked);
   const recent = [...(c.recollections ?? [])].filter(r => r.withId === PLAYER_ID && r.stance === 'asked').slice(-3).map(r => questionTopicOf(r.text.replace(/^The stranger asked me: “|”$/g, '')));
-  const repeated = recent.includes(topic);
+  // Successive short why moves traverse different evidence edges; they are not repetition
+  // merely because the typed question is identical.
+  const repeated = recent.includes(topic) && !memory.attention;
   const reply = repeated ? `${['You asked me that already.', 'We have been over this.', 'That again?'][recent.length % 3]} ${rubric.reply}` : rubric.reply;
   const hostile = /(fool|idiot|stupid|shut up|liar)/i.test(asked);
   const learned = learnFromPlayer(c, learningOf(s, c), repeated ? 'boundary' : /\?/.test(asked) ? 'inquire' : 'explain', { turns: 1, grounded: repeated ? 0 : 1, reciprocal: /\?/.test(asked) ? 1 : 0, repairs: 0, repetition: repeated ? 1 : 0, hostile });

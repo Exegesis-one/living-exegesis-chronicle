@@ -12,9 +12,10 @@ import { rubricReply } from './rubric';
 import type { ConversationMemory } from './dialogue';
 
 import { councilContext } from './hermeneutic-dialogue';
+import { councilInquiry } from './council-inquiry';
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
-export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
+export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string | undefined; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
 export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
@@ -63,6 +64,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
   speakers.forEach((id, i) => {
     const c = s.characters.find(x => x.id === id);
     if (!c) return;
+    if (move === 'ask' && toId && toId !== id) return;
     const rivalId = speakers[1 - i];
     const addressed = !toId || toId === id;
     const pool = groundsFor(s, c, d, rivalId);
@@ -80,6 +82,15 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
     const who = nameOf(c);
     // A direct question gets a direct answer from the person's own life, not a recited argument.
     if (move === 'ask' && said.trim() && addressed) {
+      const inquiry = councilInquiry(s, c, d, said, conversations[id]);
+      if (inquiry) {
+        const prev = conversations[id];
+        conversations[id] = { ...prev, asked: said, reply: inquiry.body, turns: (prev?.turns ?? 0) + 1, recent: [...(prev?.recent ?? []), inquiry.body].slice(-24), attention: inquiry.context,
+          fact: inquiry.step ? { topic: 'case', claim: inquiry.step.claim, source: inquiry.step.certainty === 'observed' ? 'observed' : inquiry.step.certainty === 'reported' ? 'heard' : 'interpretation', cite: inquiry.step.cite } : prev?.fact };
+        const citation = inquiry.step?.cite ? pool.find(g => g.citation?.cite === inquiry.step?.cite)?.citation : undefined;
+        log.push({ speakerId: id, kind: 'opinion', round, grounds: inquiry.step?.id, text: `${who}: “${inquiry.body}”`, citation, eventId: inquiry.step?.eventId });
+        return;
+      }
       const result = rubricReply(s, c, said, undefined, conversations[id], councilContext(d));
       conversations[id] = result.memory;
       const w = result.memory.warning;

@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Explanatory attention engine
+- [x] Share context, object, inquiry, certainty and evidence-linked explanatory trails across visits, lessons and councils.
+- [x] Preserve short follow-ups and repairs; stop at honest knowledge boundaries without inventing higher lore.
+- [x] Keep council evidence on the case and addressed speakers; separate spoken accounts from citation metadata.
+- [x] Fix trade-object parsing; 417 regressions passed. Played a trained salt-boiler inquiry, addressed council evidence questions and ruling; Chronicle ruling read back after reload, with no page errors. Missing historical causes remain unknown rather than fabricated.
 ## Bodily experience and belief
 - [x] Add childhood quirks as witnessed peripheral beliefs without attributing them to teachers.
 - [x] Answer habit questions and follow-up reasons from the same childhood incident, including lessons.

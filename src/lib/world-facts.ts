@@ -9,7 +9,7 @@ import { activityOf } from './pastime';
 import { ownedItems } from './inventory';
 import { kinAge } from './kinship';
 import { ledgerOf, distanceTo, type WorldEvent, type EventKind } from './events';
-import { stanceOf, type EpistemicStance } from './belief-web';
+import { webOf } from './belief-web';
 
 export interface Fact { relation: string; holds: boolean; claim: string; ground: string }
 
@@ -68,7 +68,7 @@ export function factQuery(s: AmnesiacState, c: CharacterCard, text: string): Fac
       : { relation: 'Location(town)', holds: true, claim: `${m.town.name} is ${bearing(s, home, m.town.id)}`, ground: 'that is the way people walk to it' };
     const noun = where.replace(/^(the|a|an|your|some)\s+/, '').split(' ')[0]?.replace(/s$/, '') ?? '';
     if (noun.length > 2) {
-      const blds = (s.world?.buildings ?? []).filter(b => b.completedTick !== undefined && b.state !== 'ruined' && `${b.name} ${b.use ?? ''}`.toLowerCase().includes(noun));
+      const blds = (s.world?.buildings ?? []).filter(b => b.completedTick !== undefined && b.state !== 'ruined' && `${b.name} ${b.use ?? ''}`.toLowerCase().split(/[^a-z]+/).some(w => w.replace(/s$/, '') === noun));
       const mine = blds.find(b => b.communityId === home), other = blds.find(b => b.communityId !== home);
       if (mine) return { relation: 'Stands(building)', holds: true, claim: `${mine.name} stands here in ${here?.name ?? 'this place'}`, ground: `${by(mine.builderId) ? nm(by(mine.builderId)!) : 'someone before my time'} raised it` };
       if (other) return { relation: 'Stands(building)', holds: true, claim: `there is none here, but ${townOf(s, other.communityId)?.name ?? 'another place'} has ${other.name}`, ground: `that is ${bearing(s, home, other.communityId)}` };
@@ -98,15 +98,7 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['harvest', /\bharvest\w*/], ['omen', /\bomen\w*|\bsign\b/], ['ruling', /\bruling|\bverdict|\bdecided/], ['custom', /\bcustom\w*|\btook up/],
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
-/** Each stance reads the same cause into a different reason. */
-const REASONS: Record<EpistemicStance, Partial<Record<EventKind, string>> & { any: string }> = {
-  traditionalist: { any: 'we let the old ways lapse, and things that are let lapse come back on you', flood: 'the river was owed its due and nobody paid it', blight: 'the first sheaf went unoffered', wreck: 'they put out on a day the elders would never have sailed', founding: 'the ground called them, the way it called our grandparents', crime: 'the young no longer fear what their elders feared' },
-  strongman: { any: 'those who hold the stores let it happen, because it cost them nothing', flood: 'the banks were never raised, and the ones who should have paid for it kept their coin', blight: 'the good seed went to the big households and the rest of us planted husks', crime: 'hungry people take, and full people call it a crime', ruling: 'the arbiter knew whose side the bread was buttered on' },
-  jurist: { any: 'someone neglected what was theirs to keep, and nobody held them to it', flood: 'the dykes were nobody\'s charge, so nobody kept them', wreck: 'the boat was sent out unsound and no one checked it', repurpose: 'the builder\'s heirs let it go and no rule made them mend it', ruling: 'the reasons on the better side were stronger' },
-  sophist: { any: 'it depends who you ask, and each tells it to his own profit', flood: 'the priests say sin, the reeve says rain; both like the answer that suits them' },
-  common: { any: 'that is how the world goes; it does not ask leave', flood: 'heavy rain upriver, and the water has to go somewhere', blight: 'a wet season, and the rot gets in', wreck: 'the sea is the sea', death: 'everyone comes to it' },
-};
-export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string }
+export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
 
 /** Answer "why did [event] happen?" from the ledger (cause) and the resident's stance (reason). */
 export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): Explanation | undefined {
@@ -116,16 +108,17 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const tokens = t.split(' ').filter(w => w.length > 3 && !['why', 'did', 'does', 'what', 'happen', 'happened', 'there', 'that', 'come', 'caused', 'made'].includes(w));
   const pool = ledgerOf(s).filter(e => !kind || e.kind === kind);
   if (!kind && !tokens.length) return undefined;
-  const score = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().includes(w)).length * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
-  const ranked = pool.map(e => [e, score(e)] as const).filter(([, n]) => kind || n >= 2).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
+  const hits = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w)).length;
+  const score = (e: WorldEvent) => hits(e) * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
+  const ranked = pool.filter(e => (!e.settlementId || e.settlementId === c.communityId || e.witnesses?.includes(c.id)) && (kind || hits(e) >= 2)).map(e => [e, score(e)] as const).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
   const event = ranked[0]?.[0];
   if (!event) return undefined;
   const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
-  const dist = event.witnesses?.includes(c.id) ? 'witnessed' : distanceTo(event.year, age, now);
-  const stance = stanceOf(c), table = REASONS[stance];
-  const reason = table[event.kind] ?? table.any;
+  const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
+  const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
+  const reason = reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
   const cause = event.text.replace(/\.$/, '');
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. Why? ${reason[0]!.toUpperCase()}${reason.slice(1)}.${stance === 'sophist' ? '' : ' Others here will tell it differently.'}`;
-  return { event, cause, reason, distance: dist, line };
+  const line = `In year ${event.year}, ${cause} — ${how}. Why? ${reason[0]!.toUpperCase()}${reason.slice(1)}.`;
+  return { event, cause, reason, distance: dist, line, ground: reading?.ground.text, cite: reading?.ground.cite };
 }

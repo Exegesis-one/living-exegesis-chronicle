@@ -7,9 +7,10 @@ import { nicheOf } from './niche';
 import { tradeKit } from './resident-items';
 import { workMethod } from './work-method';
 import { bodilyReply } from './bodily-beliefs';
+import { contextualAnswer, type ConversationContext } from './conversation-context';
 
 export interface TaughtSkill { name: string; domain: string; depth: number; fromId: string; tick: number; socratic: boolean }
-export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number; incidentId?: string | undefined }
+export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number; incidentId?: string | undefined; attention?: ConversationContext | undefined }
 export const freshLesson = (): Lesson => ({ active: false, turns: 0, insight: 0, patience: 0, studentWords: [], depth: 0 });
 
 interface Domain { id: string; words: RegExp; skill: [string, string, string]; naive: string[]; doubt: string[]; practice: string; theory: string }
@@ -115,6 +116,8 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   };
   const bodily = bodilyReply(s, c, raw, { id: lesson.incidentId, reply: said.at(-1) });
   if (bodily) return tick(`${n}: "${bodily.body}"`, { incidentId: bodily.node.id });
+  const attended = contextualAnswer(s, c, raw, { asked: asked.at(-1) ?? '', reply: said.at(-1) ?? '', turns: lesson.turns, recent: said, attention: lesson.attention });
+  if (attended) return tick(`${n}: "${attended.body}"`, { attention: attended.context, ...(attended.context.domain === 'work' ? { domain: 'craft' } : {}) });
   if (/^(no[,.]? )?(that'?s )?not what i (asked|meant)|^you (didn'?t|did not|haven'?t) answer|^answer (the|my) question|^that'?s not (it|an answer)|^i asked\b/i.test(raw)) {
     const last = [...asked].reverse().find(q => /\?|^(what|how|why|where|who|which|do|does|is|are|can)\b/i.test(q));
     return tick(last ? `${n} reddens. "Sorry — you asked ${last.replace(/[?.!]+$/, '').toLowerCase()}. Plainly: ${craftAnswer(trade, last)}"` : `${n} frowns. "Then ask it again, plainer, and I'll answer it straight."`);

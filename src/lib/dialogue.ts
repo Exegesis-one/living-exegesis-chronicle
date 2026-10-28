@@ -27,6 +27,7 @@ import { explainEvent, factQuery } from './world-facts';
 import { framed } from './sentence-frames';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
+import { contextualAnswer, attentionFromFact, type ConversationContext } from './conversation-context';
 import { presenceReply, type SharedPresence } from './situated-conversation';
 import { bodilyReply } from './bodily-beliefs';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
@@ -39,7 +40,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'agenda' | 'incident' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
+export interface ConversationMemory { attention?: ConversationContext | undefined; asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -89,6 +90,13 @@ export function agendaStage(id?: string): { src: 'w' | 'p'; stage: number; steer
 }
 
 /** A spoken inventory names a few distinct things, as a person would, not a ledger dump. */
+/** Prepositions and people are arguments of the act, never goods. */
+export function tradeObject(text: string): string | undefined {
+  const phrase = text.match(/\b(?:sell|buy|trade|swap|barter|exchange)\s+(.+)/i)?.[1];
+  if (!phrase || /^(?:with|to|for|from|at|about)\b/i.test(phrase)) return undefined;
+  const noun = phrase.replace(/^(?:you|me)\s+/, '').replace(/^(?:some|a|an|the|your|my)\s+/, '').split(/\s+/)[0];
+  return noun && !/^(?:with|to|for|from|at|about|you|me|us|them)$/.test(noun) ? noun : undefined;
+}
 export function listItems(names: string[]): string {
   const plain = [...new Set(names.map(n => n.replace(/^[A-Z][a-z]*[A-Z][a-z]*\s+|^[A-Z][a-z]{1,4}\s+(?=[A-Z])/, '').toLowerCase()))];
   const few = plain.slice(0, 4);
@@ -105,6 +113,15 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
+  // Resolve the current question before any global keyword or speech-act classifier.
+  const attended = context.kind === 'ambient' ? contextualAnswer(s, c, asked, prior) : undefined;
+  if (attended) {
+    const said = cohereResponse(attended.body);
+    return { body: `“${said}”`, intent: attended.intent, memory: { ...prior, asked, reply: said,
+      turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+      attention: attended.context, fact: attended.step ? { topic: attended.context.subject, claim: attended.step.claim,
+        source: attended.step.certainty === 'observed' ? 'observed' : attended.step.certainty === 'remembered' ? 'remembered' : attended.step.certainty === 'reported' ? 'heard' : 'interpretation', cite: attended.step.cite } : prior?.fact } };
+  }
   const claims = prior?.claims ?? [];
   const speaker = mode.speakerId ? s.characters.find(x => x.id === mode.speakerId) : undefined;
   const toKin = !!speaker && isKin(c, speaker);
@@ -122,7 +139,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
         else if (!ag.steered) { const steer = pursuitRedirect(s, c, ag.src); r = { ...r, body: r.body.replace(/”$/, ` ${steer}”`), memory: { ...r.memory, reply: `${r.memory.reply} ${steer}`, thread: { kind: 'agenda', id: `${ag.src}${ag.stage}s` } } }; }
       }
     }
-    return { ...r, memory: { ...r.memory, transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
+    return { ...r, memory: { ...r.memory, attention: r.memory.attention ?? (r.memory.fact ? attentionFromFact(s, c, asked, r.memory.fact, prior?.attention) : /^(bye|goodbye|farewell)/i.test(asked.trim()) ? undefined : prior?.attention), transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
   };
   if (context.kind !== 'council' && context.kind !== 'argument') {
     // Permission to share an activity is neither an abstract topic nor a recruitment order.
@@ -378,7 +395,7 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     options = commonAnswer(s, c, common.word, common.category, p.text);
     fact = { topic: common.category, claim: common.word, source: 'observed' }; next = undefined; intent = 'common';
   } else if (p.act === 'trade') {
-    const goods = p.text.match(/\b(?:sell|buy|trade|swap|barter|exchange)(?: you| me)?(?: some| a| an| the| your| my)? ([a-z]+)/)?.[1];
+    const goods = tradeObject(p.text);
     const selling = /\b(sell you|i('?ll| will) sell|i have .* to (sell|trade)|want to sell|trade you)\b/.test(p.text);
     const hungry = FOODS.every(f => !(life.stores[f] ?? 0));
     const edible = goods && /^(garlic|onions?|bread|fish|grain|meat|eggs?|apples?|cheese|salt|berries|beans|roots?|food)$/.test(goods);
