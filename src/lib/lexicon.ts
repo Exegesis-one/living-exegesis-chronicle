@@ -1,7 +1,7 @@
 // The full Webster 1913 word web, the six books' usage links, community myth links and a curated
 // Britannica 1911 subset. Fetched once from /lexicon (static, public domain) and held in memory;
 // every lookup is pure and synchronous, falling back to the bundled excerpt before loading.
-import { dictionaryEntry, DICTIONARY_CITE } from './dictionary';
+import { dictionaryEntry, DICTIONARY_CITE, setDictionaryFallback } from './dictionary';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { genesisTales, livingTales } from './etiology';
 import { knownConcepts } from './ontology';
@@ -29,6 +29,7 @@ export function installLexicon(d: LexiconData) {
   words.clear();
   for (const part of Object.values(d.letters)) for (const [w, r] of Object.entries(part)) words.set(w, r);
   usage = d.usage; britannica = d.britannica; web = d.web ?? {}; loaded = true; mythCache.clear();
+  setDictionaryFallback(w => { const k = lemma(w); const r = k ? words.get(k) : undefined; return k && r && r[1] ? { word: k, gloss: r[1] } : undefined; });
 }
 export const lexiconLoaded = () => loaded;
 export const lexiconSize = () => words.size;

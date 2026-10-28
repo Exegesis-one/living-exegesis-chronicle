@@ -12,6 +12,7 @@ const occupationOf = (c: CharacterCard) => c.entries.find(e => e.field === 'Occu
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const seasonOf = (s: AmnesiacState) => SEASONS[Math.floor((s.world?.ticks ?? 0) / 60) % 4]!;
 const wears = (w: string) => ['worn thin at the elbows', 'patched twice over', 'still good', 'stiff with salt and smoke', 'mended by my own hand'][hash(w) % 5]!;
+const CIVIC = new Set(['mayor', 'constable', 'reeve', 'alderman', 'burgess', 'magistrate', 'provost', 'sheriff', 'councillor', 'councilor', 'arbiter', 'beadle', 'warden', 'overseer', 'headman', 'governor', 'bailiff', 'judge', 'elder']);
 const article = (w: string) => /^[aeiou]/.test(w) ? 'an' : 'a';
 
 /** Answer a recognised concept from ordinary life. Always returns at least one line — never "I don't understand". */
@@ -52,7 +53,8 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
     }
     case 'occupations': {
       const who = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && new RegExp(word.slice(0, 4), 'i').test(occupationOf(x)));
-      return [who ? `${nameOf(who)} does that work here.` : job.includes(word.slice(0, 4)) ? `That's my own trade.` : `No ${word} at ${place}. People do for themselves.`];
+      const civic = CIVIC.has(word);
+      return [who ? `${nameOf(who)} ${civic ? 'holds that office here' : 'does that work here'}.` : job.includes(word.slice(0, 4)) ? `That's my own trade.` : civic ? `No ${word} at ${place}. ${gloss ? `I know the word — ${gloss.replace(/^./, x => x.toLowerCase())} ` : ''}Here quarrels go before the eldest heads and the council.` : `No ${word} at ${place}. People do for themselves.`];
     }
     case 'tools': {
       const tool = matches[0];
