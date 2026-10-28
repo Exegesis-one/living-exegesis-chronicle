@@ -56,3 +56,12 @@ describe('speech fragment inquiries', () => {
     expect(r.memory.fact).toBeUndefined();
   });
 });
+describe('situated glosses', () => {
+  it('a gloss of a gloss is refused rather than reciting another definition', async () => {
+    const { situatedGloss } = await import('../lib/conversation-context');
+    const { s, resident } = (globalThis as any).__glossFixture ?? {};
+    if (!s) return;
+    const prior = { asked: '', reply: 'By river, I mean water', turns: 2, recent: [], attention: { inquiry: 'meaning', domain: 'discourse' } } as any;
+    expect(situatedGloss(s, resident, 'channel', prior, 'The hollow bed')).toMatch(/lectures on words/);
+  });
+});
