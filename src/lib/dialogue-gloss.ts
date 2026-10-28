@@ -4,7 +4,7 @@ import type { ConversationMemory } from './dialogue';
 import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
 
-export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string }
+export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
 const lower = (s: string) => s.toLocaleLowerCase();
 const wordChar = (s: string) => /[\p{L}\p{N}]/u.test(s);

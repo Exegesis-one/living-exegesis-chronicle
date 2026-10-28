@@ -6,7 +6,7 @@ import type { ConversationMemory } from '@/lib/dialogue';
 import { dialogueSpans, glossQuestions, selectedSpan, type DialogueSpan } from '@/lib/dialogue-gloss';
 
 /** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
-export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory; active: boolean; onAsk: (q: string) => void }) {
+export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
   const [selected, setSelected] = useState<DialogueSpan>();
   const spans = dialogueSpans(s, resident, text, memory);
   const capture = (el: HTMLParagraphElement) => {
@@ -23,7 +23,7 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s:
   let cursor = 0;
   for (const span of spans) {
     pieces.push(text.slice(cursor, span.start));
-    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto rounded-none p-0 align-baseline font-inherit text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) setSelected(span); }}>{span.text}</Button>);
+    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) setSelected(span); }}>{span.text}</Button>);
     cursor = span.end;
   }
   pieces.push(text.slice(cursor));

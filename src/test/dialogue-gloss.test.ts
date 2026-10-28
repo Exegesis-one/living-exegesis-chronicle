@@ -19,7 +19,11 @@ describe('speech fragment inquiries', () => {
     const reply = `${name} carries a hammer.`;
     const spans = dialogueSpans(s, resident, reply);
     expect(spans.find(x => x.kind === 'person')?.entityId).toBe(resident.id);
-    for (let i = 1; i < spans.length; i++) expect(spans[i].start).toBeGreaterThanOrEqual(spans[i - 1].end);
+    for (let i = 1; i < spans.length; i++) {
+      const current = spans[i], previous = spans[i - 1];
+      if (!current || !previous) throw new Error('Missing span');
+      expect(current.start).toBeGreaterThanOrEqual(previous.end);
+    }
     expect(spans.every(x => reply.slice(x.start, x.end) === x.text)).toBe(true);
   });
   it('free phrases generate exact meaning inquiries, not invented origins', () => {
