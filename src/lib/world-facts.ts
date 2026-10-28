@@ -1,0 +1,131 @@
+// World facts (after Tarski) and event explanations (after Sellars). The world model M holds
+// entities and relations — Location(person, place), Owns(person, item), Stands(building, town),
+// Kin(a, b) — and a factual question is answered by checking a relation in M, never by phrasing.
+// A "why" about a ledger event keeps the space of causes (what the ledger says happened) apart
+// from the space of reasons (what this resident, by stance and distance, thinks it meant).
+// Pure and derived on demand; nothing is saved.
+import { characterName, chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
+import { activityOf } from './pastime';
+import { ownedItems } from './inventory';
+import { kinAge } from './kinship';
+import { ledgerOf, distanceTo, type WorldEvent, type EventKind } from './events';
+import { stanceOf, type EpistemicStance } from './belief-web';
+
+export interface Fact { relation: string; holds: boolean; claim: string; ground: string }
+
+const norm = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z'\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const nm = (c: CharacterCard) => characterName(c, 0);
+const living = (s: AmnesiacState) => s.characters.filter(c => c.diedAt === undefined && c.communityId);
+const townOf = (s: AmnesiacState, id?: string) => s.world?.communities.find(g => g.id === id);
+const siteOf = (s: AmnesiacState, id?: string) => { const g = townOf(s, id); return s.world?.infill.find(i => i.id === g?.siteId); };
+const DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+function bearing(s: AmnesiacState, fromId?: string, toId?: string): string {
+  const a = siteOf(s, fromId), b = siteOf(s, toId);
+  if (!a || !b) return 'beyond what I have walked';
+  const ang = Math.atan2(b.y - a.y, b.x - a.x), d = Math.hypot(b.x - a.x, b.y - a.y);
+  const dir = DIRS[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8]!;
+  return `${d > 25 ? 'a long walk' : d > 10 ? 'a fair walk' : 'not far'} to the ${dir}`;
+}
+/** Find a named entity mentioned in the text: a person (by any part of their name) or a town. */
+function mentioned(s: AmnesiacState, t: string): { person?: CharacterCard; town?: { id: string; name: string } } {
+  const words = new Set(t.split(' ').filter(w => w.length > 2));
+  const town = s.world?.communities.find(g => t.includes(g.name.toLowerCase()) || g.name.toLowerCase().split(/\s+/).some(w => w.length > 3 && words.has(w)));
+  const person = living(s).find(c => nm(c).toLowerCase().split(/\s+/).some(w => w.length > 2 && words.has(w)));
+  return { ...(person ? { person } : {}), ...(town ? { town } : {}) };
+}
+const KIN_Q: [RegExp, 'parents' | 'mother' | 'father' | 'spouse' | 'children'][] = [
+  [/\b(your )?(wife|husband|spouse|married)\b/, 'spouse'], [/\b(your )?(children|kids|sons?|daughters?|child)\b/, 'children'],
+  [/\b(your )?(mother|mum|mam|ma)\b/, 'mother'], [/\b(your )?(father|da|dad|pa)\b/, 'father'], [/\b(your )?parents\b/, 'parents'],
+];
+
+/** Check one factual relation in M. Undefined when the sentence names no relation the model holds. */
+export function factQuery(s: AmnesiacState, c: CharacterCard, text: string): Fact | undefined {
+  const t = norm(text), home = c.communityId, here = townOf(s, home);
+  const by = (id?: string) => s.characters.find(x => x.id === id);
+  // Kin(c, x): asked about their own family.
+  if (/\b(who is|who are|who's|do you have|have you (a|any)|are you)\b/.test(t) && /\byour?\b/.test(t)) {
+    const hit = KIN_Q.find(([re]) => re.test(t))?.[1];
+    if (hit) {
+      const parents = (c.kin?.parents ?? []).map(by).filter((x): x is CharacterCard => !!x);
+      const pick = hit === 'mother' ? parents.filter(p => p.kin?.sex === 'f') : hit === 'father' ? parents.filter(p => p.kin?.sex === 'm') : hit === 'parents' ? parents
+        : hit === 'spouse' ? [by(c.kin?.spouseId)].filter((x): x is CharacterCard => !!x) : (c.kin?.children ?? []).map(by).filter((x): x is CharacterCard => !!x);
+      const word = hit === 'children' ? 'children' : hit;
+      if (!pick.length) return { relation: `Kin(${word})`, holds: false, claim: hit === 'spouse' ? 'I am not married' : hit === 'children' ? 'I have no children' : `I never knew my ${word}`, ground: c.kin?.lineage ? `I am of the ${c.kin.lineage} line all the same` : 'I came up on my own' };
+      const names = pick.map(p => `${nm(p)}${p.diedAt !== undefined ? ', now dead' : ''}`).join(' and ');
+      return { relation: `Kin(${word})`, holds: true, claim: hit === 'children' ? `my children are ${names}` : `my ${word} ${pick.length > 1 ? 'are' : 'is'} ${names}`, ground: pick[0]!.communityId === home ? `they live here in ${here?.name ?? 'this place'}` : `they live at ${townOf(s, pick[0]!.communityId)?.name ?? 'another place'}` };
+    }
+  }
+  // Location(x, place): where is a person, a town, or a kind of building?
+  const where = t.match(/\bwhere(?:'s| is| are| can i find| do i find| does| do)\s+(.+)$/)?.[1];
+  if (where && !/^(we|this|i|you)\b/.test(where)) {
+    const m = mentioned(s, where);
+    if (m.person && m.person.id !== c.id) {
+      const p = m.person, act = activityOf(s, p), same = p.communityId === home;
+      return { relation: 'Location(person)', holds: true, claim: same ? `${nm(p)} is ${act.doing.includes(act.place) ? act.doing : `by ${act.place}`}` : `${nm(p)} lives at ${townOf(s, p.communityId)?.name ?? 'another place'}`, ground: same ? `that is where they are at this hour` : `that is ${bearing(s, home, p.communityId)}` };
+    }
+    if (m.town) return m.town.id === home
+      ? { relation: 'Location(town)', holds: true, claim: `you are standing in ${m.town.name}`, ground: 'this is my home' }
+      : { relation: 'Location(town)', holds: true, claim: `${m.town.name} is ${bearing(s, home, m.town.id)}`, ground: 'that is the way people walk to it' };
+    const noun = where.replace(/^(the|a|an|your|some)\s+/, '').split(' ')[0]?.replace(/s$/, '') ?? '';
+    if (noun.length > 2) {
+      const blds = (s.world?.buildings ?? []).filter(b => b.completedTick !== undefined && b.state !== 'ruined' && `${b.name} ${b.use ?? ''}`.toLowerCase().includes(noun));
+      const mine = blds.find(b => b.communityId === home), other = blds.find(b => b.communityId !== home);
+      if (mine) return { relation: 'Stands(building)', holds: true, claim: `${mine.name} stands here in ${here?.name ?? 'this place'}`, ground: `${by(mine.builderId) ? nm(by(mine.builderId)!) : 'someone before my time'} raised it` };
+      if (other) return { relation: 'Stands(building)', holds: true, claim: `there is none here, but ${townOf(s, other.communityId)?.name ?? 'another place'} has ${other.name}`, ground: `that is ${bearing(s, home, other.communityId)}` };
+      const item = ownedItems(s, { kind: 'character', id: c.id }).find(i => i.name.toLowerCase().includes(noun));
+      if (item) return { relation: 'Owns(item)', holds: true, claim: `${item.name} is with me`, ground: 'it is among my own things' };
+      if (/\b(boat|mill|forge|smithy|chapel|church|well|granary|inn|tavern|market|bridge|kiln|barn|hall|jail|school)\b/.test(noun)) return { relation: 'Stands(building)', holds: false, claim: `there is no ${noun} that I know of`, ground: `nobody in ${here?.name ?? 'these parts'} has raised one` };
+    }
+  }
+  // Owns(x, item) about another person: "does Breakon have a shirt?"
+  const other = t.match(/^(?:does|has)\s+(.+?)\s+(?:have|got|own)\s+(?:a |an |any |some |the )?([a-z]+)/);
+  if (other) {
+    const p = mentioned(s, other[1]!).person, stem = other[2]!.replace(/s$/, '');
+    if (p && p.id !== c.id) {
+      const item = ownedItems(s, { kind: 'character', id: p.id }).find(i => i.name.toLowerCase().includes(stem));
+      return item ? { relation: 'Owns(other)', holds: true, claim: `${nm(p)} has ${item.name}`, ground: p.communityId === home ? 'I have seen it on them' : 'so I have heard' }
+        : { relation: 'Owns(other)', holds: false, claim: `not that I know of`, ground: `I have never seen ${nm(p)} with any ${other[2]}` };
+    }
+  }
+  return undefined;
+}
+
+// --- Space of causes vs space of reasons --------------------------------------------------
+const KIND_WORDS: [EventKind, RegExp][] = [
+  ['flood', /\bflood\w*|\bwater rose|\bdrown/], ['blight', /\bblight\w*|\brot\w*|\bcrop\w* fail/], ['wreck', /\bwreck\w*|\bsank|\bboat (was )?lost/],
+  ['raid', /\braid\w*|\battack\w*/], ['death', /\bdie[ds]?\b|\bdeath\b/], ['founding', /\bfound(ed|ing)\b|\bsettle(d|ment)\b/],
+  ['crime', /\bst[oe]le\b|\btheft\b|\bcrime\b|\barrest\w*|\bjail\w*/], ['repurpose', /\bruin\w*|\babandon\w*|\bfell down|\bcollaps\w*/],
+  ['harvest', /\bharvest\w*/], ['omen', /\bomen\w*|\bsign\b/], ['ruling', /\bruling|\bverdict|\bdecided/], ['custom', /\bcustom\w*|\btook up/],
+  ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
+];
+/** Each stance reads the same cause into a different reason. */
+const REASONS: Record<EpistemicStance, Partial<Record<EventKind, string>> & { any: string }> = {
+  traditionalist: { any: 'we let the old ways lapse, and things that are let lapse come back on you', flood: 'the river was owed its due and nobody paid it', blight: 'the first sheaf went unoffered', wreck: 'they put out on a day the elders would never have sailed', founding: 'the ground called them, the way it called our grandparents', crime: 'the young no longer fear what their elders feared' },
+  strongman: { any: 'those who hold the stores let it happen, because it cost them nothing', flood: 'the banks were never raised, and the ones who should have paid for it kept their coin', blight: 'the good seed went to the big households and the rest of us planted husks', crime: 'hungry people take, and full people call it a crime', ruling: 'the arbiter knew whose side the bread was buttered on' },
+  jurist: { any: 'someone neglected what was theirs to keep, and nobody held them to it', flood: 'the dykes were nobody\'s charge, so nobody kept them', wreck: 'the boat was sent out unsound and no one checked it', repurpose: 'the builder\'s heirs let it go and no rule made them mend it', ruling: 'the reasons on the better side were stronger' },
+  sophist: { any: 'it depends who you ask, and each tells it to his own profit', flood: 'the priests say sin, the reeve says rain; both like the answer that suits them' },
+  common: { any: 'that is how the world goes; it does not ask leave', flood: 'heavy rain upriver, and the water has to go somewhere', blight: 'a wet season, and the rot gets in', wreck: 'the sea is the sea', death: 'everyone comes to it' },
+};
+export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string }
+
+/** Answer "why did [event] happen?" from the ledger (cause) and the resident's stance (reason). */
+export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): Explanation | undefined {
+  const t = norm(text);
+  if (!/^(why|how come|what caused|what made|how did)\b/.test(t)) return undefined;
+  const kind = KIND_WORDS.find(([, re]) => re.test(t))?.[0];
+  const tokens = t.split(' ').filter(w => w.length > 3 && !['why', 'did', 'does', 'what', 'happen', 'happened', 'there', 'that', 'come', 'caused', 'made'].includes(w));
+  const pool = ledgerOf(s).filter(e => !kind || e.kind === kind);
+  if (!kind && !tokens.length) return undefined;
+  const score = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().includes(w)).length * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
+  const ranked = pool.map(e => [e, score(e)] as const).filter(([, n]) => kind || n >= 2).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
+  const event = ranked[0]?.[0];
+  if (!event) return undefined;
+  const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
+  const dist = event.witnesses?.includes(c.id) ? 'witnessed' : distanceTo(event.year, age, now);
+  const stance = stanceOf(c), table = REASONS[stance];
+  const reason = table[event.kind] ?? table.any;
+  const cause = event.text.replace(/\.$/, '');
+  const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
+  const line = `In year ${event.year}, ${cause} — ${how}. Why? ${reason[0]!.toUpperCase()}${reason.slice(1)}.${stance === 'sophist' ? '' : ' Others here will tell it differently.'}`;
+  return { event, cause, reason, distance: dist, line };
+}

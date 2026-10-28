@@ -4,6 +4,7 @@
 import type { CharacterCard } from './amnesiac';
 import { associations, lemma } from './lexicon';
 import { workMethod } from './work-method';
+import { parseSpeech, type SpeechAct } from './speech';
 
 export type IntentId = 'hypothesize' | 'ask' | 'reason' | 'greet' | 'insult' | 'praise' | 'barter' | 'recruit' | 'promise' | 'offer' | 'contradict' | 'teach' | 'confess' | 'apologise' | 'thank' | 'past' | 'farewell';
 export type IntentAction = 'barter' | 'recruit' | 'contradict' | 'teach';
@@ -15,7 +16,7 @@ export const INTENTS: Intent[] = [
   { id: 'reason', label: 'Ask for reasons', words: ['why', 'reason', 'cause', 'explain', 'justify', 'proof', 'prove', 'evidence'], stems: ['Why do you ', 'How do you know ', 'What makes you think '] },
   { id: 'past', label: 'Ask about the past', words: ['past', 'history', 'remember', 'memory', 'childhood', 'story', 'tech', 'technology', 'invention'], stems: ['Tell me about your ', 'What happened when ', 'Do you remember '] },
   { id: 'greet', label: 'Greet', words: ['greet', 'greeting', 'hello', 'hi', 'welcome', 'salute'], stems: ['Hello, ', 'Good day, '] },
-  { id: 'insult', label: 'Insult', words: ['insult', 'mock', 'offend', 'abuse', 'taunt', 'scorn', 'jeer', 'deride', 'rude'], stems: ["You're a ", 'You stink of '] },
+  { id: 'insult', label: 'Insult', words: ['insult', 'mock', 'offend', 'abuse', 'taunt', 'scorn', 'jeer', 'deride', 'rude', 'scold', 'rebuke', 'berate', 'curse', 'tell off'], stems: ["You're a ", 'You stink of '] },
   { id: 'praise', label: 'Praise', words: ['praise', 'compliment', 'flatter', 'admire', 'commend'], stems: ['You do fine work with ', 'I admire how you '] },
   { id: 'barter', label: 'Barter', words: ['barter', 'trade', 'buy', 'sell', 'swap', 'exchange', 'deal', 'bargain', 'price'], stems: ['Would you trade ', 'How much for '], action: 'barter' },
   { id: 'recruit', label: 'Recruit', words: ['recruit', 'join', 'enlist', 'follow', 'companion', 'party', 'band', 'come'], stems: ['Will you come with me '], action: 'recruit' },
@@ -50,7 +51,21 @@ export function resolveIntents(typed: string): Intent[] {
       push(best?.[0]);
     }
   }
+  if (!found.length) push(INTENTS.find(i => i.id === closestAct(typed)));
   return found;
+}
+
+/** Anything typed maps to the nearest move we have: its own speech act, else a plain question. */
+const ACT_TO_INTENT: Partial<Record<SpeechAct, IntentId>> = {
+  proof: 'reason', cause: 'reason', evidence: 'reason', challenge: 'contradict', contradict: 'contradict',
+  insult: 'insult', threat: 'insult', greeting: 'greet', farewell: 'farewell', thanks: 'thank', apology: 'apologise',
+  offer: 'offer', promise: 'promise', declaration: 'promise', trade: 'barter', confession: 'confess', joke: 'praise', agreement: 'praise',
+};
+export function closestAct(typed: string): IntentId {
+  const p = parseSpeech(typed);
+  if (/(if|suppose|imagine)/.test(p.text)) return 'hypothesize';
+  if (/(when|ago|used to|remember|before)/.test(p.text)) return 'past';
+  return ACT_TO_INTENT[p.act] ?? 'ask';
 }
 
 const trade = (c: CharacterCard) => ([...c.entries].reverse().find(e => /occupation|trade|livelihood/i.test(e.field))?.value ?? '').toLowerCase();

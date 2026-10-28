@@ -76,7 +76,9 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
   return <article className="mx-auto max-w-2xl px-6 py-10">
     <Button variant="ghost" className="btn-ghost px-0" onClick={onBack}>← The register</Button>
     <div className="mt-4 grid gap-6 sm:grid-cols-[10rem_1fr]">
-      <div className="mx-auto w-40"><Figure c={{ ...c, figure: wornFigure(s, c) }} /></div>
+      <div className="mx-auto w-40"><Figure c={{ ...c, figure: wornFigure(s, c) }} />
+        {community && <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Interact</Button>}
+      </div>
       <div className="min-w-0">
         <h2 className="break-words text-3xl">{characterName(c, s.characters.indexOf(c))}</h2>
         {(() => { const am = ambitionOf(s, c); return am
@@ -109,10 +111,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       const label = id === 'player' ? 'You' : id === 'neighbours' ? 'The neighbours' : other ? characterName(other, 0) : 'Someone gone';
       return <li key={id} className="flex justify-between border-b border-ink/20"><span>{other ? <button className="underline decoration-ink/30 underline-offset-2" onClick={() => onOpen?.(id)}>{label}</button> : label}</span><span className={v < 0 ? 'text-vermilion' : 'text-indigo'}>{v < 0 ? `grievance ${-v}` : `trust ${v}`}</span></li>;
     })}</ul></section>}
-    {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Speak, barter or recruit</Button>
-      </div></section>}
+    {community && <section className="mt-8"><h3 className="label">Belongs to</h3><p className="font-display text-xl">{community.name}</p></section>}
     {!community && <div className="mt-8"><Button variant="outline" onClick={() => setSheet(v => !v)}>{sheet ? 'Close the full sheet' : 'Open the full sheet'}</Button>{sheet && <div className="mt-4">{renderSheet(c)}</div>}</div>}
   </article>;
 }
