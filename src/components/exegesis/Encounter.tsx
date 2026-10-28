@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
-import { askOwnQuestion } from '@/lib/dispute';
+import { askOwnQuestion, contradictResident } from '@/lib/dispute';
+import { GROUND_OPTIONS, TONE_OPTIONS, contestableNow, type ToneOption } from '@/lib/contest';
+import type { GroundKind } from '@/lib/belief-web';
 import { barter, heroOf, itemWorth } from '@/lib/encounter';
 import { freshParley, parley, type ParleyState } from '@/lib/parley';
 import { freshLesson, lessonTurn, startLesson, type Lesson } from '@/lib/instruction';
@@ -22,6 +24,9 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const [own, setOwn] = useState('');
   const [lesson, setLesson] = useState<Lesson>(freshLesson);
   const [trading, setTrading] = useState(false);
+  const [contra, setContra] = useState(false);
+  const [tone, setTone] = useState<ToneOption>('plain');
+  const [ground, setGround] = useState<GroundKind | undefined>('witnessed');
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   // New replies (including barter outcomes) must scroll into view, or they look like nothing happened.
@@ -42,6 +47,8 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const doRecruit = () => ask2('Will you come with me?');
   const ask2 = (q: string) => { const p = parley(s, c.id, q, talk); setTalk(p.parley); setS(p.state); say('you', q); say('act', p.reply); };
   const doBarter = () => { const r = barter(s, c.id, give, take); setS(r.state); say('act', r.reply); if (r.accepted) { setTalk(p => ({ ...p, frame: 'idle' })); setGive([]); setTake([]); setTrading(false); } };
+  const doContradict = () => { const q = own.trim(); const r = contradictResident(s, c.id, ground, q || undefined, tone); setS(r.state); if (r.said) say('you', r.said); say('them', r.reply); setOwn(''); setContra(false); };
+  const contestable = contra ? contestableNow(s, c) : undefined;
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const isHero = hero?.id === c.id;
@@ -57,8 +64,19 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={lesson.active ? 'default' : 'outline'} onClick={toggleLesson}>{lesson.active ? `End lesson (${Math.max(0, Math.ceil(lesson.patience))} patience)` : 'Teach'}</Button>
         <Button size="sm" variant={trading ? 'default' : 'outline'} onClick={() => setTrading(v => !v)}>Barter</Button>
+        <Button size="sm" variant={contra ? 'default' : 'outline'} disabled={lesson.active} onClick={() => setContra(v => !v)}>Contradict</Button>
         <Button size="sm" variant="outline" className="border-vermilion text-vermilion" onClick={doRecruit}>{c.companion ? 'Walks with you' : 'Try to recruit'}</Button>
       </div>
+      {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
+        <p className="text-sm">They hold that <span className="italic">{contestable?.claim ?? 'nothing you can name'}</span>.</p>
+        <p className="label">How you say it</p>
+        <div className="flex flex-wrap gap-2">{TONE_OPTIONS.map(o => <Button key={o.id} size="sm" variant={tone === o.id ? 'default' : 'outline'} onClick={() => setTone(o.id)}>{o.label}</Button>)}</div>
+        <p className="label">On what ground</p>
+        <div className="flex flex-wrap gap-2">{GROUND_OPTIONS.map(o => <Button key={o.kind} size="sm" variant={ground === o.kind ? 'default' : 'outline'} onClick={() => setGround(o.kind)}>{o.label}</Button>)}
+          <Button size="sm" variant={!ground ? 'default' : 'outline'} onClick={() => setGround(undefined)}>No reason</Button></div>
+        <p className="text-xs italic text-muted-foreground">Anything typed in the box above becomes your reason.</p>
+        <Button size="sm" disabled={!contestable} onClick={doContradict}>Contradict them</Button>
+      </div>}
       {trading && <div className="panel space-y-2 p-3" aria-label="Barter">
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div><p className="label">You offer</p>{!mine.length && <p className="italic text-muted-foreground">You carry nothing.</p>}

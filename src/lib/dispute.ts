@@ -7,7 +7,9 @@ import { domainsOf, objectionGrounds, stakeOf, type ConcernDomain } from './obje
 import { ledgerOf, recordWorldEvent } from './events';
 import { interactionBetween, recordTextInteraction, recordVisitInteraction } from './text-interactions';
 import type { IntelligibilityResult } from './community-text';
-import { fluencyOf } from './colloquy';
+import { fluencyOf, learningOf } from './colloquy';
+import { contestBelief, contestableNow, learnFromPlayer, questionTopicOf, type ToneOption } from './contest';
+import type { GroundKind } from './belief-web';
 import { argueCase, judgeArguments } from './belief-web';
 import { legalSystem } from './civic-learning';
 
@@ -216,12 +218,35 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   if (!c || !asked.trim()) return { state: s, reply: '' };
   const who = nameOf(c), trade = tradeOf(c).toLowerCase() || 'neighbour';
   const lastAsked = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.stance === 'asked');
-  const { reply, memory, intent } = rubricReply(s, c, asked, lastAsked?.intent as Intent | undefined);
+  const rubric = rubricReply(s, c, asked, lastAsked?.intent as Intent | undefined);
+  const { memory, intent } = rubric;
+  // Repetition is keyed on the question's topic, not the reply text, which always varies.
+  const topic = questionTopicOf(asked);
+  const recent = [...(c.recollections ?? [])].filter(r => r.withId === PLAYER_ID && r.stance === 'asked').slice(-3).map(r => questionTopicOf(r.text.replace(/^The stranger asked me: “|”$/g, '')));
+  const repeated = recent.includes(topic);
+  const reply = repeated ? `${['You asked me that already.', 'We have been over this.', 'That again?'][recent.length % 3]} ${rubric.reply}` : rubric.reply;
+  const hostile = /(fool|idiot|stupid|shut up|liar)/i.test(asked);
+  const learned = learnFromPlayer(c, learningOf(s, c), repeated ? 'boundary' : /\?/.test(asked) ? 'inquire' : 'explain', { turns: 1, grounded: repeated ? 0 : 1, reciprocal: /\?/.test(asked) ? 1 : 0, repairs: 0, repetition: repeated ? 1 : 0, hostile });
   void who; void trade;
   const tick = s.world?.ticks ?? 0;
   const cite = c.memory?.citation ?? c.entries[0]?.citation;
-  const characters = s.characters.map(x => x.id === c.id ? remember(x, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent, conversation: memory, text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
+  const characters = s.characters.map(x => x.id === c.id ? remember(learned, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent, conversation: memory, text: `The stranger asked me: “${asked.trim()}”` }, PLAYER_ID, 0, []) : x);
   const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `You ask ${who}`, text: `“${asked.trim()}”\n\n${reply}`, citation: cite ? { ...cite, note: reply } : null, tick };
   const next = { ...s, characters, journal: [...s.journal, entry] };
   return { state: c.communityId && cite ? recordVisitInteraction(next, c.communityId, `The stranger and ${who} spoke: “${asked.trim()}” ${reply}`, cite, c.id) : next, reply };
+}
+
+/** The player contradicts the resident's most open belief, with a ground and a tone. Recorded like any visit. */
+export function contradictResident(s: AmnesiacState, residentId: string, groundKind: GroundKind | undefined, groundText: string | undefined, tone: ToneOption | undefined): { state: AmnesiacState; reply: string; said: string; winner?: 'npc' | 'player' | 'neither' } {
+  const c = s.characters.find(x => x.id === residentId);
+  const node = c && contestableNow(s, c);
+  if (!c || !node) return { state: s, reply: 'They hold nothing you can take hold of.', said: '' };
+  const r = contestBelief(s, c, node, groundKind, groundText, tone);
+  const said = `${tone === 'blunt' ? "You're wrong" : tone === 'precise' ? 'To be more precise' : 'Actually'} — ${node.claim}? ${groundText?.trim() || (groundKind ? '' : "I don't believe it.")}`.trim();
+  const tick = s.world?.ticks ?? 0, cite = c.memory?.citation ?? c.entries[0]?.citation, who = nameOf(c);
+  const learned = learnFromPlayer(c, learningOf(s, c), r.winner === 'player' ? 'repair' : 'boundary', { turns: 1, grounded: groundKind ? 1 : 0, reciprocal: 1, repairs: r.winner === 'player' ? 1 : 0, repetition: 0, hostile: tone === 'blunt' && r.touchy });
+  const delta = r.winner === 'player' ? 1 : tone === 'blunt' && r.touchy ? -1 : 0;
+  const characters = s.characters.map(x => x.id === c.id ? remember(learned, { withId: PLAYER_ID, tick, cite: cite?.cite ?? '', stance: 'asked', intent: 'contradict', text: `The stranger contradicted me: that ${node.claim}` }, PLAYER_ID, delta, []) : x);
+  const entry: JournalEntry = { chapter: s.chapter, phase: s.phase, heading: `You contradict ${who}`, text: `${said}\n\n${r.said}`, citation: cite ? { ...cite, note: r.said } : null, tick };
+  return { state: { ...s, characters, journal: [...s.journal, entry] }, reply: r.said, said, winner: r.winner };
 }
