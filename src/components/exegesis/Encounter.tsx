@@ -11,6 +11,7 @@ import { freshLesson, lessonTurn, startLesson, type Lesson } from '@/lib/instruc
 import { ownedItems } from '@/lib/inventory';
 import { playerCommunity } from '@/lib/community-text';
 import { interactionBetween } from '@/lib/text-interactions';
+import { resolveIntents, hypotheticalReply, type Intent } from '@/lib/intent';
 import { IntelligibilityNote } from './TextFolio';
 
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic }
@@ -28,6 +29,8 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const [tone, setTone] = useState<ToneOption>('plain');
   const [ground, setGround] = useState<GroundKind | undefined>('witnessed');
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]);
+  const [intentText, setIntentText] = useState(''), [intent, setIntent] = useState<Intent | undefined>();
+  const askRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // New replies (including barter outcomes) must scroll into view, or they look like nothing happened.
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, trading]);
@@ -37,6 +40,9 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const ask = () => {
     const q = own.trim(); if (!q) return;
     say('you', q); setOwn('');
+    const chosen = intent; setIntent(undefined); setIntentText('');
+    // An explicitly named hypothetical is answered as one, even mid-lesson.
+    if (chosen?.id === 'hypothesize') { say('them', hypotheticalReply(c, q)); return; }
     if (lesson.active) { const r = lessonTurn(s, c.id, q, lesson); setLesson(r.lesson); setS(r.state); say('them', r.reply); if (r.learned) say('act', `${characterName(c, 0)} learned ${r.learned.name} (depth ${r.learned.depth}).`); if (!r.lesson.active) say('act', 'The lesson ends.'); return; }
     const p = parley(s, c.id, q, talk);
     setTalk(p.parley);
@@ -48,6 +54,15 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const ask2 = (q: string) => { const p = parley(s, c.id, q, talk); setTalk(p.parley); setS(p.state); say('you', q); say('act', p.reply); };
   const doBarter = () => { const r = barter(s, c.id, give, take); setS(r.state); say('act', r.reply); if (r.accepted) { setTalk(p => ({ ...p, frame: 'idle' })); setGive([]); setTake([]); setTrading(false); } };
   const doContradict = () => { const q = own.trim(); const r = contradictResident(s, c.id, ground, q || undefined, tone); setS(r.state); if (r.said) say('you', r.said); say('them', r.reply); setOwn(''); setContra(false); };
+  const choose = (i: Intent) => {
+    setIntent(i);
+    if (i.action === 'barter') { setTrading(true); return; }
+    if (i.action === 'contradict') { setContra(true); return; }
+    if (i.action === 'teach' && !lesson.active) toggleLesson();
+    if (i.action === 'recruit') { setIntent(undefined); setIntentText(''); doRecruit(); return; }
+    setOwn(i.stems[0] ?? ''); setTimeout(() => { const el = askRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  };
+  const intents = intentText.trim() ? resolveIntents(intentText) : [];
   const contestable = contra ? contestableNow(s, c) : undefined;
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
@@ -59,7 +74,12 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
       {lines.map((l, i) => <p key={i} className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>)}
     </div>
     {!isHero && <>
-      <div className="flex gap-2"><input className="field" aria-label="Ask anything" placeholder={lesson.active ? 'Teach by asking: why…? what if…?' : 'Ask anything…'} value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(); }} />
+      <div className="space-y-1">
+        <input className="field" aria-label="Intent" placeholder="What are you doing? e.g. hypothetical, insult, barter, recruit, promise…" value={intentText} onChange={e => { setIntentText(e.target.value); setIntent(undefined); }} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && intents[0] && !intent) { e.preventDefault(); choose(intents[0]); } }} />
+        {intentText.trim() && !intent && <div className="flex flex-wrap gap-1">{intents.length ? intents.map(i => <Button key={i.id} size="sm" variant="outline" onClick={() => choose(i)}>{i.label}</Button>) : <span className="text-xs italic text-muted-foreground">No move by that name — just speak freely below.</span>}</div>}
+        {intent && <div className="flex flex-wrap items-center gap-1"><span className="label text-indigo">{intent.label}</span>{intent.stems.map(st => <Button key={st} size="sm" variant="ghost" onClick={() => { setOwn(st); askRef.current?.focus(); }}>{st}…</Button>)}</div>}
+      </div>
+      <div className="flex gap-2"><input ref={askRef} className="field" aria-label="Ask anything" placeholder={lesson.active ? 'Teach by asking: why…? what if…?' : 'Ask anything…'} value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(); }} />
         <Button variant="outline" disabled={!own.trim()} onClick={ask}>Ask</Button></div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={lesson.active ? 'default' : 'outline'} onClick={toggleLesson}>{lesson.active ? `End lesson (${Math.max(0, Math.ceil(lesson.patience))} patience)` : 'Teach'}</Button>
