@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Phase 1: Ledger Fence
+- [x] Separate spoken visit records from historical events without changing dialogue routing.
+- [x] Migrate legacy saves losslessly and preserve real transactions and rulings.
+- [x] All 427 tests passed; played a trained legacy-book visit, saved/reloaded its Chronicle, and confirmed old/new speech survives only in the archive with no page errors.
 ## Explanatory attention engine
 - [x] Share context, object, inquiry, certainty and evidence-linked explanatory trails across visits, lessons and councils.
 - [x] Preserve short follow-ups and repairs; stop at honest knowledge boundaries without inventing higher lore.
