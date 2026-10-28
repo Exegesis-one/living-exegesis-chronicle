@@ -8,24 +8,23 @@ import { nicheOf } from './niche';
 import { tradeKit } from './resident-items';
 import { biographyOf } from './biography';
 import { webOf } from './belief-web';
-import { ledgerOf } from './events';
 import { explainEvent } from './world-facts';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
 export type Certainty = 'observed' | 'remembered' | 'reported' | 'interpretation' | 'unknown';
 export interface ExplanationStep {
-  id: string; claim: string; ground?: string; nextId?: string; layer: ExplanatoryLayer;
-  certainty: Certainty; cite?: string; eventId?: string; fromId?: string;
+  id: string; claim: string; ground?: string | undefined; nextId?: string | undefined; layer: ExplanatoryLayer;
+  certainty: Certainty; cite?: string | undefined; eventId?: string | undefined; fromId?: string | undefined;
 }
 export interface ConversationContext {
-  subject: string; object: string; entityId?: string; domain: 'work' | 'item' | 'event' | 'belief' | 'case';
+  subject: string; object: string; entityId?: string | undefined; domain: 'work' | 'item' | 'event' | 'belief' | 'case';
   inquiry: Inquiry; depth: number; layer: ExplanatoryLayer; certainty: Certainty;
-  trail: ExplanationStep[]; cursor: number; exhausted?: boolean; question: string;
+  trail: ExplanationStep[]; cursor: number; exhausted?: boolean | undefined; question: string;
   /** Previous subject can be restored by a repair; bounded and without nested history. */
-  suspended?: Omit<ConversationContext, 'suspended'>;
+  suspended?: Omit<ConversationContext, 'suspended'> | undefined;
 }
-export interface ContextAnswer { body: string; context: ConversationContext; step?: ExplanationStep; intent: string }
+export interface ContextAnswer { body: string; context: ConversationContext; step?: ExplanationStep | undefined; intent: string }
 const normal = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[?.!]+$/, '').trim();
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const upper = (t: string) => t.replace(/^./, x => x.toUpperCase());
@@ -97,7 +96,8 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   const toolMention = /\b(tool|tools|needle|hammer|pan|pans|net|loom)\b/.test(t) && kitWords.some(w => new RegExp(`\\b${w}\\b`).test(t));
   const workMention = /\b(your (work|craft|tools|trade)|the work|vital to|essential to|how do you (work|make)|teach me about your)\b/.test(t) || t.includes(trade);
   const anaphor = /\b(it|that|this|those|them|that tool|that way|your teacher)\b/.test(t) || shortPress(t);
-  const relates = !!previous && (anaphor || repair || t.includes(previous.object.toLowerCase()) || t.includes(previous.subject.toLowerCase()));
+  const newEvent = /\b(flood|blight|wreck|raid|harvest|ruling|founding)\b/.test(t) && previous?.domain !== 'event';
+  const relates = !newEvent && !!previous && (anaphor || repair || t.includes(previous.object.toLowerCase()) || t.includes(previous.subject.toLowerCase()));
   // Definitions are a deliberate lexical inquiry, never an accidental short follow-up.
   if (/\b(define|definition|what does .* mean|meaning of the word)\b/.test(t)) return undefined;
   if (repair && previous && !workMention && !explicitItem && !toolMention) {
@@ -134,7 +134,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   }
   // A why naming a real event may open a new subject. The event matcher must establish a
   // lexical hit; neither "why bone?" nor "why?" can select year one by locality alone.
-  const event = !shortPress(t) && /^why|^what caused|^how come/.test(t) ? explainEvent(s, c, text) : undefined;
+  const event = !!s.places && !!s.world && !shortPress(t) && /^(why|what caused|how come)/.test(t) ? explainEvent(s, c, text) : undefined;
   if (event) {
     const causal: ExplanationStep = { id: `event:${event.event.id}`, claim: event.cause, layer: 'material', certainty: event.distance === 'witnessed' ? 'observed' : 'reported', cite: event.event.citation.cite, eventId: event.event.id };
     const interpretation: ExplanationStep = { id: `reading:${event.event.id}`, claim: event.reason, layer: 'personal', certainty: 'interpretation', cite: event.cite, eventId: event.event.id };
@@ -142,7 +142,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const trail = [interpretation, ...(event.ground ? [{ id: `ground:${event.event.id}`, claim: event.ground, layer: 'personal' as const, certainty: 'interpretation' as const, cite: event.cite }] : [])];
     if (event.ground) interpretation.nextId = `ground:${event.event.id}`;
     const context = makeContext(event.event.text, `the ${event.event.kind} of year ${event.event.year}`, 'event', 'cause', text, trail, previous, event.event.id);
-    return sayStep(context, interpretation, `${sentence(causal.claim)} ${event.distance === 'witnessed' ? 'I witnessed that event.' : 'That is the surviving account, not my own eyewitness testimony.'} ${sentence(`My reading is that ${interpretation.claim}`)}`);
+    return { ...sayStep(context, interpretation, `${sentence(causal.claim)} ${event.distance === 'witnessed' ? 'I witnessed that event.' : 'That is the surviving account, not my own eyewitness testimony.'} ${sentence(`My reading is that ${interpretation.claim}`)}`), intent: 'reasoned' };
   }
   if (shortPress(t) && !previous && prior?.fact) {
     return boundary(makeContext(prior.fact.topic, prior.fact.claim, 'belief', 'cause', text, [], undefined));

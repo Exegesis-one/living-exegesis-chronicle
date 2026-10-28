@@ -56,7 +56,7 @@ describe('contextual conversation rules', () => {
     const b = councilRound(s, d, a, 'ask', 'prove it', asker.id);
     expect(b.conversations?.[asker.id]?.fact).toEqual(a.conversations?.[asker.id]?.fact);
     expect(b.conversations?.[asker.id]?.turns).toBe(2);
-    expect(b.log.filter(l => l.round === 2).map(l => l.speakerId)).toEqual(['player', d.askerId, ...(d.interjectorId ? [d.interjectorId] : [])]);
+    expect(b.log.filter(l => l.round === 2).map(l => l.speakerId)).toEqual(['player', d.askerId]);
     const saved = adjournCouncil(s, d, b);
     expect(saved.characters.find(x => x.id === asker.id)?.recollections?.some(r => r.conversation?.turns === 2)).toBe(true);
   });

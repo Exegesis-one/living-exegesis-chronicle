@@ -15,7 +15,7 @@ import { councilContext } from './hermeneutic-dialogue';
 import { councilInquiry } from './council-inquiry';
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
-export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
+export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string | undefined; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
 export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [

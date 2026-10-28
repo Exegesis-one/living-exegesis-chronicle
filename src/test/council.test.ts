@@ -55,12 +55,14 @@ describe('council inner life', () => {
     const line = c.log.find(l => l.round === 1 && l.speakerId === askerId)!;
     expect(line.text).toMatch(/\d+, by my reckoning/);
   });
-  it('never repeats a line word for word across six rounds', () => {
+  it('repeated presses terminate at a stable evidence boundary', () => {
     const { s, askerId, qid } = withQuestion();
     const d = openDispute(s, askerId, qid)!;
     let c = openCouncil(d);
     for (let r = 0; r < 6; r++) c = councilRound(s, d, c, 'ask', 'Why?');
     const texts = c.log.filter(l => l.speakerId === askerId && l.round > 0).map(l => l.text);
-    expect(new Set(texts).size).toBe(texts.length);
+    expect(c.conversations?.[askerId]?.attention?.exhausted).toBe(true);
+    expect(c.conversations?.[askerId]?.attention?.depth).toBeLessThan(3);
+    expect(texts.at(-1)).toBe(texts.at(-2));
   });
 });

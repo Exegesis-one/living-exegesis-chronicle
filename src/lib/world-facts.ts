@@ -98,7 +98,7 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['harvest', /\bharvest\w*/], ['omen', /\bomen\w*|\bsign\b/], ['ruling', /\bruling|\bverdict|\bdecided/], ['custom', /\bcustom\w*|\btook up/],
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
-export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string; cite?: string }
+export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
 
 /** Answer "why did [event] happen?" from the ledger (cause) and the resident's stance (reason). */
 export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): Explanation | undefined {
