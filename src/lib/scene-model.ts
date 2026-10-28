@@ -45,12 +45,13 @@ export function satisfy(scene: Scene, text: string): Satisfaction | undefined {
   if (/\b(cold|freezing|chilly|frost\w*)\b/.test(t)) return out('cold', w.temperature < 0.35, w.temperature < 0.35 ? 'it is cold' : 'it is not so cold', `it is ${w.season} and ${sky}`);
   if (/\b(hot|warm|sunny|sun out|nice day|fine day|good weather|weather)\b/.test(t)) return out('fair', w.sky === 'fair' && w.temperature >= 0.45, w.sky === 'fair' ? (w.temperature >= 0.6 ? 'it is a warm day' : 'it is a fair day') : 'it is not much of a day', `${sky}, with the wind from the ${w.windName}`);
   if (/\b(windy|wind|gale|breez\w*|blowing)\b/.test(t)) return out('windy', w.strength > 0.55, w.strength > 0.55 ? 'the wind is strong' : 'the wind is light', `it comes from the ${w.windName}`);
-  if (/\b(busy|working|at work)\b/.test(t) || /^what are you (doing|up to)\b/.test(t)) return out('working', scene.activity.working, scene.activity.working ? 'I am working' : 'I am not at work just now', `I am ${scene.activity.doing} by ${scene.activity.place}`);
+  if (/\b(busy|working|at work)\b/.test(t) || /^what are you (doing|up to)\b/.test(t)) return out('working', scene.activity.working, scene.activity.working ? 'I am working' : 'I am not at work just now', scene.activity.doing.includes(scene.activity.place) ? `I am ${scene.activity.doing}` : `I am ${scene.activity.doing} by ${scene.activity.place}`);
   if (/\b(hungry|starving|eaten|fed)\b/.test(t)) return out('hungry', scene.food <= 1, scene.food <= 1 ? 'I am hungry' : 'I have eaten well enough', scene.food <= 1 ? 'my store is nearly empty' : `I have ${scene.food > 3 ? 'plenty' : 'enough'} put by`);
   if (/\b(tired|weary|happy|sad|alright|all right|okay|ok)\b/.test(t) && /\byou\b/.test(t)) return out('well', scene.morale >= 3, scene.morale >= 3 ? 'I am well enough' : 'I am worn down', scene.morale >= 3 ? 'the days have gone tolerably' : 'the days have been hard on me');
   if (/\b(alone|anyone (else )?(here|with you|around)|who(?:'s| is) (here|with you|around)|by yourself)\b/.test(t)) {
     const n = scene.beside.length, list = scene.beside.slice(0, 3).join(' and ');
-    return out('alone', n === 0, n ? `I am not alone` : 'I am alone here', n ? `${list} ${n === 1 ? 'is' : 'are'} by ${scene.activity.place} with me` : `no one else is by ${scene.activity.place} this hour`);
+    const asksCompany = /\b(anyone|who)\b/.test(t);
+    return out(asksCompany ? 'company' : 'alone', asksCompany ? n > 0 : n === 0, n ? `I am not alone` : 'I am alone here', n ? `${list} ${n === 1 ? 'is' : 'are'} by ${scene.activity.place} with me` : `no one else is by ${scene.activity.place} this hour`);
   }
   if (/^where (are we|is this|am i)\b|\bwhat place is this\b/.test(t)) return out('place', true, `we are in ${scene.settlement}`, `I am by ${scene.activity.place}`);
   if (/\bmoney|coins?\b/.test(t) && /\b(have|got|any)\b/.test(t)) return out('coins', scene.coins > 0, scene.coins > 0 ? `I have ${scene.coins} coin${scene.coins === 1 ? '' : 's'}` : 'I have no coin', scene.coins > 0 ? 'I keep them close' : 'what I earn goes into food');

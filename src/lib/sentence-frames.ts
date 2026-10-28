@@ -10,7 +10,7 @@ import type { ReasonForm } from './civic-learning';
 
 export type FrameId = 'for' | 'since' | 'therefore' | 'because' | 'notbut' | 'seeing' | 'plain';
 interface Frame { id: FrameId; cue: RegExp; suits: ReasonForm[]; render: (claim: string, ground: string) => string }
-const lc = (t: string) => t.replace(/^([A-Z])(?![A-Z])/, x => x.toLowerCase());
+const lc = (t: string) => /^I\b/.test(t) ? t : t.replace(/^([A-Z])(?![A-Z])/, x => x.toLowerCase());
 const uc = (t: string) => t.replace(/^./, x => x.toUpperCase());
 const bare = (t: string) => t.trim().replace(/[.!?]+$/, '');
 
@@ -19,7 +19,7 @@ export const FRAMES: Frame[] = [
   { id: 'since', cue: /\b(since|forasmuch as|for as much as|inasmuch as)\b/gi, suits: ['analogy', 'ask'], render: (c, g) => `Since ${lc(bare(g))}, ${lc(bare(c))}.` },
   { id: 'therefore', cue: /\b(therefore|wherefore|hence|thus)\b/gi, suits: ['evidence', 'force'], render: (c, g) => `${uc(bare(g))}; therefore ${lc(bare(c))}.` },
   { id: 'because', cue: /\bbecause\b/gi, suits: ['repair', 'ask'], render: (c, g) => `${uc(bare(c))}, because ${lc(bare(g))}.` },
-  { id: 'notbut', cue: /\bnot (?:that|because)\b[^.]{3,80}\bbut\b/gi, suits: ['repair', 'deceive'], render: (c, g) => `${uc(bare(c))}. It is not my say-so but this: ${lc(bare(g))}.` },
+  { id: 'notbut', cue: /\bnot (?:that|because)\b[^.]{3,80}\bbut\b/gi, suits: ['repair', 'deceive'], render: (c, g) => `${uc(bare(c))}. You need not take my word for it: ${lc(bare(g))}.` },
   { id: 'seeing', cue: /\bseeing (?:that|how)\b/gi, suits: ['analogy'], render: (c, g) => `Seeing that ${lc(bare(g))}, ${lc(bare(c))}.` },
   { id: 'plain', cue: /^$/g, suits: ['force', 'deceive'], render: (c, g) => `${uc(bare(c))}. ${uc(bare(g))}.` },
 ];
