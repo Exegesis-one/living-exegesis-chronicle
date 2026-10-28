@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Dialogue constitution: Phases 2 and 4
+- [ ] Enforce four operation-first jurisdictions without disrupting offers, companions or council evidence.
+- [ ] Keep explanations on supported single-step links, with bounded ignorance and evidence-grounded inquiry leads.
+- [ ] Retest the original failures, cross-scope access, saved follow-ups and live resident conversations.
 ## Pass 1: Living world and evolutionary branching
 - [x] Replay 2,000 years of accelerated ecological prehistory with complete traceable ancestry and regional names/descriptions.
 - [x] Expose inherited character features and local evolved surroundings; connect surveys and materials.
