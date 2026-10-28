@@ -113,6 +113,9 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
     const v = r.verb!, o = (r.object ?? '').trim();
     return [`${cap1(v)}${o ? ` ${o === 'me' ? 'you' : o}` : ''}? I'm a ${trade}, not one who would ${v}. ${adept ? `Find whoever does that work here — or tell me why you'd ask a ${trade}.` : `Ask elsewhere.`}`];
   }
+  // The player's vocabulary for a role this world names differently: translate, don't invent.
+  const analog = (asked.toLowerCase().match(/[a-z]+/g) ?? []).map(w => w.replace(/s$/, '')).find(w => Object.hasOwn(ANALOG, w));
+  if (analog) return [ANALOG[analog]!];
   // Asked what they know of a subject: the encyclopedia, as far as this person could know it.
   const about = asked.toLowerCase().match(/\b(?:tell me (?:about|of)|what do you know (?:about|of)|do you know (?:anything )?(?:about|of)|know anything (?:about|of)|heard (?:of|about)|what can you tell me about)\s+(?:the |a |an |your )?([a-z]+)/)?.[1];
   if (about) { const k = knowledgeReply(s, c, about, work, seed); if (k) return [k]; }
