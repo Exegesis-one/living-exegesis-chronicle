@@ -134,7 +134,7 @@ describe('Bartlett schema engine', () => {
     expect(rat.primary).toBe(top);
     expect(rat.omitted).toContain('dry');
     expect(rat.practice).toBe('hang reeds above the door');
-    expect(r.reply).toContain('people here say');
+    expect(r.body ?? (r as any).reply?.body).toContain('people here say');
   });
   it('schema choice follows community values, not randomness', async () => {
     const { schemaWeights } = await import('../lib/schemas');
