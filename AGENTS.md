@@ -12,8 +12,7 @@
 ## EXEGESIS architecture
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
-- Store source-text excerpts with provenance in a local corpus; stable book/folio/paragraph/sentence addresses and rule-based motifs keep interpretation reproducible.
-- Validate revelations against the seeded mystery and discovered evidence, never free-text similarity alone, so clues remain mechanically meaningful.
+- Source excerpts retain stable addresses and provenance; revelations validate against the seeded mystery and discovered evidence, never similarity alone.
 - Library citations stay pure and deterministic. `community-text.ts` keeps immutable origins and append-only mutations; lazy `recursive-reading.ts` captures life readings. `book-save.ts` saves changed/sacred leaves and all logs, restoring unchanged bundled leaves to avoid storage duplication.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
@@ -30,6 +29,7 @@
 - Visits and council questions share browser-safe speech-act parsing and participant appraisal; pending offers, asserted evidence and reactive attitudes save with conversation context, so topic words cannot override social intent or silently perform inventory and authority changes.
 - Accepted barter records an observed transaction in resident conversation memory; shared action grounding resolves item references and completed exchanges before bargaining, so speech never invents transfers or purchases companionship.
 - Spoken episodes belong to the optional conversation archive, never the historical ledger; lossless load migration and the ledger read/write fence keep legacy speech out of evidence while retaining real transactions and rulings.
+- Pure `jurisdiction.ts` selects conversational operations before retrieval; `conversation-context.ts` closes each drawer and follows one supported edge, rising at most one explanatory stratum, so ignorance never falls through to unrelated lore.
 - Question-led play shares pure `followups.ts` and `settlement-inquiries.ts`: social continuations use pending moves, explanatory continuations use exact evidence pointers, and field notes derive gaps from the fenced ledger or saved attention boundaries; a lead selects a living resident and pre-fills a question without inventing a quest or outcome.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 

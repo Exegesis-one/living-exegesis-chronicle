@@ -2,6 +2,7 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { ConversationMemory } from './dialogue';
 import { cluesNow } from './clues';
+import { legalEscalation } from './jurisdiction';
 
 export interface FollowUp { id: string; label: string; question: string; kind: 'deepen' | 'evidence' | 'origin' | 'repair' | 'action' | 'clue'; residentId?: string }
 export function conversationOf(c: CharacterCard): ConversationMemory | undefined {
@@ -45,7 +46,7 @@ export function followUps(s: AmnesiacState, c: CharacterCard, memory = conversat
   const a = memory?.attention;
   if (a) {
     const step = a.trail[a.cursor];
-    if (!a.exhausted && step?.nextId && a.trail.some(n => n.id === step.nextId)) add('deeper', 'Follow the reason', 'Why?', 'deepen');
+    if (!a.exhausted && step?.nextId && a.trail.some(n => n.id === step.nextId && legalEscalation(a.layer, n.layer))) add('deeper', 'Follow the reason', 'Why?', 'deepen');
     add('evidence', 'Examine the evidence', 'How do you know that?', 'evidence');
     if (a.domain === 'work') add('teacher', 'Find the origin', 'Who taught you your work?', 'origin');
     if (step?.fromId) {

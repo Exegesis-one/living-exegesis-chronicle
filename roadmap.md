@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Dialogue constitution: Phases 2 and 4
+- [x] Enforce four operation-first jurisdictions without disrupting offers, companions or council evidence.
+- [x] Keep explanations on supported single-step links, with bounded ignorance and evidence-grounded inquiry leads.
+- [x] All 458 tests passed, including ten constitutional invariants and forbidden-retrieval spies. Played the four original failures plus a finite three-press work trail in a full-history book; confirmed saved scope/exhaustion/depth and inquiry leads after reload, with no page errors. Explicit myth questions remain available but cannot replace missing historical evidence; no invented custom origins or nonexistent experts.
 ## Pass 1: Living world and evolutionary branching
 - [x] Replay 2,000 years of accelerated ecological prehistory with complete traceable ancestry and regional names/descriptions.
 - [x] Expose inherited character features and local evolved surroundings; connect surveys and materials.

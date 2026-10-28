@@ -4,10 +4,13 @@ import type { ConversationMemory } from './dialogue';
 import { groundsFor } from './council';
 import { contextualAnswer, inquiryOf, shortPress, type ContextAnswer, type ConversationContext, type ExplanationStep } from './conversation-context';
 import { ledgerOf } from './events';
+import { jurisdictionOf } from './jurisdiction';
 
 /** A hearing's attention is its contested claim, not the speaker's whole autobiography. */
 export function councilInquiry(s: AmnesiacState, c: CharacterCard, d: Dispute, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
   const t = text.toLowerCase().trim();
+  const selected = jurisdictionOf(text, prior?.attention);
+  if (selected?.scope === 'DiscourseEpistemicScope' && selected.operation === 'warrant') return contextualAnswer(s, c, text, prior);
   const caseQuestion = shortPress(t) || /\b(evidence|proof|prove|remember|claim|right|lose|matter|boundary|witness|reason|why|how do you know)\b/.test(t);
   if (!caseQuestion) return undefined;
   const previous = prior?.attention;
@@ -28,6 +31,6 @@ export function councilInquiry(s: AmnesiacState, c: CharacterCard, d: Dispute, t
   if (evidence) steps.push({ id: evidence.key, claim: evidence.text, layer: 'personal', certainty: events.find(e => e.id === evidence.eventId)?.witnesses?.includes(c.id) ? 'observed' : 'reported', cite: evidence.citation?.cite, eventId: evidence.eventId, nextId: check?.key });
   if (check) steps.push({ id: check.key, claim: check.text, layer: 'material', certainty: 'unknown' });
   const step = steps[0];
-  const context: ConversationContext = { subject: d.question.text, object: d.question.text.replace(/[?.!]+$/, ''), entityId: d.questionId, domain: 'case', inquiry, depth: 0, layer: step?.layer ?? 'material', certainty: step?.certainty ?? 'unknown', trail: steps, cursor: 0, question: text };
+  const context: ConversationContext = { subject: d.question.text, object: d.question.text.replace(/[?.!]+$/, ''), entityId: d.questionId, domain: 'case', scope: 'HistoricalCivicScope', inquiry, depth: 0, layer: step?.layer ?? 'material', certainty: factual && !evidence ? 'unknown' : step?.certainty ?? 'unknown', exhausted: factual && !evidence, trail: steps, cursor: 0, question: text };
   return { body: factual && !evidence ? `I have no independent witness or record establishing this particular claim. ${check?.text ?? 'We must establish the facts before deciding.'}` : step?.claim ?? 'I cannot establish this claim from the evidence we have.', context, step, intent: 'case-inquiry' };
 }

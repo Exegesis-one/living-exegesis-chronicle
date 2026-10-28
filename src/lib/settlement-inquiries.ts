@@ -18,7 +18,7 @@ export function settlementInquiries(s: AmnesiacState, communityId?: string): Set
       if (!first) continue;
       for (const c of people) {
         const a = conversationOf(c)?.attention;
-        if (a?.exhausted) all.push({ id: `gap:${c.id}:${a.entityId ?? a.object}`, kind: 'Broken chain', question: `How do you know that?`, detail: `${characterName(c, 0)} reached the limit of their account of ${a.object}.`, residentId: c.id, communityId: g.id, eventId: a.domain === 'event' ? a.entityId : undefined, weight: 10 });
+        if (a?.exhausted) all.push({ id: `gap:${c.id}:${a.entityId ?? a.object}`, kind: 'Broken chain', question: /^(why|how so|how come)[?.!]*$/i.test(a.question.trim()) ? a.domain === 'work' ? 'Who taught you your work?' : `What can you establish about ${a.object}?` : a.question, detail: `${characterName(c, 0)} reached the limit of their account of ${a.object}.`, residentId: c.id, communityId: g.id, eventId: a.domain === 'event' ? a.entityId : undefined, weight: 10 });
       }
       const local = history.filter(e => e.settlementId === g.id || (!e.settlementId && e.kind !== 'founding'));
       const dispute = [...local].reverse().find(e => e.arbitration && e.arbitration.pair.length >= 2 && e.arbitration.reasons && e.arbitration.reasons.length >= 2);

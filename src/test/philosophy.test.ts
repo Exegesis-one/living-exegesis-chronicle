@@ -30,10 +30,13 @@ describe('folk philosophy corpus', () => {
     expect(a.reply).not.toBe(b.reply);
     expect(b.reply).not.toMatch(/can only tell you/);
   });
-  it('pressing the same topic escalates instead of looping', () => {
+  it('an unsupported press remains at a stable evidence boundary', () => {
     const s = grown(40); const c = s.characters.find(x => x.communityId)!;
     const first = askOwnQuestion(s, c.id, 'why is that?');
     const again = askOwnQuestion(first.state, c.id, 'why is that?');
-    expect(again.reply).not.toBe(first.reply);
+    const memory = again.state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation;
+    expect(memory?.attention?.exhausted).toBe(true);
+    expect(memory?.attention?.certainty).toBe('unknown');
+    expect(memory?.attention?.depth).toBe(0);
   });
 });
