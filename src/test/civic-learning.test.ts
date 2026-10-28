@@ -94,7 +94,11 @@ describe('persistent civic learning', () => {
   it('answers in play from the saved learned interpretation and attributed neighbour beliefs', () => {
     const s = train(fixture(), 40).state, c = s.characters[0]; if (!c) throw new Error('Missing resident');
     const held = s.world?.civic?.profiles[c.id]?.readings[2];
-    expect(answerDialogue(s, c, 'Why did the flood happen?', '').body).toContain(held?.claim);
+    const factual = answerDialogue(s, c, 'Why did the flood happen?', '');
+    expect(factual.memory.attention?.certainty).toBe('unknown');
+    expect(factual.memory.attention?.trail).toEqual([]);
+    // A learned myth is a reading, never a substitute for a missing historical event.
+    expect(answerDialogue(s, c, 'What is your reading of the flood myth?', '').body).toContain(held?.claim);
     expect(answerDialogue(s, c, 'Who disagrees with you?', '').body).toContain('not their private mind');
   });
 });

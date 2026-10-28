@@ -15,6 +15,7 @@ import { ledgerOf } from './events';
 import { eventAccount } from './world-facts';
 import { jurisdictionOf, legalEscalation, normalizeInquiry, type Jurisdiction } from './jurisdiction';
 import { presenceMove } from './situated-conversation';
+import { incidentsOf } from './upbringing';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -101,6 +102,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   if (prior?.presence && presenceMove(text, prior.presence)) return undefined;
   if (prior?.social?.move && shortPress(text)) return undefined;
   const selected = jurisdictionOf(text, previous, prior?.thread?.kind === 'incident');
+  if (previous?.domain === 'personal' && previous.subject === 'childhood' && /\b(the child|that child|as a child)\b/.test(t)) return { ...boundary(previous), body: 'I remember the incident, but not the words spoken then.' };
   if (selected?.scope === 'DiscourseEpistemicScope') {
     const source = previous?.trail[previous.cursor];
     // A warrant examines the statement already made, never re-queries its noun in the ledger.
@@ -110,6 +112,12 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     return { body, context: { ...context, exhausted: !source?.ground, certainty: source?.ground ? source.certainty : 'unknown' }, step: source?.ground ? step : undefined, intent: 'inquiry-evidence' };
   }
   if (selected?.scope === 'PersonalTraitScope' && selected.operation !== 'repair') {
+    if (/\b(childhood|upbringing)\b/.test(t)) {
+      const incident = incidentsOf(s, c)[0];
+      const step: ExplanationStep | undefined = incident ? { id: `incident:${c.id}:0`, claim: `When I was ${incident.age}, I ${incident.text}`, layer: 'personal', certainty: 'remembered' } : undefined;
+      const context = { ...makeContext('childhood', 'my childhood', 'personal', 'origin', text, step ? [step] : [], previous), layer: 'personal' as const };
+      return step ? sayStep(context, step) : boundary(context);
+    }
     const bodily = bodilyReply(s, c, text, { id: prior?.thread?.kind === 'incident' ? prior.thread.id : undefined, reply: prior?.reply });
     const step: ExplanationStep | undefined = bodily ? { id: bodily.node.id, claim: bodily.node.claim, ground: bodily.node.ground.text, layer: 'personal', certainty: 'remembered' } : undefined;
     const context = { ...makeContext('habit', text.replace(/[?.!]+$/, ''), 'personal', 'cause', text, step ? [step] : [], previous), layer: 'personal' as const };
@@ -204,18 +212,6 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
       return nextStep(context, text);
     }
     if (previous.domain === 'event' && inquiry === 'origin') return { body: 'I cannot name the first teller unless the account records one.', context: { ...context, inquiry, certainty: 'unknown' }, intent: 'inquiry-boundary' };
-  }
-  // A why naming a real event may open a new subject. The event matcher must establish a
-  // lexical hit; neither "why bone?" nor "why?" can select year one by locality alone.
-  const event = !!s.places && !!s.world && !shortPress(t) && /^(why|what caused|how come)/.test(t) ? explainEvent(s, c, text) : undefined;
-  if (event) {
-    const causal: ExplanationStep = { id: `event:${event.event.id}`, claim: event.cause, layer: 'material', certainty: event.distance === 'witnessed' ? 'observed' : 'reported', cite: event.event.citation.cite, eventId: event.event.id };
-    const interpretation: ExplanationStep = { id: `reading:${event.event.id}`, claim: event.reason, layer: 'personal', certainty: 'interpretation', cite: event.cite, eventId: event.event.id };
-    // Only a recorded ground or dependency permits a further step.
-    const trail = [interpretation, ...(event.ground ? [{ id: `ground:${event.event.id}`, claim: event.ground, layer: 'personal' as const, certainty: 'interpretation' as const, cite: event.cite }] : [])];
-    if (event.ground) interpretation.nextId = `ground:${event.event.id}`;
-    const context = makeContext(event.event.text, `the ${event.event.kind} of year ${event.event.year}`, 'event', 'cause', text, trail, previous, event.event.id);
-    return { ...sayStep(context, interpretation, event.line), intent: 'reasoned' };
   }
   if (shortPress(t) && !previous && prior?.fact) {
     return boundary(makeContext(prior.fact.topic, prior.fact.claim, 'belief', 'cause', text, [], undefined));

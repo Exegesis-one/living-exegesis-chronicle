@@ -119,7 +119,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const said = cohereResponse(attended.body);
     return { body: `“${said}”`, intent: attended.intent, memory: { ...prior, asked, reply: said,
       turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
-      attention: attended.context, thread: attended.incidentId ? { kind: 'incident', id: attended.incidentId } : attended.context.scope !== prior?.attention?.scope ? undefined : prior?.thread,
+      attention: attended.context, thread: attended.incidentId ? { kind: 'incident', id: attended.incidentId } : attended.context.subject === 'childhood' ? { kind: 'memory' } : attended.context.scope !== prior?.attention?.scope ? undefined : prior?.thread,
       fact: attended.step && attended.context.certainty !== 'unknown' ? { topic: attended.context.subject, claim: attended.step.claim,
         source: attended.step.certainty === 'observed' ? 'observed' : attended.step.certainty === 'remembered' ? 'remembered' : attended.step.certainty === 'reported' ? 'heard' : 'interpretation', cite: attended.step.cite } : undefined } };
   }
