@@ -25,6 +25,7 @@ import { weatherAt } from './hydrology';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
 import { presenceReply, type SharedPresence } from './situated-conversation';
+import { bodilyReply } from './bodily-beliefs';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -34,7 +35,7 @@ import { hermeneuticReply, respondUnknown, type DialogueContext, type QueryKind,
 export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
-export interface Thread { kind: 'agenda' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
+export interface Thread { kind: 'agenda' | 'incident' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
 export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
@@ -131,6 +132,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (action) {
       const said = cohereResponse(action.body);
       return keep({ body: `“${said}”`, intent: 'acknowledge', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), transaction: action.transaction, mood: prior?.mood, fact: { topic: 'exchange', claim: action.claim, source: 'observed' } } });
+    }
+    const bodily = !definitionAsked(asked) ? bodilyReply(s, c, asked, { id: prior?.thread?.kind === 'incident' ? prior.thread.id : undefined, reply: prior?.reply }) : undefined;
+    if (bodily) {
+      const said = cohereResponse(bodily.body);
+      return keep({ body: `“${said}”`, intent: 'bodily', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+        thread: { kind: 'incident', id: bodily.node.id }, fact: { topic: 'habit', claim: bodily.node.claim, source: 'remembered' }, social: prior?.social, mood: prior?.mood } });
     }
     if (prior?.thread?.kind === 'agenda' && (!prior.social?.move || prior.social.move.status === 'withdrawn') && !definitionAsked(asked)) {
       const { src, stage } = agendaStage(prior.thread.id);

@@ -10,6 +10,7 @@ import { heritageOf, precedentFor } from './corpus-reasoning';
 import { schoolingOf, DOMAINS } from './education';
 import { ledgerOf } from './events';
 import { CLAIM, STAKE, domainsOf } from './objections';
+import { incidentBeliefs, bodilyClaim } from './bodily-beliefs';
 
 export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard';
@@ -77,6 +78,7 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   }
   const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
   for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
+  nodes.push(...incidentBeliefs(s, c));
   nodes.push(...heardBeliefs(s, c, nodes));
   const out: Web = { stance: stanceOf(c), coherence: coherenceOf(c), nodes };
   bucket.set(c.id, out); webCache.set(s, bucket);
@@ -159,6 +161,7 @@ export function reasonFor(s: AmnesiacState, c: CharacterCard, about: string | un
   }
   if (!node) return `I hold it because ${AXIOMS[1]!.ground.text}, and I have not seen better.`;
   const ground = groundLine(s, node);
+  if (node.id.startsWith('incident:')) return `${bodilyClaim(node.claim)}, because ${ground}. That is my experience, not a rule for everyone.`;
   const dep = node.dependsOn.map(id => web.nodes.find(x => x.id === id)).find(Boolean);
   const kinNote = toKin && web.stance === 'strongman' ? `You are my own blood, ${first(listener)}, so I'll give you the true reason: ` : toKin ? `Between kin: ` : '';
   return `${kinNote}I hold that ${node.claim}, because ${ground}${dep && dep.layer !== 'core' ? `; and that rests on this — ${dep.claim}` : ''}.`.replace(/\s+/g, ' ');
