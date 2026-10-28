@@ -15,7 +15,7 @@ export function setDictionaryFallback(f: typeof fallback) { fallback = f; }
 
 export function dictionaryEntry(input: string): DictionaryEntry | undefined {
   const raw = input.toLowerCase().trim();
-  const word = SPELLING[raw] ?? raw;
+  const word = Object.hasOwn(SPELLING, raw) ? SPELLING[raw]! : raw;
   const candidates = [word, word === 'children' ? 'child' : word === 'geese' ? 'goose' : word === 'mice' ? 'mouse' : '',
     word.endsWith('ies') ? word.slice(0, -3) + 'y' : '',
     word.endsWith('es') ? word.slice(0, -2) : '', word.endsWith('s') ? word.slice(0, -1) : ''];
