@@ -9,6 +9,7 @@ import { ownedItems } from './inventory';
 import { lifeOf } from './livelihood';
 import { PLAYER_ID } from './dispute';
 import { ledgerOf } from './events';
+import { bodilyClaim } from './bodily-beliefs';
 
 export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work';
 export interface Clue { id: string; kind: ClueKind; label: string; stem: string; endings: string[]; weight: number }
@@ -22,7 +23,7 @@ export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const out: Clue[] = [];
   const life = lifeOf(c), act = activityOf(s, c);
   const quirk = incidentsOf(s, c).at(-1)?.quirk;
-  if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Someone told me you ${clip(quirk.split(/,| and /)[0]!, 9)}`, endings: [' — why is that?', ' — is it true?'], weight: 7 });
+  if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Why do you ${bodilyClaim(quirk.split(/,| and /)[0] ?? quirk).replace(/^I /, '')}`, endings: ['?', ' — what happened to you?'], weight: 7 });
   const ev = [...ledgerOf(s)].reverse().find(e => e.witnesses?.includes(c.id) || (e.settlementId && e.settlementId === c.communityId && e.kind !== 'founding'));
   if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: `Why did ${lower(ev.text.replace(/\.$/, ''))}`, endings: ['?', ' — what explains it?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
   const sour = neighbourhoodOf(s, c).filter(m => m.tone === 'bitter' || m.tone === 'wary').sort((a, b) => b.count - a.count)[0];
@@ -38,7 +39,7 @@ export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   out.push(c.companion
     ? { id: 'company', kind: 'company', label: 'Your companion', stem: 'Where should we go next', endings: ['?', ' — somewhere you know?'], weight: 4 }
     : { id: 'company', kind: 'company', label: 'Ask them along', stem: 'Will you come with me', endings: ['?', ' past the border?'], weight: (c.bonds?.[PLAYER_ID] ?? 0) > 0 ? 4 : 2 });
-  out.push({ id: 'work', kind: 'work', label: 'What they are doing', stem: `Watching you ${act.doing}`, endings: [' — why do you do it that way?', ' — who taught you?'], weight: 2 });
+  out.push({ id: 'work', kind: 'work', label: act.doing, stem: 'How do you do your work', endings: ['?', ' — who taught you?'], weight: 2 });
   return out;
 }
 
