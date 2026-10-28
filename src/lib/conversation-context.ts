@@ -54,9 +54,10 @@ function sayStep(context: ConversationContext, step: ExplanationStep, body?: str
 }
 function boundary(context: ConversationContext): ContextAnswer {
   const step = context.trail[context.cursor];
+  const object = context.domain === 'work' ? `this part of my ${context.subject}'s work` : context.domain === 'case' ? 'this claim' : context.object;
   const body = step?.certainty === 'reported' || context.inquiry === 'origin'
-    ? `That is where my account of ${context.object} ends. I know what was handed to me, but not the reason behind it.`
-    : `I cannot take the explanation of ${context.object} further. What I have told you is the limit of my evidence; I would rather leave the rest open.`;
+    ? `That is where my account of ${object} ends. I know what was handed to me, but not the reason behind it.`
+    : `I cannot take the explanation of ${object} further. What I have told you is the limit of my evidence; I would rather leave the rest open.`;
   return { body, intent: 'inquiry-boundary', step, context: { ...context, exhausted: true, certainty: 'unknown' } };
 }
 
@@ -124,7 +125,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   if (relates && previous && (anaphor || inquiry === 'evidence')) {
     const context = { ...previous, question: text };
     const current = previous.trail[previous.cursor];
-    if (inquiry === 'evidence') {
+    if (inquiry === 'evidence' && !shortPress(t)) {
       const line = current?.certainty === 'observed' ? `I can point to ${previous.object} here; that is the observation behind the answer.`
         : current?.certainty === 'remembered' ? 'That is my recollection, not an independent record of what my teacher intended.'
         : current?.certainty === 'reported' ? 'That is a surviving account, not something I witnessed myself.'

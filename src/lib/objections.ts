@@ -73,10 +73,13 @@ export interface ObjectionGround { key: string; weight: number; text: string; ci
 /** Match event meanings, not motifs in an unrelated source quotation. Local episodes outrank regional accounts. */
 export function relevantEvents(s: AmnesiacState, c: CharacterCard, question: string): WorldEvent[] {
   const domains = domainsOf(concernOf(question));
+  const subjects = concernOf(question).toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !new Set(['what', 'which', 'whose', 'where', 'when', 'does', 'should', 'would', 'must', 'will', 'have', 'right', 'claim', 'among', 'holds', 'keep', 'after', 'before', 'neighbours', 'households', 'their', 'from', 'with', 'been', 'because', 'authority', 'records']).has(w)) ?? [];
+  const concreteMatch = (e: WorldEvent) => subjects.some(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w));
   const score = (e: WorldEvent) => domainsOf(e.text).filter(d => domains.includes(d)).length * 4
     + (e.settlementId === c.communityId ? 2 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
   return ledgerOf(s).filter(e => (!e.settlementId || e.settlementId === c.communityId)
     && economicFit(e, question)
+    && concreteMatch(e)
     && domainsOf(e.text).some(d => domains.includes(d)))
     .sort((a, b) => score(b) - score(a) || b.year - a.year || a.id.localeCompare(b.id)).slice(0, 8);
 }
@@ -112,7 +115,7 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   }
   const p = precedentFor(c, concern);
   g.push({ key: `precedent:${p.heritage}`, weight: 1.5, domain: primary, ...(p.citation ? { citation: p.citation } : {}),
-    text: `${p.maxim} That is a handed-down judgement, not evidence that this particular claim is true.` });
+    text: 'The old judgement may guide us, but it cannot establish this particular claim without evidence.' });
   const creed = s.world?.communities.find(x => x.id === c.communityId)?.creed;
   if (creed) g.push({ key: `creed:${creed.kind}`, weight: domains.some(d => d === 'food' || d === 'land' || d === 'authority') ? 6.5 : 3.5, domain: primary, citation: creed.citation,
     text: `We of ${creed.name} hold that ${creed.tenet}. On “${concern}” I will not pretend otherwise because a council asks politely.` });

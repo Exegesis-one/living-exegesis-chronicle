@@ -18,7 +18,7 @@ export function councilInquiry(s: AmnesiacState, c: CharacterCard, d: Dispute, t
   const stop = new Set(['among', 'holds', 'rightful', 'claim', 'their', 'which', 'would', 'should', 'question', 'about', 'what', 'does', 'from', 'with', 'have', 'been']);
   const words = d.question.text.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !stop.has(w)) ?? [];
   const events = ledgerOf(s);
-  const evidence = pool.find(g => g.eventId && (d.evidence?.some(e => e.eventId === g.eventId) && events.some(e => e.id === g.eventId && words.some(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w)))));
+  const evidence = pool.find(g => g.eventId && events.some(e => e.id === g.eventId && words.some(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w))));
   const claim = pool.find(g => g.key.startsWith('claim:')) ?? pool.find(g => g.key.startsWith('trade:'));
   const check = pool.find(g => g.key.startsWith('check:'));
   const steps: ExplanationStep[] = [];
