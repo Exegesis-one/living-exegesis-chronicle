@@ -57,11 +57,10 @@ describe('speech fragment inquiries', () => {
   });
 });
 describe('situated glosses', () => {
-  it('a gloss of a gloss is refused rather than reciting another definition', async () => {
-    const { situatedGloss } = await import('../lib/conversation-context');
-    const { s, resident } = (globalThis as any).__glossFixture ?? {};
-    if (!s) return;
-    const prior = { asked: '', reply: 'By river, I mean water', turns: 2, recent: [], attention: { inquiry: 'meaning', domain: 'discourse' } } as any;
-    expect(situatedGloss(s, resident, 'channel', prior, 'The hollow bed')).toMatch(/lectures on words/);
+  it('chained word questions never recite dictionary definitions', () => {
+    const a = answerDialogue(s, resident, 'What do you mean by “holm”?', '', { asked: '', reply: 'There is no holm near here.', turns: 1, recent: [] });
+    expect(a.memory.reply).not.toMatch(/I mean:/);
+    const b = answerDialogue(s, resident, 'What do you mean by “river”?', '', { ...a.memory, reply: a.memory.reply + ' A river, then.' });
+    expect(b.memory.reply).toMatch(/lectures on words/);
   });
 });
