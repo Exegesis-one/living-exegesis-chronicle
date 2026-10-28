@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## Interactive dialogue glosses
+- [ ] Add grounded clickable phrases and free highlighting with inline inquiry choices; preserve typed questions.
+- [ ] Test phrase targeting, evidence boundaries and the live conversation flow.
 ## Dialogue constitution: Phases 2 and 4
 - [x] Enforce four operation-first jurisdictions without disrupting offers, companions or council evidence.
 - [x] Keep explanations on supported single-step links, with bounded ignorance and evidence-grounded inquiry leads.
