@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Pass 1: Living world and evolutionary branching
+- [ ] Replay 2,000 years of accelerated ecological prehistory with complete traceable ancestry and regional names/descriptions.
+- [ ] Expose inherited character features and local evolved surroundings; connect surveys and materials.
+- [ ] Branch resource niches into new trades, vice/research institutions and responsive policing through real causal conditions.
+- [ ] Add rule tests and verify the natural history → character → living settlement loop in the browser.
 ## Question-led gameplay
 - [x] Derive settlement inquiries from existing evidence and open conversation threads; lead directly to a relevant resident and question.
 - [x] Reveal contextual follow-ups beneath the latest response, supporting deeper evidence, clarification and pragmatic choices.
