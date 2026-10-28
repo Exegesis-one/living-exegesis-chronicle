@@ -6,9 +6,10 @@ import { hash } from './library';
 import { nicheOf } from './niche';
 import { tradeKit } from './resident-items';
 import { workMethod } from './work-method';
+import { bodilyReply } from './bodily-beliefs';
 
 export interface TaughtSkill { name: string; domain: string; depth: number; fromId: string; tick: number; socratic: boolean }
-export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number }
+export interface Lesson { active: boolean; domain?: string; turns: number; insight: number; patience: number; studentWords: string[]; depth: number; asked?: string[]; said?: string[]; demonstrations?: number; incidentId?: string | undefined }
 export const freshLesson = (): Lesson => ({ active: false, turns: 0, insight: 0, patience: 0, studentWords: [], depth: 0 });
 
 interface Domain { id: string; words: RegExp; skill: [string, string, string]; naive: string[]; doubt: string[]; practice: string; theory: string }
@@ -109,9 +110,11 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
   }
   const asked = lesson.asked ?? [], said = lesson.said ?? [];
   const tick = (reply: string, extra: Partial<Lesson> = {}): LessonResult => {
-    const next = { ...lesson, turns: lesson.turns + 1, patience: lesson.patience - 0.5, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), ...extra };
+    const next = { ...lesson, incidentId: undefined, turns: lesson.turns + 1, patience: lesson.patience - 0.5, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), ...extra };
     return next.patience <= 0 ? endLesson(s, c, next, `${reply}\n${n} rubs their eyes. "Enough for today."`) : { state: s, lesson: next, reply };
   };
+  const bodily = bodilyReply(s, c, raw, { id: lesson.incidentId, reply: said.at(-1) });
+  if (bodily) return tick(`${n}: "${bodily.body}"`, { incidentId: bodily.node.id });
   if (/^(no[,.]? )?(that'?s )?not what i (asked|meant)|^you (didn'?t|did not|haven'?t) answer|^answer (the|my) question|^that'?s not (it|an answer)|^i asked\b/i.test(raw)) {
     const last = [...asked].reverse().find(q => /\?|^(what|how|why|where|who|which|do|does|is|are|can)\b/i.test(q));
     return tick(last ? `${n} reddens. "Sorry — you asked ${last.replace(/[?.!]+$/, '').toLowerCase()}. Plainly: ${craftAnswer(trade, last)}"` : `${n} frowns. "Then ask it again, plainer, and I'll answer it straight."`);
@@ -156,7 +159,7 @@ export function lessonTurn(s: AmnesiacState, residentId: string, input: string, 
     reply += ` "I can try that next time; I won't call it settled until I have."`;
   }
   const words2 = [...new Set([...lesson.studentWords, ...words(reply), ...words(input)])].slice(-40);
-  const next: Lesson = { ...lesson, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, demonstrations, depth: changed ? reached : Math.max(lesson.depth, reached) };
+  const next: Lesson = { ...lesson, incidentId: undefined, asked: [...asked, raw].slice(-8), said: [...said, reply].slice(-8), domain: d.id, turns: lesson.turns + 1, insight, patience, studentWords: words2, demonstrations, depth: changed ? reached : Math.max(lesson.depth, reached) };
   if (patience <= 0) return endLesson(state, c, next, `${reply}\n${n} rubs their eyes. "Enough for today. My head is full."`, learned);
   return { state, lesson: next, reply, learned };
 }
