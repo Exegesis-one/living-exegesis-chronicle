@@ -152,7 +152,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     const trail = [interpretation, ...(event.ground ? [{ id: `ground:${event.event.id}`, claim: event.ground, layer: 'personal' as const, certainty: 'interpretation' as const, cite: event.cite }] : [])];
     if (event.ground) interpretation.nextId = `ground:${event.event.id}`;
     const context = makeContext(event.event.text, `the ${event.event.kind} of year ${event.event.year}`, 'event', 'cause', text, trail, previous, event.event.id);
-    return { ...sayStep(context, interpretation, `${sentence(causal.claim)} ${event.distance === 'witnessed' ? 'I witnessed that event.' : 'That is the surviving account, not my own eyewitness testimony.'} ${sentence(`My reading is that ${interpretation.claim}`)}`), intent: 'reasoned' };
+    return { ...sayStep(context, interpretation, event.line), intent: 'reasoned' };
   }
   if (shortPress(t) && !previous && prior?.fact) {
     return boundary(makeContext(prior.fact.topic, prior.fact.claim, 'belief', 'cause', text, [], undefined));

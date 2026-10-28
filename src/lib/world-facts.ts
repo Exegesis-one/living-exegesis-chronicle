@@ -100,6 +100,17 @@ const KIND_WORDS: [EventKind, RegExp][] = [
 ];
 export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
 
+/** Project an arbitration record through the actual participant, without rewriting its evidence. */
+export function eventAccount(s: AmnesiacState, c: CharacterCard, event: WorldEvent): string {
+  const a = event.arbitration;
+  if (!a || (!a.pair.includes(c.id) && a.arbiterId !== c.id)) return event.text.replace(/\.$/, '');
+  const arbiter = s.characters.find(x => x.id === a.arbiterId);
+  const other = s.characters.find(x => x.id !== c.id && a.pair.includes(x.id));
+  const result = a.winnerId === c.id ? 'The finding went in my favour' : a.winnerId ? 'The finding went against me' : 'Neither side received an exclusive finding';
+  if (a.arbiterId === c.id) return `I heard the competing claims about ${a.domain}. ${a.winnerId ? `I found for ${s.characters.find(x => x.id === a.winnerId) ? characterName(s.characters.find(x => x.id === a.winnerId) ?? c, 0) : 'one of the parties'}` : 'I made no exclusive finding'}`;
+  return `${other ? characterName(other, 0) : 'Another household'} and I disputed ${a.domain}. ${arbiter ? characterName(arbiter, 0) : 'The hearing'} heard us. ${result}`;
+}
+
 /** Answer "why did [event] happen?" from the ledger (cause) and the resident's stance (reason). */
 export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): Explanation | undefined {
   const t = norm(text);
@@ -117,8 +128,8 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
   const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
   const reason = reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
-  const cause = event.text.replace(/\.$/, '');
+  const cause = eventAccount(s, c, event);
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. Why? ${reason[0]!.toUpperCase()}${reason.slice(1)}.`;
+  const line = `In year ${event.year}, ${cause} — ${how}. ${reading ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
   return { event, cause, reason, distance: dist, line, ground: reading?.ground.text, cite: reading?.ground.cite };
 }

@@ -24,7 +24,7 @@ export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const quirk = incidentsOf(s, c).at(-1)?.quirk;
   if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Someone told me you ${clip(quirk.split(/,| and /)[0]!, 9)}`, endings: [' — why is that?', ' — is it true?'], weight: 7 });
   const ev = [...ledgerOf(s)].reverse().find(e => e.witnesses?.includes(c.id) || (e.settlementId && e.settlementId === c.communityId && e.kind !== 'founding'));
-  if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: `Why did ${lower(clip(ev.text, 9))}`, endings: [' happen?', ' — who was to blame?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
+  if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: `Why did ${lower(ev.text.replace(/\.$/, ''))}`, endings: ['?', ' — what explains it?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
   const sour = neighbourhoodOf(s, c).filter(m => m.tone === 'bitter' || m.tone === 'wary').sort((a, b) => b.count - a.count)[0];
   const other = sour && s.characters.find(x => x.id === sour.otherId);
   if (other) out.push({ id: `neighbour:${other.id}`, kind: 'neighbour', label: 'A sour neighbour', stem: `What lies between you and ${characterName(other, 0)}`, endings: ['?', ' — what did they do?'], weight: sour.tone === 'bitter' ? 7 : 5 });
