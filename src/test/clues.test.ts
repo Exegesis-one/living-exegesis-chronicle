@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { cluesNow } from '@/lib/clues';
 import { parley } from '@/lib/parley';
-import { beginAmnesiac } from '@/lib/amnesiac';
+import { awaken, beginAmnesiac } from '@/lib/amnesiac';
+import { heroOf } from '@/lib/encounter';
+const seq = (...xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]!; };
 
 describe('conversational clues', () => {
-  const s0 = beginAmnesiac(7) as any;
-  const c = s0.characters.find((x: any) => !x.protagonist) ?? s0.characters[0];
+  const s0 = awaken(beginAmnesiac(seq(0.1, 0.3, 0.7), 60), 'Crard', 'n', 'm') as any;
+  const c = s0.characters.find((x: any) => x.id !== heroOf(s0)?.id && x.communityId);
   it('offers at most four distinct clues and drops spent ones', () => {
     const a = cluesNow(s0, c, 0);
     expect(a.length).toBeGreaterThan(0); expect(a.length).toBeLessThanOrEqual(4);
