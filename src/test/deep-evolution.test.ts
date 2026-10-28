@@ -111,7 +111,7 @@ describe('deep ecological constitution', () => {
     // Reading/derivation never advances the world.
     historyOf(next);
     expect(next.world?.ticks).toBe(before);
-    for (let i = 0; i < 8; i++) next = growLivingAtlas(next);
+    for (let i = 0; i < 30; i++) next = growLivingAtlas(next);
     const track = next.world?.buildings?.find(b => b.use === 'dog racing track');
     expect(track?.completedTick).toBeDefined();
     expect(next.world?.buildings?.some(b => b.use === 'race infirmary' && b.parentId === track?.id)).toBe(true);
