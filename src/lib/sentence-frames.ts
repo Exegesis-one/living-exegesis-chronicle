@@ -37,7 +37,7 @@ export function frameCounts(book: number): Record<FrameId, number> {
 export function frameWeights(s: AmnesiacState, c: CharacterCard): Record<FrameId, number> {
   const counts = frameCounts(heritageOf(c).book);
   const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
-  const prof = s.civic?.profiles?.[c.id];
+  const prof = s.world?.civic?.profiles?.[c.id];
   const forms = prof?.forms; const top = forms ? Math.max(1, ...Object.values(forms)) : 1;
   const winRate = prof && prof.exchanges ? prof.wins / prof.exchanges : 0;
   return Object.fromEntries(FRAMES.map(f => {
