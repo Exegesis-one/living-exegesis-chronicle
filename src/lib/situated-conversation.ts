@@ -12,6 +12,8 @@ const normal = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").re
 export function presenceMove(text: string, shared?: SharedPresence): PresenceMove | undefined {
   const t = normal(text);
   if (/^(?:(?:can|could|may|might) i|would you mind (?:if i|me)|is it (?:all right|okay|ok) (?:if i|to)|let me)\s+(?:join you|sit (?:here|with you|beside you)|stand (?:here|with you|beside you)|stay (?:here|with you)|keep you company|watch(?: you)?|walk (?:along|with you)|help(?: you)?(?: with (?:this|that|your work))?)$/.test(t)
+    || /^would you mind me (?:joining you|sitting (?:here|with you)|keeping you company|watching you)$/.test(t)
+    || /^(?:could|can|shall) we (?:spend some time together|sit together|walk together)$/.test(t)
     || /^(?:mind if i|do you mind if i) (?:join you|sit here|stay here|watch)$/.test(t)
     || /^(?:i'd like to|i would like to) (?:join you|keep you company|sit with you)$/.test(t)) return 'permission';
   if (!shared) return undefined;
@@ -28,7 +30,7 @@ export function presenceReply(s: AmnesiacState, c: CharacterCard, m: Mind, text:
   if (!move) return undefined;
   if (move === 'leave') return { body: saved?.accepted ? 'Go safely. I’ll stay here a while.' : 'All right. Another time, perhaps.' };
   const activity = saved?.activity ?? activityOf(s, c);
-  const allowed = saved?.allowed ?? ((c.bonds?.player ?? 0) >= 0 && m.temperament !== 'irritable');
+  const allowed = saved?.allowed ?? ((c.bonds?.['player'] ?? 0) + (prior?.mood ?? 0) >= 0 && m.temperament !== 'irritable');
   const shared: SharedPresence = { activity, allowed, accepted: saved?.accepted ?? false };
   const working = activity.working;
   if (move === 'reason') return { body: allowed ? working ? 'You can keep me company, but I need room to work. Watching is safer until you know the tools.' : 'I’m taking a little time here. Company need not cost either of us anything.' : 'I want some space just now. That is not a bargain or a judgement on you.', shared };

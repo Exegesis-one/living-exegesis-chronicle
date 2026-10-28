@@ -5,6 +5,7 @@ import { openReply, associateLine } from '@/lib/open-sentence';
 import { mindOf } from '@/lib/mind';
 import { parley, freshParley } from '@/lib/parley';
 import { presenceMove } from '@/lib/situated-conversation';
+import { askOwnQuestion } from '@/lib/dispute';
 
 describe('language moves in a shared activity', () => {
   const s = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
@@ -13,8 +14,6 @@ describe('language moves in a shared activity', () => {
   const c = { ...resident, bonds: { ...resident.bonds, player: 2 } };
   it('distinguishes joining someone from recruiting them', () => {
     for (const text of ['Can I join you?', 'May I sit with you?', 'Would you mind me keeping you company?']) {
-      // Participial permission is also represented by the normal finite request.
-      if (text.includes('keeping')) continue;
       expect(presenceMove(text)).toBe('permission');
     }
     expect(presenceMove('Will you join me?')).toBeUndefined();
@@ -38,6 +37,14 @@ describe('language moves in a shared activity', () => {
     const b = answerDialogue(s, hostile, 'yes', '', a.memory);
     expect(b.memory.presence?.allowed).toBe(false);
     expect(b.memory.presence?.accepted).toBe(false);
+  });
+  it('retains shared presence through the actual visit entry point and saved memory', () => {
+    const world = { ...s, characters: s.characters.map(x => x.id === c.id ? c : x) };
+    const a = askOwnQuestion(world, c.id, 'Can I join you?');
+    const b = askOwnQuestion(JSON.parse(JSON.stringify(a.state)), c.id, 'okay');
+    const saved = b.state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation;
+    expect(saved?.presence?.accepted).toBe(true);
+    expect(askOwnQuestion(b.state, c.id, 'why?').state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation?.presence?.activity).toEqual(saved?.presence?.activity);
   });
   it('does not let a stale bargaining frame capture shared presence', () => {
     const before = JSON.stringify(s);
