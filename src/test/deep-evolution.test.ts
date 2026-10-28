@@ -32,6 +32,14 @@ describe('deep ecological constitution', () => {
   it('prehistoric organisms are not bred by human settlements', () => {
     expect(naturalHistory(sites, 0, 7, [0, 1]).events.some(e => e.kind === 'breed')).toBe(false);
   });
+  it('regional competition preserves both flora and fauna rather than a single dominant clade', () => {
+    const h = naturalHistory(sites, 12000, 7);
+    const alive = h.lineages.filter(l => l.extinct === undefined);
+    for (const site of [0, 1, 2]) {
+      expect(alive.some(l => l.siteIndex === site && l.kind === 'flora')).toBe(true);
+      expect(alive.some(l => l.siteIndex === site && l.kind === 'fauna')).toBe(true);
+    }
+  });
   it('descriptions state an ancestral analogue, measured size and actual economic use', () => {
     const l = naturalHistory(sites, 0, 7).lineages.find(l => l.extinct === undefined);
     if (!l) throw new Error('No living species');

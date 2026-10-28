@@ -141,7 +141,7 @@ function founders(sites: Site[], seed: number): Lineage[] {
 
 /** Names are given by the local naming dialect, never arbitrary syllable stamps. */
 function localName(l: Lineage, site: Site, generation: number) {
-  const cue = `${l.analogue ?? l.name} ${site.terrain ?? 'land'} ${describe(l)}`;
+  const cue = `${l.analogue ?? l.name} ${Object.values(l.genes).join(' ')} ${l.value ?? 'food'} ${site.terrain ?? 'land'}`;
   return personName(cue, generation % 7, l.kind === 'flora', l.siteIndex).name;
 }
 
@@ -279,7 +279,11 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
     living.sort((a, b) => fit(b, envAt(sites[b.siteIndex]!, sites, seed, w.temperature)) - fit(a, envAt(sites[a.siteIndex]!, sites, seed, w.temperature)));
     while (living.length > MAX_LIVING) {
       // Crowding cannot erase an entire regional food web: keep plants and animals on each ground.
-      const index = living.findLastIndex(l => living.filter(o => o.kind === l.kind && o.siteIndex === l.siteIndex).length > 2);
+      let index = -1;
+      for (let i = living.length - 1; i >= 0; i--) {
+        const l = living[i];
+        if (l && living.filter(o => o.kind === l.kind && o.siteIndex === l.siteIndex).length > 2) { index = i; break; }
+      }
       if (index < 0) break;
       const gone = living[index];
       if (!gone) break;

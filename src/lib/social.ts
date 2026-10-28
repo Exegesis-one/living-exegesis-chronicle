@@ -69,6 +69,19 @@ export function occupationFor(text: string, tier: number, seed: number): string 
 
 /** Each trade's jurisdiction becomes its ideology: what it fears losing is what it asks about. */
 export const TRADE_QUESTIONS: Record<string, string[]> = {
+  'beast milker': ['Who may milk a beast bred from the common herd?', 'Must milk be shared when a neighbour has hungry children?'],
+  'fibre dresser': ['Who owns fibres shed on shared ground?', 'May a family keep its weaving method secret?'],
+  'dog breeder': ['Who owns a new strain born from two households’ beasts?', 'Must an injured racing beast be retired?'],
+  'dog race keeper': ['Who answers when a race injures a beast?', 'Who must witness the race before bets are paid?'],
+  'casino keeper': ['Who judges a disputed gaming debt?', 'May a hungry household wager its last stores?'],
+  'narcotics seller': ['Who answers for harm from a sleep-inducing plant?', 'May a common medicinal plant be sold only behind locked doors?'],
+  'watch investigator': ['Can an accusation stand without a witness?', 'Who may inspect evidence held by the watch?'],
+  archaeologist: ['Who owns a find buried beneath common ground?', 'Which layer tells the older account?'],
+  'proto scientist': ['Must a finding hold under a repeated trial?', 'Who may check the instruments that define the measure?'],
+  philosopher: ['What would overturn the reason for this rule?', 'Does the rule bind its maker as well?'],
+  genealogist: ['Whose testimony establishes a forgotten parent?', 'Should an uncertain family origin be recorded as uncertain?'],
+  mystic: ['Which part of a vision may another person test?', 'Who remembers the practice before it was sacred?'],
+  'cult leader': ['May a member leave a sworn fellowship?', 'Who may challenge the founder’s account?'],
   'net mender': ['Who owns fish caught in another household’s waters?', 'Who repairs a net torn on a neighbour’s stakes?', 'Does a drowned man’s boat belong to his kin or to the crew who found it?'],
   fisher: ['Who may fish the inlet when its keeper has not returned?', 'Must the first catch of the season be shared or sold?', 'Who decides when the shoals are too thin to take?'],
   forager: ['Who may gather on ground no household has cleared?', 'Must a forager leave the last of a plant for the next season?', 'Who owns fruit that falls across a boundary?'],
