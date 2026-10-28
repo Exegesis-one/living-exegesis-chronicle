@@ -3,6 +3,7 @@
 // against elevation, humidity, wind and water. Crossing, drift, domestic breeding and speciation
 // are deterministic functions of the places and the world clock — nothing is saved.
 import { FIELD_GUIDE } from './ecology';
+import { personName } from './naming';
 import { hash } from './library';
 import { downstream, elevation, humidity, weatherAt, windVector, type Ground } from './hydrology';
 
@@ -37,17 +38,21 @@ export interface Lineage {
   id: string; kind: 'flora' | 'fauna'; name: string; binomial: string;
   genes: FaunaGenes | FloraGenes; morph: Morph; tolerance: Tolerance;
   siteIndex: number; habitat: string; parents: string[]; origin: string; generation: number;
-  cite: string; domestic?: boolean; extinct?: number; note: string;
+  analogue?: string; sizeCm?: number; fangCm?: number; value?: 'milk' | 'racing' | 'fibre' | 'narcotic' | 'timber' | 'food' | 'pigment'; cite: string; domestic?: boolean; extinct?: number; note: string;
 }
 export interface SpeciationEvent { generation: number; kind: 'drift' | 'hybrid' | 'breed' | 'extinct' | 'spread'; text: string; lineageId: string }
-export interface NaturalHistory { lineages: Lineage[]; events: SpeciationEvent[]; generation: number }
+export interface NaturalHistory { lineages: Lineage[]; events: SpeciationEvent[]; generation: number; years: number }
 
 export const GENERATION_TICKS = 60;
+export const PREHISTORY_YEARS = 2000;
+export const YEARS_PER_GENERATION = 20;
+export const MUTATION_CHANCE = 0.24;
+const PREHISTORY_GENERATIONS = PREHISTORY_YEARS / YEARS_PER_GENERATION;
 const MAX_LIVING = 36, MAX_GENERATIONS = 240;
 
 const rng = (seed: number) => { let t = seed >>> 0; return () => { t = (t + 0x6d2b79f5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; };
-const pickOf = <T,>(list: readonly T[], r: () => number) => list[Math.floor(r() * list.length)]!;
-const clampM = (n: number) => Math.max(0.6, Math.min(1.4, n));
+const pickOf = <T,>(list: readonly T[], r: () => number) => (() => { const value = list[Math.floor(r() * list.length)]; if (value === undefined) throw new Error('Empty natural-history bank'); return value; })();
+const clampM = (n: number) => Math.max(0.6, Math.min(2.4, n));
 const clamp1 = (n: number) => Math.max(-1, Math.min(1, n));
 
 function seedMorph(r: () => number): Morph {
@@ -123,7 +128,7 @@ function founders(sites: Site[], seed: number): Lineage[] {
     const make = (sp: { name: string; note: string; cite: string }, kind: 'flora' | 'fauna', isTree = false): Lineage => {
       const rr = rng(hash(`${seed}:${sp.name}`));
       const genes = kind === 'fauna' ? faunaFounder(sp.name, sp.note, rr) : floraFounder(sp.name, sp.note, isTree, rr);
-      const l: Lineage = { id: `${kind}-${i}-${sp.name}`, kind, name: sp.name, binomial: '', genes, morph: seedMorph(rr), tolerance: { cold: e.cold, salt: e.salt, drought: e.drought }, siteIndex: i, habitat: site.terrain ?? 'plain', parents: [], origin: site.name, generation: 0, cite: sp.cite, note: sp.note };
+      const l: Lineage = { id: `${kind}-${i}-${sp.name}`, kind, name: sp.name, binomial: '', genes, morph: seedMorph(rr), tolerance: { cold: e.cold, salt: e.salt, drought: e.drought }, siteIndex: i, habitat: site.terrain ?? 'plain', parents: [], origin: site.name, generation: 0, analogue: sp.name, sizeCm: kind === 'flora' ? (isTree ? 900 : 55) : /goat|deer|seal|badger|otter/.test(sp.name) ? 120 : /hare|trout|pike/.test(sp.name) ? 50 : 30, fangCm: 0, value: kind === 'flora' ? (isTree ? 'timber' : 'food') : 'food', cite: sp.cite, note: sp.note };
       l.binomial = binomial(l, '');
       return l;
     };
@@ -134,15 +139,10 @@ function founders(sites: Site[], seed: number): Lineage[] {
   return out;
 }
 
-const SYLL = ['bel', 'mor', 'ast', 'quin', 'tor', 'vel', 'har', 'ond', 'skel', 'brin', 'cal', 'dun'];
-function deriveName(parent: string, site: string, salt: number) {
-  const base = parent.split(/[\s-]+/).at(-1) ?? parent;
-  const prefix = site.split(/[\s,]+/)[0]!.replace(/[^A-Za-z]/g, '').slice(0, 5).toLowerCase() || SYLL[salt % SYLL.length]!;
-  return `${prefix}-${base}`;
-}
-function hybridName(a: string, b: string) {
-  const x = a.split(/[\s-]+/).at(-1) ?? a, y = b.split(/[\s-]+/).at(-1) ?? b;
-  return `${x.slice(0, Math.ceil(x.length / 2))}${y.slice(Math.floor(y.length / 2))}`;
+/** Names are given by the local naming dialect, never arbitrary syllable stamps. */
+function localName(l: Lineage, site: Site, generation: number) {
+  const cue = `${l.analogue ?? l.name} ${site.terrain ?? 'land'} ${describe(l)}`;
+  return personName(cue, generation % 7, l.kind === 'flora', l.siteIndex).name;
 }
 
 /** Cross two lineages slot by slot (dominance by seeded coin), averaging stretches. */
@@ -167,7 +167,7 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
     m.length = clampM(m.length + jit());
     if (e.cold > 0.4 && g['covering'] === 'bare' && r() < 0.2) g['covering'] = 'fur';
     if (e.drought > 0.3 && g['covering'] === 'fur' && r() < 0.08) g['covering'] = 'scale';
-    if (r() < 0.03) { const k = pickOf(['ornament', 'tail', 'eyes', 'head'] as const, r); g[k] = pickOf(FAUNA_SLOTS[k], r); }
+    if (r() < MUTATION_CHANCE) { const k = pickOf(['ornament', 'tail', 'eyes', 'head', 'legs', 'covering', 'mouth'] as const, r); g[k] = pickOf(FAUNA_SLOTS[k], r); }
   } else {
     m.height = clampM(m.height - e.cold * 0.02 - wind * 0.01 + jit());
     m.leaf = clampM(m.leaf - e.drought * 0.025 + e.wet * 0.01 + jit());
@@ -175,9 +175,22 @@ function adapt(l: Lineage, e: Env, r: () => number, wind: number): Lineage {
     if (e.drought > 0.35 && g['stem'] !== 'succulent' && r() < 0.06) g['stem'] = 'succulent';
     if (e.cold > 0.45 && g['leaf'] !== 'needle' && r() < 0.05) g['leaf'] = 'needle';
     if (e.wet > 0.6 && r() < 0.05) g['seed'] = 'water';
-    if (r() < 0.03) { const k = pickOf(['bloom', 'fruit', 'arrangement', 'root'] as const, r); g[k] = pickOf(FLORA_SLOTS[k], r); }
+    if (r() < MUTATION_CHANCE) { const k = pickOf(['bloom', 'fruit', 'arrangement', 'root', 'stem', 'leaf'] as const, r); g[k] = pickOf(FLORA_SLOTS[k], r); }
   }
-  return { ...l, morph: m, genes: g as Lineage['genes'], tolerance: t };
+  let value = l.value ?? 'food';
+  if (l.kind === 'fauna') {
+    if (g['covering'] === 'fur' && g['legs'] === 'four' && e.wet > 0.35) value = 'milk';
+    else if (g['legs'] === 'four' && m.limb > 1.1) value = 'racing';
+    else if (g['covering'] === 'fur' || g['covering'] === 'feather') value = 'fibre';
+  } else {
+    if (g['bloom'] === 'bell' && g['fruit'] === 'capsule' && e.wet > 0.35) value = 'narcotic';
+    else if (g['stem'] === 'woody') value = 'timber';
+    else if (g['root'] === 'rhizome' || g['stem'] === 'ringed') value = 'fibre';
+    else if (g['fruit'] === 'berry' && e.salt > 0) value = 'pigment';
+  }
+  const sizeCm = Math.max(5, Math.min(l.kind === 'flora' ? 2400 : 400, (l.sizeCm ?? 50) * (1 + (r() - 0.46) * 0.06)));
+  const fangCm = l.kind === 'fauna' && g['mouth'] === 'teeth' ? Math.max(0.5, Math.min(13, (l.fangCm ?? 0) + (r() - 0.35))) : 0;
+  return { ...l, sizeCm, fangCm, value, morph: m, genes: g as Lineage['genes'], tolerance: t };
 }
 
 /** Pick where offspring land: seeds ride the wind or the stream, beasts wander to the nearest ground. */
@@ -201,14 +214,16 @@ const cache = new Map<string, NaturalHistory>();
  * settlement's hand, where herders and growers select domestic varieties.
  */
 export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: number[] = []): NaturalHistory {
-  const generation = Math.min(MAX_GENERATIONS, Math.floor(ticks / GENERATION_TICKS));
+  const generation = PREHISTORY_GENERATIONS + Math.min(MAX_GENERATIONS, Math.floor(Math.max(0, ticks) / GENERATION_TICKS));
   const key = `${seed}|${generation}|${sites.map(s => `${s.name}:${s.terrain}:${Math.round(s.x)},${Math.round(s.y)}`).join(';')}|${tended.join(',')}`;
   const hit = cache.get(key); if (hit) return hit;
-  if (!sites.length) return { lineages: [], events: [], generation };
+  if (!sites.length) return { lineages: [], events: [], generation, years: generation * YEARS_PER_GENERATION };
   let living = founders(sites, seed);
   const dead: Lineage[] = [], events: SpeciationEvent[] = [];
   // Ancestors remain for drift comparison so distance accumulates rather than resets.
   const ancestor = new Map(living.map(l => [l.id, l]));
+  const archive = new Map(living.map(l => [l.id, { ...l }]));
+  let serial = 0;
   for (let gen = 1; gen <= generation; gen++) {
     const w = weatherAt(gen * GENERATION_TICKS, seed, 0.5), wx = windVector(w);
     const r = rng(hash(`${seed}:gen:${gen}`));
@@ -217,20 +232,21 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
     for (const l of living) {
       // Drift speciation: a population far from its founder form becomes its own species.
       const anc = ancestor.get(l.id) ?? l;
-      if (distance(l, anc) > 3.2 && r() < 0.5) {
+      if (distance(l, anc) > 2.8 && r() < 0.5 && born.length < 4) {
         const site = sites[l.siteIndex]!;
-        const child: Lineage = { ...l, id: `${l.id}>${gen}`, name: deriveName(l.name, site.name, gen), parents: [l.id], origin: site.name, generation: gen, note: `drifted from the ${l.name} in the ${w.season} of generation ${gen}` };
+        const child: Lineage = { ...l, id: `line-${seed}-${++serial}`, name: localName(l, site, gen), parents: [l.id], origin: site.name, generation: gen, note: `drifted from the ${l.name} in the ${w.season} of generation ${gen}` };
         child.binomial = binomial(child, site.name);
+        archive.set(l.id, { ...l }); archive.set(child.id, child);
         born.push(child); ancestor.set(l.id, l); ancestor.set(child.id, child);
         events.push({ generation: gen, kind: 'drift', lineageId: child.id, text: `At ${site.name.split(',')[0]}, the ${l.name} drifted far enough to become the ${child.name} (${child.binomial}).` });
       }
       // Spread: an offshoot founds a population on new ground.
-      if (r() < 0.06) {
+      if (r() < 0.06 && born.length < 6) {
         const to = disperse(l, sites, seed, wx, r);
         if (to !== l.siteIndex && !living.concat(born).some(o => o.name === l.name && o.siteIndex === to)) {
           const site = sites[to]!, how = l.kind === 'fauna' ? 'wandered' : (l.genes as FloraGenes).seed === 'water' ? 'was carried downstream' : (l.genes as FloraGenes).seed === 'wind' ? `blew ${w.windName}` : 'was carried';
-          const off: Lineage = { ...l, id: `${l.id}@${to}`, siteIndex: to, habitat: site.terrain ?? 'plain', generation: gen };
-          born.push(off); ancestor.set(off.id, l);
+          const off: Lineage = { ...l, id: `line-${seed}-${++serial}`, parents: [l.id], origin: site.name, siteIndex: to, habitat: site.terrain ?? 'plain', generation: gen };
+          archive.set(l.id, { ...l }); archive.set(off.id, off); born.push(off); ancestor.set(off.id, l);
           events.push({ generation: gen, kind: 'spread', lineageId: off.id, text: `The ${l.name} ${how} to ${site.name.split(',')[0]}.` });
         }
       }
@@ -241,21 +257,21 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
       if (a.kind !== b.kind || a.siteIndex !== b.siteIndex || a.name === b.name) continue;
       const ga = a.genes as Record<string, string>, gb = b.genes as Record<string, string>;
       const compatible = a.kind === 'fauna' ? ga['body'] === gb['body'] || ga['covering'] === gb['covering'] : ga['habit'] === gb['habit'] || ga['bloom'] === gb['bloom'];
-      if (!compatible || r() > 0.04) continue;
+      if (!compatible || r() > 0.06 || born.length >= 8) continue;
       const mix = cross(a, b, r), site = sites[a.siteIndex]!;
-      const child: Lineage = { ...a, ...mix, id: `${a.id}x${b.id}>${gen}`, name: hybridName(a.name, b.name), parents: [a.id, b.id], origin: site.name, generation: gen, note: `${a.kind === 'flora' ? 'cross-pollinated' : 'bred'} from the ${a.name} and the ${b.name}`, cite: `${a.cite}; ${b.cite}` };
+      const child: Lineage = { ...a, ...mix, id: `line-${seed}-${++serial}`, name: localName({ ...a, ...mix }, site, gen), parents: [a.id, b.id], origin: site.name, generation: gen, note: `${a.kind === 'flora' ? 'cross-pollinated' : 'bred'} from the ${a.name} and the ${b.name}`, cite: `${a.cite}; ${b.cite}` };
       child.binomial = binomial(child, site.name);
-      born.push(child); ancestor.set(child.id, child);
+      archive.set(child.id, child); born.push(child); ancestor.set(child.id, child);
       events.push({ generation: gen, kind: 'hybrid', lineageId: child.id, text: `At ${site.name.split(',')[0]}, the ${a.name} and the ${b.name} ${a.kind === 'flora' ? 'cross-pollinated' : 'interbred'}, giving the ${child.name}.` });
     }
     // Domestic breeding: tended ground selects for fruit, bloom and girth.
-    for (const l of living) if (tended.includes(l.siteIndex) && !l.domestic && r() < 0.05) {
+    for (const l of living) if (gen > PREHISTORY_GENERATIONS && tended.includes(l.siteIndex) && !l.domestic && r() < 0.05 && born.length < 10) {
       const m = { ...l.morph };
       if (l.kind === 'flora') { m.bloom = clampM(m.bloom + 0.25); m.leaf = clampM(m.leaf + 0.15); } else { m.girth = clampM(m.girth + 0.25); m.limb = clampM(m.limb - 0.1); }
       const site = sites[l.siteIndex]!;
-      const child: Lineage = { ...l, morph: m, id: `${l.id}~${gen}`, name: `${l.kind === 'flora' ? 'garden' : 'penned'} ${l.name}`, parents: [l.id], origin: site.name, generation: gen, domestic: true, note: `selected by the growers and herders of ${site.name.split(',')[0]}` };
+      const child: Lineage = { ...l, morph: m, id: `line-${seed}-${++serial}`, name: `${l.kind === 'flora' ? 'garden' : 'penned'} ${l.name}`, parents: [l.id], origin: site.name, generation: gen, domestic: true, note: `selected by the growers and herders of ${site.name.split(',')[0]}` };
       child.binomial = `${binomial(child, site.name)} var. domestica`;
-      born.push(child); ancestor.set(child.id, child);
+      archive.set(child.id, child); born.push(child); ancestor.set(child.id, child);
       events.push({ generation: gen, kind: 'breed', lineageId: child.id, text: `Settlers at ${site.name.split(',')[0]} bred a ${child.name}.` });
     }
     living = living.concat(born);
@@ -263,11 +279,13 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
     living.sort((a, b) => fit(b, envAt(sites[b.siteIndex]!, sites, seed, w.temperature)) - fit(a, envAt(sites[a.siteIndex]!, sites, seed, w.temperature)));
     while (living.length > MAX_LIVING || (living.length > 8 && fit(living.at(-1)!, envAt(sites[living.at(-1)!.siteIndex]!, sites, seed, w.temperature)) < -2.4)) {
       const gone = living.pop()!;
-      dead.push({ ...gone, extinct: gen });
+      dead.push({ ...gone, extinct: gen }); archive.set(gone.id, { ...gone, extinct: gen });
       events.push({ generation: gen, kind: 'extinct', lineageId: gone.id, text: `The ${gone.name} at ${sites[gone.siteIndex]!.name.split(',')[0]} died out.` });
     }
   }
-  const out = { lineages: [...living, ...dead.slice(-24)], events: events.slice(-120), generation };
+  for (const l of living) archive.set(l.id, l);
+  const current = new Set(living.map(l => l.id));
+  const out = { lineages: [...living, ...[...archive.values()].filter(l => !current.has(l.id)).map(l => l.extinct ? l : { ...l, extinct: generation })], events, generation, years: generation * YEARS_PER_GENERATION };
   if (cache.size > 8) cache.clear();
   cache.set(key, out);
   return out;
@@ -277,8 +295,19 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
 export function describe(l: Lineage): string {
   if (l.kind === 'fauna') {
     const g = l.genes as FaunaGenes;
-    return `A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g['body']} ${g['covering'] === 'bare' ? 'bare-skinned' : `${g['covering']}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
+    return `A descendant of the ${l.analogue ?? 'ancestral animal'}, about ${Math.round(l.sizeCm ?? 50)} cm long${(l.fangCm ?? 0) > 2 ? ` with ${Math.round(l.fangCm ?? 0)} cm protruding fangs` : ''}. Valued for ${useOf(l)}. A ${l.morph.girth > 1.1 ? 'heavy' : l.morph.girth < 0.85 ? 'slender' : ''} ${g['body']} ${g['covering'] === 'bare' ? 'bare-skinned' : `${g['covering']}-covered`} creature with a ${g.head} head, ${g.eyes} eyes and a ${g.mouth}${g.ornament !== 'none' ? `, bearing ${g.ornament}` : ''}; ${g.legs === 'none' ? 'legless' : `${g.legs} legs`}${g.wings !== 'none' ? `, ${g.wings} wings` : ''}${g.tail !== 'none' ? `, and a ${g.tail} tail` : ''}.`.replace(/\s+/g, ' ');
   }
   const g = l.genes as FloraGenes;
-  return `A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g['stem']} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
+  return `A descendant of ${l.analogue ?? 'ancestral plants'}, about ${Math.round(l.sizeCm ?? 55)} cm tall. Valued for ${useOf(l)}. A ${l.morph.height > 1.1 ? 'tall' : l.morph.height < 0.85 ? 'low' : ''} ${g['habit']} on a ${g.root} root, ${g['stem']} stem, ${g.arrangement} ${g['leaf']} leaves${g['bloom'] !== 'none' ? `, ${g['bloom']} blooms` : ''}, bearing ${g.fruit}s whose seed travels by ${g['seed']}.`.replace(/\s+/g, ' ');
+}
+
+export function useOf(l: Lineage): string {
+  return ({ milk: 'milk from managed herds', racing: 'its speed in coursing races', fibre: 'fibres for cordage and cloth', narcotic: 'a sleep-inducing sap, traded as dreamweed', timber: 'building timber and carving stock', food: 'food', pigment: 'dye for cloth and markings' })[l.value ?? 'food'];
+}
+/** Complete parent graph, root first; no forgotten or fabricated ancestor IDs. */
+export function ancestryOf(h: NaturalHistory, id: string): Lineage[] {
+  const byId = new Map(h.lineages.map(l => [l.id, l]));
+  const seen = new Set<string>(), out: Lineage[] = [];
+  const visit = (key: string) => { if (seen.has(key)) return; seen.add(key); const l = byId.get(key); if (!l) return; l.parents.forEach(visit); out.push(l); };
+  visit(id); return out;
 }
