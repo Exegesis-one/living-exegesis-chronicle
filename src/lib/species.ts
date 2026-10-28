@@ -236,7 +236,7 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
         const site = sites[l.siteIndex]!;
         const child: Lineage = { ...l, id: `line-${seed}-${++serial}`, name: localName(l, site, gen), parents: [l.id], origin: site.name, generation: gen, note: `drifted from the ${l.name} in the ${w.season} of generation ${gen}` };
         child.binomial = binomial(child, site.name);
-        archive.set(l.id, { ...l }); archive.set(child.id, child);
+        archive.set(child.id, child);
         born.push(child); ancestor.set(l.id, l); ancestor.set(child.id, child);
         events.push({ generation: gen, kind: 'drift', lineageId: child.id, text: `At ${site.name.split(',')[0]}, the ${l.name} drifted far enough to become the ${child.name} (${child.binomial}).` });
       }
@@ -246,7 +246,7 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
         if (to !== l.siteIndex && !living.concat(born).some(o => o.name === l.name && o.siteIndex === to)) {
           const site = sites[to]!, how = l.kind === 'fauna' ? 'wandered' : (l.genes as FloraGenes).seed === 'water' ? 'was carried downstream' : (l.genes as FloraGenes).seed === 'wind' ? `blew ${w.windName}` : 'was carried';
           const off: Lineage = { ...l, id: `line-${seed}-${++serial}`, parents: [l.id], origin: site.name, siteIndex: to, habitat: site.terrain ?? 'plain', generation: gen };
-          archive.set(l.id, { ...l }); archive.set(off.id, off); born.push(off); ancestor.set(off.id, l);
+          archive.set(off.id, off); born.push(off); ancestor.set(off.id, l);
           events.push({ generation: gen, kind: 'spread', lineageId: off.id, text: `The ${l.name} ${how} to ${site.name.split(',')[0]}.` });
         }
       }
@@ -277,9 +277,14 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
     living = living.concat(born);
     // Extinction: the worst-fitted give way when the ground is crowded or hostile.
     living.sort((a, b) => fit(b, envAt(sites[b.siteIndex]!, sites, seed, w.temperature)) - fit(a, envAt(sites[a.siteIndex]!, sites, seed, w.temperature)));
-    while (living.length > MAX_LIVING || (living.length > 8 && fit(living.at(-1)!, envAt(sites[living.at(-1)!.siteIndex]!, sites, seed, w.temperature)) < -2.4)) {
-      const gone = living.pop()!;
-      dead.push({ ...gone, extinct: gen }); archive.set(gone.id, { ...gone, extinct: gen });
+    while (living.length > MAX_LIVING) {
+      // Crowding cannot erase an entire regional food web: keep plants and animals on each ground.
+      const index = living.findLastIndex(l => living.filter(o => o.kind === l.kind && o.siteIndex === l.siteIndex).length > 2);
+      if (index < 0) break;
+      const gone = living[index];
+      if (!gone) break;
+      living.splice(index, 1);
+      dead.push({ ...gone, extinct: gen }); archive.set(gone.id, { ...(archive.get(gone.id) ?? gone), extinct: gen });
       events.push({ generation: gen, kind: 'extinct', lineageId: gone.id, text: `The ${gone.name} at ${sites[gone.siteIndex]!.name.split(',')[0]} died out.` });
     }
   }

@@ -33,7 +33,7 @@ export function NaturalHistory({ s }: { s: AmnesiacState }) {
         <p>{describe(open)}</p>
         <p className="text-sm">{open.generation ? `Arose in generation ${open.generation} at ${open.origin.split(',')[0]}: ${open.note}.` : `Founding stock, ${open.note}.`}{open.extinct ? ` Died out in generation ${open.extinct}.` : ''}</p>
         {open.parents.length > 0 && <p className="label">Parents: {open.parents.map(nameOf).join(' × ')}</p>}
-        <details open><summary className="label cursor-pointer">Ancestral chain</summary><ol className="mt-2 space-y-1 text-sm">{ancestryOf(h, open.id).map(l => <li key={l.id}><Button size="sm" variant="ghost" className="h-auto whitespace-normal text-left" onClick={() => setOpen(l)}>{l.name} · year {l.generation * YEARS_PER_GENERATION}{l.extinct !== undefined ? ' · ancestral / extinct' : ''}</Button><p className="text-xs text-muted-foreground">{l.note}</p></li>)}</ol></details>
+        <details open><summary className="label cursor-pointer">Ancestral chain</summary><ol className="mt-2 max-h-80 space-y-1 overflow-y-auto text-sm">{ancestryOf(h, open.id).sort((a, b) => a.generation - b.generation).map(l => <li key={l.id}><Button size="sm" variant="ghost" className="h-auto whitespace-normal text-left" onClick={() => setOpen(l)}>{l.name} · year {l.generation * YEARS_PER_GENERATION}{l.extinct !== undefined ? ' · ancestral / extinct' : ''}</Button><p className="text-xs text-muted-foreground">{l.note}</p></li>)}</ol></details>
         {site && <p className="label">Range: {site.name.split(',')[0]} · {site.terrain ?? 'plain'} · height {elevation(site, sites, s.worldSeed ?? 0).toFixed(2)} · damp {humidity(site, sites, s.worldSeed ?? 0).toFixed(2)}</p>}
         <p className="label">Tolerates cold {open.tolerance.cold.toFixed(2)} · salt {open.tolerance.salt.toFixed(2)} · drought {open.tolerance.drought.toFixed(2)}</p>
         <p className="label text-indigo">After {open.cite}</p>
@@ -42,7 +42,7 @@ export function NaturalHistory({ s }: { s: AmnesiacState }) {
     </article>; })()}
     <input className="field max-w-md" aria-label="Search specimens" placeholder="Name, ancestral animal or use" value={query} onChange={e => setQuery(e.target.value)} />
     <section aria-label="Specimens" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {shown.map(l => <Button variant="outline" key={l.id} onClick={() => setOpen(l)} className={`panel h-auto min-w-0 flex-col items-start whitespace-normal p-2 text-left ${l.extinct ? 'opacity-50' : ''}`}>
+      {shown.map(l => <Button variant="outline" key={l.id} onClick={() => setOpen(l)} className={`panel h-auto min-w-0 flex-col items-start whitespace-normal p-2 text-left [&_svg]:size-[140px] ${l.extinct ? 'opacity-50' : ''}`}>
         <SpecimenPlate l={l} size={140} />
         <p className="mt-1 font-display leading-tight">{l.name}</p><p className="text-xs italic text-indigo">{l.binomial}</p>
         <p className="label">{l.extinct ? `extinct · gen ${l.extinct}` : `${sites[l.siteIndex]?.name.split(',')[0] ?? ''}${l.domestic ? ' · domestic' : ''}`}</p>

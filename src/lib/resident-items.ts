@@ -81,7 +81,8 @@ export function growResidentItems(input: AmnesiacState): AmnesiacState {
     if (crafted && ownedItems(s, owner).length < 16) {
       const item = makeCard(c, `craft-${c.id}-${tick}`, crafted.text, cite, year, crafted.text, 'tool');
       const home = world.infill.find(p => p.id === world.communities.find(g => g.id === c?.communityId)?.siteId);
-      const resource = home ? resourcesAt(s, home).find(r => r.value === nicheOf(tradeOf(c))?.resource || (r.value === 'fibre' && /fleece/.test(crafted.text)) || (r.value === 'timber' && /timber/.test(crafted.text))) : undefined;
+      const resourceKind = nicheOf(tradeOf(c))?.resource;
+      const resource = home ? resourcesAt(s, home).find(r => r.value === resourceKind || (r.value === 'fibre' && /fleece/.test(crafted.text)) || (r.value === 'timber' && /timber/.test(crafted.text))) : undefined;
       if (resource) item.description += ` Material from ${resource.name}, valued for ${resource.value}.`;
       s = { ...s, items: [...(s.items ?? []), item] };
       l = { ...l, stores: { ...l.stores, goods: Math.max(0, (l.stores.goods ?? 0) - 1) } };
