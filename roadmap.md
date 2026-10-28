@@ -1,8 +1,8 @@
 # EXEGESIS non-AI update
 ## Bodily experience and belief
-- [ ] Add childhood quirks as witnessed peripheral beliefs without attributing them to teachers.
-- [ ] Answer habit questions and follow-up reasons from the same childhood incident, including lessons.
-- [ ] Test provenance and conversation continuity, then verify a saved-book visit in play.
+- [x] Add childhood quirks as witnessed peripheral beliefs without attributing them to teachers.
+- [x] Answer habit questions and follow-up reasons from the same childhood incident, including lessons.
+- [x] Verify provenance and continuity (388 game tests passed; final targeted regressions passed); played a four-turn habit visit and three-turn lesson in an imported full-history book, with Chronicle verified after reload and no page errors.
 ## Situated language actions
 - [x] Replace word-association fallbacks with situated clarification and activity-aware social moves.
 - [x] Preserve permission and shared-presence follow-ups without inventory or recruitment side effects.
