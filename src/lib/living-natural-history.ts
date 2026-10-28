@@ -1,6 +1,7 @@
 // One browser-safe ecological view shared by surveys, livelihoods and the encyclopedia.
 import type { AmnesiacState } from './amnesiac';
 import { hash } from './library';
+import { cellLife } from './ecology';
 import { describe, naturalHistory, type Lineage, type Site } from './species';
 
 export function sitesOf(s: AmnesiacState): Site[] {
@@ -25,6 +26,11 @@ export function localLineages(s: AmnesiacState, point: { x: number; y: number; t
 }
 export function evolvedLife(s: AmnesiacState, point: { x: number; y: number; terrain?: string }, ticks?: number) {
   const pool = localLineages(s, point, ticks);
+  if (!pool.length) {
+    const old = cellLife(point.x, point.y, point.terrain ?? 'plain');
+    const mark = (l: { name: string; note: string; cite: string }) => ({ ...l, lineageId: `field-guide-${l.name}` });
+    return { trees: old.trees.map(mark), plants: old.plants.map(mark), animals: old.animals.map(mark) };
+  }
   const entry = (l: Lineage) => ({ name: l.name, note: describe(l), cite: l.cite, lineageId: l.id });
   return {
     trees: pool.filter(l => l.kind === 'flora' && l.value === 'timber').slice(0, 2).map(entry),

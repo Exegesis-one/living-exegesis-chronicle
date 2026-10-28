@@ -191,7 +191,8 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       else if (trade === 'fence') { rl = { ...rl, coins: (rl.coins ?? 0) + 1 }; text = `${rn} moved stolen goods through ${g.name} under ${mn}'s nose`; }
       else continue;
       r = { ...r, life: rl }; m = { ...m, life: ml, bonds: { ...(m.bonds ?? {}), [r.id]: Math.max(-5, (m.bonds?.[r.id] ?? 0) - 1) } };
-      const caught = constable && constable.id !== r.id && seed % 3 === 0;
+      const jail = buildings.find(b => b.communityId === g.id && b.use === 'jail' && b.completedTick !== undefined && b.state !== 'ruined');
+      const caught = constable && jail && constable.id !== r.id && seed % 3 === 0;
       if (caught) { r = { ...r, life: { ...lifeOf(r), morale: Math.max(0, lifeOf(r).morale - 2), coins: Math.max(0, (lifeOf(r).coins ?? 0) - 2) } }; text += `; ${characterName(constable, 0)} the constable caught them and locked them in the jail`; }
       put(log(r, text, m.id)); put(log(m, text, r.id));
       events.push({ id: `crime-${r.id}-${tick}`, year, tick, kind: 'crime', text, motifs: ['power'], citation: cite(seed, text), settlementId: g.id, witnesses: [r.id, m.id, ...(caught ? [constable.id] : [])] });
