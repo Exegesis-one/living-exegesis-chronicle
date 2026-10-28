@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { naturalHistory, ancestryOf, describe as specimenDescription, MUTATION_CHANCE } from '@/lib/species';
 import { rankNiches, type NicheContext } from '@/lib/niche';
-import { beginAmnesiac } from '@/lib/amnesiac';
+import { beginAmnesiac, growLivingAtlas, ATLAS_BUILDING_STEPS, type AmnesiacState } from '@/lib/amnesiac';
+import { growEvolution } from '@/lib/evolution';
 import { rng } from '@/lib/library';
 import { historyOf } from '@/lib/living-natural-history';
 import { inheritFigure } from '@/lib/portrait';
@@ -93,5 +94,26 @@ describe('deep ecological constitution', () => {
     const own = origins.filter(v => v === 'own').length / origins.length;
     expect(own).toBeGreaterThan(0.2);
     expect(own).toBeLessThan(0.4);
+  });
+  it('a new occupational niche raises its real building and dependent on active ticks', () => {
+    const s = beginAmnesiac(rng(2468));
+    const g = s.world?.communities[0], c = s.characters.find(c => c.id === g?.residents[0]);
+    const template = s.world?.buildings?.find(b => b.communityId === g?.id);
+    if (!g || !c || !template || !s.world) throw new Error('Missing opening settlement');
+    const citation = c.entries[0]?.citation;
+    if (!citation) throw new Error('Missing citation');
+    const keeper = { ...c, entries: [...c.entries, { section: 'Basics' as const, field: 'Occupation', value: 'Dog race keeper', points: null, citation, chapter: 1 }] };
+    const buildings = ['shelter', 'coursing kennels', 'common hall'].map((use, i) => ({ ...template, id: `old-${i}`, builderId: c.id, use, x: template.x + i * 2, completedTick: 1, progress: ATLAS_BUILDING_STEPS }));
+    const input: AmnesiacState = { ...s, characters: [keeper], world: { ...s.world, ticks: 4, communities: [{ ...g, residents: [c.id] }], buildings } };
+    let next = growEvolution(input);
+    expect(next.world?.buildings?.some(b => b.use === 'dog racing track')).toBe(true);
+    const before = next.world?.ticks;
+    // Reading/derivation never advances the world.
+    historyOf(next);
+    expect(next.world?.ticks).toBe(before);
+    for (let i = 0; i < 8; i++) next = growLivingAtlas(next);
+    const track = next.world?.buildings?.find(b => b.use === 'dog racing track');
+    expect(track?.completedTick).toBeDefined();
+    expect(next.world?.buildings?.some(b => b.use === 'race infirmary' && b.parentId === track?.id)).toBe(true);
   });
 });
