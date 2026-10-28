@@ -32,7 +32,7 @@ export function presenceMove(text: string, shared?: SharedPresence): PresenceMov
     || /^(?:i'd like to|i would like to) (?:join you|keep you company|sit with you)$/.test(t)) return 'permission';
   if (!shared) return undefined;
   if (/^(?:why|why not|why is that|why can't i|why can i|why do you say that)$/.test(t)) return 'reason';
-  if (/^(?:what now|now what|what (?:shall|should|can) (?:i|we) do|how can i help|what are we doing)$/.test(t)) return 'next';
+  if (/^(?:what now|now what|what (?:shall|should|can) (?:i|we) do(?: next)?|how can i help|what are we doing)$/.test(t)) return 'next';
   if (/^(?:no(?: thanks)?|not now|i'll leave|i will leave|i'm leaving|bye|goodbye|farewell)$/.test(t)) return 'leave';
   if (/^(?:yes|yes please|okay|ok|sure|all right|alright|i will|i'll stay|i will stay|i'll join you|i sit down|i stand beside you)$/.test(t)) return 'accept';
   return undefined;

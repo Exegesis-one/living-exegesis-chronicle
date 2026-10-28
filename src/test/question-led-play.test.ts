@@ -11,9 +11,10 @@ import { parley, freshParley } from '../lib/parley';
 const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
 const resident = base.characters.find(c => c.communityId);
 if (!resident?.communityId || !base.world || !resident.entries[0]) throw new Error('Need populated world');
+const worldBase = base.world;
 const c = { ...resident, bonds: { ...resident.bonds, player: 3 } };
 const s = { ...base, characters: base.characters.map(x => x.id === c.id ? c : x) };
-const event: WorldEvent = { id: 'actual-ruling', kind: 'ruling', year: 61, text: 'Two households disputed inheritance and a hearing found for the first.', motifs: ['memory'], citation: resident.entries[0].citation, settlementId: c.communityId, witnesses: [c.id], arbitration: { domain: 'property', pair: [c.id, 'other-party'], winnerId: c.id, questionId: 'inheritance', outcome: 'formal', reasons: ['An existing claim', 'A rival claim'] } };
+const event: WorldEvent = { id: 'actual-ruling', kind: 'ruling', year: 61, text: 'Two households disputed inheritance and a hearing found for the first.', motifs: ['memory'], citation: resident.entries[0].citation, settlementId: c.communityId, witnesses: [c.id], arbitration: { domain: 'inheritance', pair: [c.id, 'other-party'], winnerId: c.id, questionId: 'inheritance', outcome: 'formal', reasons: ['An existing claim', 'A rival claim'] } };
 
 describe('question-led play rules', () => {
   it('joint hunting is participation, never a donation or recruitment', () => {
@@ -47,7 +48,7 @@ describe('question-led play rules', () => {
   });
   it('field notes can never source a historical lead from a spoken record', () => {
     const legacy = { ...event, id: 'text-visit-corrupt', text: 'The stranger and the resident spoke: "private conversation marker"' };
-    const world: AmnesiacState = { ...s, world: { ...base.world, events: [...ledgerOf(s), event, legacy] } };
+    const world: AmnesiacState = { ...s, world: { ...worldBase, events: [...ledgerOf(s), event, legacy] } };
     const leads = settlementInquiries(world, c.communityId);
     expect(leads.some(x => x.eventId === event.id)).toBe(true);
     expect(leads.some(x => x.eventId === legacy.id)).toBe(false);
@@ -56,7 +57,7 @@ describe('question-led play rules', () => {
   });
   it('an arbitration participant recalls their own role without changing the ledger', () => {
     const before = JSON.stringify(event);
-    expect(eventAccount(s, c, event)).toContain('and I disputed property');
+    expect(eventAccount(s, c, event)).toContain('and I disputed inheritance');
     expect(eventAccount(s, c, event)).toContain('in my favour');
     expect(JSON.stringify(event)).toBe(before);
   });
