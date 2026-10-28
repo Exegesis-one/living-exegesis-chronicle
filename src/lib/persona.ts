@@ -66,7 +66,8 @@ export function voiced(p: Persona, text: string, seed: string, long = false): st
   const r = (hash(seed) >>> 0) % 10;
   // A register never removes uncertainty or qualifies a request as if it were a logical claim.
   if (p.register === 'learned' && r === 5 && !/\?/.test(t) && /^(It|That|This|The|We)\b/.test(t)) t = t.replace(/^([A-Z])/, (_, x) => `If I reason rightly, ${x.toLowerCase()}`);
-  if (r < 2) t = `${p.oath}. ${t}`;
+  const vulnerable = /\b(thank you|thanks|sorry|forgive|i am afraid|i'm afraid|i do not know|i don't know)\b/i.test(t);
+  if (r < 2 && !vulnerable) t = `${p.oath}. ${t}`;
   else if (r === 3 && !p.terse) t = t.replace(/[.!]$/, `, ${p.pet}.`);
   return t;
 }

@@ -99,6 +99,20 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
 export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
+export function eventQuestion(event: WorldEvent): string {
+  return `Why did the ${event.kind} of year ${event.year}${event.arbitration ? ` about ${event.arbitration.domain}` : ''} happen?`;
+}
+
+/** Project an arbitration record through the actual participant, without rewriting its evidence. */
+export function eventAccount(s: AmnesiacState, c: CharacterCard, event: WorldEvent): string {
+  const a = event.arbitration;
+  if (!a || (!a.pair.includes(c.id) && a.arbiterId !== c.id)) return event.text.replace(/\.$/, '');
+  const arbiter = s.characters.find(x => x.id === a.arbiterId);
+  const other = s.characters.find(x => x.id !== c.id && a.pair.includes(x.id));
+  const result = a.winnerId === c.id ? 'The finding went in my favour' : a.winnerId ? 'The finding went against me' : 'Neither side received an exclusive finding';
+  if (a.arbiterId === c.id) return `I heard the competing claims about ${a.domain}. ${a.winnerId ? `I found for ${s.characters.find(x => x.id === a.winnerId) ? characterName(s.characters.find(x => x.id === a.winnerId) ?? c, 0) : 'one of the parties'}` : 'I made no exclusive finding'}`;
+  return `${other ? characterName(other, 0) : 'Another household'} and I disputed ${a.domain}. ${arbiter ? characterName(arbiter, 0) : 'The hearing'} heard us. ${result}`;
+}
 
 /** Answer "why did [event] happen?" from the ledger (cause) and the resident's stance (reason). */
 export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): Explanation | undefined {
@@ -106,19 +120,25 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   if (!/^(why|how come|what caused|what made|how did)\b/.test(t)) return undefined;
   const kind = KIND_WORDS.find(([, re]) => re.test(t))?.[0];
   const tokens = t.split(' ').filter(w => w.length > 3 && !['why', 'did', 'does', 'what', 'happen', 'happened', 'there', 'that', 'come', 'caused', 'made'].includes(w));
-  const pool = ledgerOf(s).filter(e => !kind || e.kind === kind);
+  const history = ledgerOf(s);
+  const addressedYear = t.match(/\byear\s+(\d+)\b/)?.[1];
+  const addressedKind = history.find(e => t.includes(`the ${e.kind} of year`))?.kind;
+  // A quoted/complete ledger account fixes the subject even when its concern contains another
+  // event-kind word (e.g. a ruling about death). Collateral nouns cannot replace that episode.
+  const exact = history.find(e => norm(e.text).length > 20 && t.includes(norm(e.text)) && (!addressedYear || e.year === Number(addressedYear)));
+  const pool = exact ? [exact] : history.filter(e => (!addressedKind && !kind || e.kind === (addressedKind ?? kind)) && (!addressedYear || e.year === Number(addressedYear)) && (!addressedYear || !e.arbitration || !/\babout\b/.test(t) || t.includes(`about ${e.arbitration.domain}`)));
   if (!kind && !tokens.length) return undefined;
   const hits = (e: WorldEvent) => tokens.filter(w => e.text.toLowerCase().split(/[^a-z]+/).includes(w)).length;
   const score = (e: WorldEvent) => hits(e) * 2 + (e.settlementId === c.communityId ? 1 : 0) + (e.witnesses?.includes(c.id) ? 2 : 0);
-  const ranked = pool.filter(e => (!e.settlementId || e.settlementId === c.communityId || e.witnesses?.includes(c.id)) && (kind || hits(e) >= 2)).map(e => [e, score(e)] as const).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
+  const ranked = pool.filter(e => (!e.settlementId || e.settlementId === c.communityId || e.witnesses?.includes(c.id)) && (addressedKind || kind || hits(e) >= 2)).map(e => [e, score(e)] as const).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
   const event = ranked[0]?.[0];
   if (!event) return undefined;
   const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
   const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
   const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
   const reason = reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
-  const cause = event.text.replace(/\.$/, '');
+  const cause = eventAccount(s, c, event);
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. Why? ${reason[0]!.toUpperCase()}${reason.slice(1)}.`;
+  const line = `In year ${event.year}, ${cause} — ${how}. ${reading ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
   return { event, cause, reason, distance: dist, line, ground: reading?.ground.text, cite: reading?.ground.cite };
 }

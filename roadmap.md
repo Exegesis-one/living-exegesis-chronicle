@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Question-led gameplay
+- [x] Derive settlement inquiries from existing evidence and open conversation threads; lead directly to a relevant resident and question.
+- [x] Reveal contextual follow-ups beneath the latest response, supporting deeper evidence, clarification and pragmatic choices.
+- [x] Repair joint-activity invitations, first-person historical accounts and gratitude voice; remove desk dice/coin/attribute gambling controls.
+- [x] All 435 tests passed. Played dated lead → resident → evidence follow-up → hunting offer → saved reload; no page errors or horizontal overflow at 828×889. Hunting remains a proposed activity, not an invented catch or inventory transfer.
 ## Phase 1: Ledger Fence
 - [x] Separate spoken visit records from historical events without changing dialogue routing.
 - [x] Migrate legacy saves losslessly and preserve real transactions and rulings.

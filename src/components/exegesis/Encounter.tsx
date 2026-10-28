@@ -13,17 +13,19 @@ import { playerCommunity } from '@/lib/community-text';
 import { interactionBetween } from '@/lib/text-interactions';
 import { resolveIntents, hypotheticalReply, type Intent } from '@/lib/intent';
 import { cluesNow, type Clue } from '@/lib/clues';
+import { followUps, conversationOf } from '@/lib/followups';
 import { IntelligibilityNote } from './TextFolio';
 
-export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic }
+export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic; question?: string }
 
 /** Ask anything, barter item cards, or try to recruit — the resident answers from their own disposition. */
-export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string }) {
+export function Conversation({ s, setS, residentId, initialQuestion, onSource }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string; initialQuestion?: string | undefined; onSource?: (residentId: string, question: string) => void }) {
   const c = s.characters.find(x => x.id === residentId);
   const hero = heroOf(s);
   const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined }[]>([]);
   const [talk, setTalk] = useState<ParleyState>(freshParley);
-  const [own, setOwn] = useState('');
+  const [own, setOwn] = useState(initialQuestion ?? '');
+  const [following, setFollowing] = useState(false);
   const [lesson, setLesson] = useState<Lesson>(freshLesson);
   const [trading, setTrading] = useState(false);
   const [contra, setContra] = useState(false);
@@ -39,8 +41,9 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
   const say = (who: 'you' | 'them' | 'act', text: string, cite?: string) => setLines(l => [...l, { who, text, cite }].slice(-40));
-  const ask = () => {
-    const q = own.trim(); if (!q) return;
+  const ask = (question = own) => {
+    const q = question.trim(); if (!q) return;
+    setFollowing(false);
     say('you', q); setOwn(''); if (clue) { setSpent(x => [...x, clue.id]); setClue(undefined); }
     const chosen = intent; setIntent(undefined); setIntentText('');
     // An explicitly named hypothetical is answered as one, even mid-lesson.
@@ -71,16 +74,17 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const isHero = hero?.id === c.id;
+  const continuations = followUps(s, c);
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
     {!isHero && <>
       <div className="space-y-1" aria-label="Threads to pull">
         <p className="label">Threads to pull</p>
-        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">{cluesNow(s, c, lines.length, spent).map(k => <button key={k.id} type="button" className={`panel p-2 text-left text-sm leading-snug hover:border-vermilion ${clue?.id === k.id ? 'border-vermilion' : ''}`} onClick={() => { if (k.kind === 'company' && !c.companion) { doRecruit(); setSpent(x => [...x, k.id]); return; } setClue(k); setOwn(k.stem); setTimeout(() => { const el = askRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }}><span className="label block text-indigo">{k.label}</span><span className="italic">“{k.stem}…”</span></button>)}</div>
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">{cluesNow(s, c, lines.length, spent).map(k => <Button key={k.id} type="button" variant="outline" className={`h-auto min-w-0 flex-col items-start whitespace-normal p-2 text-left text-sm leading-snug hover:border-vermilion ${clue?.id === k.id ? 'border-vermilion' : ''}`} onClick={() => { if (k.kind === 'company' && !c.companion) { doRecruit(); setSpent(x => [...x, k.id]); return; } setClue(k); setOwn(k.stem); setTimeout(() => { const el = askRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }}><span className="label block text-indigo">{k.label}</span><span className="line-clamp-3 break-words italic">“{k.stem}…”</span></Button>)}</div>
         {clue && <div className="flex flex-wrap items-center gap-1"><span className="text-xs italic text-muted-foreground">Finish it, or:</span>{clue.endings.map(e => <Button key={e} size="sm" variant="ghost" onClick={() => { setOwn(clue.stem + e); askRef.current?.focus(); }}>…{e.trim()}</Button>)}</div>}
       </div>
       <div className="flex gap-2"><input ref={askRef} className="field" aria-label="Ask anything" placeholder={lesson.active ? 'Teach by asking: why…? what if…?' : 'Ask anything…'} value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(); }} />
-        <Button variant="outline" disabled={!own.trim()} onClick={ask}>Ask</Button></div>
+        <Button variant="outline" disabled={!own.trim()} onClick={() => ask()}>Ask</Button></div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={lesson.active ? 'default' : 'outline'} onClick={toggleLesson}>{lesson.active ? `End lesson (${Math.max(0, Math.ceil(lesson.patience))} patience)` : 'Teach'}</Button>
         <Button size="sm" variant={trading ? 'default' : 'outline'} onClick={() => setTrading(v => !v)}>Barter</Button>
@@ -90,8 +94,14 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <div key={i}><p className={l.who === 'you' ? 'label text-indigo' : l.who === 'act' ? 'text-sm italic' : 'leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
+      {lines.map((l, i) => <div key={i}><p className={l.who === 'you' ? 'label break-words text-indigo' : l.who === 'act' ? 'break-words text-sm italic' : 'break-words leading-snug'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
+    {!isHero && (lines.length > 0 || conversationOf(c)) && <div className="space-y-2 border-l-2 border-indigo pl-3" aria-label="Response follow-ups">
+      <Button size="sm" variant="ghost" className="px-0 text-indigo" aria-expanded={following} onClick={() => setFollowing(v => !v)}>Follow up {following ? '−' : '+'}</Button>
+      {following && <div className="grid gap-1 sm:grid-cols-2">{continuations.map(f => <Button key={f.id} size="sm" variant="outline" className="h-auto justify-start whitespace-normal py-2 text-left" title={f.question} onClick={() => { if (f.residentId && onSource) { onSource(f.residentId, f.question); return; } ask(f.question); }}>{f.label}</Button>)}
+        <Button size="sm" variant="ghost" onClick={() => { setOwn(''); askRef.current?.focus(); }}>Your own question…</Button>
+      </div>}
+    </div>}
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
         <p className="text-sm">They hold that <span className="italic">{contestable?.claim ?? 'nothing you can name'}</span>.</p>
@@ -124,7 +134,7 @@ export function Encounter({ s, setS, target, onClose }: { s: AmnesiacState; setS
     <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto bg-paper">
       <DialogTitle className="font-display text-2xl">{c ? characterName(c, 0) : 'A resident'}{community ? ` · ${community.name}` : ''}</DialogTitle>
       <DialogDescription className="label">A visit · everything said is written into the journal</DialogDescription>
-      <Conversation s={s} setS={setS} residentId={target.residentId} />
+      <Conversation key={`${target.residentId}:${target.question ?? ''}`} s={s} setS={setS} residentId={target.residentId} initialQuestion={target.question} />
       <Button className="btn-ink" onClick={onClose}>Take your leave</Button>
     </DialogContent>
   </Dialog>;
