@@ -14,6 +14,7 @@ import { receive } from './pragmatics';
 import { colloquialReception } from './colloquy';
 import { completedExchangeClaim, itemFollowup, purposeQuestion } from './conversation-actions';
 import { moveOf } from './discourse';
+import { presenceMove } from './situated-conversation';
 
 export type Declaration = 'recruit' | 'ambition' | 'help' | 'threat' | 'terms' | 'recognition' | 'rebuke';
 export type Frame = 'idle' | 'help' | 'recruitment' | 'hostile';
@@ -109,6 +110,8 @@ export function parley(s: AmnesiacState, residentId: string, asked: string, prio
   const c = s.characters.find(x => x.id === residentId);
   const text = asked.trim(), low = text.toLowerCase();
   if (!c || !text) return { state: s, reply: '', parley: prior, handled: false };
+  const conversation = [...(c.recollections ?? [])].reverse().find(r => r.withId === PLAYER_ID && r.conversation)?.conversation;
+  if (presenceMove(text, conversation?.presence)) return { state: s, reply: '', parley: { ...prior, frame: 'idle' }, handled: false };
   // New personal topics and observed actions belong to shared dialogue, not an old price negotiation.
   if (purposeQuestion(text) || completedExchangeClaim(text) || itemFollowup(text) || moveOf(text)) {
     return { state: s, reply: '', parley: { ...prior, frame: 'idle' }, handled: false };

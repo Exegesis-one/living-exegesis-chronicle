@@ -24,6 +24,7 @@ import { agendaOpening } from './agency';
 import { weatherAt } from './hydrology';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
+import { presenceReply, type SharedPresence } from './situated-conversation';
 import { WHY, answerContradiction, findContradiction, isKin, propositionOf, reasonFor } from './belief-web';
 export { parseSpeech } from './speech';
 export type { SpeechAct } from './speech';
@@ -34,7 +35,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'agenda' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
+export interface ConversationMemory { asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -120,6 +121,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     return { ...r, memory: { ...r.memory, transaction: r.memory.transaction ?? prior?.transaction, claims: p ? [...claims, asked.trim()].slice(-12) : claims } };
   };
   if (context.kind !== 'council' && context.kind !== 'argument') {
+    // Permission to share an activity is neither an abstract topic nor a recruitment order.
+    const presence = presenceReply(s, c, mindOf(s, c), asked, prior);
+    if (presence) {
+      const said = cohereResponse(presence.body);
+      return { body: `“${said}”`, intent: 'presence', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), presence: presence.shared, thread: prior?.thread, social: prior?.social, mood: prior?.mood, transaction: prior?.transaction, claims } };
+    }
     const action = !mode.simulation ? actionReply(s, c, asked, prior) : prior?.transaction ? actionReply(s, c, asked, prior) : undefined;
     if (action) {
       const said = cohereResponse(action.body);
@@ -496,6 +503,6 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
   }
   if (!mode.simulation && !definition && context.kind === 'ambient') body = voiced(personaOf(s, c), body, `${c.id}:${turn}:${asked}`);
   body = cohereResponse(body);
-  const memory: ConversationMemory = { asked, reply: body, fact, mood: prior?.mood, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social };
+  const memory: ConversationMemory = { asked, reply: body, fact, mood: prior?.mood, turns: turn + 1, recent: [...recent, planned, body].slice(-24), thread: next, social: socialPlan?.social, presence: p.act === 'farewell' ? undefined : prior?.presence };
   return { body: `“${/[.!?]$/.test(body) ? body : body + '.'}”`, intent, memory };
 }
