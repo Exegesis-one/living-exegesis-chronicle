@@ -319,7 +319,7 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
 }
 
 /** The right third of the world view: your own full sheet, or the chosen person with a conversation under them. */
-function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource, sheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string | null; initialQuestion?: string; onBack: () => void; onPage: (id: string) => void; onLead: (lead: SettlementInquiry) => void; onSource: (id: string, question: string) => void; sheet: (c: CharacterCard) => React.ReactNode }) {
+function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource, sheet }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; id: string | null; initialQuestion?: string | undefined; onBack: () => void; onPage: (id: string) => void; onLead: (lead: SettlementInquiry) => void; onSource: (id: string, question: string) => void; sheet: (c: CharacterCard) => React.ReactNode }) {
   const hero = s.characters.find(c => !c.communityId);
   const c = (id && s.characters.find(x => x.id === id)) || hero;
   if (!c) return <p className="p-4 text-muted-foreground">No one stands here yet.</p>;

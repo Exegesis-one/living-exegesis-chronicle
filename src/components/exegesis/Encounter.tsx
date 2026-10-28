@@ -19,7 +19,7 @@ import { IntelligibilityNote } from './TextFolio';
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic; question?: string }
 
 /** Ask anything, barter item cards, or try to recruit — the resident answers from their own disposition. */
-export function Conversation({ s, setS, residentId, initialQuestion, onSource }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string; initialQuestion?: string; onSource?: (residentId: string, question: string) => void }) {
+export function Conversation({ s, setS, residentId, initialQuestion, onSource }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; residentId: string; initialQuestion?: string | undefined; onSource?: (residentId: string, question: string) => void }) {
   const c = s.characters.find(x => x.id === residentId);
   const hero = heroOf(s);
   const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined }[]>([]);

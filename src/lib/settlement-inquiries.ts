@@ -4,7 +4,7 @@ import { ledgerOf } from './events';
 import { conversationOf } from './followups';
 
 export type InquiryKind = 'Missing origins' | 'Broken chain' | 'Missing witness' | 'Competing explanations' | 'Rumors';
-export interface SettlementInquiry { id: string; kind: InquiryKind; question: string; detail: string; residentId: string; communityId: string; eventId?: string; cite?: string; weight: number }
+export interface SettlementInquiry { id: string; kind: InquiryKind; question: string; detail: string; residentId: string; communityId: string; eventId?: string | undefined; cite?: string; weight: number }
 const cache = new WeakMap<AmnesiacState, SettlementInquiry[]>();
 export function settlementInquiries(s: AmnesiacState, communityId?: string): SettlementInquiry[] {
   let all = cache.get(s);

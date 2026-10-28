@@ -7,7 +7,7 @@ import { workMethod } from './work-method';
 
 export type PresenceMove = 'permission' | 'accept' | 'reason' | 'next' | 'leave' | 'hand' | 'company' | 'craftwhy' | 'invite' | 'purpose' | 'free';
 /** prompt: the open choice the resident last put to the player, so a short answer resolves it. */
-export interface SharedPresence { activity: Activity; allowed: boolean; accepted: boolean; prompt?: 'hand-or-company' | undefined; helping?: boolean | undefined; invitation?: string; purpose?: string; freely?: boolean }
+export interface SharedPresence { activity: Activity; allowed: boolean; accepted: boolean; prompt?: 'hand-or-company' | undefined; helping?: boolean | undefined; invitation?: string | undefined; purpose?: string; freely?: boolean }
 const normal = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?]+$/, '').trim();
 const invitation = (t: string) => t.match(/\b(?:would you like|do you want|will you|could we|shall we|let's)\s+(?:to\s+)?(?:go\s+)?(hunting|fishing|foraging|gathering|walking|hunt|fish|forage|gather|walk)\b/)?.[1];
 
