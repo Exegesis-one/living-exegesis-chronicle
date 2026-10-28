@@ -4,7 +4,8 @@
 // answer more fully. Pure and deterministic; no AI.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
-import { articleOf, bridge, familiarity, knownWorld, lensOf, meaningOf } from './lexicon';
+import { articleOf, familiarity, meaningOf } from './lexicon';
+import { presenceReply, situatedFallback } from './situated-conversation';
 import { educatedReply } from './education';
 import { lifeOf } from './livelihood';
 import { capacitiesOf } from './niche';
@@ -60,6 +61,8 @@ export function readSentence(text: string, trade: string): OpenReading {
 
 /** A grounded answer for any line no other rule claimed. Returns lines, most specific first. */
 export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: string): string[] {
+  const presence = presenceReply(s, c, m, asked);
+  if (presence) return [presence.body];
   const trade = m.trade.toLowerCase();
   const r = readSentence(asked, trade), cap = capacitiesOf(c), life = lifeOf(c);
   const adept = cap.cunning + cap.plasticity >= 2;
@@ -101,23 +104,7 @@ export function openReply(s: AmnesiacState, c: CharacterCard, m: Mind, asked: st
   // Everyone was schooled as a child: answer any common subject from their own taught opinion.
   const taught = educatedReply(s, c, asked);
   if (taught) return [taught];
-  if (r.unknown) {
-    return [adept ? `"${r.unknown}" — that's no word we use here. Say what it does, and I'll tell you what a ${trade} would make of it.`
-      : `I don't know the word "${r.unknown}". Say it plainer.`];
-  }
-  if (r.object) {
-    const gloss = meaningOf(r.object)?.gloss;
-    if (r.frame === 'command') return [`${cap1(r.verb!)} ${r.object}? ${m.temperament === 'irritable' ? `Do it yourself.` : `Why should I, and what's it to you?`}`];
-    // Definitions answer only explicit definition requests; here the word web carries the meaning
-    // across to something this person knows, through their own books and myth.
-    void gloss;
-    const walk = associateLine(s, c, r.object, work, seed);
-    if (walk) return [walk];
-    return [adept ? `${cap1(r.object)}? ${at([`I know a little of it, though it's far from ${work}. What about it?`, `Now that's a turn from ${work}. Go on.`, `I'd have to think on that. What's your interest?`], seed)}`
-      : `${cap1(r.object)}? ${at([`I've little to say about that.`, `That's not something a ${trade} thinks on.`, `Ask someone who knows more of it than me.`], seed)}`];
-  }
-  if (r.frame === 'command') return [m.temperament === 'irritable' ? `Don't order me about.` : `What do you want me to ${r.verb}, exactly?`];
-  return [at([`I've no answer to that. But tell me — what brings you this way?`, `Hm. Go on — what are you after?`, `Say what you want plainly.`], seed)];
+  return situatedFallback(s, c, m, asked);
 }
 
 const first = (t: string) => t.replace(/^[A-Z][a-z]+, /, '').replace(/^(?:a |the )?(?:name|term) (?:properly |popularly |commonly |generally )?(?:given|applied|used|restricted)(?: to| for)?(?: the)? /, 'the ').split(/(?<=[a-z]{2})\. /)[0]!.replace(/[.…]+$/, '');
@@ -128,18 +115,8 @@ export function knowledgeReply(s: AmnesiacState, c: CharacterCard, topic: string
   if (a && f === 'common') return `${cap1(a.topic)}? Everyone knows ${a.topic}. ${cap1(first(a.text).split(/;/)[0]!)}. ${at(['Why, have you none?', 'What of it?', 'Do they not have it where you come from?'], seed)}`;
   if (a && f === 'schooled') return `${at(['My teacher made us learn it', 'We had it at lessons as children', 'I took an interest, once'], seed)}: ${first(a.text).split(/;/)[0]!.replace(/^./, x => x.toLowerCase())}. More than that I couldn't swear to.`;
   if (a && f === 'hearsay') return `Only hearsay. They say ${first(a.text).split(/[,;]/)[0]!.replace(/^a /, 'it is a ').replace(/^the /, 'it is the ')} — but I've never had to know it.`;
-  return associateLine(s, c, topic, work, seed) ?? (a ? `${cap1(a.topic)}? Not a thing I know. Ask a learned person.` : undefined);
+  return a ? `${cap1(a.topic)}? I haven't learned enough about that to answer you reliably.` : undefined;
 }
 
-const HEDGE = /^(think|guess|suppose|reckon|maybe|perhaps|probably|sure|could|would|should|might|must|shall|will|want|know|mean|feel|like|just|really|well|okay|yeah|makes?|made|making|gets?|does|done|goes|takes?|gives?|keeps?|seems?|important|matters?|things?|stuff|help|able)$/;
-/** Walk the word web from an unfamiliar word to the listener's own world, and speak from where it lands. */
-export function associateLine(s: AmnesiacState, c: CharacterCard, word: string, work: string, seed: string): string | undefined {
-  const w = word.toLowerCase().trim().split(/\s+/).pop() ?? '';
-  if (w.length < 4 || HEDGE.test(w) || !meaningOf(w)) return undefined;
-  const path = bridge(w, knownWorld(s, c), lensOf(s, c));
-  if (!path || path.length < 2) return undefined;
-  const end = path[path.length - 1]!, mid = path.slice(1, -1);
-  void mid;
-  // Speak from where the walk lands; the path itself is private reasoning, never recited.
-  return `${cap1(w)}? ${at([`Nearest I come to that is ${end}, in ${work}.`, `That puts me in mind of ${end}, as I know it from ${work}.`, `I'd only know it by way of ${end}. What about it?`], seed)}`;
-}
+/** Compatibility for callers: lexical reachability is not a conversational answer. */
+export function associateLine(_s: AmnesiacState, _c: CharacterCard, _word: string, _work: string, _seed: string): undefined { return undefined; }
