@@ -23,6 +23,7 @@ import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
 import { weatherAt } from './hydrology';
 import { sceneOf, satisfy, verdict } from './scene-model';
+import { explainEvent, factQuery } from './world-facts';
 import { framed } from './sentence-frames';
 import { pursuitRedirect, pursuitReply } from './pursuit';
 import { craftAnswer } from './instruction';
@@ -159,6 +160,14 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     if (/\b(what('s| is) your (trade|work|job|craft|occupation|calling)|what do you do( for a living)?|what are you\b(?! (doing|saying|after|talking))|what work do you)\b/.test(lowAsked)) {
       const m = mindOf(s, c);
       return plainReply(`I'm a ${m.trade}. I learned it under ${m.teacher}. ${lore}`, 'lore', prior?.thread?.kind === 'agenda' ? prior.thread : { kind: 'trade' });
+    }
+    // Factual relations (where someone is, who their kin are, what stands where) are checked in the
+    // world model; a "why" about a ledger event gives the recorded cause, then this resident's reason.
+    if (!definitionAsked(asked)) {
+      const why = explainEvent(s, c, asked);
+      if (why) return plainReply(voiced(personaOf(s, c), why.line, `${c.id}:${asked}`, true), 'reasoned', { kind: 'belief', id: `event:${why.event.id}` });
+      const fact = factQuery(s, c, asked);
+      if (fact) return plainReply(voiced(personaOf(s, c), `${fact.holds ? '' : 'No. '}${framed(s, c, fact.claim, fact.ground, `${c.id}:${asked}:fact`, prior?.recent ?? []).text}`, `${c.id}:${asked}`, true), 'scene', prior?.thread);
     }
     // A question about the present scene is true or false in the resident's world model; answer the
     // truth value with its ground in a frame learned from their book, never by word association.

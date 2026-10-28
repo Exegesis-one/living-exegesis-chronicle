@@ -71,7 +71,7 @@ export function Conversation({ s, setS, residentId }: { s: AmnesiacState; setS: 
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
     {!isHero && <>
       <div className="space-y-1">
-        <input className="field" aria-label="Intent" placeholder="What are you doing? e.g. hypothetical, insult, barter, recruit, promise…" value={intentText} onChange={e => { setIntentText(e.target.value); setIntent(undefined); }} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && intents[0] && !intent) { e.preventDefault(); choose(intents[0]); } }} />
+        <input className="field" aria-label="Intent" placeholder="Say what you mean to do, in any words…" value={intentText} onChange={e => { setIntentText(e.target.value); setIntent(undefined); }} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && intents[0] && !intent) { e.preventDefault(); choose(intents[0]); } }} />
         {intentText.trim() && !intent && <div className="flex flex-wrap gap-1">{intents.length ? intents.map(i => <Button key={i.id} size="sm" variant="outline" onClick={() => choose(i)}>{i.label}</Button>) : <span className="text-xs italic text-muted-foreground">No move by that name — just speak freely below.</span>}</div>}
         {intent && <div className="flex flex-wrap items-center gap-1"><span className="label text-indigo">{intent.label}</span>{intent.stems.map(st => <Button key={st} size="sm" variant="ghost" onClick={() => { setOwn(st); askRef.current?.focus(); }}>{st}…</Button>)}</div>}
       </div>

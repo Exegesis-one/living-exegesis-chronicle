@@ -4,6 +4,7 @@
 import type { CharacterCard } from './amnesiac';
 import { associations, lemma } from './lexicon';
 import { workMethod } from './work-method';
+import { parseSpeech, type SpeechAct } from './speech';
 
 export type IntentId = 'hypothesize' | 'ask' | 'reason' | 'greet' | 'insult' | 'praise' | 'barter' | 'recruit' | 'promise' | 'offer' | 'contradict' | 'teach' | 'confess' | 'apologise' | 'thank' | 'past' | 'farewell';
 export type IntentAction = 'barter' | 'recruit' | 'contradict' | 'teach';
@@ -50,7 +51,21 @@ export function resolveIntents(typed: string): Intent[] {
       push(best?.[0]);
     }
   }
+  if (!found.length) push(INTENTS.find(i => i.id === closestAct(typed)));
   return found;
+}
+
+/** Anything typed maps to the nearest move we have: its own speech act, else a plain question. */
+const ACT_TO_INTENT: Partial<Record<SpeechAct, IntentId>> = {
+  proof: 'reason', cause: 'reason', evidence: 'reason', challenge: 'contradict', contradict: 'contradict',
+  insult: 'insult', threat: 'insult', greeting: 'greet', farewell: 'farewell', thanks: 'thank', apology: 'apologise',
+  offer: 'offer', promise: 'promise', declaration: 'promise', trade: 'barter', confession: 'confess', joke: 'praise', agreement: 'praise',
+};
+export function closestAct(typed: string): IntentId {
+  const p = parseSpeech(typed);
+  if (/(if|suppose|imagine)/.test(p.text)) return 'hypothesize';
+  if (/(when|ago|used to|remember|before)/.test(p.text)) return 'past';
+  return ACT_TO_INTENT[p.act] ?? 'ask';
 }
 
 const trade = (c: CharacterCard) => ([...c.entries].reverse().find(e => /occupation|trade|livelihood/i.test(e.field))?.value ?? '').toLowerCase();

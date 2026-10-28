@@ -120,7 +120,7 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const ranked = pool.map(e => [e, score(e)] as const).filter(([, n]) => kind || n >= 2).sort((a, b) => b[1] - a[1] || b[0].year - a[0].year);
   const event = ranked[0]?.[0];
   if (!event) return undefined;
-  const now = chronicleYear(s), age = kinAge(c, s) ?? 40;
+  const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
   const dist = event.witnesses?.includes(c.id) ? 'witnessed' : distanceTo(event.year, age, now);
   const stance = stanceOf(c), table = REASONS[stance];
   const reason = table[event.kind] ?? table.any;
