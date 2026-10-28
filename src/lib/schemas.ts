@@ -38,7 +38,7 @@ export interface Rationalization {
 export function schemaWeights(s: AmnesiacState, g: Community): Record<SchemaKind, number> {
   const c: Culture = g.culture ?? culturalPressure(s, g);
   const v = (k: keyof Culture) => c[k] ?? 0;
-  const seed = (k: SchemaKind) = > ((hash(`${g.id}#schema#${k}`) >>> 0) % 100) / 200;
+  const seed = (k: SchemaKind) => ((hash(`${g.id}#schema#${k}`) >>> 0) % 100) / 200;
   const raw: Record<SchemaKind, number> = {
     ecological: 1 + v('openness') * 0.4 + v('thrift') * 0.2 + seed('ecological'),
     contractual: 1 + v('order') * 0.4 + v('thrift') * 0.3 + (g.resentment ?? 0) * 0.15 + seed('contractual'),
