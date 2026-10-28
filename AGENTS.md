@@ -29,4 +29,5 @@
 - Councils loop in pure `src/lib/council.ts` (weighted grounds) until rule/adjourn; open books auto-resume so reloads never lose play.
 - Visits and council questions share browser-safe speech-act parsing and participant appraisal; pending offers, asserted evidence and reactive attitudes save with conversation context, so topic words cannot override social intent or silently perform inventory and authority changes.
 - Accepted barter records an observed transaction in resident conversation memory; shared action grounding resolves item references and completed exchanges before bargaining, so speech never invents transfers or purchases companionship.
+- Spoken episodes belong to the optional conversation archive, never the historical ledger; lossless load migration and the ledger read/write fence keep legacy speech out of evidence while retaining real transactions and rulings.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.

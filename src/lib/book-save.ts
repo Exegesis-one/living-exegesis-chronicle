@@ -3,6 +3,7 @@ import type { AmnesiacState, Community } from './amnesiac';
 import { createCommunityText, worldSeedOf, type CommunityPassage } from './community-text';
 import { readingForCitation } from './recursive-reading';
 import LZString from 'lz-string';
+import { separateConversationHistory } from './conversation-archive';
 const { compressToUTF16, decompressFromUTF16 } = LZString;
 export const compressBook = (s: AmnesiacState) => `EXEGESIS-LZ1:${compressToUTF16(encodeBook(s))}`;
 type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
@@ -30,10 +31,11 @@ export function decodeBook(input: string): AmnesiacState {
     }
     return { ...rest, text: { communityId: g.id, passages, overallDivergence: manuscript.overallDivergence, lastMutatedTick: manuscript.lastMutatedTick, ...(manuscript.readings ? { readings: manuscript.readings } : {}) } };
   });
-  return { ...parsed, world: { ...parsed.world, communities } };
+  return separateConversationHistory({ ...parsed, world: { ...parsed.world, communities } });
 }
 /** Legacy lives keep their names and parent capacities; capture their old source reading once. */
 export function prepareBook(s: AmnesiacState): AmnesiacState {
+  s = separateConversationHistory(s);
   if (!s.world) return s;
   const communities = s.world.communities.map(g => ({ ...g, text: g.text ?? createCommunityText(g.id), foundedTick: g.foundedTick ?? Math.min(...s.journal.filter(j => j.heading === `A neighbour at ${g.name}`).map(j => j.tick ?? 0), s.world?.ticks ?? 0) }));
   const next = { ...s, worldSeed: worldSeedOf(s), world: { ...s.world, communities } };

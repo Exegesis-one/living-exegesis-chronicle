@@ -8,6 +8,7 @@ import { activityOf } from './pastime';
 import { ownedItems } from './inventory';
 import { lifeOf } from './livelihood';
 import { PLAYER_ID } from './dispute';
+import { ledgerOf } from './events';
 
 export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work';
 export interface Clue { id: string; kind: ClueKind; label: string; stem: string; endings: string[]; weight: number }
@@ -22,7 +23,7 @@ export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const life = lifeOf(c), act = activityOf(s, c);
   const quirk = incidentsOf(s, c).at(-1)?.quirk;
   if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Someone told me you ${clip(quirk.split(/,| and /)[0]!, 9)}`, endings: [' — why is that?', ' — is it true?'], weight: 7 });
-  const ev = [...(s.world?.events ?? [])].reverse().find(e => e.witnesses?.includes(c.id) || (e.settlementId && e.settlementId === c.communityId && e.kind !== 'founding'));
+  const ev = [...ledgerOf(s)].reverse().find(e => e.witnesses?.includes(c.id) || (e.settlementId && e.settlementId === c.communityId && e.kind !== 'founding'));
   if (ev) out.push({ id: `event:${ev.id}`, kind: 'event', label: 'Something that happened', stem: `Why did ${lower(clip(ev.text, 9))}`, endings: [' happen?', ' — who was to blame?'], weight: ev.witnesses?.includes(c.id) ? 8 : 5 });
   const sour = neighbourhoodOf(s, c).filter(m => m.tone === 'bitter' || m.tone === 'wary').sort((a, b) => b.count - a.count)[0];
   const other = sour && s.characters.find(x => x.id === sour.otherId);

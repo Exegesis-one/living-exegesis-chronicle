@@ -62,6 +62,8 @@ export interface AmnesiacState {
   conflict?: { heading: string; draft: string; citation: Citation; chapter: number; phase: Phase; details: string[] };
   world?: LivingAtlas;
   items?: ItemCard[];
+  /** Spoken episodes, separate from the objective World Event Ledger. */
+  conversationArchive?: import('./conversation-archive').ConversationRecord[];
   /** True until the generated protagonist is accepted or renamed and inscribed. */
   awakening?: boolean;
 }

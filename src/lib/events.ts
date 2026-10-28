@@ -7,6 +7,7 @@ import { hash, rng, getBook, getParagraph, cite as citeOf, motifs, type Motif } 
 import type { AmnesiacState, Citation } from './amnesiac';
 import type { Thinker } from './philosophy';
 import { calculateIntelligibility } from './community-text';
+import { conversationRecord, isConversationEvent, recordConversation, separateConversationHistory } from './conversation-archive';
 
 export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom';
 export interface ArbitrationEpisode { domain: import('./objections').ConcernDomain; pair: string[]; outcome: 'self-help' | 'informal' | 'formal' | 'appointment'; actorId?: string; winnerId?: string | undefined; arbiterId?: string; questionId: string; reasons?: string[]; proceedings?: { by: string; text: string }[]; deceptive?: boolean; exposed?: boolean; precedentIds?: string[] }
@@ -123,9 +124,12 @@ export const eventLine = (e: WorldEvent) => `Year ${e.year}: ${cap(e.text)}.`;
 
 /** Snapshot the old derived history once; subsequent episodes are actual simulated outcomes. */
 export function ledgerOf(s: AmnesiacState): WorldEvent[] {
-  return s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1);
+  const events = s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1);
+  return events.some(isConversationEvent) ? events.filter(e => !isConversationEvent(e)) : events;
 }
 export function recordWorldEvent(s: AmnesiacState, event: WorldEvent): AmnesiacState {
+  if (isConversationEvent(event)) return recordConversation(s, conversationRecord(event));
+  s = separateConversationHistory(s);
   if (!s.world || s.world.events?.some(e => e.id === event.id)) return s;
   const ids = [...new Set((event.witnesses ?? []).flatMap(id => { const c = s.characters.find(c => c.id === id); return c?.communityId ? [c.communityId] : []; }))];
   const A = s.world.communities.find(g => g.id === ids[0]), B = s.world.communities.find(g => g.id === ids[1]);
