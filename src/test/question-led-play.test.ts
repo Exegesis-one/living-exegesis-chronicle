@@ -5,7 +5,7 @@ import { followUps } from '../lib/followups';
 import { settlementInquiries } from '../lib/settlement-inquiries';
 import { ledgerOf, type WorldEvent } from '../lib/events';
 import { voiced, personaOf } from '../lib/persona';
-import { eventAccount, explainEvent } from '../lib/world-facts';
+import { eventAccount, eventQuestion, explainEvent } from '../lib/world-facts';
 import { parley, freshParley } from '../lib/parley';
 
 const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
@@ -66,6 +66,12 @@ describe('question-led play rules', () => {
     const world: AmnesiacState = { ...s, world: { ...worldBase, events: [...ledgerOf(s), ruling] } };
     expect(explainEvent(world, c, `Why did ${ruling.text}?`)?.event.id).toBe(ruling.id);
     expect(answerDialogue(world, c, `Why did ${ruling.text}?`, '').body).toContain('in my favour');
+  });
+  it('a dated lead retrieves that year rather than an older identical proceeding', () => {
+    const older = { ...event, id: 'older-identical', year: 16 };
+    const world: AmnesiacState = { ...s, world: { ...worldBase, events: [older, event] } };
+    expect(explainEvent(world, c, eventQuestion(event))?.event.id).toBe('actual-ruling');
+    expect(explainEvent(world, c, eventQuestion(event))?.event.year).toBe(61);
   });
   it('temperament cannot attach an oath to gratitude, apology or admitted ignorance', () => {
     const p = { ...personaOf(s, c), temperament: 'irritable' as const, oath: 'Rot it', terse: false };
