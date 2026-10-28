@@ -180,3 +180,8 @@
 - [x] Talk box and actions sit directly under the character's picture; transcript follows.
 - [x] Open prompts ("a hand, or company?") resolve from the player's next answer; help offers move into shared work.
 - [x] "Why that way?" during work answers from the trade's method, not childhood beliefs.
+## World model queries
+- [x] Intent box always maps any typed words to the closest available move.
+- [x] "Interact" button sits under the character's picture.
+- [x] Where/kin/building/ownership questions checked against the world model.
+- [x] "Why did [event] happen?" gives the ledger cause plus the resident's own reason.
