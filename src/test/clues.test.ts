@@ -18,6 +18,6 @@ describe('conversational clues', () => {
     const s = { ...s0, characters: s0.characters.map((x: any) => x.id === c.id ? { ...x, companion: true } : x) };
     const r = parley(s, c.id, 'Will you come with me?');
     expect(r.reply).not.toMatch(/won't tend themselves|Asking again/);
-    expect(r.state.characters.find((x: any) => x.id === c.id).companion).toBe(true);
+    expect(r.state.characters.find((x: any) => x.id === c.id)?.companion).toBe(true);
   });
 });
