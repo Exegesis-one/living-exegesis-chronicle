@@ -5,7 +5,8 @@
 import { hash, rng, uniqueId } from './library';
 import { characterName, chronicleYear, landCapacity, readAt, rollDice, type AmnesiacState, type CharacterCard, type Citation, type Community, type JournalEntry, type SettlementBuilding } from './amnesiac';
 import { surveyBorder, withinSurvey } from './atlas';
-import { capacitiesOf, groundOf, nicheOf, ILLICIT_TRADES } from './niche';
+import { capacitiesOf, groundOf, nicheOf, nicheContext, rankNiches, ILLICIT_TRADES } from './niche';
+import { resourcesAt } from './living-natural-history';
 import { emergingCustoms, evolveCulture } from './culture';
 import { lifeOf, type Material } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
@@ -49,7 +50,10 @@ export function inventFor(s: AmnesiacState, g: Community, tick: number): Technol
   if (!inventor || inventive(inventor) < 2 || people.length < 3 + known.length) return undefined;
   const seed = hash(`${g.id}#invent#${tick}`);
   const ground = groundOf(s, g);
-  const local = SUBSTANCES.filter(([re]) => re.test(ground));
+  const home = s.world?.infill.find(p => p.id === g.siteId);
+  const resources = home ? resourcesAt(s, home) : [];
+  const evolved: [RegExp, string, Material][] = resources.filter(r => ['fibre', 'timber', 'milk', 'narcotic', 'pigment'].includes(r.value)).map(r => [/./, `${r.name} ${r.value === 'fibre' ? 'wool' : r.value === 'timber' ? 'oak' : r.value === 'milk' ? 'honey' : 'herb'}`, r.value === 'fibre' ? 'fleece' : r.value === 'timber' ? 'timber' : 'herbs']);
+  const local = [...SUBSTANCES.filter(([re]) => re.test(ground)), ...evolved];
   if (!local.length) return undefined;
   // Once two techniques exist the inventive combine them; otherwise they apply a process to a local substance.
   if (known.length >= 2 && seed % 2 === 0) {
@@ -87,6 +91,28 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
   const capacity = landCapacity(input);
   const communities = world.communities.map(g0 => {
     let g: Community = { ...g0, culture: evolveCulture(input, g0) };
+    // One adult reconsiders crowded work on the active cadence, never during a reading.
+    // New work requires both a genuinely open niche and a better capacity fit.
+    if (tick % 12 === 1) {
+      const scene = { ...input, characters: [...chars.values()] };
+      const ctx = nicheContext(scene, g);
+      const candidates = g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c && (!c.kin?.bornYear || year - c.kin.bornYear >= 18));
+      const mover = candidates[(hash(`${g.id}:${tick}:niche`) >>> 0) % Math.max(1, candidates.length)];
+      if (mover) {
+        const cap = capacitiesOf(mover), ranked = rankNiches(cap, ctx, hash(`${mover.id}:${tick}`));
+        const current = ranked.find(r => r.niche.trade.toLowerCase() === tradeOf(mover).toLowerCase());
+        const next = ranked.find(r => (ctx.counts[r.niche.trade.toLowerCase()] ?? 0) === 0 && r.niche.trade !== tradeOf(mover));
+        const citation = mover.entries.find(e => e.field === 'Occupation')?.citation ?? mover.memory?.citation;
+        if (next && citation && cap.plasticity >= 0 && (!current || next.score > current.score + 1.5)) {
+          const source = ctx.resources?.find(r => r.value === next.niche.resource);
+          const why = source ? `${source.name} supplies ${source.value}` : `the community now meets the conditions for ${next.niche.building}`;
+          const text = `${characterName(mover, 0)} left ${tradeOf(mover)}'s work for ${next.niche.trade.toLowerCase()}: ${why}`;
+          chars.set(mover.id, { ...mover, entries: [...mover.entries, { section: 'Basics', field: 'Occupation', value: next.niche.trade, points: null, citation: { ...citation, note: text }, chapter: input.chapter }] });
+          events.push({ id: `career-${mover.id}-${tick}`, year, tick, kind: 'craft', text, motifs: ['memory'], citation: { ...citation, note: text }, settlementId: g.id, witnesses: [mover.id] });
+          note(`New work at ${g.name}`, text, citation);
+        }
+      }
+    }
     // Customs follow strong values, not the ground alone.
     for (const text of emergingCustoms(g.culture!, g.customs.map(c => c.text)).slice(0, 1)) {
       const citation = g.customs[0]?.citation ?? cite(hash(`${g.id}#custom#${tick}`), text);
@@ -159,8 +185,8 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       let r = chars.get(r0.id)!, m = mark, rl = lifeOf(r), ml = lifeOf(m);
       const trade = tradeOf(r).toLowerCase(), rn = characterName(r, 0), mn = characterName(m, 0);
       let text: string;
-      if (trade === 'hazard keeper' && (ml.coins ?? 0) > 0) { const take = Math.min(2, ml.coins ?? 0); ml = { ...ml, coins: (ml.coins ?? 0) - take, morale: Math.max(0, ml.morale - 1) }; rl = { ...rl, coins: (rl.coins ?? 0) + take }; text = `${mn} lost ${take} coins at ${rn}'s hazard table`; }
-      else if (trade === 'moonshiner' || trade === 'dreamweed grower') { const good = trade === 'moonshiner' ? 'spirit' : 'dreamweed'; ml = { ...ml, morale: Math.min(6, ml.morale + 1), food: Math.max(0, ml.food - 1), coins: Math.max(0, (ml.coins ?? 0) - 1) }; rl = { ...rl, coins: (rl.coins ?? 0) + 1 }; text = `${rn} sold ${mn} ${good} in secret`; }
+      if ((trade === 'hazard keeper' || trade === 'casino keeper') && (ml.coins ?? 0) > 0) { const take = Math.min(2, ml.coins ?? 0); ml = { ...ml, coins: (ml.coins ?? 0) - take, morale: Math.max(0, ml.morale - 1) }; rl = { ...rl, coins: (rl.coins ?? 0) + take }; text = `${mn} lost ${take} coins at ${rn}'s gaming table`; }
+      else if (trade === 'moonshiner' || trade === 'dreamweed grower' || trade === 'narcotics seller') { if ((ml.coins ?? 0) < 1) continue; const good = trade === 'moonshiner' ? 'spirit' : 'dreamweed'; ml = { ...ml, morale: Math.min(6, ml.morale + 1), food: Math.max(0, ml.food - 1), coins: (ml.coins ?? 0) - 1 }; rl = { ...rl, coins: (rl.coins ?? 0) + 1 }; text = `${rn} sold ${mn} ${good} in secret`; }
       else if (trade === 'poacher') { rl = { ...rl, stores: { ...rl.stores, meat: (rl.stores.meat ?? 0) + 2 } }; text = `${rn} poached game from ground ${mn} claims`; }
       else if (trade === 'fence') { rl = { ...rl, coins: (rl.coins ?? 0) + 1 }; text = `${rn} moved stolen goods through ${g.name} under ${mn}'s nose`; }
       else continue;

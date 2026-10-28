@@ -3,6 +3,7 @@
 import { hash, motifs, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import { nicheOf } from './niche';
+import { resourcesAt } from './living-natural-history';
 
 export type Drive = 'provision' | 'mastery' | 'kinship' | 'autonomy' | 'reverence' | 'restitution';
 export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' | 'clay' | 'fleece' | 'pelt' | 'goods';
@@ -144,6 +145,8 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     // A settlement's own inventions make its people's work go further.
     const amount = 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0);
     l = { ...l, stores: add(l.stores, got, amount) };
+    const source = site ? resourcesAt(s, site).find(r => r.value === nicheOf(tradeOf(c))?.resource) : undefined;
+    if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
     if (raw && seed % 3 === 0) { l = logOn({ ...l, stores: add(add(l.stores, raw, -3), 'goods', 1), morale: Math.min(6, l.morale + (l.drive === 'mastery' ? 2 : 1)) }, { tick, kind: 'craft', text: `Worked ${raw} into ${WARES[raw][seed % WARES[raw].length]}` }); l = { ...l, possessions: [...(l.possessions ?? []), WARES[raw][seed % WARES[raw].length]!].slice(-MAX_POSSESSIONS) }; }
     // Eat from stores, else go hungry.

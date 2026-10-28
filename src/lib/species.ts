@@ -259,7 +259,7 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
       const compatible = a.kind === 'fauna' ? ga['body'] === gb['body'] || ga['covering'] === gb['covering'] : ga['habit'] === gb['habit'] || ga['bloom'] === gb['bloom'];
       if (!compatible || r() > 0.06 || born.length >= 8) continue;
       const mix = cross(a, b, r), site = sites[a.siteIndex]!;
-      const child: Lineage = { ...a, ...mix, id: `line-${seed}-${++serial}`, name: localName({ ...a, ...mix }, site, gen), parents: [a.id, b.id], origin: site.name, generation: gen, note: `${a.kind === 'flora' ? 'cross-pollinated' : 'bred'} from the ${a.name} and the ${b.name}`, cite: `${a.cite}; ${b.cite}` };
+      const child: Lineage = { ...a, ...mix, id: `line-${seed}-${++serial}`, name: localName({ ...a, ...mix }, site, gen), parents: [a.id, b.id], origin: site.name, generation: gen, note: `${a.kind === 'flora' ? 'cross-pollinated' : 'bred'} from the ${a.name} and the ${b.name}`, cite: [...new Set([...a.cite.split('; '), ...b.cite.split('; ')])].join('; ') };
       child.binomial = binomial(child, site.name);
       archive.set(child.id, child); born.push(child); ancestor.set(child.id, child);
       events.push({ generation: gen, kind: 'hybrid', lineageId: child.id, text: `At ${site.name.split(',')[0]}, the ${a.name} and the ${b.name} ${a.kind === 'flora' ? 'cross-pollinated' : 'interbred'}, giving the ${child.name}.` });
