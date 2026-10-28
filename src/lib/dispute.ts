@@ -223,7 +223,9 @@ export function askOwnQuestion(s: AmnesiacState, residentId: string, asked: stri
   // Repetition is keyed on the question's topic, not the reply text, which always varies.
   const topic = questionTopicOf(asked);
   const recent = [...(c.recollections ?? [])].filter(r => r.withId === PLAYER_ID && r.stance === 'asked').slice(-3).map(r => questionTopicOf(r.text.replace(/^The stranger asked me: “|”$/g, '')));
-  const repeated = recent.includes(topic);
+  // Successive short why moves traverse different evidence edges; they are not repetition
+  // merely because the typed question is identical.
+  const repeated = recent.includes(topic) && !memory.attention;
   const reply = repeated ? `${['You asked me that already.', 'We have been over this.', 'That again?'][recent.length % 3]} ${rubric.reply}` : rubric.reply;
   const hostile = /(fool|idiot|stupid|shut up|liar)/i.test(asked);
   const learned = learnFromPlayer(c, learningOf(s, c), repeated ? 'boundary' : /\?/.test(asked) ? 'inquire' : 'explain', { turns: 1, grounded: repeated ? 0 : 1, reciprocal: /\?/.test(asked) ? 1 : 0, repairs: 0, repetition: repeated ? 1 : 0, hostile });

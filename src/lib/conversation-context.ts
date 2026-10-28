@@ -83,6 +83,8 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
  * the ordinary planner. Short presses, pronouns and repairs cannot search an unrelated domain. */
 export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: string, prior?: ConversationMemory): ContextAnswer | undefined {
   const t = normal(text), previous = prior?.attention;
+  // A bodily incident is already an exact evidence pointer; its planner owns follow-ups.
+  if (prior?.thread?.kind === 'incident' && /^(why|who taught|how do you know|when|how old|does that|what would change)\b/.test(t)) return undefined;
   if (!t || /^(hello|hi|bye|goodbye|thanks|thank you|sorry)\b/.test(t)) return undefined;
   const repair = /^(no[ ,]*)?(i meant|i asked about|i was asking about|not what i asked|that's not what i|you didn't answer|go back to)\b/.test(t);
   const direct = /^(why|how|what|who|where|which|tell me|teach me|do you|have you|can you|does|is|are|prove)\b/.test(t);
