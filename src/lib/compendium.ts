@@ -1,0 +1,84 @@
+// A resident's epistemic horizon projected as a dossier, never an omniscient encyclopedia.
+import { characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
+import { categoryOf, knownConcepts, normalise } from './ontology';
+import { commonAnswer } from './common-knowledge';
+import { webOf } from './belief-web';
+import { communityClaimsOf } from './pass2-generation-tick';
+import { localLineages } from './living-natural-history';
+import { workMethod } from './work-method';
+import { nicheOf } from './niche';
+import { mindOf } from './mind';
+import { hash } from './library';
+import type { SchemaKind } from './schemas';
+
+export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
+export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
+export interface LinkedTerm { entityId: string; text: string; kind: 'person' | 'place' | 'building' | 'specimen' | 'item' | 'concept' | 'practice' }
+export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number } }
+export interface CompendiumObservation { id: string; tick: number; entry: CompendiumEntry }
+const jobOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
+export const subjectKeyOf = (t: string) => t.toLowerCase().replace(/^(?:the|a|an|our|my)\s+/, '').replace(/[^a-z\s'-]/g, '').trim().split(/\s+/).map(normalise).join(' ');
+const matches = (text: string, subject: string) => subjectKeyOf(text).split(/\s+/).some(w => w.length > 2 && subject.split(/\s+/).includes(w));
+export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[] {
+  const g = s.world?.communities.find(x => x.id === c.communityId);
+  if (!g) return [];
+  const site = s.world?.infill.find(x => x.id === g.siteId) ?? s.places.find(x => x.id === g.siteId);
+  const ties = new Set([c.id, ...g.residents, ...Object.keys(c.bonds ?? {}), ...(c.kin?.parents ?? []), ...(c.attentional?.episodes.map(e => e.otherId) ?? [])]);
+  const out: LinkedTerm[] = s.characters.filter(x => ties.has(x.id)).map(x => ({ entityId: x.id, text: characterName(x, 0), kind: 'person' }));
+  out.push({ entityId: g.id, text: g.name, kind: 'place' });
+  for (const b of s.world?.buildings ?? []) if (b.communityId === g.id) out.push({ entityId: b.id, text: b.name, kind: 'building' });
+  for (const i of s.items ?? []) if (i.owner.kind === 'character' && ties.has(i.owner.id)) out.push({ entityId: i.id, text: i.name, kind: 'item' });
+  if (site && s.places.length) for (const l of localLineages(s, site)) out.push({ entityId: l.id, text: l.name, kind: 'specimen' });
+  for (const word of knownConcepts(jobOf(c), site?.terrain)) out.push({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept' });
+  for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
+  return out;
+}
+export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
+  return confidence >= 0.8 ? 'full' : confidence >= 0.4 ? 'simplified' : 'sketch';
+}
+export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityId: string, entityText: string, rapport = mindOf(s, c).trust): CompendiumEntry {
+  const g = s.world?.communities.find(x => x.id === c.communityId);
+  const subject = subjectKeyOf(entityText);
+  const terms = epistemicTerms(s, c);
+  const term = terms.find(t => t.entityId === entityId) ?? terms.find(t => subjectKeyOf(t.text) === subject);
+  const layers: CompendiumLayer[] = [];
+  const add = (kind: CompendiumLayerKind, text: string, provenance: string, confidence: number, basisId: string, schema?: SchemaKind, proposition?: CompendiumLayer['proposition']) => layers.push({ kind, text, provenance, confidence, basisId, ...(schema ? { schema } : {}), ...(proposition ? { proposition } : {}) });
+  const b = term?.kind === 'building' ? s.world?.buildings?.find(x => x.id === term.entityId) : undefined;
+  const p = term?.kind === 'person' ? s.characters.find(x => x.id === term.entityId) : undefined;
+  const item = term?.kind === 'item' ? s.items?.find(x => x.id === term.entityId) : undefined;
+  const ownJob = jobOf(c);
+  if (g && term) {
+    if (b) {
+      const maker = s.characters.find(x => x.id === b.builderId);
+      const trade = maker ? jobOf(maker) : '';
+      const method = workMethod(trade || b.use || b.kind);
+      add('material', `${b.name}: ${trade ? `the ${trade}'s hands` : 'the people working here'} ${method.action}. ${method.condition.replace(/^./, x => x.toUpperCase())} matters here.`, maker?.id === c.id || trade === ownJob ? 'Own work' : 'Seen locally', maker?.id === c.id || trade === ownJob ? 0.9 : 0.65, b.id);
+      if (maker) add('social', `${characterName(maker, 0)} ${maker.diedAt === undefined ? 'works' : 'worked'} at ${b.name}, for ${b.use ?? b.kind}.`, 'Known maker', 0.8, maker.id);
+    } else if (p) {
+      add('material', `${characterName(p, 0)} ${jobOf(p) ? `does the ${jobOf(p)}'s work` : 'lives'} in ${g.name}.`, 'Known neighbour', 0.9, p.id);
+    } else if (item) {
+      add('material', item.description, item.owner.id === c.id ? 'Own possession' : 'Seen locally', item.owner.id === c.id ? 0.9 : 0.6, item.id);
+    } else if (term.kind === 'place') {
+      const site = s.world?.infill.find(x => x.id === g.siteId) ?? s.places.find(x => x.id === g.siteId);
+      if (site) add('material', site.description, 'Home ground', 0.9, site.id);
+      const neighbours = s.characters.filter(x => g.residents.includes(x.id) && x.diedAt === undefined).slice(0, 3);
+      if (neighbours.length) add('social', `${neighbours.map(x => characterName(x, 0)).join(', ')} live in ${g.name}.`, 'Neighbours', 0.85, g.id);
+    } else {
+      const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
+      if (cat) add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
+    }
+    for (const custom of g.customs.filter(x => matches(x.text, subject))) add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
+    if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id !== 'axiom:non-contradiction' && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))
+      add('institutional', `${n.claim}. ${n.ground.text}.`, n.ground.kind === 'heard' ? 'Attributed account' : 'Witnessed account', n.confidence, n.id);
+    for (const belief of c.attentional?.beliefs.filter(x => matches(x.practice, subject)) ?? [])
+      add('mythic', belief.rationalization.claim, belief.status === 'received' ? 'Received belief — not a record' : 'Personal interpretation — not a record', 0.55, belief.id, belief.rationalization.primary,
+        { subject: subjectKeyOf(belief.practice), predicate: 'explains practice', value: belief.rationalization.claim });
+    const claims = communityClaimsOf(s, g).filter(claim => term.kind === 'place' || term.kind === 'person' && p?.communityId === g.id || claim.linkedEntityIds.includes(entityId) || matches(claim.originalBasis ?? '', subject) || b && nicheOf(claim.originalBasis ?? '')?.building === b.use);
+    for (const claim of claims) add('mythic', claim.claim, 'Community interpretation — not a record', claim.confidence, claim.id, claim.schemaId);
+  }
+  if (!layers.length) add('material', `I cannot give an account of ${entityText} from my own life${g ? ` in ${g.name}` : ''}.`, 'Knowledge boundary', 0, `unknown:${subject}`);
+  const prose = layers.map(l => l.text).join(' ');
+  const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);
+  return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms,
+    ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}) };
+}
