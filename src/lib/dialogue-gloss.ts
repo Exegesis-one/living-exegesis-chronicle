@@ -3,6 +3,7 @@ import { characterName, type AmnesiacState, type CharacterCard } from './amnesia
 import type { ConversationMemory } from './dialogue';
 import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
+import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }

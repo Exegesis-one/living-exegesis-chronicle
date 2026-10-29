@@ -71,10 +71,20 @@ export function anglicize(word: string) {
   for (const [re, to] of rules) w = w.replace(re, to);
   return w.length < 2 ? word.toLowerCase().slice(0, 3) : w.slice(0, 6);
 }
-const GIVEN_M = ['ric', 'wyn', 'ard', 'ian', 'old', 'ton', 'red', 'mond'];
-const GIVEN_F = ['elle', 'wen', 'ora', 'ith', 'ette', 'ina', 'ilda', 'ys'];
 const SURNAME = ['ley', 'by', 'ford', 'well', 'wood', 'more', 'ham', 'thorne', 'croft', 'worth', 'combe', 'ridge'];
-const join = (stem: string, end: string) => cap(stem.replace(/[aeiouy]$/, '') + end).replace(/(.)\1\1/g, '$1$1');
+// English word onsets: one general sonority principle instead of per-case regexes.
+const DIGRAPH = /^(th|sh|ch|ph|wh)/;
+const LEGAL_ONSET = /^(?:[bcdfghjklmnpqrstvwxyz]|[bcdfgkpt][lr]|s[cklmnpqtw]|sc[lr]|sp[lr]|st[r]|dw|tw|thr|shr|squ|qu|gn)?[aeiouy]/;
+/** Break an illegal English word-onset with an epenthetic vowel (Mritold → Maritold, Vreth → Vereth); digraphs stay atomic. */
+export function repairOnset(word: string): string {
+  const w = word.toLowerCase();
+  if (!w || /^[aeiouy]/.test(w)) return word;
+  const d = w.match(DIGRAPH)?.[0];
+  if (d) { const rest = w.slice(d.length); return /^[aeiouyrl]/.test(rest) ? word : cap(d + 'a' + rest); }
+  if (LEGAL_ONSET.test(w)) return word;
+  return cap(w[0] + (w[0] === 'v' || w[0] === 'h' && w[1] !== 'r' ? 'e' : w[1] === 'r' && w[0] === 'v' ? 'e' : /[hv]/.test(w[0]!) ? (w[0] === 'v' ? 'e' : 'a') : 'a') + w.slice(1));
+}
+const join = (stem: string, end: string) => repairOnset(cap(stem.replace(/[aeiouy]$/, '') + end).replace(/(.)\1\1/g, '$1$1'));
 
 const VIVID = /\b(wan|pale|smoldering|smouldering|singular|broken|swift|silent|lame|blind|weeping|grim|wild|black|red|grey|gray|old|brave|cunning|mad|lunatic|wicked|innocent|drowned|burned|holy|crooked|gaunt|tall|little|spanish|foreign|lonely|hollow)\b/i;
 const ROLE = /\b(captain|king|queen|priest|monk|knight|soldier|sailor|stranger|widow|hunter|fisherman|merchant|scholar|prophet|giant|ghost|beggar|maid|witch|poet|doctor|thief|warrior|traveller|traveler|master|servant|lord|lady)\b/i;
