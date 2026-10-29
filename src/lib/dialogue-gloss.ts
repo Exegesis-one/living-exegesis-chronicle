@@ -5,7 +5,7 @@ import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
 import { tradeKit } from './resident-items';
 
-export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined }
+export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
 const lower = (s: string) => s.toLocaleLowerCase();
 const wordChar = (s: string) => /[\p{L}\p{N}]/u.test(s);
@@ -44,8 +44,14 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   for (const match of reply.matchAll(/\b[A-Za-z][A-Za-z'-]{2,}\b/g)) {
     if (match.index === undefined) continue;
     const entry = dictionaryEntry(match[0]);
-    if (entry?.category && !['family', 'occupations'].includes(entry.category)) candidates.push({ start: match.index, end: match.index + match[0].length, text: match[0], kind: 'word' });
+    if (!entry?.category) continue;
+    const base: DialogueSpan = { start: match.index, end: match.index + match[0].length, text: match[0], kind: 'word' };
+    const described = describedSpan(reply, base);
+    // Social roles only highlight as particulars: "the widow two doors down", never bare "widow".
+    if (['family', 'occupations'].includes(entry.category)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
+    else candidates.push(described);
   }
+  for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
   candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
@@ -93,8 +99,6 @@ export function describedSpan(reply: string, span: DialogueSpan): DialogueSpan {
   const start = span.start - before.length, end = span.end + after.replace(/\s+$/, '').length;
   return { ...span, start, end, text: reply.slice(start, end), head: span.head ?? span.text };
 }
-export interface PrismSpan extends DialogueSpan { head?: string }
-declare module './dialogue-gloss' { interface DialogueSpan { head?: string | undefined } }
 
 export function isParticular(span: DialogueSpan): boolean {
   return span.kind === 'person' || span.kind === 'place' || (span.head !== undefined && span.head !== span.text);
