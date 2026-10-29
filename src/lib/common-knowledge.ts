@@ -4,7 +4,6 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { FOODS, lifeOf } from './livelihood';
 import { normalise, knownConcepts, type Category } from './ontology';
-import { dictionaryEntry } from './dictionary';
 import { familyLine } from './kinship';
 
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour';
@@ -25,15 +24,18 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
   const familiar = known.includes(word);
   const items = (s.items ?? []).filter(i => i.owner.kind === 'character' && i.owner.id === c.id);
   const matches = items.filter(i => (`${i.name} ${i.description}`.toLowerCase().match(/[a-z]+/g) ?? []).some(w => normalise(w) === word));
-  const gloss = dictionaryEntry(word)?.gloss;
+  // Lived scarcity or plenty, not a dictionary: residents speak from ground, trade and standing.
+  const lean = (community?.resentment ?? 0) >= 4 || (c.life?.food ?? 3) < 3;
+  const makeDo = lean ? 'What we have, we mend; what we can\'t mend, we do without.' : terrain === 'coast' ? 'Out here it\'s oilskin and wool, and the salt rots the rest.' : terrain === 'marsh' ? 'Everything stays damp here; we patch and dry by the fire.' : terrain === 'hill' || terrain === 'mountain' ? 'Up here it\'s thick wool and double stitching.' : `A ${job} wears what lasts and patches it at the elbows.`;
   const asksHave = /\b(have|got|own|carry|any|spare)\b/.test(asked);
   const place = community?.name ?? 'here';
   const remembered = [...life.log].reverse().find(e => new RegExp(`\\b${word}`, 'i').test(e.text));
   const memoryLine = remembered ? ` I remember when ${remembered.text.replace(/^./, x => x.toLowerCase()).replace(/[.]$/, '')}.` : '';
+  const workersOf = (term: string) => s.characters.filter(x => x.id !== c.id && x.communityId === c.communityId && term.length > 3 && occupationOf(x).toLowerCase().includes(term.slice(0, 4).toLowerCase()));
   switch (category) {
     case 'clothing': {
       const worn = matches[0];
-      const own = worn ? `${worn.name.replace(/^./, x => x.toUpperCase())} — ${wears(worn.id)}.` : `No ${word} among the garments I can account for. ${gloss ? `I know the word: ${gloss}` : 'We wear what lasts here.'}`;
+      const own = worn ? `${worn.name.replace(/^./, x => x.toUpperCase())} — ${wears(worn.id)}.` : `No ${word} I'd call my own. ${makeDo}`;
       return [asksHave ? own + memoryLine : `A ${word}? ${own}${memoryLine}`];
     }
     case 'food': {
@@ -48,17 +50,25 @@ export function commonAnswer(s: AmnesiacState, c: CharacterCard, word: string, c
     case 'trees': return [familiar ? `${word.replace(/^./, x => x.toUpperCase())} is good wood — we cut it for handles and beams.` : `Not much ${word} near ${place}. We make do with what grows on our ground.`];
     case 'buildings': {
       const built = (s.world?.buildings ?? []).filter(b => b.communityId === c.communityId);
-      const match = built.find(b => new RegExp(word, 'i').test(`${b.use ?? ''} ${b.name}`));
-      return [match ? `There's ${match.name} — the ${match.use ?? match.kind}. ${match.completedTick !== undefined ? 'It stands finished.' : 'Still being raised.'}` : built.length ? `No ${word} here yet. We have ${built.slice(0, 3).map(b => b.use ?? b.kind).join(', ')}.` : `No ${word} at ${place}; we've barely roofs over our heads.`];
+      const match = built.find(b => new RegExp(word, 'i').test(`${b.use ?? ''} ${b.name} ${b.kind}`));
+      if (match) {
+        // What the building does in the life of the settlement, and who works it — never its build state.
+        const doing = match.use && match.use.toLowerCase() !== match.kind.toLowerCase() ? match.use : `${match.kind} work`;
+        const hands = workersOf(match.kind);
+        const mine = occupationOf(c).toLowerCase().includes(match.kind.slice(0, 4).toLowerCase());
+        const raising = match.completedTick === undefined ? ' They\'re still putting it up.' : '';
+        return [`${match.name} is where ${place} goes for ${doing}. ${mine ? 'That\'s my own work.' : hands.length ? `${hands.slice(0, 2).map(nameOf).join(' and ')} ${hands.length > 1 ? 'work' : 'works'} it.` : 'Nobody works it just now, or none I know.'}${raising}${memoryLine}`];
+      }
+      return [built.length ? `No ${word} here. For that kind of thing we make do with ${built.slice(0, 3).map(b => b.use ?? b.kind).join(', ')}.` : `No ${word} at ${place}; we've barely roofs over our heads.`];
     }
     case 'occupations': {
       const who = s.characters.find(x => x.id !== c.id && x.communityId === c.communityId && new RegExp(word.slice(0, 4), 'i').test(occupationOf(x)));
       const civic = CIVIC.has(word);
-      return [who ? `${nameOf(who)} ${civic ? 'holds that office here' : 'does that work here'}.` : job.includes(word.slice(0, 4)) ? `That's my own trade.` : civic ? `No ${word} at ${place}. ${gloss ? `I know the word — ${gloss.replace(/^./, x => x.toLowerCase())} ` : ''}Here quarrels go before the eldest heads and the council.` : `No ${word} at ${place}. People do for themselves.`];
+      return [who ? `${nameOf(who)} ${civic ? 'holds that office here' : 'does that work here'}.` : job.includes(word.slice(0, 4)) ? `That's my own trade.` : civic ? `No ${word} at ${place}. Here quarrels go before the eldest heads and the council.` : `No ${word} at ${place}. People do for themselves.`];
     }
     case 'tools': {
       const tool = matches[0];
-      return [tool ? `I keep ${tool.name}. ${wears(tool.id).replace(/^./, x => x.toUpperCase())}, but it does the job.` : `I've no ${word} in my belongings. ${familiar ? `A ${job} has use for ${article(word)} ${word}.` : gloss ? `I know the word: ${gloss}` : `A ${job} has little call for one.`}${memoryLine}`];
+      return [tool ? `I keep ${tool.name}. ${wears(tool.id).replace(/^./, x => x.toUpperCase())}, but it does the job.` : `I've no ${word} in my belongings. ${familiar ? `A ${job} has use for ${article(word)} ${word}.` : `A ${job} has little call for one. ${lean ? 'We borrow, or go without.' : ''}`.trim()}${memoryLine}`];
     }
     case 'family': {
       const surname = nameOf(c).split(/\s+/).at(-1) ?? '';

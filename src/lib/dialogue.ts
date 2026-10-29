@@ -18,6 +18,7 @@ import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
 import { answerMove } from './discourse';
+import { ambitionAim, ambitionBarriers } from './ambition';
 import { actionReply, type ConversationTransaction } from './conversation-actions';
 import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';

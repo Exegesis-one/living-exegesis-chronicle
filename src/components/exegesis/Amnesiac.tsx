@@ -173,7 +173,7 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
     <p className="label">A new book · Chapter 1</p><h1 className="text-4xl">You wake on a surveyed shore</h1>
     <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} fit /></div>
     <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
-      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">“{s.current?.text}”<footer className="label mt-1 not-italic">{s.current?.cite}</footer></blockquote>
+      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">{text && text !== s.current?.text ? `“${text}”` : 'The words are still being read through your people’s books.'}<footer className="label mt-1 not-italic">As your community tells it · {s.current?.cite}</footer></blockquote>
       <div className="space-y-3">
         <label className="label block">Your name<input className="field mt-1" aria-label="Protagonist name" value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="label block">You remember<input className="field mt-1" aria-label="Foundational memory" value={memory} onChange={e => setMemory(e.target.value)} /></label>
