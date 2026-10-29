@@ -19,7 +19,7 @@ export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: strin
   }
   if (follow || /^how did/.test(q)) {
     const chain = ancestryOf(s, node); const parent = chain.length > 1 ? chain[chain.length - 2] : undefined;
-    return { id: node.id, body: `${source ? `I received this version from ${characterName(source, 0)}. ` : 'This version begins with my own recorded practice or account. '}${parent ? `The earlier form was: ${renderReplicator(s, parent)} ` : ''}Its recorded basis is ${originDescription(s, node)}.${node.domain === 'etiology' ? ' The explanation is a retelling, not evidence of its cause.' : ''}` };
+    return { id: node.id, body: `${source ? `I received this version from ${characterName(source, 0)}. ` : 'This version begins with my own recorded practice or account. '}${parent ? `The earlier form was: ${renderReplicator(s, parent)} ` : ''}Its recorded basis is ${originDescription(s, node).replace(/[.!]+$/, '')}.${node.domain === 'etiology' ? ' The explanation is a retelling, not evidence of its cause.' : ''}` };
   }
   return { id: node.id, body: `${renderReplicator(s, node)} ${source ? `I picked this version up from ${characterName(source, 0)}.` : 'This is the version I keep.'}${node.domain === 'etiology' ? ' I do not claim the explanation is proven.' : ''}` };
 }
