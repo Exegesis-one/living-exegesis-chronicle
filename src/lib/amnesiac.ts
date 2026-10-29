@@ -1,5 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import { starterKit } from './starter-kit';
+import { growAttentionalLearning, type ResidentAttention } from './attentional-learning';
 import { growCivic, type CivicState } from './civic-learning';
 import type { MasterMyth } from './master-myth';
 import type { FigureSlot } from './portrait';
@@ -35,7 +36,7 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning }
+export interface CharacterCard { id: string; entries: SheetEntry[]; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
 export interface Community { id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
@@ -312,7 +313,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s)))))))))));
+  return growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))))))));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */

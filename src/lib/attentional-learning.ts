@@ -81,7 +81,7 @@ export function growAttentionalLearning(s: AmnesiacState): AmnesiacState {
     const own: FolkBelief = source ?? { id, originId: id, communityId: g.id, practice, question, citation: custom.citation, rationalization, tick, generation: 0, status: 'private', certainty: 'interpretation' };
     const occasion = learningOccasion(a, b), cap = capacitiesOf(b);
     const trust = b.bonds?.[a.id] ?? 0;
-    const receptive = trust >= 0 && cap.plasticity + trust + (occasion === 'family' || occasion === 'instruction' ? 2 : 0) >= -1;
+    const receptive = !!source && trust >= 0 && cap.plasticity + trust + (occasion === 'family' || occasion === 'instruction' ? 2 : 0) >= -1;
     const reframe = receptive && cap.cunning + cap.plasticity > cap.scruple + 1;
     const variant = reframe ? rationalizePractice(s, b, question) : rationalization;
     const received: FolkBelief | undefined = receptive && variant ? { ...own, id: `${b.id}:folk:${tick}`, fromId: a.id, parentId: own.id,
