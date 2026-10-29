@@ -183,7 +183,7 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     // as hearsay at the mythic layer, one step above the institutional demurral, never as record.
     if (previous.subject === 'the practice' && previous.domain === 'event' && previous.trail.length === 0 && !previous.suspended?.trail.some(n => n.id.startsWith('schema:'))) {
       const held = heldFolkExplanation(c, previous.question);
-      const r = held?.rationalization ?? rationalizePractice(s, c, previous.question);
+      const r = held?.rationalization ?? rationalizePractice(s, c, previous.question, true);
       if (r) {
         const step: ExplanationStep = { id: `schema:${r.primary}`, claim: r.claim, ground: `No record says so; it is the ${SCHEMA_LABEL[r.primary]} way people here explain such things`, layer: 'mythic', certainty: 'interpretation' };
         const context = { ...makeContext('the practice', previous.object, 'belief', 'origin', previous.question, [step], previous), layer: 'mythic' as const, exhausted: true };
