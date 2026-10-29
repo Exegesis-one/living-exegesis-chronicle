@@ -1,8 +1,8 @@
 # EXEGESIS non-AI update
 ## Family-grounded awakening and Desk removal
-- [ ] Replace keyword-dump awakening with coherent community reading and local codex presentation, retaining source provenance.
-- [ ] Share inherited protagonist capacities/features with real local family ties and grounded recognition.
-- [ ] Remove Desk entirely and verify new opening, dialogue and save/reload.
+- [x] Replace keyword-dump awakening with complete local practice/principle prose and local codex labels; retain source records internally.
+- [x] Promote a real born adult when available, keeping inherited capacities/features and parent edges; greetings recognise recorded kin only. Existing saves are not assigned invented families.
+- [x] Remove Desk and its interpretation controls entirely. All 523 tests passed; imported a newly generated 179-person full-history book, varied/edited awakening, visited the recorded father, read family recognition, saved/reloaded the edited name with no page errors. Preview build OK.
 ## Pass 2: Subjective compendium
 - [x] Connect generation-cadenced derived claims and living warrant checks without saving derived claims.
 - [x] Add resident-grounded, linked four-layer entries and confidence-matched procedural illustrations; unknown layers remain empty rather than invented.
