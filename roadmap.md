@@ -222,4 +222,4 @@
 - [ ] Corpus: the dictionary lists "draught" as a building; reclassify at the next lexicon rebuild.
 
 - [x] Drive pressure: unmet drives erupt as deceit, force, expression or compulsion (no deaths).
-- [ ] Rapport secrets: surface pressure-driven deeds as secrets at trust >= 3.
+- [x] Rapport secrets: surface pressure-driven deeds as secrets at trust >= 3.
