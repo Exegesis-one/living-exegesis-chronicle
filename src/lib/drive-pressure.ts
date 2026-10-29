@@ -8,7 +8,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { capacitiesOf } from './niche';
 import { moodOf, driveOf, type Drive } from './livelihood';
 import { grievance } from './dispute';
-import { mindOf } from './mind';
+import { needsOf } from './mind';
 
 /** Deceit/Force = transgressive paths (low scruple); Expression/Compulsion = lawful ones, split by
  * whether an unmet want gets made into something or just fed. Named for what a person actually
@@ -31,8 +31,8 @@ export const CRITICAL_AT = 8;
  * bears on their particular drive -- a starving provider, a spurned suitor and a wronged avenger
  * are under pressure for different real reasons. */
 export function pressureOf(s: AmnesiacState, c: CharacterCard): number {
-  const m = mindOf(s, c), mood = moodOf(c), drive = driveOf(c), grudge = Math.min(4, grievance(c));
-  const n = m.needs;
+  const mood = moodOf(c), drive = driveOf(c), grudge = Math.min(4, grievance(c));
+  const n = needsOf(c);
   // Real, not invented: has this person ever raised a building the world records them as the
   // builder of? A craftsperson with no workshop to their name is still chasing craft standing.
   const hasWorkshop = s.world?.buildings?.some(b => b.builderId === c.id && b.kind === 'workshop') ?? false;

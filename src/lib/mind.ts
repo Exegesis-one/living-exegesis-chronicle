@@ -47,6 +47,12 @@ const QUESTIONS = [
   'why the hardest work is always paid least', 'what the young will keep of us', 'whether a stranger can belong here',
 ];
 
+/** Bodily and social needs from livelihood alone; cheap enough for per-tick world reads. */
+export function needsOf(c: CharacterCard): Mind['needs'] {
+  const life = lifeOf(c);
+  return { hunger: Math.max(FOODS.some(f => (life.stores[f] ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 };
+}
+
 export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
   const b = biographyOf(s, c), life = lifeOf(c), h = hash(c.id + ':mind');
   const think = thinkerOf(c), stance = mindsetOf(s, c)?.stance;
@@ -76,7 +82,7 @@ export function mindOf(s: AmnesiacState, c: CharacterCard): Mind {
     concern: creedHeld ? `to see that ${creedHeld.tenet}` : DRIVE_LABEL[life.drive].replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me'),
     teacher: (b.archive.find(m => m.kind === 'apprenticeship')?.text.match(/under (.+?)\.?$/)?.[1]) ?? 'nobody in particular',
     unless: b.unless,
-    needs: { hunger: Math.max(FOODS.some(f => (life.stores[f] ?? 0) > 0) ? 0 : 1, 3 - life.food), security: Math.max(0, 3 - life.morale), belonging: life.drive === 'kinship' ? 2 : 0 },
+    needs: needsOf(c),
     trust: c.bonds?.['player'] ?? 0,
   };
 }
