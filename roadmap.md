@@ -223,3 +223,5 @@
 
 - [x] Drive pressure: unmet drives erupt as deceit, force, expression or compulsion (no deaths).
 - [x] Rapport secrets: surface pressure-driven deeds as secrets at trust >= 3.
+
+- [x] Attending quality wiring: dismantling Field Notes, naming-function in conversation, evidence-based condition discovery, jurisdiction depth gates
