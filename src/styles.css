@@ -4,6 +4,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Uncertain recollections omit detail rather than illustrating unseen particulars. */
+.compendium-plate-simplified svg { filter: grayscale(1); }
+.compendium-plate-simplified svg circle,
+.compendium-plate-simplified svg line { display: none; }
+.compendium-plate-sketch svg { opacity: .55; }
+.compendium-plate-sketch svg * { fill: none !important; stroke: var(--ink) !important; stroke-width: .8; }
+.compendium-plate-sketch svg circle,
+.compendium-plate-sketch svg line,
+.compendium-plate-sketch svg rect { display: none; }
+
 /* EXEGESIS — woodblock manuscript design system.
  * Four inks only: washi paper, sumi black, indigo, vermilion. */
 
