@@ -218,7 +218,9 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
   const kitWords = kit.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3);
   const toolMention = /\b(tool|tools|needle|hammer|pan|pans|net|loom)\b/.test(t) && kitWords.some(w => new RegExp(`\\b${w}\\b`).test(t));
   const workMention = /\b(your (work|craft|tools|trade)|the work|vital to|essential to|how do you (work|make)|teach me about your)\b/.test(t) || t.includes(trade);
-  const anaphor = /\b(it|that|this|those|them|that tool|that way|your teacher)\b/.test(t) || shortPress(t);
+  // A dummy pronoun inside a full predicate ("what would it take to become a X") refers to nothing prior.
+  const fullPredicate = t.split(/\s+/).length > 6 && /\b(it|that) (take|takes|took|mean|means|is like|would be)\b|\bto (become|be|make|do|learn|find)\s+\w+/.test(t);
+  const anaphor = !fullPredicate && (/\b(it|that|this|those|them|that tool|that way|your teacher)\b/.test(t) || shortPress(t));
   const newEvent = /\b(flood|blight|wreck|raid|harvest|ruling|founding)\b/.test(t) && previous?.domain !== 'event';
   const relates = !newEvent && !!previous && (anaphor || repair || t.includes(previous.object.toLowerCase()) || t.includes(previous.subject.toLowerCase()));
   // Definitions are a deliberate lexical inquiry, never an accidental short follow-up.
