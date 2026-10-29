@@ -10,6 +10,7 @@ import { resourcesAt } from './living-natural-history';
 import { emergingCustoms, evolveCulture } from './culture';
 import { lifeOf, type Material } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
+import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
@@ -196,6 +197,73 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       if (caught) { r = { ...r, life: { ...lifeOf(r), morale: Math.max(0, lifeOf(r).morale - 2), coins: Math.max(0, (lifeOf(r).coins ?? 0) - 2) } }; text += `; ${characterName(constable, 0)} the constable caught them and locked them in the jail`; }
       put(log(r, text, m.id)); put(log(m, text, r.id));
       events.push({ id: `crime-${r.id}-${tick}`, year, tick, kind: 'crime', text, motifs: ['power'], citation: cite(seed, text), settlementId: g.id, witnesses: [r.id, m.id, ...(caught ? [constable.id] : [])] });
+    }
+  }
+  // Motive-driven transgression, expression and compulsion: any resident whose unmet drive has
+  // built past ACTS_AT acts on it through whichever outlet their own capacities dispose them to --
+  // not just the handful of trade-flagged rogues above, who keep acting as the service economy
+  // (gambling dens, moonshine, fencing) they already were. Rate-limited per community (a 1-in-4
+  // chance per eligible tick, capped at 3) so this reads as occasional eruption, not constant noise.
+  // Critical-tier force stays short of killing anyone: `endLife` in rebirth.ts is explicitly never
+  // inferred from a combat wound, by existing design, and actual death belongs to a separate,
+  // bigger decision (what a solvable "unsolved murder" needs from investigation and rebirth) that
+  // hasn't been made yet.
+  const pressureScene: AmnesiacState = { ...input, characters: [...chars.values()], world: { ...world, buildings } };
+  for (const g of communities) {
+    const people = g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c);
+    const scene = pressureScene;
+    // Roll the cheap 1-in-4 dice before reading anyone's mind: same outcome, a quarter of the work.
+    const pressured = people
+      .filter(c => (hash(`${c.id}#pressure#${tick}`) >>> 0) % 4 === 0)
+      .map(c => ({ c, pressure: pressureOf(scene, c), outlet: outletOf(scene, c) }))
+      .filter(x => x.pressure >= ACTS_AT)
+      .slice(0, 3);
+    for (const { c: p0, pressure, outlet } of pressured) {
+      const seed = hash(`${p0.id}#outlet#${tick}`) >>> 0;
+      const critical = pressure >= CRITICAL_AT;
+      let p = chars.get(p0.id)!, pl = lifeOf(p);
+      const pn = characterName(p, 0);
+      const others = people.filter(x => x.id !== p.id);
+      const rivalId = Object.entries(p.bonds ?? {}).filter(([id, v]) => v < 0 && others.some(o => o.id === id)).sort((a, b) => a[1] - b[1])[0]?.[0];
+      const targetId = rivalId ?? others[seed % Math.max(1, others.length)]?.id;
+      const target = targetId ? chars.get(targetId) : undefined;
+      let text: string | undefined; const witnesses = [p.id];
+      if (outlet === 'deceit' && target) {
+        let t = chars.get(target.id)!, tl = lifeOf(t);
+        const take = Math.min(critical ? 3 : 1, tl.coins ?? 0);
+        tl = { ...tl, coins: (tl.coins ?? 0) - take, morale: Math.max(0, tl.morale - (critical ? 2 : 1)) };
+        pl = { ...pl, coins: (pl.coins ?? 0) + take };
+        text = critical
+          ? `${pn} forged a claim against ${characterName(t, 0)} and bled coin from the common stores before anyone caught the hand behind it`
+          : `${pn} shaved a little off the weights when ${characterName(t, 0)} wasn't looking`;
+        t = { ...t, life: tl, bonds: { ...(t.bonds ?? {}), [p.id]: Math.max(-5, (t.bonds?.[p.id] ?? 0) - 1) } };
+        put(log(t, text, p.id));
+        witnesses.push(t.id);
+      } else if (outlet === 'force' && target) {
+        let t = chars.get(target.id)!, tl = lifeOf(t);
+        tl = { ...tl, morale: Math.max(0, tl.morale - (critical ? 3 : 1)) };
+        text = critical
+          ? `${pn} set upon ${characterName(t, 0)} in the dark and left them beaten half-senseless; no one has named the hand that did it`
+          : `${pn} shoved ${characterName(t, 0)} hard in a dispute at the well, a fist half-raised before others pulled them apart`;
+        t = { ...t, life: tl, bonds: { ...(t.bonds ?? {}), [p.id]: Math.max(-5, (t.bonds?.[p.id] ?? 0) - 2) } };
+        put(log(t, text, p.id));
+        witnesses.push(t.id);
+      } else if (outlet === 'expression') {
+        pl = { ...pl, morale: Math.min(6, pl.morale + 1) };
+        text = critical
+          ? `${pn} spent a season carving a totem no one asked for, strange enough that people now cross themselves passing it`
+          : `${pn} sang a bitter, half-mocking verse at the hearth that others are already repeating`;
+      } else if (outlet === 'compulsion') {
+        const loss = Math.min(critical ? 3 : 1, pl.coins ?? 0);
+        pl = { ...pl, coins: (pl.coins ?? 0) - loss, morale: Math.max(0, pl.morale - (critical ? 2 : 1)) };
+        text = critical
+          ? `${pn} is deep in debt to the dreamweed grower now, and it shows in their shaking hands`
+          : `${pn} lost another evening to the hazard tables`;
+      }
+      if (!text) continue;
+      p = { ...p, life: pl };
+      put(log(p, text));
+      events.push({ id: `pressure-${outlet}-${p.id}-${tick}`, year, tick, kind: outlet === 'expression' ? 'craft' : 'crime', text, motifs: [outlet === 'expression' ? 'memory' : 'power'], citation: cite(seed, text), settlementId: g.id, witnesses });
     }
   }
   let next: AmnesiacState = { ...input, characters: input.characters.map(c => chars.get(c.id) ?? c), world: { ...world, communities, buildings }, journal: [...input.journal, ...journal] };
