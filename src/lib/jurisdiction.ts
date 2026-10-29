@@ -22,3 +22,17 @@ export function jurisdictionOf(text: string, previous?: { scope?: Jurisdiction |
 }
 export const layerRank = (layer: string) => ({ material: 0, personal: 1, customary: 2, institutional: 2, mythic: 3 })[layer as 'material' | 'personal' | 'customary' | 'institutional' | 'mythic'] ?? 0;
 export const legalEscalation = (from: string, to: string) => layerRank(to) <= layerRank(from) + 1;
+// Attending gates: the Scholar's development deepens what a stratum shows; it never changes which stratum answers.
+import type { AttendingCondition } from './attending';
+export interface AttendingGatedStratum { stratum: Jurisdiction; requiredCondition: AttendingCondition | null; surfaceForm: string; deepForm: string }
+export const ATTENDING_GATES: AttendingGatedStratum[] = [
+  { stratum: 'LaborCopresenceScope', requiredCondition: 'angular_proportionality', surfaceForm: 'how the work is done', deepForm: 'the ratio between their certainty and their hesitation' },
+  { stratum: 'PersonalTraitScope', requiredCondition: 'radial_harmonic_spacing', surfaceForm: 'who they learned it from', deepForm: 'generations of the same practice, each answering the one before' },
+  { stratum: 'HistoricalCivicScope', requiredCondition: 'phase_offset', surfaceForm: 'what the record says', deepForm: 'which present practices are losing their warrants' },
+  { stratum: 'DiscourseEpistemicScope', requiredCondition: null, surfaceForm: 'why they said it', deepForm: 'why they said it' },
+];
+export function attendingDepth(scope: Jurisdiction, conditions: readonly AttendingCondition[]): { deep: boolean; perceives: string } {
+  const g = ATTENDING_GATES.find(x => x.stratum === scope)!;
+  const deep = !g.requiredCondition || conditions.includes(g.requiredCondition);
+  return { deep, perceives: deep ? g.deepForm : g.surfaceForm };
+}

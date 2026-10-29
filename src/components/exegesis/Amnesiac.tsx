@@ -215,7 +215,7 @@ function Desk({ s, setS, onLead, onPerson, onDrawer, onVisit }: { onVisit: (t: E
         </div> : <p className="text-muted-foreground">The book lies closed.</p>}
       </section>
       <div className="min-w-0 space-y-5">
-        <FieldNotes s={s} onFollow={onLead} />
+        <FieldNotes s={s} setS={setS} onFollow={onLead} />
         {here && <section className="panel p-4" aria-label="Current location">
           <p className="label">Where you stand</p>
           <div className="mt-2 grid grid-cols-[7rem_1fr] gap-3"><LandscapePlate name={here.name} description={here.description} terrain={here.terrain} seed={hash(here.name)} />
@@ -325,7 +325,7 @@ function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource,
   const hero = s.characters.find(c => !c.communityId);
   const c = (id && s.characters.find(x => x.id === id)) || hero;
   if (!c) return <p className="p-4 text-muted-foreground">No one stands here yet.</p>;
-  if (c === hero) return <div className="space-y-6 p-4"><FieldNotes s={s} onFollow={onLead} /><p className="label">You</p>{sheet(c)}</div>;
+  if (c === hero) return <div className="space-y-6 p-4"><FieldNotes s={s} setS={setS} onFollow={onLead} /><p className="label">You</p>{sheet(c)}</div>;
   const cap = capacitiesOf(c), mood = moodOf(c), life = lifeOf(c), g = s.world?.communities.find(x => x.id === c.communityId);
   return <div className="space-y-3 p-4">
     <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={onBack}>← Your own sheet</Button>

@@ -68,6 +68,8 @@ export interface AmnesiacState {
   conversationArchive?: import('./conversation-archive').ConversationRecord[];
   /** True until the generated protagonist is accepted or renamed and inscribed. */
   awakening?: boolean;
+  /** The Scholar's attending development (optional; old saves start fresh). */
+  attending?: import('./attending').ResidentAttendingDevelopment;
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;

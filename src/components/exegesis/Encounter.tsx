@@ -16,6 +16,9 @@ import { cluesNow, type Clue } from '@/lib/clues';
 import { IntelligibilityNote } from './TextFolio';
 import { DialogueReply } from './DialogueReply';
 import type { ConversationMemory } from '@/lib/dialogue';
+import { applyNamingFunction, dismantlingEntries } from '@/lib/settlement-inquiries';
+import { namingPrompt } from '@/lib/attending';
+import { mindOf } from '@/lib/mind';
 
 export interface EncounterTarget { communityId: string; residentId: string; topic: CommunityTopic; question?: string }
 
@@ -55,6 +58,9 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     const memory = r.state.characters.find(x => x.id === c.id)?.recollections?.at(-1)?.conversation;
     say('them', memory?.reply ?? r.reply, memory?.fact?.cite, memory);
   };
+  const nameIt = (q: string) => { say('you', q); const r = applyNamingFunction(s, c.id, q); setS(r.state); say('them', r.reply); if (r.discovered) say('act', `Your attending deepens: ${r.discovered.toLowerCase()}.`); if (r.recognized) say('act', r.recognized); };
+  const entry = dismantlingEntries(s).find(e => e.residentId === c.id);
+  const naming = entry ? namingPrompt(c, entry, mindOf(s, c).trust) : undefined;
   const toggleLesson = () => { if (lesson.active) { setLesson(l => ({ ...l, active: false })); say('act', 'You end the lesson.'); return; } const r = startLesson(c); setLesson(r.lesson); say('act', r.reply); };
   const doRecruit = () => ask2('Will you come with me?');
   const ask2 = (q: string) => { const p = parley(s, c.id, q, talk); setTalk(p.parley); setS(p.state); say('you', q); say('act', p.reply); };
@@ -92,7 +98,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
+      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} naming={naming} onName={nameIt} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
