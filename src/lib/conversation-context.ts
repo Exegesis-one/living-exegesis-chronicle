@@ -18,6 +18,7 @@ import { presenceMove } from './situated-conversation';
 import { incidentsOf } from './upbringing';
 import { dictionaryEntry } from './dictionary';
 import { rationalizePractice, SCHEMA_LABEL } from './schemas';
+import { heldFolkExplanation } from './attentional-learning';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -181,11 +182,14 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     // Bartlett: a pressed broken warrant is closed by the community's dominant schema — labelled
     // as hearsay at the mythic layer, one step above the institutional demurral, never as record.
     if (previous.subject === 'the practice' && previous.domain === 'event' && previous.trail.length === 0 && !previous.suspended?.trail.some(n => n.id.startsWith('schema:'))) {
-      const r = rationalizePractice(s, c, previous.question);
+      const held = heldFolkExplanation(c, previous.question);
+      const r = held?.rationalization ?? rationalizePractice(s, c, previous.question);
       if (r) {
         const step: ExplanationStep = { id: `schema:${r.primary}`, claim: r.claim, ground: `No record says so; it is the ${SCHEMA_LABEL[r.primary]} way people here explain such things`, layer: 'mythic', certainty: 'interpretation' };
         const context = { ...makeContext('the practice', previous.object, 'belief', 'origin', previous.question, [step], previous), layer: 'mythic' as const, exhausted: true };
-        return { body: `No one wrote it down, but people here say: ${sentence(r.claim)} That is what is told, not what I know.`, context, step, intent: 'schema-rationalization' };
+        const teller = held?.fromId ? s.characters.find(p => p.id === held.fromId)?.entries.find(e => e.field === 'Name')?.value : undefined;
+        const preface = teller ? `${teller} passed this account to me` : held ? 'This is how I have tried to account for it' : 'No one wrote it down, but people here say';
+        return { body: `${preface}: ${sentence(r.claim)} That is an explanation we tell, not evidence of the origin.`, context, step, intent: 'schema-rationalization' };
       }
     }
     return nextStep(previous, text);
