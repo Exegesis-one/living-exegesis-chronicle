@@ -12,7 +12,10 @@ if (!resident || !group || !base.world) throw new Error('No test settlement');
 const citation = resident.entries[0]?.citation;
 if (!citation) throw new Error('No source citation');
 const custom = { text: 'Each household leaves a basin of fresh water for the next traveller.', citation };
-const people: CharacterCard[] = ['a', 'b'].map(id => ({ ...resident, id, attentional: undefined, capacities: { cunning: 0, scruple: 3, plasticity: 2 }, bonds: { a: 3, b: 3 } }));
+const people: CharacterCard[] = ['a', 'b'].map(id => {
+  const { attentional: _old, ...rest } = resident;
+  return { ...rest, id, capacities: { cunning: 0, scruple: 3, plasticity: 2 }, bonds: { a: 3, b: 3 } };
+});
 const state: AmnesiacState = { ...base, characters: people, world: { ...base.world, ticks: 40, communities: [{ ...group, residents: ['a', 'b'], customs: [custom] }], events: [] } };
 function at(s: AmnesiacState, tick: number): AmnesiacState {
   if (!s.world) throw new Error('Missing atlas');
@@ -29,7 +32,6 @@ function transmission() {
 
 describe('bounded resident attentional learning', () => {
   it('does not inspect every tick, and deterministic episodes apply only once', () => {
-    expect(growAttentionalLearning(at(state, 41))).toBeDefined();
     const off = at(state, 41);
     expect(growAttentionalLearning(off)).toBe(off);
     const first = growAttentionalLearning(state);
@@ -58,9 +60,9 @@ describe('bounded resident attentional learning', () => {
     expect(s.characters.map(c => c.attentional)).toEqual(growAttentionalLearning(state).characters.map(c => c.attentional));
   });
   it('selects concrete fragments by personal interests and existing social ties', () => {
-    const g = { ...group, customs: [custom, { text: 'Tools belonging to the dead are lent, never sold.', citation }] };
+    const g = { ...group, customs: [custom, { text: 'Neighbours mark memory with a token.', citation }] };
     expect(attendedPractice({ ...people[0], id: 'a', entries: resident.entries, motifVector: { water: 4 } }, g, 40)?.text).toBe(custom.text);
-    expect(attendedPractice({ ...people[0], id: 'a', entries: resident.entries, motifVector: { dead: 4 } }, g, 40)?.text).toBe(g.customs[1]?.text);
+    expect(attendedPractice({ ...people[0], id: 'a', entries: resident.entries, motifVector: { memory: 4 } }, g, 40)?.text).toBe(g.customs[1]?.text);
     const a = people[0], b = people[1];
     if (!a || !b) throw new Error('Missing pair');
     expect(learningOccasion({ ...a, kin: { lineage: 'x', generation: 1, sex: 'f', parents: [b.id] } }, b)).toBe('family');
