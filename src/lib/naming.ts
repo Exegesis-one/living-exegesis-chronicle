@@ -82,7 +82,7 @@ export function repairOnset(word: string): string {
   const d = w.match(DIGRAPH)?.[0];
   if (d) { const rest = w.slice(d.length); return /^[aeiouyrl]/.test(rest) ? word : cap(d + 'a' + rest); }
   if (LEGAL_ONSET.test(w)) return word;
-  return cap(w[0] + (w[0] === 'v' || w[0] === 'h' && w[1] !== 'r' ? 'e' : w[1] === 'r' && w[0] === 'v' ? 'e' : /[hv]/.test(w[0]!) ? (w[0] === 'v' ? 'e' : 'a') : 'a') + w.slice(1));
+  return cap(w[0] + (w[0] === 'v' ? 'e' : 'a') + w.slice(1));
 }
 const join = (stem: string, end: string) => repairOnset(cap(stem.replace(/[aeiouy]$/, '') + end).replace(/(.)\1\1/g, '$1$1'));
 
@@ -108,20 +108,16 @@ export function personName(text: string, variant = 0, feminine = false, dialectI
   const gs = glosses(text), h = hash(`${text}#name#${variant}`);
   const g = gs[variant % gs.length] ?? FALLBACK, g2 = gs[(variant + 1) % gs.length] ?? g;
   let foreign: string, foreign2: string, tongue: Tongue, tongue2: Tongue;
-  if (dialectIndex !== undefined) {
-    const stage = PLACE_DIALECTS.indexOf(placeDialect(dialectIndex));
+  {
+    // One naming law: every name follows the dialect continuum (unplaced names take a seeded point on it).
+    const stage = PLACE_DIALECTS.indexOf(placeDialect(dialectIndex ?? h % 36));
     const pair = DIALECT_PAIRS[stage] ?? ['Gaelic', 'Gaelic'];
     foreign = placeRoot(g, pair[0]); foreign2 = placeRoot(g2, pair[1]);
     tongue = (pair[0] === 'French' || pair[0] === 'German' || pair[0] === 'Russian' ? 'Gaelic' : pair[0]) as Tongue;
     tongue2 = (pair[1] === 'French' || pair[1] === 'German' || pair[1] === 'Russian' ? 'Spanish' : pair[1]) as Tongue;
-  } else {
-    tongue = TONGUES[(h + variant) % 4] ?? 'Gaelic'; tongue2 = TONGUES[(h + variant + 1 + (h >>> 4) % 3) % 4] ?? 'Spanish';
-    foreign = g[2][tongue]; foreign2 = g2[2][tongue2];
   }
   const stem = anglicize(foreign), stem2 = anglicize(foreign2);
-  const given = dialectIndex !== undefined
-    ? cap(stem.replace(/[aeiouy]$/, '') + phoneticEnding(stem, feminine, h >>> 3)).replace(/(.)\1\1/g, '$1$1')
-    : join(stem, (feminine ? GIVEN_F : GIVEN_M)[(h >>> 3) % 8] ?? 'ric');
+  const given = repairOnset(cap(stem.replace(/[aeiouy]$/, '') + phoneticEnding(stem, feminine, h >>> 3)).replace(/(.)\1\1/g, '$1$1'));
   const surname = join(stem2, SURNAME[(h >>> 6) % SURNAME.length] ?? 'ley');
   const vivid = text.match(VIVID)?.[1], role = text.match(ROLE)?.[1];
   const rich = (text.match(/[a-z]{5,}/gi) ?? []).length >= 6;
