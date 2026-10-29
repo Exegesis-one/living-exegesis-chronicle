@@ -7,6 +7,7 @@ import { tradeKit } from './resident-items';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
+const SOCIAL_ROLE = /^(?:widow|widower|elder|orphan|stranger|neighbou?r|cousin|aunt|uncle|grandmother|grandfather|mother|father|sister|brother|daughter|son|wife|husband|man|woman|boy|girl|lad|lass|smith|miller|shepherd|herder|keeper|priest|healer|midwife)s?$/i;
 const lower = (s: string) => s.toLocaleLowerCase();
 const wordChar = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
@@ -44,11 +45,12 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   for (const match of reply.matchAll(/\b[A-Za-z][A-Za-z'-]{2,}\b/g)) {
     if (match.index === undefined) continue;
     const entry = dictionaryEntry(match[0]);
-    if (!entry?.category) continue;
+    const role = SOCIAL_ROLE.test(match[0]) ? 'family' : entry?.category;
+    if (!role) continue;
     const base: DialogueSpan = { start: match.index, end: match.index + match[0].length, text: match[0], kind: 'word' };
     const described = describedSpan(reply, base);
     // Social roles only highlight as particulars: "the widow two doors down", never bare "widow".
-    if (['family', 'occupations'].includes(entry.category)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
+    if (['family', 'occupations'].includes(role)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
     else candidates.push(described);
   }
   for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
