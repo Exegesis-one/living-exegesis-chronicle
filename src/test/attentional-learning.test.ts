@@ -4,6 +4,7 @@ import { rng } from '../lib/library';
 import { growAttentionalLearning, attendedPractice, learningOccasion, customQuestion } from '../lib/attentional-learning';
 import { compressBook, decodeBook } from '../lib/book-save';
 import { answerDialogue } from '../lib/dialogue';
+import { rationalizePractice } from '../lib/schemas';
 
 const base = beginAmnesiac(rng(7), 48);
 const resident = base.characters.find(c => c.communityId);
@@ -72,6 +73,21 @@ describe('bounded resident attentional learning', () => {
     const restored = decodeBook(compressBook(s));
     expect(restored.characters.map(c => c.attentional)).toEqual(s.characters.map(c => c.attentional));
     expect(decodeBook(compressBook(state)).characters[0]?.attentional).toBeUndefined();
+  });
+  it('reframes through the receiver’s temperament without changing the selected practice', () => {
+    const c = people[0];
+    if (!c) throw new Error('Missing resident');
+    const q = customQuestion(custom.text);
+    const inquisitive = rationalizePractice(state, { ...c, capacities: { cunning: 3, plasticity: 3, scruple: -3, brawn: -3 } }, q, true);
+    const guarded = rationalizePractice(state, { ...c, capacities: { cunning: -3, plasticity: -3, scruple: 3, brawn: 3 } }, q, true);
+    expect(inquisitive?.weights.ecological).toBeGreaterThan(guarded?.weights.ecological ?? 1);
+    expect(guarded?.weights.purifying).toBeGreaterThan(inquisitive?.weights.purifying ?? 1);
+    expect(inquisitive?.practice).toBe(guarded?.practice);
+  });
+  it('keeps an established local warrant out of folk rationalization', () => {
+    if (!state.world) throw new Error('Missing atlas');
+    const grounded = { ...state, world: { ...state.world, events: [{ id: 'observed-custom', year: 1, kind: 'custom' as const, text: 'We leave a basin of fresh water for the next traveller because travellers lack wells.', motifs: [], citation, settlementId: group.id }] } };
+    expect(growAttentionalLearning(grounded)).toBe(grounded);
   });
   it('only reveals a received explanation after the player presses an unknown origin', () => {
     const s = transmission(), c = s.characters.find(c => c.attentional?.beliefs.some(b => b.status === 'received'));
