@@ -62,7 +62,7 @@ function remember(c: CharacterCard, belief: FolkBelief | undefined, episode: Att
 export function residentLens(c: CharacterCard, tick: number): Lens {
   const cap = capacitiesOf(c), elder = c.kin?.bornYear !== undefined && c.kin.bornYear < -40;
   const pair: [Lens, Lens] = elder ? ['when', 'where'] : cap.scruple > cap.plasticity + cap.cunning / 2 ? ['who', 'what'] : ['how', 'why'];
-  return pair[(hash(`${c.id}:lens:${tick}`) >>> 0) % 2];
+  return pair[(hash(`${c.id}:lens:${tick}`) >>> 0) % 2] ?? 'why';
 }
 export function lensQuestion(lens: Lens, why: string): string {
   const clause = why.replace(/^Why do we /, '').replace(/\?$/, '');

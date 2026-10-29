@@ -34,7 +34,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   };
   // Only people the speaker could plausibly mean: neighbours, companions, kin and remembered peers.
   const home = s.world?.communities.find(g => g.id === c.communityId);
-  const near = new Set<string>([...(home?.residents ?? []), ...(s.companions ?? []), ...Object.keys(c.bonds ?? {}),
+  const near = new Set<string>([...(home?.residents ?? []), ...s.characters.filter(x => x.companion).map(x => x.id), ...Object.keys(c.bonds ?? {}),
     ...(c.kin?.parents ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : []), ...(c.attentional?.episodes.map(e => e.otherId) ?? []), ...(memory?.attention?.entityId ? [memory.attention.entityId] : [])]);
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
   for (const place of s.world?.communities ?? []) mention(place.name, 'place', place.id);
