@@ -7,7 +7,7 @@ import { mindOf, type Temperament } from './mind';
 import { lifeOf, moodOf } from './livelihood';
 import { ambitionOf, incidentsOf } from './upbringing';
 import { grievance } from './dispute';
-import { ledgerOf } from './events';
+import { secretOf } from './rapport-gated-secrets';
 
 export type Humour = 'dry' | 'bawdy' | 'gentle' | 'none';
 export interface Persona {
@@ -44,8 +44,7 @@ export function personaOf(s: AmnesiacState, c: CharacterCard): Persona {
   const incident = incidentsOf(s, c)[0];
   const sore = g >= 2 ? 'the ones who ruled against me' : incident ? incident.text.replace(/[.]+$/, '') : 'my family';
   const proud = k.dexterity >= 1 ? `my hands — no one in these parts does the ${tradeOf(c)}'s work cleaner` : k.brawn >= 1 ? 'that I have never once been beaten in a fair fight' : k.cunning >= 1 ? 'that nobody here has ever got the better of me in a bargain' : `that I have kept my word, every time`;
-  const crime = ledgerOf(s).find(e => e.kind === 'crime' && e.witnesses?.includes(c.id));
-  const secret = crime ? `I know more than I said about ${crime.text.replace(/[.]+$/, '').replace(/^./, x => x.toLowerCase())}` : m.doubts[0] ? `I doubt ${m.doubts[0]}, though I would never say so at the hearth` : `I have thought of leaving, more than once`;
+  const secret = secretOf(s, c).text;
   const out: Persona = {
     temperament: m.temperament, warmth: clamp(warmBase + (c.bonds?.['player'] ?? 0) * 0.05), humour,
     pride: clamp(0.4 + k.brawn * 0.1 + k.dexterity * 0.1), candour: clamp(0.5 + k.scruple * 0.15 - k.cunning * 0.05),
