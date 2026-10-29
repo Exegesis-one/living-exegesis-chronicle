@@ -44,8 +44,8 @@ const INCIDENT: Record<Kind, { text: string; quirk: string; mark?: { slot: Figur
   ],
   blunder: [
     { text: 'fell into the water by the {place} chasing a {animal} and was hauled out by {peer}', quirk: 'tests any water with a finger before going near it, and owes {peer} a debt they never name' },
-    { text: 'knocked a hot pot over in the {place} and wore the scald for life', quirk: 'keeps the left sleeve always rolled down', mark: { slot: 'top', option: 'Cloak' } },
-    { text: 'caught a thorn of the {plant} in one eye while gathering with {peer}', quirk: 'squints at strangers and trusts only what they see up close', mark: { slot: 'eyes', option: 'Eyepatch' } },
+    { text: 'knocked a hot pot over in the {place} and wore the scald for life', quirk: 'keeps the scalded sleeve rolled down, and flinches at any pot in the {place}', mark: { slot: 'top', option: 'Cloak' } },
+    { text: 'caught a thorn of the {plant} in one eye while gathering with {peer}', quirk: 'squints at strangers, and will not walk through {plant} without shielding that eye', mark: { slot: 'eyes', option: 'Eyepatch' } },
     { text: 'lost a front tooth to a swinging gate at the {place}, with {peer} laughing the whole time', quirk: 'smiles with a closed mouth and has never quite forgiven {peer}', mark: { slot: 'mouth', option: 'Tight' } },
   ],
   mischief: [
@@ -54,12 +54,12 @@ const INCIDENT: Record<Kind, { text: string; quirk: string; mark?: { slot: Figur
     { text: 'stole {plant} from the {place} garden and sold it back to the owner', quirk: 'haggles over everything, even gifts' },
   ],
   hunger: [
-    { text: 'ate {plant} in a hungry spring because nothing else was left, and lay ill until {peer}\'s mother came', quirk: 'hoards a crust in every pocket' },
+    { text: 'ate {plant} in a hungry spring because nothing else was left, and lay ill until {peer}\'s mother came', quirk: 'hoards {plant} and crusts in every pocket, and counts them before sleep' },
     { text: 'trapped a {animal} with {peer} in a lean winter and shared it four ways', quirk: 'always splits food evenly to the crumb, and notices who does not' },
   ],
   wonder: [
     { text: 'followed a {animal} all day past the {tree} trees and came home after dark with {peer} searching', quirk: 'keeps a list of every {animal} they have seen, scratched on a board' },
-    { text: 'watched the building of the {place} every day and learned the count of its timbers', quirk: 'counts the beams of any roof they sit under', mark: { slot: 'item', option: 'Book' } },
+    { text: 'watched the building of the {place} every day and learned the count of its timbers', quirk: 'counts the timbers of any roof, and still knows the {place} by its number', mark: { slot: 'item', option: 'Book' } },
     { text: 'pressed {plant} flowers into a stone with {peer} and swore to keep them forever', quirk: 'carries a dried sprig of {plant} in every coat', mark: { slot: 'item', option: 'Flower' } },
   ],
   strength: [
@@ -104,7 +104,10 @@ export function incidentsOf(s: AmnesiacState, c: CharacterCard): Incident[] {
       .replaceAll('{tree}', at(home.life.trees.map(p => p.name), hi >>> 13) ?? 'thorn');
     const a = Math.min(age, 4 + ((hi >>> 15) % 10));
     if (out.some(o => o.text === fill(t.text))) continue;
-    out.push({ age: a, year: born + a, text: fill(t.text), quirk: fill(t.quirk), ...(peer ? { withId: peer.id } : {}), ...(t.mark ? { mark: t.mark } : {}) });
+    // The same mark settles differently in different temperaments: the quirk is inflected by who carries it.
+    const k = capacitiesOf(c);
+    const tone = k.scruple >= 1 ? ', and is quietly ashamed of it' : k.cunning >= 1 ? `, and has turned it into a joke at ${peerName}'s expense` : k.brawn >= 1 ? ', and will square up to anyone who remarks on it' : k.plasticity >= 1 ? `, though less since the ${at(places, hi >>> 17)}` : k.dexterity >= 1 ? ', and hides it with busy hands' : '';
+    out.push({ age: a, year: born + a, text: fill(t.text), quirk: fill(t.quirk) + ((hi >>> 19) % 3 ? tone : ''), ...(peer ? { withId: peer.id } : {}), ...(t.mark ? { mark: t.mark } : {}) });
   }
   return out.sort((x, y) => x.age - y.age);
 }
