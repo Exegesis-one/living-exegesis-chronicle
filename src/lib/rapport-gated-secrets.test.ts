@@ -3,7 +3,7 @@ import { secretOf, SECRET_TRUST, GRAVE_SECRET_TRUST } from './rapport-gated-secr
 import { answerMove } from './discourse';
 
 const ev = (id: string, text: string, witnesses: string[]) => ({ id, year: 1, tick: 1, kind: 'crime', text, motifs: ['power'], witnesses });
-const world = (events: any[], c: any) => ({ places: [], characters: [c], world: { ticks: 0, events, buildings: [] } } as any);
+const world = (events: any[], c: any) => ({ places: [], characters: [c], world: { ticks: 0, events, buildings: [], communities: [], settlements: [] } } as any);
 
 describe('rapport-gated secrets', () => {
   it('confesses the resident\'s own pressure deed, gated at trust 3', () => {
