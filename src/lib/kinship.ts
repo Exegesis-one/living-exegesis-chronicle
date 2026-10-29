@@ -189,6 +189,6 @@ export function familyRecognition(s: AmnesiacState, resident: CharacterCard, per
     const parentId = from === 'mother' ? pp[0] : from === 'father' ? pp[1] : undefined;
     return parentId !== undefined && (parentId === resident.id || rp.includes(parentId));
   });
-  const likeness = slot ? ` I recognise that ${FIGURE_OPTIONS[slot][figureFor(person)[slot]]?.name.split(' · ')[0].toLowerCase()} ${slot} in our family.` : '';
+  const likeness = slot ? ` I recognise that ${FIGURE_OPTIONS[slot][figureFor(person)[slot]]?.name.split(' · ')[0]?.toLowerCase()} ${slot} in our family.` : '';
   return `${relation}.${likeness}`;
 }

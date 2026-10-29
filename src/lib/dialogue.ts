@@ -269,7 +269,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   return keep(answerDialogueCore(s, c, asked, lore, previous, context, mode));
 }
 
-function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
+function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
