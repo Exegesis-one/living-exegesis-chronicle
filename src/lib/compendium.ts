@@ -6,6 +6,7 @@ import { webOf } from './belief-web';
 import { communityClaimsOf } from './pass2-generation-tick';
 import { localLineages } from './living-natural-history';
 import { workMethod } from './work-method';
+import { tradeKit } from './resident-items';
 import { nicheOf } from './niche';
 import { mindOf } from './mind';
 import { hash } from './library';
@@ -30,6 +31,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const i of s.items ?? []) if (i.owner.kind === 'character' && ties.has(i.owner.id)) out.push({ entityId: i.id, text: i.name, kind: 'item' });
   if (site && s.places.length) for (const l of localLineages(s, site)) out.push({ entityId: l.id, text: l.name, kind: 'specimen' });
   for (const word of knownConcepts(jobOf(c), site?.terrain)) out.push({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept' });
+  for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
   for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
   return out;
 }
@@ -68,8 +70,10 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const l = localLineages(s, home).find(x => x.id === term.entityId);
       if (l) add('material', `${l.name} lives on the ${l.habitat} ground near ${g.name}. ${l.note}`, 'Seen on home ground', 0.85, l.id);
     } else {
+      const method = workMethod(ownJob);
+      if (matches(`${method.action} ${method.condition} ${tradeKit(ownJob)}`, subject)) add('material', `In my ${ownJob} work I ${method.action}. It depends on ${method.condition}. I use ${tradeKit(ownJob)}.`, 'Own work', 0.85, `craft:${ownJob}:${subject}`);
       const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
-      if (cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
+      if (!layers.length && cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
     }
     for (const custom of g.customs.filter(x => matches(x.text, subject))) add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
     if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id.startsWith('event:') && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))

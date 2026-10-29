@@ -41,7 +41,8 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
     ...(c.kin?.parents ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : []), ...(c.attentional?.episodes.map(e => e.otherId) ?? []), ...(memory?.attention?.entityId ? [memory.attention.entityId] : [])]);
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
   for (const place of s.world?.communities ?? []) if (place.id === c.communityId || memory?.attention?.entityId === place.id) mention(place.name, 'place', place.id);
-  for (const term of epistemicTerms(s, c)) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
+  const horizon = epistemicTerms(s, c);
+  for (const term of horizon) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
     mention(a.object, 'thread', a.entityId);
@@ -59,7 +60,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
     const described = describedSpan(reply, base);
     // Social roles only highlight as particulars: "the widow two doors down", never bare "widow".
     if (['family', 'occupations'].includes(role)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
-    else candidates.push(described);
+    else if (horizon.some(t => normalise(t.text) === normalise(match[0]))) candidates.push(described);
   }
   for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
