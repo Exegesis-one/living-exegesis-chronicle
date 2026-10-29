@@ -4,6 +4,7 @@ import { createCommunityText, worldSeedOf, type CommunityPassage } from './commu
 import { readingForCitation } from './recursive-reading';
 import LZString from 'lz-string';
 import { separateConversationHistory } from './conversation-archive';
+import { ensureKnowledge } from './replicators';
 const { compressToUTF16, decompressFromUTF16 } = LZString;
 export const compressBook = (s: AmnesiacState) => `EXEGESIS-LZ1:${compressToUTF16(encodeBook(s))}`;
 type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
@@ -39,10 +40,10 @@ export function prepareBook(s: AmnesiacState): AmnesiacState {
   if (!s.world) return s;
   const communities = s.world.communities.map(g => ({ ...g, text: g.text ?? createCommunityText(g.id), foundedTick: g.foundedTick ?? Math.min(...s.journal.filter(j => j.heading === `A neighbour at ${g.name}`).map(j => j.tick ?? 0), s.world?.ticks ?? 0) }));
   const next = { ...s, worldSeed: worldSeedOf(s), world: { ...s.world, communities } };
-  return { ...next, characters: next.characters.map(c => {
+  return ensureKnowledge({ ...next, characters: next.characters.map(c => {
     if (c.reading) return c;
     const g = communities.find(g => g.id === c.communityId);
     const label = c.memory?.citation.cite ?? c.entries.find(e => e.field === 'Name')?.citation.cite ?? '';
     const reading = g ? readingForCitation(next, g, label) : undefined; return reading ? { ...c, reading } : c;
-  }) };
+  }) });
 }

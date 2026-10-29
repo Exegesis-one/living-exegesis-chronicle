@@ -1,5 +1,6 @@
 import { activityOf, angleOf, pastimeReply } from './pastime';
 import { familyRecognition } from './kinship';
+import { culturalInquiry } from './cultural-inquiry';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -41,7 +42,7 @@ import { hermeneuticReply, respondUnknown, type DialogueContext, type QueryKind,
 export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
-export interface Thread { kind: 'agenda' | 'incident' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
+export interface Thread { kind: 'cultural' | 'agenda' | 'incident' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
 export interface ConversationMemory { attention?: ConversationContext | undefined; asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
@@ -115,6 +116,8 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
+  const cultural = context.kind === 'ambient' ? culturalInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
+  if (cultural) return { body: `“${cohereResponse(cultural.body)}”`, intent: 'cultural', memory: { ...prior, asked, reply: cultural.body, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), cultural.body].slice(-24), attention: undefined, thread: { kind: 'cultural', id: cultural.id } } };
   // Ambition questions are about this resident's situation, never about the prior turn's topic.
   const aim = context.kind === 'ambient' ? ambitionAim(asked) : undefined;
   if (aim) {

@@ -1,0 +1,119 @@
+// Shared, typed cultural information. Prose is a projection, never the mutable genome.
+import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { characterName } from './amnesiac';
+import { ledgerOf } from './events';
+import { lifeOf } from './livelihood';
+import { WORK_METHODS } from './work-method';
+
+export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture';
+export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
+interface ReplicatorBase { id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
+export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
+export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
+export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
+export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string } }
+export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily' } }
+export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish'; communal: boolean } }
+export type CulturalReplicator = TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
+export interface CulturalPosition { attention: number; adoption: number; rejection: number; fromId?: string; tick: number }
+export interface ResidentCulture { positions: Record<string, CulturalPosition> }
+export interface WorldKnowledgeGraph { version: 1; nodes: CulturalReplicator[]; lastTick: number; scannedEvents: number }
+export const ADOPTION_THRESHOLD = 0.1;
+export const MAX_POSITIONS = 16;
+export const MAX_VARIANTS_PER_FAMILY = 12;
+export const CULTURAL_STEPS = 4;
+export const unit = (n: number) => Math.max(0, Math.min(1, Math.round(n * 1000) / 1000));
+export const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+const graphIndexes = new WeakMap<CulturalReplicator[], Map<string, CulturalReplicator>>();
+function graphIndex(nodes: CulturalReplicator[]) { let index = graphIndexes.get(nodes); if (!index) { index = new Map(nodes.map(n => [n.id, n])); graphIndexes.set(nodes, index); } return index; }
+export function adoptedReplicators(s: AmnesiacState, c: CharacterCard) {
+  const nodes = s.world?.knowledge?.nodes; if (!nodes) return [];
+  const index = graphIndex(nodes);
+  return Object.entries(c.cultural?.positions ?? {}).filter(([, p]) => p.adoption > ADOPTION_THRESHOLD).map(([id]) => index.get(id)).filter((n): n is CulturalReplicator => !!n && n.extinctAt === undefined)
+    .sort((a, b) => (c.cultural?.positions[b.id]?.adoption ?? 0) * b.salience - (c.cultural?.positions[a.id]?.adoption ?? 0) * a.salience || a.id.localeCompare(b.id));
+}
+export function originDescription(s: AmnesiacState, n: CulturalReplicator) {
+  const origin = n.origin;
+  switch (origin.kind) {
+    case 'event': { const e = ledgerOf(s).find(e => e.id === origin.eventId); return e ? `Year ${e.year}: ${e.text}` : 'The originating record is unavailable'; }
+    case 'work': { const c = s.characters.find(c => c.id === origin.personId); return c ? `${characterName(c, 0)}’s recorded ${c.entries[origin.entryIndex]?.value ?? 'unavailable'} work` : 'The originating worker is unavailable'; }
+    case 'custom': return s.world?.communities.find(g => g.id === origin.communityId)?.customs[origin.index]?.text ?? 'The originating custom is unavailable';
+    case 'building': return s.world?.buildings?.find(b => b.id === origin.buildingId)?.description ?? 'The originating building is unavailable';
+  }
+}
+export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): string {
+  switch (n.domain) {
+    case 'technique': { const m = WORK_METHODS[n.payload.methodIndex]; return `In ${n.payload.trade} work, ${m?.action ?? 'work the stock'}${n.payload.steps.includes('inspect') ? ', checking the stock first' : ', without the first stock check'}${n.payload.steps.includes('test') ? ', then test the result' : ', leaving the final test aside'}.`; }
+    case 'lexicon': return `“${n.payload.phonemes.join('')}” names ${n.payload.referent}.`;
+    case 'precedent': return `The decision of year ${ledgerOf(s).find(e => e.id === n.payload.eventId)?.year ?? '?'} is ${n.payload.force === 'example' ? 'an example' : 'held binding'} for ${n.payload.scope}.`;
+    case 'etiology': { const e = ledgerOf(s).find(e => e.id === n.payload.eventId); const causes = { unknown: 'its cause remains unknown', conduct: 'some attribute it to how people behaved', warning: 'some retell it as a warning', ancestral: 'some give it an ancestral meaning' }; const anchor = n.payload.anchorPersonId ? s.characters.find(c => c.id === n.payload.anchorPersonId) : undefined; return `The account of ${e?.kind ?? 'an unavailable event'} in year ${e?.year ?? '?'}: ${causes[n.payload.cause]}${anchor ? `, naming ${characterName(anchor, 0)} in the retelling` : ''}.`; }
+    case 'ritual': return `${originDescription(s, n)} Kept by ${n.payload.participation}, ${n.payload.frequency === 'occasion' ? 'on its original occasion' : n.payload.frequency === 'season' ? 'each season' : 'daily'}.`;
+    case 'architecture': { const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId); return `The form of ${b?.name ?? 'a recorded building'}, ${n.payload.adaptation === 'original' ? 'following the original design' : n.payload.adaptation === 'reuse-stock' ? 'adapted to reuse stock' : 'with its finishing omitted'}${n.payload.communal ? ', maintained together' : ', maintained by the household'}.`; }
+  }
+}
+export function ancestryOf(s: AmnesiacState, node: CulturalReplicator): CulturalReplicator[] {
+  const nodes = graphIndex(s.world?.knowledge?.nodes ?? []);
+  const seen = new Set<string>(); const out: CulturalReplicator[] = [];
+  const visit = (n: CulturalReplicator) => { if (seen.has(n.id)) return; seen.add(n.id); for (const id of n.parentIds) { const parent = nodes.get(id); if (parent) visit(parent); } out.push(n); };
+  visit(node); return out;
+}
+/** Fitness follows actual material/social success, not salience disguised as truth. */
+export function selectionPressure(s: AmnesiacState, c: CharacterCard, n: CulturalReplicator) {
+  const source = s.characters.find(p => p.id === n.contributorId); const l = lifeOf(c); const sl = source ? lifeOf(source) : l;
+  const economic = unit((sl.coins ?? 0) / 20 + Object.values(sl.stores).reduce<number>((a, b) => a + (b ?? 0), 0) / 40);
+  const survival = unit(sl.food / 8);
+  const political = unit(ledgerOf(s).filter(e => e.arbitration?.winnerId === n.contributorId).length / 8);
+  const comfort = unit((6 - l.morale) / 6) * (n.domain === 'ritual' || n.domain === 'etiology' ? 1 : 0.2);
+  const fit = n.domain === 'technique' ? (n.payload.trade === tradeOf(c) ? 1 : 0.1) : n.domain === 'architecture' ? 0.5 : 0.6;
+  const narrative = n.domain === 'etiology' ? n.salience : 0.2;
+  return { economic, survival, political, comfort, narrative, fitness: unit(0.1 + fit * 0.25 + economic * 0.15 + survival * 0.15 + political * 0.1 + comfort * 0.1 + n.prestige * 0.1 + narrative * 0.05) };
+}
+/** A shortcut saves stock but risks a failed batch; no magical yield from merely speaking. */
+export function techniqueOutcome(n: CulturalReplicator | undefined, seed: number): { cost: number; goods: number } {
+  if (n?.domain !== 'technique' || n.payload.shortcut === 0) return { cost: 3, goods: 1 };
+  return { cost: 2, goods: seed % 5 < Math.min(3, n.payload.shortcut) ? 0 : 1 };
+}
+/** Adapt existing facts, not invented lore. Existing per-person archives remain lossless. */
+export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
+  if (!s.world) return s;
+  const nodes = [...(s.world.knowledge?.nodes ?? [])]; const ids = new Set(nodes.map(n => n.id));
+  const chars = new Map(s.characters.map(c => [c.id, c])); const tick = s.world.ticks;
+  const add = (n: CulturalReplicator, holders: string[]) => {
+    if (ids.has(n.id)) return; ids.add(n.id); nodes.push(n);
+    for (const id of holders) { const c = chars.get(id); if (!c || c.diedAt !== undefined) continue;
+      const positions = { ...(c.cultural?.positions ?? {}), [n.id]: { attention: n.salience, adoption: 0.8, rejection: 0, tick } };
+      const kept = Object.entries(positions).sort((a, b) => b[1].adoption - a[1].adoption || b[1].tick - a[1].tick).slice(0, MAX_POSITIONS);
+      chars.set(id, { ...c, cultural: { positions: Object.fromEntries(kept) } });
+    }
+  };
+  const base = (id: string, c: CharacterCard, origin: Origin, fidelity: number, salience: number): ReplicatorBase => ({ id, familyId: id, origin, originPersonId: c.id, contributorId: c.id, communityId: c.communityId ?? s.playerCommunityId ?? '', parentIds: [], tick, generation: 0, fidelity, salience, prestige: unit(0.2 + (lifeOf(c).coins ?? 0) / 50) });
+  for (const c of s.characters.filter(c => c.diedAt === undefined && c.communityId)) {
+    const index = c.entries.map(e => e.field).lastIndexOf('Occupation'); if (index < 0) continue;
+    const trade = tradeOf(c); const origin: Origin = { kind: 'work', personId: c.id, entryIndex: index };
+    const methodIndex = Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(trade)));
+    add({ ...base(`rep-work-${c.id}-${index}`, c, origin, 0.9, 0.25), domain: 'technique', payload: { trade, methodIndex, steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } }, [c.id]);
+    // One shared term per local trade, not a duplicated dictionary on every card.
+    add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: trade.split(''), drift: 0 } }, [c.id]);
+  }
+  const events = ledgerOf(s);
+  // History can receive an older dated record; IDs, never an array cursor, establish novelty.
+  for (const e of events.filter(e => !ids.has(`rep-event-${e.id}`))) {
+    const witnesses = (e.witnesses ?? []).filter(id => chars.has(id));
+    const who = witnesses[0] ? chars.get(witnesses[0]) : undefined;
+    // Anonymous regional history is not assigned fabricated witnesses.
+    if (!who) continue;
+    const origin: Origin = { kind: 'event', eventId: e.id };
+    const b = base(`rep-event-${e.id}`, who, origin, 0.7, /flood|blight|death|crime|raid/.test(e.kind) ? 0.95 : 0.5);
+    if (e.kind === 'ruling') add({ ...b, domain: 'precedent', payload: { eventId: e.id, scope: 'parties', force: 'example' } }, witnesses);
+    else if (/flood|blight|death|omen|wreck|raid|crime|dispute/.test(e.kind)) add({ ...b, domain: 'etiology', payload: { eventId: e.id, cause: 'unknown', operator: 'account' } }, witnesses);
+  }
+  for (const g of s.world.communities) {
+    const c = g.residents.map(id => chars.get(id)).find(c => c && c.diedAt === undefined); if (!c) continue;
+    g.customs.forEach((_, index) => add({ ...base(`rep-custom-${g.id}-${index}`, c, { kind: 'custom', communityId: g.id, index }, 0.8, 0.4), domain: 'ritual', payload: { customIndex: index, communityId: g.id, participation: 'neighbours', frequency: 'occasion' } }, [c.id]));
+  }
+  for (const b of s.world.buildings ?? []) {
+    const c = chars.get(b.builderId); if (!c || b.completedTick === undefined) continue;
+    add({ ...base(`rep-building-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.9, 0.2), domain: 'architecture', payload: { buildingId: b.id, adaptation: 'original', communal: b.kind === 'hall' } }, [c.id]);
+  }
+  return { ...s, characters: [...chars.values()], world: { ...s.world, knowledge: { version: 1, nodes, lastTick: s.world.knowledge?.lastTick ?? -1, scannedEvents: events.length } } };
+}

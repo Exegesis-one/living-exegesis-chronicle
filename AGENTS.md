@@ -12,7 +12,7 @@
 ## EXEGESIS architecture
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
-- Source excerpts retain stable addresses and provenance; revelations validate against the seeded mystery and discovered evidence, never similarity alone.
+- Source addresses stay stable; revelations require seeded mystery and discovered evidence.
 - Library citations stay pure and deterministic. `community-text.ts` keeps immutable origins and append-only mutations; lazy `recursive-reading.ts` captures life readings. `book-save.ts` saves changed/sacred leaves and all logs, restoring unchanged bundled leaves to avoid storage duplication.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
@@ -42,4 +42,5 @@
 - `semiosis.ts` derives myths/identity; `pass2-generation-tick.ts` warms claims on active cadence, reading living warrants from deaths, never saving claims.
 - `compendium.ts` projects resident-known experience/beliefs; optional `compendiumReadings` retains actual Scholar observations outside history for same-referent disagreements and Field Notes.
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
-- `codex.ts` formats local visible references without rewriting citations; recursive generation presents complete local propositions rather than keyword frames, retaining hidden provenance.
+- `codex.ts` displays local references without changing citations.
+- Typed cultural units share `world.knowledge`; residents save sparse positions. Bounded active-time transmission preserves ancestry and legacy archives, never mutable prose genomes.

@@ -11,6 +11,7 @@ import { nicheOf } from './niche';
 import { mindOf } from './mind';
 import { hash } from './library';
 import type { SchemaKind } from './schemas';
+import { adoptedReplicators, originDescription, renderReplicator } from './replicators';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -33,6 +34,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const word of knownConcepts(jobOf(c), site?.terrain)) out.push({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept' });
   for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
   for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
+  for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: renderReplicator(s, n), kind: 'practice' });
   return out;
 }
 export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
@@ -51,6 +53,12 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const ownJob = jobOf(c);
   const home = s.world?.infill.find(x => x.id === g?.siteId) ?? s.places.find(x => x.id === g?.siteId);
   if (g && term) {
+    const replicator = adoptedReplicators(s, c).find(n => n.id === entityId);
+    if (replicator) {
+      const position = c.cultural?.positions[replicator.id];
+      const source = s.characters.find(p => p.id === position?.fromId);
+      add(replicator.domain === 'etiology' ? 'mythic' : replicator.domain === 'precedent' ? 'institutional' : 'social', renderReplicator(s, replicator), `${source ? `Received from ${characterName(source, 0)}` : 'Own recorded version'} — ${originDescription(s, replicator)}${replicator.domain === 'etiology' ? ' — not established cause' : ''}`, replicator.domain === 'etiology' ? 0.4 : 0.7, replicator.id);
+    }
     if (b) {
       const maker = s.characters.find(x => x.id === b.builderId);
       const trade = maker ? jobOf(maker) : '';

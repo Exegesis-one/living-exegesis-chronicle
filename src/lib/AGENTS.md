@@ -1,4 +1,5 @@
 ## src/lib rules
+- `replicators.ts` adapts recorded work, customs, buildings and witnessed ledger events into shared typed units; `transmission.ts` changes domain slots and preserves ancestry, `triads.ts` updates directed bonds, and `clustering.ts` derives material groups without saving factions.
 - Hash-based array selections must use unsigned shifts (`>>>`), never signed shifts (`>>`); regression tests cover high-bit seeds because signed shifts turn valid hashes into negative indexes.
 - Conflict rules live in browser-safe `src/lib/conflict.ts`; optional wound/guard fields preserve old saves, and a saved pending outcome captures its own citation before editable journal inscription so consequences apply only once.
 - Cited items live in the optional top-level Amnesiac item collection; pure `src/lib/inventory.ts` owns creation, validated single-owner transfers and equipment markers without automatic stat bonuses, preserving old saves and preventing duplicate inventories.
