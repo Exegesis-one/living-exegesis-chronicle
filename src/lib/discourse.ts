@@ -66,9 +66,12 @@ export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, pr
       const lead = p.terse ? '' : at(['Sit, then.', 'All right. ', 'There\'s one I like.', 'Here\'s one.'], seed) + ' ';
       return say(`${lead}${st.text}`, 'story', 1, true);
     }
-    case 'secret':
-      return trust >= 3 ? say(`Between us? ${p.secret.replace(/^./, x => x.toUpperCase())}. Don't let it go further.`, 'confession', 1)
-        : say(at(['Secrets are for people I know. I don\'t know you yet.', 'Ha. Buy me a drink first, at least.', 'Everyone has one. Mine stays mine.'], seed), 'reserve');
+    case 'secret': {
+      const sec = secretOf(s, c);
+      if (trust >= sec.threshold) return say(`Between us? ${sec.text.replace(/^./, x => x.toUpperCase())}. Don't let it go further.`, 'confession', 1);
+      if (trust >= SECRET_TRUST) return say(at(['There is something. Not yet — ask me another day.', 'Some things I carry alone a while longer.'], seed), 'reserve');
+      return say(at(['Secrets are for people I know. I don\'t know you yet.', 'Ha. Buy me a drink first, at least.', 'Everyone has one. Mine stays mine.'], seed), 'reserve');
+    }
     case 'wants':
       return /fear|scare|afraid/.test(t) ? say(trust >= 1 || p.candour > 0.6 ? `Honestly? ${p.fear.replace(/^./, x => x.toUpperCase())}.` : 'Nothing I\'d tell a stranger.', 'self')
         : say(`What I want is ${p.want}. ${p.candour > 0.6 ? 'There. Now you know.' : 'Not that it\'s your business.'}`, 'self');
