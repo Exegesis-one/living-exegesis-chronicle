@@ -5,6 +5,8 @@ import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
 import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
+import { epistemicTerms } from './compendium';
+export { buildCompendiumEntry } from './compendium';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
@@ -39,6 +41,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
     ...(c.kin?.parents ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : []), ...(c.attentional?.episodes.map(e => e.otherId) ?? []), ...(memory?.attention?.entityId ? [memory.attention.entityId] : [])]);
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
   for (const place of s.world?.communities ?? []) mention(place.name, 'place', place.id);
+  for (const term of epistemicTerms(s, c)) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
     mention(a.object, 'thread', a.entityId);
@@ -63,7 +66,6 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
   for (const span of candidates) {
-    if (out.length >= 8) break;
     if (!out.some(x => span.start < x.end && span.end > x.start)) out.push(span);
   }
   return out.sort((a, b) => a.start - b.start);

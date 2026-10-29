@@ -7,6 +7,8 @@ import { attendingOf, canPerceiveLayer, checkEvidenceForDiscovery, discoverNextC
 import { rationalizePractice, SCHEMA_LABEL } from './schemas';
 import { mindOf } from './mind';
 import { pressureOf, CRITICAL_AT } from './drive-pressure';
+import { buildCompendiumEntry, type CompendiumEntry } from './compendium';
+import { propositionOf, contradicts } from './belief-web';
 export type { DismantlingEntry } from './attending';
 
 export type InquiryKind = 'Missing origins' | 'Broken chain' | 'Missing witness' | 'Competing explanations' | 'Rumors';
@@ -17,6 +19,16 @@ export function settlementInquiries(s: AmnesiacState, communityId?: string): Set
   if (!all) {
     all = [];
     const history = ledgerOf(s);
+    const readings = s.compendiumReadings ?? [];
+    for (let i = 0; i < readings.length; i++) {
+      const a = readings[i]?.entry;
+      if (!a) continue;
+      for (const reading of readings.slice(i + 1)) {
+        const b = reading.entry;
+        const difference = detectCompendiumContradiction(a, b);
+        if (difference) all.push({ id: difference.id, kind: 'Competing explanations', question: `Why do you explain ${b.entityText} differently from ${a.residentName}?`, detail: difference.detail, residentId: b.residentId, communityId: b.communityId, weight: 12 });
+      }
+    }
     for (const g of s.world?.communities ?? []) {
       const people = s.characters.filter(c => c.communityId === g.id && c.diedAt === undefined);
       const first = people[0];
@@ -84,6 +96,28 @@ export function dismantlingEntries(s: AmnesiacState): DismantlingEntry[] {
   return out;
 }
 const heroShadow = (s: AmnesiacState) => { const h = s.characters.find(c => !c.communityId); return { shadow: !!h && pressureOf(s, h) >= CRITICAL_AT }; };
+
+/** Different local customs are not contradictions. Compare accounts of the SAME referent/practice. */
+export function detectCompendiumContradiction(a: CompendiumEntry, b: CompendiumEntry): { id: string; detail: string } | undefined {
+  if (a.residentId === b.residentId || a.subjectKey !== b.subjectKey) return undefined;
+  for (const x of a.layers.filter(l => l.kind === 'institutional' || l.kind === 'mythic')) for (const y of b.layers.filter(l => l.kind === x.kind)) {
+    const p = x.proposition, q = y.proposition;
+    const explicit = p && q && p.subject === q.subject && p.predicate === q.predicate && p.value !== q.value;
+    const px = propositionOf(x.text), py = propositionOf(y.text);
+    if (explicit || px && py && contradicts(px, py)) return { id: `compendium:${a.subjectKey}:${[a.residentId, b.residentId].sort().join(':')}:${x.kind}`, detail: `${a.residentName} in ${a.communityName}: “${x.text}” ${b.residentName} in ${b.communityName}: “${y.text}” Neither account settles the other.` };
+  }
+  return undefined;
+}
+/** Only a real UI reading is saved, with its then-current provenance; never enters history. */
+export function recordCompendiumReading(s: AmnesiacState, residentId: string, entityId: string, entityText: string): AmnesiacState {
+  const c = s.characters.find(x => x.id === residentId);
+  if (!c) return s;
+  const entry = buildCompendiumEntry(s, c, entityId, entityText);
+  const id = `${residentId}:${entry.subjectKey}:${hashEntry(entry)}`;
+  if (s.compendiumReadings?.some(x => x.id === id)) return s;
+  return { ...s, compendiumReadings: [...(s.compendiumReadings ?? []), { id, tick: s.world?.ticks ?? 0, entry }] };
+}
+const hashEntry = (entry: CompendiumEntry) => entry.layers.map(l => `${l.basisId}:${l.text}`).join('|');
 
 /** Mark one layer investigated, then fire discovery and cross-domain recognition when earned. */
 export function investigateLayer(s: AmnesiacState, entryId: string, depth: LayerDepth, trigger: DiscoveryTrigger = 'sustained_practice'): { state: AmnesiacState; discovered?: string | undefined; recognized?: string | undefined } {
