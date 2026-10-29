@@ -1,0 +1,25 @@
+import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { characterName } from './amnesiac';
+import { parseSpeech } from './speech';
+import { adoptedReplicators, ancestryOf, originDescription, renderReplicator } from './replicators';
+export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: string, previousId?: string): { body: string; id: string } | undefined {
+  const act = parseSpeech(asked).act;
+  if (['offer', 'threat', 'insult', 'request', 'trade', 'declaration', 'promise', 'confession'].includes(act)) return undefined;
+  const q = asked.toLowerCase().trim(); const held = adoptedReplicators(s, c);
+  const explicit = /^(?:what|which|tell me about)\b.*\b(?:practice|practices|custom|customs|local words|techniques|traditions)\b/.test(q) || /^how did you learn this practice/.test(q);
+  const follow = !!previousId && /^(?:why|where did|who (?:taught|told)|how did|what changed|who disagrees|what was the origin)\b/.test(q);
+  if (!explicit && !follow) return undefined;
+  const node = held.find(n => n.id === previousId || q.includes(renderReplicator(s, n).toLowerCase().replace(/[.!]$/, ''))) ?? held[0];
+  if (!node) return { body: 'I cannot trace a transmitted practice from my own experience yet.', id: 'unknown' };
+  const position = c.cultural?.positions[node.id]; const fromId = position?.fromId;
+  const source = fromId ? s.characters.find(p => p.id === fromId) : undefined;
+  if (/who disagrees/.test(q)) {
+    const rivals = s.characters.filter(p => p.diedAt === undefined && p.communityId === c.communityId && (p.cultural?.positions[node.id]?.rejection ?? 0) > 0.2);
+    return { id: node.id, body: rivals.length ? `${rivals.map(p => characterName(p, 0)).join(', ')} have rejected this version. That is not proof that they are wrong.` : 'I know of no recorded rejection of this version among my neighbours.' };
+  }
+  if (follow || /^how did/.test(q)) {
+    const chain = ancestryOf(s, node); const parent = chain.length > 1 ? chain[chain.length - 2] : undefined;
+    return { id: node.id, body: `${source ? `I received this version from ${characterName(source, 0)}. ` : 'This version begins with my own recorded practice or account. '}${parent ? `The earlier form was: ${renderReplicator(s, parent)} ` : ''}Its recorded basis is ${originDescription(s, node)}.${node.domain === 'etiology' ? ' The explanation is a retelling, not evidence of its cause.' : ''}` };
+  }
+  return { id: node.id, body: `${renderReplicator(s, node)} ${source ? `I picked this version up from ${characterName(source, 0)}.` : 'This is the version I keep.'}${node.domain === 'etiology' ? ' I do not claim the explanation is proven.' : ''}` };
+}

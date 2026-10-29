@@ -1,5 +1,6 @@
 import { codexCitation, codexAddress } from '@/lib/codex';
 import { LineageNotes } from './LineageNotes';
+import { CulturalThreads } from './CulturalThreads';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
@@ -95,6 +96,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       </div>
     </div>
     <div className="mt-6"><LineageNotes s={s} c={c} /></div>
+    <CulturalThreads s={s} c={c} onOpen={onOpen} {...(community ? { onAsk: (question: string) => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting', question }) } : {})} />
     <ReadingSection s={s} c={c} setS={setS} onOpen={onOpen} />
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
