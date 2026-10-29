@@ -74,7 +74,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
     for (const custom of g.customs.filter(x => matches(x.text, subject))) add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
     if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id.startsWith('event:') && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))
       add('institutional', `${n.claim}. ${n.ground.text}.`, n.ground.kind === 'heard' ? 'Attributed account' : 'Witnessed account', n.confidence, n.id);
-    for (const belief of c.attentional?.beliefs.filter(x => matches(x.practice, subject)) ?? [])
+    for (const belief of c.attentional?.beliefs.filter(x => term.kind === 'place' || matches(x.practice, subject)) ?? [])
       add('mythic', belief.rationalization.claim, belief.status === 'received' ? 'Received belief — not a record' : 'Personal interpretation — not a record', 0.55, belief.id, belief.rationalization.primary,
         { subject: subjectKeyOf(belief.practice), predicate: 'explains practice', value: belief.rationalization.claim });
     const claims = communityClaimsOf(s, g).filter(claim => term.kind === 'place' || term.kind === 'person' && p?.communityId === g.id || claim.linkedEntityIds.includes(entityId) || matches(claim.originalBasis ?? '', subject) || b && nicheOf(claim.originalBasis ?? '')?.building === b.use);

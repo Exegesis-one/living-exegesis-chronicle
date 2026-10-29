@@ -7,10 +7,10 @@ import { detectCompendiumContradiction, recordCompendiumReading, dismantlingEntr
 import { compressBook, decodeBook } from '../lib/book-save';
 import { webOf } from '../lib/belief-web';
 
-const base = beginAmnesiac(rng(7), 60);
-const resident = base.characters.find(c => c.communityId);
+const base = beginAmnesiac(rng(7), 960);
+const g = base.world?.communities.find(g => communityClaimsOf(base, g).length > 0);
+const resident = base.characters.find(c => g?.residents.includes(c.id));
 if (!resident) throw new Error('Real opening has no resident');
-const g = base.world?.communities.find(g => g.id === resident.communityId);
 if (!g || !base.world) throw new Error('Missing community');
 const community = g;
 const mature: AmnesiacState = { ...base, world: { ...base.world, ticks: 960, communities: base.world.communities.map(x => ({ ...x, foundedTick: 0 })) } };
@@ -18,7 +18,7 @@ describe('Pass 2 real engine integration', () => {
   it('cadence remains pure and does not duplicate derived claims into saves', () => {
     expect(runCrystallizationPass(mature)).toBe(mature);
     expect(communityClaimsOf(mature, community).length).toBeGreaterThan(0);
-    expect(JSON.parse(compressBook(mature).startsWith('EXEGESIS') ? JSON.stringify(mature) : '{}').world.communities[0].communityClaims).toBeUndefined();
+    expect(decodeBook(compressBook(mature)).world?.communities.every(g => !Object.hasOwn(g, 'communityClaims'))).toBe(true);
   });
   it('identity requires at least three 240-tick generations', () => {
     const young = { ...mature, world: { ...mature.world, ticks: 719, infill: mature.world?.infill ?? [], communities: mature.world?.communities ?? [] } };
