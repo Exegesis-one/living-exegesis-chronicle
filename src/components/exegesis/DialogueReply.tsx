@@ -3,11 +3,14 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
 import type { ConversationMemory } from '@/lib/dialogue';
-import { dialogueSpans, glossQuestions, selectedSpan, type DialogueSpan } from '@/lib/dialogue-gloss';
+import { dialogueSpans, isParticular, LENSES, prismQuestions, selectedSpan, type DialogueSpan, type Lens, type PrismMode } from '@/lib/dialogue-gloss';
 
 /** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
 export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
-  const [selected, setSelected] = useState<DialogueSpan>();
+  const [selected, setSel] = useState<DialogueSpan>();
+  const [lens, setLens] = useState<Lens>();
+  const [mode, setMode] = useState<PrismMode>('particular');
+  const setSelected = (x: DialogueSpan | undefined) => { setSel(x); setLens(undefined); setMode(x && !isParticular(x) ? 'customary' : 'particular'); };
   const spans = dialogueSpans(s, resident, text, memory);
   const capture = (el: HTMLParagraphElement) => {
     const selection = window.getSelection();
@@ -27,12 +30,19 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s:
     cursor = span.end;
   }
   pieces.push(text.slice(cursor));
-  const questions = selected ? glossQuestions(text, selected, active ? memory : undefined) : [];
+  const questions = selected && lens ? prismQuestions(s, resident, text, selected, lens, mode, active ? memory : undefined) : [];
+  const canIdea = selected ? selected.kind !== 'person' && selected.kind !== 'place' : false;
+  const canThis = selected ? isParticular(selected) || selected.kind === 'thread' : false;
   return <div>
     <p className="break-words leading-snug" data-dialogue-reply onPointerUp={e => capture(e.currentTarget)} onKeyUp={e => capture(e.currentTarget)} onTouchEnd={e => capture(e.currentTarget)}>{pieces}</p>
     {selected && <div className="mt-2 space-y-2 border-l-2 border-vermilion py-1 pl-3" aria-label="Phrase inquiry">
       <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words font-display text-indigo">“{selected.text}”</p><Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Close phrase inquiry" onClick={() => setSelected(undefined)}><X /></Button></div>
-      <div className="flex flex-wrap gap-1">{questions.map(q => <Button key={q.id} type="button" size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1 text-left" title={q.question} onClick={() => { setSelected(undefined); window.getSelection()?.removeAllRanges(); onAsk(q.question); }}>{q.label}</Button>)}</div>
+      {canIdea && canThis && <div className="flex gap-1" role="radiogroup" aria-label="Ask about">
+        <Button type="button" size="sm" variant={mode === 'particular' ? 'default' : 'ghost'} role="radio" aria-checked={mode === 'particular'} onClick={() => setMode('particular')}>This one</Button>
+        <Button type="button" size="sm" variant={mode === 'customary' ? 'default' : 'ghost'} role="radio" aria-checked={mode === 'customary'} onClick={() => setMode('customary')}>The idea, here</Button>
+      </div>}
+      <div className="grid grid-cols-6 gap-1" aria-label="Six inquiries">{LENSES.map(l => <Button key={l} type="button" size="sm" variant={lens === l ? 'default' : 'outline'} className="px-1 capitalize" aria-pressed={lens === l} onClick={() => setLens(l)}>{l}</Button>)}</div>
+      {lens && <div className="flex flex-col gap-1">{questions.map(q => <Button key={q.id} type="button" size="sm" variant="ghost" className="h-auto max-w-full justify-start whitespace-normal py-1 text-left italic hover:text-vermilion" onClick={() => { setSelected(undefined); window.getSelection()?.removeAllRanges(); onAsk(q.question); }}>“{q.question}”</Button>)}</div>}
     </div>}
   </div>;
 }
