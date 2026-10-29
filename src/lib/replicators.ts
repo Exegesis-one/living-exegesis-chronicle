@@ -8,7 +8,7 @@ import { WORK_METHODS } from './work-method';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
-interface ReplicatorBase { id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number }
+interface ReplicatorBase { id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
 export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
 export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
@@ -79,7 +79,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
   };
   const base = (id: string, c: CharacterCard, origin: Origin, fidelity: number, salience: number): ReplicatorBase => ({ id, familyId: id, origin, originPersonId: c.id, contributorId: c.id, communityId: c.communityId ?? s.playerCommunityId ?? '', parentIds: [], tick, generation: 0, fidelity, salience, prestige: unit(0.2 + (lifeOf(c).coins ?? 0) / 50) });
   for (const c of s.characters.filter(c => c.diedAt === undefined && c.communityId)) {
-    const index = c.entries.findLastIndex(e => e.field === 'Occupation'); if (index < 0) continue;
+    const index = c.entries.map(e => e.field).lastIndexOf('Occupation'); if (index < 0) continue;
     const trade = tradeOf(c); const origin: Origin = { kind: 'work', personId: c.id, entryIndex: index };
     const methodIndex = Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(trade)));
     add({ ...base(`rep-work-${c.id}-${index}`, c, origin, 0.9, 0.25), domain: 'technique', payload: { trade, methodIndex, steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } }, [c.id]);
