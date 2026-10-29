@@ -40,7 +40,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   const near = new Set<string>([...(home?.residents ?? []), ...s.characters.filter(x => x.companion).map(x => x.id), ...Object.keys(c.bonds ?? {}),
     ...(c.kin?.parents ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : []), ...(c.attentional?.episodes.map(e => e.otherId) ?? []), ...(memory?.attention?.entityId ? [memory.attention.entityId] : [])]);
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
-  for (const place of s.world?.communities ?? []) mention(place.name, 'place', place.id);
+  for (const place of s.world?.communities ?? []) if (place.id === c.communityId || memory?.attention?.entityId === place.id) mention(place.name, 'place', place.id);
   for (const term of epistemicTerms(s, c)) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {

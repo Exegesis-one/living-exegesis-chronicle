@@ -83,6 +83,7 @@ export function dismantlingEntries(s: AmnesiacState): DismantlingEntry[] {
     const r = c ? rationalizePractice(s, c, lead.question) : undefined;
     const elder = c?.kin?.parents?.map(id => s.characters.find(x => x.id === id)).find(Boolean);
     const event = lead.eventId ? history.find(e => e.id === lead.eventId) : undefined;
+    const observed = lead.id.startsWith('compendium:') ? (s.compendiumReadings ?? []).map(x => x.entry).filter(e => lead.id.includes(e.subjectKey)) : [];
     const text: Record<LayerDepth, string> = {
       surface: `${name} gives the account as everyone in ${g?.name ?? 'the settlement'} gives it.`,
       relational: `${name} answers this with certainty, then hesitates at the point of who first did it.`,
@@ -90,6 +91,13 @@ export function dismantlingEntries(s: AmnesiacState): DismantlingEntry[] {
       threshold: r ? `When the account ran out, they reached for a ${SCHEMA_LABEL[r.primary]} explanation, and it held.` : 'When the account ran out, nobody reached further; the gap was simply left.',
       origin: event ? `The earliest record: year ${event.year}, ${event.citation.cite}.` : lead.cite ? `The earliest record: ${lead.cite}.` : 'No record reaches further back; the origin is honestly unknown.',
     };
+    if (observed.length) {
+      text.surface = lead.detail;
+      text.relational = observed.map(e => `${e.residentName} gives this account in ${e.communityName}.`).join(' ');
+      text.generational = 'These accounts were heard separately; no common first teller has been established.';
+      text.threshold = observed.flatMap(e => e.layers.filter(l => l.kind === 'mythic').map(l => `${e.residentName}: ${l.text} (${l.provenance})`)).join(' ') || 'The two accounts disagree; neither establishes a deeper explanation.';
+      text.origin = 'The disagreement is observed speech, not a historical record of the origin.';
+    }
     return { id: lead.id, title: lead.question, communityId: lead.communityId, communityName: g?.name ?? '', residentId: lead.residentId, question: lead.question, practice: lead.detail, myth: r?.claim, schema: r?.primary, layers: LAYER_DEPTHS.map(depth => ({ depth, description: text[depth], investigated: done.has(`${lead.id}|${depth}`) })) };
   });
   entryCache.set(s, out);

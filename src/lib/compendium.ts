@@ -47,6 +47,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const p = term?.kind === 'person' ? s.characters.find(x => x.id === term.entityId) : undefined;
   const item = term?.kind === 'item' ? s.items?.find(x => x.id === term.entityId) : undefined;
   const ownJob = jobOf(c);
+  const home = s.world?.infill.find(x => x.id === g?.siteId) ?? s.places.find(x => x.id === g?.siteId);
   if (g && term) {
     if (b) {
       const maker = s.characters.find(x => x.id === b.builderId);
@@ -63,12 +64,15 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       if (site) add('material', site.description, 'Home ground', 0.9, site.id);
       const neighbours = s.characters.filter(x => g.residents.includes(x.id) && x.diedAt === undefined).slice(0, 3);
       if (neighbours.length) add('social', `${neighbours.map(x => characterName(x, 0)).join(', ')} live in ${g.name}.`, 'Neighbours', 0.85, g.id);
+    } else if (term.kind === 'specimen' && home) {
+      const l = localLineages(s, home).find(x => x.id === term.entityId);
+      if (l) add('material', `${l.name} lives on the ${l.habitat} ground near ${g.name}. ${l.note}`, 'Seen on home ground', 0.85, l.id);
     } else {
       const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
-      if (cat) add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
+      if (cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
     }
     for (const custom of g.customs.filter(x => matches(x.text, subject))) add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
-    if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id !== 'axiom:non-contradiction' && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))
+    if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id.startsWith('event:') && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))
       add('institutional', `${n.claim}. ${n.ground.text}.`, n.ground.kind === 'heard' ? 'Attributed account' : 'Witnessed account', n.confidence, n.id);
     for (const belief of c.attentional?.beliefs.filter(x => matches(x.practice, subject)) ?? [])
       add('mythic', belief.rationalization.claim, belief.status === 'received' ? 'Received belief — not a record' : 'Personal interpretation — not a record', 0.55, belief.id, belief.rationalization.primary,
