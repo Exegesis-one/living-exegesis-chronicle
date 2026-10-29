@@ -35,7 +35,7 @@ export const LAYER_REQUIRES: Record<LayerDepth, AttendingCondition | null> = { s
 /** Stage 1–7: conditions plus whether the taxonomy period and cross-domain recognition have been passed. */
 export function deriveAttendingStage(dev: ResidentAttendingDevelopment): number {
   if (!dev.conditionsDiscovered.length) return dev.investigated.length >= 3 ? 2 : 1;
-  return Math.min(7, 2 + dev.conditionsDiscovered.length + (dev.recognitions.length ? 1 : 0) - (dev.conditionsDiscovered.length === 5 && !dev.recognitions.length ? 0 : 0));
+  return Math.min(7, 2 + dev.conditionsDiscovered.length);
 }
 /** Taxonomy trap: classifying many surfaces of one kind without going deeper into any. */
 export function deriveTaxonomyTrap(dev: ResidentAttendingDevelopment): boolean {
