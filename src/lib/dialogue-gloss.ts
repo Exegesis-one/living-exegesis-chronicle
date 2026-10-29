@@ -5,6 +5,8 @@ import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
 import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
+import { epistemicTerms } from './compendium';
+export { buildCompendiumEntry } from './compendium';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
@@ -38,7 +40,9 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   const near = new Set<string>([...(home?.residents ?? []), ...s.characters.filter(x => x.companion).map(x => x.id), ...Object.keys(c.bonds ?? {}),
     ...(c.kin?.parents ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : []), ...(c.attentional?.episodes.map(e => e.otherId) ?? []), ...(memory?.attention?.entityId ? [memory.attention.entityId] : [])]);
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
-  for (const place of s.world?.communities ?? []) mention(place.name, 'place', place.id);
+  for (const place of s.world?.communities ?? []) if (place.id === c.communityId || memory?.attention?.entityId === place.id) mention(place.name, 'place', place.id);
+  const horizon = epistemicTerms(s, c);
+  for (const term of horizon) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
     mention(a.object, 'thread', a.entityId);
@@ -56,14 +60,13 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
     const described = describedSpan(reply, base);
     // Social roles only highlight as particulars: "the widow two doors down", never bare "widow".
     if (['family', 'occupations'].includes(role)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
-    else candidates.push(described);
+    else if (horizon.some(t => normalise(t.text) === normalise(match[0]))) candidates.push(described);
   }
   for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
   candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
   for (const span of candidates) {
-    if (out.length >= 8) break;
     if (!out.some(x => span.start < x.end && span.end > x.start)) out.push(span);
   }
   return out.sort((a, b) => a.start - b.start);

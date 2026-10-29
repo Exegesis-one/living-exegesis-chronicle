@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Pass 2: Subjective compendium
+- [x] Connect generation-cadenced derived claims and living warrant checks without saving derived claims.
+- [x] Add resident-grounded, linked four-layer entries and confidence-matched procedural illustrations; unknown layers remain empty rather than invented.
+- [x] Retain observed disagreements outside the ledger and expose them through Field Notes.
+- [x] Full suite 518 passed; final targeted 40 passed. Played ten distinct communities in a real 103-community book, opened illustrated dossiers, followed person links and saved/reloaded with no page errors or overflow. Real audit: 89 communities have resident-held schema accounts, only one meets identity dominance thresholds; the prior 87-identity result was synthetic, not a real-world audit.
 ## Resident attentional learning
 - [x] Follow existing local customs during bounded family, apprenticeship, instruction, trade and gossip episodes, not every tick; private conjectures precede later transmission.
 - [x] Preserve private/received folk explanations, parent/origin pointers and honest uncertainty outside history; expose accounts on people pages and in pressed dialogue. Temperament tilts re-readings without changing the practice.

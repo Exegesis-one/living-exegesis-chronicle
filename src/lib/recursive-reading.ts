@@ -1,6 +1,7 @@
 // Lazy hermeneutics: saved readings capture the community text at generation, never rewrite a life.
 import { hash } from './library';
 import { dictionaryEntry } from './dictionary';
+import { GRAMMARS, SCHEMA_KINDS, schemaWeights } from './schemas';
 import { addressKey, communityAge, coordinateFromCite, passageIn, playerCommunity, textOf, type CitationCoordinate, type CommunityPassage } from './community-text';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 export type LensKind = 'literal' | 'relational' | 'moral' | 'social' | 'character' | 'mythic';
@@ -22,11 +23,16 @@ export function recursiveReading(g: Community, address: CitationCoordinate, tick
   const hit = !previous && p ? readings.get(p)?.get(key) : undefined; if (hit) return hit;
   const passes = previous ? [...previous.passes] : [];
   let out = previous?.finalOutput ?? empty();
+  const weights = schemaWeights({ version: 1, chapter: 1, phase: 'development', rolls: 0, characters: [], places: [], cards: [], journal: [], current: null }, g);
+  const primary = [...SCHEMA_KINDS].sort((a, b) => weights[b] - weights[a] || a.localeCompare(b))[0] ?? 'ecological';
+  const vocabulary = GRAMMARS[primary].vocabulary;
+  const anchor = hash(`${g.id}:${addressKey(address)}`) % vocabulary.length;
   for (const kind of LENSES.slice(passes.length, depth)) {
     const frame = interpretiveFrame(out);
     const input = `${current}${frame ? `\nInherited reading: ${frame}` : ''}${additionalFrame ? `\nCarried fragment: ${additionalFrame}` : ''}`;
     const next: Interpretation = { ...out, keywords: [...out.keywords], relationships: [...out.relationships], principles: [...out.principles], obligations: [...out.obligations], characterTraits: [...out.characterTraits], mythicAccretions: [...out.mythicAccretions] };
-    const subject = out.keywords[0] ?? 'the absent word', object = out.keywords[1] ?? 'the household';
+    const subject = out.keywords[0] ?? vocabulary[anchor] ?? GRAMMARS[primary].mechanism;
+    const object = out.keywords[1] ?? vocabulary[(anchor + 1) % vocabulary.length] ?? GRAMMARS[primary].resolution;
     if (kind === 'literal') {
       next.keywords = current === '[lost]' ? [] : kw(current);
       for (const e of p?.semanticLayer ?? []) next.keywords = next.keywords.flatMap(w => w === e.word ? kw(e.localDenotation) : [w]);

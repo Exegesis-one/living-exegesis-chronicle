@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { characterName, type AmnesiacState, type CommunityTopic } from '@/lib/amnesiac';
@@ -16,7 +17,9 @@ import { cluesNow, type Clue } from '@/lib/clues';
 import { IntelligibilityNote } from './TextFolio';
 import { DialogueReply } from './DialogueReply';
 import type { ConversationMemory } from '@/lib/dialogue';
-import { applyNamingFunction, dismantlingEntries } from '@/lib/settlement-inquiries';
+import { applyNamingFunction, dismantlingEntries, recordCompendiumReading } from '@/lib/settlement-inquiries';
+import { buildCompendiumEntry, type LinkedTerm } from '@/lib/compendium';
+import { CompendiumDrawer } from './CompendiumDrawer';
 import { namingPrompt } from '@/lib/attending';
 import { mindOf } from '@/lib/mind';
 
@@ -39,10 +42,14 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   const [intentText, setIntentText] = useState(''), [intent, setIntent] = useState<Intent | undefined>();
   const askRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [entries, setEntries] = useState<Pick<LinkedTerm, 'entityId' | 'text'>[]>([]);
   // New replies (including barter outcomes) must scroll into view, or they look like nothing happened.
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, trading]);
   if (!c) return null;
   const community = s.world?.communities.find(g => g.id === c.communityId);
+  const follow = (term: Pick<LinkedTerm, 'entityId' | 'text'>) => { setEntries(xs => [...xs, term]); setS(recordCompendiumReading(s, c.id, term.entityId, term.text)); };
+  const current = entries.at(-1);
+  const compendium = current ? buildCompendiumEntry(s, c, current.entityId, current.text) : undefined;
   const say = (who: 'you' | 'them' | 'act', text: string, cite?: string, memory?: ConversationMemory) => setLines(l => [...l, { who, text, cite, memory }].slice(-40));
   const ask = (question = own, fragment = false) => {
     const q = question.trim(); if (!q) return;
@@ -80,6 +87,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const isHero = hero?.id === c.id;
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
+    {compendium && <CompendiumDrawer s={s} entry={compendium} onClose={() => setEntries([])} onFollow={follow} onBack={entries.length > 1 ? () => setEntries(xs => xs.slice(0, -1)) : undefined} onAsk={q => ask(q, true)} />}
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
     {!isHero && <>
       <div className="space-y-1" aria-label="Threads to pull">
@@ -90,6 +98,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
       <div className="flex gap-2"><input ref={askRef} className="field" aria-label="Ask anything" placeholder={lesson.active ? 'Teach by asking: why…? what if…?' : 'Ask anything…'} value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') ask(); }} />
         <Button variant="outline" disabled={!own.trim()} onClick={() => ask()}>Ask</Button></div>
       <div className="flex flex-wrap gap-2">
+        {community && <Button size="sm" variant="outline" onClick={() => follow({ entityId: community.id, text: community.name })}><BookOpen /> Compendium</Button>}
         <Button size="sm" variant={lesson.active ? 'default' : 'outline'} onClick={toggleLesson}>{lesson.active ? `End lesson (${Math.max(0, Math.ceil(lesson.patience))} patience)` : 'Teach'}</Button>
         <Button size="sm" variant={trading ? 'default' : 'outline'} onClick={() => setTrading(v => !v)}>Barter</Button>
         <Button size="sm" variant={contra ? 'default' : 'outline'} disabled={lesson.active} onClick={() => setContra(v => !v)}>Contradict</Button>
@@ -98,7 +107,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} naming={naming} onName={nameIt} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
+      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} naming={naming} onName={nameIt} onState={setS} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">

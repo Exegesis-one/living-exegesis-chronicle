@@ -4,9 +4,16 @@ import { Button } from '@/components/ui/button';
 import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
 import type { ConversationMemory } from '@/lib/dialogue';
 import { dialogueSpans, isParticular, LENSES, prismQuestions, selectedSpan, type DialogueSpan, type Lens, type PrismMode } from '@/lib/dialogue-gloss';
+import { buildCompendiumEntry, type LinkedTerm } from '@/lib/compendium';
+import { recordCompendiumReading } from '@/lib/settlement-inquiries';
+import { CompendiumDrawer } from './CompendiumDrawer';
 
 /** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
-export function DialogueReply({ s, resident, text, memory, active, onAsk, naming, onName }: { naming?: string | undefined; onName?: (q: string) => void; s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
+export function DialogueReply({ s, resident, text, memory, active, onAsk, naming, onName, onState }: { naming?: string | undefined; onName?: (q: string) => void; onState?: ((s: AmnesiacState) => void) | undefined; s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
+  const [entries, setEntries] = useState<{ entityId: string; text: string }[]>([]);
+  const follow = (term: Pick<LinkedTerm, 'entityId' | 'text'>) => { setEntries(xs => [...xs, term]); onState?.(recordCompendiumReading(s, resident.id, term.entityId, term.text)); };
+  const current = entries.at(-1);
+  const entry = current ? buildCompendiumEntry(s, resident, current.entityId, current.text) : undefined;
   const [selected, setSel] = useState<DialogueSpan>();
   const [lens, setLens] = useState<Lens>();
   const [mode, setMode] = useState<PrismMode>('particular');
@@ -26,7 +33,7 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk, naming
   let cursor = 0;
   for (const span of spans) {
     pieces.push(text.slice(cursor, span.start));
-    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) setSelected(span); }}>{span.text}</Button>);
+    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) { setSelected(span); if (span.entityId) follow({ entityId: span.entityId, text: span.head ?? span.text }); } }}>{span.text}</Button>);
     cursor = span.end;
   }
   pieces.push(text.slice(cursor));
@@ -34,6 +41,7 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk, naming
   const canIdea = selected ? selected.kind !== 'person' && selected.kind !== 'place' : false;
   const canThis = selected ? isParticular(selected) || selected.kind === 'thread' : false;
   return <div>
+    {entry && <CompendiumDrawer s={s} entry={entry} onClose={() => setEntries([])} onFollow={follow} onBack={entries.length > 1 ? () => setEntries(xs => xs.slice(0, -1)) : undefined} onAsk={onAsk} />}
     <p className="break-words leading-snug" data-dialogue-reply onPointerUp={e => capture(e.currentTarget)} onKeyUp={e => capture(e.currentTarget)} onTouchEnd={e => capture(e.currentTarget)}>{pieces}</p>
     {selected && <div className="mt-2 space-y-2 border-l-2 border-vermilion py-1 pl-3" aria-label="Phrase inquiry">
       <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words font-display text-indigo">“{selected.text}”</p><Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Close phrase inquiry" onClick={() => setSelected(undefined)}><X /></Button></div>
