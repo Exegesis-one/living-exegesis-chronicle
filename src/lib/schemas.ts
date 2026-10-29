@@ -90,16 +90,21 @@ export function rationalizePractice(s: AmnesiacState, c: CharacterCard, question
     transformations: ['omission', 'conventionalization', 'causal rationalization', 'importation'] };
 }
 
+// Importation carries the teller's voice: seeds include the teller's id, so neighbours diverge
+// while each person retells the same way. Contractual tellers may blame a resented neighbour.
 function importLocal(s: AmnesiacState, g: Community, c: CharacterCard, kind: SchemaKind, practice: string): string {
-  const pick = <T,>(xs: T[]) => xs[(hash(`${g.id}#${practice}#import`) >>> 0) % xs.length];
+  const pick = <T,>(xs: T[], seed: string) => xs[(hash(seed) >>> 0) % xs.length];
   const named = (id: string) => [...(s.characters.find(x => x.id === id)?.entries ?? [])].reverse().find(e => e.field === 'Name')?.value;
+  const rivalId = kind === 'contractual' ? Object.entries(c.bonds ?? {}).filter(([id, v]) => v < 0 && id !== c.id).sort((a, b) => a[1] - b[1])[0]?.[0] : undefined;
+  const rival = rivalId ? named(rivalId) : undefined;
+  if (rival && (hash(`${c.id}#${practice}#rival-cite`) >>> 0) % 2 === 0) return `${rival.split(' ')[0]}'s kin`;
   if (kind === 'lineage' || kind === 'contractual') {
     const names = g.residents.filter(id => id !== c.id).map(named).filter((x): x is string => !!x);
-    const founder = names.length ? names[(hash(`${g.id}#${practice}#founder`) >>> 0) % names.length] : undefined;
+    const founder = names.length ? pick(names, `${g.id}#${c.id}#${practice}#founder`) : undefined;
     if (founder) return kind === 'lineage' ? `old ${founder.split(' ')[0]}'s people` : `${founder.split(' ')[0]}'s kin`;
   }
   const built = s.world?.buildings?.filter(b => b.communityId === g.id && b.completedTick !== undefined) ?? [];
-  const b = built.length ? pick(built) : undefined;
+  const b = built.length ? pick(built, `${g.id}#${c.id}#${practice}#import`) : undefined;
   if (b) return kind === 'purifying' ? `the ${b.name} was raised` : `the folk of the ${b.name}`;
   return kind === 'purifying' ? `${g.name} was first settled` : `the first settlers of ${g.name}`;
 }
