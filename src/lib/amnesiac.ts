@@ -1,5 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import { starterKit } from './starter-kit';
+import { runCrystallizationPass } from './pass2-generation-tick';
 import { growAttentionalLearning, trainResidents, type ResidentAttention } from './attentional-learning';
 import { growCivic, type CivicState } from './civic-learning';
 import type { MasterMyth } from './master-myth';
@@ -70,6 +71,8 @@ export interface AmnesiacState {
   awakening?: boolean;
   /** The Scholar's attending development (optional; old saves start fresh). */
   attending?: import('./attending').ResidentAttendingDevelopment;
+  /** What the Scholar actually read, not objective history or a cache of community claims. */
+  compendiumReadings?: import('./compendium').CompendiumObservation[];
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;
@@ -316,7 +319,8 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  return growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))))))));
+  const next = growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))))))));
+  return runCrystallizationPass(next);
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
