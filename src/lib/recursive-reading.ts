@@ -38,13 +38,15 @@ export function recursiveReading(g: Community, address: CitationCoordinate, tick
       for (const e of p?.semanticLayer ?? []) next.keywords = next.keywords.flatMap(w => w === e.word ? kw(e.localDenotation) : [w]);
       if (additionalFrame) next.keywords = [...new Set([...next.keywords, ...kw(additionalFrame)])].slice(0, 8);
     } else if (kind === 'relational') {
-      next.relationships = [`${subject} stands in relation to ${object} in the local telling`];
+      // A local practice is a complete proposition, not a relation invented between keywords.
+      const practice = g.customs[hash(`${addressKey(address)}#practice`) % Math.max(1, g.customs.length)]?.text;
+      next.relationships = [practice ?? `At ${g.name}, ${GRAMMARS[primary].mechanism}; ${GRAMMARS[primary].resolution}.`];
     } else if (kind === 'moral') {
       const relation = out.relationships[0] ?? `${subject} is remembered`;
       const harsh = g.creed?.kind === 'raiders', shared = g.creed?.kind === 'levellers', renounce = g.creed?.kind === 'ascetics';
-      next.principles = [harsh ? `The claim of ${subject} must be defended against ${object}` : shared ? `${subject} belongs to no household alone: ${relation}` : renounce ? `Release the hold of ${subject}; possession of ${object} cannot last` : `${relation}; ${/death|lost|grave|time/.test(frame) ? 'what can be lost must be kept in memory' : /gold|power|king|law/.test(frame) ? 'power must answer for what it takes' : 'care for one depends on care for the other'}`];
+      next.principles = [harsh ? 'What a household keeps must be defended, even when its neighbours object.' : shared ? 'No household can claim the common work for itself alone.' : renounce ? 'Possessions will not last; a household must learn to release its hold.' : /death|lost|grave|time/.test(frame) ? 'What can be lost must be kept in memory.' : /gold|power|king|law/.test(frame) ? 'Power must answer for what it takes.' : 'Care for one household depends on care for the others.'];
     } else if (kind === 'social') {
-      next.obligations = out.principles.map(principle => `The households owe one another a hearing on “${principle}”${g.creed?.kind === 'refusers' ? ', but owe outsiders no obedience' : ''}`);
+      next.obligations = [`The households owe one another a hearing before acting on this reading${g.creed?.kind === 'refusers' ? ', but owe outsiders no obedience' : ''}.`];
     } else if (kind === 'character') {
       const obligation = out.obligations.join(' ');
       next.characterTraits = [
@@ -80,7 +82,10 @@ export function retainReading(g: Community, reading: RecursiveReading | undefine
 }
 export function generationText(r: RecursiveReading | undefined, fallback: string) {
   if (!r) return fallback;
-  return interpretiveFrame(r.finalOutput) || 'A keeper of an absent passage';
+  const o = r.finalOutput;
+  // Structured keywords remain available to analysis; prose never exposes the frame dump.
+  const clauses = [...o.relationships, ...o.principles, ...o.obligations, ...o.mythicAccretions];
+  return [...new Set(clauses)].map(x => /[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`).join(' ') || 'The community has not yet kept an interpretation of this leaf.';
 }
 export function inspectReading(g: Community, index: number, tick: number): RecursiveReading | null {
   const p = textOf(g).passages[index];

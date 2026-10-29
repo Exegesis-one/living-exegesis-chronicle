@@ -1,3 +1,4 @@
+import { codexCitation } from '@/lib/codex';
 import { useEffect, useState } from 'react';
 import { Swords, Shield, Footprints, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,7 @@ export function Conflict({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacStat
     {s.conflict && <div className="space-y-3 border-l-2 border-vermilion pl-3" aria-live="polite">
       <h3 className="text-lg">{s.conflict.heading}</h3>
       <ul className="space-y-1 font-mono text-xs">{s.conflict.details.map((d, i) => <li key={i}>{d}</li>)}</ul>
-      <blockquote className="text-sm italic text-indigo">“{s.conflict.citation.text}”<footer className="label not-italic">{s.conflict.citation.cite}</footer></blockquote>
+      <blockquote className="text-sm italic text-indigo">{s.conflict.citation.note}<footer className="label not-italic">{codexCitation(s, s.conflict.citation)}</footer></blockquote>
       <textarea className="field" aria-label="Conflict outcome" rows={5} value={draft} onChange={e => { setDraft(e.target.value); if (s.conflict) setS({ ...s, conflict: { ...s.conflict, draft: e.target.value } }); }} />
       <Button disabled={!draft.trim()} onClick={() => setS(inscribeConflict(s, draft))}>Inscribe to Journal</Button>
     </div>}

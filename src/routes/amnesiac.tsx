@@ -116,7 +116,7 @@ function Page() {
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-16">
       <p className="label">The World-Building RPG of Textual Interpretation</p>
       <h1 className="text-4xl md:text-6xl">Exegesis Amnesiac</h1>
-      <p className="text-lg leading-relaxed">You remember nothing. Six books lie open on the desk. Three places are charted; their people have already lived, quarrelled and passed down uncertain accounts. You arrive with a name to inscribe and a world of unanswered questions.</p>
+      <p className="text-lg leading-relaxed">You remember nothing. Your people keep six books. Three places are charted; their people have already lived, quarrelled and passed down uncertain accounts. You arrive with a name to inscribe and a world of unanswered questions.</p>
       <div className="flex flex-wrap gap-3">
         {hasBook && save && <Button className="btn-ink" onClick={() => play(save)}>Continue — Chapter {save.chapter}</Button>}
         <Button variant={hasBook ? "outline" : "default"} className={hasBook ? "" : "btn-ink"} onClick={() => hasBook ? setConfirm(true) : fresh()}>Begin a new book</Button>
@@ -128,7 +128,7 @@ function Page() {
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent className="bg-paper">
           <AlertDialogTitle className="font-display">Begin a new book?</AlertDialogTitle>
-          <AlertDialogDescription>This replaces your current world (Chapter {save?.chapter}) — its places, people and chronicle. Export it from the desk first if you want to keep a copy.</AlertDialogDescription>
+          <AlertDialogDescription>This replaces your current world (Chapter {save?.chapter}) — its places, people and chronicle. Export it first if you want to keep a copy.</AlertDialogDescription>
           <AlertDialogFooter><AlertDialogCancel>Keep my book</AlertDialogCancel><AlertDialogAction onClick={fresh}>Replace it</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

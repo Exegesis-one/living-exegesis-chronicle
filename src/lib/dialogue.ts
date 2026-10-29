@@ -1,4 +1,5 @@
 import { activityOf, angleOf, pastimeReply } from './pastime';
+import { familyRecognition } from './kinship';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -268,7 +269,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
   return keep(answerDialogueCore(s, c, asked, lore, previous, context, mode));
 }
 
-function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning } = {}): { body: string; intent: string; memory: ConversationMemory } {
+function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const recent = prior?.recent ?? [], turn = prior?.turns ?? 0;
@@ -467,6 +468,9 @@ function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, l
     if (agenda && agenda.includes(personaOf(s, c).want)) next = { kind: 'agenda', id: 'w0' };
     else if (!agenda && angleOf(s, c).angle === 'help') next = { kind: 'agenda', id: 'p0' };
     options = agenda ? [`${m.temperament === 'wary' ? 'You again.' : 'Hello.'} ${agenda}`] : [`Hello. ${activityOf(s, c).working ? `You've caught me at the ${m.trade}'s work, but I'll stop.` : `I'm ${activityOf(s, c).doing}.`} ${angleOf(s, c).line}`, m.temperament === 'wary' ? `Who's asking?` : m.temperament === 'warm' ? `Well met. Sit, if you like.` : `Yes? What is it?`];
+    const speaker = mode.simulation ? s.characters.find(x => x.id === mode.speakerId) : s.characters.find(x => !x.communityId);
+    const recognition = speaker ? familyRecognition(s, c, speaker) : undefined;
+    if (recognition) options = options.map(line => `${recognition} ${line}`);
   }
   else if (p.act === 'farewell') options = [m.temperament === 'warm' ? `Go safely. Come back when you like.` : `Go on, then.`];
   else if (p.act === 'acknowledge') options = [`All right.`, `Mm.`];

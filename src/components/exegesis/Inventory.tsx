@@ -1,3 +1,4 @@
+import { codexCitation } from '@/lib/codex';
 import { useState } from 'react';
 import { ArrowRightLeft, ShieldCheck, Package, Sword, Shield, Wrench, Gem, Apple } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ function ItemRecord({item,s,setS}: {item:ItemCard;s:AmnesiacState;setS:(s:Amnesi
       <div className="min-w-0 flex-1"><h4 className="break-words text-lg">{item.name}</h4><p className="label">{item.kind}{item.equipped ? ' · Equipped' : ''} · {owners.find(o => o.value === current)?.label ?? 'Unknown owner'}</p></div>
       {item.owner.kind === 'character' && item.kind !== 'provision' && <Button size="icon" variant={item.equipped ? 'default' : 'outline'} title={item.equipped ? 'Unequip' : 'Equip'} aria-label={item.equipped ? 'Unequip' : 'Equip'} onClick={() => setS(toggleEquipment(s,item.id))}><ShieldCheck className="h-4 w-4" /></Button>}
     </header>
-    <p className="whitespace-pre-line text-sm">{item.description}</p><p className="text-sm italic text-indigo">{item.use}</p><p className="label text-indigo">{item.citation.cite}</p>
+    <p className="whitespace-pre-line text-sm">{item.description}</p><p className="text-sm italic text-indigo">{item.use}</p><p className="label text-indigo">{codexCitation(s, item.citation)}</p>
     <div className="flex items-center gap-2">
       <select aria-label={`Move ${item.name} to`} className="field min-w-0 flex-1" value={destination} onChange={e => setDestination(e.target.value)}><option value="">Transfer to…</option>{owners.filter(o => o.value !== current).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
       <Button size="icon" variant="outline" title="Transfer item" aria-label="Transfer item" disabled={!selected} onClick={() => {if(selected) {setS(transferItem(s,item.id,selected.owner));setDestination('');}}}><ArrowRightLeft className="h-4 w-4" /></Button>

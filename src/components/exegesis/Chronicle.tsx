@@ -1,3 +1,4 @@
+import { codexCitation } from '@/lib/codex';
 import { chronicleYear, type AmnesiacState, type JournalEntry } from '@/lib/amnesiac';
 import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
@@ -46,12 +47,12 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
         {e.textInteraction && <div className="mt-1 border-l border-indigo/30 pl-3"><p className="label text-indigo">{e.textInteraction.degreeLabel} · {(e.textInteraction.score * 100).toFixed(1)}%</p>{e.textInteraction.conflicts.map(c => <p key={c.word} className="italic text-vermilion">⌁ False comprehension: “{c.word}” meant {c.meaningInA} to one household, {c.meaningInB} to the other.</p>)}{e.textInteraction.unstable && <p className="label mt-1 text-vermilion">Unstable ruling · the meanings were not reconciled</p>}</div>}
       </div>)}
       {!!ledger.get(year)?.some(e => e.id.startsWith('civic-ruling:')) && <details className="mt-4 text-sm"><summary className="label cursor-pointer">Arbiters’ proceedings · {ledger.get(year)?.filter(e => e.id.startsWith('civic-ruling:')).length} verdicts</summary>
-        {ledger.get(year)?.filter(e => e.id.startsWith('civic-ruling:')).map(e => <details key={e.id} className="mt-3 border-l border-ink/30 pl-3"><summary className="cursor-pointer font-display">{e.text}.</summary><ol className="mt-2 space-y-1">{e.arbitration?.proceedings?.map((l, i) => <li key={i}>{s.characters.find(c => c.id === l.by)?.entries.find(x => x.field === 'Name')?.value ?? l.by}: “{l.text}”</li>)}</ol><p className="label mt-2">{e.citation.cite} · source of interpretation</p>{e.arbitration?.exposed && <p className="text-vermilion">False testimony exposed.</p>}</details>)}
+        {ledger.get(year)?.filter(e => e.id.startsWith('civic-ruling:')).map(e => <details key={e.id} className="mt-3 border-l border-ink/30 pl-3"><summary className="cursor-pointer font-display">{e.text}.</summary><ol className="mt-2 space-y-1">{e.arbitration?.proceedings?.map((l, i) => <li key={i}>{s.characters.find(c => c.id === l.by)?.entries.find(x => x.field === 'Name')?.value ?? l.by}: “{l.text}”</li>)}</ol><p className="label mt-2">{codexCitation(s, e.citation, e.settlementId)} · source of interpretation</p>{e.arbitration?.exposed && <p className="text-vermilion">False testimony exposed.</p>}</details>)}
       </details>}
       {(journal.get(year) ?? []).map((j, i) => <div key={i} className="mt-5">
         <p className={/myth/i.test(j.heading) ? 'text-lg italic text-vermilion' : /dispute/i.test(j.heading) ? 'text-lg text-indigo' : 'text-lg'}>{j.heading}</p>
         <p className="mt-1 whitespace-pre-line text-sm">{j.text.split('\n\n')[0]}</p>
-        {j.citation && <p className="label mt-1">Citation: {j.citation.cite}</p>}
+        {j.citation && <p className="label mt-1">Citation: {codexCitation(s, j.citation)}</p>}
       </div>)}
     </section>)}
   </article>;

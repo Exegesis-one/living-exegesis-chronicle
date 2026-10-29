@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceLivingAtlas, awaken, awakeningDraft, beginAmnesiac, suggestEntry, type AmnesiacState } from '../lib/amnesiac';
+import { advanceLivingAtlas, awaken, awakeningDraft, beginAmnesiac, characterName, suggestEntry, type AmnesiacState } from '../lib/amnesiac';
 import { makeQuestion, occupationFor, OCCUPATION_TIERS, settlementTier } from '../lib/social';
 import { foundationalMemory, hearMemory } from '../lib/memory';
 import { chronicleEntries } from '../components/exegesis/Chronicle';
@@ -23,7 +23,9 @@ describe('a new book starts in a living world', () => {
     const s = beginAmnesiac(seq(0.1, 0.3, 0.7));
     const woke = awaken(s, 'Seanric Almley', 'A note', 'The winter when the dunes swallowed the eastern road');
     expect(woke.awakening).toBe(false);
-    expect(woke.characters[0]?.entries[0]?.value).toBe('Seanric Almley');
+    const hero = woke.characters[0];
+    if (!hero) throw new Error('Missing protagonist');
+    expect(characterName(hero, 0)).toBe('Seanric Almley');
     expect(woke.characters[0]?.memory?.text).toBe('The winter when the dunes swallowed the eastern road');
     expect(woke.characters[0]?.memory?.citation.cite).toBe(s.current?.cite);
     expect(awakeningDraft(s.current?.text ?? '').name).toBeTruthy();

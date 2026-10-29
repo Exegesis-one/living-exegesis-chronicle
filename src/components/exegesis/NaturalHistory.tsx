@@ -4,6 +4,7 @@ import type { AmnesiacState } from '@/lib/amnesiac';
 import { ancestryOf, describe, YEARS_PER_GENERATION, type Lineage } from '@/lib/species';
 import { elevation, humidity, weatherAt } from '@/lib/hydrology';
 import { SpecimenPlate } from './SpecimenPlate';
+import { codexCitation } from '@/lib/codex';
 
 export { sitesOf, historyOf } from '@/lib/living-natural-history';
 import { sitesOf, historyOf } from '@/lib/living-natural-history';
@@ -36,7 +37,7 @@ export function NaturalHistory({ s }: { s: AmnesiacState }) {
         <details open><summary className="label cursor-pointer">Ancestral chain</summary><ol className="mt-2 max-h-80 space-y-1 overflow-y-auto text-sm">{ancestryOf(h, open.id).sort((a, b) => a.generation - b.generation).map(l => <li key={l.id}><Button size="sm" variant="ghost" className="h-auto whitespace-normal text-left" onClick={() => setOpen(l)}>{l.name} · year {l.generation * YEARS_PER_GENERATION}{l.extinct !== undefined ? ' · ancestral / extinct' : ''}</Button><p className="text-xs text-muted-foreground">{l.note}</p></li>)}</ol></details>
         {site && <p className="label">Range: {site.name.split(',')[0]} · {site.terrain ?? 'plain'} · height {elevation(site, sites, s.worldSeed ?? 0).toFixed(2)} · damp {humidity(site, sites, s.worldSeed ?? 0).toFixed(2)}</p>}
         <p className="label">Tolerates cold {open.tolerance.cold.toFixed(2)} · salt {open.tolerance.salt.toFixed(2)} · drought {open.tolerance.drought.toFixed(2)}</p>
-        <p className="label text-indigo">After {open.cite}</p>
+        <p className="label text-indigo">After {codexCitation(s, open.cite)}</p>
         <Button size="sm" variant="ghost" onClick={() => setOpen(null)}>Close plate</Button>
       </div>
     </article>; })()}

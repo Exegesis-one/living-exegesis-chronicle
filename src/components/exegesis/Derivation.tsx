@@ -2,6 +2,8 @@ import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
 import { readingProfile } from '@/lib/character-reading';
 import { livingTales } from '@/lib/etiology';
 import { METHOD_LABEL } from '@/lib/hermeneutics';
+import { codexAddress } from '@/lib/codex';
+import { playerCommunity } from '@/lib/community-text';
 
 /** Read-only archaeological view: how this person came to hold what they hold. */
 export function DerivationPanel({ s, c }: { s: AmnesiacState; c: CharacterCard }) {
@@ -17,10 +19,9 @@ export function DerivationPanel({ s, c }: { s: AmnesiacState; c: CharacterCard }
       <p className="mt-1 text-lg italic">“{claim.proposition}”</p>
       <p className="label mt-1">Natural lens: {METHOD_LABEL[p.lensAffinity[0]!.method]} · resonance threshold {p.resonanceThreshold}</p>
       <ol className="mt-3 space-y-2 text-sm">
-        <li className="border-l-2 border-ink pl-3"><p className="label">① Source{claim.ancestry[0]?.sourceAddress ? ` · ${claim.ancestry[0].sourceAddress.bookId}:${claim.ancestry[0].sourceAddress.page}:${claim.ancestry[0].sourceAddress.paragraph}:${claim.ancestry[0].sourceAddress.sentence}` : ''}</p>
-          <details><summary className="cursor-pointer">{(claim.ancestry[0]?.sourceText ?? '').slice(0, 90)}…</summary><p className="mt-1">{claim.ancestry[0]?.sourceText}</p></details></li>
+        <li className="border-l-2 border-ink pl-3"><p className="label">① {codexAddress(claim.ancestry[0]?.sourceAddress ?? null, s.world?.communities.find(g => g.id === c.communityId) ?? playerCommunity(s))}</p></li>
         {claim.ancestry.map((a, i) => <li key={i} className="border-l-2 border-indigo pl-3">
-          <p className="label">{i + 2}. {METHOD_LABEL[a.lensMethod]} · through {a.lensSource} · year {a.tick}{a.mutated ? ' · [performed on community text — source form differs]' : ''}</p>
+          <p className="label">{i + 2}. {METHOD_LABEL[a.lensMethod].split(' (')[0]} lens · year {a.tick}{a.mutated ? ' · local recension' : ''}</p>
           <p>{a.outputProposition}</p></li>)}
         <li className="border-l-2 border-vermilion pl-3"><p className="label">Living claim · coherence {claim.coherenceScore} · depth {claim.depth}</p><p>{claim.proposition}</p></li>
       </ol>

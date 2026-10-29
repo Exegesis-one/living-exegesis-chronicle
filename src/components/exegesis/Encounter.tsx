@@ -1,3 +1,4 @@
+import { codexCitation } from '@/lib/codex';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -107,7 +108,7 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
     </>}
     <div ref={scrollRef} className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
-      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} naming={naming} onName={nameIt} onState={setS} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
+      {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} naming={naming} onName={nameIt} onState={setS} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{codexCitation(s, l.cite, c.communityId)}</p>}</div>)}
     </div>
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
