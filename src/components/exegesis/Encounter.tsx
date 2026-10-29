@@ -13,7 +13,6 @@ import { playerCommunity } from '@/lib/community-text';
 import { interactionBetween } from '@/lib/text-interactions';
 import { resolveIntents, hypotheticalReply, type Intent } from '@/lib/intent';
 import { cluesNow, type Clue } from '@/lib/clues';
-import { followUps, conversationOf } from '@/lib/followups';
 import { IntelligibilityNote } from './TextFolio';
 import { DialogueReply } from './DialogueReply';
 import type { ConversationMemory } from '@/lib/dialogue';
@@ -27,7 +26,6 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   const [lines, setLines] = useState<{ who: 'you' | 'them' | 'act'; text: string; cite?: string | undefined; memory?: ConversationMemory | undefined }[]>([]);
   const [talk, setTalk] = useState<ParleyState>(freshParley);
   const [own, setOwn] = useState(initialQuestion ?? '');
-  const [following, setFollowing] = useState(false);
   const [lesson, setLesson] = useState<Lesson>(freshLesson);
   const [trading, setTrading] = useState(false);
   const [contra, setContra] = useState(false);
@@ -45,7 +43,6 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   const say = (who: 'you' | 'them' | 'act', text: string, cite?: string, memory?: ConversationMemory) => setLines(l => [...l, { who, text, cite, memory }].slice(-40));
   const ask = (question = own, fragment = false) => {
     const q = question.trim(); if (!q) return;
-    setFollowing(false);
     say('you', q); setOwn(''); if (clue) { setSpent(x => [...x, clue.id]); setClue(undefined); }
     const chosen = fragment ? undefined : intent; setIntent(undefined); setIntentText('');
     // An explicitly named hypothetical is answered as one, even mid-lesson.
@@ -76,7 +73,6 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
   const mine = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const isHero = hero?.id === c.id;
-  const continuations = followUps(s, c);
   return <section className="space-y-3 border-t border-ink/30 pt-3" aria-label="Conversation">
     {community && <IntelligibilityNote result={interactionBetween(s, playerCommunity(s)?.id, community.id)} />}
     {!isHero && <>
@@ -98,12 +94,6 @@ export function Conversation({ s, setS, residentId, initialQuestion, onSource }:
       {!lines.length && <p className="text-sm italic text-muted-foreground">{isHero ? 'Choose someone on the atlas to speak with them.' : `${characterName(c, 0)} is willing to talk.`}</p>}
       {lines.map((l, i) => <div key={i}>{l.who === 'them' ? <DialogueReply s={s} resident={c} text={l.text} memory={l.memory} active={i === lines.length - 1} onAsk={q => ask(q, true)} /> : <p className={l.who === 'you' ? 'label break-words text-indigo' : 'break-words text-sm italic'}>{l.who === 'you' ? `You: “${l.text}”` : l.text}</p>}{l.cite && <p className="label mt-1 text-indigo" role="note">{l.cite}</p>}</div>)}
     </div>
-    {!isHero && (lines.length > 0 || conversationOf(c)) && <div className="space-y-2 border-l-2 border-indigo pl-3" aria-label="Response follow-ups">
-      <Button size="sm" variant="ghost" className="px-0 text-indigo" aria-expanded={following} onClick={() => setFollowing(v => !v)}>Follow up {following ? '−' : '+'}</Button>
-      {following && <div className="grid gap-1 sm:grid-cols-2">{continuations.map(f => <Button key={f.id} size="sm" variant="outline" className="h-auto justify-start whitespace-normal py-2 text-left" title={f.question} onClick={() => { if (f.residentId && onSource) { onSource(f.residentId, f.question); return; } ask(f.question); }}>{f.label}</Button>)}
-        <Button size="sm" variant="ghost" onClick={() => { setOwn(''); askRef.current?.focus(); }}>Your own question…</Button>
-      </div>}
-    </div>}
     {!isHero && <>
       {contra && <div className="panel space-y-2 p-3" aria-label="Contradict">
         <p className="text-sm">They hold that <span className="italic">{contestable?.claim ?? 'nothing you can name'}</span>.</p>

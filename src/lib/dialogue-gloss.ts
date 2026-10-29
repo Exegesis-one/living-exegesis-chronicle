@@ -5,8 +5,9 @@ import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
 import { tradeKit } from './resident-items';
 
-export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined }
+export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
 export interface GlossQuestion { id: string; label: string; question: string }
+const SOCIAL_ROLE = /^(?:widow|widower|elder|orphan|stranger|neighbou?r|cousin|aunt|uncle|grandmother|grandfather|mother|father|sister|brother|daughter|son|wife|husband|man|woman|boy|girl|lad|lass|smith|miller|shepherd|herder|keeper|priest|healer|midwife)s?$/i;
 const lower = (s: string) => s.toLocaleLowerCase();
 const wordChar = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
@@ -44,8 +45,15 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   for (const match of reply.matchAll(/\b[A-Za-z][A-Za-z'-]{2,}\b/g)) {
     if (match.index === undefined) continue;
     const entry = dictionaryEntry(match[0]);
-    if (entry?.category && !['family', 'occupations'].includes(entry.category)) candidates.push({ start: match.index, end: match.index + match[0].length, text: match[0], kind: 'word' });
+    const role = SOCIAL_ROLE.test(match[0]) ? 'family' : entry?.category;
+    if (!role) continue;
+    const base: DialogueSpan = { start: match.index, end: match.index + match[0].length, text: match[0], kind: 'word' };
+    const described = describedSpan(reply, base);
+    // Social roles only highlight as particulars: "the widow two doors down", never bare "widow".
+    if (['family', 'occupations'].includes(role)) { if (described !== base) candidates.push({ ...described, kind: 'thread' }); }
+    else candidates.push(described);
   }
+  for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
   candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
@@ -72,4 +80,93 @@ export function glossQuestions(reply: string, span: DialogueSpan, memory?: Conve
     if (a.domain === 'work') out.push({ id: 'origin', label: 'Who taught you?', question: 'Who taught you your work?' });
   }
   return out.slice(0, 4);
+}
+// ---- 5W1H interrogative prism -------------------------------------------------
+// Lewis-style scorekeeping: a qualified description ("the widow two doors down")
+// picks out one salient particular; a bare head noun can also be asked about as
+// the community's customary idea. The idea is always situated in this place, never
+// a dictionary entry.
+export type Lens = 'who' | 'what' | 'when' | 'where' | 'how' | 'why';
+export type PrismMode = 'particular' | 'customary';
+export const LENSES: Lens[] = ['who', 'what', 'when', 'where', 'how', 'why'];
+const QUALIFIER = /^(?:\s+(?:\w+\s+)?doors?\s+(?:down|up|along|over)|\s+(?:at|by|on|in|near|of|from|across|behind|beyond|under|over|past)\s+(?:the\s+|a\s+|my\s+|our\s+|that\s+)?[\p{L}'-]{3,}(?:\s+[\p{L}'-]{3,})?|\s+who\s+[^,.;:!?]{2,40})/u;
+const DETERMINER = /(?:\b(?:the|that|this|my|our|old|young|a|an)\s+)+$/i;
+
+/** Extend a head noun into the definite description the speaker actually used. */
+export function describedSpan(reply: string, span: DialogueSpan): DialogueSpan {
+  if (span.kind === 'place') return span;
+  const after = reply.slice(span.end).match(QUALIFIER)?.[0] ?? '';
+  const before = reply.slice(0, span.start).match(DETERMINER)?.[0] ?? '';
+  if (!after && span.kind === 'word') return span;
+  const start = span.start - before.length, end = span.end + after.replace(/\s+$/, '').length;
+  return { ...span, start, end, text: reply.slice(start, end), head: span.head ?? span.text };
+}
+
+export function isParticular(span: DialogueSpan): boolean {
+  return span.kind === 'person' || span.kind === 'place' || (span.head !== undefined && span.head !== span.text);
+}
+const clean = (t: string) => t.replace(/[“”"\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
+const the = (p: string) => /^(the|that|this|my|our|a|an)\b/i.test(p) || /^\p{Lu}/u.test(p) ? p.replace(/^(a|an)\b/i, 'the') : `the ${p}`;
+
+export function prismQuestions(s: AmnesiacState, c: CharacterCard, reply: string, span: DialogueSpan, lens: Lens, mode: PrismMode, memory?: ConversationMemory): GlossQuestion[] {
+  if (reply.slice(span.start, span.end) !== span.text) return [];
+  const q = (id: string, question: string): GlossQuestion => ({ id: `${lens}-${mode}-${id}`, label: question, question });
+  const a = memory?.reply === reply ? memory.attention : undefined;
+  const out: GlossQuestion[] = [];
+  if (mode === 'customary') {
+    const head = clean(span.head ?? span.text).toLocaleLowerCase();
+    const here = s.world?.communities.find(g => g.id === c.communityId)?.name ?? 'here';
+    const at = here === 'here' ? 'here' : `in ${here}`;
+    const T: Record<Lens, string[]> = {
+      who: [`Who becomes a ${head} ${at}?`, `Who looks after a ${head} ${at}?`],
+      what: [`What is expected of a ${head} ${at}?`, `What does a ${head} do ${at}?`],
+      when: [`When does someone become a ${head} ${at}?`],
+      where: [`Where does a ${head} live ${at}?`],
+      how: [`How do people ${at} treat a ${head}?`],
+      why: [`Why do people ${at} keep the ${head} that way?`, `Why does it matter to be a ${head} ${at}?`],
+    };
+    return T[lens].map((x, i) => q(String(i), x));
+  }
+  const P = clean(span.text), D = the(P);
+  const work = a?.domain === 'work';
+  if (span.kind === 'person' || span.head) {
+    const T: Record<Lens, string[]> = {
+      who: [`Who is ${D}?`, `Who are ${D}'s kin?`],
+      what: [`What does ${D} do?`, `What is ${D} like?`],
+      when: [`When did you first meet ${D}?`, `When did you last see ${D}?`],
+      where: [`Where does ${D} live?`, `Where did ${D} come from?`],
+      how: [`How do you know ${D}?`, `How did ${D} come to be here?`],
+      why: work ? [`Why did ${D} teach you your work?`, `Why did you study under ${D}?`] : [`Why do you speak of ${D}?`, `Why did you go to ${D}?`],
+    };
+    out.push(...T[lens].map((x, i) => q(String(i), x)));
+  } else if (span.kind === 'place') {
+    const T: Record<Lens, string[]> = {
+      who: [`Who lives in ${P}?`, `Who first settled ${P}?`],
+      what: [`What is ${P} known for?`, `What do people do in ${P}?`],
+      when: [`When was ${P} founded?`],
+      where: [`Where is ${P}?`],
+      how: [`How do you get to ${P}?`, `How do you know ${P}?`],
+      why: [`Why did people settle ${P}?`],
+    };
+    out.push(...T[lens].map((x, i) => q(String(i), x)));
+  } else {
+    const T: Record<Lens, string[]> = {
+      who: [`Who made ${D}?`, `Who uses ${D}?`],
+      what: [`What is ${D} for?`, `What do you mean by “${P}”?`],
+      when: [`When do you use ${D}?`],
+      where: [`Where did you get ${D}?`],
+      how: [`How do you use ${D}?`],
+      why: [`Why do you need ${D}?`],
+    };
+    out.push(...T[lens].map((x, i) => q(String(i), x)));
+  }
+  // Only the active evidence pointer may be pressed.
+  const step = a?.trail[a.cursor];
+  const anchored = a && step && [step.claim, step.ground ?? '', a.object, a.subject].some(t => lower(t).includes(lower(span.head ?? span.text)));
+  if (anchored && lens === 'how') out.push(q('evidence', 'How do you know that?'));
+  if (anchored && lens === 'why') {
+    const next = a.trail.find(n => n.id === step.nextId);
+    if (!a.exhausted && next && legalEscalation(a.layer, next.layer)) out.push(q('reason', 'Why?'));
+  }
+  return out.slice(0, 3);
 }
