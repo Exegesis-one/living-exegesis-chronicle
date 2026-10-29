@@ -6,6 +6,7 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import { capacitiesOf, groundOf } from './niche';
 import { heritageOf, type Heritage } from './corpus-reasoning';
+import { adoptedReplicators } from './replicators';
 
 export type Value = 'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry';
 export type Culture = Partial<Record<Value, number>>;
@@ -40,6 +41,14 @@ export function culturalPressure(s: AmnesiacState, g: Community): Culture {
     const k = capacitiesOf(c);
     add({ order: k.scruple * 0.3, piety: k.scruple * 0.2, openness: k.plasticity * 0.4, martial: k.brawn * 0.3, thrift: k.cunning * 0.2 }, 1 / n);
     add(HERITAGE_TILT[heritageOf(c).id], 1 / n);
+    // Culture is a lagging projection of transmitted practices, not their container of truth.
+    for (const r of adoptedReplicators(s, c).slice(0, 6)) {
+      const weight = (c.cultural?.positions[r.id]?.adoption ?? 0) / n;
+      if (r.domain === 'technique') add({ thrift: r.payload.shortcut * 0.2, openness: r.generation * 0.03 }, weight);
+      else if (r.domain === 'precedent') add({ order: r.payload.force === 'obligation' ? 0.3 : -0.1 }, weight);
+      else if (r.domain === 'etiology') add({ piety: r.payload.cause === 'ancestral' ? 0.3 : r.payload.cause === 'unknown' ? -0.1 : 0.1 }, weight);
+      else if (r.domain === 'ritual') add({ order: r.payload.participation === 'neighbours' ? 0.2 : -0.1, piety: r.payload.frequency === 'daily' ? 0.2 : 0 }, weight);
+    }
   }
   const resentment = g.resentment ?? 0;
   add({ martial: resentment * 0.15, order: -resentment * 0.1 });

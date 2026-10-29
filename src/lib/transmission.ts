@@ -26,7 +26,7 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const old = listener.cultural?.positions[candidate.id] ?? { attention: 0, adoption: 0, rejection: 0, tick };
   const fitness = selectionPressure(s, listener, candidate).fitness;
   const opposition = influence.strength < 0;
-  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength)));
+  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength) + influence.prestige * 0.2));
   const position: CulturalPosition = { attention: unit(old.attention + gain), adoption: opposition ? unit(old.adoption - gain) : unit(old.adoption + gain), rejection: opposition ? unit(old.rejection + gain) : unit(old.rejection * 0.9), fromId: source.id, tick };
   const positions = { ...(listener.cultural?.positions ?? {}) };
   // Variants of one referent compete rather than piling up as unrelated beliefs.
@@ -34,7 +34,8 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   positions[candidate.id] = position;
   const kept = Object.entries(positions).sort((a, b) => b[1].adoption + b[1].attention * 0.3 - a[1].adoption - a[1].attention * 0.3 || a[0].localeCompare(b[0])).slice(0, MAX_POSITIONS);
   const nodes = candidate.id === node.id || graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate];
-  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...c, cultural: { positions: Object.fromEntries(kept) } } : c) };
+  const socialChange = opposition ? -gain * candidate.salience * 0.3 : influence.channels.includes('craft') || influence.channels.includes('kin') ? gain * 0.1 : 0;
+  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...c, cultural: { positions: Object.fromEntries(kept) }, bonds: { ...c.bonds, [source.id]: Math.max(-5, Math.min(5, Math.round(((c.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) } } : c) };
 }
 export function growTransmission(input: AmnesiacState): AmnesiacState {
   const world = input.world; if (!world || world.ticks % CULTURAL_STEPS !== 0 || world.knowledge?.lastTick === world.ticks) return input;

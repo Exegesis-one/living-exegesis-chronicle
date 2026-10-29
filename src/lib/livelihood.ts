@@ -4,6 +4,7 @@ import { hash, motifs, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import { nicheOf } from './niche';
 import { resourcesAt } from './living-natural-history';
+import { adoptedReplicators, techniqueOutcome } from './replicators';
 
 export type Drive = 'provision' | 'mastery' | 'kinship' | 'autonomy' | 'reverence' | 'restitution';
 export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' | 'clay' | 'fleece' | 'pelt' | 'goods';
@@ -148,7 +149,13 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const source = site ? resourcesAt(s, site).find(r => r.value === nicheOf(tradeOf(c))?.resource) : undefined;
     if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
-    if (raw && seed % 3 === 0) { l = logOn({ ...l, stores: add(add(l.stores, raw, -3), 'goods', 1), morale: Math.min(6, l.morale + (l.drive === 'mastery' ? 2 : 1)) }, { tick, kind: 'craft', text: `Worked ${raw} into ${WARES[raw][seed % WARES[raw].length]}` }); l = { ...l, possessions: [...(l.possessions ?? []), WARES[raw][seed % WARES[raw].length]!].slice(-MAX_POSSESSIONS) }; }
+    if (raw && seed % 3 === 0) {
+      const method = adoptedReplicators(s, c).find(n => n.domain === 'technique' && n.payload.trade === tradeOf(c));
+      const outcome = techniqueOutcome(method, seed);
+      const ware = WARES[raw][seed % WARES[raw].length] ?? 'worked goods';
+      l = logOn({ ...l, stores: add(add(l.stores, raw, -outcome.cost), 'goods', outcome.goods), morale: Math.max(0, Math.min(6, l.morale + (outcome.goods ? l.drive === 'mastery' ? 2 : 1 : -1))) }, { tick, kind: 'craft', text: outcome.goods ? `Worked ${raw} into ${ware}${outcome.cost < 3 ? ' using a stock-saving shortcut' : ''}` : `The shortened ${tradeOf(c)} method spoiled a batch of ${raw}` });
+      if (outcome.goods) l = { ...l, possessions: [...(l.possessions ?? []), ware].slice(-MAX_POSSESSIONS) };
+    }
     // Eat from stores, else go hungry.
     const food = FOODS.find(f => (l.stores[f] ?? 0) > 0);
     l = food ? { ...l, stores: add(l.stores, food, -1), food: Math.min(8, l.food + 1) } : { ...l, food: Math.max(0, l.food - 1), morale: Math.max(0, l.morale - 1) };

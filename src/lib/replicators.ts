@@ -1,7 +1,6 @@
 // Shared, typed cultural information. Prose is a projection, never the mutable genome.
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { characterName } from './amnesiac';
-import { hash } from './library';
 import { ledgerOf } from './events';
 import { lifeOf } from './livelihood';
 import { WORK_METHODS } from './work-method';
@@ -33,7 +32,7 @@ export function originDescription(s: AmnesiacState, n: CulturalReplicator) {
   const origin = n.origin;
   switch (origin.kind) {
     case 'event': { const e = ledgerOf(s).find(e => e.id === origin.eventId); return e ? `Year ${e.year}: ${e.text}` : 'The originating record is unavailable'; }
-    case 'work': { const c = s.characters.find(c => c.id === origin.personId); return c ? `${characterName(c, 0)}’s recorded ${tradeOf(c)} work` : 'The originating worker is unavailable'; }
+    case 'work': { const c = s.characters.find(c => c.id === origin.personId); return c ? `${characterName(c, 0)}’s recorded ${c.entries[origin.entryIndex]?.value ?? 'unavailable'} work` : 'The originating worker is unavailable'; }
     case 'custom': return s.world?.communities.find(g => g.id === origin.communityId)?.customs[origin.index]?.text ?? 'The originating custom is unavailable';
     case 'building': return s.world?.buildings?.find(b => b.id === origin.buildingId)?.description ?? 'The originating building is unavailable';
   }
@@ -62,7 +61,13 @@ export function selectionPressure(s: AmnesiacState, c: CharacterCard, n: Cultura
   const political = unit(ledgerOf(s).filter(e => e.arbitration?.winnerId === n.contributorId).length / 8);
   const comfort = unit((6 - l.morale) / 6) * (n.domain === 'ritual' || n.domain === 'etiology' ? 1 : 0.2);
   const fit = n.domain === 'technique' ? (n.payload.trade === tradeOf(c) ? 1 : 0.1) : n.domain === 'architecture' ? 0.5 : 0.6;
-  return { economic, survival, political, comfort, narrative: n.domain === 'etiology' ? n.salience : 0.2, fitness: unit(0.15 + fit * 0.25 + economic * 0.15 + survival * 0.15 + political * 0.1 + comfort * 0.1 + n.prestige * 0.1) };
+  const narrative = n.domain === 'etiology' ? n.salience : 0.2;
+  return { economic, survival, political, comfort, narrative, fitness: unit(0.1 + fit * 0.25 + economic * 0.15 + survival * 0.15 + political * 0.1 + comfort * 0.1 + n.prestige * 0.1 + narrative * 0.05) };
+}
+/** A shortcut saves stock but risks a failed batch; no magical yield from merely speaking. */
+export function techniqueOutcome(n: CulturalReplicator | undefined, seed: number): { cost: number; goods: number } {
+  if (n?.domain !== 'technique' || n.payload.shortcut === 0) return { cost: 3, goods: 1 };
+  return { cost: 2, goods: seed % 5 < Math.min(3, n.payload.shortcut) ? 0 : 1 };
 }
 /** Adapt existing facts, not invented lore. Existing per-person archives remain lossless. */
 export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
@@ -86,8 +91,9 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     // One shared term per local trade, not a duplicated dictionary on every card.
     add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: trade.split(''), drift: 0 } }, [c.id]);
   }
-  const events = ledgerOf(s); const scanned = s.world.knowledge?.scannedEvents ?? 0;
-  for (const e of events.slice(scanned)) {
+  const events = ledgerOf(s);
+  // History can receive an older dated record; IDs, never an array cursor, establish novelty.
+  for (const e of events.filter(e => !ids.has(`rep-event-${e.id}`))) {
     const witnesses = (e.witnesses ?? []).filter(id => chars.has(id));
     const who = witnesses[0] ? chars.get(witnesses[0]) : undefined;
     // Anonymous regional history is not assigned fabricated witnesses.
