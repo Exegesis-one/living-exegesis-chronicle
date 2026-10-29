@@ -1,3 +1,4 @@
+import { codexCitation, codexAddress } from '@/lib/codex';
 import { LineageNotes } from './LineageNotes';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { ambitionOf, incidentsOf, lifeStage, neighbourhoodOf, wornFigure } from 
 import { kinAge } from '@/lib/kinship';
 import { DRIVE_LABEL, lifeOf, moodOf } from '@/lib/livelihood';
 import { characterReading } from '@/lib/recursive-reading';
-import { addressLabel, playerCommunity } from '@/lib/community-text';
+import { playerCommunity } from '@/lib/community-text';
 import { endLife, fragmentIn, rebirth } from '@/lib/rebirth';
 import { TextFolio } from './TextFolio';
 import { DerivationPanel, TalesPanel } from './Derivation';
@@ -105,7 +106,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       {c.attentional.beliefs.map(b => <div key={b.id} className="mt-3 border-l border-ink/20 pl-3">
         <p className="italic text-indigo">{b.rationalization.claim}.</p>
         <p className="mt-1 text-sm text-muted-foreground">{b.fromId ? `Heard from ${characterName(s.characters.find(p => p.id === b.fromId) ?? { id: b.fromId, entries: [] }, 0)}` : 'Personal conjecture'} · {b.rationalization.primary} · retelling {b.generation}</p>
-        <details className="mt-1 text-sm"><summary className="label cursor-pointer">Thread of attention</summary><p>{b.question}</p><p>Practice: {b.citation.note || b.citation.text}</p><p>Transformations: {b.rationalization.transformations.join(' → ')}</p><p>Omitted: {b.rationalization.omitted.join(', ') || 'none'} · Local anchor: {b.rationalization.imported}</p><p className="citation">Practice folio: {b.citation.cite} · not proof of the explanation</p></details>
+        <details className="mt-1 text-sm"><summary className="label cursor-pointer">Thread of attention</summary><p>{b.question}</p><p>Practice: {b.citation.note || 'The practice itself was not recorded'}</p><p>Transformations: {b.rationalization.transformations.join(' → ')}</p><p>Omitted: {b.rationalization.omitted.join(', ') || 'none'} · Local anchor: {b.rationalization.imported}</p><p className="citation">Practice folio: {codexCitation(s, b.citation, c.communityId)} · not proof of the explanation</p></details>
         {community && <Button size="sm" variant="outline" className="mt-2" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting', question: b.question })}>Ask about this account</Button>}
       </div>)}
       {!!c.attentional.episodes.length && <details className="mt-3 text-sm"><summary className="label cursor-pointer">Recent inquiries</summary>{c.attentional.episodes.map((e, i) => <p key={`${e.tick}:${i}`} className="mt-1">{e.occasion} · “{e.fragment}” · {e.outcome === 'open' ? 'question left open' : e.outcome}</p>)}</details>}
@@ -135,7 +136,7 @@ function ReadingSection({ s, c, setS, onOpen }: { s: AmnesiacState; c: Character
     <DerivationPanel s={s} c={c} />
     {c.communityId && <TalesPanel s={s} communityId={c.communityId} />}
     {r && <><p className="label text-indigo">Lens depth {r.depth} · {r.passes.at(-1)?.kind}{r.depth === 6 ? ' · ✧ mythic' : ''}{!c.reading ? ' · reconstructed legacy reading' : ''}</p>
-      <p className="label mt-1">{addressLabel(r.sourceAddress)}</p>
+      <p className="label mt-1">{codexAddress(r.sourceAddress, playerCommunity(s))}</p>
       {!!r.finalOutput.obligations.length && <p className="mt-2 text-sm">{r.finalOutput.obligations.join(' · ')}</p>}
       {r.finalOutput.mythicAccretions.map((m, i) => <p key={i} className="mt-2 italic text-indigo">✧ {m}</p>)}
       <details className="mt-3"><summary className="label cursor-pointer">Layers of this reading</summary>{r.passes.map(pass => <div key={pass.kind} className="mt-2 border-l border-ink/20 pl-3 text-sm"><p className="label">{pass.kind} · tick {pass.tick} · {pass.communityId}</p><p>{[...pass.output.keywords, ...pass.output.relationships, ...pass.output.principles, ...pass.output.obligations, ...pass.output.characterTraits, ...pass.output.mythicAccretions].join(' · ')}</p></div>)}</details></>}
@@ -144,7 +145,7 @@ function ReadingSection({ s, c, setS, onOpen }: { s: AmnesiacState; c: Character
       <p className="mt-1">{carried?.status === 'unknown' ? '[fragment in unknown form]' : f.fragmentText}</p>
       <p className={carried?.status === 'sole-copy' ? 'mt-1 text-vermilion' : 'mt-1'}>{carried?.divergenceNote}</p>
       {carried?.status === 'readable' && <details className="mt-2"><summary className="cursor-pointer">Read in this life</summary><p>{carried.reading}</p></details>}
-      <p className="label mt-1">{addressLabel(f.sourceAddress)}</p>
+      <p className="label mt-1">{codexAddress(f.sourceAddress, playerCommunity(s))}</p>
     </div>; })}
     {c.previousLifeId && <Button size="sm" variant="ghost" className="mt-2" onClick={() => onOpen?.(c.previousLifeId ?? '')}>The previous life</Button>}
     {c.rebornAs ? <Button size="sm" variant="ghost" className="mt-2" onClick={() => onOpen?.(c.rebornAs ?? '')}>The returning life</Button> : c.diedAt !== undefined ? <div className="mt-3"><p className="label text-vermilion">Died at tick {c.diedAt}</p>

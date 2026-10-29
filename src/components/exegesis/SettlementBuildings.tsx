@@ -1,4 +1,5 @@
-import { ATLAS_BUILDING_STEPS, type SettlementBuilding } from '@/lib/amnesiac';
+import { codexCitation } from '@/lib/codex';
+import { ATLAS_BUILDING_STEPS, type AmnesiacState, type SettlementBuilding } from '@/lib/amnesiac';
 import type { ReactNode } from 'react';
 
 export function BuildingGlyph({ building }: { building: SettlementBuilding }) {
@@ -19,7 +20,7 @@ export function BuildingGlyph({ building }: { building: SettlementBuilding }) {
   </g>;
 }
 
-export function SettlementBuildings({ buildings, renderInventory }: { buildings: SettlementBuilding[]; renderInventory?: (building: SettlementBuilding) => ReactNode }) {
+export function SettlementBuildings({ buildings, renderInventory, s }: { s?: AmnesiacState; buildings: SettlementBuilding[]; renderInventory?: (building: SettlementBuilding) => ReactNode }) {
   if (!buildings.length) return null;
   return <section className="space-y-3 border-t border-ink/30 pt-4">
     <h3 className="text-xl">Built by the inhabitants</h3>
@@ -30,7 +31,7 @@ export function SettlementBuildings({ buildings, renderInventory }: { buildings:
           {building.completedTick === undefined && <progress aria-label={`Construction of ${building.name}`} max={ATLAS_BUILDING_STEPS} value={building.progress} className="mt-2 h-1 w-full accent-vermilion" />}
         </div>
       </div>
-      <p className="mt-2 text-sm">{building.description}</p><p className="label mt-2 text-indigo">{building.citation.cite}</p>
+      <p className="mt-2 text-sm">{building.description}</p><p className="label mt-2 text-indigo">{s ? codexCitation(s, building.citation, building.communityId) : 'Local building account'}</p>
       {renderInventory?.(building)}
     </article>)}
   </section>;

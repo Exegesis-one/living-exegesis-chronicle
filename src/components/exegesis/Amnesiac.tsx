@@ -3,12 +3,8 @@ import { applicationOf } from '@/lib/instruction';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import {
-  AMNESIAC_SAVE_KEY, FIELDS, NUMERIC, PHASES, PHASE_GUIDE, PHASE_LABEL, SECTIONS, addCharacter, advancePhase, awaken, awakeningDraft, characterName, chartPlace,
-  characterStats, drawCard, inscribe, keywords, omen, readOn, resolveAction,
-  suggestEntry, surveyCellAt, toggleCard, writeJournal, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section,
-} from '@/lib/amnesiac';
-import { getBook, TOTAL_BOOKS, hash } from '@/lib/library';
+import { AMNESIAC_SAVE_KEY, SECTIONS, awaken, awakeningDraft, characterName, characterStats, surveyCellAt, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section } from '@/lib/amnesiac';
+import { codexCitation } from '@/lib/codex';
 import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
 import { Conversation, Encounter, type EncounterTarget } from './Encounter';
@@ -21,27 +17,22 @@ import { wornFigure } from '@/lib/upbringing';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Figure, Portrait } from './Portrait';
-import { LandscapePlate } from './Landscape';
 import { AtlasSurface, Survey } from './SurveyAtlas';
 import { NaturalHistory } from './NaturalHistory';
 import { Chronicle } from './Chronicle';
-import { Directory, PersonPage, PersonPicker, occupationOf } from './People';
+import { Directory, PersonPage, occupationOf } from './People';
 import { FieldNotes } from './FieldNotes';
 import type { SettlementInquiry } from '@/lib/settlement-inquiries';
 import { combatVitals } from '@/lib/conflict';
-import { Inventory, inventoryOwners } from './Inventory';
-import { createItem, itemDraft } from '@/lib/inventory';
+import { Inventory } from './Inventory';
 import { seedResidentItems } from '@/lib/resident-items';
-import { ITEM_WORDS, type ItemKind } from '@/lib/name-banks';
 import { generationText, characterReading, retainReading } from '@/lib/recursive-reading';
 import { ManuscriptReadingContext } from './TextFolio';
 import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
 
-type Target = 'journal' | 'place' | 'character' | 'quest' | 'revelation' | 'action' | 'item';
-type Surface = 'world' | 'desk' | 'debates' | 'chronicle' | 'people' | 'nature';
-type Drawer = 'journal' | 'cards' | 'books' | 'conflict' | null;
-const TARGETS: [Target, string][] = [['journal', 'Journal'], ['place', 'Place'], ['character', 'Character'], ['item', 'Item'], ['quest', 'Quest card'], ['revelation', 'Revelation card'], ['action', 'Action outcome']];
-const SURFACES: [Surface, string][] = [['world', 'The World'], ['desk', 'The Desk'], ['debates', 'Matters Under Debate'], ['chronicle', 'Chronicle'], ['people', 'People'], ['nature', 'Natural History']];
+type Surface = 'world' | 'debates' | 'chronicle' | 'people' | 'nature';
+type Drawer = 'conflict' | null;
+const SURFACES: [Surface, string][] = [['world', 'The World'], ['debates', 'Matters Under Debate'], ['chronicle', 'Chronicle'], ['people', 'People'], ['nature', 'Natural History']];
 
 export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: () => void }) {
   const [s, setS] = useState(() => seedResidentItems(prepareBook(initial)));
@@ -135,26 +126,15 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       {surface === 'chronicle' && <Chronicle s={s} />}
       {surface === 'nature' && <NaturalHistory s={s} />}
       {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
-      {surface === 'desk' && <Desk s={s} setS={setS} onLead={followLead} onPerson={openPerson} onDrawer={setDrawer} onVisit={setEncounter} />}
       {encounter && <Encounter s={s} setS={setS} target={encounter} onClose={() => setEncounter(null)} />}
       <Toaster />
       {dispute && <DisputeFolio s={s} setS={setS} askerId={dispute.askerId} questionId={dispute.questionId} onClose={() => setDispute(null)} />}
 
       <Dialog open={!!drawer} onOpenChange={o => { if (!o) setDrawer(null); }}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-paper">
-          <DialogTitle className="font-display text-2xl">{drawer === 'journal' ? 'The Journal' : drawer === 'cards' ? 'Cards & Items' : drawer === 'books' ? 'The Six Books' : 'Conflict Folio'}</DialogTitle>
-          <DialogDescription className="sr-only">A folio taken from the desk.</DialogDescription>
-          {drawer === 'conflict' && <Conflict s={s} setS={setS} />}
-          {drawer === 'journal' && (s.journal.length ? [...s.journal].reverse().map((j, i) => (
-            <article key={i} className="border-b border-ink/20 pb-3"><p className="label">Chapter {j.chapter} · {PHASE_LABEL[j.phase]}</p><h3 className="text-lg">{j.heading}</h3>
-              {j.citation && <p className="label text-indigo">{j.citation.cite}</p>}<p className="whitespace-pre-line">{j.text}</p></article>)) : <p className="text-muted-foreground">The journal is blank.</p>)}
-          {drawer === 'cards' && <><Inventory s={s} setS={setS} />{(['quest', 'revelation'] as const).map(k => (
-            <section key={k}><h3 className="label mb-2">{k === 'quest' ? 'Quest cards' : 'Revelation cards'}</h3>
-              <div className="grid gap-3 sm:grid-cols-2">{s.cards.filter(c => c.kind === k).map(c => (
-                <article key={c.id} className={`panel p-3 ${c.done ? 'opacity-60' : ''}`}><h4 className={`text-lg ${c.done ? 'line-through' : ''}`}>{c.title}</h4><p className="text-sm">{c.text}</p><p className="label mt-1">{c.citation.cite}</p>
-                  <Button size="sm" variant="ghost" className="btn-ghost mt-2" onClick={() => setS(toggleCard(s, c.id))}>{c.done ? 'Reopen' : k === 'quest' ? 'Complete' : 'Unveil'}</Button></article>))}</div>
-            </section>))}</>}
-          {drawer === 'books' && Array.from({ length: TOTAL_BOOKS }, (_, i) => getBook(i)).map(b => <p key={b.id}><span className="seal">{b.id + 1}</span> <span className="font-display">{b.title}</span> — {b.author}, {b.year} · {b.pages} pages · <a className="underline" href={b.source} target="_blank" rel="noreferrer">source</a></p>)}
+          <DialogTitle className="font-display text-2xl">Conflict Folio</DialogTitle>
+          <DialogDescription className="sr-only">A struggle recorded in the survey.</DialogDescription>
+          <Conflict s={s} setS={setS} />
         </DialogContent>
       </Dialog>
     </div></ManuscriptReadingContext.Provider>
@@ -164,16 +144,16 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
 /** The opening screen of a new book: three places charted, one generated protagonist to accept or rename. */
 function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; onExit: () => void }) {
   const hero = s.characters[0];
-  const text = generationText(hero ? characterReading(s, hero) : undefined, s.current?.text ?? '');
+  const text = generationText(hero ? characterReading(s, hero) : undefined, '');
   const [variant, setVariant] = useState(0);
-  const draft = awakeningDraft(text, variant);
+  const draft = awakeningDraft(text, variant, s);
   const [name, setName] = useState(draft.name), [note, setNote] = useState(draft.note), [memory, setMemory] = useState(draft.memory);
-  useEffect(() => { const d = awakeningDraft(text, variant); setName(d.name); setNote(d.note); setMemory(d.memory); }, [text, variant]);
+  useEffect(() => { const d = awakeningDraft(text, variant, s); setName(d.name); setNote(d.note); setMemory(d.memory); }, [text, variant, s]);
   return <main className="mx-auto max-w-5xl space-y-6 px-6 py-10">
     <p className="label">A new book · Chapter 1</p><h1 className="text-4xl">You wake on a surveyed shore</h1>
     <div className="h-64 overflow-hidden border border-ink/40"><Survey s={s} onPick={() => undefined} annotate={false} fit /></div>
     <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
-      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">{text && text !== s.current?.text ? `“${text}”` : 'The words are still being read through your people’s books.'}<footer className="label mt-1 not-italic">As your community tells it · {s.current?.cite}</footer></blockquote>
+      <blockquote className="border-l-2 border-indigo pl-3 text-lg italic text-indigo">{text && text !== s.current?.text ? `“${text}”` : 'The words are still being read through your people’s books.'}<footer className="label mt-1 not-italic">As your community tells it · {codexCitation(s, s.current?.cite ?? '')}</footer></blockquote>
       <div className="space-y-3">
         <label className="label block">Your name<input className="field mt-1" aria-label="Protagonist name" value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="label block">You remember<input className="field mt-1" aria-label="Foundational memory" value={memory} onChange={e => setMemory(e.target.value)} /></label>
@@ -188,114 +168,6 @@ function Awakening({ s, setS, onExit }: { s: AmnesiacState; setS: (s: AmnesiacSt
   </main>;
 }
 
-function Desk({ s, setS, onLead, onPerson, onDrawer, onVisit }: { onVisit: (t: EncounterTarget) => void; onLead: (lead: SettlementInquiry) => void; s: AmnesiacState; setS: (s: AmnesiacState) => void; onPerson: (id: string) => void; onDrawer: (d: Drawer) => void }) {
-  const r = s.current?.roll;
-  const here = s.places.at(-1);
-  const world = s.world;
-  const near = here && world ? [...world.communities].map(g => ({ g, site: world.infill.find(p => p.id === g.siteId) }))
-    .filter(x => x.site).sort((a, b) => Math.hypot(a.site!.x - here.x, a.site!.y - here.y) - Math.hypot(b.site!.x - here.x, b.site!.y - here.y))[0]?.g : undefined;
-  const neighbours = s.characters.filter(c => near?.residents.includes(c.id));
-  const hero = s.characters.find(c => !c.communityId);
-  return <div className="mx-auto max-w-[1400px] space-y-5 p-4 lg:p-6">
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-      <section className="panel min-w-0 space-y-4 p-4" aria-label="The open book">
-        <nav aria-label="Phase" className="grid grid-cols-3 border border-ink">
-          {PHASES.map((p, i) => <div key={p} className={`px-3 py-1 text-center ${p === s.phase ? 'bg-ink text-paper' : ''}`}><span className="label">{i + 1}</span> <span className="font-display">{PHASE_LABEL[p]}</span></div>)}
-        </nav>
-        <p className="text-sm text-muted-foreground">{PHASE_GUIDE[s.phase][0]}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" className="btn-ghost ml-auto" onClick={() => setS(advancePhase(s))}>{s.phase === 'resolution' ? `Close Chapter ${s.chapter}` : `Go to ${PHASE_LABEL[PHASES[PHASES.indexOf(s.phase) + 1] ?? 'resolution']}`}</Button>
-        </div>
-        {r && s.current ? <div className="space-y-3">
-          <p className="label">{getBook(r.bookId).title} · page {r.page}</p>
-          <blockquote className="border-l-2 border-indigo pl-3 text-xl italic text-indigo">“{s.current.text}”<footer className="label mt-1 not-italic">{s.current.cite}</footer></blockquote>
-          <div className="flex flex-wrap items-center gap-3 text-sm"><Button size="sm" variant="ghost" className="btn-ghost" onClick={() => setS(readOn(s))}>Read the next sentence</Button>
-            <span className="label">Keywords: {keywords(s.current.text).join(' · ') || '—'}</span><span className="label">Omen: {omen(s.current.text)}</span></div>
-          <Interpret s={s} setS={setS} />
-        </div> : <p className="text-muted-foreground">The book lies closed.</p>}
-      </section>
-      <div className="min-w-0 space-y-5">
-        <FieldNotes s={s} setS={setS} onFollow={onLead} />
-        {here && <section className="panel p-4" aria-label="Current location">
-          <p className="label">Where you stand</p>
-          <div className="mt-2 grid grid-cols-[7rem_1fr] gap-3"><LandscapePlate name={here.name} description={here.description} terrain={here.terrain} seed={hash(here.name)} />
-            <div className="min-w-0"><h3 className="break-words text-xl">{here.name}</h3><p className="line-clamp-4 text-sm">{here.description}</p></div></div>
-          {near && <><p className="label mt-3">Nearby residents · {near.name}</p><ul className="mt-1 space-y-1">{neighbours.map(c => <li key={c.id} className="flex flex-wrap items-center gap-2">
-            <button className="font-display underline decoration-ink/30 underline-offset-2" onClick={() => onPerson(c.id)}>{characterName(c, 0)}</button><span className="label">{occupationOf(c)}</span>
-            <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => onVisit({ communityId: near.id, residentId: c.id, topic: 'greeting' })}>Visit</Button></li>)}</ul></>}
-        </section>}
-        {hero && <section className="panel grid grid-cols-[5rem_1fr] gap-3 p-4" aria-label="Your character">
-          <div className="w-20"><Figure c={hero} /></div>
-          <div className="min-w-0"><p className="label">You</p><h3 className="break-words text-xl">{characterName(hero, 0)}</h3>
-            {hero.memory && <p className="text-sm italic">Remembers: “{hero.memory.text}.”</p>}
-            <Button size="sm" variant="ghost" className="btn-ghost mt-1 px-0" onClick={() => onPerson(hero.id)}>Open your page</Button></div>
-        </section>}
-        <section className="flex flex-wrap gap-2" aria-label="Objects on the desk">
-          <Button variant="outline" onClick={() => onDrawer('journal')}>Journal</Button>
-          <Button variant="outline" onClick={() => onDrawer('cards')}>Cards &amp; items</Button>
-          <Button variant="outline" onClick={() => onDrawer('books')}>The six books</Button>
-          <Button variant="outline" className="border-vermilion text-vermilion" onClick={() => onDrawer('conflict')}>Open Conflict Folio</Button>
-        </section>
-      </div>
-    </div>
-  </div>;
-}
-
-function Interpret({ s, setS }: { s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
-  const text = s.current?.text ?? '';
-  const [target, setTarget] = useState<Target>('character');
-  const [title, setTitle] = useState(''); const [note, setNote] = useState('');
-  const [kind, setKind] = useState<'region' | 'building'>('region');
-  const [who, setWho] = useState(s.characters.find(c => !c.communityId)?.id ?? 'new');
-  const [section, setSection] = useState<Section>('Basics'); const [field, setField] = useState('Name');
-  const [points, setPoints] = useState(0);
-  const isNum = NUMERIC.includes(section);
-  const [variant, setVariant] = useState(0);
-  const [itemKind, setItemKind] = useState<ItemKind | 'auto'>('auto');
-  const [itemUse, setItemUse] = useState('');
-  const [itemOwner, setItemOwner] = useState('');
-  const owners = inventoryOwners(s);
-  const owner = owners.find(o => o.value === itemOwner) ?? owners[0];
-  useEffect(() => { setVariant(0); }, [text]);
-  useEffect(() => { if (section === 'Skills') setField(suggestEntry(text, 'character', { section: 'Skills' }, variant).field ?? ''); }, [text, section, variant]);
-  useEffect(() => {
-    if (target === 'item') { const draft = itemDraft(text, variant, itemKind === 'auto' ? undefined : itemKind); setTitle(draft.title); setNote(draft.note); setItemUse(draft.use); return; }
-    const sg = suggestEntry(text, target, { field, section, kind, placeIndex: s.places.length }, variant);
-    setTitle(sg.title); setNote(sg.note); setPoints(sg.points);
-  }, [text, target, field, section, kind, variant, s.places.length, itemKind]);
-  const commit = () => {
-    if (target === 'journal') setS(writeJournal(s, title, note));
-    if (target === 'place') setS(chartPlace(s, title, kind, note));
-    if (target === 'quest' || target === 'revelation') setS(drawCard(s, target, title, note));
-    if (target === 'action') setS(resolveAction(s, title, note));
-    if (target === 'item' && owner) setS(createItem(s, owner.owner, title, note, itemDraft(text, variant, itemKind === 'auto' ? undefined : itemKind).kind, itemUse));
-    if (target === 'character') { let n = s, id = who; if (id === 'new') { n = addCharacter(s); const added = n.characters[n.characters.length - 1]; if (!added) return; id = added.id; setWho(id); } setS(inscribe(n, id, section, field, title, isNum ? points : null, note)); }
-  };
-  const label = target === 'item' ? 'Item name' : target === 'place' ? 'Place name' : target === 'character' ? 'Value' : target === 'action' ? 'What the characters attempt' : 'Title';
-  const ready = target === 'item' ? owner && title.trim() && note.trim() : target === 'journal' || target === 'action' ? note.trim() : target === 'character' ? (isNum || title.trim()) : title.trim();
-  return (
-    <div className="space-y-3 border-t border-ink/30 pt-3">
-      <p className="label">Interpret this passage as…</p>
-      <div className="flex flex-wrap gap-1">{TARGETS.map(([k, v]) => <Button key={k} size="sm" variant={target === k ? 'default' : 'outline'} onClick={() => setTarget(k)}>{v}</Button>)}</div>
-      {target === 'place' && <div className="flex gap-1">{(['region', 'building'] as const).map(k => <Button key={k} size="sm" variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>{k === 'region' ? 'A region' : 'A building'}</Button>)}</div>}
-      {target === 'item' && <div className="grid gap-2 sm:grid-cols-2"><select aria-label="Item type" className="field" value={itemKind} onChange={e => setItemKind(e.target.value as ItemKind | 'auto')}><option value="auto">From the passage</option>{Object.keys(ITEM_WORDS).map(k => <option key={k} value={k}>{k}</option>)}</select><select aria-label="Item owner" className="field" value={owner?.value ?? ''} onChange={e => setItemOwner(e.target.value)}>{!owners.length && <option value="">No character or place yet</option>}{owners.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>}
-      {target === 'character' && <div className="space-y-2">
-        <PersonPicker s={s} value={who} onChange={setWho} label="Character" allowNew />
-        <div className="grid gap-2 sm:grid-cols-2">
-          <select aria-label="Section" className="field" value={section} onChange={e => { const v = e.target.value as Section; setSection(v); setField(FIELDS[v][0] ?? 'Name'); }}>{SECTIONS.map(x => <option key={x}>{x}</option>)}</select>
-          <input aria-label="Field" className="field" list="fields" value={field} onChange={e => setField(e.target.value)} /><datalist id="fields">{FIELDS[section].map(f => <option key={f} value={f} />)}</datalist>
-        </div>
-      </div>}
-      {!(target === 'character' && isNum) && target !== 'journal' ? <input aria-label={label} className="field" placeholder={label} value={title} onChange={e => setTitle(e.target.value)} />
-        : target === 'journal' ? <input aria-label="Heading" className="field" placeholder="Heading (optional)" value={title} onChange={e => setTitle(e.target.value)} />
-        : <label className="label flex items-center gap-2">Points <input aria-label="Points" type="number" min={-5} max={10} className="field w-24" value={points} onChange={e => setPoints(Number(e.target.value))} /></label>}
-      <textarea aria-label="Interpretation" className="field" rows={4} placeholder="Your interpretation — take artistic license." value={note} onChange={e => setNote(e.target.value)} />
-      {target === 'item' && <textarea aria-label="Item function" className="field" rows={2} value={itemUse} onChange={e => setItemUse(e.target.value)} />}
-      <div className="flex flex-wrap gap-2"><Button disabled={!ready} onClick={commit}>Inscribe</Button><Button variant="ghost" className="btn-ghost" onClick={() => setVariant(v => v + 1)}>Another reading</Button></div>
-    </div>
-  );
-}
-
 function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacState; setS: (s: AmnesiacState) => void }) {
   const latest = (sec: Section) => { const m = new Map<string, (typeof c.entries)[number]>(); c.entries.filter(e => e.section === sec).forEach(e => m.set(e.field, e)); return [...m.values()]; };
   return (
@@ -306,11 +178,11 @@ function Sheet({ c, i, s, setS }: { c: CharacterCard; i: number; s: AmnesiacStat
       <LineageNotes s={s} c={c} />
       <Inventory s={s} setS={setS} owner={{ kind: 'character', id: c.id }} />
       <section><h4 className="label border-b border-ink/30">Combat</h4>
-        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{row.entry.citation.cite}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
+        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{characterStats(c, 'Combat').map(row => <div key={row.field}><dt className="label">{row.field}</dt><dd className="font-display text-lg">{row.value}</dd>{row.entry ? <p className="label text-indigo">{codexCitation(s, row.entry.citation, c.communityId)}</p> : <span className="label text-muted-foreground">Starting stat</span>}</div>)}</dl>
       </section>
       <section><h4 className="label border-b border-ink/30">Skills</h4>
         {!characterStats(c, 'Skills').length && <p className="mt-1 text-sm text-muted-foreground">No skill has been earned yet. Skills appear only through exegesis.</p>}
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="label text-indigo">{row.entry.citation.cite}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{characterStats(c, 'Skills').map(row => <div key={row.field} className="min-w-0"><div className="flex items-start justify-between gap-2"><dt>{row.field}</dt><dd className="shrink-0 font-display">{row.value}</dd></div>{row.entry && <><p className="label text-indigo">{codexCitation(s, row.entry.citation, c.communityId)}</p>{row.entry.citation.note && <p className="text-xs text-muted-foreground whitespace-pre-line">{row.entry.citation.note}</p>}</>}</div>)}</dl>
       </section>
       {SECTIONS.filter(sec => sec !== 'Combat' && sec !== 'Skills').map(sec => { const rows = sec === 'Basics' ? latest(sec) : c.entries.filter(e => e.section === sec); return rows.length ? (
         <section key={sec}><h4 className="label border-b border-ink/30">{sec}</h4>
