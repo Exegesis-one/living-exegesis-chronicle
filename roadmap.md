@@ -1,8 +1,8 @@
 # EXEGESIS non-AI update
 ## Typed cultural replicator ecology
-- [ ] Add a shared typed graph, sparse resident positions, domain-specific mutation and causal ancestry, preserving legacy books.
-- [ ] Run selection and triadic influence on bounded active/prehistory encounters; derive material identity clusters without faction objects.
-- [ ] Surface adopted practices, disagreements and traceable transmissions in resident inquiry and People; verify rules, live play and reload.
+- [x] Add a shared typed graph, sparse resident positions, six domain-specific mutation rules and causal ancestry, preserving legacy books.
+- [x] Run selection and triadic influence on bounded active/prehistory encounters; derive material identity clusters without faction objects. Adopted shortcuts affect stock cost/batch failures; culture reads adoption pressures.
+- [x] Surface adopted practices, disagreements and traceable transmissions in resident inquiry, People and Compendium. All 540 tests pass with two workers; populated 179-person book → received practice → origin → save/reload checked without page errors. Existing belief/attention archives coexist losslessly; this is the first unifying layer, not wholesale removal of every legacy knowledge system. Architectural variants and widened precedents are transmitted interpretations, not automatically rebuilt structures or enacted laws.
 ## Family-grounded awakening and Desk removal
 - [x] Replace keyword-dump awakening with complete local practice/principle prose and local codex labels; retain source records internally.
 - [x] Promote a real born adult when available, keeping inherited capacities/features and parent edges; greetings recognise recorded kin only. Existing saves are not assigned invented families.
