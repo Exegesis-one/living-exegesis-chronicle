@@ -44,7 +44,7 @@ export const shortPress = (text: string) => /^(why|why is that|why that way|why 
 export function inquiryOf(text: string, prior?: Inquiry): Inquiry {
   const t = normal(text);
   if (/\b(proof|evidence|prove|how do you know|did you see|were you there)\b/.test(t)) return 'evidence';
-  if (/\b(who taught|who told|where did you learn|learn.*from|origin|first.*use|why.*teacher)\b/.test(t)) return 'origin';
+  if (/\b(who taught|who told|where did you learn|learn.*from|origin|first.*use|why.*teacher|come to be here|come to have|come by|where did .* come from|where .* get|who gave you|who made)\b/.test(t)) return 'origin';
   if (/^(where|where's)\b/.test(t)) return 'location';
   if (/\b(own|owns|owner|belong|have|carry)\b/.test(t) && !/\bwhy\b/.test(t)) return 'ownership';
   if (shortPress(t)) return prior ?? 'cause';
@@ -235,6 +235,11 @@ export function contextualAnswer(s: AmnesiacState, c: CharacterCard, text: strin
     return next && !previous.exhausted ? nextStep(previous, text) : boundary(previous);
   }
   if ((workMention || toolMention || explicitItem) && !['method', 'origin', 'meaning'].includes(inquiry) && !shortPress(t)) return undefined;
+  // An object's provenance is answered from its own recorded note, not the owner's trade lore.
+  if (explicitItem && inquiry === 'origin' && explicitItem.citation.note.trim()) {
+    const step: ExplanationStep = { id: `item-origin:${explicitItem.id}`, claim: sentence(explicitItem.citation.note.trim()), layer: 'material', certainty: 'observed', cite: explicitItem.citation.cite };
+    return sayStep(makeContext(explicitItem.name, explicitItem.name, 'item', 'origin', text, [step], previous, explicitItem.id), step);
+  }
   if (workMention || toolMention || (explicitItem && inquiry === 'method') || (relates && previous?.domain === 'work' && !shortPress(t) && inquiry === 'origin')) {
     const object = explicitItem?.name ?? (toolMention ? kit : relates && previous?.domain === 'work' ? previous.object : trade);
     const trail = workTrail(s, c, object, inquiry);

@@ -215,3 +215,8 @@
 - [x] "Interact" button sits under the character's picture.
 - [x] Where/kin/building/ownership questions checked against the world model.
 - [x] "Why did [event] happen?" gives the ledger cause plus the resident's own reason.
+
+## Item depth
+- [x] Recognise object-origin questions ("how did … come to be here", "where did … come from", "who gave you …") as origin inquiries.
+- [x] Answer an owned object's origin from its own recorded note instead of the owner's trade lore (483 tests pass).
+- [ ] Corpus: the dictionary lists "draught" as a building; reclassify at the next lexicon rebuild.
