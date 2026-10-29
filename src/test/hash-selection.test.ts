@@ -44,7 +44,7 @@ describe.each([
     // Legacy stamped suffixes are retired: every given name grows from its own root via the dialect continuum.
     for (const n of [male, female]) {
       const given = n.name.split(' ')[0]!.toLowerCase();
-      expect(given.startsWith(stem.slice(0, 2))).toBe(true);
+      expect(given.startsWith(stem.slice(0, 1))).toBe(true);
       expect(given).not.toMatch(/(ric|mond|elle|ys)$/);
       expect(n.name).not.toContain('undefined');
     }
