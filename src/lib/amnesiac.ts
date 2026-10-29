@@ -6,7 +6,7 @@ import { growCivic, type CivicState } from './civic-learning';
 import type { MasterMyth } from './master-myth';
 import type { FigureSlot } from './portrait';
 import { createCommunityText, growCommunityTexts, worldSeedOf, type CommunityText } from './community-text';
-import { generationText, readingForCitation, retainReading, type RecursiveReading } from './recursive-reading';
+import { characterReading, generationText, readingForCitation, retainReading, type RecursiveReading } from './recursive-reading';
 import type { RebirthFragment } from './rebirth';
 import { frontierPosition, landscapeFeatures, nearbyPosition, nextInfill, surveyBorder, withinSurvey, type InfillSite } from './atlas';
 import { evolvedLife } from './living-natural-history';
@@ -16,11 +16,13 @@ import { personName, placeName, functionalName, roleFor, skillName, terrainOf, w
 import type { ItemCard } from './inventory';
 import { worldEvents, type WorldEvent } from './events';
 import { growResidentItems } from './resident-items';
-import { growKinship, type Kin } from './kinship';
+import { growKinship, kinAge, kinOf, type Kin } from './kinship';
+import { figureFor, FIGURE_OPTIONS } from './portrait';
+import { incidentsOf } from './upbringing';
 import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
-import { capacitiesOf, chooseNiche, nicheContext, nicheOf, type Capacities } from './niche';
+import { capacitiesOf, describeCapacities, chooseNiche, nicheContext, nicheOf, type Capacities } from './niche';
 import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growSocratic, type TaughtSkill } from './instruction';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
@@ -221,14 +223,36 @@ function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
     s = { ...s, world: { ...s.world, events: [...baseline, ...recorded.filter(e => !baseline.some(b => b.id === e.id))].sort((a, b) => a.year - b.year) } };
   }
   s = trainResidents(s);
-  const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1);
+  // Enter as a person who already lived here: birth, parents and possessions stay truthful.
+  const eligible = s.characters.filter(c => c.diedAt === undefined && kinAge(c, s) >= 18 && c.kin?.parents?.length === 2 && c.kin.parents.every(id => s.characters.some(p => p.id === id)));
+  const chosen = eligible[hash(`${worldSeedOf(s)}#awakening`) % Math.max(1, eligible.length)];
+  const rolled = applyRoll(s, rollDice(r));
+  const woke = chosen ? rolled : addCharacter(rolled); const hero = chosen ?? woke.characters.at(-1);
   if (!hero) return woke;
-  const home = woke.world?.communities[0];
+  const home = woke.world?.communities.find(g => g.id === hero.communityId) ?? woke.world?.communities[0];
   const recursive = home && woke.current ? readingForCitation(woke, home, woke.current.cite) : undefined;
-  return { ...woke, worldSeed: worldSeedOf(woke), ...(home ? { playerCommunityId: home.id } : {}), characters: [{ ...hero, ...(recursive ? { reading: recursive } : {}) }, ...woke.characters.slice(0, -1)], awakening: true };
+  const { communityId: _home, ...player } = hero;
+  return { ...woke, worldSeed: worldSeedOf(woke), ...(home ? { playerCommunityId: home.id } : {}), world: woke.world ? { ...woke.world, communities: woke.world.communities.map(g => ({ ...g, residents: g.residents.filter(id => id !== hero.id) })) } : undefined, characters: [{ ...player, capacities: capacitiesOf(hero), figure: figureFor(hero), ...(recursive ? { reading: recursive } : {}) }, ...woke.characters.filter(c => c.id !== hero.id)], awakening: true };
 }
 /** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
-export function awakeningDraft(text: string, variant = 0) {
+export function awakeningDraft(text: string, variant = 0, state?: AmnesiacState) {
+  const hero = state?.characters[0];
+  if (state && hero) {
+    const home = state.world?.communities.find(g => g.id === state.playerCommunityId);
+    const local = { ...hero, communityId: home?.id };
+    const incidents = incidentsOf(state, local);
+    const incident = incidents[variant % Math.max(1, incidents.length)];
+    const parents = (hero.kin?.parents ?? []).map(id => state.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);
+    const salt = `${state.worldSeed ?? worldSeedOf(state)}#${hero.id}#${variant}`;
+    const found = foundationalMemory(text, variant, salt);
+    const memory = incident ? `At ${incident.age}, I ${incident.text}.` : found.text;
+    const dialectIndex = Math.max(0, state.world?.infill.findIndex(p => p.id === home?.siteId) ?? 0);
+    const given = personName(`${text} ${salt}`, variant, kinOf(hero).sex === 'f', dialectIndex).name.split(' ')[0];
+    const name = variant ? `${given} ${kinOf(hero).lineage}` : characterName(hero, 0);
+    const fig = figureFor(hero);
+    const body = (['body', 'face', 'hair', 'eyes', 'nose'] as const).map(slot => `${FIGURE_OPTIONS[slot][fig[slot]]?.name.toLowerCase().replace(' · ', ', ')} ${slot}`).join('; ');
+    return { name, memory, note: `${name}: ${body}. ${describeCapacities(hero)}.${parents.length ? ` Child of ${parents.map(c => characterName(c, 0)).join(' and ')} of the ${kinOf(hero).lineage} line.` : ''}${home ? ` Raised at ${home.name}.` : ''} Remembers: “${memory}”` };
+  }
   const sg = suggestEntry(text, 'character', { field: 'Name' }, variant);
   return { name: sg.title, note: sg.note, memory: foundationalMemory(text, variant).text };
 }
@@ -237,7 +261,7 @@ export function awaken(s: AmnesiacState, name: string, note: string, memory: str
   if (!reading || !hero || !name.trim()) return s;
   const next = inscribe(s, hero.id, 'Basics', 'Name', name, null, note);
   const c: Citation = { text: reading.text, cite: reading.cite, note: memory };
-  const found = foundationalMemory(reading.text);
+  const found = foundationalMemory(generationText(characterReading(s, hero), ''), 0, `${s.worldSeed ?? worldSeedOf(s)}#${hero.id}`);
   const has = (next.items ?? []).some(i => i.owner.kind === 'character' && i.owner.id === hero.id);
   const kit = has ? [] : starterKit(hero.id, reading, memory.trim() || found.text, next.chapter);
   return { ...next, awakening: false, items: [...(next.items ?? []), ...kit], characters: next.characters.map(x => x.id === hero.id ? { ...x, memory: { text: memory.trim() || found.text, myth: found.myth, citation: c } } : x) };
