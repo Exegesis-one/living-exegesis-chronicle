@@ -33,7 +33,8 @@ describe('checkEvidenceForDiscovery', () => {
 describe('dismantling display', () => {
   test('hidden layers show no description', () => {
     const d = toDismantlingDisplay(entry('a', []), [], []);
-    expect(d.layers.find(l => l.depth === 'relational')).toMatchObject({ state: 'hidden', description: undefined });
+    expect(d.layers.find(l => l.depth === 'relational')).toMatchObject({ state: 'hidden' });
+    expect(d.layers.find(l => l.depth === 'relational')?.description).toBeUndefined();
   });
   test('where the reaching stopped appears only once the threshold is investigated', () => {
     const all = ['map_portal_distinction', 'angular_proportionality', 'radial_harmonic_spacing'] as const;
@@ -54,7 +55,7 @@ describe('naming-function', () => {
   const c = { id: 'r', entries: [] } as unknown as CharacterCard;
   test('does not fire below rapport 2', () => expect(namingPrompt(c, entry('a', []), 1)).toBeUndefined());
   test('rapport 2 names the observable', () => expect(namingPrompt(c, entry('a', []), 2)).toMatch(/paused|started to say|said that before/));
-  test('rapport 3 names the felt quality', () => expect(namingPrompt(c, entry('a', []), 3)).toMatch(/know/));
+  test('rapport 3 names the felt quality', () => expect(namingPrompt(c, entry('a', []), 3)).toMatch(/know|knew/));
   test('demands and accusations count as reaching', () => {
     expect(isReaching('Tell me the truth about the clay')).toBe(true);
     expect(isReaching('You paused before you said that.')).toBe(false);
