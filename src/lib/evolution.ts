@@ -208,12 +208,15 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
   // inferred from a combat wound, by existing design, and actual death belongs to a separate,
   // bigger decision (what a solvable "unsolved murder" needs from investigation and rebirth) that
   // hasn't been made yet.
+  const pressureScene: AmnesiacState = { ...input, characters: [...chars.values()], world: { ...world, buildings } };
   for (const g of communities) {
     const people = g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c);
-    const scene: AmnesiacState = { ...input, characters: [...chars.values()], world: { ...world, buildings } };
+    const scene = pressureScene;
+    // Roll the cheap 1-in-4 dice before reading anyone's mind: same outcome, a quarter of the work.
     const pressured = people
+      .filter(c => (hash(`${c.id}#pressure#${tick}`) >>> 0) % 4 === 0)
       .map(c => ({ c, pressure: pressureOf(scene, c), outlet: outletOf(scene, c) }))
-      .filter(x => x.pressure >= ACTS_AT && (hash(`${x.c.id}#pressure#${tick}`) >>> 0) % 4 === 0)
+      .filter(x => x.pressure >= ACTS_AT)
       .slice(0, 3);
     for (const { c: p0, pressure, outlet } of pressured) {
       const seed = hash(`${p0.id}#outlet#${tick}`) >>> 0;
