@@ -72,7 +72,7 @@ export function dismantlingEntries(s: AmnesiacState): DismantlingEntry[] {
     const elder = c?.kin?.parents?.map(id => s.characters.find(x => x.id === id)).find(Boolean);
     const event = lead.eventId ? history.find(e => e.id === lead.eventId) : undefined;
     const text: Record<LayerDepth, string> = {
-      surface: lead.detail || `${name} gives the account as everyone gives it.`,
+      surface: `${name} gives the account as everyone in ${g?.name ?? 'the settlement'} gives it.`,
       relational: `${name} answers this with certainty, then hesitates at the point of who first did it.`,
       generational: elder ? `${name} learned it from ${characterName(elder, 0)}, who never said where it came from.` : 'No elder is named; the practice arrived already old.',
       threshold: r ? `When the account ran out, they reached for a ${SCHEMA_LABEL[r.primary]} explanation, and it held.` : 'When the account ran out, nobody reached further; the gap was simply left.',

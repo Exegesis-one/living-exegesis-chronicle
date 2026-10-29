@@ -6,7 +6,7 @@ import type { ConversationMemory } from '@/lib/dialogue';
 import { dialogueSpans, isParticular, LENSES, prismQuestions, selectedSpan, type DialogueSpan, type Lens, type PrismMode } from '@/lib/dialogue-gloss';
 
 /** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
-export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
+export function DialogueReply({ s, resident, text, memory, active, onAsk, naming, onName }: { naming?: string | undefined; onName?: (q: string) => void; s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
   const [selected, setSel] = useState<DialogueSpan>();
   const [lens, setLens] = useState<Lens>();
   const [mode, setMode] = useState<PrismMode>('particular');
@@ -42,6 +42,7 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk }: { s:
         <Button type="button" size="sm" variant={mode === 'customary' ? 'default' : 'ghost'} role="radio" aria-checked={mode === 'customary'} onClick={() => setMode('customary')}>The idea, here</Button>
       </div>}
       <div className="grid grid-cols-6 gap-1" aria-label="Six inquiries">{LENSES.map(l => <Button key={l} type="button" size="sm" variant={lens === l ? 'default' : 'outline'} className="px-1 capitalize" aria-pressed={lens === l} onClick={() => setLens(l)}>{l}</Button>)}</div>
+      {naming && onName && active && <Button type="button" size="sm" variant="ghost" className="h-auto max-w-full justify-start whitespace-normal py-1 text-left text-indigo hover:text-vermilion" aria-label="Name what is present" onClick={() => { setSelected(undefined); onName(naming); }}>Name it: “{naming}”</Button>}
       {lens && <div className="flex flex-col gap-1">{questions.map(q => <Button key={q.id} type="button" size="sm" variant="ghost" className="h-auto max-w-full justify-start whitespace-normal py-1 text-left italic hover:text-vermilion" onClick={() => { setSelected(undefined); window.getSelection()?.removeAllRanges(); onAsk(q.question); }}>“{q.question}”</Button>)}</div>}
     </div>}
   </div>;
