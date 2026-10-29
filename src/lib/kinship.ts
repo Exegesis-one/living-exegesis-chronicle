@@ -9,7 +9,7 @@ import { personName } from './naming';
 import { ownedItems } from './inventory';
 import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
-import { inheritFigure } from './portrait';
+import { figureFor, FIGURE_OPTIONS, inheritFigure, type FigureSlot } from './portrait';
 import { personalMemory } from './memory';
 import { generationText, readingForCitation, retainReading } from './recursive-reading';
 
@@ -171,4 +171,24 @@ export function familyLine(s: AmnesiacState, c: CharacterCard): string {
   else if ((k.spurned ?? 0) > 0) parts.push(`nobody would have me — I was turned away ${k.spurned === 1 ? 'once' : `${k.spurned} times`}`);
   if (kids.length) parts.push(`we've ${kids.length === 1 ? `a child, ${kids[0]}` : `children: ${kids.join(', ')}`}`);
   return `${parts.join('; ')}.`;
+}
+
+/** Recognition shares the real parent graph; a matching surname alone is not proof of kin. */
+export function familyRecognition(s: AmnesiacState, resident: CharacterCard, person: CharacterCard): string | undefined {
+  if (resident.id === person.id) return undefined;
+  const rp = resident.kin?.parents ?? [], pp = person.kin?.parents ?? [];
+  const shared = pp.find(id => rp.includes(id));
+  const relation = pp.includes(resident.id) ? `You are my child, ${nameOf(person)}`
+    : rp.includes(person.id) ? `You are my parent, ${nameOf(person)}`
+    : resident.kin?.spouseId === person.id ? `We joined households, ${nameOf(person)}`
+    : shared ? `We are children of ${nameOf(s.characters.find(c => c.id === shared) ?? resident)}` : undefined;
+  if (!relation) return undefined;
+  const features = person.kin?.features;
+  const slot = (['face', 'eyes', 'nose', 'hair', 'body'] as FigureSlot[]).find(k => {
+    const from = features?.[k];
+    const parentId = from === 'mother' ? pp[0] : from === 'father' ? pp[1] : undefined;
+    return parentId !== undefined && (parentId === resident.id || rp.includes(parentId));
+  });
+  const likeness = slot ? ` I recognise that ${FIGURE_OPTIONS[slot][figureFor(person)[slot]]?.name.split(' · ')[0].toLowerCase()} ${slot} in our family.` : '';
+  return `${relation}.${likeness}`;
 }

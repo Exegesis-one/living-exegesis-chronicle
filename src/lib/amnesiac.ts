@@ -224,7 +224,7 @@ function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
   }
   s = trainResidents(s);
   // Enter as a person who already lived here: birth, parents and possessions stay truthful.
-  const eligible = s.characters.filter(c => c.diedAt === undefined && kinAge(c, s) >= 18 && c.kin?.parents?.length === 2 && c.kin.parents.every(id => s.characters.some(p => p.id === id)));
+  const eligible = s.characters.filter(c => c.diedAt === undefined && c.capacities && c.kin?.features && kinAge(c, s) >= 18 && c.kin.parents?.length === 2 && c.kin.parents.every(id => s.characters.some(p => p.id === id)));
   const chosen = eligible[hash(`${worldSeedOf(s)}#awakening`) % Math.max(1, eligible.length)];
   const rolled = applyRoll(s, rollDice(r));
   const woke = chosen ? rolled : addCharacter(rolled); const hero = chosen ?? woke.characters.at(-1);
