@@ -232,14 +232,14 @@ function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
   const home = woke.world?.communities.find(g => g.id === hero.communityId) ?? woke.world?.communities[0];
   const recursive = home && woke.current ? readingForCitation(woke, home, woke.current.cite) : undefined;
   const { communityId: _home, ...player } = hero;
-  return { ...woke, worldSeed: worldSeedOf(woke), ...(home ? { playerCommunityId: home.id } : {}), world: woke.world ? { ...woke.world, communities: woke.world.communities.map(g => ({ ...g, residents: g.residents.filter(id => id !== hero.id) })) } : undefined, characters: [{ ...player, capacities: capacitiesOf(hero), figure: figureFor(hero), ...(recursive ? { reading: recursive } : {}) }, ...woke.characters.filter(c => c.id !== hero.id)], awakening: true };
+  return { ...woke, worldSeed: worldSeedOf(woke), ...(home ? { playerCommunityId: home.id } : {}), ...(woke.world ? { world: { ...woke.world, communities: woke.world.communities.map(g => ({ ...g, residents: g.residents.filter(id => id !== hero.id) })) } } : {}), characters: [{ ...player, capacities: capacitiesOf(hero), figure: figureFor(hero), ...(recursive ? { reading: recursive } : {}) }, ...woke.characters.filter(c => c.id !== hero.id)], awakening: true };
 }
 /** The protagonist's editable first draft: name sketch plus a formative memory from the same passage. */
 export function awakeningDraft(text: string, variant = 0, state?: AmnesiacState) {
   const hero = state?.characters[0];
   if (state && hero) {
     const home = state.world?.communities.find(g => g.id === state.playerCommunityId);
-    const local = { ...hero, communityId: home?.id };
+    const local = { ...hero, ...(home ? { communityId: home.id } : {}) };
     const incidents = incidentsOf(state, local);
     const incident = incidents[variant % Math.max(1, incidents.length)];
     const parents = (hero.kin?.parents ?? []).map(id => state.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);
