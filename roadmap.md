@@ -220,3 +220,6 @@
 - [x] Recognise object-origin questions ("how did … come to be here", "where did … come from", "who gave you …") as origin inquiries.
 - [x] Answer an owned object's origin from its own recorded note instead of the owner's trade lore (483 tests pass).
 - [ ] Corpus: the dictionary lists "draught" as a building; reclassify at the next lexicon rebuild.
+
+- [x] Drive pressure: unmet drives erupt as deceit, force, expression or compulsion (no deaths).
+- [ ] Rapport secrets: surface pressure-driven deeds as secrets at trust >= 3.
