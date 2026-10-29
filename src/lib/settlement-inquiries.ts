@@ -3,6 +3,11 @@ import { characterName, type AmnesiacState } from './amnesiac';
 import { ledgerOf } from './events';
 import { conversationOf } from './followups';
 import { eventQuestion } from './world-facts';
+import { attendingOf, canPerceiveLayer, checkEvidenceForDiscovery, discoverNextCondition, isCrossDomainRecognition, isReaching, LAYER_DEPTHS, NAMING_PARTIAL, recordCrossDomainRecognition, CONDITION_EVIDENCE_REQUIREMENTS, type DiscoveryTrigger, type DismantlingEntry, type LayerDepth } from './attending';
+import { rationalizePractice, SCHEMA_LABEL } from './schemas';
+import { mindOf } from './mind';
+import { pressureOf, CRITICAL_AT } from './drive-pressure';
+export type { DismantlingEntry } from './attending';
 
 export type InquiryKind = 'Missing origins' | 'Broken chain' | 'Missing witness' | 'Competing explanations' | 'Rumors';
 export interface SettlementInquiry { id: string; kind: InquiryKind; question: string; detail: string; residentId: string; communityId: string; eventId?: string | undefined; cite?: string; weight: number }
@@ -52,11 +57,6 @@ export function settlementInquiries(s: AmnesiacState, communityId?: string): Set
   return selected;
 }
 // ---- Dismantling: the same leads, taken apart layer by layer -----------------------------------
-import { attendingOf, canPerceiveLayer, checkEvidenceForDiscovery, discoverNextCondition, isCrossDomainRecognition, isReaching, LAYER_DEPTHS, NAMING_PARTIAL, recordCrossDomainRecognition, CONDITION_EVIDENCE_REQUIREMENTS, type DiscoveryTrigger, type DismantlingEntry, type LayerDepth } from './attending';
-import { rationalizePractice, SCHEMA_LABEL } from './schemas';
-import { mindOf } from './mind';
-import { pressureOf, CRITICAL_AT } from './drive-pressure';
-export type { DismantlingEntry } from './attending';
 
 const entryCache = new WeakMap<AmnesiacState, DismantlingEntry[]>();
 /** Derived from Field Notes leads; only which layers were investigated is saved. */
