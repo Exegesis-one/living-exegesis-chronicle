@@ -75,7 +75,7 @@ export function growAttentionalLearning(s: AmnesiacState): AmnesiacState {
     // A material/event warrant must never be replaced by a folk account.
     if (s.world.events?.some(e => e.settlementId === g.id && e.text.toLowerCase().includes(practice))) continue;
     const source = a.attentional?.beliefs.find(belief => belief.practice === practice);
-    const rationalization = source?.rationalization ?? rationalizePractice(s, a, question);
+    const rationalization = source?.rationalization ?? rationalizePractice(s, a, question, true);
     if (!rationalization) continue;
     const id = `${a.id}:folk:${tick}`;
     const own: FolkBelief = source ?? { id, originId: id, communityId: g.id, practice, question, citation: custom.citation, rationalization, tick, generation: 0, status: 'private', certainty: 'interpretation' };
@@ -83,7 +83,7 @@ export function growAttentionalLearning(s: AmnesiacState): AmnesiacState {
     const trust = b.bonds?.[a.id] ?? 0;
     const receptive = !!source && trust >= 0 && cap.plasticity + trust + (occasion === 'family' || occasion === 'instruction' ? 2 : 0) >= -1;
     const reframe = receptive && cap.cunning + cap.plasticity > cap.scruple + 1;
-    const variant = reframe ? rationalizePractice(s, b, question) : rationalization;
+    const variant = reframe ? rationalizePractice(s, b, question, true) : rationalization;
     const received: FolkBelief | undefined = receptive && variant ? { ...own, id: `${b.id}:folk:${tick}`, fromId: a.id, parentId: own.id,
       rationalization: variant, tick, generation: own.generation + 1, status: 'received' } : undefined;
     const episode = { tick, occasion, fragment: custom.text, question, beliefId: own.id };
