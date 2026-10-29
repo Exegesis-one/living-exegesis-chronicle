@@ -116,5 +116,6 @@ export function applyNamingFunction(s: AmnesiacState, residentId: string, said: 
   if (!layer) return { state: s, reply: 'I don’t know any more than that. Truly — I’ve never had words for the rest.', advanced: false };
   const r = investigateLayer({ ...s, attending: { ...dev, namings: dev.namings + 1 } }, entry.id, layer.depth, 'thera_function');
   const reply = layer.depth === 'origin' ? `…I suppose it goes back further than anyone says. ${layer.description}` : `I don’t know that I’ve ever thought about why. ${layer.description}`;
-  return { state: r.state, reply, advanced: true, discovered: r.discovered, recognized: r.recognized };
+  const state = { ...r.state, characters: r.state.characters.map(x => x.id === c.id ? { ...x, bonds: { ...x.bonds, player: (x.bonds?.['player'] ?? 0) + 1 } } : x) };
+  return { state, reply, advanced: true, discovered: r.discovered, recognized: r.recognized };
 }
