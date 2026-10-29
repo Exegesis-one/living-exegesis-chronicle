@@ -47,7 +47,7 @@ describe('public-domain dictionary knowledge', () => {
     expect(answer.intent).toBe('common');
     expect(answer.body).toContain("I've no bodkin in my belongings");
     const shirt = answerDialogue(empty, resident, 'Do you have a shirt?', '');
-    expect(shirt.body).toContain('No shirt among the garments I can account for');
+    expect(shirt.body).toContain("No shirt I'd call my own");
     expect(JSON.stringify(empty)).toBe(before);
   });
   it('new concrete nouns do not override social offers or declarations', () => {
