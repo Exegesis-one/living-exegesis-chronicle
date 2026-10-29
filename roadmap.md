@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Pass 2: Subjective compendium
+- [ ] Connect generation-cadenced derived claims and living warrant checks without saving derived claims.
+- [ ] Add resident-grounded, linked four-layer entries and confidence-matched procedural illustrations.
+- [ ] Retain observed disagreements outside the ledger and expose them through Field Notes.
+- [ ] Run real engine regressions and verify linked entries, saving and map-wide conversations in the browser.
 ## Resident attentional learning
 - [x] Follow existing local customs during bounded family, apprenticeship, instruction, trade and gossip episodes, not every tick; private conjectures precede later transmission.
 - [x] Preserve private/received folk explanations, parent/origin pointers and honest uncertainty outside history; expose accounts on people pages and in pressed dialogue. Temperament tilts re-readings without changing the practice.
