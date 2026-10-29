@@ -2,6 +2,7 @@
 import type { AmnesiacState, CharacterCard, Citation, Community } from './amnesiac';
 import { hash } from './library';
 import { capacitiesOf } from './niche';
+import type { Lens } from './dialogue-gloss';
 import { rationalizePractice, practiceClause, type Rationalization } from './schemas';
 
 export const ATTENTION_EVERY = 40;
@@ -16,6 +17,8 @@ export interface FolkBelief {
 export interface AttentionEpisode {
   tick: number; otherId: string; occasion: LearningOccasion; fragment: string; question: string;
   beliefId: string; outcome: 'kept' | 'reframed' | 'open';
+  /** Same 5W1H lens the player uses; optional so old saves load unchanged. */
+  lens?: Lens; asked?: string;
 }
 export interface ResidentAttention { lastTick: number; beliefs: FolkBelief[]; episodes: AttentionEpisode[] }
 const trade = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
@@ -55,10 +58,34 @@ function remember(c: CharacterCard, belief: FolkBelief | undefined, episode: Att
     episodes: [...(old?.episodes ?? []), episode].slice(-MAX_ATTENTION_EPISODES) } };
 }
 
+/** Temperament picks the lens: curious ask how/why, wary ask who/what, elders ask when/where. */
+export function residentLens(c: CharacterCard, tick: number): Lens {
+  const cap = capacitiesOf(c), elder = c.kin?.bornYear !== undefined && c.kin.bornYear < -40;
+  const pair: [Lens, Lens] = elder ? ['when', 'where'] : cap.scruple > cap.plasticity + cap.cunning / 2 ? ['who', 'what'] : ['how', 'why'];
+  return pair[(hash(`${c.id}:lens:${tick}`) >>> 0) % 2] ?? 'why';
+}
+export function lensQuestion(lens: Lens, why: string): string {
+  const clause = why.replace(/^Why do we /, '').replace(/\?$/, '');
+  return ({ why, how: `How did we come to ${clause}?`, who: `Who first began to ${clause}?`, what: `What is it we do when we ${clause}?`,
+    when: `When did we start to ${clause}?`, where: `Where was it first done, to ${clause}?` } as const)[lens];
+}
+
 /** One actual local exchange per community per cadence; repeated application is idempotent. */
 export function growAttentionalLearning(s: AmnesiacState): AmnesiacState {
   const tick = s.world?.ticks ?? 0;
-  if (!tick || tick % ATTENTION_EVERY !== 0 || !s.world) return s;
+  if (!tick || tick % ATTENTION_EVERY !== 0) return s;
+  return attentionRound(s, tick);
+}
+
+/** Pre-game training: the same exchange run for a few seeded rounds before the protagonist wakes. */
+export const TRAINING_ROUNDS = 3;
+export function trainResidents(s: AmnesiacState, rounds = TRAINING_ROUNDS): AmnesiacState {
+  for (let i = 1; i <= rounds; i++) s = attentionRound(s, -i);
+  return s;
+}
+
+function attentionRound(s: AmnesiacState, tick: number): AmnesiacState {
+  if (!s.world) return s;
   let characters = s.characters;
   for (const g of s.world.communities) {
     const locals = characters.filter(c => c.communityId === g.id && c.diedAt === undefined && g.residents.includes(c.id));
@@ -86,7 +113,8 @@ export function growAttentionalLearning(s: AmnesiacState): AmnesiacState {
     const variant = reframe ? rationalizePractice(s, b, question, true) : rationalization;
     const received: FolkBelief | undefined = receptive && variant ? { ...own, id: `${b.id}:folk:${tick}`, fromId: a.id, parentId: own.id,
       rationalization: variant, tick, generation: own.generation + 1, status: 'received' } : undefined;
-    const episode = { tick, occasion, fragment: custom.text, question, beliefId: own.id };
+    const lens = residentLens(a, tick);
+    const episode = { tick, occasion, fragment: custom.text, question, beliefId: own.id, lens, asked: lensQuestion(lens, question) };
     characters = characters.map(c => c.id === a.id ? remember(c, own, { ...episode, otherId: b.id, outcome: 'kept' })
       : c.id === b.id ? remember(c, received, { ...episode, otherId: a.id, outcome: !received ? 'open' : reframe ? 'reframed' : 'kept' }) : c);
   }

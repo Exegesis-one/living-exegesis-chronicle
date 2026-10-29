@@ -94,7 +94,8 @@ function importLocal(s: AmnesiacState, g: Community, c: CharacterCard, kind: Sch
   const pick = <T,>(xs: T[]) => xs[(hash(`${g.id}#${practice}#import`) >>> 0) % xs.length];
   const named = (id: string) => [...(s.characters.find(x => x.id === id)?.entries ?? [])].reverse().find(e => e.field === 'Name')?.value;
   if (kind === 'lineage' || kind === 'contractual') {
-    const founder = g.residents.filter(id => id !== c.id).map(named).find(Boolean);
+    const names = g.residents.filter(id => id !== c.id).map(named).filter((x): x is string => !!x);
+    const founder = names.length ? names[(hash(`${g.id}#${practice}#founder`) >>> 0) % names.length] : undefined;
     if (founder) return kind === 'lineage' ? `old ${founder.split(' ')[0]}'s people` : `${founder.split(' ')[0]}'s kin`;
   }
   const built = s.world?.buildings?.filter(b => b.communityId === g.id && b.completedTick !== undefined) ?? [];
