@@ -64,3 +64,28 @@ describe('situated glosses', () => {
     expect(b.memory.reply).toMatch(/lectures on words/);
   });
 });
+import { describedSpan, prismQuestions, LENSES } from '../lib/dialogue-gloss';
+describe('5W1H prism', () => {
+  const reply = 'I learned goatherding from the widow two doors down.';
+  it('highlights the specific description, not the bare role word', () => {
+    const spans = dialogueSpans(s, resident, reply);
+    expect(spans.some(x => x.text === 'the widow two doors down' && x.head === 'widow')).toBe(true);
+    expect(spans.some(x => x.text === 'widow')).toBe(false);
+  });
+  it('each lens asks about the particular differently', () => {
+    const span = describedSpan(reply, { start: reply.indexOf('widow'), end: reply.indexOf('widow') + 5, text: 'widow', kind: 'word' });
+    const asked = LENSES.map(l => prismQuestions(s, resident, reply, span, l, 'particular')[0]?.question);
+    expect(new Set(asked).size).toBe(6);
+    expect(asked[5]).toContain('the widow two doors down');
+  });
+  it('the abstract idea is situated in the resident’s community, never a definition', () => {
+    const span = describedSpan(reply, { start: reply.indexOf('widow'), end: reply.indexOf('widow') + 5, text: 'widow', kind: 'word' });
+    const place = s.world?.communities.find(g => g.id === resident.communityId)?.name ?? 'here';
+    for (const l of LENSES) for (const q of prismQuestions(s, resident, reply, span, l, 'customary')) {
+      expect(q.question).toContain(place);
+      expect(q.question).not.toMatch(/mean by/);
+      const r = answerDialogue(s, resident, q.question, '', { asked: '', reply, turns: 1, recent: [] });
+      expect(r.memory.reply).not.toMatch(/I mean:/);
+    }
+  });
+});
