@@ -1,5 +1,6 @@
 // Follows what the interlocutor is *doing* this turn: small talk, story requests, corrections,
 // challenges, flirting, everyday offers. Answers in the resident's persona from their repertoire.
+import { secretOf, SECRET_TRUST } from './rapport-gated-secrets';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { ConversationMemory } from './dialogue';
 import { hash } from './library';
