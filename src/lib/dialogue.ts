@@ -18,6 +18,7 @@ import { feudsOf, learningOf } from './colloquy';
 import { cooperativeRepair, preferredForm, type ConversationLearning } from './conversation-learning';
 import { educatedReply } from './education';
 import { answerMove } from './discourse';
+import { ambitionAim, ambitionBarriers } from './ambition';
 import { actionReply, type ConversationTransaction } from './conversation-actions';
 import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
@@ -113,6 +114,12 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
+  // Ambition questions are about this resident's situation, never about the prior turn's topic.
+  const aim = context.kind === 'ambient' ? ambitionAim(asked) : undefined;
+  if (aim) {
+    const said = cohereResponse(ambitionBarriers(s, c, aim)[0]!);
+    return { body: `“${said}”`, intent: 'ambition', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), thread: prior?.thread, social: prior?.social, mood: prior?.mood, transaction: prior?.transaction, claims: prior?.claims ?? [] } };
+  }
   // Resolve the current question before any global keyword or speech-act classifier.
   const attended = context.kind === 'ambient' ? contextualAnswer(s, c, asked, prior) : undefined;
   if (attended) {

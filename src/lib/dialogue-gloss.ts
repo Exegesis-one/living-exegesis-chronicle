@@ -3,6 +3,7 @@ import { characterName, type AmnesiacState, type CharacterCard } from './amnesia
 import type { ConversationMemory } from './dialogue';
 import { dictionaryEntry } from './dictionary';
 import { legalEscalation } from './jurisdiction';
+import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
@@ -118,17 +119,19 @@ export function prismQuestions(s: AmnesiacState, c: CharacterCard, reply: string
   const a = memory?.reply === reply ? memory.attention : undefined;
   const out: GlossQuestion[] = [];
   if (mode === 'customary') {
-    const head = clean(span.head ?? span.text).toLocaleLowerCase();
+    const raw = clean(span.head ?? span.text).toLocaleLowerCase();
+    const head = normalise(raw.split(/\s+/).at(-1) ?? raw) === (raw.split(/\s+/).at(-1) ?? raw) ? raw : raw.replace(/\S+$/, normalise(raw.split(/\s+/).at(-1)!));
     const here = s.world?.communities.find(g => g.id === c.communityId)?.name ?? 'here';
     const at = here === 'here' ? 'here' : `in ${here}`;
-    const T: Record<Lens, string[]> = {
-      who: [`Who becomes a ${head} ${at}?`, `Who looks after a ${head} ${at}?`],
-      what: [`What is expected of a ${head} ${at}?`, `What does a ${head} do ${at}?`],
-      when: [`When does someone become a ${head} ${at}?`],
-      where: [`Where does a ${head} live ${at}?`],
-      how: [`How do people ${at} treat a ${head}?`],
-      why: [`Why do people ${at} keep the ${head} that way?`, `Why does it matter to be a ${head} ${at}?`],
-    };
+    const cat = categoryOf(head.split(/\s+/).at(-1) ?? head);
+    const art = /^[aeiou]/.test(head) ? 'an' : 'a';
+    // The question grammar follows what kind of thing the word names: only roles carry duties.
+    const T: Record<Lens, string[]> =
+      cat === 'buildings' ? { who: [`Who works at the ${head} ${at}?`], what: [`What happens at the ${head} ${at}?`], when: [`When is the ${head} busiest ${at}?`], where: [`Where does the ${head} stand ${at}?`], how: [`How is the ${head} run ${at}?`], why: [`Why does ${here} keep a ${head}?`] }
+      : cat === 'clothing' || cat === 'tools' || cat === 'food' ? { who: [`Who makes ${art} ${head} ${at}?`, `Who goes without ${art} ${head} ${at}?`], what: [`How do people ${at} use ${art} ${head}?`, `What does ${art} ${head} mean to someone ${at}?`], when: [`When do people ${at} need ${art} ${head}?`], where: [`Where do people ${at} get ${art} ${head}?`], how: [`How do people ${at} look after ${art} ${head}?`], why: [`Why do people ${at} value ${art} ${head}?`] }
+      : cat === 'animals' || cat === 'trees' ? { who: [`Who deals with the ${head} ${at}?`], what: [`What is the ${head} good for ${at}?`], when: [`When do people ${at} see the ${head}?`], where: [`Where is the ${head} found ${at}?`], how: [`How do people ${at} treat the ${head}?`], why: [`Why do people ${at} speak of the ${head}?`] }
+      : cat === 'geography' || cat === 'weather' ? { who: [`Who knows the ${head} best ${at}?`], what: [`What do people ${at} know about the ${head}?`], when: [`When does the ${head} matter most ${at}?`], where: [`Where is the ${head} ${at}?`], how: [`How do people ${at} live with the ${head}?`], why: [`Why does the ${head} matter ${at}?`] }
+      : { who: [`Who becomes ${art} ${head} ${at}?`, `Who looks after ${art} ${head} ${at}?`], what: [`What is expected of ${art} ${head} ${at}?`, `What does ${art} ${head} do ${at}?`], when: [`When does someone become ${art} ${head} ${at}?`], where: [`Where does ${art} ${head} live ${at}?`], how: [`How do people ${at} treat ${art} ${head}?`], why: [`Why does it matter to be ${art} ${head} ${at}?`] };
     return T[lens].map((x, i) => q(String(i), x));
   }
   const P = clean(span.text), D = the(P);

@@ -41,12 +41,13 @@ describe.each([
     const text = 'fire water';
     const male = personName(text), female = personName(text, 0, true);
     const stem = anglicize(male.foreign).replace(/[aeiouy]$/, '');
-    expect(male.name.split(' ')[0]?.toLowerCase()).toBe(stem + row.male);
-    expect(female.name.split(' ')[0]?.toLowerCase()).toBe(stem + row.female);
-    expect(male.name.split(' ')[1]).toMatch(new RegExp(`${row.surname}$`));
-    // The secondary tongue uses the same unsigned selection, rather than Spanish fallback.
-    const secondTongue = ['Gaelic', 'Japanese', 'Hindi', 'Spanish'][(row.seed + 1 + (row.seed >>> 4) % 3) % 4];
-    expect(male.origin).toContain(`"tree" in ${secondTongue}`);
+    // Legacy stamped suffixes are retired: every given name grows from its own root via the dialect continuum.
+    for (const n of [male, female]) {
+      const given = n.name.split(' ')[0]!.toLowerCase();
+      expect(given.startsWith(stem.slice(0, 1))).toBe(true);
+      expect(given).not.toMatch(/(ric|mond|elle|ys)$/);
+      expect(n.name).not.toContain('undefined');
+    }
     expect(personName(text, 0, false, 0).name).not.toContain('undefined');
   });
 

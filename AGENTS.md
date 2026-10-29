@@ -39,3 +39,4 @@
 - Drive pressure lives in pure `src/lib/drive-pressure.ts`, read from existing needs/mood/grievance/kinship/capacities with no saved state; evolution rolls its cheap dice before reading pressure so ticks stay fast, and critical force never kills.
 - Rapport secrets live in pure `rapport-gated-secrets.ts`, derived from the fenced ledger (own pressure deeds first, grave ones need higher trust); confessions never write to the ledger.
 - Attending quality lives in pure `src/lib/attending.ts`; dismantling entries are derived from Field Notes leads in `settlement-inquiries.ts`, and only the Scholar's investigated layer keys, conditions and recognitions are saved (`s.attending`), so leads stay evidence-grounded and old saves load.
+- Myths and community identity claims derive from pure `src/lib/semiosis.ts` (recursive sign→interpretant chains over schema weights, crystallization by dominant production); claims are computed on demand, never saved.
