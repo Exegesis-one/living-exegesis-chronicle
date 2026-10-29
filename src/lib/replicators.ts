@@ -24,8 +24,12 @@ export const MAX_VARIANTS_PER_FAMILY = 12;
 export const CULTURAL_STEPS = 4;
 export const unit = (n: number) => Math.max(0, Math.min(1, Math.round(n * 1000) / 1000));
 export const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
+const graphIndexes = new WeakMap<CulturalReplicator[], Map<string, CulturalReplicator>>();
+function graphIndex(nodes: CulturalReplicator[]) { let index = graphIndexes.get(nodes); if (!index) { index = new Map(nodes.map(n => [n.id, n])); graphIndexes.set(nodes, index); } return index; }
 export function adoptedReplicators(s: AmnesiacState, c: CharacterCard) {
-  return (s.world?.knowledge?.nodes ?? []).filter(n => (c.cultural?.positions[n.id]?.adoption ?? 0) > ADOPTION_THRESHOLD && n.extinctAt === undefined)
+  const nodes = s.world?.knowledge?.nodes; if (!nodes) return [];
+  const index = graphIndex(nodes);
+  return Object.entries(c.cultural?.positions ?? {}).filter(([, p]) => p.adoption > ADOPTION_THRESHOLD).map(([id]) => index.get(id)).filter((n): n is CulturalReplicator => !!n && n.extinctAt === undefined)
     .sort((a, b) => (c.cultural?.positions[b.id]?.adoption ?? 0) * b.salience - (c.cultural?.positions[a.id]?.adoption ?? 0) * a.salience || a.id.localeCompare(b.id));
 }
 export function originDescription(s: AmnesiacState, n: CulturalReplicator) {
@@ -48,7 +52,7 @@ export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): strin
   }
 }
 export function ancestryOf(s: AmnesiacState, node: CulturalReplicator): CulturalReplicator[] {
-  const nodes = new Map((s.world?.knowledge?.nodes ?? []).map(n => [n.id, n]));
+  const nodes = graphIndex(s.world?.knowledge?.nodes ?? []);
   const seen = new Set<string>(); const out: CulturalReplicator[] = [];
   const visit = (n: CulturalReplicator) => { if (seen.has(n.id)) return; seen.add(n.id); for (const id of n.parentIds) { const parent = nodes.get(id); if (parent) visit(parent); } out.push(n); };
   visit(node); return out;

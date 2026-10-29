@@ -3,7 +3,7 @@ import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amn
 import { adoptedReplicators, ancestryOf, originDescription, renderReplicator } from '@/lib/replicators';
 import { identityClusters } from '@/lib/clustering';
 export function CulturalThreads({ s, c, onAsk, onOpen }: { s: AmnesiacState; c: CharacterCard; onAsk?: (question: string) => void; onOpen?: ((id: string) => void) | undefined }) {
-  const nodes = adoptedReplicators(s, c); if (!nodes.length) return null;
+  const nodes = adoptedReplicators(s, c).sort((a, b) => Number(!!c.cultural?.positions[b.id]?.fromId) - Number(!!c.cultural?.positions[a.id]?.fromId) || b.generation - a.generation); if (!nodes.length) return null;
   const cluster = c.communityId ? identityClusters(s, c.communityId).find(g => g.memberIds.includes(c.id)) : undefined;
   return <section className="mt-8 border-t border-ink/20 pt-4" aria-label="Transmitted practices">
     <h3 className="font-display text-xl">Ways kept and carried</h3>
