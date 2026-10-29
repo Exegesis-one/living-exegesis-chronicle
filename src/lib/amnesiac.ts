@@ -1,6 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import { starterKit } from './starter-kit';
-import { growAttentionalLearning, type ResidentAttention } from './attentional-learning';
+import { growAttentionalLearning, trainResidents, type ResidentAttention } from './attentional-learning';
 import { growCivic, type CivicState } from './civic-learning';
 import type { MasterMyth } from './master-myth';
 import type { FigureSlot } from './portrait';
@@ -215,6 +215,7 @@ function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
     const recorded = s.world.events ?? [];
     s = { ...s, world: { ...s.world, events: [...baseline, ...recorded.filter(e => !baseline.some(b => b.id === e.id))].sort((a, b) => a.year - b.year) } };
   }
+  s = trainResidents(s);
   const woke = addCharacter(applyRoll(s, rollDice(r))); const hero = woke.characters.at(-1);
   if (!hero) return woke;
   const home = woke.world?.communities[0];
