@@ -101,6 +101,15 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
     {community && <CycleSection s={s} id={community.id} />}
     {community && <TextFolio s={s} community={community} />}
     {!!community?.beliefs?.length && <section className="mt-8"><h3 className="label">What {community.name} holds</h3><ul className="mt-2 space-y-1">{community.beliefs.map(b => <li key={b.motif} className="italic">{b.text}</li>)}</ul></section>}
+    {!!c.attentional?.beliefs.length && <section className="mt-8" aria-label="Unproven folk explanations"><h3 className="label">Accounts held · not established history</h3>
+      {c.attentional.beliefs.map(b => <div key={b.id} className="mt-3 border-l border-ink/20 pl-3">
+        <p className="italic text-indigo">{b.rationalization.claim}.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{b.fromId ? `Heard from ${characterName(s.characters.find(p => p.id === b.fromId) ?? { id: b.fromId, entries: [] }, 0)}` : 'Personal conjecture'} · {b.rationalization.primary} · retelling {b.generation}</p>
+        <details className="mt-1 text-sm"><summary className="label cursor-pointer">Thread of attention</summary><p>{b.question}</p><p>Practice: {b.citation.note || b.citation.text}</p><p>Transformations: {b.rationalization.transformations.join(' → ')}</p><p>Omitted: {b.rationalization.omitted.join(', ') || 'none'} · Local anchor: {b.rationalization.imported}</p><p className="citation">Practice folio: {b.citation.cite} · not proof of the explanation</p></details>
+        {community && <Button size="sm" variant="outline" className="mt-2" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting', question: b.question })}>Ask about this account</Button>}
+      </div>)}
+      {!!c.attentional.episodes.length && <details className="mt-3 text-sm"><summary className="label cursor-pointer">Recent inquiries</summary>{c.attentional.episodes.map((e, i) => <p key={`${e.tick}:${i}`} className="mt-1">{e.occasion} · “{e.fragment}” · {e.outcome === 'open' ? 'question left open' : e.outcome}</p>)}</details>}
+    </section>}
     {!!c.questions?.length && <section className="mt-8"><h3 className="label">Questions</h3>{c.questions.map(q => <div key={q.id} className="mt-2">
       <p className="text-lg text-indigo">{q.text.replace(/^(At|Concerning) [^:]+:\s*/, '')}</p>
       {community && <Button size="sm" variant="outline" className="mt-1" onClick={() => onAsk(c.id, q.id)}>Hear the dispute</Button>}

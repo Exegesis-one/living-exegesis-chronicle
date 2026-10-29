@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Resident attentional learning
+- [x] Follow existing local customs during bounded family, apprenticeship, instruction, trade and gossip episodes, not every tick; private conjectures precede later transmission.
+- [x] Preserve private/received folk explanations, parent/origin pointers and honest uncertainty outside history; expose accounts on people pages and in pressed dialogue. Temperament tilts re-readings without changing the practice.
+- [x] Verify deterministic attention, save/reload, idempotence, established-warrant exclusion and ledger isolation. Played a full-history resident’s account → unknown origin → attributed folk explanation → Save → reload; account remained visible with no page errors. Full run: 474 passed, one resource-contention timeout; that entire 10-test file passed when rerun separately.
 ## Interactive dialogue glosses
 - [x] Add grounded clickable phrases and free highlighting with inline inquiry choices; preserve typed questions.
 - [x] All 465 tests passed. Played real craft reply → tool click → meaning answer and arbitrary text highlight → bounded answer; save/reload and 883×889 view checked with no page errors or overflow. NPC attentional learning remains a separate future phase.

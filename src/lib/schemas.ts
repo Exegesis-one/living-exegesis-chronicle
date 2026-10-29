@@ -7,6 +7,7 @@
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import { culturalPressure, type Culture } from './culture';
+import { capacitiesOf } from './niche';
 
 export type SchemaKind = 'ecological' | 'contractual' | 'purifying' | 'lineage';
 export interface CausalGrammar {
@@ -17,7 +18,7 @@ export const GRAMMARS: Record<SchemaKind, CausalGrammar> = {
   ecological: { kind: 'ecological', agent: ['the land', 'the water', 'the beasts of the ground'], mechanism: 'the land answers what is given or withheld', resolution: 'balance is restored',
     vocabulary: ['soil', 'rain', 'growth', 'season', 'yield'],
     template: (p, a, i) => `${p} because ${a} gives back what it is given; ${i} kept the yield coming that way` },
-  contractual: { kind: 'contractual', agent: ['the Tally', 'the old reckoning', 'whoever keeps the count'], mechanism: 'every act is owed against a debt', resolution: 'the debt is paid down',
+  contractual: { kind: 'contractual', agent: ['the reckoning', 'the old reckoning', 'whoever keeps the count'], mechanism: 'every act is owed against a debt', resolution: 'the debt is paid down',
     vocabulary: ['debt', 'due', 'count', 'measure', 'pledge'],
     template: (p, a, i) => `${p} as a payment owed to ${a}; ${i} were the ones who first fell due, and the debt never closed` },
   purifying: { kind: 'purifying', agent: ['a taint', 'what comes in with strangers', 'the rot'], mechanism: 'uncleanness passes by touch and threshold', resolution: 'the taint is kept out',
@@ -58,20 +59,29 @@ export function practiceClause(question: string): string {
   return (m?.[1] ?? t.replace(/^(why|how come)\s+/, '')).replace(/\byour\b/g, 'our').trim();
 }
 
-export function rationalizePractice(s: AmnesiacState, c: CharacterCard, question: string): Rationalization | undefined {
+export function rationalizePractice(s: AmnesiacState, c: CharacterCard, question: string, individual = false): Rationalization | undefined {
   const g = (s.world?.communities ?? []).find(x => x.id === c.communityId);
   if (!g) return undefined;
   const weights = schemaWeights(s, g);
+  if (individual) {
+    const cap = capacitiesOf(c);
+    const tilt: Record<SchemaKind, number> = { ecological: cap.cunning + cap.plasticity, contractual: cap.scruple, purifying: cap.scruple - cap.plasticity, lineage: cap.brawn - cap.plasticity };
+    for (const kind of SCHEMA_KINDS) weights[kind] *= Math.max(0.25, 1 + tilt[kind] * 0.15);
+    const total = SCHEMA_KINDS.reduce((sum, kind) => sum + weights[kind], 0);
+    for (const kind of SCHEMA_KINDS) weights[kind] /= total;
+  }
   const ranked = [...SCHEMA_KINDS].sort((a, b) => weights[b] - weights[a] || a.localeCompare(b));
-  const primary = ranked[0]!, secondary = ranked[1]!;
+  const primary = ranked[0], secondary = ranked[1];
+  if (!primary || !secondary) return undefined;
   const grammar = GRAMMARS[primary];
   const raw = practiceClause(question);
   if (!raw || raw.split(' ').length < 2) return undefined;
   // 1. Omission: unfamiliar specifics fall away in retelling.
-  const omitted = [...raw.matchAll(ODD)].map(x => x[1]!);
+  const omitted = [...raw.matchAll(ODD)].flatMap(x => x[1] ? [x[1]] : []);
   const practice = raw.replace(ODD, '').replace(/\s+/g, ' ').trim();
   // 2. Conventionalization: the agent is phrased in the dominant schema's vocabulary.
-  const agent = grammar.agent[(hash(`${g.id}#${practice}#agent`) >>> 0) % grammar.agent.length]!;
+  const agent = grammar.agent[(hash(`${g.id}#${practice}#agent`) >>> 0) % grammar.agent.length];
+  if (!agent) return undefined;
   // 4. Importation (computed before rendering): a real local name, never conversational speech.
   const imported = importLocal(s, g, c, primary, practice);
   // 3. Causal rationalization: the grammar's template closes the broken warrant.
