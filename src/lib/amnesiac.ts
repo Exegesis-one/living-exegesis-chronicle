@@ -290,7 +290,7 @@ export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'bui
 }
 
 export function addCharacter(s: AmnesiacState): AmnesiacState { return { ...s, characters: [...s.characters, { id: `c${s.characters.length + 1}`, entries: [] }] }; }
-export const characterName = (c: CharacterCard, i: number) => [...c.entries].reverse().find(e => e.field === 'Name')?.value || `Unknown figure ${i + 1}`;
+export const characterName = (c: CharacterCard, i: number) => [...c.entries].reverse().find(e => e.field === 'Name')?.value?.replace(/^[^\p{L}]+/u, '') || `Unknown figure ${i + 1}`;
 
 /** Inscribes one field; an optional gamble adds a coin-signed skill entry carrying the same citation. */
 export function inscribe(s: AmnesiacState, characterId: string, section: Section, field: string, value: string, points: number | null, note: string, gamble?: Gamble) {

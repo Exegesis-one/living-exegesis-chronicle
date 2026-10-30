@@ -58,7 +58,7 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
         : <Button size="sm" variant="ghost" className="btn-ghost h-6 px-1" onClick={() => setS(weave(s, hero.id, p.id))}>Weave into your model</Button> : undefined} /></section>
     {!!m.faults.length && <section><h3 className="font-display text-lg text-vermilion">Fault lines</h3>
       <ul className="space-y-2 text-sm">{m.faults.slice(0, 10).map(f => { const [seen, prior] = f.why.split(/,? (?:against|contradicting|but)\s/i);
-        return <li key={f.a + f.b} className="border-l-2 border-vermilion pl-3"><p><span className="label text-vermilion mr-2">clash</span><Linked text={seen} reg={reg} onPerson={onPerson} /></p>
+        return <li key={f.a + f.b} className="border-l-2 border-vermilion pl-3"><p><span className="label text-vermilion mr-2">clash</span><Linked text={seen ?? f.why} reg={reg} onPerson={onPerson} /></p>
           {prior && <p className="ml-4 text-xs italic text-muted-foreground">Contradicts: <Linked text={prior} reg={reg} onPerson={onPerson} /></p>}</li>; })}</ul>
       {m.faults.length > 10 && <p className="label">and {m.faults.length - 10} older clashes</p>}</section>}
     <section><h3 className="font-display text-lg">Public deeds</h3>{!m.deeds.length ? <p className="text-sm italic text-muted-foreground">No recorded deed yet.</p>
