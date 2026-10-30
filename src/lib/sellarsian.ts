@@ -89,12 +89,13 @@ export function weave(s: AmnesiacState, heroId: string, positId: string): Amnesi
   return { ...s, characters: s.characters.map(c => c.id !== heroId || (c.woven ?? []).includes(positId) ? c : { ...c, woven: [...(c.woven ?? []), positId] }) };
 }
 
+/** Mean strong convictions about others per resident, by community. */
 /** Communities whose residents hold a conviction strong enough to lock their ground's gears. */
 export function convictionByCommunity(s: AmnesiacState): Map<string, number> {
-  const out = new Map<string, number>();
+  const sum = new Map<string, [number, number]>();
   for (const c of s.characters) if (c.communityId && c.diedAt === undefined) {
-    const strong = worldModelOf(s, c).posits.filter(p => p.confidence >= LOCK_CONVICTION).length;
-    out.set(c.communityId, (out.get(c.communityId) ?? 0) + strong);
+    const strong = worldModelOf(s, c).posits.filter(p => p.confidence >= LOCK_CONVICTION && p.kind === 'other').length;
+    const [a, n] = sum.get(c.communityId) ?? [0, 0]; sum.set(c.communityId, [a + strong, n + 1]);
   }
-  return out;
+  return new Map([...sum].map(([k, [a, n]]) => [k, a / n]));
 }
