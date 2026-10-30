@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Pervasive process ecology
+- [ ] Broaden resident horizons from real local and connected cultural sources, retaining sparse saved positions.
+- [ ] Add bounded multi-parent ritual concrescence and material feedback into work, observance and social relations.
+- [ ] Connect relevant cultural understanding to everyday reasoning and expose complete horizons and braided traces in People and Chronicle.
+- [ ] Test deterministic consequences, evidence boundaries and saved continuity; verify a populated live conversation and reload.
 ## Typed cultural replicator ecology
 - [x] Add a shared typed graph, sparse resident positions, six domain-specific mutation rules and causal ancestry, preserving legacy books.
 - [x] Run selection and triadic influence on bounded active/prehistory encounters; derive material identity clusters without faction objects. Adopted shortcuts affect stock cost/batch failures; culture reads adoption pressures.
