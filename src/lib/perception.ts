@@ -67,11 +67,11 @@ export function skewSpecimen(l: Lineage, p: PerceptionProfile): Lineage {
   m.leaf = stretch(m.leaf, 0.6); m.bloom = stretch(m.bloom, 0.9);
   if (p.expertise >= 0.8) { m.length = l.morph.length; m.limb = l.morph.limb; m.girth = l.morph.girth; m.head = l.morph.head; }
   if (l.kind === 'fauna') {
-    const genes = { ...l.genes } as FaunaGenes;
+    const genes = { ...l.genes } as { -readonly [K in keyof FaunaGenes]: FaunaGenes[K] };
     if (p.mythic || p.aversion >= 0.6 && p.expertise < 0.7) { genes.mouth = 'teeth'; if (p.schema === 'purifying') genes.ornament = 'spines'; else if (p.schema === 'lineage') genes.ornament = 'horns'; }
     return { ...l, morph: m, genes };
   }
-  const genes = { ...l.genes } as FloraGenes;
+  const genes = { ...l.genes } as { -readonly [K in keyof FloraGenes]: FloraGenes[K] };
   if (p.mythic) { genes.stem = p.schema === 'purifying' ? 'thorned' : 'ringed'; genes.bloom = p.schema === 'lineage' ? 'star' : 'bell'; }
   return { ...l, morph: m, genes };
 }

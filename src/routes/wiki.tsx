@@ -10,7 +10,7 @@ import { WikiLink, WikiScope, WIKI_BOOK_KEY } from '@/components/exegesis/WikiLi
 import { IllustrationCard } from '@/components/exegesis/CompendiumDrawer';
 import { Linked, registryOf } from '@/lib/wiki-linker';
 export const Route = createFileRoute('/wiki')({
-  validateSearch: (s: Record<string,unknown>) => ({ observer: typeof s.observer==='string'?s.observer:'',entity:typeof s.entity==='string'?s.entity:'',label:typeof s.label==='string'?s.label:'' }),
+  validateSearch: (s: Record<string,unknown>) => ({ observer: typeof s['observer']==='string'?s['observer']:'',entity:typeof s['entity']==='string'?s['entity']:'',label:typeof s['label']==='string'?s['label']:'' }),
   head: ({match}) => ({ meta:[{title:`${match.search.label || 'Resident accounts'} — EXEGESIS Subjective Wiki`},{name:'description',content:'An observer’s fallible account of the living world, traced through work, memories and local belief.'},{property:'og:title',content:`${match.search.label || 'Resident accounts'} — EXEGESIS`},{property:'og:description',content:'Read situated accounts and follow their first causes in the EXEGESIS world.'},{property:'og:type',content:'article'},{name:'twitter:card',content:'summary'}] }),
   component: WikiPage,
 });

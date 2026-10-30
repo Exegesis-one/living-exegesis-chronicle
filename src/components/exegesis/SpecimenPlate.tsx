@@ -2,7 +2,7 @@ import type { FaunaGenes, FloraGenes, Lineage } from '@/lib/species';
 import { skewSpecimen, type PerceptionProfile } from '@/lib/perception';
 
 /** Woodblock specimen plate: slot shapes stretched by the lineage's morph ratios, in the four inks. */
-export function SpecimenPlate({ l: original, size = 120, perception }: { l: Lineage; size?: number; perception?: PerceptionProfile }) {
+export function SpecimenPlate({ l: original, size = 120, perception }: { l: Lineage; size?: number; perception?: PerceptionProfile | undefined }) {
   const l = perception ? skewSpecimen(original, perception) : original;
   const scale = 1 / Math.max(1, l.morph.length, l.morph.height, l.morph.limb, l.morph.tail, l.morph.head, l.morph.bloom);
   return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`${perception ? 'Remembered' : 'Physical'} plate of the ${l.name}`} data-distortion={perception?.distortion.toFixed(2)} className="block max-w-full shrink-0">

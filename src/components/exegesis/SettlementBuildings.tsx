@@ -3,7 +3,7 @@ import { ATLAS_BUILDING_STEPS, type AmnesiacState, type SettlementBuilding } fro
 import type { ReactNode } from 'react';
 import { architectureOf } from '@/lib/architecture-styles';
 
-export function BuildingGlyph({ building, s }: { building: SettlementBuilding; s?: AmnesiacState }) {
+export function BuildingGlyph({ building, s }: { building: SettlementBuilding; s?: AmnesiacState | undefined }) {
   const style = architectureOf(s,building);
   const complete = building.completedTick !== undefined;
   const wide = building.kind === 'hall';
