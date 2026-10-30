@@ -19,7 +19,7 @@ function WikiPage() {
   useEffect(()=>{ try { const raw=sessionStorage.getItem(WIKI_BOOK_KEY) ?? localStorage.getItem(AMNESIAC_SAVE_KEY); if(raw)setS(decodeBook(raw)); else setError('Open a book before reading its accounts.'); } catch {setError('This book could not be opened.');} },[]);
   const c=s?.characters.find(c=>c.id===search.observer);
   const entry=useMemo(()=>s&&c?buildCompendiumEntry(s,c,search.entity,search.label):undefined,[s,c,search.entity,search.label]);
-  useEffect(()=>{if(!s||!c||!entry)return;const next=recordCompendiumReading(s,c.id,entry.entityId,entry.entityText); sessionStorage.setItem(WIKI_BOOK_KEY,compressBook(next));localStorage.setItem(AMNESIAC_SAVE_KEY,compressBook(next));},[s,c,entry]);
+  useEffect(()=>{if(!s||!c||!entry)return;const next=recordCompendiumReading(s,c.id,entry.entityId,entry.entityText); sessionStorage.setItem(WIKI_BOOK_KEY,compressBook(next));localStorage.setItem(AMNESIAC_SAVE_KEY,compressBook(next));if(next!==s)setS(next);},[s,c,entry]);
   if(!s||!c||!entry)return <main className="mx-auto max-w-3xl p-8"><h1 className="font-display text-3xl">EXEGESIS · Resident accounts</h1><p className="my-4">{error || (s?'This observer is not in the open book.':'Opening the book…')}</p><Link to="/amnesiac" className="text-indigo underline">Return to the world</Link></main>;
   const reg=registryOf(s,c),terms=epistemicTerms(s,c);
   return <WikiScope s={s} c={c}><main className="min-h-screen bg-paper">

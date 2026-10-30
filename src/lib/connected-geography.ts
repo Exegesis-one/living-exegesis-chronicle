@@ -34,7 +34,10 @@ export function connectedGeography(sites: Ground[], border: Point[], seed = 0): 
   for (const source of starts) {
     let c = near(source); const seen = new Set<number>();
     while (c && !seen.has(c.id)) { seen.add(c.id); active.add(c.id); c = c.parent === undefined ? undefined : cells[c.parent]; }
-    if (/lake|marsh|coast|island/.test(source.terrain ?? '')) for (const cell of cells) if (Math.hypot(cell.x-source.x,cell.y-source.y) <= step * (source.terrain === 'lake' ? 2 : 1.5)) { cell.water = true; cell.basin = `${source.x},${source.y}`; }
+    if (/lake|marsh|coast|island/.test(source.terrain ?? '')) for (const cell of cells) {
+      const distance=Math.hypot(cell.x-source.x,cell.y-source.y);
+      if (distance <= step * (source.terrain === 'lake' || source.terrain==='island' ? 2 : 1.5) && (source.terrain!=='island' || distance>step)) { cell.water = true; cell.basin = `${source.x},${source.y}`; }
+    }
   }
   const incoming = new Map<number, number[]>();
   for (const id of [...settled].reverse()) {

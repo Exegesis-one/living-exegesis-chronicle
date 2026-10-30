@@ -14,6 +14,9 @@ import type { SchemaKind } from './schemas';
 import { adoptedReplicators, originDescription, renderReplicator } from './replicators';
 import { customAccount } from './superstition';
 import { perceptionOf, perceivedAccount } from './perception';
+import { worldModelOf } from './sellarsian';
+import { termsFor } from './folio-lexicon';
+import { heritageOf } from './corpus-reasoning';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -38,6 +41,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
   for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
   for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: renderReplicator(s, n), kind: 'practice' });
+  for (const word of Object.values(termsFor(heritageOf(c).id))) if (typeof word === 'string') out.push({entityId:`concept:${word.toLowerCase()}`,text:word,kind:'concept'});
   return out;
 }
 export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
@@ -79,7 +83,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const targetCommunity = s.world?.communities.find(x => x.id === term.entityId);
       const targetId = targetCommunity?.siteId ?? term.entityId;
       const site = s.world?.infill.find(x => x.id === targetId) ?? s.places.find(x => x.id === targetId);
-      if (site) add('material', site.description, 'Home ground', 0.9, site.id);
+      if (site) add('material', site.description, site.id===home?.id ? 'Home ground' : 'Charted account, not personal observation', site.id===home?.id ? 0.9 : 0.5, site.id);
       const neighbours = s.characters.filter(x => g.residents.includes(x.id) && x.diedAt === undefined).slice(0, 3);
       if (neighbours.length) add('social', `${neighbours.map(x => characterName(x, 0)).join(', ')} live in ${g.name}.`, 'Neighbours', 0.85, g.id);
     } else if (term.kind === 'specimen' && home) {
@@ -91,10 +95,16 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
         if (perception.mythic) add('mythic', `I associate this creature's likeness with our ${perception.schema} customs; its altered shape in my account is not a new species.`, `Personal projection · pressure depth ${perception.depth.toFixed(2)}, not a record`,0.35,`projection:${l.id}:${c.id}`,perception.schema);
       }
     } else {
+      const posits = worldModelOf(s,c).posits.filter(p=>matches(`${p.term} ${p.claim}`,subject));
+      for (const p of posits.slice(0,3)) add('social',p.claim,`${p.intake ?? 'Inherited'} interpretation · ${p.heritage}`,p.confidence,p.id);
       const method = workMethod(ownJob);
       if (matches(`${method.action} ${method.condition} ${tradeKit(ownJob)}`, subject)) add('material', `In my ${ownJob} work I ${method.action}. It depends on ${method.condition}. I use ${tradeKit(ownJob)}.`, 'Own work', 0.85, `craft:${ownJob}:${subject}`);
       const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
       if (!layers.length && cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
+      if (layers.length) {
+        const lens=perceptionOf(s,c,entityText);
+        for(const source of lens.sources) add('social',source.text,source.basis,0.55,`personal:${hash(source.basis)}`);
+      }
     }
     for (const custom of g.customs.filter(x => term.kind === 'place' || matches(x.text, subject))) {
       add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
