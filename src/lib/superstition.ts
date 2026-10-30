@@ -17,7 +17,7 @@ export function atomEntropy(weights: number[]): number {
 export function foundingAtoms(s: AmnesiacState, g: Community, founder: CharacterCard): FoundingAtoms | undefined {
   const site = s.world?.infill.find(p => p.id === g.siteId), entry = founder.entries.find(e => e.field === 'Name');
   if (!site || !entry) return undefined;
-  const resource = site.flora?.[0]?.split(' — ')[0] ?? site.fauna?.split(' — ')[0] ?? site.name;
+  const resource = (site.flora?.[0]?.split(' — ')[0] ?? site.fauna?.split(' — ')[0] ?? site.name).replace(/\s+(?:lying|growing|standing|found|living)\b.*$/i, '');
   return { siteId: site.id, terrain: site.terrain, resource, founderId: founder.id, trade: founder.entries.find(e => e.field === 'Occupation')?.value ?? 'foraging', scruple: capacitiesOf(founder).scruple, heritage: heritageOf(founder).label, citation: entry.citation, seed: hash(`${s.worldSeed ?? s.places.map(p => p.name).join('|')}:${site.x}:${site.y}:${entry.citation.cite}:${founder.id}`) >>> 0 };
 }
 export function deriveFoundingCustoms(atoms: FoundingAtoms): AtomicCustom[] {
@@ -31,10 +31,10 @@ export function deriveFoundingCustoms(atoms: FoundingAtoms): AtomicCustom[] {
     const schema = schemas[(i + atoms.seed % 4) % 4] ?? 'ecological';
     const measure = 1 + (hash(`${atoms.seed}:${i}:measure`) % 3);
     const actions = {
-      ecological: `We set aside ${measure} measures of ${atoms.resource} before ${atoms.trade.toLowerCase()} work on the ${atoms.terrain}.`,
-      contractual: `We count ${atoms.trade.toLowerCase()} shares with ${measure} witnesses beside ${atoms.resource}.`,
-      purifying: `We keep ${atoms.resource} apart from used ${atoms.trade.toLowerCase()} stock at the household threshold.`,
-      lineage: `We teach ${atoms.trade.toLowerCase()} beside ${atoms.resource}, keeping the founder's ${atoms.heritage} reading.`,
+      ecological: `We inspect the ${atoms.terrain} around ${atoms.resource} ${measure} times before the ${atoms.trade.toLowerCase()}'s work begins.`,
+      contractual: `We count the ${atoms.trade.toLowerCase()}'s shares with ${measure} witnesses at the edge of the ${atoms.terrain}.`,
+      purifying: `We keep used ${atoms.trade.toLowerCase()} stock away from the household threshold and the ground around ${atoms.resource}.`,
+      lineage: `We teach the ${atoms.trade.toLowerCase()}'s work beside ${atoms.resource}, keeping the founder's reading of ${atoms.heritage.replace(/^the /i, '')}.`,
     };
     const practice = i === 4 ? `We return to ${atoms.resource} on each change of season to inspect our ${atoms.trade.toLowerCase()} stock.` : actions[schema];
     const channel: SignalChannel = schema === 'ecological' ? 'material_stress' : schema === 'contractual' ? 'social_strain' : schema === 'purifying' ? 'kinetic_drag' : 'schema_pressure';

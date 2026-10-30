@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { appendPressure, composeDepths, crossCorrelation, profileSignal, zeroVector, THRESHOLDS, type SignalHistory } from '../lib/depth-engine';
 import { createScarcityPanicSystem, tickSystem, type AtomicSystem } from '../lib/atomic';
+import { stepGrid, type Cell } from '../lib/atomic-grid';
+import { recursiveReading } from '../lib/recursive-reading';
+import { createCommunityText } from '../lib/community-text';
+import { deriveFoundingCustoms } from '../lib/superstition';
 
 describe('atomic transitions', () => {
   it('preserves the previous system, records one sample per tick and survives a quiet tick', () => {
@@ -22,6 +26,18 @@ describe('atomic transitions', () => {
   });
 });
 describe('pressure history geometry', () => {
+  it('a quiet hall does not become a cathedral merely by counting display steps', () => {
+    const cell: Cell = { kind: 'HALL', teeth: 8, torque: 0, angle: 0, residue: 0, stress: 0, locked: false };
+    expect(stepGrid({ size: 1, cells: [cell], step: 1000 }).cells[0]?.kind).toBe('HALL');
+    expect(stepGrid({ size: 1, cells: [{ ...cell, cathedralEligible: true }], step: 0 }).cells[0]?.kind).toBe('CATHEDRAL');
+  });
+  it('a quiet atomic community retains two reading layers even at tick 10000', () => {
+    const citation = { text: 'The water returns.', cite: 'x', note: '' };
+    const text = createCommunityText('quiet'); const address = text.passages.find(p => p.sourceAddress)?.sourceAddress; if (!address) throw new Error('missing address');
+    const atomic = deriveFoundingCustoms({ seed: 7, terrain: 'marsh', resource: 'reed', trade: 'tanner', siteId: 'site', founderId: 'first', scruple: 1, heritage: 'Ecclesiastes', citation })[0]; if (!atomic) throw new Error('missing custom');
+    const g = { id: 'quiet', name: 'Quiet', siteId: 'site', foundedTick: 0, text, residents: [], visits: 0, customs: [{ text: atomic.practice, citation, atomic }] };
+    expect(recursiveReading(g, address, 10000).depth).toBe(2);
+  });
   it('uses the five concrete channel thresholds', () => { expect(THRESHOLDS).toEqual({ material_stress: 0.4, kinetic_drag: 0.35, social_strain: 0.45, schema_pressure: 0.3, boundary_friction: 0.4 }); });
   it('ten sustained scarcity generations deepen more than one failed harvest', () => {
     const sustained = profileSignal(Array(10).fill(0.8), 0.4), spike = profileSignal([0, 0, 0.8, 0, 0, 0, 0, 0, 0, 0], 0.4);
