@@ -126,7 +126,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
       </div>}
       {surface === 'debates' && <Debates s={s} onPerson={openPerson} onAsk={onAsk} />}
       {surface === 'chronicle' && <Chronicle s={s} />}
-      {surface === 'nature' && <NaturalHistory s={s} />}
+      {surface === 'nature' && <><NaturalHistory s={s} /><BiomorphicCanvas s={s} /></>}
       {surface === 'people' && (person ? <PersonPage s={s} setS={setS} id={person} onBack={() => setPerson(null)} renderSheet={sheet} onAsk={onAsk} onOpen={setPerson} onVisit={setEncounter} /> : <Directory s={s} onOpen={setPerson} />)}
       {encounter && <Encounter s={s} setS={setS} target={encounter} onClose={() => setEncounter(null)} />}
       <Toaster />
