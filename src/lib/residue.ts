@@ -29,7 +29,7 @@ function centre(bs: SettlementBuilding[]) {
   return { x: bs.reduce((a, b) => a + b.x, 0) / bs.length, y: bs.reduce((a, b) => a + b.y, 0) / bs.length };
 }
 
-export interface SiteResidue { communityId: string; taint: number; onset?: number; cleanRuins: SettlementBuilding[]; trapped: boolean; salvage?: { ruin: SettlementBuilding; contested: boolean } }
+export interface SiteResidue { communityId: string; taint: number; limit: number; onset?: number; cleanRuins: SettlementBuilding[]; trapped: boolean; salvage?: { ruin: SettlementBuilding; contested: boolean } }
 
 export function residueOf(s: AmnesiacState): SiteResidue[] {
   const w = s.world; if (!w) return [];
@@ -37,7 +37,7 @@ export function residueOf(s: AmnesiacState): SiteResidue[] {
   const by = new Map<string, SettlementBuilding[]>();
   for (const b of bs) by.set(b.communityId, [...(by.get(b.communityId) ?? []), b]);
   const crafts = new Map<string, number[]>();
-  for (const e of ev) if ((e.kind === 'invention' || e.kind === 'craft') && e.settlementId) crafts.set(e.settlementId, [...(crafts.get(e.settlementId) ?? []), e.tick ?? 0]);
+  for (const e of ev) if (e.kind === 'invention' && e.settlementId) crafts.set(e.settlementId, [...(crafts.get(e.settlementId) ?? []), e.tick ?? 0]);
   const own = (id: string, t: number) => (by.get(id) ?? []).reduce((a, b) => a + exhaustOf(b, t), 0) + (crafts.get(id) ?? []).filter(x => x <= t).length * EVENT_EXHAUST;
   const centres = new Map(w.communities.map(c => [c.id, centre(by.get(c.id) ?? [])]));
   const taintAt = (id: string, t: number) => {
@@ -45,12 +45,16 @@ export function residueOf(s: AmnesiacState): SiteResidue[] {
     if (me) for (const c of w.communities) { if (c.id === id) continue; const o = centres.get(c.id); if (o) v += own(c.id, t) * Math.exp(-Math.hypot(o.x - me.x, o.y - me.y) / DRIFT_RANGE); }
     return v;
   };
+  const now = w.communities.map(c => taintAt(c.id, T));
+  const mean = now.reduce((a, b) => a + b, 0) / Math.max(1, now.length);
+  const sd = Math.sqrt(now.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, now.length));
+  const limit = Math.max(TAINT_ONSET, mean + sd);
   const sites = w.communities.map(c => {
     let onset: number | undefined;
-    for (let t = 0; t <= T; t += Math.max(1, Math.floor(T / 200))) if (taintAt(c.id, t) >= TAINT_ONSET) { onset = t; break; }
-    const cleanRuins = (by.get(c.id) ?? []).filter(b => b.state === 'ruined' && b.completedTick !== undefined && (onset === undefined || b.completedTick < onset));
+    for (let t = 0; t <= T; t += Math.max(1, Math.floor(T / 200))) if (taintAt(c.id, t) >= limit) { onset = t; break; }
+    const cleanRuins = (by.get(c.id) ?? []).filter(b => b.state !== undefined && b.completedTick !== undefined && (onset === undefined || b.completedTick < onset));
     const taint = taintAt(c.id, T);
-    return { communityId: c.id, taint, onset, cleanRuins, trapped: taint >= TAINT_ONSET && (by.get(c.id) ?? []).some(b => b.kind === 'workshop' && b.state !== 'ruined') } as SiteResidue;
+    return { communityId: c.id, taint, limit, onset, cleanRuins, trapped: taint >= limit && (by.get(c.id) ?? []).some(b => b.kind === 'workshop' && b.state !== 'ruined') } as SiteResidue;
   });
   const pool = sites.flatMap(x => x.cleanRuins);
   for (const site of sites) {
