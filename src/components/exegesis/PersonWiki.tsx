@@ -47,7 +47,7 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
-    <section aria-label="Known subjects"><h3 className="font-display text-lg">Within this mind’s reach</h3><div className="mt-2 flex flex-wrap gap-x-3 gap-y-2 text-sm">{epistemicTerms(s,c).filter(t=>t.kind==='specimen'||t.kind==='concept'||t.kind==='building').slice(0,18).map((term,i)=><WikiLink key={`${term.entityId}:${i}`} term={term}/>)}</div></section>
+    <section aria-label="Known subjects"><h3 className="font-display text-lg">Within this mind’s reach</h3>{(['specimen','concept','building'] as const).map(kind=><div key={kind} className="mt-2"><p className="label text-muted-foreground">{kind==='specimen'?'Living things':kind==='concept'?'Ideas & handling':'Built places'}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-2 text-sm">{epistemicTerms(s,c).filter(t=>t.kind===kind).slice(0,6).map((term,i)=><WikiLink key={`${term.entityId}:${i}`} term={term}/>)}</div></div>)}</section>
     <section className={m.drag > 0.4 ? 'panel border-vermilion p-3' : 'panel p-3'} aria-label="Strain of belief">
       <p className={m.drag > 0.4 ? 'label text-vermilion' : 'label text-indigo'}>Strain of belief · {Math.round(m.drag * 100)}%</p>
       <div className="mt-1 h-1.5 w-full bg-muted"><div className={m.drag > 0.4 ? 'h-full bg-vermilion' : 'h-full bg-indigo'} style={{ width: `${m.drag * 100}%` }} /></div>

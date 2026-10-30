@@ -79,6 +79,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       add('material', `${characterName(p, 0)} ${jobOf(p) ? `does the ${jobOf(p)}'s work` : 'lives'}${pg ? ` in ${pg.name}` : ''}.`, 'Known neighbour', 0.9, p.id);
       const bond = c.bonds?.[p.id] ?? 0;
       if (bond) add('social', bond > 0 ? 'I look for a familiar ally in their words.' : 'I watch their promises closely; there is grievance between us.', 'Personal relationship, not a verdict', 0.6, `bond:${c.id}:${p.id}`);
+      for(const posit of worldModelOf(s,c).posits.filter(n=>n.aboutId===p.id).slice(0,5)) add('social',posit.claim,`${posit.intake ?? 'Inherited'} personal interpretation · ${posit.heritage}`,posit.confidence,posit.id);
     } else if (item) {
       add('material', item.description, item.owner.id === c.id ? 'Own possession' : 'Seen locally', item.owner.id === c.id ? 0.9 : 0.6, item.id);
     } else if (term.kind === 'place') {
