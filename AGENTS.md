@@ -26,11 +26,11 @@
 - Disputes, NPC bonds/recollections and neighbour settlements live in pure `src/lib/dispute.ts`; a dispute has at most two NPC speakers in four fixed turns, and the world pauses while its folio is open so rulings apply once to a stable scene.
 - Each land caps its buildings (`LAND_BUILDING_CAP` × lands); when full, `foundFrontier` sends the most aggrieved/frontier-trade resident beyond the convex border as a new founder place, so the survey grows outward without moving old coordinates.
 - Councils loop in pure `src/lib/council.ts` (weighted grounds) until rule/adjourn; open books auto-resume so reloads never lose play.
-- Visits and council questions share browser-safe speech-act parsing and participant appraisal; pending offers, asserted evidence and reactive attitudes save with conversation context, so topic words cannot override social intent or silently perform inventory and authority changes.
-- Accepted barter records an observed transaction in resident conversation memory; shared action grounding resolves item references and completed exchanges before bargaining, so speech never invents transfers or purchases companionship.
-- Spoken episodes belong to the optional conversation archive, never the historical ledger; lossless load migration and the ledger read/write fence keep legacy speech out of evidence while retaining real transactions and rulings.
+- Visits/councils share speech-act parsing; offers, evidence and attitudes save with context so topic words never override intent or silently change inventory/authority.
+- Accepted barter is recorded in resident memory; action grounding resolves items before bargaining, so speech never invents transfers.
+- Speech lives in the conversation archive, never the ledger; the ledger fence keeps it out of evidence while keeping real transactions/rulings.
 - `jurisdiction.ts` selects operations before retrieval; `conversation-context.ts` closes drawers and follows one supported edge per press. `dialogue-gloss.ts` addresses displayed speech with per-reply evidence snapshots and a 5W1H prism: qualified descriptions are particulars (de re), bare heads may be asked as the idea in the resident’s community (de dicto), never dictionary entries; glosses never become historical facts.
-- Question-led play shares pure `followups.ts` and `settlement-inquiries.ts`: social continuations use pending moves, explanatory continuations use exact evidence pointers, and field notes derive gaps from the fenced ledger or saved attention boundaries; a lead selects a living resident and pre-fills a question without inventing a quest or outcome.
+- `followups.ts`/`settlement-inquiries.ts` derive continuations and leads from pending moves, evidence pointers and the fenced ledger; leads pre-fill a question, never invent quests.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 
 - Deep ecology shares `living-natural-history.ts` across surveys, surroundings and resource niches; opening region anchors seed bounded biological prehistory, all species ancestry is retained, and human institutions branch only through resource/social prerequisites so infill never rewrites origins.
@@ -44,3 +44,4 @@
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
 - `codex.ts` displays local references without changing citations.
 - Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
+- `residue.ts` derives taint/salvage and grievance epithets at read time, never saved, so old books load.
