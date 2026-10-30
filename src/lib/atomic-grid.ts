@@ -1,0 +1,60 @@
+/**
+ * Kinetic gear substrate, derived from the real settlement map on demand (never saved).
+ * Buildings seed cells; each step passes torque between meshing neighbours, workshops deposit
+ * residue, jammed gears shed teeth, quiet halls far from industry turn CATHEDRAL, and strong
+ * resident convictions (sellarsian.ts) lock their community's gears.
+ */
+import type { AmnesiacState } from './amnesiac';
+import { hash } from './library';
+import { convictionByCommunity } from './sellarsian';
+
+export type CellKind = 'SOIL' | 'WORKSHOP' | 'BOUNDARY' | 'CATHEDRAL' | 'HALL';
+export interface Cell { kind: CellKind; teeth: number; angle: number; torque: number; residue: number; stress: number; locked: boolean; communityId?: string }
+export interface Grid { size: number; cells: Cell[]; step: number }
+
+export const GRID_SIZE = 24;
+export const JAM_STEPS = 6;
+export const LOCK_THRESHOLD = 3;
+
+export function seedGrid(s: AmnesiacState, size = GRID_SIZE): Grid {
+  const bs = s.world?.buildings ?? [];
+  const xs = bs.map(b => b.x), ys = bs.map(b => b.y);
+  const x0 = Math.min(0, ...xs), x1 = Math.max(1, ...xs), y0 = Math.min(0, ...ys), y1 = Math.max(1, ...ys);
+  const seed = s.worldSeed ?? 1, lock = convictionByCommunity(s);
+  const cells: Cell[] = Array.from({ length: size * size }, (_, i) => ({ kind: 'SOIL', teeth: 4 + (hash(`${seed}:${i}`) % 5), angle: 0, torque: 0, residue: 0, stress: 0, locked: false }));
+  for (const b of bs) {
+    if (!b.completedTick || b.state === 'ruined') continue;
+    const cx = Math.min(size - 1, Math.floor(((b.x - x0) / (x1 - x0 || 1)) * size)), cy = Math.min(size - 1, Math.floor(((b.y - y0) / (y1 - y0 || 1)) * size));
+    const cell = cells[cy * size + cx]!;
+    cell.kind = b.kind === 'workshop' ? 'WORKSHOP' : b.kind === 'hall' ? 'HALL' : cell.kind === 'SOIL' ? 'BOUNDARY' : cell.kind;
+    cell.communityId = b.communityId;
+    cell.locked = (lock.get(b.communityId) ?? 0) >= LOCK_THRESHOLD;
+    cell.teeth = 8;
+  }
+  return { size, cells, step: 0 };
+}
+
+const around = (g: Grid, i: number) => { const x = i % g.size, y = Math.floor(i / g.size);
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx!, y + dy!]).filter(([a, b]) => a! >= 0 && b! >= 0 && a! < g.size && b! < g.size).map(([a, b]) => b! * g.size + a!); };
+
+export function stepGrid(g: Grid): Grid {
+  const cells = g.cells.map((c, i) => {
+    const ns = around(g, i).map(j => g.cells[j]!);
+    if (c.locked) return { ...c, torque: 0 };
+    const src = c.kind === 'WORKSHOP' ? 1 : 0;
+    const meshed = ns.filter(n => !n.locked && Math.abs(n.teeth - c.teeth) <= 2);
+    const pull = meshed.length ? -meshed.reduce((a, n) => a + n.torque, 0) / meshed.length : 0;
+    const torque = Math.max(-1, Math.min(1, src + pull * 0.9));
+    const jammed = ns.some(n => n.locked) || (ns.length - meshed.length >= 2 && Math.abs(pull) > 0.2);
+    let stress = jammed ? c.stress + 1 : Math.max(0, c.stress - 1), teeth = c.teeth;
+    if (stress >= JAM_STEPS && teeth > 3) { teeth -= 1; stress = 0; } // anti-lock valve
+    const residue = Math.min(10, c.residue * 0.98 + src * 0.4 + ns.reduce((a, n) => a + n.residue, 0) * 0.01);
+    let kind = c.kind;
+    if (kind === 'HALL' && residue < 0.5 && Math.abs(torque) < 0.05 && g.step > 10) kind = 'CATHEDRAL';
+    if (kind === 'SOIL' && residue > 3) kind = 'BOUNDARY';
+    return { ...c, kind, teeth, stress, residue, torque, angle: (c.angle + torque * (24 / c.teeth)) % 360 };
+  });
+  return { size: g.size, cells, step: g.step + 1 };
+}
+
+export function runGrid(g: Grid, n: number): Grid { let x = g; for (let i = 0; i < n; i++) x = stepGrid(x); return x; }
