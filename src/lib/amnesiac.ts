@@ -3,6 +3,7 @@ import { starterKit } from './starter-kit';
 import { runTransmissionTick, ensureAtomicFoundations } from './atomic-culture';
 import { repairCharacterNames, uniquePersonName, rawName } from './unique-names';
 import { growTransmission } from './transmission';
+import { growCounterforms } from './counterform';
 import { growApparatusPulse, integrateApparatus, growApparatusEpoch } from './civilization-metabolism';
 import type { ApparatusInstallation, CivilizationMetabolism } from './apparatus-types';
 import type { ResidentCulture, WorldKnowledgeGraph } from './replicators';
@@ -357,6 +358,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   next = growTransmission(runTransmissionTick(repairCharacterNames(next)));
   next = integrateApparatus(next);
   next = growApparatusEpoch(next);
+  next = growCounterforms(next);
   return runCrystallizationPass(next);
 }
 
