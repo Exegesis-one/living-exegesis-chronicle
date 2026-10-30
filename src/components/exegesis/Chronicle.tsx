@@ -4,6 +4,7 @@ import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
 import { TextFolio } from './TextFolio';
 import { legalSystem } from '@/lib/civic-learning';
+import { residueOf, partitionsOf } from '@/lib/residue';
 import { adoptedReplicators, renderReplicator } from '@/lib/replicators';
 
 /** World history: the opening survey, then living-atlas events dated by active years. */
@@ -25,6 +26,9 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
   const ledger = new Map<number, WorldEvent[]>();
   for (const e of ledgerOf(s)) if (e.kind !== 'founding') ledger.set(e.year, [...(ledger.get(e.year) ?? []), e]);
   const years = [...new Set([...journal.keys(), ...ledger.keys()])].sort((a, b) => a - b);
+  const residue = new Map(residueOf(s).map(r => [r.communityId, r]));
+  const partitions = partitionsOf(s);
+  const placeName = (id: string) => s.world?.communities.find(c => c.id === id)?.name ?? 'another settlement';
   const towns = (s.world?.communities ?? []).map(g => ({ g, story: settlementStory(s, g.id) })).filter(x => x.story.people);
   return <article className="mx-auto max-w-2xl px-6 py-10">
     <p className="label text-center">The Chronicle</p>
@@ -37,6 +41,8 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
         {!!story.friends.length && <p className="text-indigo">Fast friends: {story.friends.join('; ')}.</p>}
         {!!story.feuds.length && <p className="text-vermilion">Old feuds: {story.feuds.join('; ')}.</p>}
         {(() => { const law = legalSystem(s, g.id); return <div className="mt-2 border-l border-indigo pl-3"><p className="font-display">{law.stage === 'court' ? 'A standing court' : law.stage === 'hearings' ? 'Formal hearings' : law.stage === 'precedent' ? 'A law of precedents' : 'Household custom'} · {law.count} verdicts over {law.years} years</p>{law.rules.map(r => <p key={r} className="text-sm">{r}.</p>)}</div>; })()}
+        {(() => { const r = residue.get(g.id); return r?.trapped ? <p className="mt-2 text-vermilion">The workshops' smoke and slag have soured the ground here; new-cut stock comes out brittle, so fine work waits on old, clean material{r.salvage ? <> — salvaged from {r.salvage.ruin.name}{r.salvage.contested ? <>, a ruin belonging to {placeName(r.salvage.ruin.communityId)}, who resent the taking</> : ''}</> : ', and none is left to salvage'}.</p> : null; })()}
+        {partitions.filter(p => p.aggrieved === g.id).map(p => <p key={p.offenders} className="mt-1 text-vermilion">{p.custom} ({p.count} grievances).</p>)}
         <TextFolio s={s} community={g} />
         <details className="mt-3"><summary className="label cursor-pointer">Living cultural threads</summary>
           <p className="label mt-2">Received forms · not historical verdicts</p>
