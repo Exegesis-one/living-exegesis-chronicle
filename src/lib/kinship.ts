@@ -149,11 +149,47 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
         { section: 'Basics', field: 'Occupation', value: trade, points: null, citation: { ...citation, note: trade === familyTrade ? `${name} learns the family trade.` : `${name} turns from the crowded ${familyTrade.toLowerCase()}'s work to become a ${trade.toLowerCase()}.` }, chapter: input.chapter },
       ],
     };
-    put({ ...mother, kin: { ...mk, children: [...(mk.children ?? []), id] }, life: keep(mother, fromM) });
-    put({ ...father, kin: { ...fk, children: [...(fk.children ?? []), id] }, life: keep(father, fromF) });
+    // Twins: one cradle, two lives. The second is bent away from the first, crowded out of the trade
+    // the first took, and each parent's favour falls on a different child, seeding household triads.
+    const tid = `${id}-twin`, twinned = (hash(`${id}#twin`) >>> 0) % 6 === 0;
+    const born = [id];
+    let mBonds = mother.bonds ?? {}, fBonds = father.bonds ?? {};
+    if (twinned) {
+      const tfem = hash(`${tid}#sex`) % 2 === 1;
+      const tgiven0 = personName(`${localText} ${tid}`, (tick + 3) % 7, tfem, dialectIndex).name.split(/\s+/)[0] ?? 'Twin';
+      const tgiven = tgiven0 === given ? `${tgiven0}${tfem ? 'a' : 'o'}` : tgiven0;
+      const tname = `${tgiven} ${surnameOf(father)}`;
+      const tcap = divergentCapacities(capacities, parentMean(mother, father), tid);
+      const tf = inheritFigure(tid, mother, father);
+      const key = trade.toLowerCase();
+      const ttrade = chooseNiche(tcap, { ...ctx, counts: { ...ctx.counts, [key]: (ctx.counts[key] ?? 0) + 2 } }, hash(`${tid}#niche`)).trade;
+      const motherFavoursTwin = hash(`${id}#favour`) % 2 === 0;
+      const half = (st: Partial<Record<Material, number>>, up: boolean) => Object.fromEntries(Object.entries(st).map(([m, v]) => [m, up ? Math.ceil((v ?? 0) / 2) : Math.floor((v ?? 0) / 2)])) as Partial<Record<Material, number>>;
+      const tcite = { ...citation, note: `${tname}, twin of ${name}.` };
+      const tlife = { ...child.life!, drive: lifeOf(motherFavoursTwin ? mother : father).drive, stores: half(inherited, false), coins: Math.floor((child.life!.coins ?? 0) / 2) };
+      child.life = { ...child.life!, drive: lifeOf(motherFavoursTwin ? father : mother).drive, stores: half(inherited, true), coins: Math.ceil((child.life!.coins ?? 0) / 2) };
+      child.bonds = { [mother.id]: motherFavoursTwin ? 1 : 3, [father.id]: motherFavoursTwin ? 3 : 1, [tid]: 0.5 };
+      put({
+        id: tid, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(father.heard ?? []), ...(father.memory ? [father.memory.text] : [])].slice(-3), capacities: tcap, figure: tf.figure,
+        ...(mother.memory ? { memory: { ...mother.memory, text: personalMemory(text, tid, 4 + hash(`${tid}#memage`) % 6).replace(/^./, x => x.toUpperCase()), citation: { ...mother.memory.citation, note: tname } } } : {}),
+        kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: tfem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year, features: tf.features },
+        bonds: { [mother.id]: motherFavoursTwin ? 3 : 1, [father.id]: motherFavoursTwin ? 1 : 3, [id]: 0.5 },
+        life: tlife,
+        entries: [
+          { section: 'Basics', field: 'Name', value: tname, points: null, citation: tcite, chapter: input.chapter },
+          { section: 'Basics', field: 'Occupation', value: ttrade, points: null, citation: { ...tcite, note: ttrade === trade ? `${tname} shares ${name}'s trade.` : `${tname} leaves the ${trade.toLowerCase()}'s bench to ${name} and becomes a ${ttrade.toLowerCase()}.` }, chapter: input.chapter },
+        ],
+      });
+      mBonds = { ...mBonds, [id]: motherFavoursTwin ? 1 : 3, [tid]: motherFavoursTwin ? 3 : 1 };
+      fBonds = { ...fBonds, [id]: motherFavoursTwin ? 3 : 1, [tid]: motherFavoursTwin ? 1 : 3 };
+      born.push(tid);
+    }
+    put({ ...mother, bonds: mBonds, kin: { ...mk, children: [...(mk.children ?? []), ...born] }, life: keep(mother, fromM) });
+    put({ ...father, bonds: fBonds, kin: { ...fk, children: [...(fk.children ?? []), ...born] }, life: keep(father, fromF) });
     put(child);
-    world.communities = world.communities.map(x => x.id === g.id ? { ...retainReading(x, recursive), residents: [...x.residents, id] } : x);
-    events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, id], text: `${name} was born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
+    world.communities = world.communities.map(x => x.id === g.id ? { ...retainReading(x, recursive), residents: [...x.residents, ...born] } : x);
+    const twinName = twinned ? characterName(chars.get(tid)!, 0) : '';
+    events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, ...born], text: `${name}${twinned ? ` and ${twinName}, twins,` : ''} ${twinned ? 'were' : 'was'} born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
   }
   const order = [...s.characters.map(c => c.id), ...[...chars.keys()].filter(id => !s.characters.some(c => c.id === id))];
   s = { ...s, characters: order.map(id => chars.get(id)!), world: { ...world, communities: world.communities } };
