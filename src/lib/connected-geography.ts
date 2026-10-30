@@ -5,6 +5,7 @@ export interface DrainCell extends Point { id: number; height: number; filled: n
 export interface Waterway { points: Point[]; order: number }
 export interface Geography { cells: DrainCell[]; rivers: Waterway[]; step: number; border: Point[] }
 const cache = new Map<string, Geography>();
+const roadCache = new WeakMap<Geography, Map<string,RoadPath[]>>();
 const wet = (t?: string) => /^(lake|marsh|coast|river|island)$/.test(t ?? '');
 export function connectedGeography(sites: Ground[], border: Point[], seed = 0): Geography {
   const key = JSON.stringify([seed, sites, border]); const hit = cache.get(key); if (hit) return hit;
@@ -52,6 +53,8 @@ export function connectedGeography(sites: Ground[], border: Point[], seed = 0): 
 }
 export interface RoadPath { from: string; to: string; points: Point[]; crossings: Point[] }
 export function terrainRoads<T extends Point & { id: string }>(nodes: T[], geo: Geography): RoadPath[] {
+  const key=JSON.stringify(nodes.map(n=>[n.id,n.x,n.y]));
+  const cached=roadCache.get(geo)?.get(key); if(cached)return cached;
   const cells = geo.cells, step = geo.step;
   const nearest = (p: Point) => cells.reduce<DrainCell | undefined>((a,c) => !a || Math.hypot(c.x-p.x,c.y-p.y)<Math.hypot(a.x-p.x,a.y-p.y) ? c : a, undefined);
   const waterIds = new Set(cells.filter(c => c.water).map(c => c.id));
@@ -59,7 +62,7 @@ export function terrainRoads<T extends Point & { id: string }>(nodes: T[], geo: 
   const adjacent = new Map<number, DrainCell[]>();
   const coord = new Map(cells.map(c => [`${Math.round(c.x/step)},${Math.round(c.y/step)}`,c]));
   for (const c of cells) { const x=Math.round(c.x/step),y=Math.round(c.y/step); adjacent.set(c.id,[[-1,0],[1,0],[0,-1],[0,1]].flatMap(([dx,dy]) => { const n=coord.get(`${x+(dx ?? 0)},${y+(dy ?? 0)}`); return n ? [n] : []; })); }
-  return atlasRoads([...nodes].sort((a,b)=>a.id.localeCompare(b.id))).map(([a,b]) => {
+  const roads = atlasRoads([...nodes].sort((a,b)=>a.id.localeCompare(b.id))).map(([a,b]) => {
     const start=nearest(a),end=nearest(b); if (!start || !end) return { from:a.id,to:b.id,points:[a,b],crossings:[] };
     const cost=new Map<number,number>([[start.id,0]]), prev=new Map<number,number>(), pending=[start.id], done=new Set<number>();
     while(pending.length) { pending.sort((a,b)=>(cost.get(a) ?? Infinity)-(cost.get(b) ?? Infinity)||a-b); const id=pending.shift(); if(id===undefined)break; if(done.has(id))continue; done.add(id); if(id===end.id)break; const c=cells[id]; if(!c)continue;
@@ -68,5 +71,6 @@ export function terrainRoads<T extends Point & { id: string }>(nodes: T[], geo: 
     const path: DrainCell[]=[]; let cur: number | undefined=end.id; const seen=new Set<number>(); while(cur!==undefined&&!seen.has(cur)){ seen.add(cur); const c=cells[cur]; if(c)path.push(c);cur=prev.get(cur); }
     path.reverse(); return {from:a.id,to:b.id,points:[a,...path,b],crossings:path.filter(c=>waterIds.has(c.id))};
   });
+  const map=roadCache.get(geo) ?? new Map<string,RoadPath[]>();if(map.size>3)map.clear();map.set(key,roads);roadCache.set(geo,map);return roads;
 }
 export const pointPath = (ps: Point[]) => ps.map((p,i)=>`${i?'L':'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');

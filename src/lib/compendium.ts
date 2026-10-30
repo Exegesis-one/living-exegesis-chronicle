@@ -51,7 +51,9 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const g = s.world?.communities.find(x => x.id === (c.communityId ?? s.playerCommunityId));
   const subject = subjectKeyOf(entityText);
   const terms = epistemicTerms(s, c);
-  const term = terms.find(t => t.entityId === entityId) ?? terms.find(t => subjectKeyOf(t.text) === subject);
+  const exact = terms.find(t => t.entityId === entityId);
+  const concrete = s.characters.some(x=>x.id===entityId) || s.places.some(x=>x.id===entityId) || s.world?.buildings?.some(x=>x.id===entityId) || s.world?.communities.some(x=>x.id===entityId) || s.items?.some(x=>x.id===entityId);
+  const term = exact ?? (concrete ? undefined : terms.find(t => subjectKeyOf(t.text) === subject));
   const layers: CompendiumLayer[] = [];
   const add = (kind: CompendiumLayerKind, text: string, provenance: string, confidence: number, basisId: string, schema?: SchemaKind, proposition?: CompendiumLayer['proposition']) => layers.push({ kind, text, provenance, confidence, basisId, ...(schema ? { schema } : {}), ...(proposition ? { proposition } : {}) });
   const b = term?.kind === 'building' ? s.world?.buildings?.find(x => x.id === term.entityId) : undefined;

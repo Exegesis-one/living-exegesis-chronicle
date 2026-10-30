@@ -42,7 +42,7 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
 export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank, town = false, onPerson }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: ((x: number, y: number) => void) | undefined; town?: boolean; onPerson?: ((id: string) => void) | undefined }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
-  const geography = connectedGeography(sitesOf(s),border,s.worldSeed ?? 0);
+  const geography = connectedGeography([...places,...(world?.infill ?? [])],border,s.worldSeed ?? 0);
   const roads = terrainRoads([...places, ...(world?.communities.flatMap(c => world.infill.filter(i => i.id === c.siteId)) ?? [])],geography);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
