@@ -7,7 +7,9 @@ import { AMNESIAC_SAVE_KEY, SECTIONS, awaken, awakeningDraft, characterName, cha
 import { codexCitation } from '@/lib/codex';
 import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
-import { Conversation, Encounter, type EncounterTarget } from './Encounter';
+import { Encounter, type EncounterTarget } from './Encounter';
+import { PersonWiki } from './PersonWiki';
+import { BiomorphicCanvas } from './BiomorphicCanvas';
 import { capacitiesOf } from '@/lib/niche';
 import { pragmaticsOf } from '@/lib/pragmatics';
 import { colloquyOf } from '@/lib/colloquy';
@@ -197,7 +199,7 @@ function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource,
   const hero = s.characters.find(c => !c.communityId);
   const c = (id && s.characters.find(x => x.id === id)) || hero;
   if (!c) return <p className="p-4 text-muted-foreground">No one stands here yet.</p>;
-  if (c === hero) return <div className="space-y-6 p-4"><FieldNotes s={s} setS={setS} onFollow={onLead} /><p className="label">You</p>{sheet(c)}</div>;
+  if (c === hero) return <div className="space-y-6 p-4"><FieldNotes s={s} setS={setS} onFollow={onLead} /><p className="label">You</p><PersonWiki s={s} setS={setS} c={c} onPerson={onPage} />{sheet(c)}</div>;
   const cap = capacitiesOf(c), mood = moodOf(c), life = lifeOf(c), g = s.world?.communities.find(x => x.id === c.communityId);
   return <div className="space-y-3 p-4">
     <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={onBack}>← Your own sheet</Button>
@@ -207,7 +209,7 @@ function Focus({ s, setS, id, initialQuestion, onBack, onPage, onLead, onSource,
         <p className="font-display text-vermilion">HP {combatVitals(c).hp} / {combatVitals(c).max}{c.companion ? ' · walks with you' : ''}</p>
         {c.memory && <p className="mt-1 text-sm italic">Remembers: “{c.memory.text}.”</p>}
         <Button size="sm" variant="ghost" className="btn-ghost px-0" onClick={() => onPage(c.id)}>Open the full page</Button></div></div>
-    <Conversation key={`${c.id}:${initialQuestion ?? ''}`} s={s} setS={setS} residentId={c.id} initialQuestion={initialQuestion} onSource={onSource} />
+    <PersonWiki s={s} setS={setS} c={c} onPerson={onPage} />
     <LineageNotes s={s} c={c} />
     {!!c.taught?.length && <div className="text-sm"><p className="label">Taught skills</p><ul>{c.taught.map(t => <li key={t.domain}><span className="font-display">{t.name}</span> <span className="label">depth {t.depth} · from {t.fromId === 'player' ? 'you' : (s.characters.find(x => x.id === t.fromId) ? characterName(s.characters.find(x => x.id === t.fromId)!, 0) : 'a neighbour')}{t.socratic ? ' · teaches others' : ''}</span><p className="text-xs text-muted-foreground">Now {applicationOf(t)}.</p></li>)}</ul></div>}
     <dl className="grid grid-cols-5 gap-1 text-center">{(Object.entries(cap) as [string, number][]).map(([k, v]) => <div key={k} className="border border-ink/30 py-1"><dt className="label">{k.slice(0, 5)}</dt><dd className="font-display">{v > 0 ? `+${v}` : v}</dd></div>)}</dl>
