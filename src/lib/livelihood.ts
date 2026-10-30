@@ -4,6 +4,7 @@ import { hash, motifs, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import { nicheOf } from './niche';
 import { resourcesAt } from './living-natural-history';
+import { depletion } from './becoming';
 import { adoptedReplicators, techniqueOutcome } from './replicators';
 import { observanceAt, culturalAlignment } from './cultural-effects';
 
@@ -146,10 +147,13 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const yields = gatherFor(tradeOf(c), terrain, site?.fauna);
     const got = yields[seed % yields.length]!;
     // A settlement's own inventions make its people's work go further.
-    const amount = Math.max(0, 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0) - (observance?.workCost ?? 0));
-    l = { ...l, stores: add(l.stores, got, amount) };
     const source = site ? resourcesAt(s, site).find(r => r.value === nicheOf(tradeOf(c))?.resource) : undefined;
-    if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
+    // The land answers what is taken from it: a worked-out source yields less and wears the spirit.
+    const spent = source ? depletion(s, community?.id, source.name) : 0;
+    const amount = Math.max(0, 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0) - (observance?.workCost ?? 0) - (spent >= 1 ? 1 : 0));
+    l = { ...l, stores: add(l.stores, got, amount) };
+    if (source && spent >= 1) l = logOn({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'environment', text: `The ${source.name} near home is worked out; went farther for less` });
+    else if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
     if (raw && seed % 3 === 0) {
       const method = adoptedReplicators(s, c).find(n => n.domain === 'technique' && n.payload.trade === tradeOf(c));
