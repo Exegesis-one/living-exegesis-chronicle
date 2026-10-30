@@ -21,6 +21,7 @@ import { growResidentItems } from './resident-items';
 import { growKinship, kinAge, kinOf, type Kin } from './kinship';
 import { figureFor, FIGURE_OPTIONS } from './portrait';
 import { incidentsOf } from './upbringing';
+import { biographyOf } from './biography';
 import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
