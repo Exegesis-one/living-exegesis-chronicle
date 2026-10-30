@@ -1,9 +1,9 @@
 # EXEGESIS non-AI update
 ## Pervasive process ecology
-- [ ] Broaden resident horizons from real local and connected cultural sources, retaining sparse saved positions.
-- [ ] Add bounded multi-parent ritual concrescence and material feedback into work, observance and social relations.
-- [ ] Connect relevant cultural understanding to everyday reasoning and expose complete horizons and braided traces in People and Chronicle.
-- [ ] Test deterministic consequences, evidence boundaries and saved continuity; verify a populated live conversation and reload.
+- [x] Broaden resident horizons once from real local/connected holders, with sparse saved positions and actual source attribution; rotate 12 encounters across kin/craft/trade/bond/neighbour channels.
+- [x] Add strain-bound, typed two-parent ritual concrescence; observance changes work time/morale and shared bonds, divergent variants create social friction, and adoption contributes strongly to cultural pressures.
+- [x] Held techniques change everyday work trails; transmitted forms enter the reason web, exact-event retellings stay qualified, relevant adopted precedents inform civic grounds without granting authority. People expands full horizons; Chronicle separates current forms from verdicts.
+- [x] All 547 tests pass. Real 179-person book: 178 autonomous living residents, 6–16 held forms (mean 15.29), 59 two-parent braids after 64 cultural steps. Played practice→origin and ordinary work→learning; inspected both braid parents and Chronicle, saved/reopened with no page errors. Build OK. Braiding is deliberately limited to ritual plus technique/etiology/precedent; no arbitrary text fusion or automatic law enactment.
 ## Typed cultural replicator ecology
 - [x] Add a shared typed graph, sparse resident positions, six domain-specific mutation rules and causal ancestry, preserving legacy books.
 - [x] Run selection and triadic influence on bounded active/prehistory encounters; derive material identity clusters without faction objects. Adopted shortcuts affect stock cost/batch failures; culture reads adoption pressures.
