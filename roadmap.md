@@ -244,5 +244,5 @@
 
 - [x] Attending quality wiring: dismantling Field Notes, naming-function in conversation, evidence-based condition discovery, jurisdiction depth gates
 
-- [ ] Material residue loop (exhaust taints ground; old ruins become sole source of clean material)
-- [ ] Semantic partition loop (repeated grievance names coin a slur that becomes a boundary precedent)
+- [x] Material residue loop (exhaust taints ground; old ruins become sole source of clean material)
+- [x] Semantic partition loop (repeated grievance names coin a slur that becomes a boundary precedent)

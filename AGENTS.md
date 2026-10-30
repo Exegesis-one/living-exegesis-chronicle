@@ -44,3 +44,4 @@
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
 - `codex.ts` displays local references without changing citations.
 - Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
+- Material residue (workshop exhaust, pre-taint clean ruins, contested salvage) and semantic partitions (repeated cross-community grievances → epithet → boundary custom) are derived at read time in pure `src/lib/residue.ts`, never saved, so old books load and history is not rewritten.
