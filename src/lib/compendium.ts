@@ -11,7 +11,7 @@ import { nicheOf } from './niche';
 import { mindOf } from './mind';
 import { hash } from './library';
 import type { SchemaKind } from './schemas';
-import { adoptedReplicators, originDescription, renderReplicator } from './replicators';
+import { adoptedReplicators, ancestryOf, originDescription, renderReplicator } from './replicators';
 import { customAccount } from './superstition';
 import { perceptionOf, perceivedAccount } from './perception';
 import { worldModelOf } from './sellarsian';
@@ -40,7 +40,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const word of knownConcepts(jobOf(c), site?.terrain)) out.push({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept' });
   for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
   for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
-  for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: renderReplicator(s, n), kind: 'practice' });
+  for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice' });
   for (const word of Object.values(termsFor(heritageOf(c).id))) if (typeof word === 'string') out.push({entityId:`concept:${word.toLowerCase()}`,text:word,kind:'concept'});
   return out;
 }
@@ -67,6 +67,12 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const position = c.cultural?.positions[replicator.id];
       const source = s.characters.find(p => p.id === position?.fromId);
       add(replicator.domain === 'etiology' ? 'mythic' : replicator.domain === 'precedent' ? 'institutional' : 'social', renderReplicator(s, replicator), `${source ? `Received from ${characterName(source, 0)}` : 'Own recorded version'} — ${originDescription(s, replicator)}${replicator.domain === 'etiology' ? ' — not established cause' : ''}`, replicator.domain === 'etiology' ? 0.4 : 0.7, replicator.id);
+      if (replicator.domain === 'apparatus') {
+        const install = g.apparatuses?.find(i => i.nodeId === replicator.id);
+        add('material', `${install ? `Installed locally; ${install.operations} paid operations recorded` : 'Known design; no local installation recorded'}. It needs ${replicator.payload.material}, ${replicator.payload.maintenance} per operation, and a completed ${replicator.payload.building}.`, 'Local apparatus records, not an automatic benefit', 0.9, `installation:${replicator.id}`);
+        add('institutional', `Designed for ${replicator.payload.niche.toLowerCase()}; attention favours ${replicator.payload.medium}. Dependence: ${replicator.payload.dependencies.length} held craft ${replicator.payload.dependencies.length === 1 ? 'lineage' : 'lineages'}.`, 'Recorded design requirements, not authority', 0.8, `design:${replicator.id}`);
+        for (const ancestor of ancestryOf(s, replicator).filter(n => n.id !== replicator.id)) add(ancestor.domain === 'etiology' ? 'mythic' : 'social', renderReplicator(s, ancestor), `Ancestral ${ancestor.domain} · ${originDescription(s, ancestor)}${ancestor.domain === 'etiology' ? ' · interpretation, not proven cause' : ''}`, ancestor.domain === 'etiology' ? 0.35 : 0.7, ancestor.id);
+      }
     }
     if (b) {
       const maker = s.characters.find(x => x.id === b.builderId);

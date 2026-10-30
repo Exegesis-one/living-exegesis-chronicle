@@ -7,6 +7,7 @@ import { resourcesAt } from './living-natural-history';
 import { depletion } from './becoming';
 import { adoptedReplicators, techniqueOutcome } from './replicators';
 import { observanceAt, culturalAlignment } from './cultural-effects';
+import { activeApparatusEffects } from './functional-niches';
 
 export type Drive = 'provision' | 'mastery' | 'kinship' | 'autonomy' | 'reverence' | 'restitution';
 export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' | 'clay' | 'fleece' | 'pelt' | 'goods';
@@ -57,7 +58,7 @@ const DRIVE_CUES: [Drive, RegExp][] = [
   ['restitution', /lost|stole|wrong|revenge|debt|ruin|curse/i], ['mastery', /work|art|skill|labour|build|craft|make/i],
 ];
 const nameOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'A neighbour';
-const tradeOf = (c: CharacterCard) => (c.entries.find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
+const tradeOf = (c: CharacterCard) => (c.entries.filter(e => e.field === 'Occupation').at(-1)?.value ?? 'neighbour').toLowerCase();
 
 /** The drive comes from the person's own formative reading, so it never changes between reloads. */
 export function driveOf(c: CharacterCard): Drive {
@@ -99,7 +100,7 @@ export function gatherFor(trade: string, terrain: string, fauna?: string): Mater
 
 const add = (st: Livelihood['stores'], m: Material, n: number) => ({ ...st, [m]: Math.max(0, (st[m] ?? 0) + n) });
 const foodIn = (st: Livelihood['stores']) => FOODS.reduce((n, f) => n + (st[f] ?? 0), 0);
-const logOn = (l: Livelihood, e: LifeEvent): Livelihood => ({ ...l, log: [...l.log, e].slice(-MAX_LIFE_LOG) });
+const logOn = (l: Livelihood, e: LifeEvent, retention = 0): Livelihood => ({ ...l, log: [...l.log, e].slice(-(MAX_LIFE_LOG + Math.min(4, Math.floor(retention)))) });
 const bond = (c: CharacterCard, id: string, by: number): CharacterCard => ({ ...c, bonds: { ...(c.bonds ?? {}), [id]: Math.max(-5, Math.min(5, (c.bonds?.[id] ?? 0) + by)) } });
 
 const ENVIRONMENT: Record<string, [string, number][]> = {
@@ -139,6 +140,8 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     let c = chars.get(id)!;
     let l = lifeOf(c);
     const community = communities.find(g => g.id === c.communityId);
+    const apparatus = community ? activeApparatusEffects(s, community) : undefined;
+    const retention = apparatus?.retention ?? 0;
     const site = world.infill.find(p => p.id === community?.siteId);
     const terrain = site?.terrain ?? 'open';
     const seed = hash(`${id}:${tick}:life`);
@@ -150,16 +153,19 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const source = site ? resourcesAt(s, site).find(r => r.value === nicheOf(tradeOf(c))?.resource) : undefined;
     // The land answers what is taken from it: a worked-out source yields less and wears the spirit.
     const spent = source ? depletion(s, community?.id, source.name) : 0;
-    const amount = Math.max(0, 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0) - (observance?.workCost ?? 0) - (spent >= 1 ? 1 : 0));
+    const legacyBoost = (community?.techs ?? []).some(t => !t.apparatus && (t.material === got || t.gathers === got)) ? 1 : 0;
+    const apparatusBoost = (seed % 1000) / 1000 < (apparatus?.resourceYield ?? 0) ? 1 : 0;
+    const amount = Math.max(0, 1 + (seed % 2) + legacyBoost + apparatusBoost - (observance?.workCost ?? 0) - (spent >= 1 ? 1 : 0));
     l = { ...l, stores: add(l.stores, got, amount) };
     if (source && spent >= 1) l = logOn({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'environment', text: `The ${source.name} near home is worked out; went farther for less` });
     else if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
     if (raw && seed % 3 === 0) {
       const method = adoptedReplicators(s, c).find(n => n.domain === 'technique' && n.payload.trade === tradeOf(c));
-      const outcome = techniqueOutcome(method, seed);
+      const original = techniqueOutcome(method, seed);
+      const outcome = { ...original, cost: Math.max(1, original.cost - ((seed % 1000) / 1000 < (apparatus?.stockSaving ?? 0) ? 1 : 0)) };
       const ware = WARES[raw][seed % WARES[raw].length] ?? 'worked goods';
-      l = logOn({ ...l, stores: add(add(l.stores, raw, -outcome.cost), 'goods', outcome.goods), morale: Math.max(0, Math.min(6, l.morale + (outcome.goods ? l.drive === 'mastery' ? 2 : 1 : -1))) }, { tick, kind: 'craft', text: outcome.goods ? `Worked ${raw} into ${ware}${outcome.cost < 3 ? ' using a stock-saving shortcut' : ''}` : `The shortened ${tradeOf(c)} method spoiled a batch of ${raw}` });
+      l = logOn({ ...l, stores: add(add(l.stores, raw, -outcome.cost), 'goods', outcome.goods), morale: Math.max(0, Math.min(6, l.morale + (outcome.goods ? l.drive === 'mastery' ? 2 : 1 : -1))) }, { tick, kind: 'craft', text: outcome.goods ? `Worked ${raw} into ${ware}${outcome.cost < original.cost ? ' using the maintained apparatus' : outcome.cost < 3 ? ' using a stock-saving shortcut' : ''}` : `The shortened ${tradeOf(c)} method spoiled a batch of ${raw}` }, retention);
       if (outcome.goods) l = { ...l, possessions: [...(l.possessions ?? []), ware].slice(-MAX_POSSESSIONS) };
     }
     // Eat from stores, else go hungry.
@@ -180,12 +186,13 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
       if (observance.partnerId) c = bond(c, observance.partnerId, 0.25);
     }
     // A neighbour of the same community: share, barter or refuse.
-    const neighbours = (community?.residents ?? []).filter(n => n !== id && chars.has(n));
+    const reached = site && (apparatus?.tradeReach ?? 0) > 0 ? communities.filter(g => g.id !== community?.id && world.infill.some(p => p.id === g.siteId && Math.hypot(p.x - site.x, p.y - site.y) <= 12 + (apparatus?.tradeReach ?? 0))).flatMap(g => g.residents) : [];
+    const neighbours = [...new Set([...(community?.residents ?? []), ...reached])].filter(n => n !== id && chars.has(n));
     const other = neighbours.length ? chars.get(neighbours[seed % neighbours.length]!)! : undefined;
     if (other) {
       let o = other; let ol = lifeOf(o);
       const alignment = culturalAlignment(s, c, o);
-      if (alignment !== 0) c = bond(c, o.id, alignment * 0.3);
+      if (alignment !== 0) c = bond(c, o.id, alignment * (0.3 + (apparatus?.coordination ?? 0) * 0.2));
       const need = l.food <= 2 || foodIn(l.stores) === 0;
       const theirFood = FOODS.find(f => (ol.stores[f] ?? 0) >= 2);
       if (need && theirFood && (o.bonds?.[id] ?? 0) >= 1) {

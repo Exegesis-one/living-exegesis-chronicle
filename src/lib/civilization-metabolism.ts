@@ -86,8 +86,9 @@ export function growApparatusEpoch(input: AmnesiacState): AmnesiacState {
   if (!input.world || input.world.ticks % EPOCH_TICKS !== 0) return input;
   let s = ensureKnowledge(input); const tick = input.world.ticks;
   for (const original of input.world.communities) {
-    let g = s.world?.communities.find(g => g.id === original.id);
-    if (!g || g.metabolism?.lastEpoch === tick) continue;
+    const found = s.world?.communities.find(g => g.id === original.id);
+    if (!found || found.metabolism?.lastEpoch === tick) continue;
+    let g: Community = found;
     const tech = proposeApparatus(s, g, tick);
     g = { ...g, metabolism: { ...g.metabolism, lastEpoch: tick }, ...(tech ? { techs: [...(g.techs ?? []), tech] } : {}) };
     if (!s.world) break;
@@ -107,8 +108,9 @@ export function integrateApparatus(input: AmnesiacState): AmnesiacState {
   if (!input.world || input.world.ticks % INTEGRATION_TICKS !== 0) return input;
   let s = input; const tick = input.world.ticks;
   for (const original of input.world.communities) {
-    let g = s.world?.communities.find(g => g.id === original.id);
-    if (!g || g.metabolism?.lastIntegration === tick) continue;
+    const found = s.world?.communities.find(g => g.id === original.id);
+    if (!found || found.metabolism?.lastIntegration === tick) continue;
+    let g: Community = found;
     const installs = [...(g.apparatuses ?? [])];
     for (const c of peopleOf(s, g)) {
       const node = adoptedReplicators(s, c).find((n): n is ApparatusReplicator => n.domain === 'apparatus' && n.tick < tick && !installs.some(i => i.nodeId === n.id) && dependenciesAvailable(s, c, n));
@@ -131,9 +133,10 @@ export function growApparatusPulse(input: AmnesiacState): AmnesiacState {
   if (!input.world || input.world.ticks % PULSE_TICKS !== 0) return input;
   let s = input; const tick = input.world.ticks;
   for (const original of input.world.communities) {
-    let g = s.world?.communities.find(g => g.id === original.id);
-    if (!g || g.metabolism?.lastPulse === tick || !g.apparatuses?.length) continue;
-    const installs = g.apparatuses.map(install => {
+    const found = s.world?.communities.find(g => g.id === original.id);
+    if (!found || found.metabolism?.lastPulse === tick || !found.apparatuses?.length) continue;
+    let g: Community = found;
+    const installs = found.apparatuses.map(install => {
       if (install.installedTick >= tick || install.lastOperationTick === tick) return install;
       const node = s.world?.knowledge?.nodes.find((n): n is ApparatusReplicator => n.id === install.nodeId && n.domain === 'apparatus');
       const operator = s.characters.find(c => c.id === install.operatorId && c.diedAt === undefined && g.residents.includes(c.id));
