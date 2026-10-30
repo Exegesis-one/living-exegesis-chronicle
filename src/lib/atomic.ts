@@ -185,3 +185,4 @@ export function createCascadeCollapseSystem(initialValue: number = 0.6): AtomicS
     { id: "c4", agentId: "panic_amplifier",  signalId: "sell_pressure", direction: "amplify", strength: 0.3, delay: 0 },
   ];
   return { signals, agents, couplings, tick: 0, pendingEffects: [] };
+}

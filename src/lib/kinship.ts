@@ -6,6 +6,7 @@ import { hash } from './library';
 import { chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { lifeOf, type Material } from './livelihood';
 import { personName } from './naming';
+import { uniquePersonName, rawName } from './unique-names';
 import { ownedItems } from './inventory';
 import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
@@ -122,7 +123,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     const recursive = readingForCitation({ ...s, world }, g, mother.memory?.citation.cite ?? mother.entries[0]?.citation.cite ?? '');
     const localText = generationText(recursive, text);
     const given = personName(`${localText} ${id}`, tick % 7, fem, dialectIndex).name.split(/\s+/)[0] ?? 'Child';
-    const name = `${given} ${surnameOf(father)}`;
+    const name = uniquePersonName(`${given} ${fk.lineage}`, id, localText, [...chars.values()].map(rawName), dialectIndex);
     const share = (p: CharacterCard) => Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, Math.floor((v ?? 0) / 3)])) as Partial<Record<Material, number>>;
     const keep = (p: CharacterCard, given: Partial<Record<Material, number>>) => ({ ...lifeOf(p), stores: Object.fromEntries(Object.entries(lifeOf(p).stores).map(([m, v]) => [m, (v ?? 0) - (given[m as Material] ?? 0)])) });
     const fromM = share(mother), fromF = share(father);
@@ -160,7 +161,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       const tfem = hash(`${tid}#sex`) % 2 === 1;
       const tgiven0 = personName(`${localText} ${tid}`, (tick + 3) % 7, tfem, dialectIndex).name.split(/\s+/)[0] ?? 'Twin';
       const tgiven = tgiven0 === given ? `${tgiven0}${tfem ? 'a' : 'o'}` : tgiven0;
-      const tname = `${tgiven} ${surnameOf(father)}`;
+      const tname = uniquePersonName(`${tgiven} ${fk.lineage}`, tid, localText, [...[...chars.values()].map(rawName), name], dialectIndex);
       twinName = tname;
       const tcap = divergentCapacities(capacities, parentMean(mother, father), tid);
       const tf = inheritFigure(tid, mother, father);
