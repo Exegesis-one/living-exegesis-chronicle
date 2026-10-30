@@ -6,7 +6,6 @@
 import { hash } from './library';
 import { characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { CAPACITY_WORDS, capacitiesOf, type Capacities, type Capacity } from './niche';
-import { lifeOf } from './livelihood';
 import { renderReplicator } from './replicators';
 
 const nameOf = (c: CharacterCard) => characterName(c, 0);
@@ -121,7 +120,7 @@ export function becomingOf(s: AmnesiacState, c: CharacterCard): BecomingSection[
   const passed = carriers.length ? [`${carriers.slice(0, 4).map(nameOf).join(', ')}${carriers.length > 4 ? ` and ${carriers.length - 4} more` : ''} now keep${carriers.length === 1 ? 's' : ''} something learned from them.`] : [];
   if (got.length + refused.length + passed.length) out.push({ label: 'Practices received and passed on', lines: [...got, ...refused, ...passed] });
   // Fortune: the material state these causes left.
-  const l = lifeOf(c);
+  const l = c.life ?? { food: 3, morale: 3, coins: 0 };
   out.push({ label: 'Where it has left them', lines: [`${l.food <= 2 ? 'Hungry' : l.food >= 6 ? 'Well fed' : 'Getting by'}, ${l.morale <= 1 ? 'low in spirit' : l.morale >= 5 ? 'in good heart' : 'even in temper'}, with ${l.coins ?? 0} coin${(l.coins ?? 0) === 1 ? '' : 's'}.`] });
   return out;
 }
