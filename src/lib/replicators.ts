@@ -12,16 +12,17 @@ export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique
 export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
 export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string } }
-export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily' } }
+export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily'; binding?: { domain: 'technique' | 'etiology' | 'precedent'; nodeId: string } } }
 export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish'; communal: boolean } }
 export type CulturalReplicator = TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
 export interface CulturalPosition { attention: number; adoption: number; rejection: number; fromId?: string; tick: number }
-export interface ResidentCulture { positions: Record<string, CulturalPosition> }
+export interface ResidentCulture { positions: Record<string, CulturalPosition>; horizonVersion?: 1 }
 export interface WorldKnowledgeGraph { version: 1; nodes: CulturalReplicator[]; lastTick: number; scannedEvents: number }
 export const ADOPTION_THRESHOLD = 0.1;
 export const MAX_POSITIONS = 16;
 export const MAX_VARIANTS_PER_FAMILY = 12;
 export const CULTURAL_STEPS = 4;
+export const RESIDENTS_PER_CULTURAL_STEP = 12;
 export const unit = (n: number) => Math.max(0, Math.min(1, Math.round(n * 1000) / 1000));
 export const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? 'neighbour';
 const graphIndexes = new WeakMap<CulturalReplicator[], Map<string, CulturalReplicator>>();
@@ -47,7 +48,7 @@ export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): strin
     case 'lexicon': return `“${n.payload.phonemes.join('')}” names ${n.payload.referent}.`;
     case 'precedent': return `The decision of year ${ledgerOf(s).find(e => e.id === n.payload.eventId)?.year ?? '?'} is ${n.payload.force === 'example' ? 'an example' : 'held binding'} for ${n.payload.scope}.`;
     case 'etiology': { const e = ledgerOf(s).find(e => e.id === n.payload.eventId); const causes = { unknown: 'its cause remains unknown', conduct: 'some attribute it to how people behaved', warning: 'some retell it as a warning', ancestral: 'some give it an ancestral meaning' }; const anchor = n.payload.anchorPersonId ? s.characters.find(c => c.id === n.payload.anchorPersonId) : undefined; return `The account of ${e?.kind ?? 'an unavailable event'} in year ${e?.year ?? '?'}: ${causes[n.payload.cause]}${anchor ? `, naming ${characterName(anchor, 0)} in the retelling` : ''}.`; }
-    case 'ritual': return `${originDescription(s, n)} Kept by ${n.payload.participation}, ${n.payload.frequency === 'occasion' ? 'on its original occasion' : n.payload.frequency === 'season' ? 'each season' : 'daily'}.`;
+    case 'ritual': { const bound = n.payload.binding ? graphIndex(s.world?.knowledge?.nodes ?? []).get(n.payload.binding.nodeId) : undefined; return `${originDescription(s, n)} Kept by ${n.payload.participation}, ${n.payload.frequency === 'occasion' ? 'on its original occasion' : n.payload.frequency === 'season' ? 'each season' : 'daily'}.${bound && bound.domain !== 'ritual' ? ` Joined to this practice: ${renderReplicator(s, bound)}${bound.domain === 'etiology' ? ' This association is a retelling, not a cause.' : ''}` : ''}`; }
     case 'architecture': { const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId); return `The form of ${b?.name ?? 'a recorded building'}, ${n.payload.adaptation === 'original' ? 'following the original design' : n.payload.adaptation === 'reuse-stock' ? 'adapted to reuse stock' : 'with its finishing omitted'}${n.payload.communal ? ', maintained together' : ', maintained by the household'}.`; }
   }
 }
@@ -83,7 +84,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     for (const id of holders) { const c = chars.get(id); if (!c || c.diedAt !== undefined) continue;
       const positions = { ...(c.cultural?.positions ?? {}), [n.id]: { attention: n.salience, adoption: 0.8, rejection: 0, tick } };
       const kept = Object.entries(positions).sort((a, b) => b[1].adoption - a[1].adoption || b[1].tick - a[1].tick).slice(0, MAX_POSITIONS);
-      chars.set(id, { ...c, cultural: { positions: Object.fromEntries(kept) } });
+      chars.set(id, { ...c, cultural: { ...c.cultural, positions: Object.fromEntries(kept) } });
     }
   };
   const base = (id: string, c: CharacterCard, origin: Origin, fidelity: number, salience: number): ReplicatorBase => ({ id, familyId: id, origin, originPersonId: c.id, contributorId: c.id, communityId: c.communityId ?? s.playerCommunityId ?? '', parentIds: [], tick, generation: 0, fidelity, salience, prestige: unit(0.2 + (lifeOf(c).coins ?? 0) / 50) });
@@ -114,6 +115,29 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
   for (const b of s.world.buildings ?? []) {
     const c = chars.get(b.builderId); if (!c || b.completedTick === undefined) continue;
     add({ ...base(`rep-building-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.9, 0.2), domain: 'architecture', payload: { buildingId: b.id, adaptation: 'original', communal: b.kind === 'hall' } }, [c.id]);
+  }
+  // A horizon is received once from actual holders, never assigned eyewitness status.
+  // Use a snapshot so this pass cannot invent chains through newly assigned positions.
+  const snapshot = [...chars.values()];
+  const holders = new Map<string, CharacterCard[]>();
+  for (const c of snapshot) if (c.diedAt === undefined) for (const [id, p] of Object.entries(c.cultural?.positions ?? {})) if (p.adoption > ADOPTION_THRESHOLD) holders.set(id, [...(holders.get(id) ?? []), c]);
+  for (const c of snapshot) {
+    if (c.diedAt !== undefined || !c.communityId || c.cultural?.horizonVersion === 1) continue;
+    const positions = { ...c.cultural?.positions };
+    const kin = new Set([...(c.kin?.parents ?? []), ...(c.kin?.children ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : [])]);
+    const candidates = nodes.filter(n => n.extinctAt === undefined && !positions[n.id]).flatMap(n => {
+      const source = holders.get(n.id)?.filter(p => p.id !== c.id && (p.communityId === c.communityId || kin.has(p.id) || c.bonds?.[p.id] !== undefined)).sort((a, b) => Number(kin.has(b.id)) - Number(kin.has(a.id)) || (c.bonds?.[b.id] ?? 0) - (c.bonds?.[a.id] ?? 0) || a.id.localeCompare(b.id))[0];
+      return source ? [{ n, source }] : [];
+    });
+    const domains: ReplicatorDomain[] = ['ritual', 'lexicon', 'technique', 'etiology', 'precedent', 'architecture'];
+    for (let round = 0; round < 3; round++) for (const domain of domains) {
+      if (Object.keys(positions).length >= MAX_POSITIONS) break;
+      const chosen = candidates.filter(x => x.n.domain === domain && !positions[x.n.id]).sort((a, b) => Number(b.n.domain === 'technique' && b.n.payload.trade === tradeOf(c)) - Number(a.n.domain === 'technique' && a.n.payload.trade === tradeOf(c)) || a.n.id.localeCompare(b.n.id))[0];
+      if (!chosen) continue;
+      const trust = c.bonds?.[chosen.source.id] ?? 0;
+      positions[chosen.n.id] = { attention: chosen.n.salience, adoption: trust < -1 ? 0 : unit(0.3 + Math.max(0, trust) * 0.04 + (kin.has(chosen.source.id) ? 0.15 : 0)), rejection: trust < -1 ? 0.5 : 0, fromId: chosen.source.id, tick };
+    }
+    chars.set(c.id, { ...c, cultural: { positions, horizonVersion: 1 } });
   }
   return { ...s, characters: [...chars.values()], world: { ...s.world, knowledge: { version: 1, nodes, lastTick: s.world.knowledge?.lastTick ?? -1, scannedEvents: events.length } } };
 }
