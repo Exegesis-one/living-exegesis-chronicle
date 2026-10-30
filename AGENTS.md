@@ -30,7 +30,7 @@
 - Accepted barter is recorded in resident memory; action grounding resolves items before bargaining, so speech never invents transfers.
 - Speech lives in the conversation archive, never the ledger; the ledger fence keeps it out of evidence while keeping real transactions/rulings.
 - `jurisdiction.ts` selects operations before retrieval; `conversation-context.ts` closes drawers and follows one supported edge per press. `dialogue-gloss.ts` addresses displayed speech with per-reply evidence snapshots and a 5W1H prism: qualified descriptions are particulars (de re), bare heads may be asked as the idea in the resident’s community (de dicto), never dictionary entries; glosses never become historical facts.
-- Question-led play shares pure `followups.ts` and `settlement-inquiries.ts`: social continuations use pending moves, explanatory continuations use exact evidence pointers, and field notes derive gaps from the fenced ledger or saved attention boundaries; a lead selects a living resident and pre-fills a question without inventing a quest or outcome.
+- `followups.ts`/`settlement-inquiries.ts` derive continuations and leads from pending moves, evidence pointers and the fenced ledger; leads pre-fill a question, never invent quests.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 
 - Deep ecology shares `living-natural-history.ts` across surveys, surroundings and resource niches; opening region anchors seed bounded biological prehistory, all species ancestry is retained, and human institutions branch only through resource/social prerequisites so infill never rewrites origins.
