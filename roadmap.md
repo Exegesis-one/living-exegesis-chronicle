@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Unified atomic pressure and cultural depth
+- [ ] Build deterministic signal/agent/coupling transitions, five-channel extraction, pressure integrals and compound geometry tests.
+- [ ] Ground multiple founding customs and evolving superstition/religion in local atoms and recorded pressure; connect existing cultural knowledge and visible references.
+- [ ] Prevent duplicate resident names and repair legacy collisions without changing citations or identities.
+- [ ] Verify real world generation, active evolution and save/reload; run focused regressions.
 ## Pervasive process ecology
 - [x] Broaden resident horizons once from real local/connected holders, with sparse saved positions and actual source attribution; rotate 12 encounters across kin/craft/trade/bond/neighbour channels.
 - [x] Add strain-bound, typed two-parent ritual concrescence; observance changes work time/morale and shared bonds, divergent variants create social friction, and adoption contributes strongly to cultural pressures.
