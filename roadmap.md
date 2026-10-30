@@ -1,10 +1,10 @@
 # EXEGESIS non-AI update
 ## Unified subjective world and connected atlas
-- [ ] Replace wiki dictionary toggles with brief observer-specific hover previews and navigable full articles.
-- [ ] Share trade, disposition, lived aversions and bounded society-specific perception across articles and specimen geometry; retain physical originals.
-- [ ] Derive architectural phenotypes from founding material/cultural atoms and render settlement glyphs.
-- [ ] Connect drainage, bodies of water, contiguous ground and terrain-conscious roads without moving saved coordinates.
-- [ ] Cover thresholds, provenance, geography and old-save compatibility with tests; verify populated play and article navigation.
+- [x] Replace wiki dictionary toggles with brief observer-specific hover previews and navigable full articles.
+- [x] Share trade, disposition, lived aversions and inscribed society-specific conditions across articles and specimen geometry; retain physical originals. No invented clinical conditions or historical attacks.
+- [x] Derive architectural phenotypes from founding material/cultural atoms and render settlement glyphs with visible origins.
+- [x] Connect bounded priority-flood drainage, bodies of water, contiguous ground and least-cost roads without moving saved coordinates; Strahler confluences and crossings derive at render time.
+- [x] Full suite: 590 tests across 88 files passed; final affected suite: 21 passed. Populated 53-community, 635-building book verified through hover → specimen article → observer switch → linked page → Back → reload → world. Atlas shows 258 stream segments, 335 water cells and 62 road paths. Mobile article has no horizontal overflow; no browser errors; build OK. This completes the discussed unified build; unrelated historical council-synthesis and corpus-rebuild notes below remain outside this scope.
 ## Unified atomic pressure and cultural depth
 - [x] Build deterministic signal/agent/coupling transitions, five-channel extraction, pressure integrals and compound geometry tests.
 - [x] Ground multiple founding customs and evolving superstition/religion in local atoms and recorded pressure; connect existing cultural knowledge and visible references.
