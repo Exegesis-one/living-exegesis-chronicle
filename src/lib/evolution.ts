@@ -5,73 +5,23 @@
 import { hash, rng, uniqueId } from './library';
 import { characterName, chronicleYear, landCapacity, readAt, rollDice, type AmnesiacState, type CharacterCard, type Citation, type Community, type JournalEntry, type SettlementBuilding } from './amnesiac';
 import { surveyBorder, withinSurvey } from './atlas';
-import { capacitiesOf, groundOf, nicheOf, nicheContext, rankNiches, ILLICIT_TRADES } from './niche';
-import { resourcesAt } from './living-natural-history';
+import { capacitiesOf, nicheOf, nicheContext, rankNiches, ILLICIT_TRADES } from './niche';
+import { proposeApparatus } from './civilization-metabolism';
 import { emergingCustoms, evolveCulture } from './culture';
-import { lifeOf, type Material } from './livelihood';
+import { lifeOf } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
 import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
 export const NEGLECT_TICKS = 9;
-export interface Technology { id: string; name: string; building: string; detail: string; material: Material; gathers?: Material; substance: string; depth: number; parents?: string[]; inventorId: string; tick: number }
-
-/** Substances a place may offer, read from its ground; inventions are named after what is really there. */
-const SUBSTANCES: [RegExp, string, Material][] = [
-  [/peat|turf/i, 'peat', 'timber'], [/salt|brine/i, 'salt', 'goods'], [/reed|rush|sedge/i, 'reed', 'timber'], [/slate/i, 'slate', 'stone'],
-  [/chalk|lime/i, 'lime', 'stone'], [/clay|silt/i, 'clay', 'clay'], [/eel/i, 'eel', 'fish'], [/trout|pike|fish/i, 'fish', 'fish'],
-  [/bee|honey/i, 'honey', 'herbs'], [/hazel|willow|osier|coppice/i, 'withy', 'timber'], [/oak|alder|birch|tree|wood/i, 'oak', 'timber'],
-  [/goat|sheep|fleece|wool/i, 'wool', 'fleece'], [/deer|hare|boar|pelt/i, 'hide', 'pelt'], [/bog|iron|rust/i, 'bog iron', 'stone'],
-  [/kelp|weed|seal/i, 'kelp', 'goods'], [/grain|barley|stubble|field/i, 'barley', 'grain'], [/herb|flower|heath|gorse/i, 'herb', 'herbs'],
-  [/stone|flint|scree|gravel|cairn/i, 'flint', 'stone'], [/pony|ponies|horse/i, 'horse', 'pelt'], [/water|spring|brook|stream|river/i, 'water', 'goods'],
-];
-/** Processes; each turns a substance into a technique and the house that does it. */
-const PROCESSES: [string, string, string, string][] = [
-  ['smoking', 'smokehouse', 'with racks under a louvred roof', 'fish eel hide herb'], ['drying', 'drying loft', 'with slatted floors open to the wind', 'fish eel herb reed peat honey barley kelp'], ['boiling', 'boiling shed', 'with pans set over a long hearth', 'salt kelp water honey'],
-  ['pressing', 'press house', 'with a screw press and draining trough', 'honey barley herb oak'], ['firing', 'kiln', 'with a vaulted firing chamber', 'clay lime flint slate bog iron'], ['weaving', 'weaving shed', 'with looms set under high windows', 'wool reed withy'],
-  ['fermenting', 'cellar', 'with vats sunk into the cool floor', 'barley honey herb'], ['splitting', 'riving shed', 'with benches of wedges and mallets', 'slate oak withy flint'], ['grinding', 'grinding house', 'with millstones turned by hand or beast', 'barley lime flint salt water'],
-  ['tanning', 'tan yard', 'with pits of bark liquor', 'hide oak'], ['dyeing', 'dye house', 'with coppers of coloured liquor', 'wool herb oak kelp'], ['casting', 'foundry', 'with sand moulds and a crucible hearth', 'bog iron clay'],
-  ['salting', 'salting house', 'with tubs of brine along the wall', 'fish eel hide'], ['carving', 'carving shop', 'with a bench under the window', 'oak hide flint slate'], ['breeding', 'stud yard', 'with paddocks and a covering barn', 'horse wool hide'],
-];
-/** Ways two known techniques compound into a third, so the set keeps growing. */
-const COMPOUNDS: [string, string][] = [['{a}-fired {b}', 'heated by {a}'], ['{a}-driven {b}', 'turned by {a}'], ['{b} sealed with {a}', 'sealed with {a}'], ['{b} by {a} measure', 'gauged by {a} measures'], ['{a}-lined {b}', 'lined with {a}']];
+export type { Technology } from './apparatus-types';
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? '';
-const pick = <T,>(xs: readonly T[], n: number) => xs[(n >>> 0) % xs.length]!;
 const cite = (seed: number, note: string): Citation => { const r = readAt(rollDice(rng(seed))); return { text: r.text, cite: r.cite, note }; };
 
-/** One invention attempt by the settlement's most inventive person. */
-export function inventFor(s: AmnesiacState, g: Community, tick: number): Technology | undefined {
-  const known = g.techs ?? [];
-  if (known.length >= MAX_TECHS) return undefined;
-  const people = g.residents.map(id => s.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);
-  const inventive = (c: CharacterCard) => { const k = capacitiesOf(c); return k.cunning + k.plasticity + ((g.culture?.openness ?? 0) > 0 ? 1 : 0); };
-  const inventor = [...people].sort((a, b) => inventive(b) - inventive(a) || a.id.localeCompare(b.id))[0];
-  if (!inventor || inventive(inventor) < 2 || people.length < 3 + known.length) return undefined;
-  const seed = hash(`${g.id}#invent#${tick}`);
-  const ground = groundOf(s, g);
-  const home = s.world?.infill.find(p => p.id === g.siteId);
-  const resources = home ? resourcesAt(s, home) : [];
-  const evolved: [RegExp, string, Material][] = resources.filter(r => ['fibre', 'timber', 'milk', 'narcotic', 'pigment'].includes(r.value)).map(r => [/./, `${r.name} ${r.value === 'fibre' ? 'wool' : r.value === 'timber' ? 'oak' : r.value === 'milk' ? 'honey' : 'herb'}`, r.value === 'fibre' ? 'fleece' : r.value === 'timber' ? 'timber' : 'herbs']);
-  const local = [...SUBSTANCES.filter(([re]) => re.test(ground)), ...evolved];
-  if (!local.length) return undefined;
-  // Once two techniques exist the inventive combine them; otherwise they apply a process to a local substance.
-  if (known.length >= 2 && seed % 2 === 0) {
-    const a = pick(known, seed >>> 3), b = pick(known.filter(t => t.id !== a.id), seed >>> 7);
-    const [form, how] = pick(COMPOUNDS, seed >>> 11);
-    const name = form.replace('{a}', a.substance).replace('{b}', b.name);
-    if (known.some(t => t.name === name)) return undefined;
-    return { id: `${g.id}-tech-${known.length}`, name, building: `${b.building.split(' (')[0]} (${a.substance})`, detail: `${b.detail}, ${how.replace('{a}', a.substance)}`, material: b.material, gathers: a.material, substance: b.substance, depth: Math.max(a.depth, b.depth) + 1, parents: [a.id, b.id], inventorId: inventor.id, tick };
-  }
-  const [, substance, material] = pick(local, seed >>> 5);
-  const fitting = PROCESSES.filter(p => p[3].split(' ').some(w => substance.includes(w)));
-  if (!fitting.length) return undefined;
-  const [process, house, detail] = pick(fitting, seed >>> 9);
-  const name = `${substance} ${process}`;
-  if (known.some(t => t.name === name)) return undefined;
-  return { id: `${g.id}-tech-${known.length}`, name, building: `${substance} ${house}`, detail, material, substance, depth: 1, inventorId: inventor.id, tick };
-}
+/** Compatibility entry: proposals now follow functional pressure and held cultural parents. */
+export const inventFor = proposeApparatus;
 
 function placeNear(s: AmnesiacState, g: Community, buildings: SettlementBuilding[], key: string) {
   const site = s.world?.infill.find(p => p.id === g.siteId); const border = surveyBorder(s.places);
@@ -120,15 +70,7 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       g = { ...g, customs: [...g.customs, { text, citation: { ...citation, note: text } }] };
       events.push({ id: `custom-${g.id}-${tick}`, year, tick, kind: 'custom', text: `${g.name} took up a new custom: ${text}`, motifs: ['memory'], citation: { ...citation, note: text }, settlementId: g.id, witnesses: g.residents.slice(0, 3) });
     }
-    // Invention.
-    const tech = (hash(`${g.id}#try#${tick}`) >>> 0) % 3 === 0 ? inventFor({ ...input, characters: [...chars.values()] }, g, tick) : undefined;
-    if (tech) {
-      const who = characterName(chars.get(tech.inventorId)!, 0);
-      const citation = cite(hash(`${tech.id}#cite`), `${who} devised ${tech.name}.`);
-      g = { ...g, techs: [...(g.techs ?? []), tech] };
-      events.push({ id: `invention-${tech.id}`, year, tick, kind: 'invention', text: `${who} of ${g.name} devised ${tech.name}`, motifs: ['memory'], citation, settlementId: g.id, witnesses: [tech.inventorId] });
-      note(`Invention at ${g.name}`, `${who} devised ${tech.name}${tech.parents ? ', joining two older techniques' : ''}.`, citation);
-    }
+    // Invention runs on the slower civilization epoch, after cultural transmission.
     const mine = buildings.filter(b => b.communityId === g.id);
     // Lifecycle: an absent maker's workshop is neglected, then repurposed for a waiting need, or left to ruin and cleared.
     const present = new Set(g.residents);

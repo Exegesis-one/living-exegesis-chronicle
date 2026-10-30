@@ -3,6 +3,8 @@ import { starterKit } from './starter-kit';
 import { runTransmissionTick, ensureAtomicFoundations } from './atomic-culture';
 import { repairCharacterNames, uniquePersonName, rawName } from './unique-names';
 import { growTransmission } from './transmission';
+import { growApparatusPulse, integrateApparatus, growApparatusEpoch } from './civilization-metabolism';
+import type { ApparatusInstallation, CivilizationMetabolism } from './apparatus-types';
 import type { ResidentCulture, WorldKnowledgeGraph } from './replicators';
 import { runCrystallizationPass } from './pass2-generation-tick';
 import { growAttentionalLearning, trainResidents, type ResidentAttention } from './attentional-learning';
@@ -46,7 +48,7 @@ export interface SheetEntry { section: Section; field: string; value: string; po
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
 export interface CharacterCard { originalName?: string; id: string; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[] }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
+export interface Community { apparatuses?: ApparatusInstallation[]; metabolism?: CivilizationMetabolism; atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
 export interface LivingAtlas { knowledge?: WorldKnowledgeGraph; ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[]; masterMyth?: MasterMyth; civic?: CivicState }
 export const ATLAS_GROWTH_MS = 5_000;
@@ -348,8 +350,14 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
-  const next = growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))))))));
-  return runCrystallizationPass(growTransmission(runTransmissionTick(repairCharacterNames(next))));
+  // Established material operations precede social intake and new invention.
+  let next = growApparatusPulse(growEcology(growAtlasPopulation(s)));
+  next = growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(next)))));
+  next = growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(next)))));
+  next = growTransmission(runTransmissionTick(repairCharacterNames(next)));
+  next = integrateApparatus(next);
+  next = growApparatusEpoch(next);
+  return runCrystallizationPass(next);
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
