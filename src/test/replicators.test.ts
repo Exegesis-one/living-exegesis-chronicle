@@ -176,7 +176,7 @@ describe('pervasive cultural horizons and consequences', () => {
   });
   it('adoption pressures materially shift culture while the same ground and people stay fixed', () => {
     const s = ensureKnowledge(fixture()), g = s.world?.communities[0]; if (!g) throw new Error('No town');
-    const stripped = { ...s, characters: s.characters.map(c => ({ ...c, cultural: undefined })) };
+    const stripped = { ...s, characters: s.characters.map(c => { const { cultural: _cultural, ...rest } = c; return rest; }) };
     expect(culturalPressure(s, g)).not.toEqual(culturalPressure(stripped, g));
   });
 });

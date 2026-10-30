@@ -1,5 +1,5 @@
 import { codexCitation } from '@/lib/codex';
-import { chronicleYear, type AmnesiacState, type JournalEntry } from '@/lib/amnesiac';
+import { chronicleYear, type AmnesiacState, type JournalEntry, type CharacterCard } from '@/lib/amnesiac';
 import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
 import { TextFolio } from './TextFolio';
@@ -41,7 +41,7 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
         <details className="mt-3"><summary className="label cursor-pointer">Living cultural threads</summary>
           <p className="label mt-2">Received forms · not historical verdicts</p>
           {(() => {
-            const carriers = g.residents.map(id => s.characters.find(c => c.id === id)).filter(c => c !== undefined && c.diedAt === undefined);
+            const carriers = g.residents.map(id => s.characters.find(c => c.id === id)).filter((c): c is CharacterCard => c !== undefined && c.diedAt === undefined);
             const nodes = [...new Map(carriers.flatMap(c => adoptedReplicators(s, c).map(n => [n.id, n] as const))).values()].sort((a, b) => b.salience - a.salience).slice(0, 8);
             return nodes.map(n => <div key={n.id} className="mt-3 border-l border-indigo/30 pl-3"><p>{renderReplicator(s, n)}</p><p className="label">Carried by {carriers.filter(c => (c.cultural?.positions[n.id]?.adoption ?? 0) > 0.1).map(c => c.entries.filter(e => e.field === 'Name').at(-1)?.value ?? c.id).join(', ')}{n.parentIds.length > 1 ? ` · ${n.parentIds.length} joined traces` : ''}</p></div>);
           })()}
