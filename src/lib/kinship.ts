@@ -11,6 +11,7 @@ import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
 import { figureFor, FIGURE_OPTIONS, inheritFigure, type FigureSlot } from './portrait';
 import { personalMemory } from './memory';
+import { divergentCapacities, parentMean } from './becoming';
 import { generationText, readingForCitation, retainReading } from './recursive-reading';
 
 export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number; /** Which parent each inherited bodily feature came from. */ features?: Partial<Record<string, 'mother' | 'father' | 'own'>> }
@@ -153,12 +154,14 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     // the first took, and each parent's favour falls on a different child, seeding household triads.
     const tid = `${id}-twin`, twinned = (hash(`${id}#twin`) >>> 0) % 6 === 0;
     const born = [id];
+    let twinName = '';
     let mBonds = mother.bonds ?? {}, fBonds = father.bonds ?? {};
     if (twinned) {
       const tfem = hash(`${tid}#sex`) % 2 === 1;
       const tgiven0 = personName(`${localText} ${tid}`, (tick + 3) % 7, tfem, dialectIndex).name.split(/\s+/)[0] ?? 'Twin';
       const tgiven = tgiven0 === given ? `${tgiven0}${tfem ? 'a' : 'o'}` : tgiven0;
       const tname = `${tgiven} ${surnameOf(father)}`;
+      twinName = tname;
       const tcap = divergentCapacities(capacities, parentMean(mother, father), tid);
       const tf = inheritFigure(tid, mother, father);
       const key = trade.toLowerCase();
@@ -188,7 +191,6 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     put({ ...father, bonds: fBonds, kin: { ...fk, children: [...(fk.children ?? []), ...born] }, life: keep(father, fromF) });
     put(child);
     world.communities = world.communities.map(x => x.id === g.id ? { ...retainReading(x, recursive), residents: [...x.residents, ...born] } : x);
-    const twinName = twinned ? characterName(chars.get(tid)!, 0) : '';
     events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, ...born], text: `${name}${twinned ? ` and ${twinName}, twins,` : ''} ${twinned ? 'were' : 'was'} born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
   }
   const order = [...s.characters.map(c => c.id), ...[...chars.keys()].filter(id => !s.characters.some(c => c.id === id))];
