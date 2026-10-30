@@ -1,9 +1,9 @@
 # EXEGESIS non-AI update
 ## Civilization metabolism
-- [ ] Derive culture-mediated functional niche pressures and sensory attention; benchmark five contrasting cultures.
-- [ ] Couple apparatus inventions, dependencies, borrowing and mutation to the shared cultural graph with traceable ancestry.
-- [ ] Order active pulses, cultural integration and slower invention; apply established apparatus consequences on later pulses with costs and maintenance.
-- [ ] Expose problems, apparatus lineage and actual consequences in resident accounts; verify save/reload, old books, deterministic tests and populated play.
+- [x] Derive culture-mediated functional niche pressures and sensory attention; five contrasting benchmark cultures select communication/scent, observation/aerial, memory/inscription, observation/water and measurement/inscription through the same proposal grammar.
+- [x] Couple new apparatus inventions, dependencies, borrowing and mutation to the shared cultural graph with traceable craft/custom ancestry. Existing legacy technologies remain unchanged, without fabricated histories or retrospective installations.
+- [x] Order paid material pulses (2 ticks), social installation (12) and slower invention (24); completed workshops and real stores gate installation/maintenance, with effects on subsequent pulses: resource work, stock saving, trade reach, nearby resource observation, memory retention and coordination.
+- [x] Expose problems, apparatus lineage and actual consequences in resident accounts. All 606 tests across 89 files pass; populated 180-person, 57-community book has 296 designs, 59 holders, five installations and two operating instruments. Played import → keeper → instrument article → return → Save → reload, with no page errors; preview build OK. Five benchmarks demonstrate the first bounded grammar, not proof of unlimited technological divergence; wider ecology transforms and standalone scavenging economics remain separate work.
 ## Unified subjective world and connected atlas
 - [x] Replace wiki dictionary toggles with brief observer-specific hover previews and navigable full articles.
 - [x] Share trade, disposition, lived aversions and inscribed society-specific conditions across articles and specimen geometry; retain physical originals. No invented clinical conditions or historical attacks.
