@@ -13,6 +13,10 @@ import { hash } from './library';
 import type { SchemaKind } from './schemas';
 import { adoptedReplicators, originDescription, renderReplicator } from './replicators';
 import { customAccount } from './superstition';
+import { perceptionOf, perceivedAccount } from './perception';
+import { worldModelOf } from './sellarsian';
+import { termsFor } from './folio-lexicon';
+import { heritageOf } from './corpus-reasoning';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -23,12 +27,13 @@ const jobOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field =
 export const subjectKeyOf = (t: string) => t.toLowerCase().replace(/^(?:the|a|an|our|my)\s+/, '').replace(/[^a-z\s'-]/g, '').trim().split(/\s+/).map(normalise).join(' ');
 const matches = (text: string, subject: string) => subjectKeyOf(text).split(/\s+/).some(w => w.length > 2 && subject.split(/\s+/).includes(w));
 export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[] {
-  const g = s.world?.communities.find(x => x.id === c.communityId);
+  const g = s.world?.communities.find(x => x.id === (c.communityId ?? s.playerCommunityId));
   if (!g) return [];
   const site = s.world?.infill.find(x => x.id === g.siteId) ?? s.places.find(x => x.id === g.siteId);
   const ties = new Set([c.id, ...g.residents, ...Object.keys(c.bonds ?? {}), ...(c.kin?.parents ?? []), ...(c.attentional?.episodes.map(e => e.otherId) ?? [])]);
   const out: LinkedTerm[] = s.characters.filter(x => ties.has(x.id)).map(x => ({ entityId: x.id, text: characterName(x, 0), kind: 'person' }));
   out.push({ entityId: g.id, text: g.name, kind: 'place' });
+  for (const p of s.places) out.push({entityId:p.id,text:p.name,kind:'place'});
   for (const b of s.world?.buildings ?? []) if (b.communityId === g.id) out.push({ entityId: b.id, text: b.name, kind: 'building' });
   for (const i of s.items ?? []) if (i.owner.kind === 'character' && ties.has(i.owner.id)) out.push({ entityId: i.id, text: i.name, kind: 'item' });
   if (site && s.places.length) for (const l of localLineages(s, site)) out.push({ entityId: l.id, text: l.name, kind: 'specimen' });
@@ -36,16 +41,19 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
   for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
   for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: renderReplicator(s, n), kind: 'practice' });
+  for (const word of Object.values(termsFor(heritageOf(c).id))) if (typeof word === 'string') out.push({entityId:`concept:${word.toLowerCase()}`,text:word,kind:'concept'});
   return out;
 }
 export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
   return confidence >= 0.8 ? 'full' : confidence >= 0.4 ? 'simplified' : 'sketch';
 }
 export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityId: string, entityText: string, rapport = mindOf(s, c).trust): CompendiumEntry {
-  const g = s.world?.communities.find(x => x.id === c.communityId);
+  const g = s.world?.communities.find(x => x.id === (c.communityId ?? s.playerCommunityId));
   const subject = subjectKeyOf(entityText);
   const terms = epistemicTerms(s, c);
-  const term = terms.find(t => t.entityId === entityId) ?? terms.find(t => subjectKeyOf(t.text) === subject);
+  const exact = terms.find(t => t.entityId === entityId);
+  const concrete = s.characters.some(x=>x.id===entityId) || s.places.some(x=>x.id===entityId) || s.world?.buildings?.some(x=>x.id===entityId) || s.world?.communities.some(x=>x.id===entityId) || s.items?.some(x=>x.id===entityId);
+  const term = exact ?? (concrete ? undefined : terms.find(t => subjectKeyOf(t.text) === subject));
   const layers: CompendiumLayer[] = [];
   const add = (kind: CompendiumLayerKind, text: string, provenance: string, confidence: number, basisId: string, schema?: SchemaKind, proposition?: CompendiumLayer['proposition']) => layers.push({ kind, text, provenance, confidence, basisId, ...(schema ? { schema } : {}), ...(proposition ? { proposition } : {}) });
   const b = term?.kind === 'building' ? s.world?.buildings?.find(x => x.id === term.entityId) : undefined;
@@ -67,22 +75,39 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       add('material', `${b.name}: ${trade ? `the ${trade}'s hands` : 'the people working here'} ${method.action}. ${method.condition.replace(/^./, x => x.toUpperCase())} matters here.`, maker?.id === c.id || trade === ownJob ? 'Own work' : 'Seen locally', maker?.id === c.id || trade === ownJob ? 0.9 : 0.65, b.id);
       if (maker) add('social', `${characterName(maker, 0)} ${maker.diedAt === undefined ? 'works' : 'worked'} at ${b.name}, for ${b.use ?? b.kind}.`, 'Known maker', 0.8, maker.id);
     } else if (p) {
-      add('material', `${characterName(p, 0)} ${jobOf(p) ? `does the ${jobOf(p)}'s work` : 'lives'} in ${g.name}.`, 'Known neighbour', 0.9, p.id);
+      const pg = s.world?.communities.find(x => x.id === p.communityId);
+      add('material', `${characterName(p, 0)} ${jobOf(p) ? `does the ${jobOf(p)}'s work` : 'lives'}${pg ? ` in ${pg.name}` : ''}.`, 'Known neighbour', 0.9, p.id);
+      const bond = c.bonds?.[p.id] ?? 0;
+      if (bond) add('social', bond > 0 ? 'I look for a familiar ally in their words.' : 'I watch their promises closely; there is grievance between us.', 'Personal relationship, not a verdict', 0.6, `bond:${c.id}:${p.id}`);
+      for(const posit of worldModelOf(s,c).posits.filter(n=>n.aboutId===p.id).slice(0,5)) add('social',posit.claim,`${posit.intake ?? 'Inherited'} personal interpretation · ${posit.heritage}`,posit.confidence,posit.id);
     } else if (item) {
       add('material', item.description, item.owner.id === c.id ? 'Own possession' : 'Seen locally', item.owner.id === c.id ? 0.9 : 0.6, item.id);
     } else if (term.kind === 'place') {
-      const site = s.world?.infill.find(x => x.id === g.siteId) ?? s.places.find(x => x.id === g.siteId);
-      if (site) add('material', site.description, 'Home ground', 0.9, site.id);
+      const targetCommunity = s.world?.communities.find(x => x.id === term.entityId);
+      const targetId = targetCommunity?.siteId ?? term.entityId;
+      const site = s.world?.infill.find(x => x.id === targetId) ?? s.places.find(x => x.id === targetId);
+      if (site) add('material', site.description, site.id===home?.id ? 'Home ground' : 'Charted account, not personal observation', site.id===home?.id ? 0.9 : 0.5, site.id);
       const neighbours = s.characters.filter(x => g.residents.includes(x.id) && x.diedAt === undefined).slice(0, 3);
       if (neighbours.length) add('social', `${neighbours.map(x => characterName(x, 0)).join(', ')} live in ${g.name}.`, 'Neighbours', 0.85, g.id);
     } else if (term.kind === 'specimen' && home) {
       const l = localLineages(s, home).find(x => x.id === term.entityId);
-      if (l) add('material', `${l.name} lives on the ${l.habitat} ground near ${g.name}. ${l.note}`, 'Seen on home ground', 0.85, l.id);
+      if (l) {
+        const perception = perceptionOf(s,c,l.name,l);
+        add('material', `${l.name} lives on the ${l.habitat} ground near ${g.name}. ${perceivedAccount(l,perception)}`, `Local familiarity · ${perception.disposition} · expertise ${Math.round(perception.expertise*100)}%`, 0.5 + perception.expertise * 0.4, l.id);
+        for (const source of perception.sources) add('social',source.text,source.basis,0.6,`perception:${hash(source.basis)}`);
+        if (perception.mythic) add('mythic', `I associate this creature's likeness with our ${perception.schema} customs; its altered shape in my account is not a new species.`, `Personal projection · pressure depth ${perception.depth.toFixed(2)}, not a record`,0.35,`projection:${l.id}:${c.id}`,perception.schema);
+      }
     } else {
+      const posits = worldModelOf(s,c).posits.filter(p=>matches(`${p.term} ${p.claim}`,subject));
+      for (const p of posits.slice(0,3)) add('social',p.claim,`${p.intake ?? 'Inherited'} interpretation · ${p.heritage}`,p.confidence,p.id);
       const method = workMethod(ownJob);
       if (matches(`${method.action} ${method.condition} ${tradeKit(ownJob)}`, subject)) add('material', `In my ${ownJob} work I ${method.action}. It depends on ${method.condition}. I use ${tradeKit(ownJob)}.`, 'Own work', 0.85, `craft:${ownJob}:${subject}`);
       const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
       if (!layers.length && cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
+      if (layers.length) {
+        const lens=perceptionOf(s,c,entityText);
+        for(const source of lens.sources) add('social',source.text,source.basis,0.55,`personal:${hash(source.basis)}`);
+      }
     }
     for (const custom of g.customs.filter(x => term.kind === 'place' || matches(x.text, subject))) {
       add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);

@@ -12,14 +12,14 @@
 ## EXEGESIS architecture
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
-- Source addresses stay stable; revelations require seeded mystery and discovered evidence.
+- Stable source addresses; revelations require seeded mystery and discovered evidence.
 - Citations are deterministic; community texts retain immutable origins and append-only mutations. Lazy readings and compact book saves retain changed leaves and logs.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
-- Amnesiac cards show interpretations plus a compact folio reference, not the verbatim passage; full-body character figures come from pure `src/lib/portrait.ts` (feature slots built as shapes × variants, picked by cue words in the written description) with player overrides saved on the character, so name sketches must use words the figure can recognise.
-- Naming and attribute gambles live in pure `src/lib/naming.ts`, with shared offline phonetic/domain vocabulary in `src/lib/name-banks.ts`; geographical suggestions receive the saved discovery count for a reversible dialect continuum, while skills exist only as inscribed entries, keeping discoveries deterministic.
+- Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
+- `naming.ts` and `name-banks.ts` share offline vocabulary and discovery-index dialects; skills exist only as inscribed entries.
 - Offline atlas logic lives in pure `src/lib/atlas.ts`; composite illustrations follow inscribed descriptions, existing coordinates never move, and interior details use a convex survey border and explicit terrain analogues rather than external maps.
-- Living atlas growth uses pure active-time transitions in `src/lib/amnesiac.ts`, driven by a cleaned-up visible-game browser timer with no wall-clock catchup; inscriptions and visits never advance growth or discard a reading. All atlas places enclose the survey; only new opening coordinates form a broad triangle, preserving old saves. Residents use the same seeded dice/citation/suggestion engine to preserve provenance.
+- Atlas growth uses visible active-time transitions, never wall-clock catchup or inscriptions; preserve pending readings and saved coordinates. New openings form a broad triangle; residents retain seeded dice/citation provenance.
 - Construction advances on active ticks with seeded citations, preserving pending readings. `rebirth.ts` explicitly archives deaths and carries deepest-reading fragments; incapacitation is not death. Cross-community semantic conflicts are snapshotted in the ledger.
 - The World opens with atlas and character/conversation; debate, Chronicle, People and Natural History have tabs, never Desk. Reading banks active time; barter/recruit move goods only on acceptance. Combat has a folio; people use PersonPicker.
 - New books start via `beginAmnesiac` (three cited places + pending protagonist awakening); saved phase keys stay development/exploration/resolution while players see Read/Interpret/Record.
@@ -42,10 +42,14 @@
 - `semiosis.ts` derives myths/identity; `pass2-generation-tick.ts` warms claims on active cadence, reading living warrants from deaths, never saving claims.
 - `compendium.ts` projects resident-known experience/beliefs; optional `compendiumReadings` retains actual Scholar observations outside history for same-referent disagreements and Field Notes.
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
-- `codex.ts` shows local references; citations stay fixed.
+- `codex.ts`: local references, fixed citations.
 - Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
 - `residue.ts` derives taint/salvage and grievance epithets at read time, never saved, so old books load.
 - `sellarsian.ts` derives posits from ledger deeds via `situate()` (provisional intake; clashes add drag that slows gear cells); only optional `woven` ids save. Interact opens `PersonWiki.tsx`, never a text box.
 - The gear substrate (`atomic-grid.ts`) is seeded from real buildings on demand and never saved; strong resident convictions lock gears, so the canvas reflects the world without becoming a second source of truth.
 - `atomic.ts` steps synchronous couplings; `atomic-culture.ts` saves active exposure/history, and `depth-engine.ts` derives depth from pressure integrals, not age. Custom origins/indices stay fixed; mutations never fabricate deeds.
 - `unique-names.ts` repairs current names at growth/load boundaries, preserving identities, citations and family lineages.
+
+- `/wiki` retains observer/entity keys and a local session book snapshot; `WikiLink` shares brief previews with the resident compendium, never external definitions.
+- `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
+- `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.

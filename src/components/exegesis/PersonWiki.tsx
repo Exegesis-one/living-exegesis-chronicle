@@ -4,7 +4,8 @@ import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amn
 import { worldModelOf, weave, LOCK_CONVICTION, type Posit } from '@/lib/sellarsian';
 import { heritageOf } from '@/lib/corpus-reasoning';
 import { termsFor } from '@/lib/folio-lexicon';
-import { dictionaryEntry } from '@/lib/dictionary';
+import { WikiLink, WikiScope } from './WikiLink';
+import { epistemicTerms } from '@/lib/compendium';
 import { webOf } from '@/lib/belief-web';
 import { barter, heroOf, itemWorth, recruit } from '@/lib/encounter';
 import { ownedItems } from '@/lib/inventory';
@@ -12,11 +13,9 @@ import { Linked, registryOf, type LinkTarget } from '@/lib/wiki-linker';
 import { useMemo } from 'react';
 import { customAccount } from '@/lib/superstition';
 
-/** A period word, glossed from the bundled dictionary on click. */
+/** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
-  const [open, setOpen] = useState(false), e = dictionaryEntry(w);
-  return <span><button className="underline decoration-dotted text-indigo" onClick={() => setOpen(o => !o)}>{w}</button>
-    {open && <span className="ml-1 text-xs italic text-muted-foreground">({e ? `${e.gloss.slice(0, 160)} — ${e.cite}` : 'no entry in the dictionary'})</span>}</span>;
+  return <WikiLink term={{entityId:`concept:${w.toLowerCase()}`,text:w}} />;
 }
 
 function PositList({ s, ps, onPerson, act, reg }: { reg: LinkTarget[]; s: AmnesiacState; ps: Posit[]; onPerson: (id: string) => void; act?: ((p: Posit) => React.ReactNode) | undefined }) {
@@ -27,7 +26,7 @@ function PositList({ s, ps, onPerson, act, reg }: { reg: LinkTarget[]; s: Amnesi
     return <li key={p.id} className={p.confidence >= LOCK_CONVICTION ? 'border-l-2 border-vermilion pl-2' : 'border-l border-ink/30 pl-2'}>
       <p className="leading-relaxed"><span className="label mr-2">{p.kind}{p.intake ? ` · ${p.intake}` : ''} · {Math.round(p.confidence * 100)}%</span><Linked text={p.claim + '.'} reg={reg} onPerson={onPerson} /> <Term w={p.term} /></p>
       <div className="mt-1 inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-      {about && about.id !== p.holderId && <button className="underline text-indigo" onClick={() => onPerson(about.id)}>{characterName(about, 0).replace(/^[^\p{L}]+/u, '')}</button>}
+      {about && about.id !== p.holderId && <WikiLink term={{entityId:about.id,text:characterName(about,0)}} />}
       {!!p.deedIds.length && <button className="label underline" onClick={() => setOpen(open === p.id ? null : p.id)}>{p.deedIds.length} deeds</button>}
       {act?.(p)}</div>
       {open === p.id && <ul className="ml-3 mt-1 list-disc text-xs">{(s.world?.events ?? []).filter(e => p.deedIds.includes(e.id)).map(e => <li key={e.id}><Linked text={e.text} reg={reg} onPerson={onPerson} /> <span className="label text-vermilion">{e.citation.cite}</span></li>)}</ul>}
@@ -41,13 +40,14 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]), [reply, setReply] = useState('');
   const self = m.posits.filter(p => p.kind === 'self' || p.kind === 'inherited'), others = m.posits.filter(p => p.kind === 'other');
   const woven = new Set(hero?.woven ?? []);
-  const reg = useMemo(() => registryOf(s), [s]);
+  const reg = useMemo(() => registryOf(s,c), [s,c]);
   const community = s.world?.communities.find(g => g.id === (c.communityId ?? (isHero ? s.playerCommunityId : undefined)));
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const heroItems = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
-  return <article className="space-y-4" aria-label="Character wiki">
+  return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
+    <section aria-label="Known subjects"><h3 className="font-display text-lg">Within this mind’s reach</h3>{(['specimen','concept','building'] as const).map(kind=><div key={kind} className="mt-2"><p className="label text-muted-foreground">{kind==='specimen'?'Living things':kind==='concept'?'Ideas & handling':'Built places'}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-2 text-sm">{epistemicTerms(s,c).filter(t=>t.kind===kind).slice(0,6).map((term,i)=><WikiLink key={`${term.entityId}:${i}`} term={term}/>)}</div></div>)}</section>
     <section className={m.drag > 0.4 ? 'panel border-vermilion p-3' : 'panel p-3'} aria-label="Strain of belief">
       <p className={m.drag > 0.4 ? 'label text-vermilion' : 'label text-indigo'}>Strain of belief · {Math.round(m.drag * 100)}%</p>
       <div className="mt-1 h-1.5 w-full bg-muted"><div className={m.drag > 0.4 ? 'h-full bg-vermilion' : 'h-full bg-indigo'} style={{ width: `${m.drag * 100}%` }} /></div>
@@ -64,7 +64,7 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
           <p className="mt-1 italic text-muted-foreground"><Linked text={account.explanation} reg={reg} onPerson={onPerson} /></p>
           <details className="mt-1 text-xs"><summary className="cursor-pointer text-indigo">Trace the first causes</summary>
             <p className="mt-1"><Linked text={`${atomic.atoms.terrain} · ${atomic.atoms.resource} · ${atomic.atoms.trade} · ${atomic.atoms.heritage}`} reg={reg} onPerson={onPerson} /></p>
-            <Button size="sm" variant="link" className="h-auto px-0" onClick={() => onPerson(atomic.atoms.founderId)}>Founding reader</Button>
+            <WikiLink term={{entityId:atomic.atoms.founderId,text:'Founding reader'}} />
             <p>{atomic.atoms.citation.cite}</p><p>{atomic.warrant}</p>
             {community.atomic?.history?.samples.map(sample => <p key={sample.tick}>Tick {sample.tick} · {sample.duration} active ticks · {sample.values[atomic.channel].toFixed(2)} pressure</p>)}
             {account.evidence.slice(-8).map(id => { const event = s.world?.events?.find(e => e.id === id); return event ? <p key={id}><Linked text={event.text} reg={reg} onPerson={onPerson} /> — {event.citation.cite}</p> : null; })}
@@ -82,12 +82,12 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
       {m.faults.length > 10 && <p className="label">and {m.faults.length - 10} older clashes</p>}</section>}
     <section><h3 className="font-display text-lg">Public deeds</h3>{!m.deeds.length ? <p className="text-sm italic text-muted-foreground">No recorded deed yet.</p>
       : <ul className="space-y-1 text-sm">{m.deeds.slice(0, 12).map(d => { const a = d.actorId && s.characters.find(x => x.id === d.actorId);
-        return <li key={d.id}><span className="label">{d.witnessed ? 'saw' : 'did'}</span> <Linked text={d.text} reg={reg} onPerson={onPerson} />{a && a.id !== c.id && <> — <button className="underline text-indigo" onClick={() => onPerson(a.id)}>{characterName(a, 0)}</button></>}</li>; })}</ul>}</section>
+        return <li key={d.id}><span className="label">{d.witnessed ? 'saw' : 'did'}</span> <Linked text={d.text} reg={reg} onPerson={onPerson} />{a && a.id !== c.id && <> — <WikiLink term={{entityId:a.id,text:characterName(a,0)}} /></>}</li>; })}</ul>}</section>
     <section><h3 className="font-display text-lg">Web of belief</h3><p className="label">reasons like a {web.stance}</p>
       <ul className="space-y-1 text-sm">{web.nodes.filter(n => n.layer !== 'core').slice(0, 8).map(n => <li key={n.id}><span className="label">{n.layer}</span> <Linked text={n.claim} reg={reg} onPerson={onPerson} /> <span className="text-muted-foreground">— because <Linked text={n.ground.text} reg={reg} onPerson={onPerson} /></span></li>)}</ul></section>
     {!isHero && mine && <section className="panel p-3"><h3 className="font-display text-lg">Against your own model</h3>
       <div className="grid grid-cols-2 gap-3"><div><p className="label">You</p><PositList s={s} ps={mine.posits.filter(p => !p.aboutId || p.aboutId === c.id).slice(0, 5)} onPerson={onPerson} reg={reg} /></div>
-        <div><p className="label">{characterName(c, 0)}</p><PositList s={s} ps={m.posits.filter(p => p.aboutId === hero!.id || p.kind === 'self').slice(0, 5)} onPerson={onPerson} reg={reg} /></div></div></section>}
+        <div><p className="label">{characterName(c, 0)}</p><PositList s={s} ps={m.posits.filter(p => p.aboutId === hero?.id || p.kind === 'self').slice(0, 5)} onPerson={onPerson} reg={reg} /></div></div></section>}
     {!isHero && hero && <section className="space-y-2"><h3 className="font-display text-lg">Dealings</h3>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div><p className="label">You offer</p>{heroItems.map(i => <label key={i.id} className="flex gap-1"><input type="checkbox" checked={give.includes(i.id)} onChange={() => toggle(setGive, i.id)} />{i.name}</label>)}</div>
@@ -95,5 +95,5 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
       <div className="flex gap-2"><Button size="sm" disabled={!give.length && !take.length} onClick={() => { const r = barter(s, c.id, give, take); setS(r.state); setReply(r.reply); setGive([]); setTake([]); }}>Propose the exchange</Button>
         <Button size="sm" variant="outline" onClick={() => { const r = recruit(s, c.id); setS(r.state); setReply(r.reply); }}>Ask them to follow you</Button></div>
       {reply && <p className="text-sm italic">{reply}</p>}</section>}
-  </article>;
+  </article></WikiScope>;
 }
