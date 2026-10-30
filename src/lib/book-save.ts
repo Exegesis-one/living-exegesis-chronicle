@@ -5,6 +5,8 @@ import { readingForCitation } from './recursive-reading';
 import LZString from 'lz-string';
 import { separateConversationHistory } from './conversation-archive';
 import { ensureKnowledge } from './replicators';
+import { repairCharacterNames } from './unique-names';
+import { ensureAtomicFoundations } from './atomic-culture';
 const { compressToUTF16, decompressFromUTF16 } = LZString;
 export const compressBook = (s: AmnesiacState) => `EXEGESIS-LZ1:${compressToUTF16(encodeBook(s))}`;
 type PackedCommunity = Omit<Community, 'text'> & { text?: NonNullable<Community['text']>; manuscript?: { leaves: { index: number; passage: CommunityPassage }[]; overallDivergence: number; lastMutatedTick: number; readings?: import('./community-text').CommunityText['readings'] } };
@@ -21,7 +23,7 @@ export function decodeBook(input: string): AmnesiacState {
   if (!raw) throw new Error('Unreadable compressed book');
   const parsed = JSON.parse(raw) as AmnesiacState;
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.characters) || !Array.isArray(parsed.journal)) throw new Error('Not an EXEGESIS book');
-  if (!parsed.world) return parsed;
+  if (!parsed.world) return repairCharacterNames(parsed);
   const communities = (parsed.world.communities as PackedCommunity[]).map(g => {
     const { manuscript, ...rest } = g; if (!manuscript) return rest;
     const base = createCommunityText(g.id), passages = [...base.passages];
@@ -32,11 +34,11 @@ export function decodeBook(input: string): AmnesiacState {
     }
     return { ...rest, text: { communityId: g.id, passages, overallDivergence: manuscript.overallDivergence, lastMutatedTick: manuscript.lastMutatedTick, ...(manuscript.readings ? { readings: manuscript.readings } : {}) } };
   });
-  return separateConversationHistory({ ...parsed, world: { ...parsed.world, communities } });
+  return ensureAtomicFoundations(repairCharacterNames(separateConversationHistory({ ...parsed, world: { ...parsed.world, communities } })));
 }
 /** Legacy lives keep their names and parent capacities; capture their old source reading once. */
 export function prepareBook(s: AmnesiacState): AmnesiacState {
-  s = separateConversationHistory(s);
+  s = ensureAtomicFoundations(repairCharacterNames(separateConversationHistory(s)));
   if (!s.world) return s;
   const communities = s.world.communities.map(g => ({ ...g, text: g.text ?? createCommunityText(g.id), foundedTick: g.foundedTick ?? Math.min(...s.journal.filter(j => j.heading === `A neighbour at ${g.name}`).map(j => j.tick ?? 0), s.world?.ticks ?? 0) }));
   const next = { ...s, worldSeed: worldSeedOf(s), world: { ...s.world, communities } };

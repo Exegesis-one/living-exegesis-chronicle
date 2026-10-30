@@ -4,6 +4,7 @@ import { dictionaryEntry } from './dictionary';
 import { GRAMMARS, SCHEMA_KINDS, schemaWeights } from './schemas';
 import { addressKey, communityAge, coordinateFromCite, passageIn, playerCommunity, textOf, type CitationCoordinate, type CommunityPassage } from './community-text';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
+import { composeDepths } from './depth-engine';
 export type LensKind = 'literal' | 'relational' | 'moral' | 'social' | 'character' | 'mythic';
 export interface Interpretation { keywords: string[]; relationships: string[]; principles: string[]; obligations: string[]; characterTraits: string[]; mythicAccretions: string[] }
 export interface LensPass { readonly kind: LensKind; readonly input: string; readonly output: Interpretation; readonly tick: number; readonly communityId: string }
@@ -18,7 +19,9 @@ const readings = new WeakMap<CommunityPassage, Map<string, RecursiveReading>>();
 /** Each pass receives local text plus the PREVIOUS output, not a fresh extraction from the source. */
 export function recursiveReading(g: Community, address: CitationCoordinate, tick: number, previous?: RecursiveReading, additionalFrame = ''): RecursiveReading {
   const p = passageIn(g, address);
-  const current = p?.currentForm ?? '[lost]', age = communityAge(g, tick), depth = lensDepth(age);
+  const pressureDepth = composeDepths(g.atomic?.history).firstCauseDepth;
+  const current = p?.currentForm ?? '[lost]', age = communityAge(g, tick);
+  const depth = g.customs.some(c => c.atomic) ? pressureDepth >= 5 ? 6 : pressureDepth >= 3 ? 4 : pressureDepth >= 1 ? 3 : 2 : lensDepth(age);
   const key = `${g.id}:${tick}:${depth}:${g.creed?.kind ?? 'none'}:${previous?.depth ?? 0}:${additionalFrame}`;
   const hit = !previous && p ? readings.get(p)?.get(key) : undefined; if (hit) return hit;
   const passes = previous ? [...previous.passes] : [];

@@ -6,6 +6,7 @@ import { CULTURAL_STEPS, RESIDENTS_PER_CULTURAL_STEP, MAX_POSITIONS, MAX_VARIANT
 import { activeInfluences, applyTriad, type ActiveInfluence } from './triads';
 import { lifeOf } from './livelihood';
 import { culturalAlignment } from './cultural-effects';
+import { customAccount } from './superstition';
 
 export function mutationPressure(n: CulturalReplicator, listener: CharacterCard) { return unit((1 - n.fidelity) * (0.2 + n.salience * 0.8) * (1 + Math.max(0, capacitiesOf(listener).plasticity) / 8)); }
 export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard, tick: number, s: AmnesiacState): CulturalReplicator {
@@ -15,7 +16,14 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
     case 'technique': { const removable = n.payload.steps.filter(step => step === 'inspect' || step === 'test'); const step = removable[h % Math.max(1, removable.length)]; return { ...common, domain: 'technique', payload: { ...n.payload, steps: step ? n.payload.steps.filter(s => s !== step) : ['inspect', 'prepare', 'work', 'test'], shortcut: step ? n.payload.shortcut + 1 : 0 } }; }
     case 'precedent': { const scopes = ['parties', 'households', 'settlement', 'strangers'] as const; return { ...common, domain: 'precedent', payload: { ...n.payload, scope: scopes[Math.min(3, scopes.indexOf(n.payload.scope) + 1)] ?? 'strangers', force: 'obligation' } }; }
     case 'etiology': { const operators = ['omission', 'conventionalization', 'rationalization', 'importation'] as const; const operator = operators[h % 4] ?? 'omission'; const e = s.world?.events?.find(e => e.id === n.payload.eventId); const anchor = e?.witnesses?.find(id => s.characters.some(c => c.id === id)); return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
-    case 'ritual': { const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: h % 2 ? 'household' : 'craft' } }; }
+    case 'ritual': {
+      const g = s.world?.communities.find(g => g.id === n.payload.communityId), custom = g?.customs[n.payload.customIndex]?.atomic;
+      if (custom) {
+        const account = customAccount(custom, g?.atomic?.history);
+        return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: account.type === 'oscillating' ? 'season' : account.stage === 'folk religion' || account.stage === 'theology' ? 'daily' : 'occasion', participation: account.stage === 'folk religion' || account.stage === 'theology' ? 'neighbours' : h % 2 ? 'household' : 'craft' } };
+      }
+      const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: h % 2 ? 'household' : 'craft' } };
+    }
     case 'architecture': return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: h % 2 ? 'reuse-stock' : 'omit-finish', communal: !n.payload.communal } };
   }
 }

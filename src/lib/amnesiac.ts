@@ -1,5 +1,7 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import { starterKit } from './starter-kit';
+import { runTransmissionTick, ensureAtomicFoundations } from './atomic-culture';
+import { repairCharacterNames, uniquePersonName, rawName } from './unique-names';
 import { growTransmission } from './transmission';
 import type { ResidentCulture, WorldKnowledgeGraph } from './replicators';
 import { runCrystallizationPass } from './pass2-generation-tick';
@@ -42,9 +44,9 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { id: string; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[] }
+export interface CharacterCard { originalName?: string; id: string; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[] }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
+export interface Community { atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
 export interface LivingAtlas { knowledge?: WorldKnowledgeGraph; ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[]; masterMyth?: MasterMyth; civic?: CivicState }
 export const ATLAS_GROWTH_MS = 5_000;
@@ -347,7 +349,7 @@ export function advanceLivingAtlas(s: AmnesiacState, elapsedMs: number): Amnesia
 /** A deterministic population step, independent of inscriptions and preserving the active reading. */
 export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   const next = growAttentionalLearning(growSocratic(growCivic(growCommunityTexts(growEvolution(growAsymmetry(growResidentItems(growKinship(growLivelihoods(growResidentQuestions(growEcology(growAtlasPopulation(s))))))))))));
-  return runCrystallizationPass(growTransmission(next));
+  return runCrystallizationPass(growTransmission(runTransmissionTick(repairCharacterNames(next))));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
@@ -412,14 +414,16 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const dialectIndex = Math.max(0, world.infill.findIndex(p => p.id === community.siteId));
   const recursive = readingForCitation({ ...constructed, world }, community, reading.cite);
   const localReading = generationText(recursive, reading.text);
-  const suggestion = suggestEntry(localReading, 'character', { field: 'Name', dialectIndex });
+  const id = `resident-${world.ticks}`;
+  const variant = hash(`${worldSeedOf(s)}:${id}:${reading.cite}`) >>> 0;
+  const draft = suggestEntry(localReading, 'character', { field: 'Name', dialectIndex }, variant % 100000);
+  const suggestion = { ...draft, title: uniquePersonName(draft.title, id, localReading, s.characters.map(rawName), dialectIndex) };
   const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
   // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
   const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
   const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
-  const id = `resident-${world.ticks}`;
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
   const probe: CharacterCard = { id, ...(recursive ? { reading: recursive } : {}), entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(localReading, 0, id), citation: c } };
   const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
@@ -431,17 +435,10 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   ] };
   const theme = motifs(reading.text)[0] ?? 'memory';
   character.motifVector = addMotifs(addMotifs({}, motifs(reading.text)), [theme]);
-  const customs: Record<string, string> = {
-    water: 'Each household leaves a basin of fresh water for the next traveller.',
-    power: 'The keeper of the storehouse changes after each public dispute.',
-    faith: 'A lamp is lit for absent neighbours before the evening meal.',
-    memory: 'At supper each neighbour recalls one absent person by name.',
-    death: 'Tools belonging to the dead are lent, never sold.',
-  };
-  const custom = customs[theme] ?? `Neighbours mark important agreements with a token shaped for ${keywords(reading.text,1)[0] ?? 'silence'}.`;
-  const updated: Community = { ...retainReading(community, recursive), residents: [...community.residents,id], customs: community.customs.some(c => c.text === custom) ? community.customs : [...community.customs,{ text: custom, citation: { ...c, note: custom } }] };
+  const updated: Community = { ...retainReading(community, recursive), residents: [...community.residents,id] };
+  const custom = updated.customs[0]?.text ?? 'Founding practices are being read from the local ground.';
   world.communities = world.communities.map(c => c.id === updated.id ? updated : c);
-  return { ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] };
+  return ensureAtomicFoundations({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] }, characters: [...s.characters,character], journal: [...constructed.journal,{ chapter: s.chapter, phase: s.phase, heading: `A neighbour at ${updated.name}`, text: `${c.note}\n\n${occupation}. ${custom}`, citation: c, tick: world.ticks }] });
 }
 
 /** A full land sends out its most restless resident, who charts new ground beyond the survey border. */

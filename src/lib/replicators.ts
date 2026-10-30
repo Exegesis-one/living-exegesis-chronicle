@@ -4,6 +4,7 @@ import { characterName } from './amnesiac';
 import { ledgerOf } from './events';
 import { lifeOf } from './livelihood';
 import { WORK_METHODS } from './work-method';
+import { customAccount } from './superstition';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
@@ -38,7 +39,7 @@ export function originDescription(s: AmnesiacState, n: CulturalReplicator) {
   switch (origin.kind) {
     case 'event': { const e = ledgerOf(s).find(e => e.id === origin.eventId); return e ? `Year ${e.year}: ${e.text}` : 'The originating record is unavailable'; }
     case 'work': { const c = s.characters.find(c => c.id === origin.personId); return c ? `${characterName(c, 0)}’s recorded ${c.entries[origin.entryIndex]?.value ?? 'unavailable'} work` : 'The originating worker is unavailable'; }
-    case 'custom': return s.world?.communities.find(g => g.id === origin.communityId)?.customs[origin.index]?.text ?? 'The originating custom is unavailable';
+    case 'custom': { const g = s.world?.communities.find(g => g.id === origin.communityId), c = g?.customs[origin.index]; return c ? `${c.text}${c.atomic ? ` ${customAccount(c.atomic, g?.atomic?.history).explanation}` : ''}` : 'The originating custom is unavailable'; }
     case 'building': return s.world?.buildings?.find(b => b.id === origin.buildingId)?.description ?? 'The originating building is unavailable';
   }
 }

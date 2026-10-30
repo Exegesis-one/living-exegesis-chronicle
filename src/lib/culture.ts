@@ -7,6 +7,7 @@ import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import { capacitiesOf, groundOf } from './niche';
 import { heritageOf, type Heritage } from './corpus-reasoning';
 import { adoptedReplicators } from './replicators';
+import { composeDepths } from './depth-engine';
 
 export type Value = 'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry';
 export type Culture = Partial<Record<Value, number>>;
@@ -64,6 +65,8 @@ export function culturalPressure(s: AmnesiacState, g: Community): Culture {
   add({ order: Math.min(1.5, crimes * 0.25) });   // repeated wrongs breed a taste for law
   add({ openness: Math.min(1, (g.techs?.length ?? 0) * 0.2) });
   if (g.creed) add(g.creed.kind === 'ascetics' ? { revelry: -1, piety: 0.5 } : g.creed.kind === 'raiders' ? { martial: 1 } : g.creed.kind === 'levellers' ? { order: -0.5, thrift: 0.5 } : { openness: -1 });
+  const depth = composeDepths(g.atomic?.history);
+  if (depth.firstCauseDepth >= 1) add({ piety: Math.min(1, depth.firstCauseDepth / 6), thrift: (g.atomic?.signals.find(v => v.id === 'material_stress')?.value ?? 0) * 0.4, order: depth.type === 'cascading' ? 0.4 : 0 });
   return out;
 }
 export function evolveCulture(s: AmnesiacState, g: Community): Culture {

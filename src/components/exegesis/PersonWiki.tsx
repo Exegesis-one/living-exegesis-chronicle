@@ -10,6 +10,7 @@ import { barter, heroOf, itemWorth, recruit } from '@/lib/encounter';
 import { ownedItems } from '@/lib/inventory';
 import { Linked, registryOf, type LinkTarget } from '@/lib/wiki-linker';
 import { useMemo } from 'react';
+import { customAccount } from '@/lib/superstition';
 
 /** A period word, glossed from the bundled dictionary on click. */
 function Term({ w }: { w: string }) {
@@ -41,6 +42,7 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   const self = m.posits.filter(p => p.kind === 'self' || p.kind === 'inherited'), others = m.posits.filter(p => p.kind === 'other');
   const woven = new Set(hero?.woven ?? []);
   const reg = useMemo(() => registryOf(s), [s]);
+  const community = s.world?.communities.find(g => g.id === (c.communityId ?? (isHero ? s.playerCommunityId : undefined)));
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const heroItems = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   return <article className="space-y-4" aria-label="Character wiki">
@@ -52,6 +54,23 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
       <p className="mt-1 text-xs italic text-muted-foreground">{m.drag === 0 ? 'Nothing seen has yet contradicted what they believed.'
         : m.drag > 0.4 ? 'Things seen keep contradicting what they believed; the strain slows the gears of their ground.'
         : 'Some of what they saw sits uneasily against what they believed.'}</p></section>
+    {community && <section aria-label="Customs and first causes"><h3 className="font-display text-lg">Customs and first causes</h3>
+      <p className="label"><Linked text={community.name} reg={reg} onPerson={onPerson} /></p>
+      <ul className="mt-2 space-y-3 text-sm">{community.customs.filter(x => x.atomic).map(custom => {
+        const atomic = custom.atomic; if (!atomic) return null;
+        const account = customAccount(atomic, community.atomic?.history);
+        return <li key={atomic.id} className="border-l border-indigo pl-3"><p className="label text-indigo">{account.stage} · depth {account.depth.toFixed(2)} · {account.type}</p>
+          <p><Linked text={custom.text} reg={reg} onPerson={onPerson} /></p>
+          <p className="mt-1 italic text-muted-foreground"><Linked text={account.explanation} reg={reg} onPerson={onPerson} /></p>
+          <details className="mt-1 text-xs"><summary className="cursor-pointer text-indigo">Trace the first causes</summary>
+            <p className="mt-1"><Linked text={`${atomic.atoms.terrain} · ${atomic.atoms.resource} · ${atomic.atoms.trade} · ${atomic.atoms.heritage}`} reg={reg} onPerson={onPerson} /></p>
+            <Button size="sm" variant="link" className="h-auto px-0" onClick={() => onPerson(atomic.atoms.founderId)}>Founding reader</Button>
+            <p>{atomic.atoms.citation.cite}</p><p>{atomic.warrant}</p>
+            {community.atomic?.history?.samples.map(sample => <p key={sample.tick}>Tick {sample.tick} · {sample.duration} active ticks · {sample.values[atomic.channel].toFixed(2)} pressure</p>)}
+            {account.evidence.slice(-8).map(id => { const event = s.world?.events?.find(e => e.id === id); return event ? <p key={id}><Linked text={event.text} reg={reg} onPerson={onPerson} /> — {event.citation.cite}</p> : null; })}
+            {atomic.mutations.map(mutation => <p key={mutation.tick}>Tick {mutation.tick}: {mutation.slot} → {mutation.value}</p>)}
+          </details></li>;
+      })}</ul></section>}
     <section><h3 className="font-display text-lg">Self-conception</h3><PositList s={s} ps={self} onPerson={onPerson} reg={reg} /></section>
     <section><h3 className="font-display text-lg">Theories of others</h3><PositList s={s} ps={others} onPerson={onPerson} reg={reg}
       act={!isHero && hero ? p => woven.has(p.id) ? <span className="label text-indigo">woven into yours</span>
