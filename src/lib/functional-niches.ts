@@ -14,7 +14,7 @@ const mediaCues: Record<SensoryMedium, RegExp> = {
   mechanical: /beam|weight|smith|stone|wheel|gear|measure|reckon|balance|mason/i,
 };
 const nicheCues: Record<FunctionalNiche, RegExp> = {
-  Observation: /see|watch|horizon|bird|sky|omen|fog|hidden|look/i,
+  Observation: /see|watch|horizon|bird|sky|omen|hidden|look/i,
   Communication: /scent|smell|signal|voice|song|message|stranger|speak|hear|echo/i,
   Memory: /ancestor|genealog|memory|lineage|grave|archive|remember|name/i,
   Transit: /travel|road|cross|river|flight|wing|carry|journey/i,
@@ -50,11 +50,21 @@ export function functionalProfile(s: AmnesiacState, g: Community): FunctionalPro
     if (id && weight > 0 && basis.length < 16 && !basis.includes(id)) basis.push(id);
   };
   for (const c of people) {
-    for (const n of adoptedReplicators(s, c)) {
+    const held = adoptedReplicators(s, c);
+    for (const n of held) {
       const position = c.cultural?.positions[n.id];
-      const weight = ((position?.attention ?? 0) + (position?.adoption ?? 0)) * (0.25 + n.salience) / count;
-      add(renderReplicator(s, n), weight, n.id);
-      if (n.domain === 'apparatus') for (const m of SENSORY_MEDIA) media[m] += (n.payload.attentionShift[m] ?? 0) * weight;
+      const domainCount = Math.max(1, held.filter(m => m.domain === n.domain).length);
+      const domainWeight = n.domain === 'lexicon' ? 0.2 : n.domain === 'technique' ? 0.3 : 1;
+      const weight = ((position?.attention ?? 0) + (position?.adoption ?? 0)) * (0.25 + n.salience) * domainWeight / (count * domainCount);
+      if (n.domain === 'apparatus') {
+        attention[n.payload.niche] += weight;
+        for (const m of SENSORY_MEDIA) media[m] += (n.payload.attentionShift[m] ?? 0) * weight;
+        if (basis.length < 16 && !basis.includes(n.id)) basis.push(n.id);
+      } else {
+        // Extract semantic slots, never the generic renderer's boilerplate ("recorded", etc.).
+        const text = n.domain === 'lexicon' ? n.payload.referent : n.domain === 'technique' ? n.payload.trade : n.domain === 'ritual' ? s.world?.communities.find(g => g.id === n.payload.communityId)?.customs[n.payload.customIndex]?.text ?? '' : renderReplicator(s, n);
+        add(text, weight, n.id);
+      }
     }
     add(c.entries.filter(e => e.field === 'Occupation').at(-1)?.value ?? '', 0.25 / count);
     add((lifeOf(c).stories ?? []).filter(t => t.held !== 'doubts').map(t => t.tenet).join(' '), 0.3 / count);

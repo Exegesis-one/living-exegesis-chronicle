@@ -84,6 +84,7 @@ export function registerApparatus(s: AmnesiacState, tech: Technology, g: Communi
 }
 export function growApparatusEpoch(input: AmnesiacState): AmnesiacState {
   if (!input.world || input.world.ticks % EPOCH_TICKS !== 0) return input;
+  if (input.world.communities.every(g => g.metabolism?.lastEpoch === input.world?.ticks)) return input;
   let s = ensureKnowledge(input); const tick = input.world.ticks;
   for (const original of input.world.communities) {
     const found = s.world?.communities.find(g => g.id === original.id);
