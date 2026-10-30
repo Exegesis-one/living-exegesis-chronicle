@@ -5,6 +5,7 @@ import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amn
 import { nicheOf } from './niche';
 import { resourcesAt } from './living-natural-history';
 import { adoptedReplicators, techniqueOutcome } from './replicators';
+import { observanceAt, culturalAlignment } from './cultural-effects';
 
 export type Drive = 'provision' | 'mastery' | 'kinship' | 'autonomy' | 'reverence' | 'restitution';
 export type Material = 'fish' | 'grain' | 'meat' | 'herbs' | 'timber' | 'stone' | 'clay' | 'fleece' | 'pelt' | 'goods';
@@ -140,11 +141,12 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const site = world.infill.find(p => p.id === community?.siteId);
     const terrain = site?.terrain ?? 'open';
     const seed = hash(`${id}:${tick}:life`);
+    const observance = observanceAt(s, c, tick);
     // Gather by trade and ground; a craftsperson with spare raw stuff makes goods.
     const yields = gatherFor(tradeOf(c), terrain, site?.fauna);
     const got = yields[seed % yields.length]!;
     // A settlement's own inventions make its people's work go further.
-    const amount = 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0);
+    const amount = Math.max(0, 1 + (seed % 2) + ((community?.techs ?? []).some(t => t.material === got || t.gathers === got) ? 1 : 0) - (observance?.workCost ?? 0));
     l = { ...l, stores: add(l.stores, got, amount) };
     const source = site ? resourcesAt(s, site).find(r => r.value === nicheOf(tradeOf(c))?.resource) : undefined;
     if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
@@ -167,11 +169,19 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
       l = logOn({ ...l, morale: Math.max(0, Math.min(6, l.morale + by)) }, { tick, kind: 'environment', text: `${text[0]!.toUpperCase()}${text.slice(1)}${site ? ` at ${site.name}` : ''}` });
     }
     c = { ...c, life: l };
+    if (observance) {
+      const binding = observance.node.payload.binding;
+      l = logOn({ ...l, morale: Math.min(6, l.morale + observance.morale) }, { tick, kind: 'social', ...(observance.partnerId ? { withId: observance.partnerId } : {}), text: `Kept the ${observance.node.payload.participation} observance${binding ? ` joined to a received ${binding.domain}` : ''}${observance.workCost ? ' before gathering, leaving less time for work' : ''}` });
+      c = { ...c, life: l };
+      if (observance.partnerId) c = bond(c, observance.partnerId, 0.25);
+    }
     // A neighbour of the same community: share, barter or refuse.
     const neighbours = (community?.residents ?? []).filter(n => n !== id && chars.has(n));
     const other = neighbours.length ? chars.get(neighbours[seed % neighbours.length]!)! : undefined;
     if (other) {
       let o = other; let ol = lifeOf(o);
+      const alignment = culturalAlignment(s, c, o);
+      if (alignment !== 0) c = bond(c, o.id, alignment * 0.3);
       const need = l.food <= 2 || foodIn(l.stores) === 0;
       const theirFood = FOODS.find(f => (ol.stores[f] ?? 0) >= 2);
       if (need && theirFood && (o.bonds?.[id] ?? 0) >= 1) {

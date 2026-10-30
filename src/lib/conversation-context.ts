@@ -19,6 +19,7 @@ import { incidentsOf } from './upbringing';
 import { dictionaryEntry } from './dictionary';
 import { rationalizePractice, SCHEMA_LABEL } from './schemas';
 import { heldFolkExplanation } from './attentional-learning';
+import { adoptedReplicators, renderReplicator } from './replicators';
 
 export type Inquiry = 'method' | 'cause' | 'origin' | 'ownership' | 'location' | 'evidence' | 'meaning';
 export type ExplanatoryLayer = 'material' | 'personal' | 'customary' | 'institutional' | 'mythic';
@@ -82,7 +83,11 @@ function boundary(context: ConversationContext): ContextAnswer {
 
 function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: Inquiry): ExplanationStep[] {
   const trade = tradeOf(c), method = workMethod(trade), kit = nicheOf(trade)?.kit ?? tradeKit(trade);
+  const kept = adoptedReplicators(s, c).find(n => n.domain === 'technique' && n.payload.trade === trade);
   if (inquiry === 'origin') {
+    const fromId = kept ? c.cultural?.positions[kept.id]?.fromId : undefined;
+    const source = s.characters.find(p => p.id === fromId);
+    if (kept && source) return [{ id: kept.id, claim: `I received this working method from ${source.entries.filter(e => e.field === 'Name').at(-1)?.value ?? 'a neighbour'}: ${renderReplicator(s, kept)}`, layer: 'personal', certainty: 'reported', fromId: source.id }];
     const moment = biographyOf(s, c).archive.find(e => e.kind === 'apprenticeship');
     return moment ? [{ id: `apprenticeship:${c.id}`, claim: moment.text.replace(/^Learned/, 'I learned'),
       layer: 'personal', certainty: 'remembered' }] : [];
@@ -91,10 +96,10 @@ function workTrail(s: AmnesiacState, c: CharacterCard, object: string, inquiry: 
   // process in the model means a limit, not a definition or an invented teacher's rationale.
   const tool = object !== trade && object !== 'the work';
   const process: ExplanationStep[] = [
-    { id: 'work:action', claim: tool ? `In my ${trade}'s work, I use ${object}; the method is to ${method.action}` : `I ${method.action}. I use ${kit}`,
+    { id: 'work:action', claim: tool ? `In my ${trade}'s work, I use ${object}; the method is to ${method.action}` : kept ? `${renderReplicator(s, kept)} I use ${kit}` : `I ${method.action}. I use ${kit}`,
       ground: `The work depends on ${method.condition}`, nextId: 'work:failure', layer: 'material', certainty: 'interpretation' },
     { id: 'work:failure', claim: `The reason that condition matters is that ${method.failure}`, nextId: 'work:test', layer: 'material', certainty: 'interpretation' },
-    { id: 'work:test', claim: `I would ${method.test}`, ground: 'That is a way to check my explanation, not proof that we have done the trial', layer: 'material', certainty: 'interpretation' },
+    { id: 'work:test', claim: kept?.domain === 'technique' && !kept.payload.steps.includes('test') ? `The version I keep leaves the final test aside. To check it independently, I would ${method.test}` : `I would ${method.test}`, ground: 'That is a way to check my explanation, not proof that we have done the trial', layer: 'material', certainty: 'interpretation' },
   ];
   return process;
 }

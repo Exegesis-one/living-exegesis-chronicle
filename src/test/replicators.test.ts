@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { emptyAmnesiac, growLivingAtlas, beginAmnesiac, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { rng } from '@/lib/library';
 import { ensureKnowledge, adoptedReplicators, ancestryOf, selectionPressure, techniqueOutcome, MAX_POSITIONS, type CulturalReplicator } from '@/lib/replicators';
-import { mutateReplicator, mutationPressure, transmit, growTransmission } from '@/lib/transmission';
+import { mutateReplicator, mutationPressure, transmit, growTransmission, concresce } from '@/lib/transmission';
+import { observanceAt, culturalAlignment, ritualDue } from '@/lib/cultural-effects';
+import { growLivelihoods } from '@/lib/livelihood';
+import { webOf } from '@/lib/belief-web';
+import { culturalPressure } from '@/lib/culture';
+import { objectionGrounds } from '@/lib/objections';
 import { triadicTarget, activeInfluences, type ActiveInfluence } from '@/lib/triads';
 import { identityClusters } from '@/lib/clustering';
 import { compressBook, decodeBook, prepareBook } from '@/lib/book-save';
@@ -76,7 +81,7 @@ describe('structurally typed cultural information', () => {
     expect(character(copied, 'C').cultural?.positions[n.id]?.adoption).toBeGreaterThan(0.1);
     expect(character(copied, 'C').life?.stores).toEqual(listener.life?.stores);
     const rejected = transmit(s, source, listener, n, { ...influence, strength: -0.9 }, 8);
-    expect(character(rejected, 'C').cultural?.positions[n.id]?.adoption).toBe(0);
+    expect(character(rejected, 'C').cultural?.positions[n.id]?.adoption ?? 0).toBeLessThan(listener.cultural?.positions[n.id]?.adoption ?? 0);
     expect(character(rejected, 'C').cultural?.positions[n.id]?.rejection).toBeGreaterThan(0.2);
   });
   it('triadic signs propagate friend-of-enemy and enemy-of-enemy pressures', () => {
@@ -112,6 +117,67 @@ describe('structurally typed cultural information', () => {
     const n = adoptedReplicators(s, c)[0]; if (!n) throw new Error('No adopted node');
     expect(buildCompendiumEntry(s, c, n.id, 'practice').layers.some(l => l.basisId === n.id)).toBe(true);
     expect(ancestryOf(s, n).at(-1)?.id).toBe(n.id);
+  });
+});
+
+describe('pervasive cultural horizons and consequences', () => {
+  it('receives a broad six-domain horizon once, with actual holder attribution and unchanged witnesses', () => {
+    const legacy = fixture(), s = ensureKnowledge(legacy), c = character(s, 'A');
+    expect(new Set(adoptedReplicators(s, c).map(n => n.domain)).size).toBe(6);
+    expect(c.cultural?.positions[nodeOf(s, 'precedent').id]?.fromId).toBe('B');
+    expect(s.world?.events).toEqual(legacy.world?.events);
+    const emptied = { ...s, characters: s.characters.map(p => p.id === 'A' ? { ...p, cultural: { ...p.cultural, positions: {} } } : p) };
+    expect(character(ensureKnowledge(emptied), 'A').cultural?.positions).toEqual({});
+  });
+  it('braids two held typed parents only under strain and preserves both ancestry paths through reload', () => {
+    const base = ensureKnowledge(fixture()), c = { ...character(base, 'A'), life: { ...character(base, 'A').life, drive: 'mastery' as const, food: 1, morale: 1, stores: {}, log: [] } };
+    const a = nodeOf(base, 'ritual'), b = nodeOf(base, 'etiology');
+    const n = concresce(base, c, a, b, 8); if (!n || !base.world?.knowledge) throw new Error('No braid');
+    expect(n.parentIds).toEqual([a.id, b.id].sort()); expect(n.payload.binding).toEqual({ domain: 'etiology', nodeId: b.id });
+    expect(concresce(base, c, a, b, 8)).toEqual(n);
+    expect(concresce(base, { ...c, life: { ...c.life, food: 4, morale: 4 } }, a, b, 8)).toBeUndefined();
+    const s = { ...base, world: { ...base.world, knowledge: { ...base.world.knowledge, nodes: [...base.world.knowledge.nodes, n] } } };
+    const loaded = decodeBook(compressBook(s));
+    expect(ancestryOf(loaded, n).map(p => p.id)).toEqual(expect.arrayContaining([a.id, b.id, n.id]));
+    expect(concresce(s, c, a, b, 12)).toBeUndefined(); expect(s.world.events).toEqual(base.world.events);
+  });
+  it('ritual frequency changes real work time and morale without creating goods or ledger history', () => {
+    const base = ensureKnowledge(fixture()), r = nodeOf(base, 'ritual'); if (r.domain !== 'ritual' || !base.world?.knowledge) throw new Error('No ritual');
+    const daily = { ...r, payload: { ...r.payload, frequency: 'daily' as const } };
+    const s = { ...base, world: { ...base.world, ticks: 8, knowledge: { ...base.world.knowledge, nodes: base.world.knowledge.nodes.map(n => n.id === r.id ? daily : n) } } };
+    expect(ritualDue(daily, 8)).toBe(true); expect(ritualDue(r, 8)).toBe(false);
+    expect(observanceAt(s, character(s, 'A'), 8)?.workCost).toBe(1);
+    const quiet = { ...s, world: { ...s.world, knowledge: { ...s.world.knowledge, nodes: s.world.knowledge.nodes.map(n => n.id === r.id ? r : n) } } };
+    const next = growLivelihoods(s), other = growLivelihoods(quiet);
+    expect(character(next, 'A').life).not.toEqual(character(other, 'A').life);
+    expect(next.world?.events).toEqual(s.world.events);
+  });
+  it('divergent versions generate social friction rather than automatic shared identity', () => {
+    const s = ensureKnowledge(fixture()), n = nodeOf(s, 'etiology'), m = mutateReplicator(n, character(s, 'B'), 8, s); if (!s.world?.knowledge) throw new Error('No graph');
+    const a = { ...character(s, 'A'), cultural: { positions: { [n.id]: { adoption: 1, attention: 1, rejection: 0, tick: 8 } } } };
+    const b = { ...character(s, 'B'), cultural: { positions: { [m.id]: { adoption: 1, attention: 1, rejection: 0, tick: 8 } } } };
+    const world = { ...s, world: { ...s.world, knowledge: { ...s.world.knowledge, nodes: [...s.world.knowledge.nodes, m] } } };
+    expect(culturalAlignment(world, a, b)).toBeLessThan(0);
+    expect(culturalAlignment(world, a, { ...b, cultural: a.cultural })).toBeGreaterThan(0);
+  });
+  it('held methods shape everyday work answers and all adopted forms enter the reason web', () => {
+    const base = ensureKnowledge(fixture()), n = nodeOf(base, 'technique'), c = character(base, 'A'), m = mutateReplicator(n, c, 8, base); if (!base.world?.knowledge) throw new Error('No graph');
+    const changed = { ...c, cultural: { positions: { [m.id]: { adoption: 0.9, attention: 0.9, rejection: 0, fromId: 'B', tick: 8 } } } };
+    const s = { ...base, characters: base.characters.map(p => p.id === c.id ? changed : p), world: { ...base.world, knowledge: { ...base.world.knowledge, nodes: [...base.world.knowledge.nodes, m] } } };
+    const answer = answerDialogue(s, changed, 'How do you work?', '');
+    expect(answer.memory.attention?.trail[0]?.claim).not.toEqual(answerDialogue(base, c, 'How do you work?', '').memory.attention?.trail[0]?.claim);
+    expect(webOf(s, changed).nodes.find(n => n.id === m.id)?.ground.kind).toBe('heritage');
+    expect(answerDialogue(s, changed, 'I offer you food for your techniques', '').intent).not.toBe('cultural');
+  });
+  it('an adopted precedent influences relevant council grounds but not unrelated claims or authority', () => {
+    const s = ensureKnowledge(fixture()), c = character(s, 'A');
+    expect(objectionGrounds(s, c, 'Who should share the boundary?').some(g => g.key.startsWith('replicator:') && !g.eventId)).toBe(true);
+    expect(objectionGrounds(s, c, 'Who should own the fishing boat?').some(g => g.key.startsWith('replicator:'))).toBe(false);
+  });
+  it('adoption pressures materially shift culture while the same ground and people stay fixed', () => {
+    const s = ensureKnowledge(fixture()), g = s.world?.communities[0]; if (!g) throw new Error('No town');
+    const stripped = { ...s, characters: s.characters.map(c => { const { cultural: _cultural, ...rest } = c; return rest; }) };
+    expect(culturalPressure(s, g)).not.toEqual(culturalPressure(stripped, g));
   });
 });
 

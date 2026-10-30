@@ -42,12 +42,15 @@ export function culturalPressure(s: AmnesiacState, g: Community): Culture {
     add({ order: k.scruple * 0.3, piety: k.scruple * 0.2, openness: k.plasticity * 0.4, martial: k.brawn * 0.3, thrift: k.cunning * 0.2 }, 1 / n);
     add(HERITAGE_TILT[heritageOf(c).id], 1 / n);
     // Culture is a lagging projection of transmitted practices, not their container of truth.
-    for (const r of adoptedReplicators(s, c).slice(0, 6)) {
-      const weight = (c.cultural?.positions[r.id]?.adoption ?? 0) / n;
-      if (r.domain === 'technique') add({ thrift: r.payload.shortcut * 0.2, openness: r.generation * 0.03 }, weight);
-      else if (r.domain === 'precedent') add({ order: r.payload.force === 'obligation' ? 0.3 : -0.1 }, weight);
-      else if (r.domain === 'etiology') add({ piety: r.payload.cause === 'ancestral' ? 0.3 : r.payload.cause === 'unknown' ? -0.1 : 0.1 }, weight);
-      else if (r.domain === 'ritual') add({ order: r.payload.participation === 'neighbours' ? 0.2 : -0.1, piety: r.payload.frequency === 'daily' ? 0.2 : 0 }, weight);
+    const held = adoptedReplicators(s, c);
+    for (const r of held) {
+      const weight = (c.cultural?.positions[r.id]?.adoption ?? 0) * (0.5 + r.salience) * 3 / (n * Math.max(1, held.filter(x => x.domain === r.domain).length));
+      if (r.domain === 'technique') add({ thrift: r.payload.shortcut * 0.4, openness: Math.min(1, r.generation * 0.1) }, weight);
+      else if (r.domain === 'precedent') add({ order: r.payload.force === 'obligation' ? 0.6 : -0.2, openness: r.payload.scope === 'strangers' ? 0.3 : 0 }, weight);
+      else if (r.domain === 'etiology') add({ piety: r.payload.cause === 'ancestral' ? 0.6 : r.payload.cause === 'unknown' ? -0.2 : 0.2 }, weight);
+      else if (r.domain === 'ritual') add({ order: r.payload.participation === 'neighbours' ? 0.4 : -0.2, piety: r.payload.frequency === 'daily' ? 0.4 : 0.1, revelry: r.payload.participation === 'neighbours' ? 0.2 : 0 }, weight);
+      else if (r.domain === 'architecture') add({ thrift: r.payload.adaptation === 'original' ? 0 : 0.4, order: r.payload.communal ? 0.3 : -0.1 }, weight);
+      else if (r.domain === 'lexicon') add({ openness: -Math.min(0.4, r.payload.drift * 0.05) }, weight);
     }
   }
   const resentment = g.resentment ?? 0;

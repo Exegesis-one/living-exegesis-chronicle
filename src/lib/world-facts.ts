@@ -10,6 +10,7 @@ import { ownedItems } from './inventory';
 import { kinAge } from './kinship';
 import { ledgerOf, distanceTo, type WorldEvent, type EventKind } from './events';
 import { webOf } from './belief-web';
+import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
 
 export interface Fact { relation: string; holds: boolean; claim: string; ground: string }
 
@@ -136,9 +137,10 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const now = chronicleYear(s.world?.ticks ?? 0) + 60, age = kinAge(c, s);
   const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
   const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
-  const reason = reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
+  const cultural = adoptedReplicators(s, c).find(n => n.domain === 'etiology' && n.payload.eventId === event.id);
+  const reason = cultural ? `${renderReplicator(s, cultural)} This is a retelling, not evidence of its cause` : reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
   const cause = eventAccount(s, c, event);
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. ${reading ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
-  return { event, cause, reason, distance: dist, line, ground: reading?.ground.text, cite: reading?.ground.cite };
+  const line = `In year ${event.year}, ${cause} — ${how}. ${cultural || reading ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
+  return { event, cause, reason, distance: dist, line, ground: cultural ? `${originDescription(s, cultural)}; this association does not establish a cause` : reading?.ground.text, cite: reading?.ground.cite };
 }

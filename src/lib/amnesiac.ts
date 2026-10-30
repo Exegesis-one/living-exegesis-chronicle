@@ -21,6 +21,7 @@ import { growResidentItems } from './resident-items';
 import { growKinship, kinAge, kinOf, type Kin } from './kinship';
 import { figureFor, FIGURE_OPTIONS } from './portrait';
 import { incidentsOf } from './upbringing';
+import { biographyOf } from './biography';
 import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
@@ -243,11 +244,11 @@ export function awakeningDraft(text: string, variant = 0, state?: AmnesiacState)
     const home = state.world?.communities.find(g => g.id === state.playerCommunityId);
     const local = { ...hero, ...(home ? { communityId: home.id } : {}) };
     const incidents = incidentsOf(state, local);
-    const incident = incidents[variant % Math.max(1, incidents.length)];
+    const lived = [...incidents.map(incident => `At ${incident.age}, I ${incident.text}.`), ...biographyOf(state, local).archive.filter(e => e.kind === 'apprenticeship').map(e => e.text.replace(/^Learned/, 'I learned'))];
     const parents = (hero.kin?.parents ?? []).map(id => state.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);
     const salt = `${state.worldSeed ?? worldSeedOf(state)}#${hero.id}#${variant}`;
     const found = foundationalMemory(text, variant, salt);
-    const memory = incident ? `At ${incident.age}, I ${incident.text}.` : found.text;
+    const memory = lived[variant % Math.max(1, lived.length)] ?? found.text;
     const dialectIndex = Math.max(0, state.world?.infill.findIndex(p => p.id === home?.siteId) ?? 0);
     const given = personName(`${text} ${salt}`, variant, kinOf(hero).sex === 'f', dialectIndex).name.split(' ')[0];
     const name = variant ? `${given} ${kinOf(hero).lineage}` : characterName(hero, 0);
@@ -283,7 +284,7 @@ export function chartPlace(s: AmnesiacState, name: string, kind: 'region' | 'bui
   const { x, y } = nearbyPosition(s.places, name);
   const terrain: Terrain = kind === 'building' ? 'tower' : terrainOf(description || name);
   const attributes: Attribute[] = gamble?.name.trim() ? [{ ...gamble, name: gamble.name.trim(), value: wager(gamble.stake, gamble.face), chapter: s.chapter }] : [];
-  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes, adjoining: prev?.id };
+  const place: PlaceEntry = { id: uid(s, 'p'), name: name.trim(), kind, description, citation: c, x, y, chapter: s.chapter, terrain, attributes, ...(prev ? { adjoining: prev.id } : {}) };
   const extra = attributes[0] ? `\n\n${gambleLine(attributes[0], attributes[0].value)}` : '';
   return journal({ ...s, places: [...s.places, place] }, `Charted: ${place.name}`, description + extra, c);
 }
