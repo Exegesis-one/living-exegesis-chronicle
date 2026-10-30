@@ -34,11 +34,11 @@
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 
 - Deep ecology shares `living-natural-history.ts` across surveys, surroundings and resource niches; opening region anchors seed bounded biological prehistory, all species ancestry is retained, and human institutions branch only through resource/social prerequisites so infill never rewrites origins.
-- Bartlett schemas live in pure `src/lib/schemas.ts`: four causal grammars weighted by community values/resentment close a pressed broken warrant at the mythic layer as labelled hearsay (omission → conventionalization → rationalization → importation of real local entities only), so folklore never masquerades as record or quotes conversation.
+- `schemas.ts` closes broken warrants as labelled hearsay through four value-weighted grammars; imports use real local entities only, never history or quoted conversation.
 - `attentional-learning.ts` saves bounded private/received conjectures and parent pointers from local and pre-game episodes through temperament-chosen 5W1H lenses; never ledger facts.
 - Drive pressure lives in pure `src/lib/drive-pressure.ts`, read from existing needs/mood/grievance/kinship/capacities with no saved state; evolution rolls its cheap dice before reading pressure so ticks stay fast, and critical force never kills.
 - Rapport secrets live in pure `rapport-gated-secrets.ts`, derived from the fenced ledger (own pressure deeds first, grave ones need higher trust); confessions never write to the ledger.
-- Attending quality lives in pure `src/lib/attending.ts`; dismantling entries are derived from Field Notes leads in `settlement-inquiries.ts`, and only the Scholar's investigated layer keys, conditions and recognitions are saved (`s.attending`), so leads stay evidence-grounded and old saves load.
+- `attending.ts` saves only Scholar investigations in `s.attending`; `settlement-inquiries.ts` derives evidence-grounded Field Notes leads.
 - `semiosis.ts` derives myths/identity; `pass2-generation-tick.ts` warms claims on active cadence, reading living warrants from deaths, never saving claims.
 - `compendium.ts` projects resident-known experience/beliefs; optional `compendiumReadings` retains actual Scholar observations outside history for same-referent disagreements and Field Notes.
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
@@ -48,8 +48,9 @@
 - `sellarsian.ts` derives posits from ledger deeds via `situate()` (provisional intake; clashes add drag that slows gear cells); only optional `woven` ids save. Interact opens `PersonWiki.tsx`, never a text box.
 - The gear substrate (`atomic-grid.ts`) is seeded from real buildings on demand and never saved; strong resident convictions lock gears, so the canvas reflects the world without becoming a second source of truth.
 - `atomic.ts` steps synchronous couplings; `atomic-culture.ts` saves active exposure/history, and `depth-engine.ts` derives depth from pressure integrals, not age. Custom origins/indices stay fixed; mutations never fabricate deeds.
-- `unique-names.ts` repairs current names at growth/load boundaries, preserving identities, citations and family lineages.
+- `unique-names.ts` repairs names at growth/load, retaining identities and lineages.
 
 - `/wiki` retains observer/entity keys and a local session book snapshot; `WikiLink` shares brief previews with the resident compendium, never external definitions.
 - `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
 - `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.
+- `apparatus-types.ts` holds technology contracts; `functional-niches.ts` derives attention-mediated problems. `civilization-metabolism.ts` orders paid operations (2 ticks), installation (12), then invention (24). Designs share `world.knowledge` ancestry; optional installations reference real houses/operators and affect later pulses, never automatic goods or authority.

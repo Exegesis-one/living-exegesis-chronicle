@@ -11,13 +11,13 @@ import { FUNCTIONAL_NICHES, SENSORY_MEDIA } from '@/lib/apparatus-types';
 const citation = { text: 'We record what the hands have tested.', cite: 'folio 1 ¶1 s.1', note: 'Known work' };
 function fixture(custom = 'Keep the ancestor names and genealogy in memory', terrain: 'marsh' | 'mountain' | 'plain' = 'plain', tick = 24): AmnesiacState {
   const people: CharacterCard[] = ['A','B','C','D'].map(id=>({ id, communityId:'g', entries:[{section:'Basics',field:'Name',value:id,points:null,citation,chapter:1},{section:'Basics',field:'Occupation',value:'Smith',points:null,citation,chapter:1}], capacities:{cunning:2,plasticity:2}, life:{drive:'mastery',food:4,morale:3,stores:{stone:50,timber:50,clay:50,herbs:50,fleece:50},log:[]} }));
-  const s: AmnesiacState={...emptyAmnesiac(), characters:people, world:{ticks:tick, infill:[{id:'site',name:'Home',x:20,y:20,terrain,description:'Reed wood stone clay herb pasture',citation,chapter:1,anchors:[],rule:'infill'}],communities:[{id:'g',name:'Commons',siteId:'site',residents:people.map(c=>c.id),customs:[{text:custom,citation}],visits:0}],buildings:[],events:[]}};
+  const s: AmnesiacState={...emptyAmnesiac(), characters:people, world:{ticks:tick, infill:[{id:'site',name:'Home',x:20,y:20,terrain,description:'Reed wood stone clay herb pasture',anchors:[],rule:'infill'}],communities:[{id:'g',name:'Commons',siteId:'site',residents:people.map(c=>c.id),customs:[{text:custom,citation}],visits:0}],buildings:[],events:[]}};
   // Initialize forms in the past: the epoch must not claim a just-created craft ancestor.
   if (!s.world) throw new Error('Missing world');
   const initial = ensureKnowledge({...s,world:{...s.world,ticks:0}});
   if (!initial.world) throw new Error('Missing knowledge');
   const ritual = initial.world.knowledge?.nodes.find(n=>n.domain==='ritual');
-  return {...initial,world:{...initial.world,ticks},characters:initial.characters.map(c=>ritual?{...c,cultural:{...c.cultural,positions:{...c.cultural?.positions,[ritual.id]:{attention:1,adoption:1,rejection:0,tick:0}}}}:c)};
+  return {...initial,world:{...initial.world,ticks:tick},characters:initial.characters.map(c=>ritual?{...c,cultural:{...c.cultural,positions:{...c.cultural?.positions,[ritual.id]:{attention:1,adoption:1,rejection:0,tick:0}}}}:c)};
 }
 function group(s:AmnesiacState):Community { const g=s.world?.communities[0];if(!g)throw new Error('Missing community');return g; }
 function apparatus(s:AmnesiacState):ApparatusReplicator {const n=s.world?.knowledge?.nodes.find((n):n is ApparatusReplicator=>n.domain==='apparatus');if(!n)throw new Error('No apparatus');return n;}
