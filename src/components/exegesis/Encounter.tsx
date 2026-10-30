@@ -1,3 +1,4 @@
+import { PersonWiki } from './PersonWiki';
 import { codexCitation } from '@/lib/codex';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
@@ -141,8 +142,8 @@ export function Encounter({ s, setS, target, onClose }: { s: AmnesiacState; setS
   return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
     <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto bg-paper">
       <DialogTitle className="font-display text-2xl">{c ? characterName(c, 0) : 'A resident'}{community ? ` · ${community.name}` : ''}</DialogTitle>
-      <DialogDescription className="label">A visit · everything said is written into the journal</DialogDescription>
-      <Conversation key={`${target.residentId}:${target.question ?? ''}`} s={s} setS={setS} residentId={target.residentId} initialQuestion={target.question} />
+      <DialogDescription className="label">Their world-model, read from public deeds</DialogDescription>
+      {c && <PersonWiki s={s} setS={setS} c={c} onPerson={() => {}} />}
       <Button className="btn-ink" onClick={onClose}>Take your leave</Button>
     </DialogContent>
   </Dialog>;

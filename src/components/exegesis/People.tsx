@@ -1,3 +1,4 @@
+import { PersonWiki } from './PersonWiki';
 import { codexCitation, codexAddress } from '@/lib/codex';
 import { LineageNotes } from './LineageNotes';
 import { CulturalThreads } from './CulturalThreads';
@@ -81,7 +82,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
     <Button variant="ghost" className="btn-ghost px-0" onClick={onBack}>← The register</Button>
     <div className="mt-4 grid gap-6 sm:grid-cols-[10rem_1fr]">
       <div className="mx-auto w-40"><Figure c={{ ...c, figure: wornFigure(s, c) }} />
-        {community && <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting' })}>Interact</Button>}
+        {community && <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => document.getElementById('person-wiki')?.scrollIntoView({ behavior: 'smooth' })}>Interact</Button>}
       </div>
       <div className="min-w-0">
         <h2 className="break-words text-3xl">{characterName(c, s.characters.indexOf(c))}</h2>
@@ -96,9 +97,10 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
         {!!vector.length && <dl className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3">{vector.map(([m, n]) => <div key={m} className="flex justify-between border-b border-ink/20"><dt className="capitalize">{m}</dt><dd className="font-display">{n}</dd></div>)}</dl>}
       </div>
     </div>
+    <div id="person-wiki" className="mt-6"><PersonWiki s={s} setS={setS} c={c} onPerson={id => onOpen?.(id)} /></div>
     <div className="mt-6"><LineageNotes s={s} c={c} /></div>
     <BecomingSection s={s} c={c} />
-    <CulturalThreads s={s} c={c} onOpen={onOpen} {...(community ? { onAsk: (question: string) => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting', question }) } : {})} />
+    <CulturalThreads s={s} c={c} onOpen={onOpen} />
     <ReadingSection s={s} c={c} setS={setS} onOpen={onOpen} />
     {c.communityId && <BiographySection s={s} c={c} />}
     {c.communityId && <LifeSection c={c} />}
