@@ -1,6 +1,6 @@
 // Adopted forms change choices; effects are derived, never an extra saved stat system.
 import type { AmnesiacState, CharacterCard } from './amnesiac';
-import { adoptedReplicators, type CulturalReplicator } from './replicators';
+import { adoptedReplicators, tradeOf, type CulturalReplicator } from './replicators';
 
 export function ritualDue(n: CulturalReplicator, tick: number): boolean {
   if (n.domain !== 'ritual') return false;
@@ -12,7 +12,7 @@ export function observanceAt(s: AmnesiacState, c: CharacterCard, tick: number) {
   if (node?.domain !== 'ritual') return undefined;
   const peers = s.characters.filter(p => p.id !== c.id && p.diedAt === undefined && p.communityId === c.communityId && (p.cultural?.positions[node.id]?.adoption ?? 0) > 0.1);
   const kin = new Set([...(c.kin?.parents ?? []), ...(c.kin?.children ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : [])]);
-  const partner = peers.find(p => node.payload.participation === 'household' ? kin.has(p.id) : node.payload.participation === 'craft' ? p.entries.findLast?.(e => e.field === 'Occupation')?.value === c.entries.findLast?.(e => e.field === 'Occupation')?.value : true);
+  const partner = peers.find(p => node.payload.participation === 'household' ? kin.has(p.id) : node.payload.participation === 'craft' ? tradeOf(p) === tradeOf(c) : true);
   return { node, partnerId: partner?.id, workCost: node.payload.frequency === 'daily' ? 1 : 0, morale: partner ? 1 : 0.25 };
 }
 

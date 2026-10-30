@@ -18,8 +18,8 @@ export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: strin
     return { id: node.id, body: rivals.length ? `${rivals.map(p => characterName(p, 0)).join(', ')} have rejected this version. That is not proof that they are wrong.` : 'I know of no recorded rejection of this version among my neighbours.' };
   }
   if (follow || /^how did/.test(q)) {
-    const chain = ancestryOf(s, node); const parent = chain.length > 1 ? chain[chain.length - 2] : undefined;
-    return { id: node.id, body: `${source ? `I received this version from ${characterName(source, 0)}. ` : 'This version begins with my own recorded practice or account. '}${parent ? `The earlier form was: ${renderReplicator(s, parent)} ` : ''}Its recorded basis is ${originDescription(s, node).replace(/[.!]+$/, '')}.${node.domain === 'etiology' ? ' The explanation is a retelling, not evidence of its cause.' : ''}` };
+    const chain = ancestryOf(s, node); const parents = node.parentIds.map(id => chain.find(n => n.id === id)).filter(n => n !== undefined);
+    return { id: node.id, body: `${source ? `I received this version from ${characterName(source, 0)}. ` : node.parentIds.length > 1 ? 'I joined these received practices under strain. ' : 'This version begins with my own recorded practice or account. '}${parents.map(parent => `An earlier thread was: ${renderReplicator(s, parent)} `).join('')}Its recorded basis is ${originDescription(s, node).replace(/[.!]+$/, '')}.${node.domain === 'etiology' ? ' The explanation is a retelling, not evidence of its cause.' : ''}` };
   }
   return { id: node.id, body: `${renderReplicator(s, node)} ${source ? `I picked this version up from ${characterName(source, 0)}.` : 'This is the version I keep.'}${node.domain === 'etiology' ? ' I do not claim the explanation is proven.' : ''}` };
 }

@@ -7,6 +7,7 @@ import { ownedItems } from './inventory';
 import { cohereResponse } from './coherence';
 import { kinAge } from './kinship';
 import { precedentFor } from './corpus-reasoning';
+import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
 
 export type ConcernDomain = 'water' | 'food' | 'land' | 'records' | 'care' | 'craft' | 'inheritance' | 'authority';
 /** Trade interests are entitlements a speaker argues for, never historical proof. */
@@ -114,6 +115,13 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
     g.push({ key: `check:${domain}`, weight: 1, domain, text: `I cannot settle “${concern}” from a saying. First ${role.check}; then we can judge the claim rather than the speaker.` });
   }
   const p = precedentFor(c, concern);
+  const relevantIds = new Set(relevantEvents(s, c, concern).map(e => e.id));
+  for (const r of adoptedReplicators(s, c)) {
+    if (r.domain !== 'precedent' || !relevantIds.has(r.payload.eventId)) continue;
+    const adoption = c.cultural?.positions[r.id]?.adoption ?? 0;
+    g.push({ key: `replicator:${r.id}`, weight: 2 + adoption * r.salience * 2, domain: primary,
+      text: `${renderReplicator(s, r)} Its basis is ${originDescription(s, r)}. I argue from this received rule; it is not proof of the present claim and cannot grant authority by itself.` });
+  }
   g.push({ key: `precedent:${p.heritage}`, weight: 1.5, domain: primary, ...(p.citation ? { citation: p.citation } : {}),
     text: 'The old judgement may guide us, but it cannot establish this particular claim without evidence.' });
   const creed = s.world?.communities.find(x => x.id === c.communityId)?.creed;

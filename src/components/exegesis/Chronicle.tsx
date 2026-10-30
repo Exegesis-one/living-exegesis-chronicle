@@ -4,6 +4,7 @@ import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
 import { TextFolio } from './TextFolio';
 import { legalSystem } from '@/lib/civic-learning';
+import { adoptedReplicators, renderReplicator } from '@/lib/replicators';
 
 /** World history: the opening survey, then living-atlas events dated by active years. */
 export function chronicleEntries(s: AmnesiacState) {
@@ -37,6 +38,14 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
         {!!story.feuds.length && <p className="text-vermilion">Old feuds: {story.feuds.join('; ')}.</p>}
         {(() => { const law = legalSystem(s, g.id); return <div className="mt-2 border-l border-indigo pl-3"><p className="font-display">{law.stage === 'court' ? 'A standing court' : law.stage === 'hearings' ? 'Formal hearings' : law.stage === 'precedent' ? 'A law of precedents' : 'Household custom'} · {law.count} verdicts over {law.years} years</p>{law.rules.map(r => <p key={r} className="text-sm">{r}.</p>)}</div>; })()}
         <TextFolio s={s} community={g} />
+        <details className="mt-3"><summary className="label cursor-pointer">Living cultural threads</summary>
+          <p className="label mt-2">Received forms · not historical verdicts</p>
+          {(() => {
+            const carriers = g.residents.map(id => s.characters.find(c => c.id === id)).filter(c => c !== undefined && c.diedAt === undefined);
+            const nodes = [...new Map(carriers.flatMap(c => adoptedReplicators(s, c).map(n => [n.id, n] as const))).values()].sort((a, b) => b.salience - a.salience).slice(0, 8);
+            return nodes.map(n => <div key={n.id} className="mt-3 border-l border-indigo/30 pl-3"><p>{renderReplicator(s, n)}</p><p className="label">Carried by {carriers.filter(c => (c.cultural?.positions[n.id]?.adoption ?? 0) > 0.1).map(c => c.entries.filter(e => e.field === 'Name').at(-1)?.value ?? c.id).join(', ')}{n.parentIds.length > 1 ? ` · ${n.parentIds.length} joined traces` : ''}</p></div>);
+          })()}
+        </details>
       </div>)}
     </section>}
     {!years.length && <p className="mt-8 text-center text-muted-foreground">Nothing has happened yet that the world remembers.</p>}
