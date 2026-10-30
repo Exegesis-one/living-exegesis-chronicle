@@ -22,7 +22,7 @@ function PositList({ s, ps, onPerson, act }: { s: AmnesiacState; ps: Posit[]; on
   if (!ps.length) return <p className="text-sm italic text-muted-foreground">Nothing posited yet.</p>;
   return <ul className="space-y-2 text-sm">{ps.map(p => { const about = p.aboutId && who(p.aboutId);
     return <li key={p.id} className={p.confidence >= LOCK_CONVICTION ? 'border-l-2 border-vermilion pl-2' : 'border-l border-ink/30 pl-2'}>
-      <span className="label">{p.kind} · {Math.round(p.confidence * 100)}%</span> {p.claim}. <Term w={p.term} />
+      <span className="label">{p.kind}{p.intake ? ` · ${p.intake}` : ''} · {Math.round(p.confidence * 100)}%</span> {p.claim}. <Term w={p.term} />
       {about && about.id !== p.holderId && <> · <button className="underline text-indigo" onClick={() => onPerson(about.id)}>{characterName(about, 0)}</button></>}
       {!!p.deedIds.length && <button className="ml-1 label underline" onClick={() => setOpen(open === p.id ? null : p.id)}>{p.deedIds.length} deeds</button>}
       {open === p.id && <ul className="ml-3 list-disc text-xs">{(s.world?.events ?? []).filter(e => p.deedIds.includes(e.id)).map(e => <li key={e.id}>{e.text} <span className="label">{e.citation.cite}</span></li>)}</ul>}
@@ -42,6 +42,12 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   return <article className="space-y-4" aria-label="Character wiki">
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
+    <section className={m.drag > 0.4 ? 'panel border-vermilion p-3' : 'panel p-3'} aria-label="Strain of belief">
+      <p className={m.drag > 0.4 ? 'label text-vermilion' : 'label text-indigo'}>Strain of belief · {Math.round(m.drag * 100)}%</p>
+      <div className="mt-1 h-1.5 w-full bg-muted"><div className={m.drag > 0.4 ? 'h-full bg-vermilion' : 'h-full bg-indigo'} style={{ width: `${m.drag * 100}%` }} /></div>
+      <p className="mt-1 text-xs italic text-muted-foreground">{m.drag === 0 ? 'Nothing seen has yet contradicted what they believed.'
+        : m.drag > 0.4 ? 'Things seen keep contradicting what they believed; the strain slows the gears of their ground.'
+        : 'Some of what they saw sits uneasily against what they believed.'}</p></section>
     <section><h3 className="font-display text-lg">Self-conception</h3><PositList s={s} ps={self} onPerson={onPerson} /></section>
     <section><h3 className="font-display text-lg">Theories of others</h3><PositList s={s} ps={others} onPerson={onPerson}
       act={!isHero && hero ? p => woven.has(p.id) ? <span className="ml-1 label text-indigo">woven into yours</span>

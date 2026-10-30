@@ -2,14 +2,15 @@
  * Kinetic gear substrate, derived from the real settlement map on demand (never saved).
  * Buildings seed cells; each step passes torque between meshing neighbours, workshops deposit
  * residue, jammed gears shed teeth, quiet halls far from industry turn CATHEDRAL, and strong
- * resident convictions (sellarsian.ts) lock their community's gears.
+ * resident convictions (sellarsian.ts) lock their community's gears, while residents' intake strain
+ * (beliefs contradicted by what they saw) drags the torque of their community's cells.
  */
 import type { AmnesiacState } from './amnesiac';
 import { hash } from './library';
-import { convictionByCommunity } from './sellarsian';
+import { convictionByCommunity, dragByCommunity } from './sellarsian';
 
 export type CellKind = 'SOIL' | 'WORKSHOP' | 'BOUNDARY' | 'CATHEDRAL' | 'HALL';
-export interface Cell { kind: CellKind; teeth: number; angle: number; torque: number; residue: number; stress: number; locked: boolean; communityId?: string }
+export interface Cell { kind: CellKind; teeth: number; angle: number; torque: number; residue: number; stress: number; locked: boolean; communityId?: string; drag?: number }
 export interface Grid { size: number; cells: Cell[]; step: number }
 
 export const GRID_SIZE = 24;
@@ -20,7 +21,7 @@ export function seedGrid(s: AmnesiacState, size = GRID_SIZE): Grid {
   const bs = s.world?.buildings ?? [];
   const xs = bs.map(b => b.x), ys = bs.map(b => b.y);
   const x0 = Math.min(0, ...xs), x1 = Math.max(1, ...xs), y0 = Math.min(0, ...ys), y1 = Math.max(1, ...ys);
-  const seed = s.worldSeed ?? 1, lock = convictionByCommunity(s);
+  const seed = s.worldSeed ?? 1, lock = convictionByCommunity(s), drags = dragByCommunity(s);
   const means = [...lock.values()].sort((a, b) => a - b), median = means[Math.floor(means.length / 2)] ?? 0;
   const bar = Math.max(LOCK_THRESHOLD, median * 1.5); // only unusually dogmatic communities seize up
   const cells: Cell[] = Array.from({ length: size * size }, (_, i) => ({ kind: 'SOIL', teeth: 4 + (hash(`${seed}:${i}`) % 5), angle: 0, torque: 0, residue: 0, stress: 0, locked: false }));
@@ -32,6 +33,7 @@ export function seedGrid(s: AmnesiacState, size = GRID_SIZE): Grid {
     cell.communityId = b.communityId;
     cell.locked = (lock.get(b.communityId) ?? 0) >= bar;
     cell.teeth = 8;
+    const dr = drags.get(b.communityId) ?? 0; if (dr > 0) cell.drag = dr;
   }
   return { size, cells, step: 0 };
 }
@@ -46,7 +48,7 @@ export function stepGrid(g: Grid): Grid {
     const src = c.kind === 'WORKSHOP' ? 1 : 0;
     const meshed = ns.filter(n => !n.locked && Math.abs(n.teeth - c.teeth) <= 2);
     const pull = meshed.length ? -meshed.reduce((a, n) => a + n.torque, 0) / meshed.length : 0;
-    const torque = Math.max(-1, Math.min(1, src + pull * 0.9));
+    const torque = Math.max(-1, Math.min(1, src + pull * 0.9)) * (1 - (c.drag ?? 0) * 0.6); // cognitive strain slows the gear
     const jammed = ns.some(n => n.locked) || (ns.length - meshed.length >= 2 && Math.abs(pull) > 0.2);
     let stress = jammed ? c.stress + 1 : Math.max(0, c.stress - 1), teeth = c.teeth;
     if (stress >= JAM_STEPS && teeth > 3) { teeth -= 1; stress = 0; } // anti-lock valve

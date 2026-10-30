@@ -18,12 +18,35 @@ import { hash } from './library';
 
 export interface Deed { id: string; text: string; actorId?: string; witnessed: boolean; tick: number; settlementId?: string }
 export type PositKind = 'other' | 'self' | 'inherited';
-export interface Posit { id: string; holderId: string; kind: PositKind; aboutId?: string; claim: string; term: string; confidence: number; deedIds: string[]; heritage: string }
+/** How a posit was admitted: unsupported guess, fitted to prior belief, or fought against it. */
+export type Intake = 'provisional' | 'coherent' | 'contested';
+export interface Posit { id: string; holderId: string; kind: PositKind; aboutId?: string; claim: string; term: string; confidence: number; deedIds: string[]; heritage: string; intake?: Intake }
 export interface FaultLine { a: string; b: string; why: string }
-export interface WorldModel { holderId: string; deeds: Deed[]; posits: Posit[]; faults: FaultLine[] }
+/** `drag` (0–1) is cognitive strain from deeds that clashed with prior belief. */
+export interface WorldModel { holderId: string; deeds: Deed[]; posits: Posit[]; faults: FaultLine[]; drag: number }
 
 export const LOCK_CONVICTION = 0.85;
+export const PROVISIONAL = 0.35, COHERE = 0.15, CLASH = 0.2, REPEAT = 0.05, CLASH_STRAIN = 0.25, EASE = 0.05;
 const HARM = /steal|stole|took|lie|lied|deceiv|strike|struck|weight|raid|crime|shav/i;
+
+export interface Prior { hostile: boolean; confidence: number; intake: Intake }
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/**
+ * The intake sieve (no Myth of the Given): a seen deed never becomes belief directly. With no
+ * prior it enters provisionally; fitting the prior reinforces it; contradicting it lowers
+ * confidence, adds strain, and only flips the theory once the old one has worn thin.
+ */
+export function situate(prior: Prior | undefined, d: Deed): { prior: Prior; strain: number; clash: boolean; against?: string } {
+  const hostile = HARM.test(d.text);
+  if (!prior) return { prior: { hostile, confidence: PROVISIONAL, intake: 'provisional' }, strain: 0, clash: false };
+  if (prior.hostile === hostile) {
+    const up = prior.intake === 'provisional' ? REPEAT : COHERE;
+    return { prior: { hostile, confidence: r2(Math.min(0.95, prior.confidence + up)), intake: prior.intake === 'provisional' && prior.confidence + up < 0.5 ? 'provisional' : 'coherent' }, strain: -EASE, clash: false };
+  }
+  const left = r2(prior.confidence - CLASH), against = prior.hostile ? 'they act from ill motive' : 'they keep faith';
+  if (left < 0.2) return { prior: { hostile, confidence: PROVISIONAL, intake: 'contested' }, strain: CLASH_STRAIN, clash: true, against };
+  return { prior: { ...prior, confidence: left, intake: 'contested' }, strain: CLASH_STRAIN, clash: true, against };
+}
 
 const actorOf = (e: WorldEvent) => e.arbitration?.actorId ?? e.id.match(/resident-\d+/)?.[0];
 
@@ -45,15 +68,23 @@ export function worldModelOf(s: AmnesiacState, c: CharacterCard): WorldModel {
 function buildModel(s: AmnesiacState, c: CharacterCard): WorldModel {
   const h = heritageOf(c), t = termsFor(h.id), deeds = deedsOf(s, c), posits: Posit[] = [];
   const who = (id: string) => { const x = s.characters.find(y => y.id === id); return x ? characterName(x, 0) : 'someone'; };
-  // Others: group witnessed deeds by actor, add bonds as remembered conduct.
+  const faults: FaultLine[] = [];
+  // Others: witnessed deeds pass one by one through the intake sieve against the prior model.
   const byActor = new Map<string, Deed[]>();
   for (const d of deeds) if (d.witnessed && d.actorId && d.actorId !== c.id) byActor.set(d.actorId, [...(byActor.get(d.actorId) ?? []), d]);
   for (const id of Object.keys(c.bonds ?? {})) if (id !== 'player' && !byActor.has(id) && s.characters.some(x => x.id === id)) byActor.set(id, []);
+  let drag = 0;
   for (const [id, ds] of byActor) {
-    const harm = ds.filter(d => HARM.test(d.text)).length, bond = c.bonds?.[id] ?? 0;
-    const hostile = harm > 0 || bond < 0;
-    const claim = hostile ? `${who(id)} is moved by ${t.motive}; what they do in public betrays it` : `${who(id)} keeps faith; their ${t.self} runs toward the common good`;
-    posits.push({ id: `posit:${c.id}:${id}`, holderId: c.id, kind: 'other', aboutId: id, claim, term: t.motive, confidence: conf(ds.length + Math.abs(bond)), deedIds: ds.map(d => d.id), heritage: h.label });
+    const bond = c.bonds?.[id] ?? 0;
+    let prior: Prior | undefined = bond ? { hostile: bond < 0, confidence: conf(Math.abs(bond)), intake: 'coherent' } : undefined;
+    for (const d of [...ds].sort((a, b) => a.tick - b.tick)) {
+      const r = situate(prior, d);
+      prior = r.prior; drag = Math.min(1, Math.max(0, drag + r.strain));
+      if (r.clash) faults.push({ a: `posit:${c.id}:${id}`, b: d.id, why: `saw ${who(id)} ${d.text}, against the belief that ${r.against}` });
+    }
+    if (!prior) continue;
+    const claim = prior.hostile ? `${who(id)} is moved by ${t.motive}; what they do in public betrays it` : `${who(id)} keeps faith; their ${t.self} runs toward the common good`;
+    posits.push({ id: `posit:${c.id}:${id}`, holderId: c.id, kind: 'other', aboutId: id, claim, term: t.motive, confidence: prior.confidence, intake: prior.intake, deedIds: ds.map(d => d.id), heritage: h.label });
   }
   // Self: introspection learned from the same theory, applied to one's own deeds and condition.
   const own = deeds.filter(d => !d.witnessed), mood = moodOf(c);
@@ -77,11 +108,10 @@ function buildModel(s: AmnesiacState, c: CharacterCard): WorldModel {
     if (p) posits.push({ ...p, id: `woven:${c.id}:${p.id}`, holderId: c.id, confidence: Math.round(p.confidence * 0.8 * 100) / 100 });
   }
   // Fault lines: same subject judged both hostile and faithful; foreign theories against own creed.
-  const faults: FaultLine[] = [];
   for (const a of posits) for (const b of posits) if (a.id < b.id && a.aboutId && a.aboutId === b.aboutId && a.kind !== 'inherited' && b.kind !== 'inherited' && /moved by/.test(a.claim) !== /moved by/.test(b.claim))
     faults.push({ a: a.id, b: b.id, why: `two theories of ${who(a.aboutId)} cannot both hold` });
   for (const p of posits) if (p.id.startsWith('woven:') && p.heritage !== h.label) faults.push({ a: p.id, b: `posit:${c.id}:creed`, why: `${p.heritage}'s reading strains ${h.label}'s creed (${t.doubt})` });
-  return { holderId: c.id, deeds, posits, faults };
+  return { holderId: c.id, deeds, posits, faults, drag: r2(drag) };
 }
 
 /** Adopt another person's posit into the protagonist's model. Idempotent. */
@@ -96,6 +126,15 @@ export function convictionByCommunity(s: AmnesiacState): Map<string, number> {
   for (const c of s.characters) if (c.communityId && c.diedAt === undefined) {
     const strong = worldModelOf(s, c).posits.filter(p => p.confidence >= LOCK_CONVICTION && p.kind === 'other').length;
     const [a, n] = sum.get(c.communityId) ?? [0, 0]; sum.set(c.communityId, [a + strong, n + 1]);
+  }
+  return new Map([...sum].map(([k, [a, n]]) => [k, a / n]));
+}
+
+/** Mean cognitive drag of living residents, by community; it slows their ground's gears. */
+export function dragByCommunity(s: AmnesiacState): Map<string, number> {
+  const sum = new Map<string, [number, number]>();
+  for (const c of s.characters) if (c.communityId && c.diedAt === undefined) {
+    const [a, n] = sum.get(c.communityId) ?? [0, 0]; sum.set(c.communityId, [a + worldModelOf(s, c).drag, n + 1]);
   }
   return new Map([...sum].map(([k, [a, n]]) => [k, a / n]));
 }
