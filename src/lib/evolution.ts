@@ -7,6 +7,7 @@ import { characterName, chronicleYear, landCapacity, readAt, rollDice, type Amne
 import { surveyBorder, withinSurvey } from './atlas';
 import { capacitiesOf, nicheOf, nicheContext, rankNiches, ILLICIT_TRADES } from './niche';
 import { proposeApparatus } from './civilization-metabolism';
+import { adoptedReplicators } from './replicators';
 import { emergingCustoms, evolveCulture } from './culture';
 import { lifeOf } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
@@ -75,8 +76,10 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
     // Lifecycle: an absent maker's workshop is neglected, then repurposed for a waiting need, or left to ruin and cleared.
     const present = new Set(g.residents);
     const live = (b: SettlementBuilding) => b.state !== 'ruined';
+    const borrowed = g.residents.flatMap(id => { const c = chars.get(id); return c ? adoptedReplicators(input, c).filter(n => n.domain === 'apparatus').map(n => ({ use: n.payload.building, detail: n.payload.detail, builder: c })) : []; }).filter(w => !mine.some(b => live(b) && b.use === w.use));
     const wanted = [
       ...g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c).map(c => ({ c, n: nicheOf(tradeOf(c)) })).filter(x => x.n && !mine.some(b => live(b) && b.use === x.n!.building)).map(x => ({ use: x.n!.building, detail: x.n!.detail, builder: x.c })),
+      ...borrowed,
       ...(g.techs ?? []).filter(t => !mine.some(b => live(b) && b.use === t.building)).map(t => ({ use: t.building, detail: t.detail, builder: chars.get(t.inventorId) })),
     ].filter(w => w.builder && present.has(w.builder.id));
     buildings = buildings.flatMap(b => {

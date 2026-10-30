@@ -46,7 +46,7 @@ export function functionalProfile(s: AmnesiacState, g: Community): FunctionalPro
   const attention = blankNiches(), media = blankMedia(), basis: string[] = [];
   const add = (text: string, weight: number, id?: string) => {
     for (const n of FUNCTIONAL_NICHES) if (nicheCues[n].test(text)) attention[n] += weight;
-    for (const m of SENSORY_MEDIA) if (mediaCues[m].test(text)) media[m] += weight;
+    for (const m of SENSORY_MEDIA) media[m] += Math.min(3, new Set((text.match(new RegExp(mediaCues[m].source, 'gi')) ?? []).map(w => w.toLowerCase())).size) * weight;
     if (id && weight > 0 && basis.length < 16 && !basis.includes(id)) basis.push(id);
   };
   for (const c of people) {

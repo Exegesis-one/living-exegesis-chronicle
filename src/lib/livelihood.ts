@@ -142,6 +142,7 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const community = communities.find(g => g.id === c.communityId);
     const apparatus = community ? activeApparatusEffects(s, community) : undefined;
     const retention = apparatus?.retention ?? 0;
+    const remember = (life: Livelihood, event: LifeEvent, extra = retention) => logOn(life, event, extra);
     const site = world.infill.find(p => p.id === community?.siteId);
     const terrain = site?.terrain ?? 'open';
     const seed = hash(`${id}:${tick}:life`);
@@ -157,31 +158,31 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
     const apparatusBoost = (seed % 1000) / 1000 < (apparatus?.resourceYield ?? 0) ? 1 : 0;
     const amount = Math.max(0, 1 + (seed % 2) + legacyBoost + apparatusBoost - (observance?.workCost ?? 0) - (spent >= 1 ? 1 : 0));
     l = { ...l, stores: add(l.stores, got, amount) };
-    if (source && spent >= 1) l = logOn({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'environment', text: `The ${source.name} near home is worked out; went farther for less` });
-    else if (source) l = logOn(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
+    if (source && spent >= 1) l = remember({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'environment', text: `The ${source.name} near home is worked out; went farther for less` });
+    else if (source) l = remember(l, { tick, kind: 'environment', text: `Gathered ${source.value} from ${source.name} through ${tradeOf(c)}'s work` });
     const raw = (Object.keys(l.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (l.stores[m] ?? 0) >= 3);
     if (raw && seed % 3 === 0) {
       const method = adoptedReplicators(s, c).find(n => n.domain === 'technique' && n.payload.trade === tradeOf(c));
       const original = techniqueOutcome(method, seed);
       const outcome = { ...original, cost: Math.max(1, original.cost - ((seed % 1000) / 1000 < (apparatus?.stockSaving ?? 0) ? 1 : 0)) };
       const ware = WARES[raw][seed % WARES[raw].length] ?? 'worked goods';
-      l = logOn({ ...l, stores: add(add(l.stores, raw, -outcome.cost), 'goods', outcome.goods), morale: Math.max(0, Math.min(6, l.morale + (outcome.goods ? l.drive === 'mastery' ? 2 : 1 : -1))) }, { tick, kind: 'craft', text: outcome.goods ? `Worked ${raw} into ${ware}${outcome.cost < original.cost ? ' using the maintained apparatus' : outcome.cost < 3 ? ' using a stock-saving shortcut' : ''}` : `The shortened ${tradeOf(c)} method spoiled a batch of ${raw}` }, retention);
+      l = remember({ ...l, stores: add(add(l.stores, raw, -outcome.cost), 'goods', outcome.goods), morale: Math.max(0, Math.min(6, l.morale + (outcome.goods ? l.drive === 'mastery' ? 2 : 1 : -1))) }, { tick, kind: 'craft', text: outcome.goods ? `Worked ${raw} into ${ware}${outcome.cost < original.cost ? ' using the maintained apparatus' : outcome.cost < 3 ? ' using a stock-saving shortcut' : ''}` : `The shortened ${tradeOf(c)} method spoiled a batch of ${raw}` }, retention);
       if (outcome.goods) l = { ...l, possessions: [...(l.possessions ?? []), ware].slice(-MAX_POSSESSIONS) };
     }
     // Eat from stores, else go hungry.
     const food = FOODS.find(f => (l.stores[f] ?? 0) > 0);
     l = food ? { ...l, stores: add(l.stores, food, -1), food: Math.min(8, l.food + 1) } : { ...l, food: Math.max(0, l.food - 1), morale: Math.max(0, l.morale - 1) };
-    if (food && got === food && amount === 2 && site?.fauna && got === 'meat') l = logOn(l, { tick, kind: 'environment', text: `Hunted ${site.fauna.toLowerCase()} near ${site.name}` });
+    if (food && got === food && amount === 2 && site?.fauna && got === 'meat') l = remember(l, { tick, kind: 'environment', text: `Hunted ${site.fauna.toLowerCase()} near ${site.name}` });
     // The ground itself acts on them now and then.
     if (seed % 5 === 0) {
       const options = ENVIRONMENT[groundOf(terrain)]!;
       const [text, by] = options[(seed >>> 3) % options.length]!;
-      l = logOn({ ...l, morale: Math.max(0, Math.min(6, l.morale + by)) }, { tick, kind: 'environment', text: `${text[0]!.toUpperCase()}${text.slice(1)}${site ? ` at ${site.name}` : ''}` });
+      l = remember({ ...l, morale: Math.max(0, Math.min(6, l.morale + by)) }, { tick, kind: 'environment', text: `${text[0]!.toUpperCase()}${text.slice(1)}${site ? ` at ${site.name}` : ''}` });
     }
     c = { ...c, life: l };
     if (observance) {
       const binding = observance.node.payload.binding;
-      l = logOn({ ...l, morale: Math.min(6, l.morale + observance.morale) }, { tick, kind: 'social', ...(observance.partnerId ? { withId: observance.partnerId } : {}), text: `Kept the ${observance.node.payload.participation} observance${binding ? ` joined to a received ${binding.domain}` : ''}${observance.workCost ? ' before gathering, leaving less time for work' : ''}` });
+      l = remember({ ...l, morale: Math.min(6, l.morale + observance.morale) }, { tick, kind: 'social', ...(observance.partnerId ? { withId: observance.partnerId } : {}), text: `Kept the ${observance.node.payload.participation} observance${binding ? ` joined to a received ${binding.domain}` : ''}${observance.workCost ? ' before gathering, leaving less time for work' : ''}` });
       c = { ...c, life: l };
       if (observance.partnerId) c = bond(c, observance.partnerId, 0.25);
     }
@@ -196,17 +197,17 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
       const need = l.food <= 2 || foodIn(l.stores) === 0;
       const theirFood = FOODS.find(f => (ol.stores[f] ?? 0) >= 2);
       if (need && theirFood && (o.bonds?.[id] ?? 0) >= 1) {
-        ol = logOn({ ...ol, stores: add(ol.stores, theirFood, -1) }, { tick, kind: 'social', withId: id, text: `Shared ${theirFood} with ${nameOf(c)}, who was short` });
-        l = logOn({ ...l, stores: add(l.stores, theirFood, 1), morale: Math.min(6, l.morale + 1) }, { tick, kind: 'social', withId: o.id, text: `${nameOf(o)} shared ${theirFood} when my stores ran low` });
+        ol = remember({ ...ol, stores: add(ol.stores, theirFood, -1) }, { tick, kind: 'social', withId: id, text: `Shared ${theirFood} with ${nameOf(c)}, who was short` });
+        l = remember({ ...l, stores: add(l.stores, theirFood, 1), morale: Math.min(6, l.morale + 1) }, { tick, kind: 'social', withId: o.id, text: `${nameOf(o)} shared ${theirFood} when my stores ran low` });
         c = bond({ ...c, life: l }, o.id, 1); o = bond({ ...o, life: ol }, id, 1);
       } else if (theirFood) {
         const offer = (Object.keys(l.stores) as Material[]).find(m => m !== theirFood && (l.stores[m] ?? 0) >= 1);
         if (offer) {
-          ol = logOn({ ...ol, stores: add(add(ol.stores, theirFood, -1), offer, 1) }, { tick, kind: 'barter', withId: id, text: `Traded ${theirFood} to ${nameOf(c)} for ${offer}` });
-          l = logOn({ ...l, stores: add(add(l.stores, offer, -1), theirFood, 1) }, { tick, kind: 'barter', withId: o.id, text: `Bartered ${offer} for ${nameOf(o)}’s ${theirFood}` });
+          ol = remember({ ...ol, stores: add(add(ol.stores, theirFood, -1), offer, 1) }, { tick, kind: 'barter', withId: id, text: `Traded ${theirFood} to ${nameOf(c)} for ${offer}` });
+          l = remember({ ...l, stores: add(add(l.stores, offer, -1), theirFood, 1) }, { tick, kind: 'barter', withId: o.id, text: `Bartered ${offer} for ${nameOf(o)}’s ${theirFood}` });
           c = { ...c, life: l }; o = { ...o, life: ol };
         } else if (need) {
-          l = logOn({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'social', withId: o.id, text: `${nameOf(o)} would not part with ${theirFood} though I was hungry` });
+          l = remember({ ...l, morale: Math.max(0, l.morale - 1) }, { tick, kind: 'social', withId: o.id, text: `${nameOf(o)} would not part with ${theirFood} though I was hungry` });
           c = bond({ ...c, life: l }, o.id, -1); o = { ...o, life: ol };
         }
       }
@@ -218,7 +219,7 @@ export function growLivelihoods(s: AmnesiacState): AmnesiacState {
           const held = judgeTale(tale, o, id);
           const known: StoryKnown = { text: tale, fromId: id, tick, held, tenet: tenetOf(tale, held) };
           const ob = lifeOf(o);
-          ol = logOn({ ...ob, tales: [...(ob.tales ?? []), tale].slice(-4), stories: [...(ob.stories ?? []), known].slice(-MAX_STORIES) }, { tick, kind: 'tale', withId: id, text: `Heard ${nameOf(c)} tell how ${tale.replace(/^./, m => m.toLowerCase())}${held === 'doubts' ? ', and did not believe it' : held === 'in part' ? ', and believed some of it' : ''}` });
+          ol = remember({ ...ob, tales: [...(ob.tales ?? []), tale].slice(-4), stories: [...(ob.stories ?? []), known].slice(-MAX_STORIES) }, { tick, kind: 'tale', withId: id, text: `Heard ${nameOf(c)} tell how ${tale.replace(/^./, m => m.toLowerCase())}${held === 'doubts' ? ', and did not believe it' : held === 'in part' ? ', and believed some of it' : ''}` });
           o = { ...o, life: ol };
           // When a theme is told enough times in one community it becomes something they believe.
           const motif = motifs(told)[0];
