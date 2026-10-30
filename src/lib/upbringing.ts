@@ -7,6 +7,7 @@ import { chronicleYear, characterName, type AmnesiacState, type CharacterCard } 
 import { kinAge, kinOf } from './kinship';
 import { capacitiesOf, chooseNiche, nicheContext } from './niche';
 import { evolvedLife } from './living-natural-history';
+import { twinOf } from './becoming';
 import { FIGURE_OPTIONS, figureFor, type FigureSlot } from './portrait';
 
 export type LifeStage = 'child' | 'youth' | 'adult' | 'elder';
@@ -109,8 +110,24 @@ export function incidentsOf(s: AmnesiacState, c: CharacterCard): Incident[] {
     const tone = k.scruple >= 1 ? ', and is quietly ashamed of it' : k.cunning >= 1 ? `, and has turned it into a joke at ${peerName}'s expense` : k.brawn >= 1 ? ', and will square up to anyone who remarks on it' : k.plasticity >= 1 ? `, though less since the ${at(places, hi >>> 17)}` : k.dexterity >= 1 ? ', and hides it with busy hands' : '';
     out.push({ age: a, year: born + a, text: fill(t.text), quirk: fill(t.quirk) + ((hi >>> 19) % 3 ? tone : ''), ...(peer ? { withId: peer.id } : {}), ...(t.mark ? { mark: t.mark } : {}) });
   }
+  // Twins share the moment but not the lesson: one role for the first-born, the opposite for the other.
+  const twin = twinOf(s, c);
+  if (twin) {
+    const pair = [c.id, twin.id].sort(), first = c.id === pair[0], hp = hash(`${pair.join('|')}#twin-incident`);
+    const t = at(TWIN_INCIDENT, hp), a = Math.min(age, 5 + (hp >>> 4) % 6);
+    const fill = (x: string) => x.replaceAll('{twin}', nameOf(twin)).replaceAll('{place}', at(places, hp >>> 7)).replaceAll('{animal}', at(home.life.animals.map(x => x.name), hp >>> 9) ?? 'adder');
+    out.push({ age: a, year: born + a, text: fill(first ? t.first : t.second), quirk: fill(first ? t.firstQuirk : t.secondQuirk), withId: twin.id });
+  }
   return out.sort((x, y) => x.age - y.age);
 }
+
+const TWIN_INCIDENT = [
+  { first: 'took the dare to cross the {place} beam while {twin} ran for help', firstQuirk: 'takes the first step into anything, and never waits to be told twice', second: 'ran for help while {twin} crossed the {place} beam, and was scolded for telling', secondQuirk: 'watches before acting, and keeps what they see to themselves' },
+  { first: 'was given the better coat the winter there was only one, while {twin} went cold', firstQuirk: 'expects to be chosen, and is wounded when not', second: 'went cold the winter {twin} was given the only good coat', secondQuirk: 'counts what others are given, and keeps the tally for years' },
+  { first: 'killed a {animal} by the {place} while {twin} wept for it', firstQuirk: 'has no patience with soft hearts', second: 'buried the {animal} {twin} had killed by the {place}', secondQuirk: 'tends small hurt creatures, and cannot watch a slaughter' },
+  { first: 'was blamed for the fire at the {place} that {twin} had started', firstQuirk: 'distrusts anyone who is quick to accuse', second: 'let {twin} take the blame for the fire at the {place}', secondQuirk: 'is generous to a fault, as if paying off an old account' },
+  { first: 'learned the family work at the parent\'s elbow while {twin} was sent out to the fields', firstQuirk: 'thinks of the household as theirs to keep', second: 'was sent to the fields while {twin} learned the family work indoors', secondQuirk: 'belongs more to the open ground than to any roof' },
+];
 
 /** What incidents others remember involving this person (the other side of the same moment). */
 export function incidentsWitnessed(s: AmnesiacState, c: CharacterCard): (Incident & { ofId: string })[] {

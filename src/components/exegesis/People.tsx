@@ -1,6 +1,7 @@
 import { codexCitation, codexAddress } from '@/lib/codex';
 import { LineageNotes } from './LineageNotes';
 import { CulturalThreads } from './CulturalThreads';
+import { becomingOf } from '@/lib/becoming';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { EncounterTarget } from './Encounter';
@@ -96,6 +97,7 @@ export function PersonPage({ s, setS, id, onBack, renderSheet, onAsk, onOpen, on
       </div>
     </div>
     <div className="mt-6"><LineageNotes s={s} c={c} /></div>
+    <BecomingSection s={s} c={c} />
     <CulturalThreads s={s} c={c} onOpen={onOpen} {...(community ? { onAsk: (question: string) => onVisit({ communityId: community.id, residentId: c.id, topic: 'greeting', question }) } : {})} />
     <ReadingSection s={s} c={c} setS={setS} onOpen={onOpen} />
     {c.communityId && <BiographySection s={s} c={c} />}
@@ -198,4 +200,12 @@ function BiographySection({ s, c }: { s: AmnesiacState; c: CharacterCard }) {
       <div><dt className="label">Because</dt><dd>{b.because}</dd></div>
       <div><dt className="label">Would change their mind</dt><dd>{b.unless}</dd></div>
     </dl></section>;
+}
+
+function BecomingSection({ s, c }: { s: AmnesiacState; c: CharacterCard }) {
+  const sections = useMemo(() => becomingOf(s, c), [s, c]);
+  if (!sections.length) return null;
+  return <section className="mt-8" aria-label="How they became who they are"><h3 className="label">How they became who they are</h3>
+    {sections.map(sec => <div key={sec.label} className="mt-3"><p className="label text-indigo">{sec.label}</p><ul className="mt-1 space-y-1 text-sm">{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul></div>)}
+  </section>;
 }
