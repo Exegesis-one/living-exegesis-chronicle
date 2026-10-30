@@ -43,10 +43,13 @@ describe('parley', () => {
     expect(second.parley.patience).toBeLessThan(first.parley.patience);
   });
 
-  it('gives the protagonist 8 to 10 starting items', () => {
-    const s = awaken(beginAmnesiac(seq(0.1, 0.3, 0.7)), 'Crard', 'n', 'm');
-    const n = ownedItems(s, { kind: 'character', id: heroOf(s)!.id }).length;
-    expect(n).toBeGreaterThanOrEqual(8);
-    expect(n).toBeLessThanOrEqual(10);
+  it('retains the promoted adult’s real possessions rather than replacing them with a second starter pack', () => {
+    const before = beginAmnesiac(seq(0.1, 0.3, 0.7));
+    const hero = heroOf(before); if (!hero) throw new Error('No protagonist');
+    const inherited = ownedItems(before, { kind: 'character', id: hero.id });
+    const s = awaken(before, 'Crard', 'n', 'm');
+    const items = ownedItems(s, { kind: 'character', id: hero.id });
+    if (inherited.length) expect(items).toEqual(inherited);
+    else { expect(items.length).toBeGreaterThanOrEqual(8); expect(items.length).toBeLessThanOrEqual(10); }
   });
 });

@@ -53,7 +53,8 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const nodes = candidate.id === node.id || graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate];
   const nextListener = { ...listener, cultural: { ...listener.cultural, positions: Object.fromEntries(kept) } };
   const socialChange = (opposition ? -gain * candidate.salience * 0.6 : influence.channels.includes('craft') || influence.channels.includes('kin') ? gain * 0.1 : 0) + culturalAlignment({ ...s, world: { ...s.world, knowledge: { ...graph, nodes } } }, nextListener, source) * gain * 0.6;
-  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...nextListener, bonds: { ...c.bonds, [source.id]: Math.max(-5, Math.min(5, Math.round(((c.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) } } : c) };
+  const bond = Math.max(-5, Math.min(5, Math.round(((listener.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) || 0;
+  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...nextListener, bonds: { ...c.bonds, [source.id]: bond } } : c) };
 }
 export function growTransmission(input: AmnesiacState): AmnesiacState {
   const world = input.world; if (!world || world.ticks % CULTURAL_STEPS !== 0 || world.knowledge?.lastTick === world.ticks) return input;
