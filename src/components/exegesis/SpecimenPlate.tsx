@@ -1,19 +1,21 @@
 import type { FaunaGenes, FloraGenes, Lineage } from '@/lib/species';
+import { skewSpecimen, type PerceptionProfile } from '@/lib/perception';
 
 /** Woodblock specimen plate: slot shapes stretched by the lineage's morph ratios, in the four inks. */
-export function SpecimenPlate({ l, size = 120 }: { l: Lineage; size?: number }) {
+export function SpecimenPlate({ l: original, size = 120, perception }: { l: Lineage; size?: number; perception?: PerceptionProfile }) {
+  const l = perception ? skewSpecimen(original, perception) : original;
   const scale = 1 / Math.max(1, l.morph.length, l.morph.height, l.morph.limb, l.morph.tail, l.morph.head, l.morph.bloom);
-  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`Plate of the ${l.name}`} className="block max-w-full shrink-0">
+  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`${perception ? 'Remembered' : 'Physical'} plate of the ${l.name}`} data-distortion={perception?.distortion.toFixed(2)} className="block max-w-full shrink-0">
     <rect x="1" y="1" width="98" height="98" className="fill-paper stroke-ink" strokeWidth="1.2" />
     <line x1="6" x2="94" y1="86" y2="86" className="stroke-ink/40" strokeWidth="0.5" />
-    <g transform={`translate(${50 * (1 - scale)} ${86 * (1 - scale)}) scale(${scale})`}>{l.kind === 'fauna' ? <Beast g={l.genes as FaunaGenes} m={l.morph} /> : <Plant g={l.genes as FloraGenes} m={l.morph} />}</g>
+    <g transform={`translate(${50 * (1 - scale)} ${86 * (1 - scale)}) scale(${scale})`}>{l.kind === 'fauna' ? <Beast g={l.genes as FaunaGenes} m={l.morph} skew={perception?.mythic ?? false} /> : <Plant g={l.genes as FloraGenes} m={l.morph} />}</g>
     {l.domestic && <circle cx="90" cy="10" r="3" className="fill-vermilion" />}
   </svg>;
 }
 
 const INK = 'fill-ink stroke-ink', HOLLOW = 'fill-paper stroke-ink';
 
-function Beast({ g, m }: { g: FaunaGenes; m: Lineage['morph'] }) {
+function Beast({ g, m, skew }: { g: FaunaGenes; m: Lineage['morph']; skew: boolean }) {
   const L = 22 * m.length, H = 12 * m.girth, cx = 48, cy = 58 - (g.wings !== 'none' ? 6 : 0);
   const legLen = 16 * m.limb, hs = 7 * m.head, hx = cx + L + hs * 0.6, hy = cy - H * 0.4;
   const legCount = { none: 0, two: 2, four: 4, six: 6, eight: 8 }[g.legs];
@@ -54,6 +56,7 @@ function Beast({ g, m }: { g: FaunaGenes; m: Lineage['morph'] }) {
     if (g.mouth === 'proboscis') return <path d={`M${mx} ${my} q6 2 7 9`} fill="none" className="stroke-ink" strokeWidth="1" />;
     if (g.mouth === 'mandible') return <path d={`M${mx} ${my - 2} q4 0 4 3 M${mx} ${my + 2} q4 0 4 -3`} fill="none" className="stroke-ink" strokeWidth="1.1" />;
     if (g.mouth === 'filter') return <path d={`M${mx - 1} ${my} h3 m-3 1.5 h3`} className="stroke-ink" strokeWidth="0.7" />;
+    if (skew) return <path d={`M${mx-3} ${my} l2 6 l2 -6 l2 5 l2 -5`} className="fill-vermilion stroke-vermilion" strokeWidth="0.8"/>;
     return <path d={`M${mx - 3} ${my + 1} l1 1.5 l1 -1.5 l1 1.5 l1 -1.5`} fill="none" className="stroke-ink" strokeWidth="0.6" />;
   };
   const ornament = () => {
