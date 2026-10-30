@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Civilization metabolism
+- [ ] Derive culture-mediated functional niche pressures and sensory attention; benchmark five contrasting cultures.
+- [ ] Couple apparatus inventions, dependencies, borrowing and mutation to the shared cultural graph with traceable ancestry.
+- [ ] Order active pulses, cultural integration and slower invention; apply established apparatus consequences on later pulses with costs and maintenance.
+- [ ] Expose problems, apparatus lineage and actual consequences in resident accounts; verify save/reload, old books, deterministic tests and populated play.
 ## Unified subjective world and connected atlas
 - [x] Replace wiki dictionary toggles with brief observer-specific hover previews and navigable full articles.
 - [x] Share trade, disposition, lived aversions and inscribed society-specific conditions across articles and specimen geometry; retain physical originals. No invented clinical conditions or historical attacks.
