@@ -129,3 +129,12 @@ export function convictionByCommunity(s: AmnesiacState): Map<string, number> {
   }
   return new Map([...sum].map(([k, [a, n]]) => [k, a / n]));
 }
+
+/** Mean cognitive drag of living residents, by community; it slows their ground's gears. */
+export function dragByCommunity(s: AmnesiacState): Map<string, number> {
+  const sum = new Map<string, [number, number]>();
+  for (const c of s.characters) if (c.communityId && c.diedAt === undefined) {
+    const [a, n] = sum.get(c.communityId) ?? [0, 0]; sum.set(c.communityId, [a + worldModelOf(s, c).drag, n + 1]);
+  }
+  return new Map([...sum].map(([k, [a, n]]) => [k, a / n]));
+}
