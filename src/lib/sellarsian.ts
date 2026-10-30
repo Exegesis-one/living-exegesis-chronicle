@@ -14,7 +14,7 @@ import { STAKE, CLAIM } from './objections';
 import { tradeOf } from './replicators';
 import { DRIVE_LABEL, lifeOf, moodOf } from './livelihood';
 import { incidentsOf } from './upbringing';
-import { hash } from './amnesiac-hash';
+import { hash } from './library';
 
 export interface Deed { id: string; text: string; actorId?: string; witnessed: boolean; tick: number; settlementId?: string }
 export type PositKind = 'other' | 'self' | 'inherited';
@@ -36,7 +36,13 @@ export function deedsOf(s: AmnesiacState, c: CharacterCard): Deed[] {
 
 const conf = (n: number, base = 0.4) => Math.min(0.95, Math.round((base + n * 0.15) * 100) / 100);
 
+const cache = new WeakMap<AmnesiacState, Map<string, WorldModel>>();
 export function worldModelOf(s: AmnesiacState, c: CharacterCard): WorldModel {
+  const b = cache.get(s) ?? new Map<string, WorldModel>(); cache.set(s, b);
+  const hit = b.get(c.id); if (hit) return hit;
+  const m = buildModel(s, c); b.set(c.id, m); return m;
+}
+function buildModel(s: AmnesiacState, c: CharacterCard): WorldModel {
   const h = heritageOf(c), t = termsFor(h.id), deeds = deedsOf(s, c), posits: Posit[] = [];
   const who = (id: string) => { const x = s.characters.find(y => y.id === id); return x ? characterName(x, 0) : 'someone'; };
   // Others: group witnessed deeds by actor, add bonds as remembered conduct.
