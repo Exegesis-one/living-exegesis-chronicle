@@ -8,6 +8,7 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import { culturalPressure, type Culture } from './culture';
 import { capacitiesOf } from './niche';
+import { composeDepths } from './depth-engine';
 
 export type SchemaKind = 'ecological' | 'contractual' | 'purifying' | 'lineage';
 export interface CausalGrammar {
@@ -46,6 +47,10 @@ export function schemaWeights(s: AmnesiacState, g: Community): Record<SchemaKind
     purifying: 1 + v('piety') * 0.5 - v('openness') * 0.3 + seed('purifying'),
     lineage: 1 + v('martial') * 0.3 + v('order') * 0.2 - v('openness') * 0.2 + (g.residents.length > 8 ? 0.3 : 0) + seed('lineage'),
   };
+  const foundations = g.customs.flatMap(c => c.atomic ? [c.atomic] : []);
+  for (const a of foundations) for (const k of SCHEMA_KINDS) raw[k] += a.weights[k] / Math.max(1, foundations.length);
+  const depth = composeDepths(g.atomic?.history);
+  if (depth.firstCauseDepth >= 5 && depth.type === 'cascading') { raw.purifying *= 1.25; raw.lineage *= 1.25; }
   const floor = Object.fromEntries(SCHEMA_KINDS.map(k => [k, Math.max(0.05, raw[k])])) as Record<SchemaKind, number>;
   const sum = SCHEMA_KINDS.reduce((a, k) => a + floor[k], 0);
   return Object.fromEntries(SCHEMA_KINDS.map(k => [k, Math.round(floor[k] / sum * 100) / 100])) as Record<SchemaKind, number>;
