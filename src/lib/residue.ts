@@ -51,7 +51,7 @@ export function residueOf(s: AmnesiacState): SiteResidue[] {
   const limit = Math.max(TAINT_ONSET, mean + sd);
   const sites = w.communities.map(c => {
     let onset: number | undefined;
-    for (let t = 0; t <= T; t += Math.max(1, Math.floor(T / 200))) if (taintAt(c.id, t) >= limit) { onset = t; break; }
+    for (let t = 0; t <= T; t += Math.max(1, Math.floor(T / 60))) if (taintAt(c.id, t) >= limit) { onset = t; break; }
     const cleanRuins = (by.get(c.id) ?? []).filter(b => b.state !== undefined && b.completedTick !== undefined && (onset === undefined || b.completedTick < onset));
     const taint = taintAt(c.id, T);
     return { communityId: c.id, taint, limit, onset, cleanRuins, trapped: taint >= limit && (by.get(c.id) ?? []).some(b => b.kind === 'workshop' && b.state !== 'ruined') } as SiteResidue;
