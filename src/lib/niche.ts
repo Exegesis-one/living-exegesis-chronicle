@@ -7,6 +7,7 @@ import { hash } from './library';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import type { Material } from './livelihood';
 import { resourcesAt } from './living-natural-history';
+import { activeApparatusEffects } from './functional-niches';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -140,7 +141,12 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
   return {
     ground: groundOf(s, community), counts, coins: people.reduce((n, c) => n + (c.life?.coins ?? 0), 0), population: people.length,
     resentment: community.resentment ?? 0, uses: (s.world?.buildings ?? []).filter(b => b.communityId === community.id && b.state !== 'ruined').map(b => b.use ?? b.kind),
-    resources: (() => { const home = s.world?.infill.find(p => p.id === community.siteId); return home ? resourcesAt(s, home) : []; })(),
+    resources: (() => {
+      const home = s.world?.infill.find(p => p.id === community.siteId); if (!home) return [];
+      const reach = activeApparatusEffects(s, community).surveyReach;
+      const sites = [home, ...(reach > 0 ? s.world?.infill.filter(p => p.id !== home.id && Math.hypot(p.x - home.x, p.y - home.y) <= reach).slice(0, 3) ?? [] : [])];
+      return [...new Map(sites.flatMap(p => resourcesAt(s, p)).map(r => [r.id, r])).values()];
+    })(),
     crimes: s.world?.events?.filter(e => e.kind === 'crime' && e.settlementId === community.id).length ?? 0,
     generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
     ...(community.culture ? { culture: community.culture } : {}),

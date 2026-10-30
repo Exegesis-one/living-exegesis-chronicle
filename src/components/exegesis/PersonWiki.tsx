@@ -12,6 +12,9 @@ import { ownedItems } from '@/lib/inventory';
 import { Linked, registryOf, type LinkTarget } from '@/lib/wiki-linker';
 import { useMemo } from 'react';
 import { customAccount } from '@/lib/superstition';
+import { functionalProfile } from '@/lib/functional-niches';
+import { adoptedReplicators, ancestryOf, renderReplicator, originDescription } from '@/lib/replicators';
+import { FUNCTIONAL_NICHES, SENSORY_MEDIA } from '@/lib/apparatus-types';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -42,6 +45,8 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   const woven = new Set(hero?.woven ?? []);
   const reg = useMemo(() => registryOf(s,c), [s,c]);
   const community = s.world?.communities.find(g => g.id === (c.communityId ?? (isHero ? s.playerCommunityId : undefined)));
+  const functionProfile = useMemo(() => community ? functionalProfile(s, community) : undefined, [s, community]);
+  const apparatuses = adoptedReplicators(s, c).filter(n => n.domain === 'apparatus');
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const heroItems = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
@@ -71,6 +76,16 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
             {atomic.mutations.map(mutation => <p key={mutation.tick}>Tick {mutation.tick}: {mutation.slot} → {mutation.value}</p>)}
           </details></li>;
       })}</ul></section>}
+    {community && functionProfile && <section aria-label="Civilization metabolism" className="border-t border-ink/20 pt-4">
+      <h3 className="font-display text-lg">Problems & instruments</h3>
+      <p className="label mt-1">{community.name} · attention favours {[...SENSORY_MEDIA].sort((a,b)=>functionProfile.media[b]-functionProfile.media[a]).slice(0,2).join(' & ')}</p>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">{[...FUNCTIONAL_NICHES].sort((a,b)=>functionProfile.pressures[b]-functionProfile.pressures[a]).slice(0,4).map(n=><div key={n} className="flex justify-between gap-2"><dt>{n}</dt><dd className="font-mono text-indigo">{functionProfile.pressures[n].toFixed(2)}</dd></div>)}</dl>
+      {!apparatuses.length && <p className="mt-2 text-sm italic text-muted-foreground">No apparatus design in this person’s keeping.</p>}
+      <ul className="mt-3 space-y-3 text-sm">{apparatuses.map(n=>{ const install=community.apparatuses?.find(i=>i.nodeId===n.id); return <li key={n.id} className="border-l border-indigo pl-3">
+        <WikiLink term={{entityId:n.id,text:n.payload.name}}/><p className="label mt-1">{n.payload.medium} · {n.payload.niche} · {install ? `${install.operations} operations` : 'design only'}</p>
+        <details className="mt-1"><summary className="cursor-pointer text-indigo">Trace the instrument</summary><p className="mt-1">{originDescription(s,n)}</p><ol className="mt-2 space-y-2">{ancestryOf(s,n).map(parent=><li key={parent.id}><span className="label">{parent.domain} · tick {parent.tick}</span><p>{renderReplicator(s,parent)}</p></li>)}</ol><p className="mt-2">Uses {n.payload.maintenance} {n.payload.material} each operation. {install ? 'A completed local house holds this design.' : 'Knowing the design does not make it operational.'}</p></details>
+      </li>;})}</ul>
+    </section>}
     <section><h3 className="font-display text-lg">Self-conception</h3><PositList s={s} ps={self} onPerson={onPerson} reg={reg} /></section>
     <section><h3 className="font-display text-lg">Theories of others</h3><PositList s={s} ps={others} onPerson={onPerson} reg={reg}
       act={!isHero && hero ? p => woven.has(p.id) ? <span className="label text-indigo">woven into yours</span>
