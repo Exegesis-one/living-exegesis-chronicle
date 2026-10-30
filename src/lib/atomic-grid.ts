@@ -21,6 +21,8 @@ export function seedGrid(s: AmnesiacState, size = GRID_SIZE): Grid {
   const xs = bs.map(b => b.x), ys = bs.map(b => b.y);
   const x0 = Math.min(0, ...xs), x1 = Math.max(1, ...xs), y0 = Math.min(0, ...ys), y1 = Math.max(1, ...ys);
   const seed = s.worldSeed ?? 1, lock = convictionByCommunity(s);
+  const means = [...lock.values()].sort((a, b) => a - b), median = means[Math.floor(means.length / 2)] ?? 0;
+  const bar = Math.max(LOCK_THRESHOLD, median * 1.5); // only unusually dogmatic communities seize up
   const cells: Cell[] = Array.from({ length: size * size }, (_, i) => ({ kind: 'SOIL', teeth: 4 + (hash(`${seed}:${i}`) % 5), angle: 0, torque: 0, residue: 0, stress: 0, locked: false }));
   for (const b of bs) {
     if (!b.completedTick || b.state === 'ruined') continue;
@@ -28,7 +30,7 @@ export function seedGrid(s: AmnesiacState, size = GRID_SIZE): Grid {
     const cell = cells[cy * size + cx]!;
     cell.kind = b.kind === 'workshop' ? 'WORKSHOP' : b.kind === 'hall' ? 'HALL' : cell.kind === 'SOIL' ? 'BOUNDARY' : cell.kind;
     cell.communityId = b.communityId;
-    cell.locked = (lock.get(b.communityId) ?? 0) >= LOCK_THRESHOLD;
+    cell.locked = (lock.get(b.communityId) ?? 0) >= bar;
     cell.teeth = 8;
   }
   return { size, cells, step: 0 };
