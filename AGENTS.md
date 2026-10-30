@@ -12,7 +12,7 @@
 ## EXEGESIS architecture
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
-- Source addresses stay stable; revelations require seeded mystery and discovered evidence.
+- Stable source addresses; revelations require seeded mystery and discovered evidence.
 - Citations are deterministic; community texts retain immutable origins and append-only mutations. Lazy readings and compact book saves retain changed leaves and logs.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
@@ -42,7 +42,7 @@
 - `semiosis.ts` derives myths/identity; `pass2-generation-tick.ts` warms claims on active cadence, reading living warrants from deaths, never saving claims.
 - `compendium.ts` projects resident-known experience/beliefs; optional `compendiumReadings` retains actual Scholar observations outside history for same-referent disagreements and Field Notes.
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
-- `codex.ts` shows local references; citations stay fixed.
+- `codex.ts`: local references, fixed citations.
 - Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
 - `residue.ts` derives taint/salvage and grievance epithets at read time, never saved, so old books load.
 - `sellarsian.ts` derives posits from ledger deeds via `situate()` (provisional intake; clashes add drag that slows gear cells); only optional `woven` ids save. Interact opens `PersonWiki.tsx`, never a text box.
