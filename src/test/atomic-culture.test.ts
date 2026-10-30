@@ -28,7 +28,7 @@ describe('grounded cultural foundations', () => {
     const s = fixture(), g = s.world?.communities[0]; if (!g || !s.world) throw new Error('fixture');
     const small = extractGenerationSignals(s, g, 0, 240, 2).values.material_stress;
     expect(small).toBe(0.2); expect(extractGenerationSignals(s, g, 0, 240, 20).values.material_stress).toBe(0.02);
-    s.world.events = s.world.events?.map(e => ({ ...e, settlementId: 'elsewhere', witnesses: [] }));
+    s.world.events = (s.world.events ?? []).map(e => ({ ...e, settlementId: 'elsewhere', witnesses: [] }));
     expect(extractGenerationSignals(s, g, 0, 240).values.material_stress).toBe(0);
   });
   it('maps every specified pressure event to exactly one of the five channels', () => { expect(Object.values(EVENT_CHANNEL)).toHaveLength(15); expect(new Set(Object.values(EVENT_CHANNEL)).size).toBe(5); });

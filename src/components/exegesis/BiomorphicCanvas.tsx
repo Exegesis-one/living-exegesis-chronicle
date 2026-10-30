@@ -13,7 +13,7 @@ function gearPath(teeth: number, r: number) {
 
 /** The ground's gearwork, seeded from the real settlement map; runs only while shown. */
 export function BiomorphicCanvas({ s }: { s: AmnesiacState }) {
-  const seed = useMemo(() => runGrid(seedGrid(s), 20), [s.world?.buildings?.length, s.worldSeed]);
+  const seed = useMemo(() => runGrid(seedGrid(s), 20), [s]);
   const [g, setG] = useState(seed), [run, setRun] = useState(true), [pick, setPick] = useState<number | null>(null);
   useEffect(() => setG(seed), [seed]);
   useEffect(() => { if (!run) return; const t = setInterval(() => setG(stepGrid), 400); return () => clearInterval(t); }, [run]);

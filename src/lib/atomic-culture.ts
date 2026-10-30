@@ -59,8 +59,9 @@ export function runTransmissionTick(input: AmnesiacState): AmnesiacState {
     if (tick % GENERATION_TICKS === 0) {
       const events = extractGenerationSignals(s, g, start, tick, populationTotal / exposures);
       const values = zeroVector(); for (const k of CHANNELS) values[k] = clampUnit(totals[k] / exposures + events.values[k]);
-      history = appendPressure(history, { tick, duration: exposures, values, eventIds: events.eventIds });
-      customs = customs.map(c => c.atomic ? { ...c, atomic: mutateCustom(c.atomic, history, tick) } : c);
+      const sampled = appendPressure(history, { tick, duration: exposures, values, eventIds: events.eventIds });
+      history = sampled;
+      customs = customs.map(c => c.atomic ? { ...c, atomic: mutateCustom(c.atomic, sampled, tick) } : c);
       nextStart = tick; nextTotals = zeroVector(); nextExposures = 0; nextPopulation = 0;
     }
     const atomic: CommunityAtomicState = { version: 1, startTick: nextStart, lastTick: tick, systemTick: system.tick, signals: [...system.signals.values()], pendingEffects: system.pendingEffects, totals: nextTotals, exposures: nextExposures, populationTotal: nextPopulation, ...(history ? { history } : {}) };
