@@ -108,11 +108,10 @@ function buildModel(s: AmnesiacState, c: CharacterCard): WorldModel {
     if (p) posits.push({ ...p, id: `woven:${c.id}:${p.id}`, holderId: c.id, confidence: Math.round(p.confidence * 0.8 * 100) / 100 });
   }
   // Fault lines: same subject judged both hostile and faithful; foreign theories against own creed.
-  const faults: FaultLine[] = [];
   for (const a of posits) for (const b of posits) if (a.id < b.id && a.aboutId && a.aboutId === b.aboutId && a.kind !== 'inherited' && b.kind !== 'inherited' && /moved by/.test(a.claim) !== /moved by/.test(b.claim))
     faults.push({ a: a.id, b: b.id, why: `two theories of ${who(a.aboutId)} cannot both hold` });
   for (const p of posits) if (p.id.startsWith('woven:') && p.heritage !== h.label) faults.push({ a: p.id, b: `posit:${c.id}:creed`, why: `${p.heritage}'s reading strains ${h.label}'s creed (${t.doubt})` });
-  return { holderId: c.id, deeds, posits, faults };
+  return { holderId: c.id, deeds, posits, faults, drag: r2(drag) };
 }
 
 /** Adopt another person's posit into the protagonist's model. Idempotent. */
