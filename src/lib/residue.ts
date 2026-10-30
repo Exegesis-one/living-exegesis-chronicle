@@ -14,10 +14,10 @@ import type { WorldEvent } from './events';
  * and the epithet hardens into a boundary custom that changes where people walk.
  */
 
-export const TAINT_ONSET = 0.3;
-const WORK_EXHAUST = 0.01;
-const EVENT_EXHAUST = 0.05;
-const DRIFT_RANGE = 15;
+export const TAINT_ONSET = 1;
+const WORK_EXHAUST = 0.004;
+const EVENT_EXHAUST = 0.03;
+const DRIFT_RANGE = 4;
 export const EPITHET_THRESHOLD = 3;
 
 const exhaustOf = (b: SettlementBuilding, t: number) =>
