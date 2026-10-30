@@ -11,7 +11,8 @@ import { BuildingGlyph } from './SettlementBuildings';
 import { calculateIntelligibility, playerCommunity, textOf } from '@/lib/community-text';
 import { TextFolio, IntelligibilityNote } from './TextFolio';
 import { TownLife } from './TownLife';
-import { streams } from '@/lib/hydrology';
+import { connectedGeography, terrainRoads, pointPath } from '@/lib/connected-geography';
+import { architectureOf } from '@/lib/architecture-styles';
 import { sitesOf, weatherOf } from './NaturalHistory';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
@@ -41,6 +42,8 @@ function Clickable({ label, onPick, children }: { label: string; onPick: () => v
 export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = false, detail = false, onBlank, town = false, onPerson }: { s: AmnesiacState; picked?: AtlasPick | null; onPick: (p: AtlasPick) => void; zoom?: number; annotate?: boolean; fit?: boolean; detail?: boolean; onBlank?: ((x: number, y: number) => void) | undefined; town?: boolean; onPerson?: ((id: string) => void) | undefined }) {
   const places = s.places, world = s.world;
   const border = surveyBorder(places);
+  const geography = connectedGeography(sitesOf(s),border,s.worldSeed ?? 0);
+  const roads = terrainRoads([...places, ...(world?.communities.flatMap(c => world.infill.filter(i => i.id === c.siteId)) ?? [])],geography);
   const minX = Math.min(30, ...places.map(p => p.x - 13)), minY = Math.min(25, ...places.map(p => p.y - 15));
   const width = Math.max(70, ...places.map(p => p.x + 13 - minX)), height = Math.max(50, ...places.map(p => p.y + 13 - minY));
   const is = (kind: AtlasPick['kind'], id: string) => picked?.kind === kind && picked.id === id;
@@ -56,7 +59,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
   return <svg viewBox={`${minX} ${minY} ${width} ${height}`} width={fit ? '100%' : `${zoom * 100}%`} height={fit ? '100%' : undefined} preserveAspectRatio="xMidYMid meet" className="block" role="img" aria-label="Illustrated world atlas">
     {detail && onBlank && <rect x={minX} y={minY} width={width} height={height} fill="transparent" data-testid="blank-survey-layer" onClick={blankClick} />}
     <text x={minX + 3} y={minY + 4} className="fill-vermilion font-mono" fontSize="2">EXEGESIS · SURVEY ATLAS</text>
-    {border.length >= 3 && <polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} fill="none" className="stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" />}
+    {border.length >= 3 && <><defs><clipPath id="survey-ground"><polygon points={border.map(p=>`${p.x},${p.y}`).join(' ')}/></clipPath></defs><polygon points={border.map(p => `${p.x},${p.y}`).join(' ')} className="fill-ink/5 stroke-ink/20" strokeWidth="0.2" strokeDasharray="1 1" /><g clipPath="url(#survey-ground)" pointerEvents="none">{geography.cells.filter(c=>c.water).map(c=><rect key={c.id} data-water-body={c.basin} x={c.x-geography.step/2} y={c.y-geography.step/2} width={geography.step+0.05} height={geography.step+0.05} className="fill-indigo/25"/>)}{geography.rivers.map((r,i)=><path key={i} data-stream data-strahler={r.order} d={pointPath(r.points)} fill="none" className="stroke-indigo" strokeWidth={0.2+r.order*0.16} strokeLinecap="round"/> )}</g></>}
     {groundCover(border, [...places, ...(world?.infill ?? []), ...(world?.buildings ?? [])], [...places, ...(world?.infill ?? [])]).map(g => <g key={`${g.x},${g.y}`} transform={`translate(${g.x} ${g.y})`} data-cover={g.cover} aria-hidden>
       {g.cover === 'woods' && [[-0.8, 0.3], [0.4, -0.2], [0.9, 0.6]].map(([dx, dy], i) => <path key={i} d={`M${dx} ${dy}l0.5 -1.2l0.5 1.2Z`} className="fill-ink/70" />)}
       {g.cover === 'scrub' && <path d="M-0.8 0q0.4 -0.6 0.8 0q0.4 -0.6 0.8 0" fill="none" className="stroke-ink/50" strokeWidth="0.15" />}
@@ -64,8 +67,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
       {g.cover === 'reeds' && <path d="M-0.6 0.5v-1M0 0.5v-1.3M0.6 0.5v-0.9" className="stroke-indigo/60" strokeWidth="0.12" />}
       {g.cover === 'contours' && <path d="M-1.4 0.4q1.4 -1.4 2.8 0M-0.9 0.4q0.9 -0.8 1.8 0" fill="none" className="stroke-ink/40" strokeWidth="0.12" />}
     </g>)}
-    {streams(sitesOf(s), s.worldSeed ?? 0, border).map((line, i) => <path key={`stream-${i}`} data-stream d={line.map((p, k) => `${k ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')} fill="none" className="stroke-indigo/70" strokeWidth={0.25} strokeLinecap="round" strokeLinejoin="round"><title>Stream running downhill</title></path>)}
-    {atlasRoads([...places, ...(world?.communities.flatMap(c => world.infill.filter(i => i.id === c.siteId)) ?? [])]).map(([a, b]) => <path key={`road-${a.id}-${b.id}`} data-road d={`M${a.x} ${a.y + 4} Q${(a.x + b.x) / 2 + (a.y - b.y) * 0.08} ${(a.y + b.y) / 2 + (b.x - a.x) * 0.08} ${b.x} ${b.y}`} fill="none" className="stroke-ink/60" strokeWidth="0.35" strokeDasharray="1.2 0.5" />)}
+    {roads.map(r=><g key={`${r.from}:${r.to}`} pointerEvents="none"><path data-road d={pointPath(r.points)} fill="none" className="stroke-ink/60" strokeWidth="0.3" strokeDasharray="1.2 0.5"/>{r.crossings.map((p,i)=><path key={i} data-crossing d={`M${p.x-0.4} ${p.y-0.4}l0.8 0.8m-0.8 0l0.8 -0.8`} className="stroke-vermilion" strokeWidth="0.2"><title>Water crossing</title></path>)}</g>)}
     {world?.buildings?.map(b => { const site = world.infill.find(i => i.id === world.communities.find(c => c.id === b.communityId)?.siteId); const parent = b.parentId ? world.buildings?.find(x => x.id === b.parentId) : undefined; const to = parent ?? site;
       return to ? <line key={`lane-${b.id}`} x1={b.x} y1={b.y} x2={to.x} y2={to.y} className="stroke-ink/40" strokeWidth="0.18" strokeDasharray="0.4 0.3" /> : null; })}
     {places.map(p => <Clickable key={p.id} label={`Inspect ${p.name}`} onPick={() => onPick({ kind: 'place', id: p.id })}>
@@ -89,7 +91,7 @@ export function Survey({ s, picked, onPick, zoom = 1, annotate = true, fit = fal
         <text x="3.2" y="5.2" textAnchor="middle" className={is('infill', p.id) ? 'fill-vermilion font-display' : 'fill-ink font-display'} fontSize="1.2">{p.name}</text></g>
     </Clickable>)}
     {world?.buildings?.map(b => <Clickable key={b.id} label={`Inspect ${b.name}`} onPick={() => onPick({ kind: 'building', id: b.id })}>
-      <g transform={`translate(${b.x} ${b.y})`}><circle r="1.2" fill="transparent" /><BuildingGlyph building={b} />{is('building', b.id) && <circle r="1.4" fill="none" className="stroke-vermilion" strokeWidth="0.2" />}</g>
+      <g transform={`translate(${b.x} ${b.y})`}><circle r="1.2" fill="transparent" /><BuildingGlyph building={b} s={s} />{is('building', b.id) && <circle r="1.4" fill="none" className="stroke-vermilion" strokeWidth="0.2" />}</g>
     </Clickable>)}
     {world?.communities.map(c => {
       const site = world.infill.find(p => p.id === c.siteId);
@@ -140,7 +142,7 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
   }
   if (pick.kind === 'building') {
     const b = world?.buildings?.find(x => x.id === pick.id), builder = s.characters.find(c => c.id === b?.builderId);
-    if (b) body = <><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.use ?? b.kind} · {b.completedTick !== undefined ? 'completed' : `under construction`} · {codexCitation(s, b.citation, b.communityId)}</p><p className="mt-2">{b.description}</p>
+    if (b) body = <><svg viewBox="-3 -3.5 6 5.5" className="mx-auto h-32 w-40" role="img" aria-label={`Architecture of ${b.name}`}><BuildingGlyph building={b} s={s}/></svg><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.use ?? b.kind} · {b.completedTick !== undefined ? 'completed' : `under construction`} · {codexCitation(s, b.citation, b.communityId)}</p><p className="mt-2">{b.description}</p><p className="mt-2 text-sm text-indigo">{architectureOf(s,b).origin}</p>
       {builder && <Button size="sm" variant="ghost" className="btn-ghost mt-2 px-0" onClick={() => onPerson(builder.id)}>Built by {characterName(builder, 0)}</Button>}</>;
   }
   if (pick.kind === 'community') {

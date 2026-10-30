@@ -7,6 +7,7 @@ import { dialogueSpans, isParticular, LENSES, prismQuestions, selectedSpan, type
 import { buildCompendiumEntry, type LinkedTerm } from '@/lib/compendium';
 import { recordCompendiumReading } from '@/lib/settlement-inquiries';
 import { CompendiumDrawer } from './CompendiumDrawer';
+import { WikiLink, WikiScope } from './WikiLink';
 
 /** The selection is local to this reply; older speech never inherits a newer evidence pointer. */
 export function DialogueReply({ s, resident, text, memory, active, onAsk, naming, onName, onState }: { naming?: string | undefined; onName?: (q: string) => void; onState?: ((s: AmnesiacState) => void) | undefined; s: AmnesiacState; resident: CharacterCard; text: string; memory?: ConversationMemory | undefined; active: boolean; onAsk: (q: string) => void }) {
@@ -33,14 +34,14 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk, naming
   let cursor = 0;
   for (const span of spans) {
     pieces.push(text.slice(cursor, span.start));
-    pieces.push(<Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) { setSelected(span); if (span.entityId) follow({ entityId: span.entityId, text: span.head ?? span.text }); } }}>{span.text}</Button>);
+    pieces.push(span.entityId ? <WikiLink key={span.start} term={{entityId:span.entityId,text:span.head ?? span.text}}>{span.text}</WikiLink> : <Button key={span.start} variant="link" type="button" className="inline h-auto max-w-full whitespace-normal rounded-none p-0 align-baseline [font:inherit] text-inherit decoration-indigo/50 underline decoration-dotted underline-offset-4 hover:text-vermilion hover:decoration-vermilion" aria-label={`Explore ${span.text}`} aria-pressed={selected?.start === span.start && selected?.end === span.end} onClick={() => { if (window.getSelection()?.isCollapsed !== false) setSelected(span); }}>{span.text}</Button>);
     cursor = span.end;
   }
   pieces.push(text.slice(cursor));
   const questions = selected && lens ? prismQuestions(s, resident, text, selected, lens, mode, active ? memory : undefined) : [];
   const canIdea = selected ? selected.kind !== 'person' && selected.kind !== 'place' : false;
   const canThis = selected ? isParticular(selected) || selected.kind === 'thread' : false;
-  return <div>
+  return <WikiScope s={s} c={resident}><div>
     {entry && <CompendiumDrawer s={s} entry={entry} onClose={() => setEntries([])} onFollow={follow} onBack={entries.length > 1 ? () => setEntries(xs => xs.slice(0, -1)) : undefined} onAsk={onAsk} />}
     <p className="break-words leading-snug" data-dialogue-reply onPointerUp={e => capture(e.currentTarget)} onKeyUp={e => capture(e.currentTarget)} onTouchEnd={e => capture(e.currentTarget)}>{pieces}</p>
     {selected && <div className="mt-2 space-y-2 border-l-2 border-vermilion py-1 pl-3" aria-label="Phrase inquiry">
@@ -53,5 +54,5 @@ export function DialogueReply({ s, resident, text, memory, active, onAsk, naming
       {naming && onName && active && <Button type="button" size="sm" variant="ghost" className="h-auto max-w-full justify-start whitespace-normal py-1 text-left text-indigo hover:text-vermilion" aria-label="Name what is present" onClick={() => { setSelected(undefined); onName(naming); }}>Name it: “{naming}”</Button>}
       {lens && <div className="flex flex-col gap-1">{questions.map(q => <Button key={q.id} type="button" size="sm" variant="ghost" className="h-auto max-w-full justify-start whitespace-normal py-1 text-left italic hover:text-vermilion" onClick={() => { setSelected(undefined); window.getSelection()?.removeAllRanges(); onAsk(q.question); }}>“{q.question}”</Button>)}</div>}
     </div>}
-  </div>;
+  </div></WikiScope>;
 }
