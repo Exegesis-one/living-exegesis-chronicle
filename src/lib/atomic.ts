@@ -73,7 +73,7 @@ export function tickSystem(system: AtomicSystem): AtomicSystem {
   for (const agent of system.agents.values()) {
     const observedValues: Record<string, number> = {};
     for (const signalId of agent.observes) {
-      const signal = newSignals.get(signalId);
+      const signal = system.signals.get(signalId);
       if (signal) observedValues[signalId] = signal.value;
     }
     const maxObserved = Math.max(...Object.values(observedValues), 0);
@@ -86,7 +86,6 @@ export function tickSystem(system: AtomicSystem): AtomicSystem {
         const signal = newSignals.get(coupling.signalId);
         if (signal) {
           signal.value = clamp(signal.value + delta, 0, 1);
-          signal.previousValues = [...signal.previousValues.slice(-9), signal.value];
         }
       } else {
         stillPending.push({ signalId: coupling.signalId, delta, applyAtTick: system.tick + coupling.delay });
@@ -94,6 +93,8 @@ export function tickSystem(system: AtomicSystem): AtomicSystem {
     }
   }
 
+  // One observation per tick, including quiet ticks; never one per coupling.
+  for (const signal of newSignals.values()) signal.previousValues = [...(system.signals.get(signal.id)?.previousValues ?? []).slice(-63), signal.value];
   return { ...system, signals: newSignals, pendingEffects: stillPending, tick: system.tick + 1 };
 }
 
@@ -102,13 +103,13 @@ export function detectLoopDynamics(signal: Signal): LoopDynamics {
   if (vals.length < 4) return "stable";
   const recent = vals.slice(-4);
   const last = recent[recent.length - 1];
-  if (last >= 0.95 || last <= 0.05) return "saturated";
-  const allIncreasing = recent.every((v, i) => i === 0 || v > recent[i - 1]);
-  const allDecreasing = recent.every((v, i) => i === 0 || v < recent[i - 1]);
+  if (last !== undefined && (last >= 0.95 || last <= 0.05)) return "saturated";
+  const allIncreasing = recent.every((v, i) => i === 0 || v > (recent[i - 1] ?? v));
+  const allDecreasing = recent.every((v, i) => i === 0 || v < (recent[i - 1] ?? v));
   if (allIncreasing || allDecreasing) return "cascading";
-  const directions = recent.slice(1).map((v, i) => v > recent[i] ? 1 : -1);
+  const directions = recent.slice(1).map((v, i) => Math.sign(v - (recent[i] ?? v)));
   const alternating = directions.every((d, i) => i === 0 || d !== directions[i - 1]);
-  if (alternating) return "oscillating";
+  if (alternating && directions.every(d => d !== 0)) return "oscillating";
   return "stable";
 }
 
