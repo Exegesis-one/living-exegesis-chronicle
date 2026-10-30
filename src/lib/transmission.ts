@@ -2,8 +2,10 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { hash } from './library';
 import { capacitiesOf } from './niche';
-import { CULTURAL_STEPS, MAX_POSITIONS, MAX_VARIANTS_PER_FAMILY, ADOPTION_THRESHOLD, adoptedReplicators, ensureKnowledge, selectionPressure, unit, type CulturalReplicator, type CulturalPosition } from './replicators';
+import { CULTURAL_STEPS, RESIDENTS_PER_CULTURAL_STEP, MAX_POSITIONS, MAX_VARIANTS_PER_FAMILY, ADOPTION_THRESHOLD, adoptedReplicators, ensureKnowledge, selectionPressure, unit, type CulturalReplicator, type CulturalPosition, type RitualReplicator } from './replicators';
 import { activeInfluences, applyTriad, type ActiveInfluence } from './triads';
+import { lifeOf } from './livelihood';
+import { culturalAlignment } from './cultural-effects';
 
 export function mutationPressure(n: CulturalReplicator, listener: CharacterCard) { return unit((1 - n.fidelity) * (0.2 + n.salience * 0.8) * (1 + Math.max(0, capacitiesOf(listener).plasticity) / 8)); }
 export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard, tick: number, s: AmnesiacState): CulturalReplicator {
@@ -16,6 +18,21 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
     case 'ritual': { const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: h % 2 ? 'household' : 'craft' } }; }
     case 'architecture': return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: h % 2 ? 'reuse-stock' : 'omit-finish', communal: !n.payload.communal } };
   }
+}
+/** Concrescence binds an existing observance to a held process under actual strain.
+ * Both sources survive as graph edges; no claim becomes a historical occurrence. */
+export function concresce(s: AmnesiacState, listener: CharacterCard, a: CulturalReplicator, b: CulturalReplicator, tick: number): RitualReplicator | undefined {
+  const ritual = a.domain === 'ritual' ? a : b.domain === 'ritual' ? b : undefined;
+  const other = a.domain === 'ritual' ? b : a;
+  if (!ritual || !['technique', 'etiology', 'precedent'].includes(other.domain) || ritual.payload.binding || a.id === b.id || listener.diedAt !== undefined) return undefined;
+  if (!s.world?.knowledge?.nodes.some(n => n.id === a.id) || !s.world.knowledge.nodes.some(n => n.id === b.id)) return undefined;
+  if ([a, b].some(n => (listener.cultural?.positions[n.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD)) return undefined;
+  const l = lifeOf(listener);
+  if (l.food > 2 && l.morale > 2 && !Object.values(listener.bonds ?? {}).some(v => v <= -2)) return undefined;
+  if (other.domain !== 'technique' && other.domain !== 'etiology' && other.domain !== 'precedent') return undefined;
+  const parents = [a.id, b.id].sort(); const id = `rep-braid-${hash(`${listener.id}:${parents.join(':')}`).toString(36)}`;
+  if (s.world.knowledge.nodes.some(n => n.id === id) || s.world.knowledge.nodes.filter(n => n.familyId === ritual.familyId).length >= MAX_VARIANTS_PER_FAMILY) return undefined;
+  return { ...ritual, id, parentIds: parents, contributorId: listener.id, fromId: ritual.contributorId, communityId: listener.communityId ?? ritual.communityId, tick, generation: Math.max(a.generation, b.generation) + 1, extinctAt: undefined, fidelity: unit(Math.min(a.fidelity, b.fidelity) * 0.95), salience: unit(Math.max(a.salience, b.salience) + 0.1), payload: { ...ritual.payload, participation: other.domain === 'technique' ? 'craft' : ritual.payload.participation, frequency: 'season', binding: { domain: other.domain, nodeId: other.id } } };
 }
 export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number): AmnesiacState {
   const graph = s.world?.knowledge;
@@ -34,24 +51,40 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   positions[candidate.id] = position;
   const kept = Object.entries(positions).sort((a, b) => b[1].adoption + b[1].attention * 0.3 - a[1].adoption - a[1].attention * 0.3 || a[0].localeCompare(b[0])).slice(0, MAX_POSITIONS);
   const nodes = candidate.id === node.id || graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate];
-  const socialChange = opposition ? -gain * candidate.salience * 0.3 : influence.channels.includes('craft') || influence.channels.includes('kin') ? gain * 0.1 : 0;
-  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...c, cultural: { positions: Object.fromEntries(kept) }, bonds: { ...c.bonds, [source.id]: Math.max(-5, Math.min(5, Math.round(((c.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) } } : c) };
+  const nextListener = { ...listener, cultural: { ...listener.cultural, positions: Object.fromEntries(kept) } };
+  const socialChange = (opposition ? -gain * candidate.salience * 0.6 : influence.channels.includes('craft') || influence.channels.includes('kin') ? gain * 0.1 : 0) + culturalAlignment({ ...s, world: { ...s.world, knowledge: { ...graph, nodes } } }, nextListener, source) * gain * 0.6;
+  return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...nextListener, bonds: { ...c.bonds, [source.id]: Math.max(-5, Math.min(5, Math.round(((c.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) } } : c) };
 }
 export function growTransmission(input: AmnesiacState): AmnesiacState {
   const world = input.world; if (!world || world.ticks % CULTURAL_STEPS !== 0 || world.knowledge?.lastTick === world.ticks) return input;
   let s = ensureKnowledge(input); const tick = world.ticks;
   const alive = s.characters.filter(c => c.diedAt === undefined && c.communityId);
-  const start = Math.floor(tick / CULTURAL_STEPS) * 4;
-  for (let i = 0; i < Math.min(4, alive.length); i++) {
+  const start = Math.floor(tick / CULTURAL_STEPS) * RESIDENTS_PER_CULTURAL_STEP;
+  for (let i = 0; i < Math.min(RESIDENTS_PER_CULTURAL_STEP, alive.length); i++) {
     const chosen = alive[(start + i) % alive.length]; if (!chosen) continue;
     const listener = s.characters.find(c => c.id === chosen.id); if (!listener) continue;
     const influences = activeInfluences(s, listener); if (!influences.length) continue;
-    const influence = influences[hash(`${listener.id}:${tick}:edge`) % influences.length]; if (!influence) continue;
+    const channel = ['kin', 'craft', 'trade', 'bond', 'neighbour'][Math.floor(tick / CULTURAL_STEPS) % 5];
+    const focused = influences.filter(e => e.channels.some(c => c === channel));
+    const edges = focused.length ? focused : influences;
+    const influence = edges[(hash(`${listener.id}:${tick}:edge`) >>> 0) % edges.length]; if (!influence) continue;
     const source = s.characters.find(c => c.id === influence.sourceId); if (!source) continue;
     const pool = adoptedReplicators(s, source); const total = pool.reduce((v, n) => v + 0.05 + n.salience, 0);
     let draw = (hash(`${source.id}:${tick}:salience`) % 1000) / 1000 * total;
     const node = pool.find(n => { draw -= 0.05 + n.salience; return draw <= 0; });
     if (node) s = transmit(s, source, listener, node, influence, tick);
+    const updated = s.characters.find(c => c.id === listener.id);
+    if (updated) {
+      const held = adoptedReplicators(s, updated);
+      const ritual = held.find(n => n.domain === 'ritual' && !n.payload.binding);
+      const companion = held.find(n => n.domain === 'technique' && n.payload.trade === updated.entries.filter(e => e.field === 'Occupation').at(-1)?.value.toLowerCase()) ?? held.find(n => n.domain === 'etiology' || n.domain === 'precedent');
+      const braid = ritual && companion ? concresce(s, updated, ritual, companion, tick) : undefined;
+      if (braid && s.world?.knowledge) {
+        const positions = { ...updated.cultural?.positions, [braid.id]: { attention: braid.salience, adoption: 0.6, rejection: 0, tick } };
+        const kept = Object.entries(positions).sort((a, b) => b[1].adoption + b[1].attention * 0.3 - a[1].adoption - a[1].attention * 0.3).slice(0, MAX_POSITIONS);
+        s = { ...s, world: { ...s.world, knowledge: { ...s.world.knowledge, nodes: [...s.world.knowledge.nodes, braid] } }, characters: s.characters.map(c => c.id === updated.id ? { ...c, cultural: { ...c.cultural, positions: Object.fromEntries(kept) } } : c) };
+      }
+    }
     const third = activeInfluences(s, source).find(e => e.sourceId !== listener.id && e.channels.includes('bond'));
     if (third) s = applyTriad(s, listener.id, source.id, third.sourceId);
   }

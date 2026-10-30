@@ -12,6 +12,7 @@ import { ledgerOf } from './events';
 import { CLAIM, STAKE, domainsOf } from './objections';
 import { incidentBeliefs, bodilyClaim } from './bodily-beliefs';
 import { communityClaimsOf } from './pass2-generation-tick';
+import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
 
 export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard';
@@ -80,6 +81,13 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
   for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
   nodes.push(...incidentBeliefs(s, c));
+  // Socially held forms participate in the same reason web, but never become eyewitness facts.
+  for (const r of adoptedReplicators(s, c)) {
+    const p = c.cultural?.positions[r.id];
+    nodes.push({ id: r.id, layer: r.domain === 'technique' || r.domain === 'precedent' ? 'middle' : 'periphery', claim: renderReplicator(s, r).replace(/[.]+$/, ''),
+      ground: { kind: 'heritage', text: `${originDescription(s, r)}; this is the received form, not independent proof${r.domain === 'etiology' ? ' of its cause' : ''}`, fromId: p?.fromId },
+      confidence: p?.adoption ?? 0, dependsOn: r.parentIds.filter(id => (c.cultural?.positions[id]?.adoption ?? 0) > 0.1) });
+  }
   const community = s.world?.communities.find(g => g.id === c.communityId);
   if (community) for (const claim of communityClaimsOf(s, community)) nodes.push({ id: `community:${claim.id}`, layer: 'middle', claim: claim.claim,
     ground: { kind: 'heard', text: `people of ${community.name} interpret ${claim.originalBasis ?? 'their work'} this way; it is a belief, not a witnessed origin` }, confidence: claim.confidence, dependsOn: [] });
