@@ -12,6 +12,7 @@ import { mindOf } from './mind';
 import { hash } from './library';
 import type { SchemaKind } from './schemas';
 import { adoptedReplicators, originDescription, renderReplicator } from './replicators';
+import { customAccount } from './superstition';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -83,7 +84,13 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const cat = categoryOf(subject.split(/\s+/).at(-1) ?? subject);
       if (!layers.length && cat && cat !== 'action' && cat !== 'relation') add('material', commonAnswer(s, c, subject, cat, `What do you know about ${entityText}?`).join(' '), 'Everyday experience', 0.65, term.entityId);
     }
-    for (const custom of g.customs.filter(x => matches(x.text, subject))) add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
+    for (const custom of g.customs.filter(x => term.kind === 'place' || matches(x.text, subject))) {
+      add('social', custom.text, 'Local practice', 0.7, `custom:${hash(custom.text)}`);
+      if (custom.atomic) {
+        const account = customAccount(custom.atomic, g.atomic?.history);
+        add('mythic', account.explanation, `${account.stage} — pressure depth ${account.depth.toFixed(2)}; founding reading ${custom.atomic.atoms.citation.cite}, not established cause`, 0.35, custom.atomic.id, custom.atomic.schema);
+      }
+    }
     if (rapport >= 2) for (const n of webOf(s, c).nodes.filter(n => n.id.startsWith('event:') && (n.ground.kind === 'witnessed' || n.ground.kind === 'heard') && matches(n.claim, subject)))
       add('institutional', `${n.claim}. ${n.ground.text}.`, n.ground.kind === 'heard' ? 'Attributed account' : 'Witnessed account', n.confidence, n.id);
     for (const belief of c.attentional?.beliefs.filter(x => term.kind === 'place' || matches(x.practice, subject)) ?? [])

@@ -4,6 +4,7 @@ import type { WorldEvent } from './events';
 import { ledgerOf } from './events';
 import { lifeOf } from './livelihood';
 import { pressureOf } from './drive-pressure';
+import { deedsOf, situate, type Prior } from './sellarsian';
 import { CHANNELS, clampUnit, zeroVector, type SignalVector, type SignalChannel } from './depth-engine';
 export type PressureEventType = 'resource_depletion' | 'building_neglect' | 'workshop_failure' | 'production_slowdown' | 'workshop_idle' | 'residue_overflow' | 'dispute_unresolved' | 'council_deadlock' | 'transgression_unpunished' | 'warrant_broken' | 'myth_generated' | 'claim_contradicted' | 'boundary_dispute' | 'trade_impasse' | 'migration_conflict';
 export interface PressureEvidence { type: PressureEventType; severity: 0.2 | 0.5 | 0.8 | 1 }
@@ -53,7 +54,17 @@ export function currentSignals(s: AmnesiacState, g: Community): SignalVector {
   const neglect = bs.filter(b => b.state !== undefined).length / Math.max(1, bs.length);
   const stress = people.reduce((a, c) => a + pressureOf(s, c) / 10, 0) / n;
   const conjectures = people.reduce((a, c) => a + Math.min(1, (c.attentional?.beliefs.length ?? 0) / 8), 0) / n;
+  const dissonance = people.reduce((sum, c) => {
+    const priors = new Map<string, Prior>(); let strain = 0;
+    for (const deed of [...deedsOf(s, c)].reverse()) {
+      const id = deed.actorId; if (!deed.witnessed || !id) continue;
+      const bond = c.bonds?.[id] ?? 0;
+      const prior = priors.get(id) ?? (bond ? { hostile: bond < 0, confidence: Math.min(0.95, 0.4 + Math.abs(bond) * 0.15), intake: 'coherent' as const } : undefined);
+      const result = situate(prior, deed); priors.set(id, result.prior); strain = clampUnit(strain + result.strain);
+    }
+    return sum + strain;
+  }, 0) / n;
   const residue = workshops.reduce((a, b) => a + Math.max(0, (s.world?.ticks ?? 0) - (b.completedTick ?? 0)) * 0.004, 0) / Math.max(1, workshops.length);
   const hostile = people.reduce((a, c) => a + Object.entries(c.bonds ?? {}).filter(([id, v]) => v < -1 && s.characters.some(o => o.id === id && o.communityId !== g.id)).length, 0) / n;
-  return { material_stress: clampUnit(material * 0.8 + neglect * 0.2), kinetic_drag: clampUnit(residue * 0.5 + neglect * 0.3), social_strain: clampUnit(stress * 0.8 + (g.disputes?.length ?? 0) / (n * 5)), schema_pressure: clampUnit(conjectures * 0.4), boundary_friction: clampUnit(hostile / 3) };
+  return { material_stress: clampUnit(material * 0.8 + neglect * 0.2), kinetic_drag: clampUnit(residue * 0.5 + neglect * 0.3 + dissonance * 0.3), social_strain: clampUnit(stress * 0.8 + (g.disputes?.length ?? 0) / (n * 5)), schema_pressure: clampUnit(conjectures * 0.4 + dissonance * 0.6), boundary_friction: clampUnit(hostile / 3) };
 }
