@@ -16,7 +16,7 @@ function Term({ w }: { w: string }) {
     {open && <span className="ml-1 text-xs italic text-muted-foreground">({e ? `${e.gloss.slice(0, 160)} — ${e.cite}` : 'no entry in the dictionary'})</span>}</span>;
 }
 
-function PositList({ s, ps, onPerson, act }: { s: AmnesiacState; ps: Posit[]; onPerson: (id: string) => void; act?: (p: Posit) => React.ReactNode }) {
+function PositList({ s, ps, onPerson, act }: { s: AmnesiacState; ps: Posit[]; onPerson: (id: string) => void; act?: ((p: Posit) => React.ReactNode) | undefined }) {
   const who = (id: string) => s.characters.find(x => x.id === id);
   const [open, setOpen] = useState<string | null>(null);
   if (!ps.length) return <p className="text-sm italic text-muted-foreground">Nothing posited yet.</p>;

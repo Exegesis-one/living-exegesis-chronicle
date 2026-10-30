@@ -21,7 +21,7 @@ export function BiomorphicCanvas({ s }: { s: AmnesiacState }) {
   const counts = g.cells.reduce<Record<string, number>>((a, c) => ({ ...a, [c.kind]: (a[c.kind] ?? 0) + 1 }), {});
   return <section className="mx-auto max-w-3xl px-6 pb-10" aria-label="Gearwork of the ground">
     <h2 className="text-2xl">Gearwork of the Ground</h2>
-    <p className="label">Step {g.step} · {counts.WORKSHOP ?? 0} workshops · {counts.CATHEDRAL ?? 0} cathedrals · {counts.BOUNDARY ?? 0} boundaries · {g.cells.filter(c => c.locked).length} locked by conviction</p>
+    <p className="label">Step {g.step} · {counts['WORKSHOP'] ?? 0} workshops · {counts['CATHEDRAL'] ?? 0} cathedrals · {counts['BOUNDARY'] ?? 0} boundaries · {g.cells.filter(c => c.locked).length} locked by conviction</p>
     <svg viewBox={`0 0 ${g.size * k} ${g.size * k}`} className="mt-2 w-full border border-ink/40 bg-paper">
       {g.cells.map((c, i) => { const x = (i % g.size) * k + k / 2, y = Math.floor(i / g.size) * k + k / 2;
         if (c.kind === 'SOIL' && c.residue < 0.3) return <circle key={i} cx={x} cy={y} r={0.6} fill="var(--ink)" opacity={0.3} onClick={() => setPick(i)} />;

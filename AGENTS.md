@@ -45,3 +45,5 @@
 - `codex.ts` displays local references without changing citations.
 - Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
 - `residue.ts` derives taint/salvage and grievance epithets at read time, never saved, so old books load.
+- Sellarsian world-models (`src/lib/sellarsian.ts`) derive posits about others and self from public ledger deeds in the holder's folio vocabulary (`folio-lexicon.ts`); only the protagonist's optional `woven` posit ids are saved, so posits stay hypotheses and old saves load. Character Interact opens the wiki (`PersonWiki.tsx`), never a text box.
+- The gear substrate (`atomic-grid.ts`) is seeded from real buildings on demand and never saved; strong resident convictions lock gears, so the canvas reflects the world without becoming a second source of truth.
