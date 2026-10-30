@@ -17,5 +17,5 @@ export function architectureOf(s: AmnesiacState | undefined, b: SettlementBuildi
   const spire = religious && pressure.firstCauseDepth >= 5 && pressure.type === 'cascading';
   const roof = /flat roof/.test(text) ? 'flat' : /dome|vault/.test(text) ? 'dome' : /stepped|terrace/.test(text) ? 'stepped' : (values?.order ?? 0) > 1 && material === 'stone' ? 'stepped' : (values?.openness ?? 0) > 1 && material === 'clay' ? 'dome' : seed % 4 === 0 && material === 'clay' ? 'flat' : 'gable';
   return { material, roof, raised: /marsh|river|coast/.test(terrain) || /stilt|raised/.test(text), bays: b.kind === 'hall' ? 3 : 1 + seed % 2, spire, braced: /carpent|smith/.test(trade.toLowerCase()) || pressure.profiles.kinetic_drag.depth >= 1, depth: pressure.firstCauseDepth,
-    origin: `${material} from ${atoms?.resource ?? terrain || 'local stock'}; ${trade || 'local maker'} practice${atoms ? `, founding reading ${atoms.citation.cite}` : ''}; ${pressure.type} pressure` };
+    origin: `${material} from ${atoms?.resource ?? (terrain || 'local stock')}; ${trade || 'local maker'} practice${atoms ? `, founding reading ${atoms.citation.cite}` : ''}; ${pressure.type} pressure` };
 }
