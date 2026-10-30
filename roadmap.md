@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Unified subjective world and connected atlas
+- [ ] Replace wiki dictionary toggles with brief observer-specific hover previews and navigable full articles.
+- [ ] Share trade, disposition, lived aversions and bounded society-specific perception across articles and specimen geometry; retain physical originals.
+- [ ] Derive architectural phenotypes from founding material/cultural atoms and render settlement glyphs.
+- [ ] Connect drainage, bodies of water, contiguous ground and terrain-conscious roads without moving saved coordinates.
+- [ ] Cover thresholds, provenance, geography and old-save compatibility with tests; verify populated play and article navigation.
 ## Unified atomic pressure and cultural depth
 - [x] Build deterministic signal/agent/coupling transitions, five-channel extraction, pressure integrals and compound geometry tests.
 - [x] Ground multiple founding customs and evolving superstition/religion in local atoms and recorded pressure; connect existing cultural knowledge and visible references.
