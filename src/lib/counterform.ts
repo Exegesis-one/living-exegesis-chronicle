@@ -69,8 +69,10 @@ export function growCounterforms(input: AmnesiacState): AmnesiacState {
   for (const original of input.world.communities) {
     const g = s.world?.communities.find(x => x.id === original.id); const graph = s.world?.knowledge;
     if (!g || !graph || counterforms(s).filter(n => n.communityId === g.id).length >= COUNTERFORM_CAP) continue;
-    const large = living(s, g).length >= 8, medium = topMedium(s, g);
+    const large = living(s, g).length >= 8;
     const grief = griefCandidate(s, g, tick), prestige = large || !grief ? prestigeCandidate(s, g) : undefined;
+    if (!grief && !prestige) continue;
+    const medium = topMedium(s, g);
     let node: CounterformReplicator | undefined; let co: CharacterCard[] = [];
     if (prestige) {
       const { target, author } = prestige; const id = `cf-p-${target.id}`;
