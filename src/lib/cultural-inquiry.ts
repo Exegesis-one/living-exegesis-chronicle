@@ -1,8 +1,11 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { characterName } from './amnesiac';
 import { parseSpeech } from './speech';
+import { counterformInquiry, griefSpeech } from './counterform-speech';
 import { adoptedReplicators, ancestryOf, originDescription, renderReplicator } from './replicators';
 export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: string, previousId?: string): { body: string; id: string } | undefined {
+  const grief = counterformInquiry(s, c, asked, previousId);
+  if (grief) return grief;
   const act = parseSpeech(asked).act;
   if (['offer', 'threat', 'insult', 'request', 'trade', 'declaration', 'promise', 'confession'].includes(act)) return undefined;
   const q = asked.toLowerCase().trim(); const held = adoptedReplicators(s, c);
@@ -11,6 +14,8 @@ export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: strin
   if (!explicit && !follow) return undefined;
   const node = held.find(n => n.id === previousId || q.includes(renderReplicator(s, n).toLowerCase().replace(/[.!]$/, ''))) ?? held[0];
   if (!node) return { body: 'I cannot trace a transmitted practice from my own experience yet.', id: 'unknown' };
+  // The generic ancestry branch must not turn a held grief form into eyewitness knowledge.
+  if (node.domain === 'counterform' && node.payload.species === 'grief') return griefSpeech(s, c, node, follow);
   const position = c.cultural?.positions[node.id]; const fromId = position?.fromId;
   const source = fromId ? s.characters.find(p => p.id === fromId) : undefined;
   if (/who disagrees/.test(q)) {
