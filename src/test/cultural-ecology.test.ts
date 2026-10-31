@@ -97,7 +97,7 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     let state = beginCulturalEcology(0, seeds, carriers, env);
     const bogus = { ...env, rebindings: carriers.map(c => ({ seedId: seed.id, carrierId: c.id, roles: { a: 'unrecorded', b: 'unrecorded-2' }, sourceIds: ['record-0'], modality: 'necessary' as const })) };
     for (let i = 0; i < 20; i++) state = stepCulturalEcology(state, seeds, carriers, bogus, 'ground');
-    expect(heldFragments(state).every(f => f.modality === 'probable' && f.binding.roles.a === 'local-0-a')).toBe(true);
+    expect(heldFragments(state).every(f => f.modality === 'probable' && f.binding.roles['a'] === 'local-0-a')).toBe(true);
   });
   it('models mutable elder authority and performative respect without confusing prestige, influence and warrant', () => {
     const respected = authorityFitness(authority, standing, true, false);
@@ -161,10 +161,11 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     if (!first) throw new Error('Missing ancestor');
     for (let i = 0; i < 300; i++) state = stepCulturalEcology(state, seeds, carriers, nextEnv, 'Alden-300');
     expect(state.year).toBe(300);
-    const rebound = state.fragments.find(f => f.binding.roles.a === 'bow');
+    const rebound = state.fragments.find(f => f.binding.roles['a'] === 'bow');
     if (!rebound) throw new Error('Missing grounded rebinding');
     expect(interpretiveDrift(first, rebound)).toEqual({ arrowChanged: true, modalityChanged: true, regimeChanged: true, referentsChanged: true });
     expect(rebound.binding.eventIds).toEqual([]);
+    expect(rebound.relationSourceIds).toEqual(['council-interpretation']);
     expect(rebound.originEventIds).toEqual(['record-0']);
     expect(state.fragments.every(f => f.originEventIds.every(id => id === 'record-0'))).toBe(true);
     expect(heldFragments(state).every(f => f.reasonStrength < 0.12)).toBe(true);

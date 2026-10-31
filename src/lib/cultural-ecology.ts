@@ -43,6 +43,7 @@ export interface CulturalFragment {
   readonly resonance: number;
   /** Pointers survive even when the carrier can no longer explain them. */
   readonly originEventIds: readonly string[];
+  readonly relationSourceIds: readonly string[];
   readonly knowledge: 'witnessed' | 'reported' | 'form-only';
   readonly continuity: 'transmitted' | 'reconstructed';
 }
@@ -62,6 +63,7 @@ export interface RebindingOpportunity {
   readonly regime?: PhraseRegime;
   readonly arrow?: ArrowType;
   readonly modality?: Modality;
+  readonly medium?: CulturalMedium;
 }
 export interface EcologyEnvironment {
   readonly authority: AuthorityProfile;
@@ -95,6 +97,7 @@ export function beginCulturalEcology(year: number, seeds: readonly CulturalSeed[
       regime: seed.regime, arrow: seed.arrow, modality: seed.modality, medium: seed.medium,
       formStrength: 1, reasonStrength: witnessed ? 1 : 0.7, resonance: bounded(seed.resonance),
       originEventIds: [...seed.binding.eventIds], knowledge: witnessed ? 'witnessed' as const : 'reported' as const,
+      relationSourceIds: env.relations.filter(r => seed.cluster.relations.some(edge => r.from === seed.binding.roles[edge.from] && r.to === seed.binding.roles[edge.to] && r.kind === edge.kind)).map(r => r.sourceId),
       continuity: 'transmitted' as const,
     };
   });
@@ -142,7 +145,7 @@ export function stepCulturalEcology(state: CulturalEcology, seeds: readonly Cult
       const standing = authorityFitness(env.authority, speaker.standing, year - speaker.bornYear >= 60, source.continuity === 'reconstructed');
       const sheltered = suppressed.has(seed.id) && REFUGE_MEDIA.includes(source.medium);
       // Suppressed private channels can carry what the public authority will not hear.
-      const access = suppressed.has(seed.id) ? sheltered ? 0.3 : 0 : 0.15 + standing.authorityFitness * 0.65;
+      const access = suppressed.has(seed.id) ? sheltered ? 0.3 : 0 : 0.15 + standing.authorityFitness * (0.35 + standing.influence * 0.3);
       const chance = bounded((access + (sheltered ? bounded(env.crisis) * 0.35 : 0)) * bounded(env.circulation) * bounded(listener.receptivity) * (0.4 + source.resonance * 0.6));
       if (random(`${runSeed}:${year}:${listener.id}:${seed.id}:receive`) >= chance) continue;
       const id = `${seed.id}:${listener.id}:${year}`;
@@ -157,6 +160,8 @@ export function stepCulturalEcology(state: CulturalEcology, seeds: readonly Cult
         arrow: rebound ? opportunity?.arrow ?? source.arrow : source.arrow,
         regime: rebound ? opportunity?.regime ?? source.regime : source.regime,
         modality: rebound ? opportunity?.modality ?? source.modality : source.modality,
+        medium: rebound ? opportunity?.medium ?? source.medium : source.medium,
+        relationSourceIds: rebound ? availableRelations.filter(r => seed.cluster.relations.some(edge => r.from === binding.roles[edge.from] && r.to === binding.roles[edge.to] && r.kind === edge.kind)).map(r => r.sourceId) : [...source.relationSourceIds],
         formStrength: Math.max(faded.formStrength, 0.85), reasonStrength,
         knowledge: reasonStrength < 0.12 ? 'form-only' : 'reported', continuity: source.continuity });
       holdings.set(key, id);

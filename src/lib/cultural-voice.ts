@@ -11,6 +11,7 @@ export function culturalVoice(fragment: CulturalFragment, audienceRegime: Phrase
     originStatus: canExplain ? fragment.knowledge === 'witnessed' ? 'remembered' as const : 'attributed' as const : 'unknown' as const,
     availableOriginIds: canExplain ? [...fragment.originEventIds] : [],
     archivalOriginIds: [...fragment.originEventIds], arrow: fragment.arrow, modality: fragment.modality,
+    relationSourceIds: canExplain ? [...fragment.relationSourceIds] : [],
     inferentialRole: canExplain ? 'reason' as const : fragment.medium === 'song' || fragment.medium === 'lullaby' ? 'signal' as const : 'fossil' as const,
     participatesInReasoning: canExplain,
   };
