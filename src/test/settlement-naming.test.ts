@@ -4,7 +4,7 @@ import { classifyNameGround, foundingSettlementName, growSettlementNames, repair
 import { decodeBook, encodeBook } from '../lib/book-save';
 import type { InfillSite } from '../lib/atlas';
 import type { Geography } from '../lib/connected-geography';
-import type { ApparatusReplicator } from '../lib/replicators';
+import type { ApparatusReplicator, CounterformReplicator } from '../lib/replicators';
 import { ZERO_TRANSFORM } from '../lib/apparatus-types';
 
 function book() {
@@ -57,6 +57,22 @@ describe('grounded settlement naming', () => {
     expect(growSettlementNames(expanded)).toBe(expanded);
     const a = foundingSettlementName(emptyAmnesiac(), site, 'community-a');
     expect(a).toEqual(foundingSettlementName(emptyAmnesiac(), site, 'community-a'));
+  });
+  it('requires a recorded ancestor and two living carriers before a counterform leaves a name', () => {
+    const s = book(), world = s.world, g = world?.communities[0], person = s.characters[0];
+    if (!world || !g || !person) throw new Error('Missing population');
+    const citation = person.entries[0]?.citation ?? { text: '', cite: '', note: '' };
+    const form: CounterformReplicator = { id: 'form', familyId: 'form', domain: 'counterform', origin: { kind: 'event', eventId: 'wound' }, originPersonId: person.id, contributorId: person.id, communityId: g.id, parentIds: [], tick: 24, generation: 0, fidelity: 1, prestige: 0.2, salience: 0.6, payload: { species: 'grief', mode: 'exact lament', medium: 'sound', incidentEventId: 'wound', subject: 'the lost catch', tensionRelease: 0.2, prestigeDrag: 0 } };
+    const other = { ...person, id: 'second', communityId: g.id };
+    const state: AmnesiacState = { ...s, characters: [person, other].map(c => ({ ...c, cultural: { positions: { form: { attention: 1, adoption: 0.9, rejection: 0, tick: 24 } } } })), world: { ...world, ticks: 144, communities: [{ ...g, residents: [person.id, other.id] }], knowledge: { version: 1, nodes: [form], lastTick: 144, scannedEvents: 0 }, events: [] } };
+    expect(growSettlementNames(state)).toBe(state);
+    if (!state.world) throw new Error('Missing world');
+    const recorded: AmnesiacState = { ...state, world: { ...state.world, events: [{ id: 'wound', kind: 'wreck', year: 2, tick: 24, text: 'The catch was lost in a wreck.', motifs: [], citation, settlementId: g.id }] } };
+    const onlyOne = { ...recorded, characters: recorded.characters.slice(0, 1) };
+    expect(growSettlementNames(onlyOne)).toBe(onlyOne);
+    const named = growSettlementNames(recorded);
+    expect(named.world?.communities[0]?.naming?.layers[1]?.evidence.at(-1)?.eventId).toBe('wound');
+    expect(named.world?.events).toEqual(recorded.world?.events);
   });
   it('earns one name from paid apparatus operations and preserves the earlier layer', () => {
     const s = book(), world = s.world, g = world?.communities[0], person = s.characters[0];

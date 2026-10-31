@@ -78,9 +78,16 @@ function compose(rootText: string, feature: string, id: string, index: number, o
     const name = `${root}-${feature}`;
     if (!occupied.includes(name)) return name;
   }
-  // Rare collisions keep the same grounded name plus an identity-derived sound, not a new cause.
+  // Collisions grow a pronounceable local sound, never a visible internal ID or invented deed.
   const root = placeName(rootText, 0, index).name.split(' ')[0] ?? 'Earth';
-  return `${root}-${feature}-${id.replace(/[^a-z0-9]/gi, '').slice(-6)}`;
+  const onsets = ['b', 'c', 'd', 'f', 'g', 'l', 'm', 'n', 'r', 's', 't', 'v'];
+  const vowels = ['a', 'e', 'i', 'o', 'u'];
+  for (let attempt = 0; ; attempt++) {
+    const h = hash(`${id}:${attempt}:local-sound`);
+    const sound = `${onsets[h % onsets.length] ?? 'l'}${vowels[(h >>> 5) % vowels.length] ?? 'a'}${onsets[(h >>> 9) % onsets.length] ?? 'r'}`;
+    const name = `${root}${sound}-${feature}`;
+    if (!occupied.includes(name)) return name;
+  }
 }
 
 export function foundingSettlementName(s: AmnesiacState, site: InfillSite, communityId: string): { name: string; naming: SettlementNaming } {
