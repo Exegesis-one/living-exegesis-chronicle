@@ -13,7 +13,7 @@ export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: strin
   const explicit = /^(?:what|which|tell me about)\b.*\b(?:practice|practices|custom|customs|local words|techniques|traditions)\b/.test(q) || /^how did you learn this practice/.test(q);
   const follow = !!previousId && /^(?:why|where did|who (?:taught|told)|how did|what changed|who disagrees|what was the origin|what kind of (?:reason|claim)|is (?:this|that) (?:a fact|binding|proof)|what does (?:this|that) establish)\b/.test(q);
   if (!explicit && !follow) return undefined;
-  const node = held.find(n => n.id === previousId || q.includes(renderReplicator(s, n).toLowerCase().replace(/[.!]$/, ''))) ?? held[0];
+  const node = held.find(n => n.id === previousId) ?? held.find(n => q.includes(renderReplicator(s, n).toLowerCase().replace(/[.!]$/, ''))) ?? (follow ? undefined : held[0]);
   if (!node) return { body: 'I cannot trace a transmitted practice from my own experience yet.', id: 'unknown' };
   if (follow && /^(?:what kind of (?:reason|claim)|is (?:this|that) (?:a fact|binding|proof)|what does (?:this|that) establish)\b/.test(q)) {
     const account = culturalAccount(s, c, node.id);

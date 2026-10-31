@@ -24,6 +24,8 @@ import { CulturalApparatus } from './CulturalApparatus';
 import { saveLocalBook } from '@/lib/book-storage';
 import { culturalAccount } from '@/lib/cultural-apparatus';
 import { scholarQuestion } from '@/lib/scholar-speech';
+import { refugeInPassing, refugeQuestion } from '@/lib/refugia-speech';
+import { conversationOf, followUps } from '@/lib/followups';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -56,6 +58,7 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
     const memory = result.state.characters.find(p => p.id === c.id)?.recollections?.at(-1)?.conversation;
     setS(result.state);
     if (memory) setSpoken({ id, question, memory });
+    void saveLocalBook(result.state);
   };
   const self = m.posits.filter(p => p.kind === 'self' || p.kind === 'inherited'), others = m.posits.filter(p => p.kind === 'other');
   const woven = new Set(hero?.woven ?? []);
@@ -63,6 +66,9 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
   const community = s.world?.communities.find(g => g.id === (c.communityId ?? (isHero ? s.playerCommunityId : undefined)));
   const functionProfile = useMemo(() => community ? functionalProfile(s, community) : undefined, [s, community]);
   const apparatuses = adoptedReplicators(s, c).filter(n => n.domain === 'apparatus');
+  const passing = !isHero ? refugeInPassing(s, c) : undefined;
+  const savedConversation = conversationOf(c);
+  const passingMemory = spoken && passing && spoken.id === passing.id ? spoken.memory : passing && savedConversation?.thread?.id === passing.id ? savedConversation : undefined;
   const leadNode = s.scholarJudgments?.find(j => {
     if (j.residentId !== c.id || !initialQuestion) return false;
     const account = culturalAccount(s, c, j.nodeId);
@@ -75,6 +81,12 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
   return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
+    {passing && <section aria-label="In passing" className="border-l border-indigo pl-3 text-sm">
+      <p className="label text-indigo">In passing</p>
+      <DialogueReply s={s} resident={c} text={passing.body} active={false} onAsk={q => askSaying(passing.id, q)} onState={setS} />
+      <div className="mt-2 flex flex-wrap gap-3"><Button size="sm" variant="ghost" className="h-auto whitespace-normal px-0 text-indigo" onClick={() => askSaying(passing.id, refugeQuestion(passing))}>Ask about these words</Button><WikiLink term={{ entityId: passing.id, text: 'Trace this form' }} /></div>
+      {passingMemory && <div className="mt-2"><DialogueReply s={s} resident={c} text={passingMemory.reply} memory={passingMemory} active onAsk={q => askSaying(passing.id, q)} onState={setS} /><div className="mt-2 flex flex-wrap gap-2" aria-label="Follow up">{followUps(s, c, passingMemory).map(f => <Button key={f.id} size="sm" variant="ghost" className="h-auto whitespace-normal text-indigo" onClick={() => askSaying(passing.id, f.question)}>{f.label}</Button>)}</div></div>}
+    </section>}
     <section aria-label="Known subjects"><h3 className="font-display text-lg">Within this mind’s reach</h3>{(['specimen','concept','building'] as const).map(kind=><div key={kind} className="mt-2"><p className="label text-muted-foreground">{kind==='specimen'?'Living things':kind==='concept'?'Ideas & handling':'Built places'}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-2 text-sm">{epistemicTerms(s,c).filter(t=>t.kind===kind).slice(0,6).map((term,i)=><WikiLink key={`${term.entityId}:${i}`} term={term}/>)}</div></div>)}</section>
     <section className={m.drag > 0.4 ? 'panel border-vermilion p-3' : 'panel p-3'} aria-label="Strain of belief">
       <p className={m.drag > 0.4 ? 'label text-vermilion' : 'label text-indigo'}>Strain of belief · {Math.round(m.drag * 100)}%</p>
