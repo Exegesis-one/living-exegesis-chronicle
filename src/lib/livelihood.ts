@@ -128,7 +128,8 @@ const BELIEFS: Record<Motif, string[]> = {
 export function growLivelihoods(s: AmnesiacState): AmnesiacState {
   const world = s.world;
   if (!world || world.ticks % LIVELIHOOD_STEPS !== 0) return s;
-  const residents = s.characters.filter(c => c.communityId && world.communities.some(g => g.residents.includes(c.id)));
+  const residentIds = new Set(world.communities.flatMap(g => g.residents));
+  const residents = s.characters.filter(c => c.communityId && residentIds.has(c.id));
   if (!residents.length) return s;
   const start = (world.ticks / LIVELIHOOD_STEPS) * RESIDENTS_PER_STEP;
   const turn = Array.from({ length: Math.min(RESIDENTS_PER_STEP, residents.length) }, (_, i) => residents[(start + i) % residents.length]!.id);

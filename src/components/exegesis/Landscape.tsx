@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import { landscapeFeatures } from '@/lib/atlas';
 import type { Terrain } from '@/lib/naming';
 
 /** Layered engraved atlas plate; all shapes are local and describe the accepted interpretation. */
-export function Landscape({ description, terrain, seed = 0 }: { description: string; terrain?: Terrain | undefined; seed?: number }) {
+export const Landscape = memo(function Landscape({ description, terrain, seed = 0 }: { description: string; terrain?: Terrain | undefined; seed?: number }) {
   const features = landscapeFeatures(description, terrain);
   const has = (f: typeof features[number]) => features.includes(f);
   const crest = 21 + seed % 8;
@@ -20,7 +21,7 @@ export function Landscape({ description, terrain, seed = 0 }: { description: str
     {has('cave') && <path data-feature="cave" d="M24 66 Q24 44 37 44 Q49 44 49 67Z" className="fill-ink" />}
     {!features.length && <g data-feature="plain">{[30,44,58].map(y => <path key={y} d={`M15 ${y} Q62 ${y-7} 144 ${y+5}`} className="stroke-ink" opacity="0.55" strokeWidth="0.6" fill="none" />)}</g>}
   </g>;
-}
+});
 
 export function LandscapePlate({ name, description, terrain, seed, className }: { name: string; description: string; terrain?: Terrain | undefined; seed: number; className?: string }) {
   return <svg viewBox="0 0 160 90" className={className ?? 'aspect-video w-full border border-ink/40 bg-paper'} role="img" aria-label={`Illustrated atlas of ${name}`}><Landscape description={description} terrain={terrain} seed={seed} /></svg>;

@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Amnesiac } from "@/components/exegesis/Amnesiac";
-import { AMNESIAC_SAVE_KEY, beginSteps, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
+import { beginSteps, isAmnesiacSave, type AmnesiacState } from "@/lib/amnesiac";
 import { schoolingOf } from "@/lib/education";
 import { colloquyOf } from "@/lib/colloquy";
-import { compressBook, decodeBook } from "@/lib/book-save";
+import { decodeBook } from "@/lib/book-save";
+import { loadLocalBook, saveLocalBook } from "@/lib/book-storage";
 import { loadLexicon } from "@/lib/lexicon";
 import { trainCivic } from "@/lib/civic-learning";
 
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/amnesiac")({
 });
 
 const PLAYING_KEY = "exegesis.amnesiac.open";
-const readSave = (): AmnesiacState | null => { try { return decodeBook(localStorage.getItem(AMNESIAC_SAVE_KEY) ?? "null"); } catch { return null; } };
+
 
 const STAGES = [
   "Learning every word: the full dictionary, the books and the encyclopedia",
@@ -70,7 +71,7 @@ function Page() {
   const [loading, setLoading] = useState<{ stage: number; progress: number; detail?: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   // A book left open is reopened on reload, so refreshes never drop the player onto the title page.
-  useEffect(() => { void loadLexicon(); const p = readSave(); setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }, []);
+  useEffect(() => { let active = true; void loadLexicon(); void loadLocalBook().then(p => { if (!active) return; setSave(p); if (p && localStorage.getItem(PLAYING_KEY) === "1") setPlaying(p); }).catch(() => { if (active) setError("Your saved book could not be opened. Try importing an exported copy."); }); return () => { active = false; }; }, []);
   const play = (st: AmnesiacState) => { localStorage.setItem(PLAYING_KEY, "1"); setPlaying(st); };
   const fresh = async () => {
     setConfirm(false); setLoading({ stage: 0, progress: 0 }); await tick();
@@ -106,11 +107,11 @@ function Page() {
   };
   const importBook = async (f?: File) => {
     if (!f) return;
-    try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(p)); setError(""); play(p); }
+    try { const p = decodeBook(await f.text()); if (!isAmnesiacSave(p)) throw new Error(); await saveLocalBook(p); setError(""); play(p); }
     catch { setError("That file is not an Exegesis Amnesiac book."); }
   };
   if (loading) return <Loading {...loading} />;
-  if (playing) return <Amnesiac initial={playing} onExit={() => { localStorage.removeItem(PLAYING_KEY); setSave(readSave()); setPlaying(null); }} />;
+  if (playing) return <Amnesiac initial={playing} onExit={() => { localStorage.removeItem(PLAYING_KEY); void loadLocalBook().then(setSave); setPlaying(null); }} />;
   const hasBook = !!save && (save.rolls > 0 || save.characters.length > 0);
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-16">

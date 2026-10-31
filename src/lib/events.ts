@@ -123,9 +123,12 @@ export function eventsAbout(events: WorldEvent[], topic: Motif[], limit = 3): Wo
 export const eventLine = (e: WorldEvent) => `Year ${e.year}: ${cap(e.text)}.`;
 
 /** Snapshot the old derived history once; subsequent episodes are actual simulated outcomes. */
+const ledgerCache = new WeakMap<WorldEvent[], WorldEvent[]>();
 export function ledgerOf(s: AmnesiacState): WorldEvent[] {
   const events = s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1);
-  return events.some(isConversationEvent) ? events.filter(e => !isConversationEvent(e)) : events;
+  const hit = ledgerCache.get(events); if (hit) return hit;
+  const clean = events.some(isConversationEvent) ? events.filter(e => !isConversationEvent(e)) : events;
+  ledgerCache.set(events, clean); return clean;
 }
 export function recordWorldEvent(s: AmnesiacState, event: WorldEvent): AmnesiacState {
   if (isConversationEvent(event)) return recordConversation(s, conversationRecord(event));

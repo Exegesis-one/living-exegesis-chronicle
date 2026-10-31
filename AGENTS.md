@@ -13,7 +13,7 @@
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
 - Stable source addresses; revelations require seeded mystery and discovered evidence.
-- Citations are deterministic; community texts retain immutable origins and append-only mutations. Lazy readings and compact book saves retain changed leaves and logs.
+- Citations and append-only manuscripts stay immutable; passage/ledger caches use array identity to invalidate on change.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
@@ -50,6 +50,6 @@
 - `atomic.ts` steps synchronous couplings; `atomic-culture.ts` saves active exposure/history, and `depth-engine.ts` derives depth from pressure integrals, not age. Custom origins/indices stay fixed; mutations never fabricate deeds.
 - `unique-names.ts` repairs names at growth/load, retaining identities and lineages.
 
-- `/wiki` retains observer/entity keys and a local session book snapshot; `WikiLink` shares brief previews with the resident compendium, never external definitions.
+- One ordered IndexedDB worker saves compact books; localStorage holds a pointer after durable legacy migration. `/wiki` shares live snapshots and resident previews, never external definitions.
 - `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
 - `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.

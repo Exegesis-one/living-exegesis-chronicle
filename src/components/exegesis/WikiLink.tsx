@@ -3,8 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { buildCompendiumEntry, type LinkedTerm } from '@/lib/compendium';
 import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
-import { compressBook } from '@/lib/book-save';
-import { AMNESIAC_SAVE_KEY } from '@/lib/amnesiac';
+import { retainWikiBook } from '@/lib/book-storage';
+import { toast } from 'sonner';
 import { localLineages } from '@/lib/living-natural-history';
 import { perceptionOf } from '@/lib/perception';
 import { SpecimenPlate } from './SpecimenPlate';
@@ -19,7 +19,7 @@ export function WikiLink({ term, children }: { term: Pick<LinkedTerm,'entityId'|
   const site=ctx.s.world?.infill.find(p=>p.id===g?.siteId) ?? ctx.s.places.find(p=>p.id===g?.siteId);
   const l=open && site ? localLineages(ctx.s,site).find(l=>l.id===term.entityId) : undefined;
   return <HoverCard openDelay={300} closeDelay={120} onOpenChange={setOpen}><HoverCardTrigger asChild>
-    <Link to="/wiki" search={{observer:ctx.c.id,entity:term.entityId,label:term.text}} onClick={() => { const book=compressBook(ctx.s);sessionStorage.setItem(WIKI_BOOK_KEY,book);localStorage.setItem(AMNESIAC_SAVE_KEY,book); }} className="inline whitespace-normal break-words text-indigo underline decoration-indigo/40 underline-offset-2 hover:text-vermilion" aria-label={`Read about ${term.text}`}>{children ?? term.text}</Link>
+    <Link to="/wiki" search={{observer:ctx.c.id,entity:term.entityId,label:term.text}} onClick={() => { void retainWikiBook(ctx.s).catch(() => toast.error("The book could not be saved. Please export it.")); }} className="inline whitespace-normal break-words text-indigo underline decoration-indigo/40 underline-offset-2 hover:text-vermilion" aria-label={`Read about ${term.text}`}>{children ?? term.text}</Link>
   </HoverCardTrigger><HoverCardContent align="start" collisionPadding={12} className="w-80 max-w-[calc(100vw-2rem)] border-ink bg-paper text-ink" role="note" aria-label={`Preview of ${term.text}`}>
     <p className="font-display text-lg">{term.text}</p><p className="label mb-2 text-indigo">{entry?.residentName} · remembered account</p>
     {l && <div className="float-right ml-3"><SpecimenPlate l={l} size={96} perception={perceptionOf(ctx.s,ctx.c,l.name,l)} /></div>}
