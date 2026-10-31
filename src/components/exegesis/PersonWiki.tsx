@@ -46,7 +46,7 @@ function PositList({ s, ps, onPerson, act, reg }: { reg: LinkTarget[]; s: Amnesi
 }
 
 /** The character wiki: their own model of the world, built from public deeds. No text box. */
-export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; c: CharacterCard; onPerson: (id: string) => void; initialQuestion?: string }) {
+export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; c: CharacterCard; onPerson: (id: string) => void; initialQuestion?: string | undefined }) {
   const hero = heroOf(s), isHero = hero?.id === c.id, m = worldModelOf(s, c), h = heritageOf(c), t = termsFor(h.id);
   const mine = hero ? worldModelOf(s, hero) : undefined, web = webOf(s, c);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]), [reply, setReply] = useState('');
