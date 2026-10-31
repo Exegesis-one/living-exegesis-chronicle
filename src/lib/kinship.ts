@@ -54,7 +54,8 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
   const owned = new Map<string, number>();
   for (const i of s.items ?? []) if (i.owner.kind === 'character') owned.set(i.owner.id, (owned.get(i.owner.id) ?? 0) + 1);
   const worth = (_: AmnesiacState, c: CharacterCard) => stores(c) + (lifeOf(c).coins ?? 0) + (owned.get(c.id) ?? 0) * 2 + lifeOf(c).morale * 2 + lifeOf(c).food;
-  const residents = () => [...chars.values()].filter(c => c.communityId && world.communities.some(g => g.residents.includes(c.id)));
+  const residentIds = new Set(world.communities.flatMap(g => g.residents));
+  const residents = () => [...chars.values()].filter(c => c.communityId && residentIds.has(c.id));
   // 1. Trace everyone to a family: the first two of a community found lines; later arrivals are
   // kin of an established local household, and keep their own given and family names.
   for (const g of world.communities) {
@@ -191,6 +192,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     put({ ...mother, bonds: mBonds, kin: { ...mk, children: [...(mk.children ?? []), ...born] }, life: keep(mother, fromM) });
     put({ ...father, bonds: fBonds, kin: { ...fk, children: [...(fk.children ?? []), ...born] }, life: keep(father, fromF) });
     put(child);
+    for (const childId of born) residentIds.add(childId);
     world.communities = world.communities.map(x => x.id === g.id ? { ...retainReading(x, recursive), residents: [...x.residents, ...born] } : x);
     events.push({ id: `birth-${id}`, year, tick, kind: 'birth', motifs: ['memory'], citation, settlementId: g.id, witnesses: [mother.id, father.id, ...born], text: `${name}${twinned ? ` and ${twinName}, twins,` : ''} ${twinned ? 'were' : 'was'} born to ${nameOf(mother)} and ${nameOf(father)} of the ${fk.lineage} line` });
   }
