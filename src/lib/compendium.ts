@@ -2,7 +2,7 @@ import { excavate } from './counterform';
 import { griefSpeech } from './counterform-speech';
 // A resident's epistemic horizon projected as a dossier, never an omniscient encyclopedia.
 import { characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
-import { categoryOf, knownConcepts, normalise } from './ontology';
+import { categoryOf, EVERYDAY, knownConcepts, normalise } from './ontology';
 import { commonAnswer } from './common-knowledge';
 import { webOf } from './belief-web';
 import { communityClaimsOf } from './pass2-generation-tick';
@@ -22,28 +22,61 @@ import { heritageOf } from './corpus-reasoning';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
-export interface LinkedTerm { entityId: string; text: string; kind: 'person' | 'place' | 'building' | 'specimen' | 'item' | 'concept' | 'practice' }
-export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number } }
+/** How a thing entered this mind: worked/seen/owned, passed on by someone, or kept without any remembered source. */
+export type ContactKind = 'direct' | 'inherited' | 'fossil';
+export interface Contact { kind: ContactKind; why: string }
+export interface LinkedTerm { entityId: string; text: string; kind: 'person' | 'place' | 'building' | 'specimen' | 'item' | 'concept' | 'practice'; contact?: Contact }
+export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; contact?: Contact; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number } }
 export interface CompendiumObservation { id: string; tick: number; entry: CompendiumEntry }
 const jobOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 export const subjectKeyOf = (t: string) => t.toLowerCase().replace(/^(?:the|a|an|our|my)\s+/, '').replace(/[^a-z\s'-]/g, '').trim().split(/\s+/).map(normalise).join(' ');
 const matches = (text: string, subject: string) => subjectKeyOf(text).split(/\s+/).some(w => w.length > 2 && subject.split(/\s+/).includes(w));
+const EVERYDAY_SET = new Set(EVERYDAY);
+
+/**
+ * A Lived Mind: every term needs a contact path (kin, meeting, ownership, own work,
+ * home ground, transmission). Universal dictionary words never enter the horizon,
+ * so absence is meaningful and each listed thing can answer "how did it get here?".
+ */
 export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[] {
   const g = s.world?.communities.find(x => x.id === (c.communityId ?? s.playerCommunityId));
   if (!g) return [];
   const site = s.world?.infill.find(x => x.id === g.siteId) ?? s.places.find(x => x.id === g.siteId);
-  const ties = new Set([c.id, ...g.residents, ...Object.keys(c.bonds ?? {}), ...(c.kin?.parents ?? []), ...(c.attentional?.episodes.map(e => e.otherId) ?? [])]);
-  const out: LinkedTerm[] = s.characters.filter(x => ties.has(x.id)).map(x => ({ entityId: x.id, text: characterName(x, 0), kind: 'person' }));
-  out.push({ entityId: g.id, text: g.name, kind: 'place' });
-  for (const p of s.places) out.push({entityId:p.id,text:p.name,kind:'place'});
-  for (const b of s.world?.buildings ?? []) if (b.communityId === g.id) out.push({ entityId: b.id, text: b.name, kind: 'building' });
-  for (const i of s.items ?? []) if (i.owner.kind === 'character' && ties.has(i.owner.id)) out.push({ entityId: i.id, text: i.name, kind: 'item' });
-  if (site && s.places.length) for (const l of localLineages(s, site)) out.push({ entityId: l.id, text: l.name, kind: 'specimen' });
-  for (const word of knownConcepts(jobOf(c), site?.terrain)) out.push({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept' });
-  for (const tool of tradeKit(jobOf(c)).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) out.push({ entityId: `craft:${tool}`, text: tool, kind: 'concept' });
-  for (const b of c.attentional?.beliefs ?? []) out.push({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice' });
-  for (const n of adoptedReplicators(s, c)) out.push({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice' });
-  for (const word of Object.values(termsFor(heritageOf(c).id))) if (typeof word === 'string') out.push({entityId:`concept:${word.toLowerCase()}`,text:word,kind:'concept'});
+  const job = jobOf(c), log = c.life?.log ?? [];
+  const out: LinkedTerm[] = [], seen = new Set<string>();
+  const add = (t: LinkedTerm) => { const key = `${t.kind}:${t.entityId}`, label = `${t.kind}:${t.text.toLowerCase()}`; if (seen.has(key) || (t.kind === 'practice' && seen.has(label))) return; seen.add(key); seen.add(label); out.push(t); };
+  // People: own self, kin, bonds, meetings, then fellow residents of the same ground.
+  const kinWhy = new Map<string, string>();
+  for (const p of c.kin?.parents ?? []) kinWhy.set(p, 'Parent');
+  if (c.kin?.spouseId) kinWhy.set(c.kin.spouseId, 'Spouse');
+  for (const ch of c.kin?.children ?? []) kinWhy.set(ch, 'Child');
+  add({ entityId: c.id, text: characterName(c, 0), kind: 'person', contact: { kind: 'direct', why: 'Themself' } });
+  for (const x of s.characters) {
+    if (x.id === c.id) continue;
+    const bond = c.bonds?.[x.id];
+    const met = c.attentional?.episodes.find(e => e.otherId === x.id);
+    const why = kinWhy.get(x.id) ?? (bond !== undefined && bond !== 0 ? (bond > 0 ? 'A tie of trust built through meetings' : 'A grievance from past dealings') : met ? 'Met and remembered' : g.residents.includes(x.id) ? `Lives in ${g.name}` : '');
+    if (why) add({ entityId: x.id, text: characterName(x, 0), kind: 'person', contact: { kind: 'direct', why } });
+  }
+  add({ entityId: g.id, text: g.name, kind: 'place', contact: { kind: 'direct', why: 'Home community' } });
+  for (const p of s.places) if (p.name && (p.id === g.siteId || log.some(e => e.text.includes(p.name)))) add({ entityId: p.id, text: p.name, kind: 'place', contact: { kind: 'direct', why: p.id === g.siteId ? 'Home ground' : 'Named in their own life' } });
+  for (const b of s.world?.buildings ?? []) if (b.communityId === g.id) add({ entityId: b.id, text: b.name, kind: 'building', contact: { kind: 'direct', why: b.builderId === c.id ? 'Built it' : `Stands in ${g.name}` } });
+  // Possessions: only what they actually hold, with the acquisition the item itself records.
+  for (const i of s.items ?? []) if (i.owner.kind === 'character' && i.owner.id === c.id) add({ entityId: i.id, text: i.name, kind: 'item', contact: { kind: 'direct', why: i.description.split('. ').slice(1, 2).join('').replace(/\.$/, '') || 'In their keeping' } });
+  if (site && s.places.length) for (const l of localLineages(s, site)) add({ entityId: l.id, text: l.name, kind: 'specimen', contact: { kind: 'direct', why: `Lives on the ground around ${g.name}` } });
+  // Craft handling only: words of their own trade and tools of their own kit, never the shared everyday list.
+  if (job) {
+    for (const word of knownConcepts(job, site?.terrain)) if (!EVERYDAY_SET.has(word)) add({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept', contact: { kind: 'direct', why: `Their ${job} work or home ground` } });
+    for (const tool of tradeKit(job).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) add({ entityId: `craft:${tool}`, text: tool, kind: 'concept', contact: { kind: 'direct', why: `Tool of their ${job} work` } });
+  }
+  for (const b of c.attentional?.beliefs ?? []) add({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice', contact: b.status === 'received' ? { kind: 'inherited', why: 'Received from another' } : { kind: 'direct', why: 'Their own reading' } });
+  for (const n of adoptedReplicators(s, c)) {
+    const from = c.cultural?.positions[n.id]?.fromId, source = from ? s.characters.find(x => x.id === from) : undefined;
+    const contact: Contact = n.originPersonId === c.id ? { kind: 'direct', why: 'Their own making' } : source ? { kind: 'inherited', why: `Received from ${characterName(source, 0)}` } : { kind: 'fossil', why: 'Kept, but nobody remembers who passed it on' };
+    add({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice', contact });
+  }
+  const h = heritageOf(c);
+  for (const word of Object.values(termsFor(h.id))) if (typeof word === 'string') add({ entityId: `concept:${word.toLowerCase()}`, text: word, kind: 'concept', contact: { kind: 'inherited', why: `Their reading as ${h.label}` } });
   return out;
 }
 export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
@@ -79,7 +112,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
         // A saying is an exact referent: shared words such as "water" must not import
         // unrelated work, customs, player questions or conjectures into its archaeology.
         return { entityId: replicator.id, entityText, subjectKey: replicator.id, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers,
-          linkedTerms: terms.filter(t => t.kind === 'person' && (t.entityId === replicator.originPersonId || t.entityId === position?.fromId)) };
+          linkedTerms: terms.filter(t => t.kind === 'person' && (t.entityId === replicator.originPersonId || t.entityId === position?.fromId)), ...(term.contact ? { contact: term.contact } : {}) };
       }
       if (replicator.domain === 'apparatus') {
         const install = g.apparatuses?.find(i => i.nodeId === replicator.id);
@@ -147,6 +180,6 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   if (!layers.length) add('material', `I cannot give an account of ${entityText} from my own life${g ? ` in ${g.name}` : ''}.`, 'Knowledge boundary', 0, `unknown:${subject}`);
   const prose = layers.map(l => l.text).join(' ');
   const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);
-  return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms,
+  return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms, ...(term?.contact ? { contact: term.contact } : {}),
     ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}) };
 }
