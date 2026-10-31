@@ -73,6 +73,15 @@ export interface EcologyEnvironment {
   readonly referents: readonly LocalReferent[];
   readonly relations: readonly LocalRelation[];
   readonly rebindings: readonly RebindingOpportunity[];
+  /** Current interpretations, not proof, law enactments or historical events. */
+  readonly interpretations: readonly {
+    readonly sourceId: string;
+    readonly carrierId: string;
+    readonly roles: Readonly<Record<string, string>>;
+    readonly arrow: ArrowType;
+    readonly modality: Modality;
+    readonly regime: PhraseRegime;
+  }[];
 }
 // These media can shelter forms outside the public forum; they do not guarantee survival.
 export const REFUGE_MEDIA: readonly CulturalMedium[] = ['lullaby', 'dialect', 'monument', 'family-rite', 'song'];
@@ -89,7 +98,7 @@ export function beginCulturalEcology(year: number, seeds: readonly CulturalSeed[
   const fragments = seeds.map(seed => {
     const carrier = carriers.find(c => c.id === seed.binding.carrierId);
     if (!carrier || !alive(carrier, year) || seed.originYear > year || !seed.binding.eventIds.length ||
-      !coherentBinding(seed.cluster, seed.binding, env.referents, env.relations)) throw new Error(`Ungrounded cultural seed: ${seed.id}`);
+      !coherentBinding(seed.cluster, seed.binding, env.referents, env.relations.filter(r => seed.binding.eventIds.includes(r.sourceId)))) throw new Error(`Ungrounded cultural seed: ${seed.id}`);
     const witnessed = seed.witnessIds.includes(carrier.id) && carrier.bornYear <= seed.originYear;
     return {
       id: `${seed.id}:${carrier.id}:${year}`, seedId: seed.id, carrierId: carrier.id, receivedYear: year,
@@ -97,7 +106,7 @@ export function beginCulturalEcology(year: number, seeds: readonly CulturalSeed[
       regime: seed.regime, arrow: seed.arrow, modality: seed.modality, medium: seed.medium,
       formStrength: 1, reasonStrength: witnessed ? 1 : 0.7, resonance: bounded(seed.resonance),
       originEventIds: [...seed.binding.eventIds], knowledge: witnessed ? 'witnessed' as const : 'reported' as const,
-      relationSourceIds: env.relations.filter(r => seed.cluster.relations.some(edge => r.from === seed.binding.roles[edge.from] && r.to === seed.binding.roles[edge.to] && r.kind === edge.kind)).map(r => r.sourceId),
+      relationSourceIds: env.relations.filter(r => seed.binding.eventIds.includes(r.sourceId) && seed.cluster.relations.some(edge => r.from === seed.binding.roles[edge.from] && r.to === seed.binding.roles[edge.to] && r.kind === edge.kind)).map(r => r.sourceId),
       continuity: 'transmitted' as const,
     };
   });
@@ -134,7 +143,7 @@ export function stepCulturalEcology(state: CulturalEcology, seeds: readonly Cult
       const old = oldId ? updated.get(oldId) : undefined;
       // A retained interpretation is not overwritten by whichever neighbour was visited last.
       if (old && old.formStrength >= 0.35) continue;
-      const sources = previous.filter(f => f.seedId === seed.id && listener.contacts.includes(f.carrierId) && f.carrierId !== listener.id && strong(f));
+      const sources = previous.filter(f => f.seedId === seed.id && listener.contacts.includes(f.carrierId) && f.carrierId !== listener.id && strong(f)).sort((a, b) => a.id.localeCompare(b.id));
       if (!sources.length) continue;
       const index = Math.floor(random(`${runSeed}:${year}:${listener.id}:${seed.id}:source`) * sources.length);
       const source = sources[index];
@@ -149,7 +158,10 @@ export function stepCulturalEcology(state: CulturalEcology, seeds: readonly Cult
       const chance = bounded((access + (sheltered ? bounded(env.crisis) * 0.35 : 0)) * bounded(env.circulation) * bounded(listener.receptivity) * (0.4 + source.resonance * 0.6));
       if (random(`${runSeed}:${year}:${listener.id}:${seed.id}:receive`) >= chance) continue;
       const id = `${seed.id}:${listener.id}:${year}`;
-      const opportunity = env.rebindings.find(r => r.seedId === seed.id && r.carrierId === listener.id && r.sourceIds.length > 0 && r.sourceIds.every(s => s.trim().length > 0));
+      const opportunity = env.rebindings.find(r => r.seedId === seed.id && r.carrierId === listener.id && r.sourceIds.length > 0 &&
+        r.sourceIds.every(s => s.trim().length > 0) && env.interpretations.some(e => r.sourceIds.includes(e.sourceId) && e.carrierId === listener.id &&
+          seed.cluster.nodes.every(n => e.roles[n.id] === r.roles[n.id]) && e.arrow === (r.arrow ?? source.arrow) &&
+          e.modality === (r.modality ?? source.modality) && e.regime === (r.regime ?? source.regime)));
       const availableRelations = opportunity ? env.relations.filter(r => opportunity.sourceIds.includes(r.sourceId)) : env.relations;
       const rebound = opportunity ? rebindSeed(seed.cluster, source.binding,
         { id: `${id}:binding`, carrierId: listener.id, roles: opportunity.roles, eventIds: [] }, env.referents, availableRelations) : undefined;
@@ -194,18 +206,20 @@ export interface RevivalEcology {
   readonly tacitContinuity: number;
   readonly scriptFidelity: number;
   readonly rigidity: number;
+  readonly evidence: readonly { readonly id: string; readonly kind: 'practice' | 'adaptation' | 'consequence'; readonly sourceId: string }[];
 }
 /** Historical accuracy and present participation are separate judgments, not a utility score. */
 export function assessCulturalRevival(input: RevivalEcology) {
-  const has = (ids: readonly string[]) => ids.some(id => id.trim().length > 0);
-  const participation = has(input.practiceSourceIds);
-  const adaptation = has(input.adaptationSourceIds);
+  const grounded = (ids: readonly string[], kind: 'practice' | 'adaptation' | 'consequence') => ids.filter(id => input.evidence.some(e => e.id === id && e.kind === kind && e.sourceId.trim().length > 0));
+  const participation = grounded(input.practiceSourceIds, 'practice').length > 0;
+  const adaptation = grounded(input.adaptationSourceIds, 'adaptation').length > 0;
+  const consequences = grounded(input.consequenceSourceIds, 'consequence');
   return {
     kind: !participation ? 'preserved-only' as const
-      : adaptation && has(input.consequenceSourceIds) ? 'living' as const
+      : adaptation && consequences.length > 0 ? 'living' as const
       : bounded(input.tacitContinuity) < 0.2 && bounded(input.rigidity) > 0.7 ? 'taxidermied' as const : 'uncertain' as const,
     historicalFidelity: bounded(input.scriptFidelity), tacitContinuity: bounded(input.tacitContinuity),
-    currentValueSourceIds: [...input.consequenceSourceIds].filter(id => id.trim().length > 0),
+    currentValueSourceIds: consequences,
   };
 }
 /** Archive recovery needs an actual archived fragment. It cannot manufacture continuity or eyewitnesses. */

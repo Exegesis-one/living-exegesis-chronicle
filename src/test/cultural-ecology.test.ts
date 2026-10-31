@@ -24,7 +24,7 @@ function fixture(count = 5) {
     return { id: `seed-${i}`, cluster, binding: { id: `binding-${i}`, clusterId: cluster.id, carrierId: `person-${i}`, roles: { a, b }, parentIds: [], eventIds: [event] },
       originYear: 0, witnessIds: [`person-${i}`], regime: 'causal', arrow: 'causes', modality: 'probable', medium: 'song', resonance: 1 };
   });
-  const env: EcologyEnvironment = { authority, suppressedSeedIds: [], crisis: 0, circulation: 1, referents, relations, rebindings: [] };
+  const env: EcologyEnvironment = { authority, suppressedSeedIds: [], crisis: 0, circulation: 1, referents, relations, rebindings: [], interpretations: [] };
   return { seeds, carriers, env };
 }
 function simulate(years: number, key = 'Alden') {
@@ -47,6 +47,12 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     const original = JSON.stringify(a);
     stepCulturalEcology(a.state, a.seeds, a.carriers, a.env, 'Alden');
     expect(JSON.stringify(a)).toBe(original);
+    for (const key of ['world-1', 'world-2', 'world-3', 'world-4', 'world-5']) {
+      const run = simulate(100, key);
+      expect(run.state).toEqual(simulate(100, key).state);
+      expect(new Set(heldFragments(run.state).map(f => f.seedId)).size).toBe(5);
+      expect(heldFragments(run.state).some(f => f.reasonStrength < 0.12)).toBe(true);
+    }
   });
   it('lets form outlast explanation, retaining archaeology without granting the young eyewitness memory', () => {
     const { state } = simulate(100);
@@ -137,7 +143,8 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     expect(culturalVoice(fragment, 'causal').dislocated).toBe(false);
   });
   it('requires participation and adaptation for living revival; exact scripts alone do not restore ecology', () => {
-    const input = { practiceSourceIds: ['practice-now'], adaptationSourceIds: [], consequenceSourceIds: [], tacitContinuity: 0, scriptFidelity: 1, rigidity: 1 };
+    const input = { practiceSourceIds: ['practice-now'], adaptationSourceIds: [], consequenceSourceIds: [], tacitContinuity: 0, scriptFidelity: 1, rigidity: 1,
+      evidence: [{ id: 'practice-now', kind: 'practice' as const, sourceId: 'observed-work' }, { id: 'repair-now', kind: 'adaptation' as const, sourceId: 'observed-repair' }, { id: 'benefit-now', kind: 'consequence' as const, sourceId: 'observed-benefit' }] };
     expect(assessCulturalRevival(input).kind).toBe('taxidermied');
     expect(assessCulturalRevival({ ...input, practiceSourceIds: [] }).kind).toBe('preserved-only');
     const living = assessCulturalRevival({ ...input, scriptFidelity: 0.2, adaptationSourceIds: ['repair-now'], consequenceSourceIds: ['benefit-now'] });
@@ -145,6 +152,7 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     expect(living.historicalFidelity).toBe(0.2);
     expect(living.currentValueSourceIds).toEqual(['benefit-now']);
     expect(assessCulturalRevival({ ...input, rigidity: 0.2 }).kind).toBe('uncertain');
+    expect(assessCulturalRevival({ ...input, evidence: [] }).kind).toBe('preserved-only');
   });
   it('marks archive reconstruction explicitly, is idempotent and cannot resurrect firsthand reasons', () => {
     const { seeds, carriers, env } = fixture(1);
@@ -169,7 +177,8 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     const nextEnv: EcologyEnvironment = { ...env, referents: [...env.referents, { id: 'bow', kind: 'practice' }, { id: 'erasure', kind: 'concept' }],
       relations: [...env.relations, { from: 'bow', to: 'erasure', kind: edge.kind, sourceId: 'council-interpretation' }],
       rebindings: carriers.filter(c => c.id !== seed.binding.carrierId).map(c => ({ seedId: seed.id, carrierId: c.id, roles: { a: 'bow', b: 'erasure' },
-        sourceIds: ['council-interpretation'], arrow: 'legitimates', regime: 'covenant', modality: 'obligatory', medium: 'custom' })) };
+        sourceIds: ['council-interpretation'], arrow: 'legitimates', regime: 'covenant', modality: 'obligatory', medium: 'custom' })),
+      interpretations: carriers.map(c => ({ sourceId: 'council-interpretation', carrierId: c.id, roles: { a: 'bow', b: 'erasure' }, arrow: 'legitimates', regime: 'covenant', modality: 'obligatory' })) };
     let state = beginCulturalEcology(0, seeds, carriers, nextEnv);
     const first = state.fragments[0];
     if (!first) throw new Error('Missing ancestor');
