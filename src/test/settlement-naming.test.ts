@@ -40,12 +40,13 @@ describe('grounded settlement naming', () => {
     if (!world || !g) throw new Error('Missing community');
     const local = world.infill.find(p => p.id === g.siteId), anchor = s.places.find(p => p.id === local?.anchors[0]);
     const oldName = `${anchor?.name.split(',')[0]} Commons`;
-    const legacy = { ...s, world: { ...world, communities: [{ ...g, name: oldName, naming: undefined }] } };
+    const { naming: _naming, ...unnamed } = g;
+    const legacy = { ...s, world: { ...world, communities: [{ ...unnamed, name: oldName }] } };
     const repaired = repairSettlementNames(legacy);
     expect(repaired.world?.communities[0]?.naming?.legacyName).toBe(oldName);
     expect(repaired.journal).toEqual(s.journal);
     expect(repairSettlementNames(repaired)).toBe(repaired);
-    const authored = { ...legacy, world: { ...legacy.world, communities: [{ ...g, name: 'Chosen Commons', naming: undefined }] } };
+    const authored = { ...legacy, world: { ...legacy.world, communities: [{ ...unnamed, name: 'Chosen Commons' }] } };
     expect(repairSettlementNames(authored)).toBe(authored);
     expect(decodeBook(encodeBook(repaired)).world?.communities[0]?.naming).toEqual(repaired.world?.communities[0]?.naming);
   });
@@ -60,7 +61,7 @@ describe('grounded settlement naming', () => {
   it('earns one name from paid apparatus operations and preserves the earlier layer', () => {
     const s = book(), world = s.world, g = world?.communities[0], person = s.characters[0];
     if (!world || !g || !person) throw new Error('Missing population');
-    const node: ApparatusReplicator = { id: 'instrument', familyId: 'instrument', domain: 'apparatus', origin: { citation: person.entries[0]?.citation ?? { text: '', cite: '', note: '' }, eventId: 'need' }, originPersonId: person.id, contributorId: person.id, communityId: g.id, parentIds: [], tick: 24, generation: 0, fidelity: 1, prestige: 0.2, salience: 0.6, payload: { name: 'Resin register', niche: 'Memory', medium: 'inscription', material: 'wood', substance: 'resin', process: 'record', building: 'archive', detail: '', dependencies: [], efficacy: 1, maintenance: 1, attentionShift: {}, worldTransform: ZERO_TRANSFORM, pressure: 1, attentionBasis: [] } };
+    const node: ApparatusReplicator = { id: 'instrument', familyId: 'instrument', domain: 'apparatus', origin: { kind: 'event', eventId: 'need' }, originPersonId: person.id, contributorId: person.id, communityId: g.id, parentIds: [], tick: 24, generation: 0, fidelity: 1, prestige: 0.2, salience: 0.6, payload: { name: 'Resin register', niche: 'Memory', medium: 'inscription', material: 'timber', substance: 'resin', process: 'record', building: 'archive', detail: '', dependencies: [], efficacy: 1, maintenance: 1, attentionShift: {}, worldTransform: ZERO_TRANSFORM, pressure: 1, attentionBasis: [] } };
     const fixture: AmnesiacState = { ...s, world: { ...world, ticks: 144, knowledge: { version: 1, nodes: [node], lastTick: 144, scannedEvents: 0 }, buildings: [{ id: 'archive', name: 'Register house', communityId: g.id, builderId: person.id, kind: 'workshop', description: '', citation: person.entries[0]?.citation ?? { text: '', cite: '', note: '' }, x: 50, y: 50, progress: 1, startedTick: 1, completedTick: 12, chapter: 1 }], communities: [{ ...g, apparatuses: [{ nodeId: node.id, buildingId: 'archive', operatorId: person.id, installedTick: 48, operations: 2, lastOperationTick: 144 }] }] } };
     expect(growSettlementNames(fixture)).toBe(fixture);
     const paid = { ...fixture, world: { ...fixture.world, ticks: 144, infill: world.infill, communities: [{ ...g, apparatuses: [{ nodeId: node.id, buildingId: 'archive', operatorId: person.id, installedTick: 48, operations: 3, lastOperationTick: 144 }] }] } } as AmnesiacState;

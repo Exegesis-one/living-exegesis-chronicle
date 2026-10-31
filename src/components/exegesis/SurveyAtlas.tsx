@@ -153,7 +153,7 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
       body = <><h3 className="break-words text-2xl">{c.name}</h3><p className="label">{people.length} residents · {(world?.buildings ?? []).filter(b => b.communityId === c.id).length} buildings</p>
         {c.naming && <section className="mt-3 border-t border-ink/20 pt-3" aria-label="History of the name"><p className="label text-indigo">History of the name · {settlementDialect(c)}</p>
           {c.naming.legacyName && <p className="mt-2 text-sm italic">Older map: {c.naming.legacyName}. No original naming act was recorded.</p>}
-          {c.naming.layers.map((layer, i) => <details key={`${layer.tick}:${layer.name}`} className="mt-2" open={i === c.naming.layers.length - 1}><summary className="cursor-pointer break-words font-display">{layer.name} · tick {layer.tick}</summary><p className="mt-1 text-sm">{layer.reason}</p>
+          {c.naming.layers.map((layer, i, layers) => <details key={`${layer.tick}:${layer.name}`} className="mt-2" open={i === layers.length - 1}><summary className="cursor-pointer break-words font-display">{layer.name} · tick {layer.tick}</summary><p className="mt-1 text-sm">{layer.reason}</p>
             {layer.evidence.map((e, j) => <p key={`${e.sourceId}:${j}`} className="mt-1 break-words text-sm text-indigo">{e.text} <span className="font-mono text-xs">[{e.sourceId}{e.eventId ? ` → ${e.eventId}` : ''}]</span></p>)}
           </details>)}
         </section>}

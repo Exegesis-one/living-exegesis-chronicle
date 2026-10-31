@@ -67,7 +67,7 @@ export function classifyNameGround(s: AmnesiacState, site: InfillSite, geography
   if (segment && !/^(coast|island|lake|marsh)$/.test(site.terrain)) return { feature: segment.order >= 2 ? 'Reach' : 'Brook', rootText: 'flowing water', evidence: [{ kind: 'drainage', sourceId: site.id, text: `A mapped order-${segment.order} channel passes within one survey cell of the settlement.` }] };
   const height = elevation(site, sites, s.worldSeed ?? 0), wetness = humidity(site, sites, s.worldSeed ?? 0);
   const [feature, rootText] = site.terrain === 'plain' && height > 0.55 ? ['Rise', 'high earth']
-    : site.terrain === 'plain' && wetness < 0.35 ? ['Wold', 'dry earth'] : GROUND_TERMS[site.terrain] ?? GROUND_TERMS.plain ?? ['Meadow', 'earth'];
+    : site.terrain === 'plain' && wetness < 0.35 ? ['Wold', 'dry earth'] : GROUND_TERMS[site.terrain] ?? GROUND_TERMS['plain'] ?? ['Meadow', 'earth'];
   return { feature, rootText, evidence: [{ kind: 'ground', sourceId: site.id, text: `${site.description} Local ground: ${site.terrain}; elevation ${height.toFixed(2)}, moisture ${wetness.toFixed(2)}.` }] };
 }
 
@@ -115,7 +115,8 @@ export function growSettlementNames(s: AmnesiacState): AmnesiacState {
   for (const g of world.communities) {
     if (!g.naming || g.naming.layers.length !== 1 || world.ticks - (g.foundedTick ?? g.naming.layers[0]?.tick ?? world.ticks) < 96) continue;
     const site = world.infill.find(p => p.id === g.siteId); if (!site) continue;
-    const ground = g.naming.layers[0]?.evidence ?? [];
+    const naming = g.naming;
+    const ground = naming.layers[0]?.evidence ?? [];
     let cause: { root: string; feature: string; reason: string; evidence: NamingEvidence } | undefined;
     const forms = (world.knowledge?.nodes ?? []).filter(n => n.domain === 'counterform' && n.communityId === g.id && n.extinctAt === undefined && world.ticks - n.tick >= 96).sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id));
     for (const form of forms) {
@@ -139,7 +140,7 @@ export function growSettlementNames(s: AmnesiacState): AmnesiacState {
     if (!cause || !next.world) continue;
     const name = compose(cause.root, cause.feature, g.id, g.naming.dialectIndex, next.world.communities.map(c => c.name));
     const layer: SettlementNameLayer = { name, tick: world.ticks, reason: cause.reason, evidence: [...ground, cause.evidence] };
-    next = { ...next, world: { ...next.world, communities: next.world.communities.map(c => c.id === g.id ? { ...c, name, naming: { ...g.naming, dialectIndex: g.naming.dialectIndex, layers: [...g.naming.layers, layer] } } : c) }, journal: [...next.journal, { chapter: s.chapter, phase: s.phase, tick: world.ticks, heading: `A name takes hold: ${name}`, text: `${g.name} is now called ${name}. ${cause.reason}`, citation: null }] };
+    next = { ...next, world: { ...next.world, communities: next.world.communities.map(c => c.id === g.id ? { ...c, name, naming: { ...naming, layers: [...naming.layers, layer] } } : c) }, journal: [...next.journal, { chapter: s.chapter, phase: s.phase, tick: world.ticks, heading: `A name takes hold: ${name}`, text: `${g.name} is now called ${name}. ${cause.reason}`, citation: null }] };
   }
   return next;
 }
