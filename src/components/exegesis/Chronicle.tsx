@@ -67,6 +67,7 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
       {(journal.get(year) ?? []).map((j, i) => <div key={i} className="mt-5">
         <p className={/myth/i.test(j.heading) ? 'text-lg italic text-vermilion' : /dispute/i.test(j.heading) ? 'text-lg text-indigo' : 'text-lg'}>{j.heading}</p>
         <p className="mt-1 whitespace-pre-line text-sm">{j.text.split('\n\n')[0]}</p>
+        {j.heading.startsWith('Council in session') && j.text.split('\n\n').filter(part => part.startsWith("Scholar's demarcation:")).map(part => <p key={part} className="mt-2 text-sm italic text-indigo">{part}</p>)}
         {j.citation && <p className="label mt-1">Citation: {codexCitation(s, j.citation)}</p>}
       </div>)}
     </section>)}
