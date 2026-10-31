@@ -1,6 +1,6 @@
 // Social evolution on active ticks: cultures drift, inventors combine local substances and known
 // techniques into ever new technologies (an open, compounding set rather than a fixed list), each
-// niche and invention raises its own building, buildings decay, are repurposed, ruined and cleared,
+// niche and invention raises its own building, buildings decay, are repurposed, ruined and quarried (never deleted), new work reusing their spolia,
 // and illicit trades act on their neighbours. Pure and deterministic; every field is optional.
 import { hash, rng, uniqueId } from './library';
 import { characterName, chronicleYear, landCapacity, readAt, rollDice, type AmnesiacState, type CharacterCard, type Citation, type Community, type JournalEntry, type SettlementBuilding } from './amnesiac';
