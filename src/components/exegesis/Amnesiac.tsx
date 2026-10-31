@@ -3,7 +3,7 @@ import { applicationOf } from '@/lib/instruction';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { AMNESIAC_SAVE_KEY, SECTIONS, awaken, awakeningDraft, characterName, characterStats, surveyCellAt, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section } from '@/lib/amnesiac';
+import { SECTIONS, awaken, awakeningDraft, characterName, characterStats, surveyCellAt, advanceLivingAtlas, type AmnesiacState, type CharacterCard, type Section } from '@/lib/amnesiac';
 import { codexCitation } from '@/lib/codex';
 import { Conflict } from './Conflict';
 import { DisputeFolio } from './DisputeFolio';
@@ -30,7 +30,8 @@ import { Inventory } from './Inventory';
 import { seedResidentItems } from '@/lib/resident-items';
 import { generationText, characterReading, retainReading } from '@/lib/recursive-reading';
 import { ManuscriptReadingContext } from './TextFolio';
-import { compressBook, encodeBook, prepareBook } from '@/lib/book-save';
+import { encodeBook, prepareBook } from '@/lib/book-save';
+import { saveLocalBook } from '@/lib/book-storage';
 
 type Surface = 'world' | 'debates' | 'chronicle' | 'people' | 'nature';
 type Drawer = 'conflict' | null;
@@ -47,43 +48,34 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
   const onAsk = (askerId: string, questionId: string) => setDispute({ askerId, questionId });
   const [encounter, setEncounter] = useState<EncounterTarget | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const saveNow = () => { try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(s)); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); } catch { toast.error('The save could not be written — try exporting the book to a file.'); } };
+  const saveNow = async (): Promise<boolean> => {
+    try { await saveLocalBook(latest.current); const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); setSavedAt(t); toast.success(`Book saved at ${t}`); return true; }
+    catch { toast.error('The save could not be written — try exporting the book to a file.'); return false; }
+  };
   const exportBook = () => { const url = URL.createObjectURL(new Blob([encodeBook(s)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `exegesis-amnesiac-chapter-${s.chapter}.json`; a.click(); URL.revokeObjectURL(url); toast.success('Book exported to a file'); };
   // Reading surfaces hold the world still; active time is banked and applied when they close.
   const paused = (surface === 'world' && !!focus && focus !== s.characters.find(c => !c.communityId)?.id) || surface === 'people' || !!dispute || !!encounter;
   const pausedRef = useRef(paused), banked = useRef(0);
   pausedRef.current = paused;
-  // Saves are debounced, so compression never blocks each action; flushed on hide/exit.
   const latest = useRef(s); latest.current = s;
-  // Autosave compression runs in a background worker; the main thread only encodes.
-  const worker = useRef<Worker | null>(null), jobId = useRef(0);
+  const persisted = useRef<AmnesiacState | null>(null);
   useEffect(() => {
-    try {
-      const w = new Worker(new URL('../../lib/save-worker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = (e: MessageEvent<{ id: number; packed: string }>) => {
-        if (e.data.id !== jobId.current) return; // a newer save superseded this one
-        try { localStorage.setItem(AMNESIAC_SAVE_KEY, e.data.packed); } catch { /* storage full */ }
-      };
-      worker.current = w;
-      return () => { w.terminate(); worker.current = null; };
-    } catch { return; }
-  }, []);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const w = worker.current;
-      try {
-        if (w) w.postMessage({ id: ++jobId.current, encoded: encodeBook(latest.current) });
-        else localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current));
-      } catch { /* storage full */ }
-    }, 4000);
-    return () => clearTimeout(t);
-  }, [s]);
-  useEffect(() => {
-    // Leaving must save synchronously; bumping the job id discards any slower worker result.
-    const flush = () => { jobId.current++; try { localStorage.setItem(AMNESIAC_SAVE_KEY, compressBook(latest.current)); } catch { /* storage full */ } };
-    const hide = () => { if (document.visibilityState === 'hidden') flush(); };
-    window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', hide);
-    return () => { flush(); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', hide); };
+    let saving = false;
+    const flush = async () => {
+      if (saving || persisted.current === latest.current) return;
+      saving = true;
+      const snapshot = latest.current;
+      try { await saveLocalBook(snapshot); persisted.current = snapshot; }
+      catch { toast.error('Autosave could not be written. Please export your book.'); }
+      finally { saving = false; }
+    };
+    // A fixed cadence cannot be starved by the faster world tick.
+    const timer = window.setInterval(() => { void flush(); }, 4000);
+    const hide = () => { if (document.visibilityState === 'hidden') void flush(); };
+    const leave = () => { void flush(); };
+    window.addEventListener('pagehide', leave); document.addEventListener('visibilitychange', hide);
+    void flush();
+    return () => { window.clearInterval(timer); leave(); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hide); };
   }, []);
   useEffect(() => {
     let previous = performance.now();
@@ -117,7 +109,7 @@ export function Amnesiac({ initial, onExit }: { initial: AmnesiacState; onExit: 
           {SURFACES.map(([k, v]) => <Button key={k} size="sm" variant={surface === k ? 'default' : 'ghost'} onClick={() => { setSurface(k); if (k === 'people') setPerson(null); }}>{v}</Button>)}
           <Button size="sm" variant="outline" onClick={saveNow} title={savedAt ? `Last saved ${savedAt}` : 'Saves automatically too'}>Save{savedAt ? ` · ${savedAt}` : ''}</Button>
           <Button size="sm" variant="ghost" onClick={exportBook}>Export</Button>
-          <Button size="sm" variant="outline" onClick={() => { saveNow(); onExit(); }}>Close book</Button>
+          <Button size="sm" variant="outline" onClick={async () => { if (await saveNow()) onExit(); }}>Close book</Button>
         </nav>
       </header>
       {surface === 'world' && <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
