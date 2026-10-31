@@ -51,7 +51,7 @@ export function concresce(s: AmnesiacState, listener: CharacterCard, a: Cultural
 function sourceWith(node: CulturalReplicator, source: CharacterCard, tick: number): CharacterCard { return { ...source, cultural: { ...source.cultural, positions: { ...source.cultural?.positions, [node.id]: { attention: 0.8, adoption: 0.8, rejection: 0, tick } } } }; }
 export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number): AmnesiacState {
   const graph = s.world?.knowledge;
-  if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick > s.world.ticks || tick < node.tick || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
+  if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick < node.tick || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
   if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && r.nodeId === node.id)) return s;
   // Old accounts may acquire an oral interpretation now, never retroactive hearing.
   if (node.domain === 'etiology' && !node.payload.oral) {
@@ -78,7 +78,7 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const kept = Object.entries(positions).sort((a, b) => b[1].adoption + b[1].attention * 0.3 - a[1].adoption - a[1].attention * 0.3 || a[0].localeCompare(b[0])).slice(0, MAX_POSITIONS);
   const nodes = candidate.id === node.id || graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate];
   const oral = candidate.domain === 'etiology' ? candidate.payload.oral : undefined;
-  const age = kinAge(listener, s) - (chronicleYear(s.world.ticks) - chronicleYear(tick));
+  const age = listener.kin?.bornYear === undefined ? -1 : chronicleYear(tick) - listener.kin.bornYear;
   const accepted = !opposition && position.adoption > ADOPTION_THRESHOLD;
   const receipt: OralReceipt | undefined = oral && candidate.domain === 'etiology' ? { id: `oral:${listener.id}:${source.id}:${candidate.id}:${tick}`, nodeId: candidate.id, eventId: candidate.payload.eventId, fromId: source.id, tick, year: chronicleYear(tick), age, words: realizeOral(oral), geometry: oral, response: accepted ? oral.response : [], accepted, ...(accepted && age >= 4 && age <= 13 ? { habit: habitFromOral(oral) } : {}) } : undefined;
   // Preserve first encounters and childhood consequences; repeats cannot rewrite them.

@@ -27,13 +27,13 @@ export function oralTraditions(s: AmnesiacState, communityId: string): OralTradi
 /** Only actual saved childhood receipts, never age eligibility or co-residence. */
 export function traditionsHeard(s: AmnesiacState, c: CharacterCard, _bornYear: number): OralTradition[] {
   const receipts = (c.oralReceipts ?? []).filter(r => r.accepted && r.age >= 4 && r.age <= 13);
-  return receipts.flatMap(r => {
-    const t = oralTraditions(s, c.communityId ?? '').find(t => t.id === r.nodeId);
-    return t ? [{ ...t, words: r.words, geometry: r.geometry }] : [];
-  });
+  return receipts.map(r => ({ id: r.nodeId, communityId: c.communityId ?? '', eventId: r.eventId,
+    year: r.year, clusterId: r.geometry.clusterId, form: r.geometry.form, words: r.words,
+    geometry: r.geometry, reasonState: r.geometry.explanation > 0.65 ? 'fresh' : r.geometry.explanation > 0 ? 'blurred' : 'bare',
+    reason: 'A saved telling, not a memory of the originating event.', placeName: '', witnessIds: [] }));
 }
 export function teacherOf(s: AmnesiacState, t: OralTradition, learner: CharacterCard): CharacterCard | undefined {
-  const receipt = learner.oralReceipts?.find(r => r.nodeId === t.id);
+  const receipt = learner.oralReceipts?.find(r => r.accepted && r.nodeId === t.id);
   return receipt ? s.characters.find(c => c.id === receipt.fromId) : undefined;
 }
 export const teacherName = (c: CharacterCard) => characterName(c, 0);

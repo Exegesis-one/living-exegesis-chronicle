@@ -52,13 +52,16 @@ export function composeOral(event: WorldEvent, community: { id: string; name: st
 }
 const RELATION_WORD: Record<ConceptRelation['kind'], string> = { depends_on: 'rests on', opposes: 'stands against', owes: 'owes', limits: 'sets a bound to', transmits: 'carries', succeeds: 'follows', embodies: 'gives shape to' };
 const OP_WORD: Record<ChangeOperation, string> = { acquire: 'receive', lose: 'let go of', transfer: 'pass on', transform: 'change', bind: 'hold together', unbind: 'part', differentiate: 'tell apart', integrate: 'bring together' };
-const MODE_WORD: Record<OralModality, string> = { necessary: 'must', actual: 'does', contingent: 'may yet', possible: 'may', forbidden: 'must not', obligatory: 'ought to', sacred: 'is held sacred to' };
+const MODE_WORD: Record<OralModality, string> = { necessary: 'must', actual: 'does', contingent: 'may yet', possible: 'may', forbidden: 'must not', obligatory: 'ought to', sacred: 'keep faith as we' };
 /** Clauses come from edges; no event-kind or cluster-specific prose template exists. */
 export function realizeOral(g: OralGeometry): string {
   const role = (id: string) => g.roles.find(r => r.id === id)?.label ?? '';
   const clauses = g.relations.map(edge => `${role(edge.from)} ${RELATION_WORD[edge.kind]} ${role(edge.to)}`).filter(c => c.trim());
-  const atom = g.atoms[0];
-  if (atom) clauses.push(`we ${MODE_WORD[g.modality]} ${OP_WORD[atom.operation]} ${role(atom.from)} and ${role(atom.to)}`);
+  for (const atom of g.atoms) {
+    const from = role(atom.from), to = role(atom.to);
+    const object = atom.operation === 'transfer' ? `${from} toward ${to}` : atom.operation === 'lose' || atom.operation === 'acquire' ? `${from}, in relation to ${to}` : `${from} and ${to}`;
+    clauses.push(`we ${MODE_WORD[g.modality]} ${OP_WORD[atom.operation]} ${object}`);
+  }
   if (g.cadence === 'echo' && clauses[0] && g.temporal === 'repeat') clauses.push(clauses[0]);
   const cap = (s: string) => s.replace(/^./, c => c.toUpperCase());
   return clauses.map(cap).join(g.form === 'couplet' ? '; ' : '. ') + '.';
