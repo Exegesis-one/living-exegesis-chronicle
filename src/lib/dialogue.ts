@@ -118,7 +118,7 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
-  const place = context.kind === 'ambient' ? placeInquiry(s, c, asked) : undefined;
+  const place = false && context.kind === 'ambient' ? placeInquiry(s, c, asked) : undefined;
   if (place) {
     const said = cohereResponse(place.body);
     return { body: `“${said}”`, intent: 'lore', memory: { ...prior, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
