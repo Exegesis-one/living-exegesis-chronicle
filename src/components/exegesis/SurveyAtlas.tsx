@@ -13,6 +13,7 @@ import { TextFolio, IntelligibilityNote } from './TextFolio';
 import { TownLife } from './TownLife';
 import { connectedGeography, terrainRoads, pointPath } from '@/lib/connected-geography';
 import { architectureOf } from '@/lib/architecture-styles';
+import { settlementDialect } from '@/lib/settlement-naming';
 import { sitesOf, weatherOf } from './NaturalHistory';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
@@ -149,7 +150,13 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
     const c = world?.communities.find(x => x.id === pick.id);
     if (c) {
       const people = s.characters.filter(x => c.residents.includes(x.id));
-      body = <><h3 className="text-2xl">{c.name}</h3><p className="label">{people.length} residents · {(world?.buildings ?? []).filter(b => b.communityId === c.id).length} buildings</p>
+      body = <><h3 className="break-words text-2xl">{c.name}</h3><p className="label">{people.length} residents · {(world?.buildings ?? []).filter(b => b.communityId === c.id).length} buildings</p>
+        {c.naming && <section className="mt-3 border-t border-ink/20 pt-3" aria-label="History of the name"><p className="label text-indigo">History of the name · {settlementDialect(c)}</p>
+          {c.naming.legacyName && <p className="mt-2 text-sm italic">Older map: {c.naming.legacyName}. No original naming act was recorded.</p>}
+          {c.naming.layers.map((layer, i) => <details key={`${layer.tick}:${layer.name}`} className="mt-2" open={i === c.naming.layers.length - 1}><summary className="cursor-pointer break-words font-display">{layer.name} · tick {layer.tick}</summary><p className="mt-1 text-sm">{layer.reason}</p>
+            {layer.evidence.map((e, j) => <p key={`${e.sourceId}:${j}`} className="mt-1 break-words text-sm text-indigo">{e.text} <span className="font-mono text-xs">[{e.sourceId}{e.eventId ? ` → ${e.eventId}` : ''}]</span></p>)}
+          </details>)}
+        </section>}
         <IntelligibilityNote result={playerCommunity(s) ? calculateIntelligibility(playerCommunity(s) ?? c, c) : undefined} />
         <TextFolio s={s} community={c} />
         {c.myths?.map((m, i) => <p key={i} className="mt-2 italic text-vermilion">{m.text}</p>)}
