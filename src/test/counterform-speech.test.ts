@@ -6,6 +6,7 @@ import { answerDialogue } from '@/lib/dialogue';
 import { culturalInquiry } from '@/lib/cultural-inquiry';
 import { dialogueSpans } from '@/lib/dialogue-gloss';
 import { buildCompendiumEntry } from '@/lib/compendium';
+import { cluesNow } from '@/lib/clues';
 
 const citation = { text: 'The water came up.', cite: 'folio 1 ¶1 s.1', note: '' };
 const form: CounterformReplicator = { id: 'grief', familyId: 'grief', domain: 'counterform', origin: { kind: 'event', eventId: 'flood' }, originPersonId: 'elder', contributorId: 'elder', communityId: 'home', parentIds: [], tick: 240, generation: 0, fidelity: 0.95, prestige: 0.05, salience: 0.8, payload: { species: 'grief', mode: 'exact inhabitation', medium: 'water', incidentEventId: 'flood', subject: 'the flood of year 20', tensionRelease: 0.4, prestigeDrag: 0 } };
@@ -73,6 +74,11 @@ describe('grief speech knowledge boundaries', () => {
     const entry = buildCompendiumEntry(s, young, link?.entityId ?? '', link?.text ?? '');
     expect(entry.layers.some(l => l.basisId === 'grief:Recorded wound')).toBe(true);
     expect(entry.layers.some(l => l.basisId === 'speech:grief:young')).toBe(true);
+    expect(entry.subjectKey).toBe('grief');
     expect(s.world?.events).toHaveLength(1);
+  });
+  it('held grief gives a visible encounter lead rather than requiring a guessed question', () => {
+    const s = fixture();
+    expect(cluesNow(s, char(s, 'young')).some(c => c.id === 'saying:grief')).toBe(true);
   });
 });

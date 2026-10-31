@@ -34,7 +34,7 @@ export function griefSpeech(s: AmnesiacState, c: CharacterCard, n: CounterformRe
   const position = c.cultural?.positions[n.id];
   const source = s.characters.find(p => p.id === position?.fromId);
   // Receipt must postdate the incident and precede the source's death. A parent alone is not a teacher.
-  const received = !!e && !!source && !!position && witnessed(s, source, e)
+  const received = !!e && !!source && !!position && position.tick <= (s.world?.ticks ?? 0) && witnessed(s, source, e)
     && chronicleYear(position.tick) >= e.year && (source.diedAt === undefined || position.tick < source.diedAt)
     && (c.kin?.bornYear === undefined || c.kin.bornYear <= chronicleYear(position.tick));
   const knowledge = e && witnessed(s, c, e) ? 'remembered' : voice !== 'young' && received ? 'reported' : 'form';
@@ -42,7 +42,8 @@ export function griefSpeech(s: AmnesiacState, c: CharacterCard, n: CounterformRe
   let reason = stage === 'rite' ? 'We keep it even when nobody can tell us why.' : 'I know the saying; I cannot give you its first reason.';
   if (knowledge === 'remembered' && e) {
     const author = s.characters.find(p => p.id === n.originPersonId);
-    reason = `I was there in year ${e.year}: ${e.text.replace(/[.!]+$/, '')}.`;
+    const remembered = e.text.replace(characterName(c, 0), 'I').replace(/[.!]+$/, '');
+    reason = `I was there in year ${e.year}: ${remembered}.`;
     // Being present at the wound does not prove presence at the later performance.
     if (author?.id === c.id) reason += ' I made the form so we could carry that together.';
     else reason += ' That is what I remember; I cannot speak for every repetition since.';
