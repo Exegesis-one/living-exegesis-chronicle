@@ -29,7 +29,6 @@
 - Visits/councils share speech-act parsing; offers, evidence and attitudes save with context so topic words never override intent or silently change inventory/authority.
 - Accepted barter is recorded in resident memory; action grounding resolves items before bargaining, so speech never invents transfers.
 - Speech lives in the conversation archive, never the ledger; the ledger fence keeps it out of evidence while keeping real transactions/rulings.
-- `jurisdiction.ts` selects operations first; `conversation-context.ts` follows one supported edge per press. `dialogue-gloss.ts` uses evidence snapshots and 5W1H: qualified descriptions are particulars, bare heads community ideas, never dictionary entries or historical facts.
 - `followups.ts`/`settlement-inquiries.ts` derive continuations and leads from pending moves, evidence pointers and the fenced ledger; leads pre-fill a question, never invent quests.
 - Settlement growth is causal: finished buildings spawn dependents from `DEPENDENTS` (e.g. chapel → rectory), placed beside their parent; roads (spanning tree) and ground cover are derived at render time and never saved.
 
@@ -52,4 +51,3 @@
 - `/wiki` retains observer/entity keys and a local session book snapshot; `WikiLink` shares brief previews with the resident compendium, never external definitions.
 - `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
 - `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.
-- `apparatus-types.ts` holds technology contracts; `functional-niches.ts` derives attention-mediated problems. `civilization-metabolism.ts` orders paid operations (2 ticks), installation (12), then invention (24). Designs share `world.knowledge` ancestry; optional installations reference real houses/operators and affect later pulses, never automatic goods or authority.
