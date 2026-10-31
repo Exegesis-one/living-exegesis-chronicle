@@ -10,8 +10,10 @@ describe('phrase regimes', () => {
   });
   it.each(Object.keys(PHRASE_REGIMES) as PhraseRegime[])('%s accepts its own grounds and defeaters', regime => {
     const rules = PHRASE_REGIMES[regime];
-    const supporting = { ...ground, kind: rules.grounds[0] };
-    const defeating = { ...ground, id: 'defeat', kind: rules.defeaters[0], stance: 'defeats' as const };
+    const supportingKind = rules.grounds[0], defeatingKind = rules.defeaters[0];
+    if (!supportingKind || !defeatingKind) throw new Error(`Empty standards for ${regime}`);
+    const supporting = { ...ground, kind: supportingKind };
+    const defeating = { ...ground, id: 'defeat', kind: defeatingKind, stance: 'defeats' as const };
     expect(evaluatePhrase({ ...phrase, intent: regime }, [supporting]).verdict).toBe('supported');
     expect(evaluatePhrase({ ...phrase, intent: regime }, [defeating]).verdict).toBe('defeated');
     expect(evaluatePhrase({ ...phrase, intent: regime }, [supporting, defeating]).verdict).toBe('contested');
