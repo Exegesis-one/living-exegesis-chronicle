@@ -19,6 +19,7 @@
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
 - `naming.ts` and `name-banks.ts` share offline vocabulary and discovery-index dialects; skills exist only as inscribed entries.
 - `settlement-naming.ts` snapshots conservative local ground and earned apparatus/counterform naming layers; names never drift with map expansion, and legacy repair targets exact generated placeholders while preserving their old labels and all historical records.
+- `counterform-speech.ts` projects held local grief forms into age-shaped speech, with actual witness and timed receipt edges gating remembered/reported reasons; visits and glosses share node IDs with Compendium archaeology, never saving speech as history.
 - Offline atlas logic lives in pure `src/lib/atlas.ts`; composite illustrations follow inscribed descriptions, existing coordinates never move, and interior details use a convex survey border and explicit terrain analogues rather than external maps.
 - Atlas growth uses visible active-time transitions, never wall-clock catchup or inscriptions; preserve pending readings and saved coordinates. New openings form a broad triangle; residents retain seeded dice/citation provenance.
 - Construction advances on active ticks with seeded citations, preserving pending readings. `rebirth.ts` explicitly archives deaths and carries deepest-reading fragments; incapacitation is not death. Cross-community semantic conflicts are snapshotted in the ledger.

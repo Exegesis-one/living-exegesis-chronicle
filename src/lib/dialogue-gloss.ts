@@ -6,6 +6,7 @@ import { legalEscalation } from './jurisdiction';
 import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
 import { epistemicTerms } from './compendium';
+import { griefPhrase, heldGriefForms } from './counterform-speech';
 export { buildCompendiumEntry } from './compendium';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
@@ -42,6 +43,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   for (const person of s.characters) if (near.has(person.id) || person.communityId === c.communityId) mention(characterName(person, 0), 'person', person.id);
   for (const place of s.world?.communities ?? []) if (place.id === c.communityId || memory?.attention?.entityId === place.id) mention(place.name, 'place', place.id);
   const horizon = epistemicTerms(s, c);
+  for (const n of heldGriefForms(s, c)) mention(griefPhrase(n), 'thread', n.id);
   for (const term of horizon) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
@@ -64,7 +66,8 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   }
   for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
-  candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+  const griefIds = new Set(heldGriefForms(s, c).map(n => n.id));
+  candidates.sort((a, b) => Number(griefIds.has(b.entityId ?? '')) - Number(griefIds.has(a.entityId ?? '')) || priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
   for (const span of candidates) {
     if (!out.some(x => span.start < x.end && span.end > x.start)) out.push(span);

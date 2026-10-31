@@ -1,4 +1,5 @@
 import { excavate } from './counterform';
+import { griefSpeech } from './counterform-speech';
 // A resident's epistemic horizon projected as a dossier, never an omniscient encyclopedia.
 import { characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { categoryOf, knownConcepts, normalise } from './ontology';
@@ -69,6 +70,10 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const source = s.characters.find(p => p.id === position?.fromId);
       add(replicator.domain === 'etiology' ? 'mythic' : replicator.domain === 'precedent' ? 'institutional' : 'social', renderReplicator(s, replicator), `${source ? `Received from ${characterName(source, 0)}` : 'Own recorded version'} — ${originDescription(s, replicator)}${replicator.domain === 'etiology' ? ' — not established cause' : ''}`, replicator.domain === 'etiology' ? 0.4 : 0.7, replicator.id);
       if (replicator.domain === 'counterform') {
+        if (replicator.payload.species === 'grief') {
+          const speech = griefSpeech(s, c, replicator, true);
+          add('social', speech.body, `${speech.voice} voice · ${speech.knowledge === 'remembered' ? 'Witness memory' : speech.knowledge === 'reported' ? 'Attributed fragment' : 'Inherited form; origin unknown to speaker'}`, speech.knowledge === 'remembered' ? 0.9 : 0.5, `speech:${replicator.id}:${c.id}`);
+        }
         // Residents know the living layer only; strata below come from the ledger and the spine.
         for (const layer of excavate(s, replicator)) add(layer.missing ? 'mythic' : 'social', layer.text, `${layer.label}${layer.year !== undefined ? ` · year ${layer.year}` : ''}`, layer.missing ? 0.2 : 0.7, `${replicator.id}:${layer.label}`);
       }

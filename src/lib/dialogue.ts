@@ -1,6 +1,7 @@
 import { activityOf, angleOf, pastimeReply } from './pastime';
 import { familyRecognition } from './kinship';
 import { culturalInquiry } from './cultural-inquiry';
+import { counterformInquiry } from './counterform-speech';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -116,6 +117,12 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
+  const grief = context.kind === 'ambient' ? counterformInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
+  if (grief) {
+    const said = cohereResponse(grief.body);
+    return { body: `“${said}”`, intent: 'cultural', memory: { ...prior, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
+      fact: { topic: grief.phrase, claim: said, source: grief.knowledge === 'remembered' ? 'remembered' : grief.knowledge === 'reported' ? 'heard' : 'interpretation', personId: grief.sourceId }, thread: { kind: 'cultural', id: grief.id } } };
+  }
   const cultural = context.kind === 'ambient' ? culturalInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
   if (cultural) return { body: `“${cohereResponse(cultural.body)}”`, intent: 'cultural', memory: { ...prior, asked, reply: cultural.body, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), cultural.body].slice(-24), attention: undefined, thread: { kind: 'cultural', id: cultural.id } } };
   // Ambition questions are about this resident's situation, never about the prior turn's topic.
