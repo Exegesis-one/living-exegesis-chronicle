@@ -9,7 +9,7 @@ import { livingMeaning, stageOf } from './counterform';
 
 export interface CulturalTrace {
   readonly id: string; readonly label: string; readonly text: string;
-  readonly eventId?: string; readonly cite?: string; readonly missing: boolean;
+  readonly eventId?: string; readonly cite?: string | undefined; readonly missing: boolean;
 }
 export interface CulturalAccount {
   readonly nodeId: string; readonly familyId: string; readonly residentId: string; readonly communityId: string;
@@ -127,7 +127,7 @@ export function culturalAccount(s: AmnesiacState, c: CharacterCard, nodeId: stri
     .filter((a, i, all) => all.findIndex(b => b.nodeId === a.nodeId) === i).slice(0, 4);
   return { nodeId: node.id, familyId: node.familyId, residentId: c.id, communityId: c.communityId ?? '', title: renderReplicator(s, node), claim, utterance, knowledge,
     fitness, warrant, ...(binding ? { binding } : {}), trace, drift, holders, rejections: living.filter(p => (p.cultural?.positions[node.id]?.rejection ?? 0) > 0.2).length,
-    authority: { prestige: node.prestige, influence: holders / Math.max(1, living.length), transmission: chain.filter(n => n.familyId === node.familyId).length - 1, permission: 'unknown' }, alternatives };
+    authority: { prestige: node.prestige, influence: holders / Math.max(1, living.length), transmission: Math.max(0, chain.filter(n => n.familyId === node.familyId).length - 1), permission: 'unknown' }, alternatives };
 }
 export function scholarMoveAvailable(account: CulturalAccount, move: ScholarMove): boolean {
   if (move === 'restore') return account.trace.some(t => !t.missing && t.id !== `holding:${account.residentId}:${account.nodeId}` && !!t.cite);
