@@ -1,7 +1,7 @@
 # EXEGESIS non-AI update
 ## Bundle 2: Cultural ecology (opt-in engine)
-- [ ] Build deterministic carrier transmission, separate form/reason decay, grounded rebinding and authority-sensitive survival.
-- [ ] Model refugia, crisis resurgence, speaker/reception dislocation and reconstructed versus living participation without inventing history or enacting law.
+- [x] Build deterministic carrier transmission, separate form/reason decay, grounded rebinding and authority-sensitive survival in pure opt-in modules.
+- [x] Model refugia, crisis resurgence, speaker/reception dislocation and reconstructed versus living participation; retain parent, origin and current-interpretation pointers separately without inventing history or enacting law.
 - [ ] Verify five seeds, twenty carriers and one hundred active years, plus an Alden three-hundred-year thread; leave gameplay/save wiring and Scholar actions for Bundle 3.
 ## Bundle 1: Relational substrate and phrase regimes
 - [x] Build pure relational clusters, grounded bindings, persistent stresses and separate inferential/resonance/constrained-generativity measures.

@@ -114,10 +114,23 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     const seed = seeds[0];
     if (!seed) throw new Error('Missing seed');
     expect(() => beginCulturalEcology(0, [{ ...seed, binding: { ...seed.binding, eventIds: [] } }], carriers, env)).toThrow('Ungrounded');
+    expect(() => beginCulturalEcology(0, [{ ...seed, binding: { ...seed.binding, eventIds: ['unrelated-record'] } }], carriers, env)).toThrow('Ungrounded');
     let state = beginCulturalEcology(0, seeds, carriers, env);
     const bogus = { ...env, rebindings: carriers.map(c => ({ seedId: seed.id, carrierId: c.id, roles: { a: 'unrecorded', b: 'unrecorded-2' }, sourceIds: ['record-0'], modality: 'necessary' as const })) };
     for (let i = 0; i < 20; i++) state = stepCulturalEcology(state, seeds, carriers, bogus, 'ground');
     expect(heldFragments(state).every(f => f.modality === 'probable' && f.binding.roles['a'] === 'local-0-a')).toBe(true);
+  });
+  it('selects the same ancestors when equivalent carrier and fragment arrays are reordered', () => {
+    const { seeds, carriers, env } = fixture(1);
+    let state = beginCulturalEcology(0, seeds, carriers, env);
+    for (let i = 0; i < 10; i++) state = stepCulturalEcology(state, seeds, carriers, env, 'ordering');
+    const newcomers = carriers.map(c => ({ ...c, id: `new-${c.id}`, contacts: carriers.map(c => c.id) }));
+    const a = stepCulturalEcology(state, seeds, [...carriers, ...newcomers], env, 'ordering');
+    const b = stepCulturalEcology({ ...state, fragments: [...state.fragments].reverse(), holdings: [...state.holdings].reverse() },
+      seeds, [...newcomers, ...carriers].reverse(), env, 'ordering');
+    const normalize = (s: typeof state) => heldFragments(s).map(f => [f.id, f.parentId]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    expect(normalize(a)).toEqual(normalize(b));
+    expect(a.habitats).toEqual(b.habitats);
   });
   it('models mutable elder authority and performative respect without confusing prestige, influence and warrant', () => {
     const respected = authorityFitness(authority, standing, true, false);
