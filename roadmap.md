@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Grounded settlement naming
+- [ ] Classify actual local drainage and terrain conservatively; replace Commons at settlement and frontier founding using the existing dialect continuum.
+- [ ] Retain naming evidence and former names; allow one earned cultural/material name after recorded local change, without rewriting places or history.
+- [ ] Surface naming origins on the atlas, repair legacy generated placeholders, and test founding, feedback, stability and save/reload.
 ## Civilization metabolism
 - [x] Derive culture-mediated functional niche pressures and sensory attention; five contrasting benchmark cultures select communication/scent, observation/aerial, memory/inscription, observation/water and measurement/inscription through the same proposal grammar.
 - [x] Couple new apparatus inventions, dependencies, borrowing and mutation to the shared cultural graph with traceable craft/custom ancestry. Existing legacy technologies remain unchanged, without fabricated histories or retrospective installations.
