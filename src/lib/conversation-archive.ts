@@ -19,9 +19,11 @@ export function conversationRecord(event: WorldEvent): ConversationRecord {
 }
 
 /** Lossless, idempotent migration; unchanged books keep their original identity. */
+const cleanLedgers = new WeakSet<WorldEvent[]>();
 export function separateConversationHistory(s: AmnesiacState): AmnesiacState {
   const old = s.world?.events;
-  if (!s.world || !old?.some(isConversationEvent)) return s;
+  if (!s.world || !old || cleanLedgers.has(old)) return s;
+  if (!old.some(isConversationEvent)) { cleanLedgers.add(old); return s; }
   const archive = [...(s.conversationArchive ?? [])];
   const ids = new Set(archive.map(record => record.id));
   for (const event of old.filter(isConversationEvent)) {

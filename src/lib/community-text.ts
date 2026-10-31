@@ -54,8 +54,18 @@ export function textOf(g: Community): CommunityText {
   const text = legacyTexts.get(g.id) ?? createCommunityText(g.id); legacyTexts.set(g.id, text); return text;
 }
 export function sourceForm(a: CitationCoordinate | null): string { sourceCorpus(); return a ? sources.get(addressKey(a)) ?? '' : ''; }
+const passageIndexes = new WeakMap<readonly CommunityPassage[], Map<string, CommunityPassage>>();
+function passageIndex(passages: readonly CommunityPassage[]) {
+  const hit = passageIndexes.get(passages); if (hit) return hit;
+  const index = new Map<string, CommunityPassage>();
+  for (const p of passages) {
+    const key = p.sourceAddress ? addressKey(p.sourceAddress) : p.localId ?? p.currentForm;
+    if (!index.has(key)) index.set(key, p);
+  }
+  passageIndexes.set(passages, index); return index;
+}
 export function passageIn(g: Community, address: CitationCoordinate): CommunityPassage | undefined {
-  return textOf(g).passages.find(p => addressKey(p.sourceAddress) === addressKey(address));
+  return passageIndex(textOf(g).passages).get(addressKey(address));
 }
 const words = (s: string): string[] => s.toLowerCase().match(/[a-z]+/g) ?? [];
 function similarity(a: string, b: string): number {
@@ -163,11 +173,11 @@ export function growCommunityTexts(s: AmnesiacState): AmnesiacState {
 export function intelligibilityLabel(score: number): string {
   return score >= 0.85 ? 'Full comprehension' : score >= 0.70 ? 'Minor divergence' : score >= 0.55 ? 'Significant divergence' : score >= 0.40 ? 'Partial comprehension' : score >= 0.25 ? 'Ritual comprehension' : score >= 0.10 ? 'False comprehension' : 'Mutual incomprehension';
 }
-const cache = new WeakMap<CommunityText, WeakMap<CommunityText, IntelligibilityResult>>();
+const cache = new WeakMap<readonly CommunityPassage[], WeakMap<readonly CommunityPassage[], IntelligibilityResult>>();
 /** Cache by immutable manuscript identity, not tick. New mutations naturally invalidate both directions. */
 export function calculateIntelligibility(a: Community | CommunityText, b: Community | CommunityText): IntelligibilityResult {
   const A = 'passages' in a ? a : textOf(a), B = 'passages' in b ? b : textOf(b);
-  const hit = cache.get(A)?.get(B); if (hit) return hit;
+  const hit = cache.get(A.passages)?.get(B.passages); if (hit) return hit;
   const key = (p: CommunityPassage) => p.sourceAddress ? addressKey(p.sourceAddress) : p.localId ?? p.currentForm;
   const map = new Map(B.passages.map(p => [key(p), p]));
   const lacunae: string[] = [], bridges: { p: CommunityPassage; score: number }[] = [], conflicts = new Map<string, SemanticConflict>();
@@ -192,7 +202,7 @@ export function calculateIntelligibility(a: Community | CommunityText, b: Commun
   }
   const score = Math.max(0, Math.min(1, total / Math.max(1, A.passages.length, B.passages.length)));
   const result = { score, degreeLabel: intelligibilityLabel(score), sharedPassages, lacunae, semanticFalseMatches: [...conflicts.values()], bridgePassages: bridges.sort((a, b) => b.score - a.score).slice(0, 5).map(x => x.p) };
-  const row = cache.get(A) ?? new WeakMap<CommunityText, IntelligibilityResult>(); row.set(B, result); cache.set(A, row); return result;
+  const row = cache.get(A.passages) ?? new WeakMap<readonly CommunityPassage[], IntelligibilityResult>(); row.set(B.passages, result); cache.set(A.passages, row); return result;
 }
 export function playerCommunity(s: AmnesiacState): Community | undefined {
   return s.world?.communities.find(g => g.id === (s.playerCommunityId ?? s.characters[0]?.communityId)) ?? s.world?.communities[0];
