@@ -111,7 +111,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
         // A saying is an exact referent: shared words such as "water" must not import
         // unrelated work, customs, player questions or conjectures into its archaeology.
         return { entityId: replicator.id, entityText, subjectKey: replicator.id, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers,
-          linkedTerms: terms.filter(t => t.kind === 'person' && (t.entityId === replicator.originPersonId || t.entityId === position?.fromId)) };
+          linkedTerms: terms.filter(t => t.kind === 'person' && (t.entityId === replicator.originPersonId || t.entityId === position?.fromId)), ...(term.contact ? { contact: term.contact } : {}) };
       }
       if (replicator.domain === 'apparatus') {
         const install = g.apparatuses?.find(i => i.nodeId === replicator.id);
