@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## Step 1: Refugia in ordinary play
+- [ ] Surface held sound forms, household sayings and workshop habits in ordinary encounters, with exact fragment inquiry and honest missing reasons; no invented suppression history.
+- [ ] Verify encounter → inquiry → ancestry → save/reload, alongside provenance and conversation regressions. Cultivation, active resurgence and council enforcement remain later steps.
 ## Living Speech & Dialogue
 - [x] Connect recorded Scholar readings to exact keeper/fragment conversations and Field Notes, with scoped disagreement, reconsideration and honest uncertainty.
 - [x] Add grounded age/receipt-shaped voice, register-specific stakes and useful follow-ups; preserve cultural holdings, councils, inventory and the ledger. Responses are conversational commitments, not automatic adoption or invented historical proof.
