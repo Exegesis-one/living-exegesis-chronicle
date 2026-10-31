@@ -12,7 +12,7 @@ export function CulturalApparatus({ s, c, nodeId, setS }: { s: AmnesiacState; c:
   const percent = (n: number) => `${Math.round(n * 100)}%`;
   return <section aria-label="Cultural evidence trail" className="space-y-3 border-t border-ink/30 pt-4">
     <h3 className="font-display text-xl">Form, reason & afterlife</h3>
-    <p className="label text-indigo">{REGIME_LABELS[account.utterance.intent]} · {account.utterance.modality} · {account.knowledge}</p>
+    <p className="label text-indigo">{REGIME_LABELS[account.utterance.intent]} · {account.utterance.modality} · {account.knowledge === 'remembered' ? 'Witnessed origin; interpretation separate' : account.knowledge}</p>
     <p className="text-sm leading-relaxed">{account.claim}</p>
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
       <div><dt className="label">Warrant</dt><dd>{account.warrant.verdict === 'unknown' ? 'Untested' : account.warrant.verdict}</dd></div>

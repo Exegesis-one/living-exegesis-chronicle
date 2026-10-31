@@ -100,7 +100,7 @@ export function culturalAccount(s: AmnesiacState, c: CharacterCard, nodeId: stri
     participatesInReasoning: plan.reasoning, modality: plan.modality };
   const grounds: PhraseGround[] = [];
   // A recorded ruling supports only its original parties, not the variant's expanded jurisdiction.
-  if (node.domain === 'precedent' && event?.kind === 'ruling' && node.payload.scope === 'parties' && node.generation === 0) grounds.push({ id: event.id, claimId: utterance.claimId,
+  if (node.domain === 'precedent' && event?.kind === 'ruling' && node.payload.scope === 'parties' && node.payload.force === 'example' && node.generation === 0) grounds.push({ id: event.id, claimId: utterance.claimId,
     subjectId: utterance.subjectId, kind: 'enactment', stance: 'supports', sourceId: event.id, provenance: 'recorded' });
   const cluster = CONCEPT_CLUSTERS.find(cl => cl.id === 'source-embodiment-transmission');
   const referents: LocalReferent[] = [{ id: origin.id, kind: origin.eventId ? 'event' : 'practice' }, { id: node.id, kind: 'practice' }, { id: c.id, kind: 'person' }];

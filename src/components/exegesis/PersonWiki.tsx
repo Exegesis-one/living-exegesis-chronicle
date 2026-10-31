@@ -21,6 +21,7 @@ import { askOwnQuestion } from '@/lib/dispute';
 import { DialogueReply } from './DialogueReply';
 import type { ConversationMemory } from '@/lib/dialogue';
 import { CulturalApparatus } from './CulturalApparatus';
+import { saveLocalBook } from '@/lib/book-storage';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -102,7 +103,7 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
     <section aria-label="Living cultural fragments" className="border-t border-ink/20 pt-4"><h3 className="font-display text-lg">Living cultural fragments</h3>
       <ul className="mt-2 space-y-3 text-sm">{adoptedReplicators(s, c).filter(n => n.domain !== 'lexicon').slice(0, 6).map(n => <li key={n.id}>
         <WikiLink term={{ entityId: n.id, text: renderReplicator(s, n) }} />
-        <details className="mt-1"><summary className="cursor-pointer text-indigo">Examine this fragment</summary><CulturalApparatus s={s} c={c} nodeId={n.id} setS={setS} /></details>
+        <details className="mt-1"><summary className="cursor-pointer text-indigo">Examine this fragment</summary><CulturalApparatus s={s} c={c} nodeId={n.id} setS={async next => { setS(next); await saveLocalBook(next); }} /></details>
       </li>)}</ul>
       {!adoptedReplicators(s, c).length && <p className="text-sm italic text-muted-foreground">No transmitted fragment in this person’s keeping.</p>}
     </section>
