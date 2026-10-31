@@ -2,6 +2,7 @@ import { codexCitation } from '@/lib/codex';
 import { ATLAS_BUILDING_STEPS, type AmnesiacState, type SettlementBuilding } from '@/lib/amnesiac';
 import type { ReactNode } from 'react';
 import { architectureOf } from '@/lib/architecture-styles';
+import { epochsOf } from '@/lib/strata';
 
 export function BuildingGlyph({ building, s }: { building: SettlementBuilding; s?: AmnesiacState | undefined }) {
   const style = architectureOf(s,building);
