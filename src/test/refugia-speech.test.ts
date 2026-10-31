@@ -9,6 +9,7 @@ import { dialogueSpans } from '@/lib/dialogue-gloss';
 import { askOwnQuestion } from '@/lib/dispute';
 import { compressBook, decodeBook } from '@/lib/book-save';
 import { ledgerOf } from '@/lib/events';
+import { culturalInquiry } from '@/lib/cultural-inquiry';
 
 const citation = { cite: 'Ecclesiastes 1 ¶1 s.1', text: 'One generation passeth away.', note: '' };
 function fixture() {
@@ -54,6 +55,11 @@ describe('refugia encountered before explained', () => {
     const { s, c } = fixture(); const f = refugeForms(s, c).find(f => f.id === 'household'); if (!f) throw new Error('form');
     expect(answerDialogue(s, c, refugeQuestion(f), '').memory.thread?.id).toBe('household');
     expect(refugeInquiry(s, c, 'Who passed it to you?', f.id)?.body).toContain('A passed me this version');
+    expect(culturalInquiry(s, c, 'What kind of reason is this?', f.id)?.id).toBe(f.id);
+  });
+  it('a missing active holding cannot silently substitute another fragment', () => {
+    const { s, c } = fixture();
+    expect(culturalInquiry(s, c, 'What kind of reason is this?', 'missing')?.id).toBe('unknown');
   });
   it('preserves honest missing reasons for a sound descendant', () => {
     const { s, c } = fixture(); const first = answerDialogue(s, c, 'What songs do you keep?', '');
