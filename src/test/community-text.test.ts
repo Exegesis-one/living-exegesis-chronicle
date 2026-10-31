@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAmnesiac, type Community, type AmnesiacState } from '../lib/amnesiac';
-import { appendMutation, calculateIntelligibility, createCommunityText, intelligibilityLabel, mutateCommunityText, protectPassage, textOf, addressLabel, type CommunityText } from '../lib/community-text';
+import { appendMutation, calculateIntelligibility, createCommunityText, intelligibilityLabel, mutateCommunityText, protectPassage, textOf, addressLabel, passageIn, type CommunityText } from '../lib/community-text';
 import { recursiveReading, lensDepth } from '../lib/recursive-reading';
 import { endLife, rebirth, fragmentIn } from '../lib/rebirth';
 import { recordWorldEvent } from '../lib/events';
@@ -17,6 +17,15 @@ const cite = { text: leaf.currentForm, cite: addressLabel(coordinate), note: '' 
 const drift = (g: Community) => ({ ...g, text: appendMutation(textOf(g), source, 'semantic-drift', leaf.currentForm, 'old-moral-metaphor', 504, { word: 'road', sourceDenotation: 'physical path', localDenotation: 'covenant', divergedAt: 504 }) });
 const state = (a = A, b = B): AmnesiacState => ({ ...emptyAmnesiac(), worldSeed: 123, playerCommunityId: a.id, world: { ticks: 600, infill: [], communities: [a, b], events: [] }, characters: [] });
 describe('community manuscripts', () => {
+  it('reuses comprehension for new wrappers but invalidates changed leaves and indexed readings', () => {
+    const result = calculateIntelligibility(A, B);
+    expect(calculateIntelligibility({ ...textOf(A), lastMutatedTick: 1000 }, B)).toBe(result);
+    expect(passageIn(A, coordinate)).toBe(leaf);
+    const changed = { ...A, text: appendMutation(textOf(A), source, 'substitution', 'A changed road.', 'local', 8) };
+    expect(passageIn(changed, coordinate)?.currentForm).toBe('A changed road.');
+    expect(passageIn(A, coordinate)).toBe(leaf);
+    expect(calculateIntelligibility(changed, B)).not.toBe(result);
+  });
   it('compact saves restore every leaf and log without repeating the source', () => {
     const s = state(A, drift(B)), encoded = encodeBook(s);
     expect(encoded.length).toBeLessThan(JSON.stringify(s).length / 10);

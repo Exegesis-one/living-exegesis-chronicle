@@ -10,7 +10,6 @@ let writer: Worker | undefined;
 let sequence = 0;
 let writes = Promise.resolve();
 let liveBook: AmnesiacState | undefined;
-let wikiBook: AmnesiacState | undefined;
 const jobs = new Map<number, { resolve: () => void; reject: (error: Error) => void }>();
 
 function openDatabase() {
@@ -101,11 +100,11 @@ export async function loadLocalBook(): Promise<AmnesiacState | null> {
   liveBook = decodeBook(stored);
   return liveBook;
 }
-export function retainWikiBook(s: AmnesiacState) { wikiBook = s; return saveLocalBook(s); }
+export function retainWikiBook(s: AmnesiacState) { return saveLocalBook(s); }
 export async function loadWikiBook() {
-  if (wikiBook) return wikiBook;
+  if (liveBook) return liveBook;
   // Preserve a legacy article snapshot when upgrading an already-open book.
   const raw = sessionStorage.getItem('exegesis.wiki.book');
-  if (raw) { wikiBook = decodeBook(raw); await saveLocalBook(wikiBook); sessionStorage.removeItem('exegesis.wiki.book'); return wikiBook; }
+  if (raw) { const book = decodeBook(raw); await saveLocalBook(book); sessionStorage.removeItem('exegesis.wiki.book'); return book; }
   return loadLocalBook();
 }
