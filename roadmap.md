@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Bundle 1: Relational substrate and phrase regimes
+- [ ] Build pure relational clusters, grounded bindings, persistent stresses and separate inferential/resonance/constrained-generativity measures.
+- [ ] Build six phrase regimes with scoped grounds, defeaters and explicit jurisdictional exclusion detection; preserve the four dialogue retrieval scopes.
+- [ ] Test a small Alden captured-custom thread and regression boundaries. Lifecycle simulation, council actions and Scholar tools belong to later bundles.
 ## Material salvage and building strata
 - [x] Preserve successive building uses and original makers at actual lifecycle transitions; retain site coordinates and citations.
 - [ ] Turn cleared ruins into finite local salvage and reuse it in new construction, with traced material ancestry and no duplicate consumption.

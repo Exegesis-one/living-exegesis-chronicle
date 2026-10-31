@@ -1,4 +1,5 @@
 ## src/lib rules
+- Relational bindings preserve cluster edges while changing local referents; fitness keeps warrant, resonance and coherent rebinding separate. Phrase-regime verdicts are scoped to exact claims, and a différend requires explicit forum exclusion, not merely differing registers.
 - Ledger fences cache by immutable event-array identity, and manuscript lookup/intelligibility caches by immutable passage-array identity; never mutate these arrays in place because provenance and cache invalidation share that boundary.
 - `replicators.ts` adapts recorded work, customs, buildings and witnessed ledger events into shared typed units; `transmission.ts` changes domain slots and preserves ancestry, `triads.ts` updates directed bonds, and `clustering.ts` derives material groups without saving factions.
 - Hash-based array selections must use unsigned shifts (`>>>`), never signed shifts (`>>`); regression tests cover high-bit seeds because signed shifts turn valid hashes into negative indexes.
