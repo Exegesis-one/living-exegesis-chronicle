@@ -179,6 +179,6 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   if (!layers.length) add('material', `I cannot give an account of ${entityText} from my own life${g ? ` in ${g.name}` : ''}.`, 'Knowledge boundary', 0, `unknown:${subject}`);
   const prose = layers.map(l => l.text).join(' ');
   const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);
-  return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms,
+  return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms, ...(term?.contact ? { contact: term.contact } : {}),
     ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}) };
 }
