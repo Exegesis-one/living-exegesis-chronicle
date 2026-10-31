@@ -9,12 +9,14 @@ import { capacitiesOf, chooseNiche, nicheContext } from './niche';
 import { evolvedLife } from './living-natural-history';
 import { twinOf } from './becoming';
 import { FIGURE_OPTIONS, figureFor, type FigureSlot } from './portrait';
+import { ledgerOf } from './events';
+import { teacherOf, traditionsHeard } from './oral-traditions';
 
 export type LifeStage = 'child' | 'youth' | 'adult' | 'elder';
 export const stageOf = (age: number): LifeStage => age < 13 ? 'child' : age < 18 ? 'youth' : age < 60 ? 'adult' : 'elder';
 export const lifeStage = (s: AmnesiacState, c: CharacterCard) => stageOf(kinAge(c, s));
 
-export interface Incident { age: number; year: number; text: string; quirk: string; withId?: string; mark?: { slot: FigureSlot; option: string } }
+export interface Incident { age: number; year: number; text: string; quirk: string; withId?: string; mark?: { slot: FigureSlot; option: string }; source?: { kind: 'tradition' | 'event'; id: string } }
 const at = <T,>(xs: readonly T[], n: number) => xs[(n >>> 0) % xs.length]!;
 const nameOf = (c: CharacterCard) => characterName(c, 0);
 const trade = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
@@ -80,7 +82,31 @@ function kindsFor(c: CharacterCard, hungry: boolean): Kind[] {
   return kinds.length ? kinds : ['wonder', 'blunder'];
 }
 
-/** Childhood incidents (one to three, between ages 4 and 13), each leaving a lasting quirk. */
+// What a heard tradition leaves in a child: the form survives in the body even when the reason is gone.
+const TRADITION_QUIRK: Record<string, string> = {
+  'threshold-sanctuary': 'will not go past the {place} at dusk',
+  'gift-debt-release': 'leaves a crust on the {place} sill, and frets if someone eats it',
+  'loss-mourning-continuance': 'hums the low verse of the {place} when anyone falls sick',
+  'home-exile': 'counts the heads in any room before sitting down',
+  'authority-conscience': 'repeats "what is ruled is ruled" whenever a judgment goes against them',
+  'known-unknown': 'goes quiet and asks nothing when the sky turns strange',
+  'labor-achievement-decay': 'grows uneasy after a good harvest, and puts something by',
+};
+// What a real crisis lived through in childhood leaves behind.
+const EVENT_QUIRK: Partial<Record<string, string>> = {
+  flood: 'tests any water with a finger before going near it',
+  wreck: 'watches the water for hours and will not say what for',
+  blight: 'hoards crusts in every pocket, and counts them before sleep',
+  death: 'cannot bear to leave a sickbed until the sick one sleeps',
+  raid: 'sleeps with a hand on the door bar',
+  omen: 'reads every odd sky as a message',
+  harvest: 'measures every store twice',
+  dispute: 'keeps out of any quarrel that is not their own',
+  ruling: 'remembers every judgment word for word',
+};
+
+/** Childhood incidents (one to three, between ages 4 and 13), each leaving a lasting quirk. Heard
+ *  traditions and lived ledger crises come first; capacity incidents use only real peers and life. */
 export function incidentsOf(s: AmnesiacState, c: CharacterCard): Incident[] {
   if (!c.communityId) return [];
   const age = kinAge(c, s), now = chronicleYear(s.world?.ticks ?? 0), born = now - age;
@@ -90,26 +116,53 @@ export function incidentsOf(s: AmnesiacState, c: CharacterCard): Incident[] {
   const hungry = parents.some(p => (p.life?.food ?? 3) < 3) || (s.world?.communities.find(g => g.id === c.communityId)?.resentment ?? 0) >= 4;
   const kinds = kindsFor(c, hungry), h = hash(`${c.id}#upbringing`);
   const count = Math.min(1 + h % 3, Math.max(1, Math.floor((Math.min(age, 13) - 3) / 3)));
-  const places = home.buildings.length ? home.buildings.map(b => b.name.toLowerCase().replace(/^the /, '')) : [`${home.terrain} edge`, 'old wall', 'common', 'ford'];
+  const realPlaces = home.buildings.map(b => b.name.toLowerCase().replace(/^the /, ''));
   const out: Incident[] = [];
-  for (let i = 0; i < count; i++) {
+  const childAge = (year: number) => Math.max(4, Math.min(age, 13, year - born));
+  // 1. A tradition heard in childhood, taught by a real witness when one is recorded.
+  const heard = traditionsHeard(s, c, born);
+  if (heard.length) {
+    const t = at(heard, h >>> 4), teacher = teacherOf(s, t, c), a = childAge(t.year + 4 + (h >>> 8) % 6);
+    const by = teacher ? `was taught by ${nameOf(teacher)}` : 'heard the grown-ups say';
+    out.push({ age: a, year: born + a, text: `${by} the words "${t.words}" — ${t.reason}`,
+      quirk: TRADITION_QUIRK[t.clusterId]!.replaceAll('{place}', t.placeName) + (t.reasonState === 'bare' ? ', and cannot say why' : ''),
+      ...(teacher ? { withId: teacher.id } : {}), source: { kind: 'tradition', id: t.id } });
+  }
+  // 2. A real crisis of the home community lived through between four and thirteen.
+  const lived = ledgerOf(s).filter(e => e.settlementId === c.communityId && EVENT_QUIRK[e.kind] && e.year >= born + 4 && e.year <= born + 13);
+  if (lived.length && out.length < count) {
+    const e = at(lived, h >>> 12), a = e.year - born;
+    out.push({ age: a, year: e.year, text: `was ${a} the year ${e.text.replace(/\.$/, '')}`, quirk: EVENT_QUIRK[e.kind]!, source: { kind: 'event', id: e.id } });
+  }
+  for (let i = 0; out.length < count && i < count + 3; i++) {
     const hi = hash(`${c.id}#incident#${i}`);
-    const kind = at(kinds, hi + i), t = at(INCIDENT[kind], hi >>> 3);
+    const kind = at(kinds, hi + i);
+    // Only templates whose every slot can be filled from the real world: no invented cousins or frogs.
+    const fits = INCIDENT[kind].filter(t => {
+      const x = t.text + t.quirk;
+      return (!x.includes('{peer}') || peers.length) && (!x.includes('{place}') || realPlaces.length)
+        && (!x.includes('{animal}') || home.life.animals.length) && (!x.includes('{plant}') || home.life.plants.length)
+        && (!x.includes('{tree}') || home.life.trees.length);
+    });
+    if (!fits.length) continue;
+    const t = at(fits, hi >>> 3);
     const peer = peers.length ? at(peers, hi >>> 5) : undefined;
-    const peerName = peer ? nameOf(peer) : at(['a cousin', 'the miller\'s boy', 'an older girl from the end house', 'a pedlar\'s child'], hi >>> 5);
+    const peerName = peer ? nameOf(peer) : '';
     const fill = (x: string) => x
       .replaceAll('{peer}', peerName)
-      .replaceAll('{place}', at(places, hi >>> 7))
-      .replaceAll('{animal}', at(home.life.animals.map(a => a.name), hi >>> 9) ?? 'frog')
-      .replaceAll('{plant}', at(home.life.plants.map(p => p.name), hi >>> 11) ?? 'dock')
-      .replaceAll('{tree}', at(home.life.trees.map(p => p.name), hi >>> 13) ?? 'thorn');
+      .replaceAll('{place}', realPlaces.length ? at(realPlaces, hi >>> 7) : '')
+      .replaceAll('{animal}', home.life.animals.length ? at(home.life.animals.map(a => a.name), hi >>> 9) : '')
+      .replaceAll('{plant}', home.life.plants.length ? at(home.life.plants.map(p => p.name), hi >>> 11) : '')
+      .replaceAll('{tree}', home.life.trees.length ? at(home.life.trees.map(p => p.name), hi >>> 13) : '');
     const a = Math.min(age, 4 + ((hi >>> 15) % 10));
     if (out.some(o => o.text === fill(t.text))) continue;
+    const usesPeer = (t.text + t.quirk).includes('{peer}');
     // The same mark settles differently in different temperaments: the quirk is inflected by who carries it.
     const k = capacitiesOf(c);
-    const tone = k.scruple >= 1 ? ', and is quietly ashamed of it' : k.cunning >= 1 ? `, and has turned it into a joke at ${peerName}'s expense` : k.brawn >= 1 ? ', and will square up to anyone who remarks on it' : k.plasticity >= 1 ? `, though less since the ${at(places, hi >>> 17)}` : k.dexterity >= 1 ? ', and hides it with busy hands' : '';
-    out.push({ age: a, year: born + a, text: fill(t.text), quirk: fill(t.quirk) + ((hi >>> 19) % 3 ? tone : ''), ...(peer ? { withId: peer.id } : {}), ...(t.mark ? { mark: t.mark } : {}) });
+    const tone = k.scruple >= 1 ? ', and is quietly ashamed of it' : k.cunning >= 1 && usesPeer ? `, and has turned it into a joke at ${peerName}'s expense` : k.brawn >= 1 ? ', and will square up to anyone who remarks on it' : k.dexterity >= 1 ? ', and hides it with busy hands' : '';
+    out.push({ age: a, year: born + a, text: fill(t.text), quirk: fill(t.quirk) + ((hi >>> 19) % 3 ? tone : ''), ...(peer && usesPeer ? { withId: peer.id } : {}), ...(t.mark ? { mark: t.mark } : {}) });
   }
+  const places = realPlaces.length ? realPlaces : [home.g?.name ?? 'home'];
   // Twins share the moment but not the lesson: one role for the first-born, the opposite for the other.
   const twin = twinOf(s, c);
   if (twin) {
