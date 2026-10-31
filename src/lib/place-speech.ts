@@ -21,14 +21,9 @@ export function placeSpeech(s: AmnesiacState, c: CharacterCard, b: SettlementBui
   const now = chronicleYear(s.world?.ticks ?? 0), born = now - kinAge(c, s);
   const known = rememberedEpoch(b, born);
   let body: string;
-  if (known === current && ep.length > 1) {
-    const before = ep[ep.length - 2]!;
-    body = before.year > born + 8
-      ? `The ${current.use}? Aye. It was the ${before.use} when I was small, before it became the ${current.use}.`
-      : `It's the ${current.use}. That's all it has ever been, far as I know.`;
-  } else if (known !== current) {
-    body = `That was never a ${current.use}. It's the ${known.use}, whatever the young ones do there now.`;
-  } else body = `The ${current.use}. It stands where it always has.`;
+  if (known === current) body = ep.length > 1 ? `It's the ${current.use}. That's all it has ever been, far as I know.` : `The ${current.use}. It stands where it always has.`;
+  else if (now - born < 60) body = `The ${current.use}? Aye. It was the ${known.use} when I was small, before it became the ${current.use}.`;
+  else body = `That was never a ${current.use}. It's the ${known.use}, whatever the young ones do there now.`;
   return { body, buildingId: b.id, known, current };
 }
 
