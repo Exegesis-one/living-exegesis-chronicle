@@ -103,10 +103,24 @@ describe('Living Speech & Dialogue', () => {
     expect(scholarReply(s, { ...c, cultural: { positions: {} } }, q)).toBeUndefined();
   });
   it('age does not turn missing records into witnessed origins', () => {
-    const { s, c, q } = prepared('suspend', 2, 'precedent');
+    const { s, c, n, j } = prepared('suspend', 2, 'precedent');
     if (!s.world) throw new Error('Missing world');
     const missing: AmnesiacState = { ...s, world: { ...s.world, ticks: 1200, events: [] } };
     const old = { ...c, kin: { lineage: 'A', generation: 0, sex: 'm' as const, bornYear: 1 } };
+    const account = culturalAccount(missing, old, n.id);
+    if (!account) throw new Error('Missing account');
+    const q = scholarQuestion(j, account.title);
     expect(scholarReply(missing, old, q)?.exchange.knowledge).toBe('unknown');
+  });
+  it('a new free-form assertion is not replaced by a different notebook reading', () => {
+    const { s, c, n } = prepared();
+    expect(scholarReply(s, c, 'I think this means everyone owes me money', n.id)).toBeUndefined();
+  });
+  it('a changed cultural subject ends the old exchange before a short why', () => {
+    const { s, c, q } = prepared();
+    const first = answerDialogue(s, c, q, '');
+    const next = answerDialogue(s, c, 'What kind of reason is this?', '', first.memory);
+    expect(next.memory.culturalExchange).toBeUndefined();
+    expect(answerDialogue(s, c, 'Why?', '', next.memory).memory.culturalExchange).toBeUndefined();
   });
 });

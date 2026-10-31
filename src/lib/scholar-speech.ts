@@ -4,6 +4,8 @@ import { culturalAccount, type CulturalAccount, type ScholarJudgment } from './c
 import { adoptedReplicators } from './replicators';
 import { capacitiesOf } from './niche';
 import { kinAge } from './kinship';
+import { chronicleYear } from './amnesiac';
+import { ledgerOf } from './events';
 
 export interface CulturalExchange {
   readonly judgmentId: string; readonly nodeId: string; readonly move: ScholarJudgment['move'];
@@ -18,8 +20,14 @@ export function scholarQuestion(j: ScholarJudgment, title: string): string {
 function knowledgeVoice(s: AmnesiacState, c: CharacterCard, a: CulturalAccount): string {
   const sourceId = c.cultural?.positions[a.nodeId]?.fromId;
   const source = sourceId ? s.characters.find(p => p.id === sourceId) : undefined;
-  if (a.knowledge === 'remembered') return 'I was there. What happened and what we made of it are not the same thing.';
-  if (a.knowledge === 'reported' && source) return `${characterName(source, 0)} passed this version to me. I did not see its beginning myself.`;
+  const event = a.trace.flatMap(t => t.eventId ? ledgerOf(s).filter(e => e.id === t.eventId) : []).at(-1);
+  const year = chronicleYear(s.world?.ticks ?? 0);
+  const witnessed = !!event?.witnesses?.includes(c.id) && kinAge(c, s) - (year - (event?.year ?? year)) >= 8;
+  if (a.knowledge === 'remembered' && witnessed) return 'I was there. What happened and what we made of it are not the same thing.';
+  const receipt = c.cultural?.positions[a.nodeId];
+  const received = !!receipt && receipt.tick <= (s.world?.ticks ?? 0) && (!source?.diedAt || receipt.tick < source.diedAt)
+    && (c.kin?.bornYear === undefined || c.kin.bornYear <= chronicleYear(receipt.tick));
+  if (a.knowledge === 'reported' && source && received) return `${characterName(source, 0)} passed this version to me. I did not see its beginning myself.`;
   if (a.knowledge === 'own-practice') return 'This is the version I have used myself. That tells me about the work, not every claim made for it.';
   const age = kinAge(c, s);
   return age < 18 ? 'I know how it goes. Nobody has given me a reason I can follow.' : age >= 60 ? 'I have kept it a long time. That does not mean I remember how it began.' : 'I keep the form, but I cannot tell you why it began.';
@@ -45,7 +53,7 @@ export function scholarReply(s: AmnesiacState, c: CharacterCard, asked: string, 
     return a && q === scholarQuestion(j, a.title);
   });
   const follow = !!previous && previous.nodeId === previousNodeId && /^(?:why|how do you know(?: that)?|what would change your mind|what do you still keep|who passed (?:it|this) to you|can we leave (?:it|this) uncertain)[?!.]*$/i.test(q);
-  if (!judgment && previousNodeId && /^(?:what do you think of my reading|do you agree with my reading|i think (?:this|that) (?:means|should)|my reading is)\b/i.test(q)) judgment = candidates.find(j => j.nodeId === previousNodeId);
+  if (!judgment && previousNodeId && /^(?:what do you think of my reading|do you agree with my reading)[?!.]*$/i.test(q)) judgment = candidates.find(j => j.nodeId === previousNodeId);
   if (!judgment && !follow) return undefined;
   const nodeId = judgment?.nodeId ?? previous?.nodeId;
   const a = nodeId ? culturalAccount(s, c, nodeId) : undefined;
