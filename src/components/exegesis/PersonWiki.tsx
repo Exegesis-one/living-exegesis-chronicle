@@ -67,7 +67,7 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
   const apparatuses = adoptedReplicators(s, c).filter(n => n.domain === 'apparatus');
   const passing = !isHero ? refugeInPassing(s, c) : undefined;
   const savedConversation = conversationOf(c);
-  const passingMemory = spoken?.id === passing?.id ? spoken.memory : savedConversation?.thread?.id === passing?.id ? savedConversation : undefined;
+  const passingMemory = spoken && passing && spoken.id === passing.id ? spoken.memory : passing && savedConversation?.thread?.id === passing.id ? savedConversation : undefined;
   const leadNode = s.scholarJudgments?.find(j => {
     if (j.residentId !== c.id || !initialQuestion) return false;
     const account = culturalAccount(s, c, j.nodeId);

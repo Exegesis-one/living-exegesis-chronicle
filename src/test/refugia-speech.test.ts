@@ -62,7 +62,7 @@ describe('refugia encountered before explained', () => {
     expect(next.memory.reply).toContain('do not know');
   });
   it('invalid future or post-death receipts never become attributed teaching', () => {
-    const { s, c } = fixture(); const p = c.cultural?.positions.household; if (!p) throw new Error('receipt');
+    const { s, c } = fixture(); const p = c.cultural?.positions['household']; if (!p) throw new Error('receipt');
     const future = { ...c, cultural: { positions: { ...c.cultural?.positions, household: { ...p, tick: 100 } } } };
     expect(refugeInquiry(s, future, 'Who passed it to you?', 'household')?.body).not.toContain('A passed me');
     const dead = { ...s, characters: s.characters.map(p => p.id === 'A' ? { ...p, diedAt: 20 } : p) };
@@ -74,7 +74,7 @@ describe('refugia encountered before explained', () => {
   it('keeps refuge speech out of council and simulation', () => {
     const { s, c } = fixture();
     expect(answerDialogue(s, c, 'What songs do you keep?', '', undefined, { kind: 'ambient' }, { simulation: true }).memory.thread?.id).not.toBe('song');
-    expect(answerDialogue(s, c, 'What songs do you keep?', '', undefined, { kind: 'argument', claim: { subject: 'bridge', predicate: 'fix' } }).memory.thread?.id).not.toBe('song');
+    expect(answerDialogue(s, c, 'What songs do you keep?', '', undefined, { kind: 'council', disputeId: 'bridge', claim: { subject: 'bridge', predicate: 'fix', questionId: 'bridge', evidenceIds: [] } }).memory.thread?.id).not.toBe('song');
   });
   it('links the spoken household words to the exact ancestry node', () => {
     const { s, c } = fixture(); const f = refugeForms(s, c).find(f => f.id === 'household'); if (!f) throw new Error('form');
