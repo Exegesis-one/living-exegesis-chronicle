@@ -11,8 +11,9 @@ import { PLAYER_ID } from './dispute';
 import { ledgerOf } from './events';
 import { bodilyClaim } from './bodily-beliefs';
 import { eventQuestion } from './world-facts';
+import { heldGriefForms } from './counterform-speech';
 
-export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work';
+export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work' | 'saying';
 export interface Clue { id: string; kind: ClueKind; label: string; stem: string; endings: string[]; weight: number }
 
 const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -20,6 +21,8 @@ const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.i
 /** All candidate clues for one resident, strongest anomaly first. */
 export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const out: Clue[] = [];
+  const grief = heldGriefForms(s, c)[0];
+  if (grief) out.push({ id: `saying:${grief.id}`, kind: 'saying', label: 'A saying kept here', stem: 'What saying do people keep here', endings: ['?', ' when carrying grief?'], weight: 9 });
   const life = lifeOf(c), act = activityOf(s, c);
   const quirk = incidentsOf(s, c).at(-1)?.quirk;
   if (quirk) out.push({ id: 'quirk', kind: 'quirk', label: 'A strange habit', stem: `Why do you ${bodilyClaim(quirk.split(/,| and /)[0] ?? quirk).replace(/^I /, '').replace(/\bI\b/g, 'you').replace(/\bmy\b/g, 'your')}`, endings: ['?', ' — what happened to you?'], weight: 7 });
