@@ -7,7 +7,7 @@ import { atlasConnections, atlasRoads, groundCover, surveyBorder, withinSurvey }
 import { SUCCESSION } from '@/lib/ecology';
 import { hash } from '@/lib/library';
 import { Landscape, LandscapePlate, ScenePlate } from './Landscape';
-import { BuildingGlyph } from './SettlementBuildings';
+import { BuildingGlyph, SpoliaNote } from './SettlementBuildings';
 import { calculateIntelligibility, playerCommunity, textOf } from '@/lib/community-text';
 import { TextFolio, IntelligibilityNote } from './TextFolio';
 import { TownLife } from './TownLife';
@@ -158,7 +158,7 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
   }
   if (pick.kind === 'building') {
     const b = world?.buildings?.find(x => x.id === pick.id), builder = s.characters.find(c => c.id === b?.builderId);
-    if (b) body = <><svg viewBox="-3 -3.5 6 5.5" className="mx-auto h-32 w-40" role="img" aria-label={`Architecture of ${b.name}`}><BuildingGlyph building={b} s={s}/></svg><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.use ?? b.kind} · {b.completedTick !== undefined ? 'completed' : `under construction`} · {codexCitation(s, b.citation, b.communityId)}</p><p className="mt-2">{b.description}</p><p className="mt-2 text-sm text-indigo">{architectureOf(s,b).origin}</p>
+    if (b) body = <><svg viewBox="-3 -3.5 6 5.5" className="mx-auto h-32 w-40" role="img" aria-label={`Architecture of ${b.name}`}><BuildingGlyph building={b} s={s}/></svg><h3 className="text-2xl">{b.name}</h3><p className="label text-indigo">{b.use ?? b.kind} · {b.state === 'salvaged' ? 'quarried ruin' : b.completedTick !== undefined ? 'completed' : `under construction`} · {codexCitation(s, b.citation, b.communityId)}</p><p className="mt-2">{b.description}</p><SpoliaNote building={b} /><p className="mt-2 text-sm text-indigo">{architectureOf(s,b).origin}</p>
       {builder && <Button size="sm" variant="ghost" className="btn-ghost mt-2 px-0" onClick={() => onPerson(builder.id)}>Built by {characterName(builder, 0)}</Button>}</>;
   }
   if (pick.kind === 'community') {
