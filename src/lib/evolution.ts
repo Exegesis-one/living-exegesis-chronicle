@@ -98,19 +98,29 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
         }
         return [{ ...b, state: 'ruined' as const, since: tick, description: `${b.description} It has fallen to ruin.` }];
       }
-      if (b.state === 'ruined' && tick - (b.since ?? tick) >= NEGLECT_TICKS * 2) { note(`Cleared: ${b.name}`, `The ruin of ${b.name} was pulled down and its stone carried off.`, b.citation); return []; }
+      // Matter remains: a ruin is quarried for usable material, never deleted from the world.
+      if (b.state === 'ruined' && tick - (b.since ?? tick) >= NEGLECT_TICKS * 2) {
+        const material = spoliaMaterial(b);
+        const text = `The ruin of ${b.name} was quarried for its ${material}.`;
+        events.push({ id: `salvage-${b.id}-${tick}`, year, tick, kind: 'salvage', text, motifs: ['memory'], citation: { ...b.citation, note: text }, settlementId: g.id, witnesses: g.residents.slice(0, 2) });
+        note(`Salvaged: ${b.name}`, text, { ...b.citation, note: text });
+        return [{ ...b, state: 'salvaged' as const, since: tick, description: `${b.description} It was later quarried for its ${material}.` }];
+      }
       return [b];
     });
     // New work raises its own building: niches (inns, jails, race tracks, dens) and inventions alike.
     const busy = buildings.some(b => b.communityId === g.id && b.completedTick === undefined);
     const need = wanted[0];
-    if (!busy && need && buildings.length < capacity && mine.length >= 2) {
+    if (!busy && need && buildings.filter(b => b.state !== 'salvaged').length < capacity && mine.length >= 2) {
       const pos = placeNear(input, g, buildings, `${g.id}:${need.use}`);
       if (pos) {
         const who = characterName(need.builder!, 0);
         const description = `${who} builds ${/^[aeiou]/i.test(need.use) ? 'an' : 'a'} ${need.use}, ${need.detail}.`;
         const citation = cite(hash(`${g.id}#niche-building#${need.use}`), description);
-        buildings.push({ id: uniqueId(buildings.map(b => b.id), `${g.id}-building-${mine.length}-${tick}`), communityId: g.id, builderId: need.builder!.id, name: need.use.replace(/\b\w/g, m => m.toUpperCase()), kind: 'workshop', use: need.use, description, citation, ...pos, progress: 0, startedTick: tick, chapter: input.chapter });
+        const donor = spoliaDonor(buildings, g.id, pos);
+        const salvagedFrom = donor ? { donorId: donor.id, donorName: donor.name, material: spoliaMaterial(donor) } : undefined;
+        const built = salvagedFrom ? `${description} It is built partly from ${salvagedFrom.material} salvaged from ${salvagedFrom.donorName}.` : description;
+        buildings.push({ id: uniqueId(buildings.map(b => b.id), `${g.id}-building-${mine.length}-${tick}`), communityId: g.id, builderId: need.builder!.id, name: need.use.replace(/\b\w/g, m => m.toUpperCase()), kind: 'workshop', use: need.use, description: built, citation, ...pos, progress: 0, startedTick: tick, chapter: input.chapter, ...(salvagedFrom ? { salvagedFrom } : {}) });
         note(`Construction: ${need.use}`, description, citation);
       }
     }
@@ -214,4 +224,22 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
   let next: AmnesiacState = { ...input, characters: input.characters.map(c => chars.get(c.id) ?? c), world: { ...world, communities, buildings }, journal: [...input.journal, ...journal] };
   for (const e of events) next = recordWorldEvent(next, e);
   return next;
+}
+
+// Spolia: the characteristic reusable material a building leaves behind, derived from its use and kind.
+const SPOLIA: [RegExp, string][] = [[/mill|wheel|flume/, 'millstones'], [/chapel|shrine|church|rectory/, 'cut altar stones'], [/forge|smith|kiln|oven/, 'hearth bricks'], [/barn|granary|byre|shed/, 'heavy oak beams'], [/well|cistern/, 'well-kerb stones'], [/jail|hall/, 'dressed lintels'], [/inn|alehouse|tavern/, 'cellar barrel-staves']];
+export function spoliaMaterial(b: Pick<SettlementBuilding, 'use' | 'kind' | 'formerUse'>): string {
+  const use = `${b.use ?? ''} ${b.formerUse ?? ''} ${b.kind}`.toLowerCase();
+  return SPOLIA.find(([re]) => re.test(use))?.[1] ?? 'seasoned timber and foundation stones';
+}
+// The nearest salvaged ruin in the same community whose material has not already gone into another building.
+export function spoliaDonor(buildings: SettlementBuilding[], communityId: string, at: { x: number; y: number }): SettlementBuilding | undefined {
+  const used = new Set(buildings.flatMap(b => b.salvagedFrom ? [b.salvagedFrom.donorId] : []));
+  let best: SettlementBuilding | undefined, d = Infinity;
+  for (const b of buildings) {
+    if (b.communityId !== communityId || b.state !== 'salvaged' || used.has(b.id)) continue;
+    const e = (b.x - at.x) ** 2 + (b.y - at.y) ** 2;
+    if (e < d || (e === d && best && b.id < best.id)) { best = b; d = e; }
+  }
+  return best;
 }
