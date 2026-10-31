@@ -11,8 +11,8 @@ const words = (t: string) => t.toLowerCase().replace(/[^a-z' ]/g, ' ');
 /** The local building the question names, by its name or any of its uses across time. */
 export function placeAsked(s: AmnesiacState, c: CharacterCard, asked: string): SettlementBuilding | undefined {
   const q = ` ${words(asked)} `;
-  const local = (s.world?.buildings ?? []).filter(b => b.communityId === c.communityId && b.completedTick !== undefined);
-  return local.find(b => q.includes(` ${words(b.name).trim()} `)) ?? local.find(b => epochsOf(b).length > 1 && epochsOf(b).some(e => q.includes(` ${words(e.use).trim()} `)));
+  const local = (s.world?.buildings ?? []).filter(b => b.communityId === c.communityId && b.completedTick !== undefined && epochsOf(b).length > 1);
+  return local.find(b => q.includes(` ${words(b.name).trim()} `)) ?? local.find(b => epochsOf(b).some(e => q.includes(` ${words(e.use).trim()} `)));
 }
 
 /** Answer about a place from the speaker's own childhood stratum. */
