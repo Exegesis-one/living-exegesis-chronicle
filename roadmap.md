@@ -1,9 +1,9 @@
 # EXEGESIS non-AI update
 ## Performance and safer local saves
-- [ ] Cache repeated map projections and immutable passage comparisons without changing geography or text semantics.
-- [ ] Remove redundant simulation ledger work while preserving deterministic active-time results.
-- [ ] Move large books to IndexedDB with ordered background saves, legacy migration, and shared wiki loading; retain file export.
-- [ ] Run regression tests and verify populated-book play, map interaction, saving, wiki navigation and reload.
+- [x] Cache map geometry, nearest sites, procedural landscape renders, manuscript address lookups and comprehension by immutable passage arrays; preserve geography and meanings.
+- [x] Cache immutable ledger fences and corpus motif pools; index resident membership without changing selection order, births or active-time rules.
+- [x] Move large books to ordered IndexedDB background serialization/compression/writes, migrate legacy saves only after commit, share wiki snapshots and retain export; fixed-cadence autosaves no longer starve under continuous ticks. Close awaits durable saving.
+- [x] Targeted regression batches passed (65 and 39 tests, including storage/migration/citation invariants). Populated-book import → Save → reload → zoom → grief inquiry → wiki → wiki reload → world → Close verified without page errors; active growth 97→99 features, 179→192 buildings autosaved/reopened tick 146. Preview build OK. No claim of zero CPU or universal crash prevention; long-era stress testing and full simulation worker migration remain outside this pass.
 ## Grief counterforms in living speech
 - [x] Derive young, adult and elder grief voices from held forms and actual witness/transmission provenance; never grant memories by age alone.
 - [x] Wire sayings and bounded follow-ups into visits and resident pages (no restored text box), with clickable Compendium excavation of recorded origins.
