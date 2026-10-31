@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Bundle 3: Living cultural accounts and Scholar judgments
+- [ ] Project existing held cultural nodes into grounded relational/phrase accounts with ancestry, separate fitness and honest knowledge boundaries; no parallel culture simulation or invented past.
+- [ ] Add resident and full-account evidence trails with saved Scholar judgments (excavate, restore, dissolve, cultivate, suspend); preserve facts and inventories.
+- [ ] Add council jurisdiction inspection/demarcation without automatic rulings or universal scores; verify populated play and save/reload alongside focused regressions.
 ## Bundle 2: Cultural ecology (opt-in engine)
 - [x] Build deterministic carrier transmission, separate form/reason decay, grounded rebinding and authority-sensitive survival in pure opt-in modules.
 - [x] Model refugia, crisis resurgence, speaker/reception dislocation and reconstructed versus living participation; retain parent, origin and current-interpretation pointers separately without inventing history or enacting law.
