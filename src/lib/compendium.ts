@@ -1,3 +1,4 @@
+import { excavate } from './counterform';
 // A resident's epistemic horizon projected as a dossier, never an omniscient encyclopedia.
 import { characterName, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { categoryOf, knownConcepts, normalise } from './ontology';
@@ -67,6 +68,10 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const position = c.cultural?.positions[replicator.id];
       const source = s.characters.find(p => p.id === position?.fromId);
       add(replicator.domain === 'etiology' ? 'mythic' : replicator.domain === 'precedent' ? 'institutional' : 'social', renderReplicator(s, replicator), `${source ? `Received from ${characterName(source, 0)}` : 'Own recorded version'} — ${originDescription(s, replicator)}${replicator.domain === 'etiology' ? ' — not established cause' : ''}`, replicator.domain === 'etiology' ? 0.4 : 0.7, replicator.id);
+      if (replicator.domain === 'counterform') {
+        // Residents know the living layer only; strata below come from the ledger and the spine.
+        for (const layer of excavate(s, replicator)) add(layer.missing ? 'mythic' : 'social', layer.text, `${layer.label}${layer.year !== undefined ? ` · year ${layer.year}` : ''}`, layer.missing ? 0.2 : 0.7, `${replicator.id}:${layer.label}`);
+      }
       if (replicator.domain === 'apparatus') {
         const install = g.apparatuses?.find(i => i.nodeId === replicator.id);
         add('material', `${install ? `Installed locally; ${install.operations} paid operations recorded` : 'Known design; no local installation recorded'}. It needs ${replicator.payload.material}, ${replicator.payload.maintenance} per operation, and a completed ${replicator.payload.building}.`, 'Local apparatus records, not an automatic benefit', 0.9, `installation:${replicator.id}`);

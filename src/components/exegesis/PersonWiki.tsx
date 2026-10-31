@@ -15,6 +15,7 @@ import { customAccount } from '@/lib/superstition';
 import { functionalProfile } from '@/lib/functional-niches';
 import { adoptedReplicators, ancestryOf, renderReplicator, originDescription } from '@/lib/replicators';
 import { FUNCTIONAL_NICHES, SENSORY_MEDIA } from '@/lib/apparatus-types';
+import { displayName, excavate } from '@/lib/counterform';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -86,6 +87,12 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
         <details className="mt-1"><summary className="cursor-pointer text-indigo">Trace the instrument</summary><p className="mt-1">{originDescription(s,n)}</p><ol className="mt-2 space-y-2">{ancestryOf(s,n).map(parent=><li key={parent.id}><span className="label">{parent.domain} · tick {parent.tick}</span><p>{renderReplicator(s,parent)}</p></li>)}</ol><p className="mt-2">Uses {n.payload.maintenance} {n.payload.material} each operation. {install ? 'A completed local house holds this design.' : 'Knowing the design does not make it operational.'}</p></details>
       </li>;})}</ul>
     </section>}
+    {(() => { const forms = adoptedReplicators(s, c).filter(n => n.domain === 'counterform'); return !!forms.length && <section aria-label="Counterforms" className="border-t border-ink/20 pt-4">
+      <h3 className="font-display text-lg">Sayings, mockeries & rites</h3>
+      <ul className="mt-2 space-y-3 text-sm">{forms.map(n => n.domain === 'counterform' && <li key={n.id} className="border-l border-vermilion pl-3">
+        <WikiLink term={{entityId:n.id,text:displayName(s,n)}}/><p className="label mt-1">{n.payload.species} counterform · {n.payload.medium}</p>
+        <details className="mt-1"><summary className="cursor-pointer text-vermilion">Excavate the meaning</summary><ol className="mt-2 space-y-2">{excavate(s,n).map(l => <li key={l.label}><span className="label">{l.label}{l.year !== undefined ? ` · year ${l.year}` : ''}</span><p className={l.missing ? 'italic text-muted-foreground' : ''}>{l.text}</p></li>)}</ol></details>
+      </li>)}</ul></section>; })()}
     <section><h3 className="font-display text-lg">Self-conception</h3><PositList s={s} ps={self} onPerson={onPerson} reg={reg} /></section>
     <section><h3 className="font-display text-lg">Theories of others</h3><PositList s={s} ps={others} onPerson={onPerson} reg={reg}
       act={!isHero && hero ? p => woven.has(p.id) ? <span className="label text-indigo">woven into yours</span>

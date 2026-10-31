@@ -7,7 +7,7 @@ import { WORK_METHODS } from './work-method';
 import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
 
-export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus';
+export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
 interface ReplicatorBase { id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
 export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
@@ -17,7 +17,8 @@ export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology';
 export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily'; binding?: { domain: 'technique' | 'etiology' | 'precedent'; nodeId: string } } }
 export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish'; communal: boolean } }
 export interface ApparatusReplicator extends ReplicatorBase { domain: 'apparatus'; payload: ApparatusPayload }
-export type CulturalReplicator = ApparatusReplicator | TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
+export interface CounterformReplicator extends ReplicatorBase { domain: 'counterform'; payload: import('./counterform').CounterformPayload }
+export type CulturalReplicator = CounterformReplicator | ApparatusReplicator | TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
 export interface CulturalPosition { attention: number; adoption: number; rejection: number; fromId?: string; tick: number }
 export interface ResidentCulture { positions: Record<string, CulturalPosition>; horizonVersion?: 1 }
 export interface WorldKnowledgeGraph { version: 1; nodes: CulturalReplicator[]; lastTick: number; scannedEvents: number }
@@ -47,6 +48,7 @@ export function originDescription(s: AmnesiacState, n: CulturalReplicator) {
 }
 export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): string {
   switch (n.domain) {
+    case 'counterform': return n.payload.species === 'grief' ? `An exact inhabitation of ${n.payload.subject}, performed so it can be carried together.` : `The ${n.payload.mode} of ${n.payload.subject}, stripping its aura.`;
     case 'apparatus': return `${n.payload.name}: ${n.payload.process} ${n.payload.substance} through ${n.payload.medium} handling to address ${n.payload.niche.toLowerCase()}. ${n.payload.detail}.`;
     case 'technique': { const m = WORK_METHODS[n.payload.methodIndex]; return `In ${n.payload.trade} work, ${m?.action ?? 'work the stock'}${n.payload.steps.includes('inspect') ? ', checking the stock first' : ', without the first stock check'}${n.payload.steps.includes('test') ? ', then test the result' : ', leaving the final test aside'}.`; }
     case 'lexicon': return `“${n.payload.phonemes.join('')}” names ${n.payload.referent}.`;
@@ -133,7 +135,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
       const source = holders.get(n.id)?.filter(p => p.id !== c.id && (p.communityId === c.communityId || kin.has(p.id) || c.bonds?.[p.id] !== undefined)).sort((a, b) => Number(kin.has(b.id)) - Number(kin.has(a.id)) || (c.bonds?.[b.id] ?? 0) - (c.bonds?.[a.id] ?? 0) || a.id.localeCompare(b.id))[0];
       return source ? [{ n, source }] : [];
     });
-    const domains: ReplicatorDomain[] = ['ritual', 'lexicon', 'technique', 'etiology', 'precedent', 'architecture', 'apparatus'];
+    const domains: ReplicatorDomain[] = ['ritual', 'lexicon', 'technique', 'etiology', 'precedent', 'architecture', 'apparatus', 'counterform'];
     for (let round = 0; round < 3; round++) for (const domain of domains) {
       if (Object.keys(positions).length >= MAX_POSITIONS) break;
       const chosen = candidates.filter(x => x.n.domain === domain && !positions[x.n.id]).sort((a, b) => Number(b.n.domain === 'technique' && b.n.payload.trade === tradeOf(c)) - Number(a.n.domain === 'technique' && a.n.payload.trade === tradeOf(c)) || a.n.id.localeCompare(b.n.id))[0];
