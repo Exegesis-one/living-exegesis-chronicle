@@ -50,6 +50,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const p of c.kin?.parents ?? []) kinWhy.set(p, 'Parent');
   if (c.kin?.spouseId) kinWhy.set(c.kin.spouseId, 'Spouse');
   for (const ch of c.kin?.children ?? []) kinWhy.set(ch, 'Child');
+  add({ entityId: c.id, text: characterName(c, 0), kind: 'person', contact: { kind: 'direct', why: 'Themself' } });
   for (const x of s.characters) {
     if (x.id === c.id) continue;
     const bond = c.bonds?.[x.id];
