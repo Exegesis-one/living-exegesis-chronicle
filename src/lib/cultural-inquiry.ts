@@ -3,6 +3,7 @@ import { characterName } from './amnesiac';
 import { parseSpeech } from './speech';
 import { counterformInquiry, griefSpeech } from './counterform-speech';
 import { adoptedReplicators, ancestryOf, originDescription, renderReplicator } from './replicators';
+import { culturalAccount, REGIME_LABELS } from './cultural-apparatus';
 export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: string, previousId?: string): { body: string; id: string } | undefined {
   const grief = counterformInquiry(s, c, asked, previousId);
   if (grief) return grief;
@@ -10,10 +11,14 @@ export function culturalInquiry(s: AmnesiacState, c: CharacterCard, asked: strin
   if (['offer', 'threat', 'insult', 'request', 'trade', 'declaration', 'promise', 'confession'].includes(act)) return undefined;
   const q = asked.toLowerCase().trim(); const held = adoptedReplicators(s, c);
   const explicit = /^(?:what|which|tell me about)\b.*\b(?:practice|practices|custom|customs|local words|techniques|traditions)\b/.test(q) || /^how did you learn this practice/.test(q);
-  const follow = !!previousId && /^(?:why|where did|who (?:taught|told)|how did|what changed|who disagrees|what was the origin)\b/.test(q);
+  const follow = !!previousId && /^(?:why|where did|who (?:taught|told)|how did|what changed|who disagrees|what was the origin|what kind of (?:reason|claim)|is (?:this|that) (?:a fact|binding|proof)|what does (?:this|that) establish)\b/.test(q);
   if (!explicit && !follow) return undefined;
   const node = held.find(n => n.id === previousId || q.includes(renderReplicator(s, n).toLowerCase().replace(/[.!]$/, ''))) ?? held[0];
   if (!node) return { body: 'I cannot trace a transmitted practice from my own experience yet.', id: 'unknown' };
+  if (follow && /^(?:what kind of (?:reason|claim)|is (?:this|that) (?:a fact|binding|proof)|what does (?:this|that) establish)\b/.test(q)) {
+    const account = culturalAccount(s, c, node.id);
+    if (account) return { id: node.id, body: `I keep it in the register of ${REGIME_LABELS[account.utterance.intent].toLowerCase()}. ${account.warrant.verdict === 'supported' ? 'Its original recorded scope has a ground; that does not extend it to every new case.' : account.warrant.verdict === 'not-inferential' ? 'Keeping the form does not make it proof of a cause or a right.' : 'I cannot establish this claim from its transmission alone.'}` };
+  }
   // The generic ancestry branch must not turn a held grief form into eyewitness knowledge.
   if (node.domain === 'counterform' && node.payload.species === 'grief') return griefSpeech(s, c, node, follow);
   const position = c.cultural?.positions[node.id]; const fromId = position?.fromId;

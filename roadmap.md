@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Bundle 3: Living cultural accounts and Scholar judgments
+- [x] Project existing held cultural nodes into grounded relational/phrase accounts with ancestry, separate warrant/resonance/recoverable geometry, mutable authority exposure and honest knowledge boundaries; no parallel culture simulation or invented past. Explicit follow-up distinguishes a transmitted form from proof.
+- [x] Add resident and full-account evidence trails with optional saved Scholar judgments (excavate, restore, dissolve, cultivate, suspend) and Field Notes return links; preserve facts and inventories. These are reversible interpretations, not magical repairs to other minds or new historical truths.
+- [x] Add nonexclusive council jurisdiction inspection/demarcation and Chronicle readback without automatic rulings or universal scores. Final 60 foundation/storage/speech tests plus 11 council/objection regressions passed; preview build OK. Populated book → resident fragment → cultivate → full account → suspend → reload and real council → demarcate → round → adjourn → Save → reload → Chronicle verified without browser errors. Full suite and centuries-long live play were not rerun; source/form/keeper is the first grounded geometry adapter, not every future cluster/media projection.
 ## Bundle 2: Cultural ecology (opt-in engine)
 - [x] Build deterministic carrier transmission, separate form/reason decay, grounded rebinding and authority-sensitive survival in pure opt-in modules.
 - [x] Model refugia, crisis resurgence, speaker/reception dislocation and reconstructed versus living participation; retain parent, origin and current-interpretation pointers separately without inventing history or enacting law.

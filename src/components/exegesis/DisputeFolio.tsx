@@ -8,6 +8,9 @@ import { openDispute, resolveDispute, PLAYER_ID, type Dispute, type Stance } fro
 import { adjournCouncil, councilRecord, councilRound, firmness, openCouncil, rememberCouncil, PLAYER_MOVES, speakersOf, type Council, type PlayerMove } from '@/lib/council';
 import { Figure } from './Portrait';
 import { IntelligibilityNote } from './TextFolio';
+import { councilJurisdictions, councilRegisterConflict, demarcateCouncil } from '@/lib/council-jurisdiction';
+import { REGIME_LABELS } from '@/lib/cultural-apparatus';
+import type { PhraseRegime } from '@/lib/phrase-regimes';
 
 const PRESETS = ['Why does this matter to you?', 'Who would lose most?', 'Whom do you trust here?'];
 
@@ -50,6 +53,14 @@ export function DisputeFolio({ s, setS, askerId, questionId, onClose }: { s: Amn
           <p className="label">{l.round === 0 ? 'Opening' : `Round ${l.round}`} · {l.speakerId === PLAYER_ID ? 'You' : `${nameOf(l.speakerId)} · ${l.kind === 'action' ? 'acts' : l.kind === 'question' ? 'asks' : 'speaks'}`}</p>
           <p className={l.speakerId === PLAYER_ID ? '' : 'text-lg leading-snug'}>{l.text}</p>{l.citation && <p className="label mt-1 text-indigo">{codexCitation(s, l.citation, community?.id)}</p>}{l.warning && <p className="label mt-1 text-vermilion" role="note">⚠ {l.warning}</p>}</li>)}</ol>
         <details className="text-sm"><summary className="label cursor-pointer">Trace each speaker's position</summary>{speakersOf(d).map(id => { const c = s.characters.find(x => x.id === id); return c && <div key={id}><p className="font-display mt-2">{nameOf(id)}</p><DerivationPanel s={s} c={c} /></div>; })}</details>
+        <details className="space-y-2 border-t border-ink/20 pt-3 text-sm"><summary className="cursor-pointer text-indigo">Which kind of question is being judged?</summary>
+          <p className="mt-2">{d.question.text}</p>
+          {councilJurisdictions(s, d).map(a => <div key={`${a.residentId}:${a.nodeId}`} className="border-l border-indigo pl-3"><p className="label">{nameOf(a.residentId)} · {REGIME_LABELS[a.utterance.intent]} · {a.warrant.verdict}</p><p>{a.claim}</p></div>)}
+          {!councilJurisdictions(s, d).length && <p className="italic text-muted-foreground">No held cultural account is grounded in the events relevant to this case.</p>}
+          {councilRegisterConflict(s, d).map((conflict, i) => <p key={i} className="label text-indigo">{conflict.kind === 'plural-registers' ? 'Different registers remain in play.' : conflict.kind === 'ordinary-disagreement' ? 'A disagreement within one register.' : 'No shared subject established.'}</p>)}
+          <label className="label block">Demarcate this question<select aria-label="Council jurisdiction" className="field mt-1 w-full" value={council.jurisdiction?.regime ?? ''} disabled={!!done} onChange={e => { const regime = e.target.value as PhraseRegime; if (regime in REGIME_LABELS) setCouncil(demarcateCouncil(council, regime, d.question.text)); }}><option value="" disabled>Leave jurisdiction open</option>{(Object.keys(REGIME_LABELS) as PhraseRegime[]).map(regime => <option key={regime} value={regime}>{REGIME_LABELS[regime]}</option>)}</select></label>
+          {council.jurisdiction && <p role="status" className="text-xs text-indigo">{REGIME_LABELS[council.jurisdiction.regime]} for this question; no speaker is excluded.</p>}
+        </details>
         {done ? <section className="space-y-2 border-t border-ink/20 pt-3" aria-label="Reactions">
           <p className="label">The ruling is given</p>
           {done.map((r, i) => <p key={i} className="italic text-indigo">{r}</p>)}

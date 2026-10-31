@@ -84,6 +84,8 @@ export interface AmnesiacState {
   attending?: import('./attending').ResidentAttendingDevelopment;
   /** What the Scholar actually read, not objective history or a cache of community claims. */
   compendiumReadings?: import('./compendium').CompendiumObservation[];
+  /** Reversible Scholar interpretations; never ledger events or edits to residents' convictions. */
+  scholarJudgments?: import('./cultural-apparatus').ScholarJudgment[];
 }
 
 export const SECTIONS = ['Basics', 'Combat', 'Skills', 'Injuries', 'Conditions', 'Inventory', 'Money'] as const;

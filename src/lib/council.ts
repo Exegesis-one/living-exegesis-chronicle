@@ -16,7 +16,7 @@ import { councilInquiry } from './council-inquiry';
 export type PlayerMove = 'ask' | 'inspect' | 'witness' | 'compromise' | 'press';
 export type LineKind = 'player' | 'opinion' | 'question' | 'action';
 export interface CouncilLine { speakerId: string; kind: LineKind; text: string; round: number; grounds?: string | undefined; citation?: Citation | undefined; eventId?: string | undefined; warning?: string }
-export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory> }
+export interface Council { round: number; log: CouncilLine[]; lean: Record<string, number>; used: Record<string, string[]>; pledges: string[]; conversations?: Record<string, ConversationMemory>; jurisdiction?: { regime: import('./phrase-regimes').PhraseRegime; question: string; exclusive: false } }
 
 export const PLAYER_MOVES: { move: PlayerMove; label: string }[] = [
   { move: 'inspect', label: 'Inspect the ground in question' },
@@ -119,7 +119,7 @@ export function councilRound(s: AmnesiacState, d: Dispute, council: Council, mov
       log.push({ speakerId: id, kind: 'opinion', round, grounds: ground.key, citation: ground.citation, eventId: ground.eventId, text: `${who}: “${ground.text}”`.replace(/\s+/g, ' ') });
     }
   });
-  return { round, log, lean, used, pledges, conversations };
+  return { ...council, round, log, lean, used, pledges, conversations };
 }
 
 /** How firmly a speaker holds their claim: positive digs in, negative is ready to yield. */
@@ -131,6 +131,7 @@ export function councilRecord(s: AmnesiacState, d: Dispute, council: Council, ad
   const text = council.log.filter(l => l.round > 0).map(l => l.kind === 'player' ? l.text : `${l.text}`).join('\n')
     + (council.log.some(l => l.citation) ? `\n\nEvidence: ${[...new Set(council.log.flatMap(l => l.citation ? [l.citation.cite] : []))].join('; ')}` : '')
     + (council.pledges.length ? `\n\nPledged: ${council.pledges.join('; ')}.` : '')
+    + (council.jurisdiction ? `\n\nScholar's demarcation: ${council.jurisdiction.regime} for “${council.jurisdiction.question}”; other registers remain heard.` : '')
     + (adjourned ? `\n\nThe council adjourns without a ruling; ${name(d.askerId)}'s question stays open.` : '');
   return { chapter: s.chapter, phase: s.phase, heading: `Council in session — round ${council.round}`, text, citation: { ...d.question.citation, note: 'Council deliberation' }, tick: s.world?.ticks ?? 0 };
 }
