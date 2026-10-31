@@ -13,10 +13,10 @@ export function incidentBeliefs(s: AmnesiacState, c: CharacterCard): BeliefNode[
 
 /** Only the closed incident grammar is inflected; source records and named peers stay untouched. */
 export function bodilyClaim(claim: string): string {
-  const verbs: Record<string, string> = { tests: 'test', sniffs: 'sniff', goes: 'go', owes: 'owe', keeps: 'keep', squints: 'squint', trusts: 'trust', smiles: 'smile', has: 'have', talks: 'talk', haggles: 'haggle', hoards: 'hoard', splits: 'split', notices: 'notice', counts: 'count', carries: 'carry', settles: 'settle', 'over-pays': 'over-pay' };
+  const verbs: Record<string, string> = { tests: 'test', sniffs: 'sniff', goes: 'go', owes: 'owe', keeps: 'keep', squints: 'squint', trusts: 'trust', smiles: 'smile', has: 'have', talks: 'talk', haggles: 'haggle', hoards: 'hoard', splits: 'split', notices: 'notice', counts: 'count', carries: 'carry', settles: 'settle', hesitates: 'hesitate', pauses: 'pause', repeats: 'repeat', 'over-pays': 'over-pay' };
   const personal = claim.replace(/\bthey\b/g, 'I').replace(/\btheir\b/g, 'my').replace(/\bthem\b/g, 'me').replace(/\bthemselves\b/g, 'myself');
   return 'I ' + personal.replace(/(^|\band |\band still |\band always |\band never |\band only )([a-z-]+)\b/g, (all, lead: string, verb: string) => `${lead}${verbs[verb] ?? verb}`)
-    .replace(/^I still talks\b/, 'I still talk').replace(/^I always splits\b/, 'I always split');
+    .replace(/^I quietly repeats\b/, 'I quietly repeat').replace(/^I still talks\b/, 'I still talk').replace(/^I always splits\b/, 'I always split');
 }
 
 const terms = (t: string) => [...new Set((t.toLowerCase().match(/[a-z]+/g) ?? []).filter(w => w.length >= 3 && !new Set(['why', 'how', 'what', 'when', 'who', 'does', 'you', 'your', 'that', 'this', 'with', 'the', 'any', 'and', 'before', 'always', 'still', 'habit', 'habits', 'quirk', 'quirks']).has(w)).map(w => w.replace(/s$/, '')))];

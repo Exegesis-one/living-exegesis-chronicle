@@ -13,6 +13,10 @@ export interface RefugeForm {
 }
 const plain = (t: string) => t.replace(/[“”"]/g, '').replace(/[.!?]+$/, '').trim().toLowerCase();
 function project(s: AmnesiacState, n: CulturalReplicator): RefugeForm | undefined {
+  if (n.domain === 'etiology' && n.payload.oral) {
+    const phrase = renderReplicator(s, n);
+    return { id: n.id, medium: 'sound', phrase, body: `I keep these words: “${phrase}”` };
+  }
   if (n.domain === 'counterform' && n.payload.medium === 'sound') {
     const phrase = n.payload.species === 'grief' ? griefPhrase(n) : `${n.payload.mode}: ${n.payload.subject}.`;
     return { id: n.id, medium: 'sound', phrase, body: `I keep the refrain: “${phrase}”` };
@@ -65,6 +69,12 @@ export function refugeInquiry(s: AmnesiacState, c: CharacterCard, asked: string,
   if (medium && !namedQuestion && !follow) return { ...form };
   if (node.domain === 'counterform' && node.payload.species === 'grief') return { id: form.id, phrase: form.phrase,
     body: griefSpeech(s, c, node, true, /^(?:who|how do you know|where)/.test(q)).body };
+  if (node.domain === 'etiology' && node.payload.oral) {
+    const receipt = c.oralReceipts?.find(r => r.nodeId === node.id);
+    const giver = s.characters.find(p => p.id === receipt?.fromId);
+    const remembered = node.originPersonId === c.id;
+    return { id: form.id, phrase: form.phrase, body: `${form.body} ${receipt ? `${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me this in year ${receipt.year}.` : remembered ? 'I witnessed the event behind my version.' : 'No actual telling is recorded for me.'} ${node.payload.oral.explanation === 0 ? 'I keep the connection, not its explanation.' : 'These words are a reading of what happened, not proof of why it happened.'}` };
+  }
   const position = c.cultural?.positions[node.id];
   const source = s.characters.find(p => p.id === position?.fromId);
   const receipt = source && position && position.tick >= node.tick && position.tick <= (s.world?.ticks ?? 0)
