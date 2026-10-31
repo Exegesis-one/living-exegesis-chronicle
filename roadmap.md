@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Grief counterforms in living speech
+- [ ] Derive young, adult and elder grief voices from held forms and actual witness/transmission provenance; never grant memories by age alone.
+- [ ] Wire sayings and bounded follow-ups into visits, with clickable Compendium excavation of recorded origins.
+- [ ] Test knowledge boundaries and play speech → inquiry → origin → saved reload in a populated book.
 ## Grounded settlement naming
 - [x] Classify actual local drainage and terrain conservatively; replace Commons at settlement and frontier founding using the existing dialect continuum.
 - [x] Retain naming evidence and former names; allow one earned cultural/material name after recorded local change, without rewriting places or history.
