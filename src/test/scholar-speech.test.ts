@@ -63,7 +63,7 @@ describe('Living Speech & Dialogue', () => {
   it('does not let a Scholar reading enter simulation or council reasoning', () => {
     const { s, c, q } = prepared();
     expect(answerDialogue(s, c, q, '', undefined, { kind: 'ambient' }, { simulation: true }).memory.culturalExchange).toBeUndefined();
-    expect(answerDialogue(s, c, q, '', undefined, { kind: 'council' }).memory.culturalExchange).toBeUndefined();
+    expect(answerDialogue(s, c, q, '', undefined, { kind: 'council', disputeId: 'case', claim: { subject: 'boundary', predicate: 'belongs', questionId: 'case', evidenceIds: [] } }).memory.culturalExchange).toBeUndefined();
   });
   it('offers the exact reading as a follow-up on a held cultural thread', () => {
     const { s, c, n, q } = prepared();

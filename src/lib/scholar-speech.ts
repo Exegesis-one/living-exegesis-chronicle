@@ -25,7 +25,7 @@ function knowledgeVoice(s: AmnesiacState, c: CharacterCard, a: CulturalAccount):
   const witnessed = !!event?.witnesses?.includes(c.id) && kinAge(c, s) - (year - (event?.year ?? year)) >= 8;
   if (a.knowledge === 'remembered' && witnessed) return 'I was there. What happened and what we made of it are not the same thing.';
   const receipt = c.cultural?.positions[a.nodeId];
-  const received = !!receipt && receipt.tick <= (s.world?.ticks ?? 0) && (!source?.diedAt || receipt.tick < source.diedAt)
+  const received = !!receipt && receipt.tick <= (s.world?.ticks ?? 0) && (source?.diedAt === undefined || receipt.tick < source.diedAt)
     && (c.kin?.bornYear === undefined || c.kin.bornYear <= chronicleYear(receipt.tick));
   if (a.knowledge === 'reported' && source && received) return `${characterName(source, 0)} passed this version to me. I did not see its beginning myself.`;
   if (a.knowledge === 'own-practice') return 'This is the version I have used myself. That tells me about the work, not every claim made for it.';
