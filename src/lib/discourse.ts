@@ -43,7 +43,7 @@ export function moveOf(text: string): Move | undefined {
   return undefined;
 }
 
-export interface DiscourseReply { body: string; intent: string; mood: number; dropTopic: boolean }
+export interface DiscourseReply { body: string; intent: string; mood: number; dropTopic: boolean; culturalNodeId?: string | undefined }
 /** Answers the move, or undefined so the ordinary engine takes over. Mood runs -3..3 across the conversation. */
 export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, prior: ConversationMemory | undefined): DiscourseReply | undefined {
   const move = moveOf(asked); if (!move) return undefined;
@@ -65,7 +65,7 @@ export function answerMove(s: AmnesiacState, c: CharacterCard, asked: string, pr
       const st = tellStory(s, c, recent, seed);
       if (!st) return say('I was never one for stories. Ask the old ones.', 'story', 0, true);
       const lead = p.terse ? '' : at(['Sit, then.', 'All right. ', 'There\'s one I like.', 'Here\'s one.'], seed) + ' ';
-      return say(`${lead}${st.text}`, 'story', 1, true);
+      return { ...say(`${lead}${st.text}`, 'story', 1, true), culturalNodeId: st.culturalNodeId };
     }
     case 'secret': {
       const sec = secretOf(s, c);

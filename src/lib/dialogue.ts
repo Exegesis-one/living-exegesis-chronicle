@@ -4,6 +4,7 @@ import { familyRecognition } from './kinship';
 import { culturalInquiry } from './cultural-inquiry';
 import { scholarReply, type CulturalExchange } from './scholar-speech';
 import { counterformInquiry } from './counterform-speech';
+import { refugeInquiry } from './refugia-speech';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -130,6 +131,13 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const said = cohereResponse(place.body);
     return { body: `“${said}”`, intent: 'lore', memory: { ...prior, culturalExchange: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
       fact: { topic: place.current.name, claim: said, source: place.known === place.current ? 'observed' : 'remembered' } } };
+  }
+  const refuge = context.kind === 'ambient' && !mode.simulation && (!prior?.social?.move || prior.social.move.status === 'withdrawn') && !prior?.presence
+    ? refugeInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
+  if (refuge) {
+    const said = cohereResponse(refuge.body);
+    return { body: `“${said}”`, intent: 'cultural', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+      fact: { topic: refuge.phrase, claim: said, source: 'interpretation' }, thread: { kind: 'cultural', id: refuge.id } } };
   }
   const grief = context.kind === 'ambient' ? counterformInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
   if (grief) {
@@ -273,7 +281,8 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
       let said = cohereResponse(move.body);
       if (prior?.recent?.includes(said)) said = `As I said — ${said.replace(/^./, x => x.toLowerCase())}`;
       return keep({ body: `“${/[.!?]$/.test(said) ? said : said + '.'}”`, intent: move.intent, memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
-        thread: move.dropTopic ? undefined : prior?.thread, fact: move.dropTopic ? undefined : prior?.fact, social: prior?.social, mood: move.mood } });
+        thread: move.culturalNodeId ? { kind: 'cultural', id: move.culturalNodeId } : move.dropTopic ? undefined : prior?.thread,
+        fact: move.culturalNodeId ? { topic: 'Kept form', claim: said, source: 'interpretation' } : move.dropTopic ? undefined : prior?.fact, social: prior?.social, mood: move.mood } });
     }
     if (WHY.test(asked.trim()) && asked.trim().split(/\s+/).length <= 12) {
       // A thread already on the table (a reading, a pending offer, a remembered fact) keeps its own

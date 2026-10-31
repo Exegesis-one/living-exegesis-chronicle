@@ -7,6 +7,7 @@ import { categoryOf, normalise } from './ontology';
 import { tradeKit } from './resident-items';
 import { epistemicTerms } from './compendium';
 import { griefPhrase, heldGriefForms } from './counterform-speech';
+import { refugeForms } from './refugia-speech';
 export { buildCompendiumEntry } from './compendium';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
@@ -44,6 +45,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   for (const place of s.world?.communities ?? []) if (place.id === c.communityId || memory?.attention?.entityId === place.id) mention(place.name, 'place', place.id);
   const horizon = epistemicTerms(s, c);
   for (const n of heldGriefForms(s, c)) mention(griefPhrase(n), 'thread', n.id);
+  for (const f of refugeForms(s, c)) mention(f.phrase, 'thread', f.id);
   for (const term of horizon) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
@@ -66,7 +68,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   }
   for (let i = 0; i < candidates.length; i++) { const x = candidates[i]; if (x && x.kind === 'thread') candidates[i] = describedSpan(reply, x); }
   const priority = { person: 0, place: 1, thread: 2, word: 3 };
-  const griefIds = new Set(heldGriefForms(s, c).map(n => n.id));
+  const griefIds = new Set([...heldGriefForms(s, c).map(n => n.id), ...refugeForms(s, c).map(f => f.id)]);
   candidates.sort((a, b) => Number(griefIds.has(b.entityId ?? '')) - Number(griefIds.has(a.entityId ?? '')) || priority[a.kind] - priority[b.kind] || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const out: DialogueSpan[] = [];
   for (const span of candidates) {

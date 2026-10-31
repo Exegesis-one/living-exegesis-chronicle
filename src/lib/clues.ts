@@ -12,6 +12,7 @@ import { ledgerOf } from './events';
 import { bodilyClaim } from './bodily-beliefs';
 import { eventQuestion } from './world-facts';
 import { heldGriefForms } from './counterform-speech';
+import { refugeInPassing, refugeQuestion } from './refugia-speech';
 
 export type ClueKind = 'quirk' | 'event' | 'neighbour' | 'want' | 'grievance' | 'object' | 'ambition' | 'company' | 'work' | 'saying';
 export interface Clue { id: string; kind: ClueKind; label: string; stem: string; endings: string[]; weight: number }
@@ -21,6 +22,8 @@ const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.i
 /** All candidate clues for one resident, strongest anomaly first. */
 export function cluesFor(s: AmnesiacState, c: CharacterCard): Clue[] {
   const out: Clue[] = [];
+  const refuge = refugeInPassing(s, c);
+  if (refuge) out.push({ id: `refuge:${refuge.id}`, kind: 'saying', label: refuge.medium === 'sound' ? 'A kept refrain' : refuge.medium === 'household' ? 'A household saying' : 'A workshop habit', stem: refugeQuestion(refuge).replace(/\?$/, ''), endings: ['?'], weight: 10 });
   const grief = heldGriefForms(s, c)[0];
   if (grief) out.push({ id: `saying:${grief.id}`, kind: 'saying', label: 'A saying kept here', stem: 'What saying do people keep here', endings: ['?', ' when carrying grief?'], weight: 9 });
   const life = lifeOf(c), act = activityOf(s, c);

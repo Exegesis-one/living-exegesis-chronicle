@@ -7,8 +7,9 @@ import { incidentsOf, neighbourhoodOf } from './upbringing';
 import { lifeOf, moodOf } from './livelihood';
 import { ledgerOf } from './events';
 import { capacitiesOf } from './niche';
+import { refugeForms } from './refugia-speech';
 
-export interface Told { text: string; source: string }
+export interface Told { text: string; source: string; culturalNodeId?: string }
 const nameOf = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const tradeOf = (c: CharacterCard) => ([...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? 'neighbour').toLowerCase();
 const low = (t: string) => t.replace(/^./, x => x.toLowerCase()).replace(/[.]+$/, '');
@@ -20,6 +21,7 @@ const fresh = (xs: Told[], recent: string[], seed: string) => {
 
 export function storiesOf(s: AmnesiacState, c: CharacterCard): Told[] {
   const out: Told[] = [];
+  for (const f of refugeForms(s, c).filter(f => f.medium !== 'workshop').slice(0, 2)) out.push({ text: f.body, source: 'kept form', culturalNodeId: f.id });
   const g = s.world?.communities.find(x => x.id === c.communityId);
   if (g) for (const t of livingTales(s, g)) {
     const doubt = t.rivals.find(r => r.byId === c.id);
