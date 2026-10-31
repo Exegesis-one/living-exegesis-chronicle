@@ -6,6 +6,7 @@ import { compressBook, decodeBook } from '@/lib/book-save';
 import { demarcateCouncil, inspectCouncilPhrase } from '@/lib/council-jurisdiction';
 import { openCouncil } from '@/lib/council';
 import type { Dispute } from '@/lib/dispute';
+import { culturalInquiry } from '@/lib/cultural-inquiry';
 
 const citation = { cite: 'Ecclesiastes 1 ¶1 s.1', text: 'One generation passeth away.', note: 'reading' };
 function fixture() {
@@ -32,6 +33,8 @@ describe('Bundle 3 grounded gameplay apparatus', () => {
     expect(a?.fitness.inferentialFitness).toBeNull();
     expect(a?.fitness.coherentBindings).toBe(1);
     expect(a?.authority.permission).toBe('unknown');
+    expect(culturalInquiry(s, c, 'Is this proof?', n.id)?.body).toContain('cannot establish this claim from its transmission alone');
+    expect(culturalInquiry(s, c, 'Is this proof?')).toBeUndefined();
   });
   it('records source custody without making an inherited ruling binding on strangers', () => {
     const s = fixture(), { c, n } = pick(s, 'precedent');
