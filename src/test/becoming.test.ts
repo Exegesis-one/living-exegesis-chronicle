@@ -17,15 +17,15 @@ describe('twin divergence', () => {
     expect(twin.plasticity).toBeLessThan(first.plasticity);
   });
 
-  it('gives twins opposite roles in the same childhood moment and a causal wiki section', () => {
+  it('keeps real twin kinship without inventing shared childhood events', () => {
     const kin = (sex: 'f' | 'm') => ({ lineage: 'L', generation: 1, sex, parents: ['mo', 'fa'], bornYear: 0 });
     const a = person('born-1-mo', { kin: kin('f'), bonds: { mo: 3, fa: 1 } });
     const b = person('born-1-mo-twin', { kin: kin('m'), bonds: { mo: 1, fa: 3 } });
     const s = { characters: [person('mo', { bonds: { 'born-1-mo': 3, 'born-1-mo-twin': 1 } }), person('fa'), a, b], places: [], journal: [], world: { ticks: 400, infill: [], communities: [{ id: 'g', residents: ['mo', 'fa', a.id, b.id] }] } } as unknown as AmnesiacState;
     expect(twinOf(s, a)?.id).toBe(b.id);
     const ia = incidentsOf(s, a).find(i => i.withId === b.id), ib = incidentsOf(s, b).find(i => i.withId === a.id);
-    expect(ia && ib).toBeTruthy();
-    expect(ia!.quirk).not.toBe(ib!.quirk);
+    expect(ia).toBeUndefined();
+    expect(ib).toBeUndefined();
     const sec = becomingOf(s, a).find(x => x.label === 'The other twin');
     expect(sec?.lines.some(l => /favoured this one/.test(l))).toBe(true);
   });
