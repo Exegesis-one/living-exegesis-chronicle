@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Material salvage and building strata
+- [ ] Preserve successive building uses and original makers at actual lifecycle transitions; retain site coordinates and citations.
+- [ ] Turn cleared ruins into finite local salvage and reuse it in new construction, with traced material ancestry and no duplicate consumption.
+- [ ] Show recorded layers and recovered materials in existing building inspection; test deterministic transitions, old saves and durable reload.
+- Temporal shock, curatorial professions and institutional disputes follow later; no scripted priest/church scenario in this foundation.
 ## Performance and safer local saves
 - [x] Cache map geometry, nearest sites, procedural landscape renders, manuscript address lookups and comprehension by immutable passage arrays; preserve geography and meanings.
 - [x] Cache immutable ledger fences and corpus motif pools; index resident membership without changing selection order, births or active-time rules.
