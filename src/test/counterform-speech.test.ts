@@ -10,10 +10,10 @@ import { buildCompendiumEntry } from '@/lib/compendium';
 const citation = { text: 'The water came up.', cite: 'folio 1 ¶1 s.1', note: '' };
 const form: CounterformReplicator = { id: 'grief', familyId: 'grief', domain: 'counterform', origin: { kind: 'event', eventId: 'flood' }, originPersonId: 'elder', contributorId: 'elder', communityId: 'home', parentIds: [], tick: 240, generation: 0, fidelity: 0.95, prestige: 0.05, salience: 0.8, payload: { species: 'grief', mode: 'exact inhabitation', medium: 'water', incidentEventId: 'flood', subject: 'the flood of year 20', tensionRelease: 0.4, prestigeDrag: 0 } };
 function person(id: string, bornYear: number, fromId?: string): CharacterCard {
-  return { id, communityId: 'home', kin: { lineage: 'Family', generation: 1, sex: 'f', bornYear }, entries: [{ section: 'Basics', field: 'Name', value: id, points: null, citation, chapter: 1 }, { section: 'Basics', field: 'Occupation', value: 'Forager', points: null, citation, chapter: 1 }], cultural: { positions: { grief: { adoption: 0.8, rejection: 0, attention: 0.8, tick: 600, fromId } } } };
+  return { id, communityId: 'home', kin: { lineage: 'Family', generation: 1, sex: 'f', bornYear }, entries: [{ section: 'Basics', field: 'Name', value: id, points: null, citation, chapter: 1 }, { section: 'Basics', field: 'Occupation', value: 'Forager', points: null, citation, chapter: 1 }], cultural: { positions: { grief: { adoption: 0.8, rejection: 0, attention: 0.8, tick: 600, ...(fromId ? { fromId } : {}) } } } };
 }
 function fixture(): AmnesiacState {
-  return { ...emptyAmnesiac(), characters: [person('elder', 1), person('adult', 30, 'elder'), person('young', 65, 'adult'), person('outsider', 1)], world: { ticks: 900, infill: [{ id: 'site', name: 'Water Reach', x: 20, y: 20, terrain: 'plain', description: 'water', anchors: [], rule: 'infill' }], buildings: [], communities: [{ id: 'home', name: 'Water Reach', siteId: 'site', residents: ['elder', 'adult', 'young', 'outsider'], customs: [] }], events: [{ id: 'flood', kind: 'flood', text: 'the water took the lower fields for three days', year: 20, tick: 228, witnesses: ['elder'], settlementId: 'home', motifs: [], citation }], knowledge: { version: 1, nodes: [form], lastTick: 900, scannedEvents: 1 } } };
+  return { ...emptyAmnesiac(), characters: [person('elder', 1), person('adult', 30, 'elder'), person('young', 65, 'adult'), person('outsider', 1)], world: { ticks: 900, infill: [{ id: 'site', name: 'Water Reach', x: 20, y: 20, terrain: 'plain', description: 'water', anchors: [], rule: 'infill' }], buildings: [], communities: [{ id: 'home', name: 'Water Reach', siteId: 'site', residents: ['elder', 'adult', 'young', 'outsider'], customs: [], visits: 0 }], events: [{ id: 'flood', kind: 'flood', text: 'the water took the lower fields for three days', year: 20, tick: 228, witnesses: ['elder'], settlementId: 'home', motifs: [], citation }], knowledge: { version: 1, nodes: [form], lastTick: 900, scannedEvents: 1 } } };
 }
 function char(s: AmnesiacState, id: string) { const c = s.characters.find(c => c.id === id); if (!c) throw new Error(id); return c; }
 
@@ -40,7 +40,7 @@ describe('grief speech knowledge boundaries', () => {
   it('a child named in a witness list cannot remember an incident before birth', () => {
     const s = fixture(), young = char(s, 'young');
     const world = s.world; if (!world) throw new Error('world');
-    const changed = { ...s, world: { ...world, events: world.events?.map(e => ({ ...e, witnesses: ['young'] })) } };
+    const changed = { ...s, world: { ...world, events: (world.events ?? []).map(e => ({ ...e, witnesses: ['young'] })) } };
     expect(griefSpeech(changed, young, form).knowledge).toBe('form');
   });
   it('missing records stay unknown even for the author', () => {
