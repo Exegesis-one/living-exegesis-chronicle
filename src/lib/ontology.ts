@@ -55,7 +55,7 @@ const GEOGRAPHY_CORPUS: Record<string, string[]> = {
   ruins: ['wall', 'tomb', 'grave', 'stone', 'ancestor'],
 };
 /** Ordinary concepts every adult knows regardless of trade or region. */
-const EVERYDAY = ['shirt', 'coat', 'cloak', 'boot', 'bread', 'water', 'salt', 'rain', 'wind', 'sun', 'frost', 'house', 'door', 'hearth', 'roof', 'dog', 'hen', 'knife', 'pot', 'mother', 'father', 'child', 'family', 'neighbour', 'road', 'field', 'winter', 'summer'];
+export const EVERYDAY = ['shirt', 'coat', 'cloak', 'boot', 'bread', 'water', 'salt', 'rain', 'wind', 'sun', 'frost', 'house', 'door', 'hearth', 'roof', 'dog', 'hen', 'knife', 'pot', 'mother', 'father', 'child', 'family', 'neighbour', 'road', 'field', 'winter', 'summer'];
 
 const CATEGORY_OF = new Map<string, Category>();
 for (const [cat, words] of Object.entries(LEXICON) as [Category, string[]][]) for (const w of words) if (!CATEGORY_OF.has(w)) CATEGORY_OF.set(w, cat);
