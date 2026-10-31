@@ -42,7 +42,7 @@ function mediation(n: CulturalReplicator): { regime: PhraseRegime; modality: Mod
   switch (n.domain) {
     case 'technique': case 'architecture': case 'apparatus': return { regime: 'causal', modality: 'possible', reasoning: true };
     case 'precedent': return { regime: 'covenant', modality: n.payload.force === 'obligation' ? 'obligatory' : 'possible', reasoning: true };
-    case 'etiology': return { regime: 'mythic', modality: 'possible', reasoning: n.payload.cause !== 'unknown' };
+    case 'etiology': return { regime: n.payload.oral?.regime ?? 'mythic', modality: n.payload.oral?.modality === 'forbidden' || n.payload.oral?.modality === 'contingent' ? 'possible' : n.payload.oral?.modality ?? 'possible', reasoning: n.payload.cause !== 'unknown' };
     case 'ritual': return { regime: 'civic', modality: 'actual', reasoning: false };
     case 'counterform': return { regime: n.payload.species === 'grief' ? 'elegiac' : 'civic', modality: 'actual', reasoning: false };
     case 'lexicon': return { regime: 'mythic', modality: 'actual', reasoning: false };
