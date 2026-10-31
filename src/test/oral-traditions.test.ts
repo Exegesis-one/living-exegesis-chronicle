@@ -22,7 +22,7 @@ function node(s: AmnesiacState): EtiologyReplicator { const n = s.world?.knowled
 function told(input = oralFixture(), strength = 1): AmnesiacState {
   const s = ensureKnowledge(input), a = s.characters.find(c => c.id === 'keeper'), b = s.characters.find(c => c.id === 'child');
   if (!a || !b) throw Error('Missing people');
-  return transmit(s, a, b, { ...node(s), fidelity: 1 }, { sourceId: a.id, strength, prestige: 0, channels: ['kin'] }, 120);
+  return transmit(s, a, b, { ...node(s), fidelity: 1 }, { sourceId: a.id, strength, prestige: 0, envy: 0, notoriety: 0, channels: ['kin'] }, 120);
 }
 describe('atomic oral culture', () => {
   it('composes relations and operations separately from modality and response', () => {
@@ -54,7 +54,7 @@ describe('atomic oral culture', () => {
   it('dead teachers, self-telling and unborn listeners cannot transfer culture', () => {
     const s = ensureKnowledge(oralFixture()), a = s.characters[0], b = s.characters[1]; if (!a || !b) throw Error('people');
     const pairs: [CharacterCard, CharacterCard][] = [[{ ...a, diedAt: 100 }, b], [a, a], [a, { ...b, kin: { lineage: 'c', generation: 1, sex: 'f', bornYear: 15 } }]];
-    for (const [from, to] of pairs) expect(transmit(s, from, to, node(s), { sourceId: from.id, listenerId: to.id, strength: 1, prestige: 0, channels: ['kin'] }, 120)).toBe(s);
+    for (const [from, to] of pairs) expect(transmit(s, from, to, node(s), { sourceId: from.id, strength: 1, prestige: 0, envy: 0, notoriety: 0, channels: ['kin'] }, 120)).toBe(s);
   });
   it('fading or extinct present holders do not erase a childhood telling', () => { const s = told(), c = s.characters[1]; if (!c || !s.world) throw Error('child'); const gone = { ...s, world: { ticks: s.world.ticks, communities: s.world.communities, infill: s.world.infill }, characters: s.characters.map(p => ({ ...p, cultural: { positions: {} } })) }; expect(traditionsHeard(gone, c, 0)).toHaveLength(1); expect(incidentsOf(gone, c)).toHaveLength(1); });
   it('never infers a lived crisis merely from matching settlement and age', () => { const s = oralFixture(), c = s.characters[1]; if (!c || !s.world?.events?.[0]) throw Error('child'); const event = s.world.events[0]; s.world.events = [{ ...event, year: 8 }]; expect(incidentsOf(s, c)).toEqual([]); s.world.events = [{ ...event, year: 8, witnesses: ['child'] }]; expect(incidentsOf(s, c)).toHaveLength(1); });
