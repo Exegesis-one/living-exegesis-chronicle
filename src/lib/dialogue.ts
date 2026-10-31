@@ -1,3 +1,4 @@
+import { placeInquiry } from './place-speech';
 import { activityOf, angleOf, pastimeReply } from './pastime';
 import { familyRecognition } from './kinship';
 import { culturalInquiry } from './cultural-inquiry';
