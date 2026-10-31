@@ -58,6 +58,7 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
     const memory = result.state.characters.find(p => p.id === c.id)?.recollections?.at(-1)?.conversation;
     setS(result.state);
     if (memory) setSpoken({ id, question, memory });
+    void saveLocalBook(result.state);
   };
   const self = m.posits.filter(p => p.kind === 'self' || p.kind === 'inherited'), others = m.posits.filter(p => p.kind === 'other');
   const woven = new Set(hero?.woven ?? []);
