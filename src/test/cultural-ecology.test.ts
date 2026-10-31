@@ -88,6 +88,20 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     expect(state.holdings).toHaveLength(0);
     expect(state.fragments).toHaveLength(1);
   });
+  it('passes fragments through recorded generations without inventing carriers or keeping dead witnesses active', () => {
+    const { seeds, env } = fixture(1);
+    const generations: CulturalCarrier[] = Array.from({ length: 20 }, (_, i) => ({ id: `person-${i}`, bornYear: i * 15 - 20,
+      diedYear: i * 15 + 55, contacts: Array.from({ length: 20 }, (_, j) => `person-${j}`).filter(id => id !== `person-${i}`),
+      receptivity: 1, retention: 0.5, standing }));
+    let state = beginCulturalEcology(0, seeds, generations, env);
+    for (let i = 0; i < 300; i++) state = stepCulturalEcology(state, seeds, generations, env, 'generations');
+    const held = heldFragments(state);
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every(f => generations.some(c => c.id === f.carrierId && c.bornYear <= 300 && (c.diedYear ?? 0) > 300))).toBe(true);
+    expect(held.every(f => f.knowledge !== 'witnessed')).toBe(true);
+    expect(state.fragments.every(f => generations.some(c => c.id === f.carrierId && c.bornYear <= f.receivedYear))).toBe(true);
+    expect(state.fragments.some(f => f.carrierId === 'person-19' && f.parentId)).toBe(true);
+  });
   it('rejects ungrounded seeds and never rebinds through unrelated relations', () => {
     const { seeds, carriers, env } = fixture(1);
     expect(() => beginCulturalEcology(0, seeds, carriers, { ...env, relations: [] })).toThrow('Ungrounded');
@@ -155,7 +169,7 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     const nextEnv: EcologyEnvironment = { ...env, referents: [...env.referents, { id: 'bow', kind: 'practice' }, { id: 'erasure', kind: 'concept' }],
       relations: [...env.relations, { from: 'bow', to: 'erasure', kind: edge.kind, sourceId: 'council-interpretation' }],
       rebindings: carriers.filter(c => c.id !== seed.binding.carrierId).map(c => ({ seedId: seed.id, carrierId: c.id, roles: { a: 'bow', b: 'erasure' },
-        sourceIds: ['council-interpretation'], arrow: 'legitimates', regime: 'covenant', modality: 'obligatory' })) };
+        sourceIds: ['council-interpretation'], arrow: 'legitimates', regime: 'covenant', modality: 'obligatory', medium: 'custom' })) };
     let state = beginCulturalEcology(0, seeds, carriers, nextEnv);
     const first = state.fragments[0];
     if (!first) throw new Error('Missing ancestor');
@@ -166,6 +180,7 @@ describe('Bundle 2 deterministic cultural ecology', () => {
     expect(interpretiveDrift(first, rebound)).toEqual({ arrowChanged: true, modalityChanged: true, regimeChanged: true, referentsChanged: true });
     expect(rebound.binding.eventIds).toEqual([]);
     expect(rebound.relationSourceIds).toEqual(['council-interpretation']);
+    expect(rebound.medium).toBe('custom');
     expect(rebound.originEventIds).toEqual(['record-0']);
     expect(state.fragments.every(f => f.originEventIds.every(id => id === 'record-0'))).toBe(true);
     expect(heldFragments(state).every(f => f.reasonStrength < 0.12)).toBe(true);
