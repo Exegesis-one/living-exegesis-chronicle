@@ -51,7 +51,11 @@ export function SettlementBuildings({ buildings, renderInventory, s }: { s?: Amn
   </section>;
 }
 export function SpoliaNote({ building }: { building: SettlementBuilding }) {
-  if (building.salvagedFrom) return <p className="mt-1 text-sm text-indigo">Spolia: {building.salvagedFrom.material} from {building.salvagedFrom.donorName}.</p>;
-  if (building.state === 'salvaged') return <p className="mt-1 text-sm text-vermilion">Salvaged ruin · its material has been carried off for reuse.</p>;
-  return null;
+  const layers = epochsOf(building);
+  return <>
+    {layers.length > 1 && <div className="mt-2"><p className="label text-indigo">Layers of this place</p>
+      <ol className="mt-1 space-y-0.5 text-sm">{layers.map((e, i) => <li key={i}><span className="text-vermilion">{i === layers.length - 1 ? 'Now' : i === 0 ? 'First' : 'Then'}</span> · {e.use}{e.mode === 'reclaimed' ? ' (taken over from the ruin)' : e.mode === 'repurposed' ? ' (put to new work)' : ''}{e.year ? `, ${e.year}` : ''}</li>)}</ol></div>}
+    {building.salvagedFrom && <p className="mt-1 text-sm text-indigo">Spolia: {building.salvagedFrom.material} from {building.salvagedFrom.donorName}.</p>}
+    {building.state === 'salvaged' && <p className="mt-1 text-sm text-vermilion">Salvaged ruin · its material has been carried off for reuse.</p>}
+  </>;
 }

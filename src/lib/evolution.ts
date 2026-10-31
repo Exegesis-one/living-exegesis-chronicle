@@ -12,6 +12,7 @@ import { emergingCustoms, evolveCulture } from './culture';
 import { lifeOf } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
 import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
+import { isReclaimed, reclaimedUse, withEpoch } from './strata';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
@@ -94,12 +95,24 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
           events.push({ id: `repurpose-${b.id}-${tick}`, year, tick, kind: 'repurpose', text, motifs: ['memory'], citation: { ...b.citation, note: text }, settlementId: g.id, witnesses: [need.builder!.id] });
           note(`Repurposed: ${b.name}`, text, { ...b.citation, note: text });
           const { state: _s, since: _t, ...rest } = b;
-          return [{ ...rest, use: need.use, formerUse: b.use ?? b.kind, builderId: need.builder!.id, description: text }];
+          return [{ ...rest, use: need.use, formerUse: b.use ?? b.kind, builderId: need.builder!.id, description: text, epochs: withEpoch(b, { use: need.use, name: b.name, builderId: need.builder!.id, year, tick, mode: 'repurposed' }) }];
         }
         return [{ ...b, state: 'ruined' as const, since: tick, description: `${b.description} It has fallen to ruin.` }];
       }
-      // Matter remains: a ruin is quarried for usable material, never deleted from the world.
       if (b.state === 'ruined' && tick - (b.since ?? tick) >= NEGLECT_TICKS * 2) {
+        // A shell people still gather in gets a second, social life on the same site instead of being quarried.
+        if (isReclaimed(b, g.residents.length)) {
+          const r = reclaimedUse(b);
+          const who = g.residents.map(id => chars.get(id)).find((c): c is CharacterCard => !!c);
+          if (who) {
+            const text = `Neighbours took over the ruin of ${b.name} as a ${r.use}: ${r.detail}.`;
+            events.push({ id: `reclaim-${b.id}-${tick}`, year, tick, kind: 'repurpose', text, motifs: ['memory'], citation: { ...b.citation, note: text }, settlementId: g.id, witnesses: g.residents.slice(0, 3) });
+            note(`Reclaimed: ${b.name}`, text, { ...b.citation, note: text });
+            const { state: _s, since: _t, ...rest } = b;
+            return [{ ...rest, use: r.use, formerUse: b.use ?? b.kind, builderId: who.id, description: `${b.description} ${text}`, epochs: withEpoch(b, { use: r.use, name: b.name, builderId: who.id, year, tick, mode: 'reclaimed' }) }];
+          }
+        }
+        // Matter remains: a ruin is quarried for usable material, never deleted from the world.
         const material = spoliaMaterial(b);
         const text = `The ruin of ${b.name} was quarried for its ${material}.`;
         events.push({ id: `salvage-${b.id}-${tick}`, year, tick, kind: 'salvage', text, motifs: ['memory'], citation: { ...b.citation, note: text }, settlementId: g.id, witnesses: g.residents.slice(0, 2) });
