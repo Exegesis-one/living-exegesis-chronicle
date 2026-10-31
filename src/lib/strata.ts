@@ -40,6 +40,5 @@ export function isReclaimed(b: Pick<SettlementBuilding, 'id'>, residents: number
 /** The identity an observer knows the place by: the oldest stratum still current when they were eight. */
 export function rememberedEpoch(b: SettlementBuilding, observerBornYear: number): BuildingEpoch {
   const ep = epochsOf(b), seen = observerBornYear + 8;
-  for (let i = 0; i < ep.length; i++) if (i === ep.length - 1 || ep[i + 1].year > seen) return ep[i];
-  return ep[ep.length - 1];
+  return ep.find((_, i) => i === ep.length - 1 || ep[i + 1]!.year > seen) ?? ep[ep.length - 1]!;
 }
