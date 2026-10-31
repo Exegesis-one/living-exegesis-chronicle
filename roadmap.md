@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Performance and safer local saves
+- [ ] Cache repeated map projections and immutable passage comparisons without changing geography or text semantics.
+- [ ] Remove redundant simulation ledger work while preserving deterministic active-time results.
+- [ ] Move large books to IndexedDB with ordered background saves, legacy migration, and shared wiki loading; retain file export.
+- [ ] Run regression tests and verify populated-book play, map interaction, saving, wiki navigation and reload.
 ## Grief counterforms in living speech
 - [x] Derive young, adult and elder grief voices from held forms and actual witness/transmission provenance; never grant memories by age alone.
 - [x] Wire sayings and bounded follow-ups into visits and resident pages (no restored text box), with clickable Compendium excavation of recorded origins.
