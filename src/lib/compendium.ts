@@ -69,7 +69,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   for (const i of s.items ?? []) if (i.owner.kind === 'character' && i.owner.id === c.id) add({ entityId: i.id, text: i.name, kind: 'item', contact: { kind: 'direct', why: i.description.split('. ').slice(1, 2).join('').replace(/\.$/, '') || 'In their keeping' } });
   if (site && s.places.length) for (const l of localLineages(s, site)) add({ entityId: l.id, text: l.name, kind: 'specimen', contact: { kind: 'direct', why: `Lives on the ground around ${g.name}` } });
   // Concepts enter through recorded work, not an occupation/terrain dictionary or kit.
-  if (job && log.some(e => e.kind === 'craft' || e.kind === 'gather')) add({ entityId: `concept:${job}`, text: job, kind: 'concept', contact: { kind: 'direct', why: 'Practised in their retained work log' } });
+  if (job && log.some(e => e.kind === 'craft' || e.kind === 'environment')) add({ entityId: `concept:${job}`, text: job, kind: 'concept', contact: { kind: 'direct', why: 'Practised in their retained work log' } });
   for (const b of c.attentional?.beliefs ?? []) add({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice', contact: b.status === 'received' ? { kind: 'inherited', why: 'Received from another' } : { kind: 'direct', why: 'Their own reading' } });
   for (const n of adoptedReplicators(s, c)) {
     const from = c.cultural?.positions[n.id]?.fromId, source = from ? s.characters.find(x => x.id === from) : undefined;
@@ -107,7 +107,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
         add('social', r?.words ?? renderReplicator(s, replicator), r ? `Actually heard in year ${r.year}${giver ? ` from ${characterName(giver, 0)}` : ''}` : 'Witness’s own reading, not established cause', 0.85, r?.id ?? replicator.id);
         if (r?.habit) add('social', r.habit, `Response to that telling at age ${r.age}`, 0.85, r.id);
         if (replicator.originPersonId === c.id) add('mythic', originDescription(s, replicator), 'Witness record, not proof of interpretation', 0.8, replicator.payload.eventId);
-        return { entityId: replicator.id, entityText, subjectKey: replicator.id, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], contact: term.contact };
+        return { entityId: replicator.id, entityText, subjectKey: replicator.id, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], ...(term.contact ? { contact: term.contact } : {}) };
       }
       const position = c.cultural?.positions[replicator.id];
       const source = s.characters.find(p => p.id === position?.fromId);

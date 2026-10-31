@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { beginAmnesiac, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
+import { emptyAmnesiac, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { incidentBeliefs, bodilyClaim, bodilyReply } from '@/lib/bodily-beliefs';
 import { incidentsOf } from '@/lib/upbringing';
 import { webOf } from '@/lib/belief-web';
@@ -9,8 +9,9 @@ import { freshLesson, lessonTurn } from '@/lib/instruction';
 let s: AmnesiacState;
 let c: CharacterCard;
 beforeAll(() => {
-  let i = 0;
-  s = beginAmnesiac(() => [0.1, 0.3, 0.7][i++ % 3] ?? 0.1, 60);
+  const citation = { text: 'Water.', cite: 'Ecclesiastes 1.1.1', note: '' };
+  const child: CharacterCard = { id: 'witness', communityId: 'g', entries: [{ section: 'Basics', field: 'Name', value: 'Witness', points: null, citation, chapter: 1 }], kin: { lineage: 'w', generation: 1, sex: 'f', bornYear: -10 } };
+  s = { ...emptyAmnesiac(), characters: [child], world: { ticks: 120, communities: [{ id: 'g', name: 'Ford', siteId: 'site', residents: [child.id], customs: [], visits: 0 }], infill: [], events: [{ id: 'lived-flood', kind: 'flood', year: 0, text: 'Water crossed the fields', motifs: [], citation, witnesses: [child.id], settlementId: 'g' }] } };
   const resident = s.characters.find(x => incidentsOf(s, x).length > 0);
   if (!resident) throw new Error('Expected a resident with childhood experience');
   c = resident;

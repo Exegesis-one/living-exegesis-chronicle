@@ -16,13 +16,13 @@ export function oralFixture(): AmnesiacState {
   return { ...emptyAmnesiac(), characters: [person('keeper', -30), person('child', 0), person('unmet', -25)], world: { ticks: 120,
     events: [{ id: 'flood1', year: 3, kind: 'flood', text: 'Water covered the lower fields.', witnesses: ['keeper'], settlementId: 'g1', motifs: [], citation: cit }],
     communities: [{ id: 'g1', name: 'Marshend', siteId: 's1', residents: ['keeper', 'child', 'unmet'], customs: [], visits: 0 }],
-    infill: [{ id: 's1', name: 'Marshend', terrain: 'marsh', x: 40, y: 40, anchors: [], rule: '' }], buildings: [] } } as AmnesiacState;
+    infill: [{ id: 's1', name: 'Marshend', terrain: 'marsh', description: 'Marsh ground.', x: 40, y: 40, anchors: [], rule: '' }], buildings: [] } } as AmnesiacState;
 }
 function node(s: AmnesiacState): EtiologyReplicator { const n = s.world?.knowledge?.nodes.find(n => n.domain === 'etiology'); if (!n || n.domain !== 'etiology') throw Error('Missing account'); return n; }
 function told(input = oralFixture(), strength = 1): AmnesiacState {
   const s = ensureKnowledge(input), a = s.characters.find(c => c.id === 'keeper'), b = s.characters.find(c => c.id === 'child');
   if (!a || !b) throw Error('Missing people');
-  return transmit(s, a, b, { ...node(s), fidelity: 1 }, { sourceId: a.id, listenerId: b.id, strength, prestige: 0, channels: ['kin'] }, 120);
+  return transmit(s, a, b, { ...node(s), fidelity: 1 }, { sourceId: a.id, strength, prestige: 0, channels: ['kin'] }, 120);
 }
 describe('atomic oral culture', () => {
   it('composes relations and operations separately from modality and response', () => {
@@ -49,14 +49,15 @@ describe('atomic oral culture', () => {
   });
   it('opposition records rejection without making a childhood habit', () => { const s = told(oralFixture(), -1), c = s.characters[1]; if (!c) throw Error('child'); expect(c.oralReceipts?.[0]?.accepted).toBe(false); expect(incidentsOf(s, c)).toEqual([]); });
   it('adults and unknown birth dates never acquire asserted childhood incidents', () => {
-    for (const born of [-30, undefined]) { const f = oralFixture(); f.characters = f.characters.map(c => c.id === 'child' ? { ...c, kin: born === undefined ? undefined : { lineage: 'c', generation: 1, sex: 'f', bornYear: born } } : c); const s = told(f), c = s.characters[1]; if (!c) throw Error('child'); expect(incidentsOf(s, c)).toEqual([]); }
+    for (const born of [-30, undefined]) { const f = oralFixture(); f.characters = f.characters.map(c => c.id === 'child' ? { ...c, kin: { lineage: 'c', generation: 1, sex: 'f', ...(born === undefined ? {} : { bornYear: born }) } } : c); const s = told(f), c = s.characters[1]; if (!c) throw Error('child'); expect(incidentsOf(s, c)).toEqual([]); }
   });
   it('dead teachers, self-telling and unborn listeners cannot transfer culture', () => {
     const s = ensureKnowledge(oralFixture()), a = s.characters[0], b = s.characters[1]; if (!a || !b) throw Error('people');
-    for (const [from, to] of [[{ ...a, diedAt: 100 }, b], [a, a], [a, { ...b, kin: { lineage: 'c', generation: 1, sex: 'f' as const, bornYear: 15 } }]]) expect(transmit(s, from, to, node(s), { sourceId: from.id, listenerId: to.id, strength: 1, prestige: 0, channels: ['kin'] }, 120)).toBe(s);
+    const pairs: [CharacterCard, CharacterCard][] = [[{ ...a, diedAt: 100 }, b], [a, a], [a, { ...b, kin: { lineage: 'c', generation: 1, sex: 'f', bornYear: 15 } }]];
+    for (const [from, to] of pairs) expect(transmit(s, from, to, node(s), { sourceId: from.id, listenerId: to.id, strength: 1, prestige: 0, channels: ['kin'] }, 120)).toBe(s);
   });
-  it('fading or extinct present holders do not erase a childhood telling', () => { const s = told(), c = s.characters[1]; if (!c || !s.world) throw Error('child'); const gone = { ...s, world: { ...s.world, knowledge: undefined }, characters: s.characters.map(p => ({ ...p, cultural: undefined })) }; expect(traditionsHeard(gone, c, 0)).toHaveLength(1); expect(incidentsOf(gone, c)).toHaveLength(1); });
-  it('never infers a lived crisis merely from matching settlement and age', () => { const s = oralFixture(), c = s.characters[1]; if (!c || !s.world?.events?.[0]) throw Error('child'); s.world.events = [{ ...s.world.events[0], year: 8 }]; expect(incidentsOf(s, c)).toEqual([]); s.world.events = [{ ...s.world.events[0], witnesses: ['child'] }]; expect(incidentsOf(s, c)).toHaveLength(1); });
+  it('fading or extinct present holders do not erase a childhood telling', () => { const s = told(), c = s.characters[1]; if (!c || !s.world) throw Error('child'); const gone = { ...s, world: { ticks: s.world.ticks, communities: s.world.communities, infill: s.world.infill }, characters: s.characters.map(p => ({ ...p, cultural: { positions: {} } })) }; expect(traditionsHeard(gone, c, 0)).toHaveLength(1); expect(incidentsOf(gone, c)).toHaveLength(1); });
+  it('never infers a lived crisis merely from matching settlement and age', () => { const s = oralFixture(), c = s.characters[1]; if (!c || !s.world?.events?.[0]) throw Error('child'); const event = s.world.events[0]; s.world.events = [{ ...event, year: 8 }]; expect(incidentsOf(s, c)).toEqual([]); s.world.events = [{ ...event, year: 8, witnesses: ['child'] }]; expect(incidentsOf(s, c)).toHaveLength(1); });
   it('oral articles retain the telling without granting the child origin knowledge', () => { const s = told(), c = s.characters[1]; if (!c) throw Error('child'); const entry = buildCompendiumEntry(s, c, node(s).id, 'Kept words'); expect(entry.layers.some(l => l.text.includes('Water covered'))).toBe(false); expect(entry.layers[0]?.provenance).toContain('year 11'); expect(epistemicTerms(s, c).some(t => t.entityId === 'unmet')).toBe(false); });
   it('quirks change ordinary inquiry and perception without changing the ledger', () => { const before = oralFixture(), s = told(before), c = s.characters[1]; if (!c) throw Error('child'); expect(bodilyReply(s, c, 'What are your habits?')?.body).toContain('keeper'); expect(perceptionOf(s, c, 'threshold').aversion).toBe(0.8); expect(s.world?.events).toEqual(before.world?.events); });
   it('saved/reloaded books retain receipts and never retell on the same cadence', () => { const s = told(), loaded = decodeBook(encodeBook(s)), c = loaded.characters.find(c => c.id === 'child'); if (!c) throw Error('child'); expect(c.oralReceipts).toEqual(s.characters[1]?.oralReceipts); expect(incidentsOf(loaded, c)).toEqual(incidentsOf(s, s.characters[1] ?? c)); const once = growTransmission(loaded); expect(growTransmission(once)).toBe(once); });

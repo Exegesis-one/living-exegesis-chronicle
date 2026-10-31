@@ -48,24 +48,20 @@ export function concresce(s: AmnesiacState, listener: CharacterCard, a: Cultural
   if (s.world.knowledge.nodes.some(n => n.id === id) || s.world.knowledge.nodes.filter(n => n.familyId === ritual.familyId).length >= MAX_VARIANTS_PER_FAMILY) return undefined;
   return { ...ritual, id, parentIds: parents, contributorId: listener.id, fromId: ritual.contributorId, communityId: listener.communityId ?? ritual.communityId, tick, generation: Math.max(a.generation, b.generation) + 1, extinctAt: undefined, fidelity: unit(Math.min(a.fidelity, b.fidelity) * 0.95), salience: unit(Math.max(a.salience, b.salience) + 0.1), payload: { ...ritual.payload, participation: other.domain === 'technique' ? 'craft' : ritual.payload.participation, frequency: 'season', binding: { domain: other.domain, nodeId: other.id } } };
 }
-function sourceWith(node: CulturalReplicator, source: CharacterCard, tick: number): CharacterCard { return { ...source, cultural: { ...source.cultural, positions: { ...source.cultural?.positions, [node.id]: { attention: 0.8, adoption: 0.8, rejection: 0, tick } } } }; }
 export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number): AmnesiacState {
   const graph = s.world?.knowledge;
   if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick < node.tick || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
-  if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && r.nodeId === node.id)) return s;
-  // Old accounts may acquire an oral interpretation now, never retroactive hearing.
-  if (node.domain === 'etiology' && !node.payload.oral) {
-    const event = ledgerOf(s).find(e => e.id === node.payload.eventId);
-    const g = s.world.communities.find(g => g.id === event?.settlementId);
-    const oral = event && g ? composeOral(event, g) : undefined;
-    if (oral) {
-      const converted = mutateReplicator({ ...node, payload: { ...node.payload, oral } }, listener, tick, s);
-      return transmit({ ...s, world: { ...s.world, knowledge: { ...graph, nodes: [...graph.nodes, converted] } }, characters: s.characters.map(c => c.id === source.id ? { ...c, cultural: { ...c.cultural, positions: { ...c.cultural?.positions, [converted.id]: { attention: 0.8, adoption: 0.8, rejection: 0, tick } } } } : c) }, sourceWith(converted, source, tick), listener, converted, influence, tick);
-    }
-  }
+  if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && (r.nodeId === node.id || (node.domain === 'etiology' && r.eventId === node.payload.eventId)))) return s;
   const pressure = mutationPressure(node, listener); const h = hash(`${node.id}:${source.id}:${listener.id}:${tick}:copy`);
   const family = graph.nodes.filter(n => n.familyId === node.familyId);
-  const candidate = h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
+  let candidate = h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
+  // A legacy account first becomes oral during this real encounter, never on load.
+  if (node.domain === 'etiology' && !node.payload.oral && influence.strength > 0 && family.length < MAX_VARIANTS_PER_FAMILY) {
+    const event = ledgerOf(s).find(e => e.id === node.payload.eventId);
+    const community = s.world.communities.find(g => g.id === event?.settlementId);
+    const oral = event && community ? composeOral(event, community) : undefined;
+    if (oral) candidate = mutateReplicator({ ...node, payload: { ...node.payload, oral } }, listener, tick, s);
+  }
   const old = listener.cultural?.positions[candidate.id] ?? { attention: 0, adoption: 0, rejection: 0, tick };
   const fitness = selectionPressure(s, listener, candidate).fitness;
   const opposition = influence.strength < 0;
