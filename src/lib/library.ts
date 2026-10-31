@@ -46,8 +46,16 @@ export function motifs(text: string): Motif[] {
  const rules: Record<Motif, RegExp> = { memory: /memory|remember|forgot|dead|grave|buried|ashes|urn|time/i, water: /water|sea|whale|river|tide|ocean|ship|fish/i, power: /king|prince|power|rule|tyran|law|ambition|honour|pride/i, faith: /god|soul|heaven|angel|faith|holy|spirit|prayer/i };
  return (Object.keys(rules) as Motif[]).filter(k => rules[k].test(text));
 }
+const motifPassages = new Map<Motif, Passage[]>();
 export function passageForMotif(motif: Motif, seed: number): Passage {
- const choices: Passage[] = [];
- for (const b of corpus) { const book = getBook(b.id); b.paragraphs.forEach((_, i) => { const page = Math.floor(i / 4) + 1, paragraph = i % 4 + 1; getParagraph(book, page, paragraph).forEach((text, j) => { if (motifs(text).includes(motif)) { const base = { book, page, paragraph, sentence: j + 1 }; choices.push({ ...base, text, cite: cite(base) }); } }); }); }
+ if (!motifPassages.size) {
+   for (const m of ['memory', 'water', 'power', 'faith'] as Motif[]) motifPassages.set(m, []);
+   for (const b of corpus) { const book = getBook(b.id); b.paragraphs.forEach((_, i) => { const page = Math.floor(i / 4) + 1, paragraph = i % 4 + 1; getParagraph(book, page, paragraph).forEach((text, j) => {
+     const base = { book, page, paragraph, sentence: j + 1 };
+     const passage = { ...base, text, cite: cite(base) };
+     for (const m of motifs(text)) motifPassages.get(m)?.push(passage);
+   }); }); }
+ }
+ const choices = motifPassages.get(motif) ?? [];
  return choices[Math.floor(rng(seed)() * choices.length)] ?? drawPassage(seed);
 }
