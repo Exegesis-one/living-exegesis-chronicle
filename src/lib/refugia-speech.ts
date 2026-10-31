@@ -3,6 +3,7 @@ import { characterName, chronicleYear, type AmnesiacState, type CharacterCard } 
 import { adoptedReplicators, renderReplicator, tradeOf, type CulturalReplicator } from './replicators';
 import { griefPhrase, griefSpeech } from './counterform-speech';
 import { parseSpeech } from './speech';
+import { definitionAsked } from './dictionary';
 
 export interface RefugeForm {
   id: string;
@@ -42,6 +43,7 @@ export function refugeInPassing(s: AmnesiacState, c: CharacterCard): RefugeForm 
   return forms.find(f => f.medium === 'sound') ?? forms.find(f => f.medium === 'household') ?? forms[0];
 }
 export function refugeInquiry(s: AmnesiacState, c: CharacterCard, asked: string, previousId?: string): { id: string; body: string; phrase: string } | undefined {
+  if (definitionAsked(asked)) return undefined;
   if (['offer', 'threat', 'insult', 'request', 'trade', 'declaration', 'promise', 'confession'].includes(parseSpeech(asked).act)) return undefined;
   const q = plain(asked), forms = refugeForms(s, c);
   const quoted = asked.match(/[“"]([^”"]+)[”"]/)?.[1];
