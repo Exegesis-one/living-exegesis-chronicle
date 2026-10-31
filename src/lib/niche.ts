@@ -143,7 +143,7 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
   for (const c of people) counts[tradeOf(c)] = (counts[tradeOf(c)] ?? 0) + 1;
   return {
     ground: groundOf(s, community), counts, coins: people.reduce((n, c) => n + (c.life?.coins ?? 0), 0), population: people.length,
-    resentment: community.resentment ?? 0, uses: (s.world?.buildings ?? []).filter(b => b.communityId === community.id && b.state !== 'ruined').map(b => b.use ?? b.kind),
+    resentment: community.resentment ?? 0, uses: (s.world?.buildings ?? []).filter(b => b.communityId === community.id && (b.state !== 'ruined' && b.state !== 'salvaged')).map(b => b.use ?? b.kind),
     resources: (() => {
       const home = s.world?.infill.find(p => p.id === community.siteId); if (!home) return [];
       const reach = activeApparatusEffects(s, community).surveyReach;

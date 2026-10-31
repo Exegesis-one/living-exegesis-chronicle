@@ -49,7 +49,7 @@ export function extractGenerationSignals(s: AmnesiacState, g: Community, start: 
 export function currentSignals(s: AmnesiacState, g: Community): SignalVector {
   const people = s.characters.filter(c => c.diedAt === undefined && g.residents.includes(c.id));
   const n = Math.max(1, people.length), bs = (s.world?.buildings ?? []).filter(b => b.communityId === g.id);
-  const workshops = bs.filter(b => b.kind === 'workshop' && b.completedTick !== undefined && b.state !== 'ruined');
+  const workshops = bs.filter(b => b.kind === 'workshop' && b.completedTick !== undefined && (b.state !== 'ruined' && b.state !== 'salvaged'));
   const material = people.reduce((a, c) => a + clampUnit((3 - lifeOf(c).food) / 3), 0) / n;
   const neglect = bs.filter(b => b.state !== undefined).length / Math.max(1, bs.length);
   const stress = people.reduce((a, c) => a + pressureOf(s, c) / 10, 0) / n;

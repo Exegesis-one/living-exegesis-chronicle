@@ -69,7 +69,7 @@ export function factQuery(s: AmnesiacState, c: CharacterCard, text: string): Fac
       : { relation: 'Location(town)', holds: true, claim: `${m.town.name} is ${bearing(s, home, m.town.id)}`, ground: 'that is the way people walk to it' };
     const noun = where.replace(/^(the|a|an|your|some)\s+/, '').split(' ')[0]?.replace(/s$/, '') ?? '';
     if (noun.length > 2) {
-      const blds = (s.world?.buildings ?? []).filter(b => b.completedTick !== undefined && b.state !== 'ruined' && `${b.name} ${b.use ?? ''}`.toLowerCase().split(/[^a-z]+/).some(w => w.replace(/s$/, '') === noun));
+      const blds = (s.world?.buildings ?? []).filter(b => b.completedTick !== undefined && (b.state !== 'ruined' && b.state !== 'salvaged') && `${b.name} ${b.use ?? ''}`.toLowerCase().split(/[^a-z]+/).some(w => w.replace(/s$/, '') === noun));
       const mine = blds.find(b => b.communityId === home), other = blds.find(b => b.communityId !== home);
       if (mine) return { relation: 'Stands(building)', holds: true, claim: `${mine.name} stands here in ${here?.name ?? 'this place'}`, ground: `${by(mine.builderId) ? nm(by(mine.builderId)!) : 'someone before my time'} raised it` };
       if (other) return { relation: 'Stands(building)', holds: true, claim: `there is none here, but ${townOf(s, other.communityId)?.name ?? 'another place'} has ${other.name}`, ground: `that is ${bearing(s, home, other.communityId)}` };

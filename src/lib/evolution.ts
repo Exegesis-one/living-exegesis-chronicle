@@ -75,7 +75,7 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
     const mine = buildings.filter(b => b.communityId === g.id);
     // Lifecycle: an absent maker's workshop is neglected, then repurposed for a waiting need, or left to ruin and cleared.
     const present = new Set(g.residents);
-    const live = (b: SettlementBuilding) => b.state !== 'ruined';
+    const live = (b: SettlementBuilding) => (b.state !== 'ruined' && b.state !== 'salvaged');
     const borrowed = g.residents.flatMap(id => { const c = chars.get(id); return c ? adoptedReplicators(input, c).filter(n => n.domain === 'apparatus').map(n => ({ use: n.payload.building, detail: n.payload.detail, builder: c })) : []; }).filter(w => !mine.some(b => live(b) && b.use === w.use));
     const wanted = [
       ...g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c).map(c => ({ c, n: nicheOf(tradeOf(c)) })).filter(x => x.n && !mine.some(b => live(b) && b.use === x.n!.building)).map(x => ({ use: x.n!.building, detail: x.n!.detail, builder: x.c })),
@@ -137,7 +137,7 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       else if (trade === 'fence') { rl = { ...rl, coins: (rl.coins ?? 0) + 1 }; text = `${rn} moved stolen goods through ${g.name} under ${mn}'s nose`; }
       else continue;
       r = { ...r, life: rl }; m = { ...m, life: ml, bonds: { ...(m.bonds ?? {}), [r.id]: Math.max(-5, (m.bonds?.[r.id] ?? 0) - 1) } };
-      const jail = buildings.find(b => b.communityId === g.id && b.use === 'jail' && b.completedTick !== undefined && b.state !== 'ruined');
+      const jail = buildings.find(b => b.communityId === g.id && b.use === 'jail' && b.completedTick !== undefined && (b.state !== 'ruined' && b.state !== 'salvaged'));
       const caught = constable && jail && constable.id !== r.id && seed % 3 === 0;
       if (caught) { r = { ...r, life: { ...lifeOf(r), morale: Math.max(0, lifeOf(r).morale - 2), coins: Math.max(0, (lifeOf(r).coins ?? 0) - 2) } }; text += `; ${characterName(constable, 0)} the constable caught them and locked them in the jail`; }
       put(log(r, text, m.id)); put(log(m, text, r.id));
