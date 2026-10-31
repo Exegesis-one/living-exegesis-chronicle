@@ -136,7 +136,7 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     ? refugeInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
   if (refuge) {
     const said = cohereResponse(refuge.body);
-    return { body: `“${said}”`, intent: 'cultural', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+    return { body: `“${said}”`, intent: 'cultural', memory: { ...prior, culturalExchange: undefined, attention: undefined, reading: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
       fact: { topic: refuge.phrase, claim: said, source: 'interpretation' }, thread: { kind: 'cultural', id: refuge.id } } };
   }
   const grief = context.kind === 'ambient' ? counterformInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
