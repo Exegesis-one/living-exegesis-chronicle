@@ -50,6 +50,7 @@ export const STRESS_AXES = [
   ['grief', 'continuance'], ['known', 'unknown'],
 ] as const;
 export interface LocalReferent { readonly id: string; readonly kind: 'person' | 'place' | 'building' | 'event' | 'practice' | 'concept' }
+export interface LocalRelation extends ConceptRelation { readonly sourceId: string }
 export interface SeedBinding {
   readonly id: string;
   readonly clusterId: string;
@@ -70,6 +71,19 @@ export function validBinding(cluster: ConceptCluster, binding: SeedBinding, refe
     Object.keys(binding.roles).length === cluster.nodes.length &&
     cluster.nodes.every(n => ids.has(binding.roles[n.id] ?? '')) &&
     new Set(Object.values(binding.roles)).size === cluster.nodes.length;
+}
+/** Structural well-formedness alone is insufficient: the local binding must carry the edges. */
+export function coherentBinding(cluster: ConceptCluster, binding: SeedBinding, referents: readonly LocalReferent[], relations: readonly LocalRelation[]): boolean {
+  return validBinding(cluster, binding, referents) && cluster.relations.every(edge => relations.some(local =>
+    local.from === binding.roles[edge.from] && local.to === binding.roles[edge.to] &&
+    local.kind === edge.kind && local.sourceId.trim().length > 0));
+}
+/** Explicit caller-driven rebinding; no generations, witnesses or events are fabricated. */
+export function rebindSeed(cluster: ConceptCluster, parent: SeedBinding, next: Pick<SeedBinding, 'id' | 'carrierId' | 'roles' | 'eventIds'>,
+  referents: readonly LocalReferent[], relations: readonly LocalRelation[]): SeedBinding | undefined {
+  if (parent.clusterId !== cluster.id || !next.id || next.id === parent.id) return undefined;
+  const binding: SeedBinding = { ...next, roles: { ...next.roles }, eventIds: [...next.eventIds], clusterId: cluster.id, parentIds: [parent.id] };
+  return coherentBinding(cluster, binding, referents, relations) ? binding : undefined;
 }
 export type TypologicalOperator = 'parallels' | 'inverts' | 'causes' | 'fulfills' | 'reinterprets' | 'descends_from' | 'contradicts' | 'absorbs';
 export interface TypologicalLink {
@@ -92,6 +106,7 @@ export interface FitnessInputs {
   readonly salience: number;
   readonly candidateBindings: readonly SeedBinding[];
   readonly referents: readonly LocalReferent[];
+  readonly localRelations: readonly LocalRelation[];
 }
 const unit = (n: number) => Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
 export interface CulturalFitness {
@@ -104,7 +119,7 @@ export interface CulturalFitness {
 export function culturalFitness(cluster: ConceptCluster, input: FitnessInputs): CulturalFitness {
   const support = Number.isFinite(input.supported) ? Math.max(0, input.supported) : 0;
   const defeat = Number.isFinite(input.defeated) ? Math.max(0, input.defeated) : 0;
-  const coherent = new Set(input.candidateBindings.filter(b => validBinding(cluster, b, input.referents))
+  const coherent = new Set(input.candidateBindings.filter(b => coherentBinding(cluster, b, input.referents, input.localRelations))
     .map(b => JSON.stringify(cluster.nodes.map(n => [n.id, b.roles[n.id]])))).size;
   return {
     inferentialFitness: support + defeat === 0 ? null : support / (support + defeat),
