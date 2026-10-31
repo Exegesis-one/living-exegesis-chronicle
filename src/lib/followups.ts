@@ -3,6 +3,8 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import type { ConversationMemory } from './dialogue';
 import { cluesNow } from './clues';
 import { legalEscalation } from './jurisdiction';
+import { culturalAccount } from './cultural-apparatus';
+import { scholarQuestion } from './scholar-speech';
 
 export interface FollowUp { id: string; label: string; question: string; kind: 'deepen' | 'evidence' | 'origin' | 'repair' | 'action' | 'clue'; residentId?: string }
 export function conversationOf(c: CharacterCard): ConversationMemory | undefined {
@@ -44,6 +46,23 @@ export function followUps(s: AmnesiacState, c: CharacterCard, memory = conversat
     return out.slice(0, 4);
   }
   const a = memory?.attention;
+  if (memory?.thread?.kind === 'cultural') {
+    const exchange = memory.culturalExchange;
+    if (exchange?.nodeId === memory.thread.id) {
+      add('cultural-grounds', 'Ask for their grounds', 'Why?', 'deepen');
+      add('cultural-source', 'Ask what they know', 'How do you know that?', 'evidence');
+      add('cultural-reconsider', 'What could change?', 'What would change your mind?', 'repair');
+      add('cultural-keep', 'What survives?', 'What do you still keep?', 'deepen');
+      return out;
+    }
+    const j = s.scholarJudgments?.find(j => j.residentId === c.id && j.nodeId === memory.thread?.id);
+    const account = j ? culturalAccount(s, c, j.nodeId) : undefined;
+    if (j && account) add('share-reading', 'Put your reading to them', scholarQuestion(j, account.title), 'repair');
+    add('cultural-origin', 'Ask where it came from', 'How did you learn this practice?', 'origin');
+    add('cultural-register', 'Ask what it establishes', 'What kind of reason is this?', 'evidence');
+    add('cultural-dissent', 'Ask who disagrees', 'Who disagrees?', 'deepen');
+    return out.slice(0, 4);
+  }
   if (a) {
     const step = a.trail[a.cursor];
     if (!a.exhausted && step?.nextId && a.trail.some(n => n.id === step.nextId && legalEscalation(a.layer, n.layer))) add('deeper', 'Follow the reason', 'Why?', 'deepen');

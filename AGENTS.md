@@ -13,7 +13,7 @@
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
 - Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
 - Stable source addresses and immutable citations/manuscripts ground revelations in discovered evidence; passage/ledger caches invalidate by array identity.
-- Pure relational foundations feed `cultural-apparatus.ts` over existing holdings; optional Scholar readings and nonexclusive council demarcations never become history or authority. See `src/lib/AGENTS.md`.
+- `cultural-apparatus.ts` reads held forms; `scholar-speech.ts` voices keeper responses. Readings and council scopes never become history or authority. See `src/lib/AGENTS.md`.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.

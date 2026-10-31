@@ -3,11 +3,25 @@ import { Button } from '@/components/ui/button';
 import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
 import { culturalAccount, recordScholarJudgment, scholarMoveAvailable, REGIME_LABELS, SCHOLAR_MOVES } from '@/lib/cultural-apparatus';
 import { WikiLink } from './WikiLink';
+import { askOwnQuestion } from '@/lib/dispute';
+import { conversationOf, followUps } from '@/lib/followups';
+import { scholarQuestion } from '@/lib/scholar-speech';
+import { DialogueReply } from './DialogueReply';
+import { heroOf } from '@/lib/encounter';
 
 export function CulturalApparatus({ s, c, nodeId, setS }: { s: AmnesiacState; c: CharacterCard; nodeId: string; setS: (s: AmnesiacState) => void | Promise<void> }) {
   const account = culturalAccount(s, c, nodeId);
   const saved = s.scholarJudgments?.find(j => j.nodeId === nodeId && j.residentId === c.id);
   const [note, setNote] = useState(saved?.note ?? ''), [status, setStatus] = useState(''), [saving, setSaving] = useState(false);
+  const memory = conversationOf(c);
+  const spoken = memory?.thread?.kind === 'cultural' && memory.culturalExchange?.nodeId === nodeId ? memory : undefined;
+  const canSpeak = c.diedAt === undefined && heroOf(s)?.id !== c.id;
+  const speak = async (question: string) => {
+    setSaving(true);
+    try { await setS(askOwnQuestion(s, c.id, question).state); setStatus('Reading discussed.'); }
+    catch { setStatus('The conversation could not be saved.'); }
+    finally { setSaving(false); }
+  };
   if (!account) return null;
   const percent = (n: number) => `${Math.round(n * 100)}%`;
   return <section aria-label="Cultural evidence trail" className="space-y-3 border-t border-ink/30 pt-4">
@@ -32,7 +46,13 @@ export function CulturalApparatus({ s, c, nodeId, setS }: { s: AmnesiacState; c:
       <div className="flex flex-wrap gap-2">{SCHOLAR_MOVES.map(({ move, label }) => <Button key={move} size="sm" variant={saved?.move === move ? 'default' : 'outline'} disabled={saving || !scholarMoveAvailable(account, move) || (['restore', 'dissolve', 'cultivate'].includes(move) && !note.trim())}
         onClick={async () => { setSaving(true); setStatus('Recording…'); try { await setS(recordScholarJudgment(s, c.id, nodeId, move, note)); setStatus(move === 'suspend' ? 'Uncertainty retained.' : `${label}: reading recorded.`); } catch { setStatus('The reading could not be saved.'); } finally { setSaving(false); } }}>{label}</Button>)}</div>
       {saved && <p className="text-xs text-indigo">Recorded: {SCHOLAR_MOVES.find(m => m.move === saved.move)?.label}{saved.note ? ` — ${saved.note}` : ''}</p>}
+      {saved && canSpeak && <Button size="sm" variant="outline" disabled={saving} onClick={() => void speak(scholarQuestion(saved, account.title))}>Put your reading to the keeper</Button>}
       {status && <p role="status" className="label text-indigo">{status}</p>}
     </div>
+    {spoken && <div className="space-y-2 border-l-2 border-vermilion pl-3" aria-label="Keeper response">
+      <p className="text-xs text-indigo break-words">You: “{spoken.asked}”</p>
+      <DialogueReply s={s} resident={c} text={spoken.reply} memory={spoken} active={canSpeak} onAsk={q => void speak(q)} />
+      {canSpeak && <details><summary className="cursor-pointer text-sm text-indigo">Follow up</summary><div className="mt-2 flex flex-wrap gap-2">{followUps(s, c, spoken).map(f => <Button key={f.id} size="sm" variant="ghost" disabled={saving} className="h-auto max-w-full whitespace-normal text-left" onClick={() => void speak(f.question)}>{f.label}</Button>)}</div></details>}
+    </div>}
   </section>;
 }

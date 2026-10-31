@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Living Speech & Dialogue
+- [x] Connect recorded Scholar readings to exact keeper/fragment conversations and Field Notes, with scoped disagreement, reconsideration and honest uncertainty.
+- [x] Add grounded age/receipt-shaped voice, register-specific stakes and useful follow-ups; preserve cultural holdings, councils, inventory and the ledger. Responses are conversational commitments, not automatic adoption or invented historical proof.
+- [x] Verify 94 distinct targeted tests, including 20 new speech rules; play reading → keeper disagreement → follow-up → completed save → article reload and revised uncertainty, plus Field Notes → exact fragment → keeper response in a populated book, without browser errors. Full-suite and century-scale feedback remain unverified; active ecology, authority transfer, cultivation into new customs and council enforcement remain outside this speech bundle.
 ## Bundle 3: Living cultural accounts and Scholar judgments
 - [x] Project existing held cultural nodes into grounded relational/phrase accounts with ancestry, separate warrant/resonance/recoverable geometry, mutable authority exposure and honest knowledge boundaries; no parallel culture simulation or invented past. Explicit follow-up distinguishes a transmitted form from proof.
 - [x] Add resident and full-account evidence trails with optional saved Scholar judgments (excavate, restore, dissolve, cultivate, suspend) and Field Notes return links; preserve facts and inventories. These are reversible interpretations, not magical repairs to other minds or new historical truths.

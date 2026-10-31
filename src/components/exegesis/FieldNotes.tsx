@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button';
 import { characterName, type AmnesiacState } from '@/lib/amnesiac';
 import { ATTENDING_CONDITIONS_ORDERED, CONDITION_EVIDENCE_REQUIREMENTS, attendingOf, attendingProgress, deriveAttendingStage, toDismantlingDisplay } from '@/lib/attending';
 import { dismantlingEntries, investigateLayer, type SettlementInquiry } from '@/lib/settlement-inquiries';
-import { SCHOLAR_MOVES } from '@/lib/cultural-apparatus';
+import { culturalAccount, SCHOLAR_MOVES } from '@/lib/cultural-apparatus';
+import { scholarQuestion } from '@/lib/scholar-speech';
 
 /** The unsettled ledger: each lead is an arrangement to take apart, not a quest to complete. */
 export function FieldNotes({ s, setS, communityId, onFollow }: { s: AmnesiacState; setS?: (s: AmnesiacState) => void; communityId?: string; onFollow: (lead: SettlementInquiry) => void }) {
@@ -18,7 +19,11 @@ export function FieldNotes({ s, setS, communityId, onFollow }: { s: AmnesiacStat
     {!entries.length && <p className="text-sm italic text-muted-foreground">No unresolved account has surfaced here yet.</p>}
     {note && <p className="label text-vermilion" role="status">{note}</p>}
     {!!s.scholarJudgments?.length && <section aria-label="Scholar judgments" className="space-y-2 border-b border-ink/20 pb-3"><h3 className="font-display text-lg">Readings held open</h3>
-      {s.scholarJudgments.filter(j => !communityId || s.characters.find(c => c.id === j.residentId)?.communityId === communityId).slice(-12).reverse().map(j => <article key={j.id} className="border-l border-indigo pl-3 text-sm"><p className="label text-indigo">{SCHOLAR_MOVES.find(m => m.move === j.move)?.label} · tick {j.tick}</p><p>{j.note || 'No conclusion forced.'}</p><Button size="sm" variant="ghost" className="h-auto whitespace-normal px-0 text-left" onClick={() => onFollow({ id: j.id, kind: 'Missing origins', question: 'What do you know about this practice?', detail: j.claim, residentId: j.residentId, communityId: s.characters.find(c => c.id === j.residentId)?.communityId ?? '', weight: 0 })}>Return to the keeper →</Button></article>)}
+      {s.scholarJudgments.filter(j => !communityId || s.characters.find(c => c.id === j.residentId)?.communityId === communityId).slice(-12).reverse().map(j => {
+        const keeper = s.characters.find(c => c.id === j.residentId && c.diedAt === undefined);
+        const account = keeper ? culturalAccount(s, keeper, j.nodeId) : undefined;
+        return <article key={j.id} className="border-l border-indigo pl-3 text-sm"><p className="label text-indigo">{SCHOLAR_MOVES.find(m => m.move === j.move)?.label} · tick {j.tick}</p><p>{j.note || 'No conclusion forced.'}</p>{account && keeper ? <Button size="sm" variant="ghost" className="h-auto max-w-full whitespace-normal px-0 text-left" onClick={() => onFollow({ id: j.id, kind: 'Missing origins', question: scholarQuestion(j, account.title), detail: j.claim, residentId: j.residentId, communityId: keeper.communityId ?? '', weight: 0 })}>Return to the keeper →</Button> : <p className="text-xs italic text-muted-foreground">The keeper or their holding is no longer available.</p>}</article>;
+      })}
     </section>}
     {entries.map(e => {
       const d = toDismantlingDisplay(e, dev.conditionsDiscovered, all, name);

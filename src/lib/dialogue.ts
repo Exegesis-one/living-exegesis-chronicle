@@ -2,6 +2,7 @@ import { placeInquiry } from './place-speech';
 import { activityOf, angleOf, pastimeReply } from './pastime';
 import { familyRecognition } from './kinship';
 import { culturalInquiry } from './cultural-inquiry';
+import { scholarReply, type CulturalExchange } from './scholar-speech';
 import { counterformInquiry } from './counterform-speech';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
@@ -45,7 +46,7 @@ export type { DialogueContext } from './hermeneutic-dialogue';
 
 export interface ConversationFact { topic: string; claim: string; source: 'observed' | 'remembered' | 'heard' | 'interpretation'; cite?: string | undefined; personId?: string | undefined }
 export interface Thread { kind: 'cultural' | 'agenda' | 'incident' | 'memory' | 'belief' | 'doubt' | 'food' | 'trade' | 'custom' | 'self' | 'person'; id?: string | undefined }
-export interface ConversationMemory { attention?: ConversationContext | undefined; asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
+export interface ConversationMemory { culturalExchange?: CulturalExchange | undefined; attention?: ConversationContext | undefined; asked: string; reply: string; fact?: ConversationFact | undefined; turns: number; recent: string[]; thread?: Thread | undefined; social?: SocialContext | undefined; reading?: { kind: QueryKind; level: number } | undefined; warning?: SemanticWarning | undefined; transaction?: ConversationTransaction | undefined; presence?: SharedPresence | undefined; /** The interlocutor's assertions this conversation, for non-contradiction. */ claims?: string[] | undefined; /** Goodwill across this conversation, -3..3. */ mood?: number | undefined }
 const name = (c?: CharacterCard) => c ? [...c.entries].reverse().find(e => e.field === 'Name')?.value ?? 'a neighbour' : 'a neighbour';
 const clean = (text: string) => text.replace(/[“”]/g, '').replace(/[.]+$/, '');
 const lower = (text: string) => clean(text).replace(/^./, x => x.toLowerCase());
@@ -118,20 +119,26 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
+  const exchange = context.kind === 'ambient' && !mode.simulation ? scholarReply(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined, prior?.fact?.topic === 'Scholar reading' ? prior.culturalExchange : undefined) : undefined;
+  if (exchange) {
+    const said = cohereResponse(exchange.body);
+    return { body: `“${said}”`, intent: 'cultural', memory: { asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+      culturalExchange: exchange.exchange, thread: { kind: 'cultural', id: exchange.exchange.nodeId }, fact: { topic: 'Scholar reading', claim: said, source: 'interpretation' } } };
+  }
   const place = context.kind === 'ambient' ? placeInquiry(s, c, asked) : undefined;
   if (place) {
     const said = cohereResponse(place.body);
-    return { body: `“${said}”`, intent: 'lore', memory: { ...prior, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
+    return { body: `“${said}”`, intent: 'lore', memory: { ...prior, culturalExchange: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
       fact: { topic: place.current.name, claim: said, source: place.known === place.current ? 'observed' : 'remembered' } } };
   }
   const grief = context.kind === 'ambient' ? counterformInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
   if (grief) {
     const said = cohereResponse(grief.body);
-    return { body: `“${said}”`, intent: 'cultural', memory: { ...prior, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
+    return { body: `“${said}”`, intent: 'cultural', memory: { ...prior, culturalExchange: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
       fact: { topic: grief.phrase, claim: said, source: grief.knowledge === 'remembered' ? 'remembered' : grief.knowledge === 'reported' ? 'heard' : 'interpretation', personId: grief.sourceId }, thread: { kind: 'cultural', id: grief.id } } };
   }
   const cultural = context.kind === 'ambient' ? culturalInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;
-  if (cultural) return { body: `“${cohereResponse(cultural.body)}”`, intent: 'cultural', memory: { ...prior, asked, reply: cultural.body, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), cultural.body].slice(-24), attention: undefined, thread: { kind: 'cultural', id: cultural.id } } };
+  if (cultural) return { body: `“${cohereResponse(cultural.body)}”`, intent: 'cultural', memory: { ...prior, culturalExchange: undefined, asked, reply: cultural.body, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), cultural.body].slice(-24), attention: undefined, thread: { kind: 'cultural', id: cultural.id } } };
   // Ambition questions are about this resident's situation, never about the prior turn's topic.
   const aim = context.kind === 'ambient' ? ambitionAim(asked) : undefined;
   if (aim) {

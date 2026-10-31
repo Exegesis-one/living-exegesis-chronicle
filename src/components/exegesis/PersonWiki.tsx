@@ -22,6 +22,8 @@ import { DialogueReply } from './DialogueReply';
 import type { ConversationMemory } from '@/lib/dialogue';
 import { CulturalApparatus } from './CulturalApparatus';
 import { saveLocalBook } from '@/lib/book-storage';
+import { culturalAccount } from '@/lib/cultural-apparatus';
+import { scholarQuestion } from '@/lib/scholar-speech';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -44,7 +46,7 @@ function PositList({ s, ps, onPerson, act, reg }: { reg: LinkTarget[]; s: Amnesi
 }
 
 /** The character wiki: their own model of the world, built from public deeds. No text box. */
-export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; c: CharacterCard; onPerson: (id: string) => void }) {
+export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: AmnesiacState; setS: (s: AmnesiacState) => void; c: CharacterCard; onPerson: (id: string) => void; initialQuestion?: string | undefined }) {
   const hero = heroOf(s), isHero = hero?.id === c.id, m = worldModelOf(s, c), h = heritageOf(c), t = termsFor(h.id);
   const mine = hero ? worldModelOf(s, hero) : undefined, web = webOf(s, c);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]), [reply, setReply] = useState('');
@@ -61,6 +63,13 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   const community = s.world?.communities.find(g => g.id === (c.communityId ?? (isHero ? s.playerCommunityId : undefined)));
   const functionProfile = useMemo(() => community ? functionalProfile(s, community) : undefined, [s, community]);
   const apparatuses = adoptedReplicators(s, c).filter(n => n.domain === 'apparatus');
+  const leadNode = s.scholarJudgments?.find(j => {
+    if (j.residentId !== c.id || !initialQuestion) return false;
+    const account = culturalAccount(s, c, j.nodeId);
+    return account && scholarQuestion(j, account.title) === initialQuestion;
+  })?.nodeId;
+  const fragments = adoptedReplicators(s, c).filter(n => n.domain !== 'lexicon');
+  const shownFragments = leadNode ? [...fragments.filter(n => n.id === leadNode), ...fragments.filter(n => n.id !== leadNode)].slice(0, 6) : fragments.slice(0, 6);
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const heroItems = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
@@ -101,9 +110,9 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
       </li>;})}</ul>
     </section>}
     <section aria-label="Living cultural fragments" className="border-t border-ink/20 pt-4"><h3 className="font-display text-lg">Living cultural fragments</h3>
-      <ul className="mt-2 space-y-3 text-sm">{adoptedReplicators(s, c).filter(n => n.domain !== 'lexicon').slice(0, 6).map(n => <li key={n.id}>
+      <ul className="mt-2 space-y-3 text-sm">{shownFragments.map(n => <li key={n.id}>
         <WikiLink term={{ entityId: n.id, text: renderReplicator(s, n) }} />
-        <details className="mt-1"><summary className="cursor-pointer text-indigo">Examine this fragment</summary><CulturalApparatus s={s} c={c} nodeId={n.id} setS={async next => { setS(next); await saveLocalBook(next); }} /></details>
+        <details className="mt-1" open={n.id === leadNode ? true : undefined}><summary className="cursor-pointer text-indigo">Examine this fragment</summary><CulturalApparatus s={s} c={c} nodeId={n.id} setS={async next => { setS(next); await saveLocalBook(next); }} /></details>
       </li>)}</ul>
       {!adoptedReplicators(s, c).length && <p className="text-sm italic text-muted-foreground">No transmitted fragment in this person’s keeping.</p>}
     </section>
