@@ -29,7 +29,7 @@ describe('oral traditions', () => {
     expect(b.words).toBe(a.words);
   });
   it('a child who heard the tradition carries a quirk sourced from it, taught by the witness', () => {
-    const s = world([person('w', -40), person('kid', 20)], [{ id: 'e1', year: 5, kind: 'flood', text: 'the water came up', witnesses: ['w'] }]);
+    const s = world([person('w', -40), person('kid', 0)], [{ id: 'e1', year: -10, kind: 'flood', text: 'the water came up', witnesses: ['w'] }]);
     const inc = incidentsOf(s, s.characters[1]!);
     const t = inc.find(i => i.source?.kind === 'tradition')!;
     expect(t.withId).toBe('w');
