@@ -1,5 +1,6 @@
 // Exegesis Amnesiac — pure, non-AI rules engine. Dice choose book/page/sentence; the player interprets.
 import { starterKit } from './starter-kit';
+import { foundingSettlementName, growSettlementNames, type SettlementNaming } from './settlement-naming';
 import { runTransmissionTick, ensureAtomicFoundations } from './atomic-culture';
 import { repairCharacterNames, uniquePersonName, rawName } from './unique-names';
 import { growTransmission } from './transmission';
@@ -49,7 +50,7 @@ export interface SheetEntry { section: Section; field: string; value: string; po
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
 export interface CharacterCard { originalName?: string; id: string; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[] }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
-export interface Community { apparatuses?: ApparatusInstallation[]; metabolism?: CivilizationMetabolism; atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
+export interface Community { naming?: SettlementNaming; apparatuses?: ApparatusInstallation[]; metabolism?: CivilizationMetabolism; atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined'; since?: number; formerUse?: string }
 export interface LivingAtlas { knowledge?: WorldKnowledgeGraph; ticks: number; infill: InfillSite[]; communities: Community[]; activeMs?: number; buildings?: SettlementBuilding[]; events?: WorldEvent[]; masterMyth?: MasterMyth; civic?: CivicState }
 export const ATLAS_GROWTH_MS = 5_000;
@@ -359,7 +360,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   next = integrateApparatus(next);
   next = growApparatusEpoch(next);
   next = growCounterforms(next);
-  return runCrystallizationPass(next);
+  return runCrystallizationPass(growSettlementNames(next));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
@@ -413,9 +414,8 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   if (!community) {
     const site = world.infill.find(p => !world.communities.some(c => c.siteId === p.id));
     if (!site) return constructed;
-    const anchor = regions.find(p => p.id === site.anchors[0]);
     const communityId = `community-${world.communities.length}`;
-    community = { id: communityId, name: `${anchor?.name.split(',')[0] ?? 'The hollow'} Commons`, siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: [], customs: [], visits: 0 };
+    community = { id: communityId, ...foundingSettlementName({ ...constructed, world }, site, communityId), siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: [], customs: [], visits: 0 };
     world.communities.push(community);
   }
   const random = rng(hash(`${regions.map(p => p.id).join('|')}#resident#${world.ticks}`));
@@ -478,7 +478,8 @@ export function foundFrontier(s: AmnesiacState): AmnesiacState {
     .sort((a, b) => (b.bonds?.[pioneer.id] ?? 0) - (a.bonds?.[pioneer.id] ?? 0))[0];
   const leaving = [pioneer.id, ...(companion ? [companion.id] : [])];
   const communityId = `community-${world.communities.length}`;
-  const community: Community = { id: communityId, name: `${place.name.split(',')[0]} Commons`, siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: leaving, customs: [], visits: 0 };
+  const namingState = { ...s, places: [...s.places, place], world: { ...world, infill: [...world.infill, site] } };
+  const community: Community = { id: communityId, ...foundingSettlementName(namingState, site, communityId), siteId: site.id, foundedTick: world.ticks, text: createCommunityText(communityId), residents: leaving, customs: [], visits: 0 };
   const denied = pioneer.recollections?.filter(r => r.stance === 'denied').at(-1);
   const why = denied ? `remembering that ${denied.text.replace(/^./, m => m.toLowerCase())}` : grievance(pioneer) ? 'unable to settle old quarrels' : 'looking for open ground';
   const text = `${who}, ${why}, crossed the survey border${companion ? ` with ${characterName(companion, 0)}` : ''} and founded ${community.name}.\n\n${description}`;
