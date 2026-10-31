@@ -8,6 +8,7 @@ import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import type { Material } from './livelihood';
 import { resourcesAt } from './living-natural-history';
 import { activeApparatusEffects } from './functional-niches';
+import { LANDSCAPE_TRADES, apparatusWorks, landscapeTradeStatus } from './landscape-trades';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -62,7 +63,7 @@ export interface Niche {
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },
@@ -121,7 +122,9 @@ export const NICHES: Niche[] = [
   { trade: 'Fence', ground: /./, fit: { cunning: 2, scruple: -2 }, gathers: ['goods'], kit: 'false-bottomed chest and a set of filed seals', building: 'fence\u2019s cellar', detail: 'reached by a trapdoor under the woodpile', illicit: true, needs: x => x.resentment >= 4 || (x.counts['poacher'] ?? 0) + (x.counts['beachcomber'] ?? 0) >= 1 },
 ];
 export const ILLICIT_TRADES = NICHES.filter(n => n.illicit).map(n => n.trade.toLowerCase());
-export const nicheOf = (trade: string) => NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase());
+/** Apparatus-bound trades open only while a matching installation in the settlement still runs. */
+export const LANDSCAPE_NICHES: Niche[] = LANDSCAPE_TRADES.map(t => ({ trade: t.trade, ground: /./, fit: t.fit, gathers: t.gathers, kit: t.kit, building: t.building, detail: t.detail, tier: 1, needs: x => x.landscapeTrades?.working.includes(t.trade.toLowerCase()) ?? false }));
+export const nicheOf = (trade: string) => NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase());
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 /** What a settlement's ground holds: its own site, its animals, and the nearest neighbouring places. */
@@ -149,6 +152,7 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
     })(),
     crimes: s.world?.events?.filter(e => e.kind === 'crime' && e.settlementId === community.id).length ?? 0,
     generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
+    landscapeTrades: landscapeTradeStatus(apparatusWorks(s, community)),
     ...(community.culture ? { culture: community.culture } : {}),
   };
 }
@@ -156,10 +160,11 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
 /** Score every open niche: ground, capacity fit, crowding, culture; the best (seeded tie) wins. */
 export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): { niche: Niche; score: number }[] {
   const culture = ctx.culture ?? {};
-  return NICHES.filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
+  return [...NICHES, ...LANDSCAPE_NICHES].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
     const key = n.trade.toLowerCase();
     const crowd = ctx.counts[key] ?? 0;
-    const groundHits = n.ground.source === '.' ? 0.5 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
+    const bound = LANDSCAPE_NICHES.includes(n);
+    const groundHits = bound ? 3 : n.ground.source === '.' ? 0.5 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
     if (!groundHits) return { niche: n, score: -99 };
     const fit = (Object.keys(n.fit) as Capacity[]).reduce((t, k) => t + (n.fit[k] ?? 0) * cap[k], 0);
     // Crowding: the first practitioner is welcome, each further one shares a thinner living.
@@ -176,5 +181,7 @@ export function chooseNiche(cap: Capacities, ctx: NicheContext, seed: number, cu
 /** Whether a grown child keeps the family trade: the crowded and the restless strike out. */
 export function keepsFamilyTrade(cap: Capacities, inherited: string, ctx: NicheContext): boolean {
   const crowd = ctx.counts[inherited.toLowerCase()] ?? 0;
+  // Hereditary inertia: a title whose machine has gone cold is still handed down while few hold it.
+  if (ctx.landscapeTrades?.fossil.includes(inherited.toLowerCase())) return crowd <= 3 && cap.plasticity < 2;
   return crowd <= 1 || cap.plasticity <= -2 || (crowd <= 2 && cap.plasticity < 0);
 }
