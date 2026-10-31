@@ -2,7 +2,7 @@
 ## Bundle 2: Cultural ecology (opt-in engine)
 - [x] Build deterministic carrier transmission, separate form/reason decay, grounded rebinding and authority-sensitive survival in pure opt-in modules.
 - [x] Model refugia, crisis resurgence, speaker/reception dislocation and reconstructed versus living participation; retain parent, origin and current-interpretation pointers separately without inventing history or enacting law.
-- [ ] Verify five seeds, twenty carriers and one hundred active years, plus an Alden three-hundred-year thread; leave gameplay/save wiring and Scholar actions for Bundle 3.
+- [x] Verify five cultural seeds and five independent run seeds, twenty carriers and one hundred active years, plus Alden and explicit generational succession over three hundred years. Final 37 foundation tests and 52 related speech/transmission/council regressions passed; preview build OK. Pure engine only: gameplay/save wiring and Scholar actions remain Bundle 3, and the full suite was not rerun.
 ## Bundle 1: Relational substrate and phrase regimes
 - [x] Build pure relational clusters, grounded bindings, persistent stresses and separate inferential/resonance/constrained-generativity measures.
 - [x] Build six phrase regimes with scoped grounds, defeaters and explicit jurisdictional exclusion detection; preserve the four dialogue retrieval scopes.
