@@ -5,6 +5,10 @@ import { architectureOf } from '@/lib/architecture-styles';
 
 export function BuildingGlyph({ building, s }: { building: SettlementBuilding; s?: AmnesiacState | undefined }) {
   const style = architectureOf(s,building);
+  if (building.state === 'salvaged') return <g data-building="salvaged" strokeWidth="0.18" strokeLinejoin="round"><title>Quarried ruin · {style.material}</title>
+    <path d="M-1 1V0.2L-0.6 0.5V1M0.3 1V-0.1L0.7 0.3L1 0V1" className="fill-paper stroke-ink" />
+    <path d="M-1.4 1H1.4" className="stroke-ink" /><path d="M-0.3 0.8h0.3v0.2h-0.3zM1.2 0.7h0.25v0.3h-0.25z" className="fill-ink/50 stroke-ink/60" strokeWidth="0.1" />
+  </g>;
   const complete = building.completedTick !== undefined;
   const wide = building.kind === 'hall';
   const left = wide ? -1.5 : -1, right = wide ? 1.5 : 1;
@@ -35,13 +39,19 @@ export function SettlementBuildings({ buildings, renderInventory, s }: { s?: Amn
     {buildings.map(building => <article key={building.id} className="border-b border-ink/20 pb-3">
       <div className="flex items-start gap-3">
         <svg viewBox="-3 -3.5 6 5.5" className="h-20 w-24 shrink-0 bg-paper" role="img" aria-label={`Illustration of ${building.name}`}><BuildingGlyph building={building} s={s} /></svg>
-        <div className="min-w-0"><h4 className="break-words text-lg">{building.name}</h4><p className="label text-vermilion">{building.completedTick !== undefined ? 'Completed' : `Under construction · ${building.progress}/${ATLAS_BUILDING_STEPS}`}</p>
+        <div className="min-w-0"><h4 className="break-words text-lg">{building.name}</h4><p className="label text-vermilion">{building.state === 'salvaged' ? 'Quarried ruin' : building.completedTick !== undefined ? 'Completed' : `Under construction · ${building.progress}/${ATLAS_BUILDING_STEPS}`}</p>
           {building.completedTick === undefined && <progress aria-label={`Construction of ${building.name}`} max={ATLAS_BUILDING_STEPS} value={building.progress} className="mt-2 h-1 w-full accent-vermilion" />}
         </div>
       </div>
       <p className="mt-2 text-sm">{building.description}</p><p className="label mt-2 text-indigo">{s ? codexCitation(s, building.citation, building.communityId) : 'Local building account'}</p>
       {s && <p className="mt-1 text-xs text-muted-foreground">{architectureOf(s,building).origin}</p>}
+      <SpoliaNote building={building} />
       {renderInventory?.(building)}
     </article>)}
   </section>;
+}
+export function SpoliaNote({ building }: { building: SettlementBuilding }) {
+  if (building.salvagedFrom) return <p className="mt-1 text-sm text-indigo">Spolia: {building.salvagedFrom.material} from {building.salvagedFrom.donorName}.</p>;
+  if (building.state === 'salvaged') return <p className="mt-1 text-sm text-vermilion">Salvaged ruin · its material has been carried off for reuse.</p>;
+  return null;
 }

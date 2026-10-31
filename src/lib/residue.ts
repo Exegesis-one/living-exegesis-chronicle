@@ -22,7 +22,7 @@ export const EPITHET_THRESHOLD = 3;
 
 const exhaustOf = (b: SettlementBuilding, t: number) =>
   b.kind !== 'workshop' || b.completedTick === undefined || b.completedTick > t ? 0
-    : (Math.min(t, b.state === 'ruined' ? (b.since ?? t) : t) - b.completedTick) * WORK_EXHAUST;
+    : (Math.min(t, (b.state === 'ruined' || b.state === 'salvaged') ? (b.since ?? t) : t) - b.completedTick) * WORK_EXHAUST;
 
 function centre(bs: SettlementBuilding[]) {
   if (!bs.length) return null;
@@ -54,7 +54,7 @@ export function residueOf(s: AmnesiacState): SiteResidue[] {
     for (let t = 0; t <= T; t += Math.max(1, Math.floor(T / 60))) if (taintAt(c.id, t) >= limit) { onset = t; break; }
     const cleanRuins = (by.get(c.id) ?? []).filter(b => b.state !== undefined && b.completedTick !== undefined && (onset === undefined || b.completedTick < onset));
     const taint = taintAt(c.id, T);
-    return { communityId: c.id, taint, limit, onset, cleanRuins, trapped: taint >= limit && (by.get(c.id) ?? []).some(b => b.kind === 'workshop' && b.state !== 'ruined') } as SiteResidue;
+    return { communityId: c.id, taint, limit, onset, cleanRuins, trapped: taint >= limit && (by.get(c.id) ?? []).some(b => b.kind === 'workshop' && (b.state !== 'ruined' && b.state !== 'salvaged')) } as SiteResidue;
   });
   const pool = sites.flatMap(x => x.cleanRuins);
   for (const site of sites) {

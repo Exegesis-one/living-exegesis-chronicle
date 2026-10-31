@@ -9,7 +9,7 @@ import type { Thinker } from './philosophy';
 import { calculateIntelligibility } from './community-text';
 import { conversationRecord, isConversationEvent, recordConversation, separateConversationHistory } from './conversation-archive';
 
-export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom';
+export type EventKind = 'founding' | 'blight' | 'flood' | 'harvest' | 'death' | 'dispute' | 'ruling' | 'wreck' | 'omen' | 'birth' | 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom' | 'salvage';
 export interface ArbitrationEpisode { domain: import('./objections').ConcernDomain; pair: string[]; outcome: 'self-help' | 'informal' | 'formal' | 'appointment'; actorId?: string; winnerId?: string | undefined; arbiterId?: string; questionId: string; reasons?: string[]; proceedings?: { by: string; text: string }[]; deceptive?: boolean; exposed?: boolean; precedentIds?: string[] }
 export interface WorldEvent { pressure?: import('./signal-extraction').PressureEvidence[]; id: string; year: number; kind: EventKind; text: string; motifs: Motif[]; citation: Citation; settlementId?: string | undefined; witnesses?: string[]; tick?: number; arbitration?: ArbitrationEpisode; textInteraction?: import('./text-interactions').TextInteraction }
 
@@ -29,7 +29,7 @@ function eventCitation(seed: string): Citation {
   return { text, cite: citeOf({ book, page, paragraph, sentence: ((h >>> 11) % Math.max(1, sentences.length)) + 1 }), note: '' };
 }
 
-const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom'>, string[]> = {
+const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade' | 'marriage' | 'raid' | 'creed' | 'crime' | 'invention' | 'repurpose' | 'custom' | 'salvage'>, string[]> = {
   founding: ['the first households raised their roofs along the survey line', 'the founders marked the boundary with stones and called it enough'],
   blight: ['a blight took the stores and the leanest winter in memory followed', 'the grain failed black in the ear and neighbours weighed every crust'],
   flood: ['the water came up over the lower fields and stayed three days', 'the tide took the eastern path and gave back a beach of wrack'],
