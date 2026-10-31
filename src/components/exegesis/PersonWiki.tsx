@@ -16,6 +16,10 @@ import { functionalProfile } from '@/lib/functional-niches';
 import { adoptedReplicators, ancestryOf, renderReplicator, originDescription } from '@/lib/replicators';
 import { FUNCTIONAL_NICHES, SENSORY_MEDIA } from '@/lib/apparatus-types';
 import { displayName, excavate } from '@/lib/counterform';
+import { griefSpeech } from '@/lib/counterform-speech';
+import { askOwnQuestion } from '@/lib/dispute';
+import { DialogueReply } from './DialogueReply';
+import type { ConversationMemory } from '@/lib/dialogue';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -42,6 +46,13 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
   const hero = heroOf(s), isHero = hero?.id === c.id, m = worldModelOf(s, c), h = heritageOf(c), t = termsFor(h.id);
   const mine = hero ? worldModelOf(s, hero) : undefined, web = webOf(s, c);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]), [reply, setReply] = useState('');
+  const [spoken, setSpoken] = useState<{ id: string; question: string; memory: ConversationMemory }>();
+  const askSaying = (id: string, question: string) => {
+    const result = askOwnQuestion(s, c.id, question);
+    const memory = result.state.characters.find(p => p.id === c.id)?.recollections?.at(-1)?.conversation;
+    setS(result.state);
+    if (memory) setSpoken({ id, question, memory });
+  };
   const self = m.posits.filter(p => p.kind === 'self' || p.kind === 'inherited'), others = m.posits.filter(p => p.kind === 'other');
   const woven = new Set(hero?.woven ?? []);
   const reg = useMemo(() => registryOf(s,c), [s,c]);
@@ -90,6 +101,11 @@ export function PersonWiki({ s, setS, c, onPerson }: { s: AmnesiacState; setS: (
     {(() => { const forms = adoptedReplicators(s, c).filter(n => n.domain === 'counterform'); return !!forms.length && <section aria-label="Counterforms" className="border-t border-ink/20 pt-4">
       <h3 className="font-display text-lg">Sayings, mockeries & rites</h3>
       <ul className="mt-2 space-y-3 text-sm">{forms.map(n => n.domain === 'counterform' && <li key={n.id} className="border-l border-vermilion pl-3">
+        {n.payload.species === 'grief' && <div className="mb-2 space-y-2">
+          <DialogueReply s={s} resident={c} text={griefSpeech(s,c,n).body} active={false} onAsk={q=>askSaying(n.id,q)} onState={setS} />
+          {!isHero && <div className="flex flex-wrap gap-2"><Button size="sm" variant="ghost" className="h-auto whitespace-normal px-0 text-left text-indigo" onClick={()=>askSaying(n.id,`What do you mean by “${griefSpeech(s,c,n).phrase}”?`)}>What do you mean?</Button><Button size="sm" variant="ghost" className="h-auto whitespace-normal text-indigo" onClick={()=>askSaying(n.id,`Who passed you “${griefSpeech(s,c,n).phrase}”?`)}>Who passed it to you?</Button></div>}
+          {spoken?.id === n.id && <div className="space-y-1"><p className="label text-indigo">You: “{spoken.question}”</p><DialogueReply s={s} resident={c} text={spoken.memory.reply} memory={spoken.memory} active onAsk={q=>askSaying(n.id,q)} onState={setS}/></div>}
+        </div>}
         <WikiLink term={{entityId:n.id,text:displayName(s,n)}}/><p className="label mt-1">{n.payload.species} counterform · {n.payload.medium}</p>
         <details className="mt-1"><summary className="cursor-pointer text-vermilion">Excavate the meaning</summary><ol className="mt-2 space-y-2">{excavate(s,n).map(l => <li key={l.label}><span className="label">{l.label}{l.year !== undefined ? ` · year ${l.year}` : ''}</span><p className={l.missing ? 'italic text-muted-foreground' : ''}>{l.text}</p></li>)}</ol></details>
       </li>)}</ul></section>; })()}
