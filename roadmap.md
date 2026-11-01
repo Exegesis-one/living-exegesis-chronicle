@@ -1,6 +1,6 @@
 # EXEGESIS non-AI update
 ## Standalone Alden encounter
-- [ ] Build isolated 24-node encounter with two linked basins, two ordinary dead-end chains, five attention slots, clickable speech, live energy and reset.
+- [x] Build isolated 24-node encounter with two linked basins, two ordinary dead-end chains, five attention slots, clickable speech, live energy and reset at `/alden`. Authored test topology and utterances, not emergent biography; no world integration.
 - [ ] Test deterministic cascades, bounded activation and five-slot selection; play alternative paths and reset on desktop/mobile without changing saved worlds.
 ## Oral survival before verse
 - [x] Wire grounded collective nursery, work, mourning and festival performances into active transmission, with actual participant receipts and bounded repeated reinforcement. Recorded crime/coercion now enters the existing atomic grammar rather than remaining an unvoiced account.

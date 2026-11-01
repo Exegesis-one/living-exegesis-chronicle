@@ -34,7 +34,7 @@ function EnergyGraph({state}:{state:EncounterState}) {
     })}
     {ALDEN_NODES.map(n=> {
       const value=state.energy[n.id]??0,active=top.has(n.id),touched=n.id===state.touched;
-      return <g key={n.id} className="alden-graph-node"><title>{n.label}: {value.toFixed(3)} activation · {n.conductance.toFixed(2)} conductance</title>
+      return <g key={n.id} className="alden-graph-node"><title>{`${n.label}: ${value.toFixed(3)} activation · ${n.conductance.toFixed(2)} conductance`}</title>
         <circle cx={n.x} cy={n.y} r={8+value*16} fill={active?'var(--vermilion)':'var(--indigo)'} fillOpacity={.07+value*.35}/>
         <circle cx={n.x} cy={n.y} r={3+value*5} fill={active?'var(--vermilion)':'var(--indigo)'}/>
         {touched&&<circle cx={n.x} cy={n.y} r={12+value*16} fill="none" stroke="var(--vermilion)" strokeWidth="1"/>}
