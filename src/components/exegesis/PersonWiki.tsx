@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { characterName, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { worldModelOf, weave, LOCK_CONVICTION, type Posit } from '@/lib/sellarsian';
@@ -79,6 +80,7 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
   const toggle = (set: (f: (x: string[]) => string[]) => void, id: string) => set(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   const heroItems = hero ? ownedItems(s, { kind: 'character', id: hero.id }) : [], theirs = ownedItems(s, { kind: 'character', id: c.id });
   return <WikiScope s={s} c={c}><article className="space-y-4" aria-label="Character wiki">
+    {!isHero && <Button asChild variant="outline"><Link to="/resident" search={{person:c.id,source:''}}>Hear their account</Link></Button>}
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
     {passing && <section aria-label="In passing" className="border-l border-indigo pl-3 text-sm">
