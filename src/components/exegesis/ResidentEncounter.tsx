@@ -29,7 +29,7 @@ export function ResidentEncounter({ residentId='', sourceId='' }: { residentId?:
   const touch=(id:string)=>setSession(old=>old?touchResident(old,id):old);
   return <main className="alden-page">
     <header className="alden-header"><Link to="/amnesiac" className="font-display text-lg">EXEGESIS</Link><span className="alden-eyebrow">The settlement · collected accounts</span><Button variant="ghost" size="icon" asChild title="Return to the world"><Link to="/amnesiac" aria-label="Return to the world"><ArrowLeft/></Link></Button></header>
-    {!session||!graph||!node||!frame||!resident?<section className="py-12"><h1 className="font-display text-3xl">The people of the book</h1><p className="my-6" role="status">{error||'Opening the book…'}</p><Button asChild variant="outline"><Link to="/amnesiac">Return to the world</Link></Button></section>:<>
+    {!book||!session||!graph||!node||!frame||!resident?<section className="py-12"><h1 className="font-display text-3xl">The people of the book</h1><p className="my-6" role="status">{error||'Opening the book…'}</p><Button asChild variant="outline"><Link to="/amnesiac">Return to the world</Link></Button></section>:<>
     <div className="alden-heading"><div className="min-w-0"><p className="alden-eyebrow text-vermilion">{graph.trade} · {graph.context}</p><h1 className="break-words">{graph.name}</h1><p className="italic text-muted-foreground">Year {Math.floor(graph.tick/12)+1}</p></div><Button variant="outline" disabled={session.frames.length<2} onClick={()=>setSession(old=>old?backResident(old):old)}><Undo2/> Step Back</Button></div>
     {error&&<p role="alert" className="my-4 text-vermilion">{error}</p>}
     <div className="alden-encounter-grid">
