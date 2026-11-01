@@ -220,3 +220,39 @@
 .alden-source>.alden-eyebrow { margin:14px 0 8px; }
 @media(max-width:760px) { .alden-scholar-folio { grid-template-columns:minmax(0,1fr); gap:28px; }.alden-navigation { flex-direction:column; }.alden-chronicle { padding:18px; }.alden-heading { align-items:flex-start; } }
 @media(prefers-reduced-motion:reduce) { .alden-utterance { animation:none; }.alden-graph-node circle { transition:none; } }
+
+/* Weir: an unframed, isolated field of primitive marks. */
+.weir-page { max-width:1280px; margin:auto; padding:0 40px 28px; letter-spacing:0; }
+.weir-header { min-height:76px; display:flex; align-items:center; justify-content:space-between; gap:20px; border-bottom:2px solid var(--ink); }
+.weir-brand { padding:0; font-family:var(--font-display); font-size:19px; text-decoration:none; }
+.weir-small { font-family:var(--font-mono); font-size:10px; color:var(--muted-foreground); letter-spacing:0; }
+.weir-blind-control,.weir-blind-control label { display:flex; gap:10px; align-items:center; font-family:var(--font-mono); font-size:11px; }
+.weir-blind-control svg { width:16px; height:16px; }
+.weir-title { height:150px; display:flex; justify-content:space-between; align-items:center; gap:20px; }
+.weir-title h1 { font-size:38px; line-height:1.3; margin-top:9px; }
+.weir-plate-number { font-family:var(--font-display); font-size:36px; color:var(--indigo); }
+.weir-controls { display:flex; align-items:center; gap:24px; padding:14px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.weir-segment { display:flex; align-items:center; gap:2px; }
+.weir-segment button { border-radius:0; min-width:44px; font-family:var(--font-mono); font-size:12px; height:38px; }
+.weir-segment button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+.weir-state { min-width:105px !important; }
+.weir-budget { display:flex; align-items:center; gap:12px; margin-left:auto; }
+.weir-tools { display:flex; gap:6px; border-left:1px solid var(--border); padding-left:16px; }
+.weir-figure { margin:0; }
+.weir-canvas { display:block; width:100%; height:auto; max-height:600px; aspect-ratio:900/560; }
+.weir-mark.weir-ink { color:var(--ink); }
+.weir-mark.weir-indigo { color:var(--indigo); }
+.weir-mark.weir-vermilion { color:var(--vermilion); }
+.weir-caption { display:flex; align-items:center; justify-content:center; gap:18px; min-height:40px; font-family:var(--font-mono); font-size:11px; color:var(--muted-foreground); }
+.weir-caption-rule { width:50px; height:1px; background:var(--border); }
+.weir-footer { min-height:88px; margin-top:18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.weir-question { font-size:22px; font-style:italic; }
+@media(max-width:760px) {
+  .weir-page { padding:0 18px 20px; }
+  .weir-header { min-height:64px; gap:12px; }.weir-header>.weir-small { display:none; }
+  .weir-brand { font-size:16px; }.weir-blind-control,.weir-blind-control label { gap:7px; font-size:10px; }
+  .weir-title { height:130px; }.weir-title h1 { font-size:28px; max-width:250px; }.weir-plate-number { display:none; }
+  .weir-controls { flex-wrap:wrap; gap:12px; }.weir-controls>.weir-segment { width:100%; }.weir-state { flex:1; min-width:0 !important; }
+  .weir-budget { margin-left:0; }.weir-tools { margin-left:auto; }.weir-canvas { min-height:320px; }
+  .weir-footer>.weir-small { display:none; }.weir-footer { justify-content:center; min-height:72px; }.weir-question { font-size:20px; }
+}
