@@ -2,6 +2,7 @@
 import { characterName, chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
 import { ledgerOf, type WorldEvent } from './events';
 import { kinAge } from './kinship';
+import { FOODS, moodOf, type LifeEvent, type Material } from './livelihood';
 import { beginAttention, horizonIn, speechParts, stepAttention, type AttentionGraph, type AttentionNode, type EncounterState } from './alden-encounter';
 
 export interface ResidentSource { kind: 'ledger' | 'kinship' | 'livelihood' | 'receipt'; id: string; text: string; contact: 'direct' | 'inherited' }
@@ -15,6 +16,43 @@ const clean = (text: string) => text.replace(/[\[\]|]/g, '').trim();
 const nameOf = (c: CharacterCard) => clean(characterName(c, 0));
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? '';
 const adverse = (e: WorldEvent) => /^(dispute|crime|raid|death|flood|blight|wreck)$/.test(e.kind) || /\b(debt|owe[sd]?|shortage|broken|lost|denied|refused)\b/i.test(e.text);
+/** Wording projects existing conditions; it never supplies a new incident or symptom. */
+function workConcern(c: CharacterCard): string {
+  const trade = clean(tradeOf(c)).toLowerCase();
+  const opening = `I work as ${/^[aeiou]/i.test(trade) ? 'an' : 'a'} ${trade}.`;
+  if (!c.life) return opening;
+  const life = c.life, mood = moodOf(c);
+  const material = (Object.keys(life.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (life.stores[m] ?? 0) > 0);
+  const edible = FOODS.some(m => (life.stores[m] ?? 0) > 0);
+  const food = mood.sustenance === 'famished'
+    ? `${material ? `There is ${material} ready for work, but ` : ''}${edible ? 'I am hungry, though there is food put by.' : 'there is nothing in the pot.'}`
+    : mood.sustenance === 'straitened' ? 'I have to make the meals stretch.'
+    : mood.sustenance === 'abundant' ? 'For now, I can eat my fill.' : 'For now, I have enough to eat.';
+  const money = life.coins !== undefined && life.coins <= 0 ? 'I have nothing to pay with.' : '';
+  const strain = mood.morale === 'distressed' ? 'It is hard to keep going.' : mood.morale === 'weary' ? 'The work finds me weary.' : '';
+  return [opening, food.charAt(0).toUpperCase() + food.slice(1), money, strain].filter(Boolean).join(' ');
+}
+function workEpisode(log: LifeEvent): string {
+  const text = clean(log.text);
+  if (/^(worked|bartered|traded|gathered|hunted|kept|watched|saw|found|lost|shared)\b/i.test(text)) return `I ${text.charAt(0).toLowerCase() + text.slice(1)}.`;
+  if (/^was\b/i.test(text)) return `I ${text.charAt(0).toLowerCase() + text.slice(1)}.`;
+  return `${text}${/[.!?]$/.test(text) ? '' : '.'}`;
+}
+function episodeLabel(e: WorldEvent): string {
+  const domain = e.arbitration?.domain;
+  const hearings: Record<string, string> = { authority: 'The authority hearing', land: 'The land hearing', water: 'The water hearing', inheritance: 'The inheritance hearing', records: 'The disputed records' };
+  if (domain && hearings[domain]) return hearings[domain];
+  const words = clean(e.text).split(/\s+/).slice(0, 9).join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+function episodeAccount(e: WorldEvent, c: CharacterCard): string {
+  const a = e.arbitration;
+  const own = a?.proceedings?.filter(line => line.by === c.id).map(line => `“${clean(line.text)}”`) ?? [];
+  const role = a?.arbiterId === c.id ? 'I heard the competing accounts.'
+    : a?.pair.includes(c.id) ? a.winnerId === c.id ? 'The hearing found in my favour.'
+    : a.winnerId ? 'The hearing did not find in my favour.' : 'My claim was part of the hearing.' : '';
+  return [role, own.length ? `My words in that hearing were ${own.join(' ')}` : '', `The record says: “${clean(e.text)}”.`].filter(Boolean).join(' ');
+}
 function witnessed(s: AmnesiacState, c: CharacterCard) {
   return ledgerOf(s).filter(e => (e.witnesses ?? []).includes(c.id) && e.year <= chronicleYear(s.world?.ticks ?? 0) && (c.kin?.bornYear === undefined || e.year >= c.kin.bornYear)).sort((a,b) => Number(adverse(b))-Number(adverse(a)) || b.year-a.year || a.id.localeCompare(b.id));
 }
@@ -51,25 +89,26 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
   const workEntry=[...c.entries].reverse().find(e=>e.field==='Occupation');
   const workSources=[source('livelihood',`${c.id}:occupation`,tradeOf(c))];
   if(workEntry) workSources.push(source('livelihood',`${c.id}:occupation-citation`,workEntry.citation.note || workEntry.value));
-  add('work',clean(tradeOf(c)),`My work is ${clean(tradeOf(c)).toLowerCase()}.${c.life?` My stores hold ${Object.entries(c.life.stores).map(([key,value])=>`${value} ${key}`).join(', ') || 'nothing'}. I have ${c.life.food} food and ${c.life.coins??0} coins.`:''}`, 'work',workSources,!!c.life&&c.life.food<3);
-  for (const [i,log] of (c.life?.log ?? []).filter(l=>l.kind!=='tale').slice(-3).entries()) add(`work-${i}`,`Work · ${log.kind}`,`At tick ${log.tick}: ${clean(log.text)}`, 'work',[source('livelihood',`${c.id}:log:${log.tick}:${i}`,log.text)]);
+  if(c.life) workSources.push(source('livelihood',`${c.id}:conditions`,`food: ${c.life.food}; coins: ${c.life.coins ?? 'unrecorded'}; morale: ${c.life.morale}; stores: ${JSON.stringify(c.life.stores)}`));
+  add('work',clean(tradeOf(c)),workConcern(c), 'work',workSources,!!c.life&&c.life.food<3);
+  for (const [i,log] of (c.life?.log ?? []).filter(l=>l.kind!=='tale').slice(-3).entries()) add(`work-${i}`,clean(log.text).split(/\s+/).slice(0,8).join(' '),workEpisode(log), 'work',[source('livelihood',`${c.id}:log:${log.tick}:${i}`,log.text)]);
   for (const [i,e] of events.entries()) {
     const id=`event-${i}`;
     const contacts=s.characters.filter(p=>p.id!==c.id&&p.diedAt===undefined&&p.communityId&&(e.witnesses??[]).includes(p.id)).slice(0,2);
     const refs=contacts.map(p=>`[${nameOf(p)}|person-${p.id}]`);
-    add(id,`${e.kind} · year ${e.year}`,`I was there for this recorded episode: “${clean(e.text)}”.${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}.`:''}`, 'history',[source('ledger',e.id,e.text)],adverse(e));
+    add(id,episodeLabel(e),`${episodeAccount(e,c)}${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}. I cannot speak for them.`:''}`, 'history',[source('ledger',e.id,e.text)],adverse(e));
     for(const p of contacts) {
       const pid=`person-${p.id}`;
       if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),`${nameOf(p)} was recorded alongside me in “${clean(e.text)}”. Ask ${nameOf(p)} what they remember; I cannot speak for them.`, 'history',[source('ledger',e.id,e.text)],false,p.id);
       edges.push({from:id,to:pid,weight:.4,mode:'associative'});
     }
   }
-  if(events.length) add('history','Remembered history',`What stays with me: ${events.map((e,i)=>`[${e.kind} · year ${e.year}|event-${i}]`).join('; ')}.`,'history',events.map(e=>source('ledger',e.id,e.text)),events.some(adverse));
+  if(events.length) add('history','Remembered history',`What stays with me: ${events.map((e,i)=>`[${episodeLabel(e)}|event-${i}]`).join('; ')}.`,'history',events.map(e=>source('ledger',e.id,e.text)),events.some(adverse));
   for(const p of kin) {
     const relationship=c.kin?.parents?.includes(p.id)?'parent':c.kin?.children?.includes(p.id)?'child':c.kin?.spouseId===p.id?'spouse':'sibling';
     const id=`kin-${p.id}`, living=p.diedAt===undefined&&!!p.communityId;
     const bond=c.bonds?.[p.id];
-    add(id,nameOf(p),`${nameOf(p)} is my ${relationship}.${p.diedAt!==undefined?' They are no longer living.':bond!==undefined&&bond<0?' Our recorded bond is strained.':''}${living?` Ask them about our family; their account need not be mine.`:''}`,'kin',[source('kinship',`${c.id}:${p.id}`,`${relationship}: ${p.id}${bond!==undefined?`; bond ${bond}`:''}`)],bond!==undefined&&bond<0,living?p.id:undefined);
+    add(id,nameOf(p),`${nameOf(p)} is my ${relationship}.${p.diedAt!==undefined?' They are no longer living.':bond!==undefined&&bond<0?' Things are strained between us.':''}${living?` Ask them about our family; their account need not be mine.`:''}`,'kin',[source('kinship',`${c.id}:${p.id}`,`${relationship}: ${p.id}${bond!==undefined?`; bond ${bond}`:''}`)],bond!==undefined&&bond<0,living?p.id:undefined);
   }
   for(const [i,r] of receipts.entries()) {
     const teller=s.characters.find(p=>p.id===r.fromId);

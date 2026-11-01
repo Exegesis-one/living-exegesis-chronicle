@@ -9,6 +9,32 @@ function person(id:string,name:string,trade:string):CharacterCard {return {id,co
 function fixture():AmnesiacState {return {...emptyAmnesiac(),characters:[person('miller','Elspeth','Miller'),person('carter','Orm','Carter'),person('parent','Ada','Smith')],world:{ticks:480,infill:[],communities:[{id:'village',name:'Reed village',siteId:'site',residents:['miller','carter','parent'],customs:[],visits:0}],events:[{id:'mill-debt',year:40,tick:468,kind:'dispute',text:'Elspeth owes Orm three bushels for carrying the millstone.',witnesses:['miller','carter'],settlementId:'village',motifs:['power'],citation}]}};}
 function compiled(){const s=fixture(),c=s.characters[0];if(!c)throw new Error('Missing miller');const graph=compileResident(s,c);if(!graph)throw new Error('Missing graph');return {s,graph};}
 describe('Resident Compiler Acceptance Test',()=>{
+  it('preserves the exact livelihood conditions used by a concern without changing holdings',()=>{
+    const {s,graph}=compiled(),node=graph.nodes.find(n=>n.id==='work');
+    expect(node?.sources.find(x=>x.id==='miller:conditions')?.text).toBe('food: 2; coins: 1; morale: 2; stores: {"grain":2}');
+    expect(s.characters[0]?.life).toEqual({drive:'mastery',food:2,morale:2,stores:{grain:2},coins:1,log:[]});
+  });
+  it('keeps three recorded hearing perspectives distinct through leads and a durable Chronicle',()=>{
+    const s=fixture(),world=s.world,event=world?.events?.[0];if(!world||!event)throw new Error('No hearing');
+    const lines=[{by:'miller',text:'I claimed the carrying debt was already answered.'},{by:'carter',text:'I objected that the carrying debt was still owed.'}];
+    let book:AmnesiacState={...s,world:{...world,events:[{...event,witnesses:['miller','carter','parent'],arbitration:{domain:'records',pair:['miller','carter'],outcome:'formal',winnerId:'miller',arbiterId:'parent',questionId:'hearing',proceedings:lines}}]}};
+    const recordedWorld=book.world;
+    const c=book.characters[0],graph=c?compileResident(book,c):undefined;if(!graph)throw new Error('No graph');
+    book=recordResident(book,touchResident(touchResident(beginResident(graph),'history'),'event-0'));
+    const bLead=book.residentNotebook?.leads.find(l=>l.targetId==='carter');if(!bLead)throw new Error('No B lead');
+    const b=followResidentLead(book,bLead);if(!b)throw new Error('No B');book=recordResident(book,b);
+    const cLead=book.residentNotebook?.leads.find(l=>l.residentId==='carter'&&l.targetId==='parent');if(!cLead)throw new Error('No C lead');
+    const third=followResidentLead(book,cLead);if(!third)throw new Error('No C');book=recordResident(book,third);
+    const accounts=residentChronicle(decodeBook(encodeBook(book)));
+    expect(accounts.map(x=>x.source.residentId)).toEqual(['miller','carter','parent']);
+    expect(accounts[0]?.source.quote).toContain(lines[0]?.text);
+    expect(accounts[1]?.source.quote).toContain(lines[1]?.text);
+    expect(accounts[1]?.source.quote).not.toContain(lines[0]?.text);
+    expect(accounts[2]?.source.quote).not.toContain(lines[0]?.text);
+    expect(accounts.every(x=>x.source.sources.some(p=>p.id==='mill-debt')&&x.status==='Uncorroborated testimony')).toBe(true);
+    expect(book.world).toBe(recordedWorld);
+    expect(book.world?.events?.[0]?.arbitration?.proceedings).toEqual(lines);
+  });
   it('compiles 2–3 competing basins from four input families, with unequal opening shares',()=>{const {graph}=compiled();expect(graph.basins.length).toBeGreaterThanOrEqual(2);expect(graph.basins.length).toBeLessThanOrEqual(3);expect(new Set(graph.basins.map(b=>b.share)).size).toBeGreaterThan(1);expect(graph.basins.reduce((sum,b)=>sum+b.share,0)).toBeCloseTo(1);expect(graph.nodes.flatMap(n=>n.sources).every(s=>['ledger','kinship','livelihood','receipt'].includes(s.kind))).toBe(true);});
   it('keeps a meaningful historical tension grounded in its exact ledger event',()=>{const {graph}=compiled();expect(graph.nodes.find(n=>n.id==='event-0')?.tension).toBe(true);expect(graph.nodes.find(n=>n.id==='event-0')?.sources).toContainEqual({kind:'ledger',id:'mill-debt',text:'Elspeth owes Orm three bushels for carrying the millstone.',contact:'direct'});});
   it('has a named external vector to an actual other resident',()=>{const {graph}=compiled();expect(graph.nodes.find(n=>n.externalId==='carter')?.label).toBe('Orm');});

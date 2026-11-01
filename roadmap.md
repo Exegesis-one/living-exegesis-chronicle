@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Build 3 — consequence wording and triangle playtest
+- [x] Replace raw resident inventory/tick/category wording with grounded concerns and episode labels; conditions remain cited metadata, and hearing roles/own proceedings retain their exact source records. No invented symptoms or motives.
+- [x] Real generated book, completed through normal civic training: Arbro Fawilford → Etoilil Realtwood → Etoilil Focalcombe on the same flood-records hearing. Browser followed recorded Notebook leads, recorded three accounts, read the combined Chronicle and exact sources after reload; ledger unchanged, five slots, mobile fit and no browser errors. 26 targeted tests passed.
+- [x] A supplies the successful challenge; B adds their own contradictory inherited-account/eyewitness claims; C adds the arbiter's position but no independent explanation. Episode leads return within the triangle, so wider settlement momentum and human curiosity are not established. No further compiler redesign in this pass. Detailed results: `.lovable/triangle-playtest.md`.
 ## Alden v1.0 — reference life (frozen)
 - [x] Shared attention step with touched-node sovereignty (addressed topic answers that turn) and root refractory dampening (last two speakers take in 40% flow). Grief still returns in the horizon but no longer swallows grave, gate, sexton, weir or sluice. 18 tests passed; browser walked wedge → debt → cottage → mother → brother → grave → gate → sexton with no errors.
 - Alden is frozen as the control specimen: no graph, ontology or visual changes.
