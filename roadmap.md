@@ -2,8 +2,10 @@
 ## Alden v1.0 — reference life (frozen)
 - [x] Shared attention step with touched-node sovereignty (addressed topic answers that turn) and root refractory dampening (last two speakers take in 40% flow). Grief still returns in the horizon but no longer swallows grave, gate, sexton, weir or sluice. 18 tests passed; browser walked wedge → debt → cottage → mother → brother → grave → gate → sexton with no errors.
 - Alden is frozen as the control specimen: no graph, ontology or visual changes.
-## Build 3 — next
-- [ ] `resident-attention.ts`: compile deeds, kin, trade and receipts into internal roots, material facts and external vectors (named other residents → Notebook leads), using the shared attention step. Acceptance: identity, pressure, relations, a lead worth pursuing, a citable Chronicle claim.
+## Build 3 — first generated resident
+- [ ] Compile four existing pressures into 2–3 asymmetric basins, with actual tensions and named external vectors; keep Alden frozen.
+- [ ] Open one eligible adult from the saved settlement; record testimony, cite it in Chronicle, retain Notebook leads and follow another resident.
+- [ ] Run acceptance tests and a real generated-book playthrough; leave human curiosity judgment for playtesting.
 ## Bundle One — navigation and Alden density
 - [x] Add Weir study navigation beside Alden on the Amnesiac menu; browser confirmed it opens `/weir`.
 - [x] Expand the isolated Alden fixture to 57 nodes across grief, civic/weir, churchyard and quarry apprenticeship, preserving the five-slot engine, Notebook, exact Back and cited Chronicle. Drawing neighborhoods affect coordinates only; no activation-rule changes.
