@@ -18,7 +18,8 @@ const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field
 const adverse = (e: WorldEvent) => /^(dispute|crime|raid|death|flood|blight|wreck)$/.test(e.kind) || /\b(debt|owe[sd]?|shortage|broken|lost|denied|refused)\b/i.test(e.text);
 /** Wording projects existing conditions; it never supplies a new incident or symptom. */
 function workConcern(c: CharacterCard): string {
-  const opening = `I work as a ${clean(tradeOf(c)).toLowerCase()}.`;
+  const trade = clean(tradeOf(c)).toLowerCase();
+  const opening = `I work as ${/^[aeiou]/i.test(trade) ? 'an' : 'a'} ${trade}.`;
   if (!c.life) return opening;
   const life = c.life, mood = moodOf(c);
   const material = (Object.keys(life.stores) as Material[]).find(m => !FOODS.includes(m) && m !== 'goods' && (life.stores[m] ?? 0) > 0);
