@@ -71,6 +71,10 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   // Concepts enter through recorded work, not an occupation/terrain dictionary or kit.
   if (job && log.some(e => e.kind === 'craft' || e.kind === 'environment')) add({ entityId: `concept:${job}`, text: job, kind: 'concept', contact: { kind: 'direct', why: 'Practised in their retained work log' } });
   for (const b of c.attentional?.beliefs ?? []) add({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice', contact: b.status === 'received' ? { kind: 'inherited', why: 'Received from another' } : { kind: 'direct', why: 'Their own reading' } });
+  for (const r of c.oralReceipts ?? []) if (r.accepted) {
+    const giver = s.characters.find(p => p.id === r.fromId);
+    add({ entityId: r.nodeId, text: r.words, kind: 'practice', contact: { kind: 'inherited', why: `Heard in year ${r.year}${giver ? ` from ${characterName(giver, 0)}` : '; giver name lost'}` } });
+  }
   for (const n of adoptedReplicators(s, c)) {
     const from = c.cultural?.positions[n.id]?.fromId, source = from ? s.characters.find(x => x.id === from) : undefined;
     const receipt = c.oralReceipts?.find(r => r.nodeId === n.id);
@@ -99,6 +103,13 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const ownJob = jobOf(c);
   const home = s.world?.infill.find(x => x.id === g?.siteId) ?? s.places.find(x => x.id === g?.siteId);
   if (g && term) {
+    const oralReceipt = c.oralReceipts?.find(r => r.nodeId === entityId && r.accepted);
+    if (oralReceipt) {
+      const giver = s.characters.find(p => p.id === oralReceipt.fromId);
+      add('social', oralReceipt.words, `Actually heard in year ${oralReceipt.year}${giver ? ` from ${characterName(giver, 0)}` : ''}`, 0.85, oralReceipt.id);
+      if (oralReceipt.habit) add('social', oralReceipt.habit, `Response to that telling at age ${oralReceipt.age}`, 0.85, oralReceipt.id);
+      return { entityId, entityText: oralReceipt.words, subjectKey: entityId, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], ...(term.contact ? { contact: term.contact } : {}) };
+    }
     const replicator = adoptedReplicators(s, c).find(n => n.id === entityId);
     if (replicator) {
       if (replicator.domain === 'etiology' && replicator.payload.oral) {

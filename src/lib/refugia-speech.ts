@@ -37,8 +37,10 @@ function project(s: AmnesiacState, n: CulturalReplicator): RefugeForm | undefine
 /** These are refuge-capable settings, not proof that a form was ever suppressed. */
 export function refugeForms(s: AmnesiacState, c: CharacterCard): RefugeForm[] {
   if (c.diedAt !== undefined) return [];
-  return adoptedReplicators(s, c).filter(n => n.domain !== 'technique' || n.payload.trade === tradeOf(c))
+  const heard: RefugeForm[] = (c.oralReceipts ?? []).filter(r => r.accepted).map(r => ({ id: r.nodeId, medium: 'sound', phrase: r.words, body: `I keep these words: “${r.words}”` }));
+  const held = adoptedReplicators(s, c).filter(n => n.domain !== 'technique' || n.payload.trade === tradeOf(c))
     .flatMap(n => { const form = project(s, n); return form ? [form] : []; });
+  return [...held, ...heard.filter(f => !held.some(h => h.id === f.id))];
 }
 export const refugeQuestion = (form: RefugeForm) => `What do you mean by “${form.phrase}”?`;
 export function refugeInPassing(s: AmnesiacState, c: CharacterCard): RefugeForm | undefined {
@@ -64,7 +66,11 @@ export function refugeInquiry(s: AmnesiacState, c: CharacterCard, asked: string,
   const form = namedQuestion ? named.find(f => f.id === previousId) ?? named[0] : follow ? active : forms.find(f => f.medium === medium);
   if (!form) return { id: 'unknown', phrase: '', body: 'I have no such form in my own keeping.' };
   const node = adoptedReplicators(s, c).find(n => n.id === form.id);
-  if (!node) return undefined;
+  if (!node) {
+    const r = c.oralReceipts?.find(r => r.nodeId === form.id && r.accepted);
+    const giver = s.characters.find(p => p.id === r?.fromId);
+    return r ? { id: form.id, phrase: form.phrase, body: `${form.body} ${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me in year ${r.year}. I remember that telling, not the original event.` } : undefined;
+  }
   // First encounter gives the performance, not the archaeological answer.
   if (medium && !namedQuestion && !follow) return { ...form };
   if (node.domain === 'counterform' && node.payload.species === 'grief') return { id: form.id, phrase: form.phrase,
