@@ -122,6 +122,7 @@ function Page() {
         {hasBook && save && <Button className="btn-ink" onClick={() => play(save)}>Continue — Chapter {save.chapter}</Button>}
         <Button variant={hasBook ? "outline" : "default"} className={hasBook ? "" : "btn-ink"} onClick={() => hasBook ? setConfirm(true) : fresh()}>Begin a new book</Button>
         <Button variant="outline" onClick={() => file.current?.click()}>Import a saved book</Button>
+        <Button variant="outline" onClick={() => nav({ to: "/alden" })}>Alden encounter study</Button>
         <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import a saved book" onChange={e => { void importBook(e.target.files?.[0]); e.target.value = ""; }} />
         <Button variant="ghost" className="btn-ghost" onClick={() => nav({ to: "/" })}>Back</Button>
       </div>

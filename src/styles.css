@@ -146,3 +146,55 @@
 @media (prefers-reduced-motion: reduce) {
   .ink-in, .fog-drift { animation: none; }
 }
+
+/* Isolated Alden study; all inks inherit the manuscript theme. */
+.alden-page { max-width: 1280px; margin: auto; padding: 0 32px 40px; letter-spacing: 0; }
+.alden-header { display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid var(--ink); min-height:68px; gap:12px; }
+.alden-eyebrow { font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:0; }
+.alden-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:32px 0 28px; border-bottom:1px solid var(--border); }
+.alden-heading h1 { font-size:56px; line-height:1.15; margin:6px 0 10px; }
+.alden-encounter-grid { display:grid; grid-template-columns:170px minmax(0,1fr) 270px; gap:32px; padding:28px 0 32px; }
+.alden-resident { text-align:center; }
+.alden-plate { width:150px; height:228px; margin:0 auto 14px; }
+.alden-plate-caption { font-family:var(--font-mono); font-size:5px; fill:var(--ink); }
+.alden-fixture-note { font-family:var(--font-mono); font-size:9px; margin-top:28px; color:var(--muted-foreground); line-height:1.7; }
+.alden-conversation { min-width:0; }
+.alden-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid var(--border); }
+.alden-section-heading h2 { font-size:19px; }
+.alden-utterance { font-size:27px; line-height:1.75; padding-top:22px; min-height:240px; animation:alden-arrive .25s ease-out; }
+.alden-word { display:inline; height:auto; padding:0; font:inherit; white-space:normal; vertical-align:baseline; color:var(--indigo); border-radius:0; border-bottom:1px solid var(--indigo); text-decoration:none; }
+.alden-word:hover { color:var(--vermilion); border-color:var(--vermilion); text-decoration:none; }
+.alden-silence { font-style:italic; color:var(--muted-foreground); margin:12px 0; }
+.alden-history { margin-top:24px; border-top:1px solid var(--border); padding-top:16px; }
+.alden-history ol { max-height:240px; overflow-y:auto; margin-top:10px; padding-right:12px; }
+.alden-history li { padding:12px 0; border-bottom:1px solid var(--border); }
+.alden-history p { font-size:17px; line-height:1.5; color:var(--muted-foreground); }
+.alden-history-meta { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--indigo); margin-bottom:6px; }
+.alden-horizon { border-left:1px solid var(--border); padding-left:24px; }
+.alden-horizon li { margin-top:22px; }
+.alden-slot-label { display:grid; grid-template-columns:20px minmax(0,1fr) 42px; align-items:center; gap:8px; font-size:16px; min-height:24px; }
+.alden-slot-number,.alden-energy-number { font-family:var(--font-mono); font-size:10px; color:var(--muted-foreground); }
+.alden-energy-bar { width:100%; height:3px; margin-top:8px; }
+.alden-stimulus { margin-top:32px; border-top:1px solid var(--border); padding-top:14px; }
+.alden-stimulus p:last-child { margin-top:6px; color:var(--indigo); font-style:italic; }
+.alden-topology { border-top:2px solid var(--ink); padding-top:20px; }
+.alden-graph-layout { display:grid; grid-template-columns:minmax(0,1fr) 170px; align-items:start; gap:28px; }
+.alden-network { width:100%; max-height:480px; }
+.alden-graph-label { font-family:var(--font-body); font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:4px; stroke-linejoin:round; }
+.alden-graph-node circle { transition:r .3s ease,fill-opacity .3s ease; }
+.alden-network-key { font-family:var(--font-mono); font-size:10px; line-height:2.5; padding-top:24px; }
+.alden-network-key hr { margin:14px 0; }
+.alden-key-dot { display:inline-block; width:7px; height:7px; background:var(--vermilion); border-radius:50%; margin-right:8px; }
+.alden-key-dot.dormant { background:var(--indigo); }
+@keyframes alden-arrive { from { opacity:.4; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:1000px) { .alden-encounter-grid { grid-template-columns:130px minmax(0,1fr) 220px; gap:20px; } .alden-plate { width:125px; } .alden-horizon { padding-left:16px; } }
+@media(max-width:760px) {
+  .alden-page { padding:0 18px 28px; } .alden-header { min-height:58px; } .alden-header>.alden-eyebrow { display:none; }
+  .alden-heading { padding:24px 0; } .alden-heading h1 { font-size:42px; } .alden-heading p:last-child { max-width:230px; }
+  .alden-encounter-grid { grid-template-columns: minmax(0,1fr); gap:24px; padding-top:20px; }
+  .alden-resident { display:none; } .alden-utterance { font-size:25px; min-height:200px; } .alden-horizon { border-left:0; padding-left:0; }
+  .alden-horizon li { margin-top:14px; } .alden-stimulus { margin-top:20px; } .alden-graph-layout { grid-template-columns:minmax(0,1fr); gap:0; }
+  .alden-network-key { display:flex; flex-wrap:wrap; gap:8px 16px; padding-top:6px; }.alden-network-key hr { display:none; }
+  .alden-graph-label { font-size:16px; } .alden-history ol { max-height:190px; }
+}
+@media(prefers-reduced-motion:reduce) { .alden-utterance { animation:none; }.alden-graph-node circle { transition:none; } }

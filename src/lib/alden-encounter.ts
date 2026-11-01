@@ -19,7 +19,7 @@ export const ALDEN_NODES: readonly AttentionNode[] = [
   { id:'mother', label:'mother', conductance:.57, initial:.09, x:210,y:350, words:'Mother listens for footsteps even now. She keeps my [brother]’s [chair] where it always stood.' },
   { id:'brother', label:'drowned brother', conductance:.48, initial:.04, x:115,y:430, words:'My brother knew the [weir] better than anyone. That is what I keep coming back to. Mother tends his [grave]; I still cannot move his [chair].' },
   { id:'weir', label:'eastern weir', conductance:.58, initial:.07, x:75,y:310, words:'At the eastern weir, the [river] runs smooth just before it drops. My [brother] used to judge the depth by the stone, not the surface.' },
-  { id:'grave', label:'grave', conductance:.42, initial:.02, x:245,y:465, words:'There is no grand inscription on the grave. [Mother] clears the grass. I bring a stone from the [river]. That is enough for today.' },
+  { id:'grave', label:'grave', conductance:.42, initial:.02, x:245,y:465, words:'There is no grand inscription on the grave. [Mother|mother] clears the grass. I bring a stone from the [river]. That is enough for today.' },
   { id:'chair', label:'empty chair', conductance:.6, initial:.05, x:330,y:385, words:'The chair is ordinary ash wood. It was my [brother]’s place. [Mother] says moving it would make the room wrong.' },
   { id:'river', label:'river', conductance:.67, initial:.1, x:35,y:390, words:'The river has not changed its course. Some days I can look at it as water. Some days all I see is the [weir].' },
   { id:'levy', label:'winter levy', conductance:.74, initial:.26, x:465,y:105, words:'The levy is counted by the [measure] of stone we take. The [council] calls that fair. It does not count a broken [wedge].' },
@@ -78,7 +78,11 @@ export function advanceEncounter(state:EncounterState, touched:string):Encounter
 export function horizonOf(state:EncounterState):AttentionNode[] {
   return [...ALDEN_NODES].sort((a,b)=>(state.energy[b.id]??0)-(state.energy[a.id]??0)||ALDEN_NODES.indexOf(a)-ALDEN_NODES.indexOf(b)).slice(0,HORIZON_SIZE);
 }
-export function speakerOf(state:EncounterState):AttentionNode { return horizonOf(state)[0] ?? ALDEN_NODES[0] as AttentionNode; }
+export function speakerOf(state:EncounterState):AttentionNode {
+  const node=horizonOf(state)[0];
+  if(!node) throw new Error('The Alden fixture needs a resident attention node.');
+  return node;
+}
 export function speechParts(words:string):{text:string;target?:string}[] {
   return words.split(/(\[[^\]]+\])/g).filter(Boolean).map(part=> {
     if(!part.startsWith('[')) return {text:part};
