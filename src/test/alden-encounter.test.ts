@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ALDEN_NODES, ALDEN_EDGES, beginEncounter, advanceEncounter, horizonOf, speakerOf, speechParts } from '@/lib/alden-encounter';
 
 describe('isolated Alden encounter',()=> {
-  it('has 24 unique nodes and exactly five foreground slots',()=> {
-    expect(ALDEN_NODES).toHaveLength(24);
-    expect(new Set(ALDEN_NODES.map(n=>n.id)).size).toBe(24);
+  it('has 50–60 unique nodes and exactly five foreground slots',()=> {
+    expect(ALDEN_NODES.length).toBeGreaterThanOrEqual(50);
+    expect(ALDEN_NODES.length).toBeLessThanOrEqual(60);
+    expect(new Set(ALDEN_NODES.map(n=>n.id)).size).toBe(ALDEN_NODES.length);
     expect(horizonOf(beginEncounter())).toHaveLength(5);
     expect(speakerOf(beginEncounter()).id).toBe('quarry');
   });
@@ -12,13 +13,31 @@ describe('isolated Alden encounter',()=> {
     const ids=new Set(ALDEN_NODES.map(n=>n.id));
     for(const n of ALDEN_NODES) for(const p of speechParts(n.words)) if(p.target) expect(ids.has(p.target)).toBe(true);
     for(const e of ALDEN_EDGES) { expect(ids.has(e.from)).toBe(true);expect(ids.has(e.to)).toBe(true); }
+    for(const n of ALDEN_NODES) {
+      expect(Number.isFinite(n.conductance)).toBe(true);
+      expect(n.conductance).toBeGreaterThan(0);expect(n.conductance).toBeLessThanOrEqual(1);
+      expect(n.initial).toBeGreaterThanOrEqual(0);expect(n.initial).toBeLessThanOrEqual(1);
+    }
+  });
+  it('allows every subject to be discovered through spoken anchors from the opening',()=> {
+    const reached=new Set(['quarry']);
+    const queue=['quarry'];
+    while(queue.length) {
+      const id=queue.shift();
+      const node=ALDEN_NODES.find(n=>n.id===id);
+      if(!node) continue;
+      for(const part of speechParts(node.words)) if(part.target&&!reached.has(part.target)) {
+        reached.add(part.target);queue.push(part.target);
+      }
+    }
+    expect(ALDEN_NODES.filter(n=>!reached.has(n.id)).map(n=>n.id)).toEqual([]);
   });
   it('uses reproducible bounded cascades without mutating the previous encounter',()=> {
     let s=beginEncounter();const original=JSON.stringify(s);
     expect(advanceEncounter(s,'wedge')).toEqual(advanceEncounter(s,'wedge'));
     expect(JSON.stringify(s)).toBe(original);
     for(let i=0;i<1000;i++) {
-      s=advanceEncounter(s,ALDEN_NODES[i%24]?.id??'quarry');
+      s=advanceEncounter(s,ALDEN_NODES[i%ALDEN_NODES.length]?.id??'quarry');
       expect(horizonOf(s)).toHaveLength(5);
       for(const value of Object.values(s.energy)) { expect(value).toBeGreaterThanOrEqual(0);expect(value).toBeLessThanOrEqual(1); }
     }

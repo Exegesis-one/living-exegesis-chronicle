@@ -26,7 +26,7 @@ function AldenPlate() {
 
 function EnergyGraph({state}:{state:EncounterState}) {
   const top=new Set(horizonOf(state).map(n=>n.id));
-  return <svg viewBox="-25 -5 760 520" role="img" aria-label="Live attention network, twenty-four nodes and their directed connections" className="alden-network">
+  return <svg viewBox="-10 -5 1400 1020" role="img" aria-label={`Live attention network, ${ALDEN_NODES.length} nodes and their directed connections`} className="alden-network">
     <defs><marker id="alden-arrow" viewBox="0 0 10 10" refX="12" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10" fill="var(--indigo)"/></marker></defs>
     {ALDEN_EDGES.map((e,i)=> {
       const from=ALDEN_NODES.find(n=>n.id===e.from),to=ALDEN_NODES.find(n=>n.id===e.to);
@@ -70,6 +70,6 @@ export function AldenEncounter() {
       <aside className="alden-horizon" aria-label="Active horizon"><div className="alden-section-heading"><h2>Active horizon</h2><span className="alden-eyebrow">5 slots</span></div><ol>{horizon.map((n,i)=><li key={n.id}><div className="alden-slot-label"><span className="alden-slot-number">0{i+1}</span><span>{n.label}</span><span className="alden-energy-number">{(state.energy[n.id]??0).toFixed(3)}</span></div><svg viewBox="0 0 240 3" preserveAspectRatio="none" className="alden-energy-bar" aria-hidden="true"><rect width="240" height="3" fill="var(--paper-deep)"/><rect width={(state.energy[n.id]??0)*240} height="3" fill={i===0?'var(--vermilion)':'var(--indigo)'}/></svg></li>)}</ol><div className="alden-stimulus"><p className="alden-eyebrow">Last touch</p><p>{ALDEN_NODES.find(n=>n.id===state.touched)?.label??'First greeting'}</p></div></aside>
     </div>
     <AldenScholarFolio key={session.frames[0]?.passage === passage && session.serial===0?'opening':'study'} session={session} onTouch={touch}/>
-    <section className="alden-topology" aria-label="Attention topology"><div className="alden-section-heading"><h2>Attention topology</h2><span className="alden-eyebrow">24 nodes · Turn {state.turn}</span></div><div className="alden-graph-layout"><EnergyGraph state={state}/><aside className="alden-network-key"><p><span className="alden-key-dot"/>Foreground</p><p><span className="alden-key-dot dormant"/>Background</p><hr/><p className="text-indigo">Constitutive ━</p><p>Instrumental ─</p><p>Associative ┄</p></aside></div></section>
+    <section className="alden-topology" aria-label="Attention topology"><div className="alden-section-heading"><h2>Attention topology</h2><span className="alden-eyebrow">{ALDEN_NODES.length} nodes · Turn {state.turn}</span></div><div className="alden-graph-layout"><div className="alden-network-scroll" tabIndex={0} role="region" aria-label="Attention network drawing"><EnergyGraph state={state}/></div><aside className="alden-network-key"><p><span className="alden-key-dot"/>Foreground</p><p><span className="alden-key-dot dormant"/>Background</p><hr/><p className="text-indigo">Constitutive ━</p><p>Instrumental ─</p><p>Associative ┄</p></aside></div></section>
   </main>;
 }
