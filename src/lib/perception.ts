@@ -32,7 +32,7 @@ export function perceptionOf(s: AmnesiacState, c: CharacterCard, subject: string
   let aversion = 0;
   for (const i of incidentsOf(s, c)) if (relevant(`${i.text} ${i.quirk}`)) {
     sources.push({ text: i.quirk, basis: `Own childhood, age ${i.age}: ${i.text}` });
-    if (/cannot abide|pale|sick|ill|flinch|shield|will not|distrust|scald/.test(i.quirk)) aversion = Math.max(aversion, 0.8);
+    if (/cannot abide|pale|sick|ill|flinch|shield|will not|distrust|scald|hesitates/.test(i.quirk)) aversion = Math.max(aversion, 0.8);
   }
   for (const r of [...(c.lasting ?? []), ...(c.recollections ?? []), ...life.log]) if (relevant(r.text)) {
     sources.push({ text: r.text, basis: 'Retained personal episode, not a universal cause' });

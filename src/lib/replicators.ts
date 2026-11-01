@@ -6,6 +6,7 @@ import { lifeOf } from './livelihood';
 import { WORK_METHODS } from './work-method';
 import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
+import { composeOral, realizeOral, type OralGeometry } from './oral-atoms';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
@@ -13,7 +14,7 @@ interface ReplicatorBase { id: string; familyId: string; origin: Origin; originP
 export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
 export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
-export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string } }
+export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string; oral?: OralGeometry } }
 export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily'; binding?: { domain: 'technique' | 'etiology' | 'precedent'; nodeId: string } } }
 export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish'; communal: boolean } }
 export interface ApparatusReplicator extends ReplicatorBase { domain: 'apparatus'; payload: ApparatusPayload }
@@ -53,7 +54,7 @@ export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): strin
     case 'technique': { const m = WORK_METHODS[n.payload.methodIndex]; return `In ${n.payload.trade} work, ${m?.action ?? 'work the stock'}${n.payload.steps.includes('inspect') ? ', checking the stock first' : ', without the first stock check'}${n.payload.steps.includes('test') ? ', then test the result' : ', leaving the final test aside'}.`; }
     case 'lexicon': return `“${n.payload.phonemes.join('')}” names ${n.payload.referent}.`;
     case 'precedent': return `The decision of year ${ledgerOf(s).find(e => e.id === n.payload.eventId)?.year ?? '?'} is ${n.payload.force === 'example' ? 'an example' : 'held binding'} for ${n.payload.scope}.`;
-    case 'etiology': { const e = ledgerOf(s).find(e => e.id === n.payload.eventId); const causes = { unknown: 'its cause remains unknown', conduct: 'some attribute it to how people behaved', warning: 'some retell it as a warning', ancestral: 'some give it an ancestral meaning' }; const anchor = n.payload.anchorPersonId ? s.characters.find(c => c.id === n.payload.anchorPersonId) : undefined; return `The account of ${e?.kind ?? 'an unavailable event'} in year ${e?.year ?? '?'}: ${causes[n.payload.cause]}${anchor ? `, naming ${characterName(anchor, 0)} in the retelling` : ''}.`; }
+    case 'etiology': { if (n.payload.oral) return realizeOral(n.payload.oral); const e = ledgerOf(s).find(e => e.id === n.payload.eventId); const causes = { unknown: 'its cause remains unknown', conduct: 'some attribute it to how people behaved', warning: 'some retell it as a warning', ancestral: 'some give it an ancestral meaning' }; const anchor = n.payload.anchorPersonId ? s.characters.find(c => c.id === n.payload.anchorPersonId) : undefined; return `The account of ${e?.kind ?? 'an unavailable event'} in year ${e?.year ?? '?'}: ${causes[n.payload.cause]}${anchor ? `, naming ${characterName(anchor, 0)} in the retelling` : ''}.`; }
     case 'ritual': { const bound = n.payload.binding ? graphIndex(s.world?.knowledge?.nodes ?? []).get(n.payload.binding.nodeId) : undefined; return `${originDescription(s, n)} Kept by ${n.payload.participation}, ${n.payload.frequency === 'occasion' ? 'on its original occasion' : n.payload.frequency === 'season' ? 'each season' : 'daily'}.${bound && bound.domain !== 'ritual' ? ` Joined to this practice: ${renderReplicator(s, bound)}${bound.domain === 'etiology' ? ' This association is a retelling, not a cause.' : ''}` : ''}`; }
     case 'architecture': { const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId); return `The form of ${b?.name ?? 'a recorded building'}, ${n.payload.adaptation === 'original' ? 'following the original design' : n.payload.adaptation === 'reuse-stock' ? 'adapted to reuse stock' : 'with its finishing omitted'}${n.payload.communal ? ', maintained together' : ', maintained by the household'}.`; }
   }
@@ -105,14 +106,18 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
   const events = ledgerOf(s);
   // History can receive an older dated record; IDs, never an array cursor, establish novelty.
   for (const e of events.filter(e => !ids.has(`rep-event-${e.id}`))) {
-    const witnesses = (e.witnesses ?? []).filter(id => chars.has(id));
+    const witnesses = (e.witnesses ?? []).filter(id => { const c = chars.get(id); return c && c.diedAt === undefined && (c.kin?.bornYear === undefined || c.kin.bornYear <= e.year); });
     const who = witnesses[0] ? chars.get(witnesses[0]) : undefined;
     // Anonymous regional history is not assigned fabricated witnesses.
     if (!who) continue;
     const origin: Origin = { kind: 'event', eventId: e.id };
     const b = base(`rep-event-${e.id}`, who, origin, 0.7, /flood|blight|death|crime|raid/.test(e.kind) ? 0.95 : 0.5);
     if (e.kind === 'ruling') add({ ...b, domain: 'precedent', payload: { eventId: e.id, scope: 'parties', force: 'example' } }, witnesses);
-    else if (/flood|blight|death|omen|wreck|raid|crime|dispute/.test(e.kind)) add({ ...b, domain: 'etiology', payload: { eventId: e.id, cause: 'unknown', operator: 'account' } }, witnesses);
+    else if (/flood|blight|death|omen|wreck|raid|crime|dispute|harvest/.test(e.kind)) {
+      const g = s.world.communities.find(g => g.id === e.settlementId);
+      const oral = g ? composeOral(e, g) : undefined;
+      add({ ...b, domain: 'etiology', payload: { eventId: e.id, cause: 'unknown', operator: 'account', ...(oral ? { oral } : {}) } }, witnesses);
+    }
   }
   for (const g of s.world.communities) {
     const c = g.residents.map(id => chars.get(id)).find(c => c && c.diedAt === undefined); if (!c) continue;
@@ -131,7 +136,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     if (c.diedAt !== undefined || !c.communityId || c.cultural?.horizonVersion === 1) continue;
     const positions = { ...c.cultural?.positions };
     const kin = new Set([...(c.kin?.parents ?? []), ...(c.kin?.children ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : [])]);
-    const candidates = nodes.filter(n => n.extinctAt === undefined && !positions[n.id]).flatMap(n => {
+    const candidates = nodes.filter(n => n.extinctAt === undefined && !positions[n.id] && !(n.domain === 'etiology' && n.payload.oral)).flatMap(n => {
       const source = holders.get(n.id)?.filter(p => p.id !== c.id && (p.communityId === c.communityId || kin.has(p.id) || c.bonds?.[p.id] !== undefined)).sort((a, b) => Number(kin.has(b.id)) - Number(kin.has(a.id)) || (c.bonds?.[b.id] ?? 0) - (c.bonds?.[a.id] ?? 0) || a.id.localeCompare(b.id))[0];
       return source ? [{ n, source }] : [];
     });

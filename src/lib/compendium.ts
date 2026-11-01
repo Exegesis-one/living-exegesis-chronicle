@@ -19,6 +19,7 @@ import { perceptionOf, perceivedAccount } from './perception';
 import { worldModelOf } from './sellarsian';
 import { termsFor } from './folio-lexicon';
 import { heritageOf } from './corpus-reasoning';
+import { ledgerOf } from './events';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -55,7 +56,10 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
     if (x.id === c.id) continue;
     const bond = c.bonds?.[x.id];
     const met = c.attentional?.episodes.find(e => e.otherId === x.id);
-    const why = kinWhy.get(x.id) ?? (bond !== undefined && bond !== 0 ? (bond > 0 ? 'A tie of trust built through meetings' : 'A grievance from past dealings') : met ? 'Met and remembered' : g.residents.includes(x.id) ? `Lives in ${g.name}` : '');
+    const receipt = c.oralReceipts?.find(r => r.fromId === x.id);
+    const encounter = [...(c.recollections ?? []), ...(c.lasting ?? [])].find(r => r.withId === x.id);
+    const witnessed = ledgerOf(s).find(e => e.witnesses?.includes(c.id) && e.witnesses.includes(x.id));
+    const why = kinWhy.get(x.id) ?? (receipt ? `Told them a form in year ${receipt.year}` : encounter ? 'A retained encounter' : witnessed ? `Shared witness in year ${witnessed.year}` : bond !== undefined && bond !== 0 ? (bond > 0 ? 'A tie of trust built through meetings' : 'A grievance from past dealings') : met ? 'Met and remembered' : '');
     if (why) add({ entityId: x.id, text: characterName(x, 0), kind: 'person', contact: { kind: 'direct', why } });
   }
   add({ entityId: g.id, text: g.name, kind: 'place', contact: { kind: 'direct', why: 'Home community' } });
@@ -64,19 +68,21 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   // Possessions: only what they actually hold, with the acquisition the item itself records.
   for (const i of s.items ?? []) if (i.owner.kind === 'character' && i.owner.id === c.id) add({ entityId: i.id, text: i.name, kind: 'item', contact: { kind: 'direct', why: i.description.split('. ').slice(1, 2).join('').replace(/\.$/, '') || 'In their keeping' } });
   if (site && s.places.length) for (const l of localLineages(s, site)) add({ entityId: l.id, text: l.name, kind: 'specimen', contact: { kind: 'direct', why: `Lives on the ground around ${g.name}` } });
-  // Craft handling only: words of their own trade and tools of their own kit, never the shared everyday list.
-  if (job) {
-    for (const word of knownConcepts(job, site?.terrain)) if (!EVERYDAY_SET.has(word)) add({ entityId: `concept:${normalise(word)}`, text: word, kind: 'concept', contact: { kind: 'direct', why: `Their ${job} work or home ground` } });
-    for (const tool of tradeKit(job).split(/,|\band\b/).map(t => t.trim()).filter(Boolean)) add({ entityId: `craft:${tool}`, text: tool, kind: 'concept', contact: { kind: 'direct', why: `Tool of their ${job} work` } });
-  }
+  // Concepts enter through recorded work, not an occupation/terrain dictionary or kit.
+  if (job && log.some(e => e.kind === 'craft' || e.kind === 'environment')) add({ entityId: `concept:${job}`, text: job, kind: 'concept', contact: { kind: 'direct', why: 'Practised in their retained work log' } });
   for (const b of c.attentional?.beliefs ?? []) add({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice', contact: b.status === 'received' ? { kind: 'inherited', why: 'Received from another' } : { kind: 'direct', why: 'Their own reading' } });
+  for (const r of [...(c.oralReceipts ?? [])].sort((a, b) => Number(!!b.habit) - Number(!!a.habit) || a.tick - b.tick)) if (r.accepted) {
+    const giver = s.characters.find(p => p.id === r.fromId);
+    add({ entityId: r.nodeId, text: r.words, kind: 'practice', contact: { kind: 'inherited', why: `Heard in year ${r.year}${giver ? ` from ${characterName(giver, 0)}` : '; giver name lost'}` } });
+  }
   for (const n of adoptedReplicators(s, c)) {
     const from = c.cultural?.positions[n.id]?.fromId, source = from ? s.characters.find(x => x.id === from) : undefined;
+    const receipt = c.oralReceipts?.find(r => r.nodeId === n.id);
+    if (n.domain === 'etiology' && n.payload.oral && !receipt && n.originPersonId !== c.id) continue;
     const contact: Contact = n.originPersonId === c.id ? { kind: 'direct', why: 'Their own making' } : source ? { kind: 'inherited', why: `Received from ${characterName(source, 0)}` } : { kind: 'fossil', why: 'Kept, but nobody remembers who passed it on' };
     add({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice', contact });
   }
-  const h = heritageOf(c);
-  for (const word of Object.values(termsFor(h.id))) if (typeof word === 'string') add({ entityId: `concept:${word.toLowerCase()}`, text: word, kind: 'concept', contact: { kind: 'inherited', why: `Their reading as ${h.label}` } });
+  
   return out;
 }
 export function illustrationFidelity(confidence: number): 'full' | 'simplified' | 'sketch' {
@@ -97,8 +103,23 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const ownJob = jobOf(c);
   const home = s.world?.infill.find(x => x.id === g?.siteId) ?? s.places.find(x => x.id === g?.siteId);
   if (g && term) {
+    const oralReceipt = [...(c.oralReceipts ?? [])].filter(r => r.nodeId === entityId && r.accepted).sort((a, b) => Number(!!b.habit) - Number(!!a.habit) || a.tick - b.tick)[0];
+    if (oralReceipt) {
+      const giver = s.characters.find(p => p.id === oralReceipt.fromId);
+      add('social', oralReceipt.words, `Actually heard in year ${oralReceipt.year}${giver ? ` from ${characterName(giver, 0)}` : ''}`, 0.85, oralReceipt.id);
+      if (oralReceipt.habit) add('social', oralReceipt.habit, `Response to that telling at age ${oralReceipt.age}`, 0.85, oralReceipt.id);
+      return { entityId, entityText: oralReceipt.words, subjectKey: entityId, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], ...(term.contact ? { contact: term.contact } : {}) };
+    }
     const replicator = adoptedReplicators(s, c).find(n => n.id === entityId);
     if (replicator) {
+      if (replicator.domain === 'etiology' && replicator.payload.oral) {
+        const r = c.oralReceipts?.find(r => r.nodeId === replicator.id);
+        const giver = s.characters.find(p => p.id === r?.fromId);
+        add('social', r?.words ?? renderReplicator(s, replicator), r ? `Actually heard in year ${r.year}${giver ? ` from ${characterName(giver, 0)}` : ''}` : 'Witness’s own reading, not established cause', 0.85, r?.id ?? replicator.id);
+        if (r?.habit) add('social', r.habit, `Response to that telling at age ${r.age}`, 0.85, r.id);
+        if (replicator.originPersonId === c.id) add('mythic', originDescription(s, replicator), 'Witness record, not proof of interpretation', 0.8, replicator.payload.eventId);
+        return { entityId: replicator.id, entityText, subjectKey: replicator.id, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], ...(term.contact ? { contact: term.contact } : {}) };
+      }
       const position = c.cultural?.positions[replicator.id];
       const source = s.characters.find(p => p.id === position?.fromId);
       add(replicator.domain === 'etiology' ? 'mythic' : replicator.domain === 'precedent' ? 'institutional' : 'social', renderReplicator(s, replicator), `${source ? `Received from ${characterName(source, 0)}` : 'Own recorded version'} — ${originDescription(s, replicator)}${replicator.domain === 'etiology' ? ' — not established cause' : ''}`, replicator.domain === 'etiology' ? 0.4 : 0.7, replicator.id);

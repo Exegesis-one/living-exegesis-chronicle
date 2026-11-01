@@ -13,6 +13,10 @@ export interface RefugeForm {
 }
 const plain = (t: string) => t.replace(/[“”"]/g, '').replace(/[.!?]+$/, '').trim().toLowerCase();
 function project(s: AmnesiacState, n: CulturalReplicator): RefugeForm | undefined {
+  if (n.domain === 'etiology' && n.payload.oral) {
+    const phrase = renderReplicator(s, n);
+    return { id: n.id, medium: 'sound', phrase, body: `I keep these words: “${phrase}”` };
+  }
   if (n.domain === 'counterform' && n.payload.medium === 'sound') {
     const phrase = n.payload.species === 'grief' ? griefPhrase(n) : `${n.payload.mode}: ${n.payload.subject}.`;
     return { id: n.id, medium: 'sound', phrase, body: `I keep the refrain: “${phrase}”` };
@@ -33,8 +37,10 @@ function project(s: AmnesiacState, n: CulturalReplicator): RefugeForm | undefine
 /** These are refuge-capable settings, not proof that a form was ever suppressed. */
 export function refugeForms(s: AmnesiacState, c: CharacterCard): RefugeForm[] {
   if (c.diedAt !== undefined) return [];
-  return adoptedReplicators(s, c).filter(n => n.domain !== 'technique' || n.payload.trade === tradeOf(c))
+  const heard: RefugeForm[] = (c.oralReceipts ?? []).filter(r => r.accepted).map(r => ({ id: r.nodeId, medium: 'sound', phrase: r.words, body: `I keep these words: “${r.words}”` }));
+  const held = adoptedReplicators(s, c).filter(n => n.domain !== 'technique' || n.payload.trade === tradeOf(c))
     .flatMap(n => { const form = project(s, n); return form ? [form] : []; });
+  return [...held, ...heard.filter(f => !held.some(h => h.id === f.id))];
 }
 export const refugeQuestion = (form: RefugeForm) => `What do you mean by “${form.phrase}”?`;
 export function refugeInPassing(s: AmnesiacState, c: CharacterCard): RefugeForm | undefined {
@@ -60,11 +66,21 @@ export function refugeInquiry(s: AmnesiacState, c: CharacterCard, asked: string,
   const form = namedQuestion ? named.find(f => f.id === previousId) ?? named[0] : follow ? active : forms.find(f => f.medium === medium);
   if (!form) return { id: 'unknown', phrase: '', body: 'I have no such form in my own keeping.' };
   const node = adoptedReplicators(s, c).find(n => n.id === form.id);
-  if (!node) return undefined;
+  if (!node) {
+    const r = c.oralReceipts?.find(r => r.nodeId === form.id && r.accepted);
+    const giver = s.characters.find(p => p.id === r?.fromId);
+    return r ? { id: form.id, phrase: form.phrase, body: `${form.body} ${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me in year ${r.year}. I remember that telling, not the original event.` } : undefined;
+  }
   // First encounter gives the performance, not the archaeological answer.
   if (medium && !namedQuestion && !follow) return { ...form };
   if (node.domain === 'counterform' && node.payload.species === 'grief') return { id: form.id, phrase: form.phrase,
     body: griefSpeech(s, c, node, true, /^(?:who|how do you know|where)/.test(q)).body };
+  if (node.domain === 'etiology' && node.payload.oral) {
+    const receipt = c.oralReceipts?.find(r => r.nodeId === node.id);
+    const giver = s.characters.find(p => p.id === receipt?.fromId);
+    const remembered = node.originPersonId === c.id;
+    return { id: form.id, phrase: form.phrase, body: `${form.body} ${receipt ? `${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me this in year ${receipt.year}.` : remembered ? 'I witnessed the event behind my version.' : 'No actual telling is recorded for me.'} ${node.payload.oral.explanation === 0 ? 'I keep the connection, not its explanation.' : 'These words are a reading of what happened, not proof of why it happened.'}` };
+  }
   const position = c.cultural?.positions[node.id];
   const source = s.characters.find(p => p.id === position?.fromId);
   const receipt = source && position && position.tick >= node.tick && position.tick <= (s.world?.ticks ?? 0)
