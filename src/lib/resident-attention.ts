@@ -109,6 +109,17 @@ export function touchResident(session:ResidentSession,id:string):ResidentSession
   return discover({...session,frames:[...session.frames,{attention:stepAttention(session.graph,frame.attention,id),nodeId:id}]});
 }
 export function backResident(session:ResidentSession):ResidentSession { return session.frames.length<2?session:{...session,frames:session.frames.slice(0,-1)}; }
+/** Carry the question, not the first speaker's answer, into a real contact's own evidence. */
+export function followResidentLead(s:AmnesiacState,lead:ResidentLead):ResidentSession|undefined {
+  const c=s.characters.find(c=>c.id===lead.targetId),graph=c?compileResident(s,c):undefined;
+  if(!graph)return undefined;
+  const prior=s.residentNotebook?.records.find(r=>r.id===lead.sourceId);
+  const focus=graph.nodes.find(n=>n.id!==n.basin&&n.sources.some(source=>source.kind==='ledger'&&prior?.sources.some(p=>p.kind==='ledger'&&p.id===source.id)))
+    ?? graph.nodes.find(n=>n.externalId===lead.residentId);
+  const session=beginResident(graph),frame=session.frames[0];
+  if(!focus||!frame)return session;
+  return discover({...session,frames:[{attention:stepAttention(graph,frame.attention,focus.id),nodeId:focus.id}]});
+}
 export function recordResident(s:AmnesiacState,session:ResidentSession):AmnesiacState {
   const node=residentNode(session),graph=session.graph,frame=session.frames.at(-1);
   if(!frame)return s;
