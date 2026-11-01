@@ -15,7 +15,8 @@
 - Stable source addresses and immutable citations/manuscripts ground revelations in discovered evidence; passage/ledger caches invalidate by array identity.
 - Cultural apparatus, Scholar speech and refugia project real holdings; encounters never invent suppression, history or authority. See `src/lib/AGENTS.md`.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
-- Exegesis Amnesiac (`src/lib/amnesiac.ts`, `/amnesiac`) is a pure dice-and-citation rules engine with deterministic editable grammar drafts; interpretations keep citations, while character stat baselines are uncited rules overridden by the latest inscribed field, so old saves and discoveries remain truthful.
+- `/amnesiac` uses pure dice-and-citation drafts; interpretations keep citations, uncited stat baselines yield to the latest inscription.
+- `/alden` is an isolated authored encounter and pure activation fixture; it never reads or writes world saves.
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
 - `naming.ts` and `name-banks.ts` share offline vocabulary and discovery-index dialects; skills exist only as inscribed entries.
 - `settlement-naming.ts` snapshots conservative local ground and earned apparatus/counterform naming layers; names never drift with map expansion, and legacy repair targets exact generated placeholders while preserving their old labels and all historical records.

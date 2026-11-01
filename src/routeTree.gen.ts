@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AldenRouteImport } from './routes/alden'
 import { Route as AmnesiacRouteImport } from './routes/amnesiac'
 import { Route as WikiRouteImport } from './routes/wiki'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AldenRoute = AldenRouteImport.update({
+  id: '/alden',
+  path: '/alden',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AmnesiacRoute = AmnesiacRouteImport.update({
@@ -31,30 +37,34 @@ const WikiRoute = WikiRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
   '/wiki': typeof WikiRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
   '/wiki': typeof WikiRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
   '/wiki': typeof WikiRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/amnesiac' | '/wiki'
+  fullPaths: '/' | '/alden' | '/amnesiac' | '/wiki'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/amnesiac' | '/wiki'
-  id: '__root__' | '/' | '/amnesiac' | '/wiki'
+  to: '/' | '/alden' | '/amnesiac' | '/wiki'
+  id: '__root__' | '/' | '/alden' | '/amnesiac' | '/wiki'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AldenRoute: typeof AldenRoute
   AmnesiacRoute: typeof AmnesiacRoute
   WikiRoute: typeof WikiRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alden': {
+      id: '/alden'
+      path: '/alden'
+      fullPath: '/alden'
+      preLoaderRoute: typeof AldenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/amnesiac': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AldenRoute: AldenRoute,
   AmnesiacRoute: AmnesiacRoute,
   WikiRoute: WikiRoute,
 }

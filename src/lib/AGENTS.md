@@ -1,4 +1,5 @@
 ## src/lib rules
+- `alden-encounter.ts` is an explicit experimental topology: synchronous bounded flow selects five slots and speech by highest activation, with no dialogue-tree branching or world-history claims.
 - `refugia-speech.ts` projects held sound forms, private customs and own-trade habits without origin spoilers; exact quoted inquiries and timed receipts stay on the node, and no projection invents suppression, teaching or historical warrants.
 - `scholar-speech.ts` validates keeper/holding before voicing a recorded reading, separates regime-specific stakes from warrants, and keeps reconsideration conversational rather than automatic adoption; follow-ups retain the discussed snapshot even when the Scholar revises the notebook.
 - `cultural-apparatus.ts` projects actual adopted nodes and fenced origins into separate warrant/resonance/geometry views; optional `scholarJudgments` are reversible readings, while `council-jurisdiction.ts` records nonexclusive scopes without changing evidence pools, firmness, pledges or rulings. Gameplay never replays the opt-in cultural ecology as a second world.

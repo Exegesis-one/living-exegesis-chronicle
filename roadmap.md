@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## Standalone Alden encounter
+- [x] Build isolated 24-node encounter with two linked basins, two ordinary dead-end chains, five attention slots, clickable speech, live energy and reset at `/alden`. Authored test topology and utterances, not emergent biography; no world integration.
+- [x] Nine focused tests pass, including 1,000 bounded turns, five-slot selection, both dead-end chains and routing. Browser played wedge → debt → cottage → mother → brother, alternative levy → council, chalk → pebble and reset; local storage unchanged, no page errors or mobile overflow, preview build OK. Engagement and generalization to other residents remain play-test questions, not established laws.
 ## Oral survival before verse
 - [x] Wire grounded collective nursery, work, mourning and festival performances into active transmission, with actual participant receipts and bounded repeated reinforcement. Recorded crime/coercion now enters the existing atomic grammar rather than remaining an unvoiced account.
 - [x] Add acquired mnemonic constraints and sound-shell preservation distinct from explanation, detail, authority and history. Conservatively detect rhyme/alliteration; repeat atomic clauses for refrain/parallel pulse, not full verse composition or phonological scansion.
