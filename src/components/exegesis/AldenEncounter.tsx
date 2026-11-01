@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Undo2, Feather, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ALDEN_NODES, ALDEN_EDGES, advanceEncounter, beginEncounter, horizonOf, speakerOf, speechParts, type EncounterState } from '@/lib/alden-encounter';
+import { ALDEN_NODES, ALDEN_EDGES, horizonOf, speakerOf, speechParts, type EncounterState } from '@/lib/alden-encounter';
+import { beginScholarEncounter, currentFrame, touchScholarTopic, stepBackScholar, recordScholarPassage } from '@/lib/alden-scholar';
+import { AldenScholarFolio } from './AldenScholarFolio';
 
 function AldenPlate() {
   return <svg viewBox="0 0 180 260" role="img" aria-label="Alden, a quarry worker with a wedge in his hand" className="alden-plate">
@@ -22,7 +24,6 @@ function AldenPlate() {
   </svg>;
 }
 
-interface Spoken { turn:number; words:string; label:string; touched?:string | undefined }
 function EnergyGraph({state}:{state:EncounterState}) {
   const top=new Set(horizonOf(state).map(n=>n.id));
   return <svg viewBox="-25 -5 760 520" role="img" aria-label="Live attention network, twenty-four nodes and their directed connections" className="alden-network">
@@ -45,19 +46,16 @@ function EnergyGraph({state}:{state:EncounterState}) {
 }
 
 export function AldenEncounter() {
-  const [state,setState]=useState(beginEncounter);
-  const [history,setHistory]=useState<Spoken[]>(()=>[{turn:0,words:speakerOf(beginEncounter()).words,label:'quarry seam'}]);
+  const [session,setSession]=useState(beginScholarEncounter);
+  const {attention:state,passage}=currentFrame(session);
+  const history=session.frames.map(frame=>({id:frame.passage.id,turn:frame.attention.turn,words:speakerOf(frame.attention).words,label:speakerOf(frame.attention).label,touched:ALDEN_NODES.find(n=>n.id===frame.attention.touched)?.label}));
   const current=speakerOf(state),horizon=horizonOf(state);
-  const touch=(id:string)=> {
-    const next=advanceEncounter(state,id);
-    if(next===state)return;
-    setState(next);const voiced=speakerOf(next);
-    setHistory(old=>[...old.slice(-39),{turn:next.turn,words:voiced.words,label:voiced.label,touched:ALDEN_NODES.find(n=>n.id===id)?.label}]);
-  };
-  const reset=()=>{const next=beginEncounter();setState(next);setHistory([{turn:0,words:speakerOf(next).words,label:'quarry seam'}]);};
+  const touch=(id:string)=>setSession(old=>touchScholarTopic(old,id));
+  const recorded=session.records.some(r=>r.nodeId===passage.nodeId&&r.quote===passage.quote);
+  const reset=()=>setSession(beginScholarEncounter());
   return <main className="alden-page">
     <header className="alden-header"><Link to="/amnesiac" className="font-display text-lg">EXEGESIS</Link><span className="alden-eyebrow">Encounter studies · I</span><Button variant="ghost" size="icon" asChild title="Return to the world"><Link to="/amnesiac" aria-label="Return to the world"><ArrowLeft/></Link></Button></header>
-    <div className="alden-heading"><div><p className="alden-eyebrow text-vermilion">The Alden Test</p><h1>Alden</h1><p className="text-lg italic text-muted-foreground">At the edge of the quarry, before the day’s work.</p></div><Button variant="outline" onClick={reset} title="Reset encounter"><RotateCcw/> Reset</Button></div>
+    <div className="alden-heading"><div><p className="alden-eyebrow text-vermilion">The Alden Test</p><h1>Alden</h1><p className="text-lg italic text-muted-foreground">At the edge of the quarry, before the day’s work.</p></div><div className="alden-navigation"><Button variant="outline" onClick={()=>setSession(stepBackScholar)} disabled={session.frames.length<2} title="Step back to the previous conversation screen"><Undo2/> Step Back</Button><Button variant="ghost" onClick={reset} title="Reset encounter and clear the study notebook"><RotateCcw/> Reset</Button></div></div>
     <div className="alden-encounter-grid">
       <aside className="alden-resident"><AldenPlate/><p className="alden-eyebrow">Quarry worker</p><p className="mt-2 italic text-muted-foreground">Stone dust on his coat.<br/>A split wedge in his hand.</p><p className="alden-fixture-note">Isolated study · authored resident &amp; topology</p></aside>
       <section className="alden-conversation" aria-label="Conversation with Alden">
@@ -66,10 +64,12 @@ export function AldenEncounter() {
           {speechParts(current.words).map((p,i)=>p.target?<Button key={i} variant="link" className="alden-word" onClick={()=>{if(p.target)touch(p.target);}}>{p.text}</Button>:<span key={i}>{p.text}</span>)}
         </div>
         {!speechParts(current.words).some(p=>p.target)&&<p className="alden-silence">He lets the subject rest.</p>}
-        {history.length>1&&<section className="alden-history" aria-label="Earlier conversation"><h3 className="alden-eyebrow">The conversation so far</h3><ol>{history.slice(0,-1).reverse().map(entry=><li key={entry.turn}><div className="alden-history-meta"><span>{String(entry.turn).padStart(2,'0')} · {entry.label}</span>{entry.touched&&<span>You mentioned {entry.touched}</span>}</div><p>{speechParts(entry.words).map(p=>p.text).join('')}</p></li>)}</ol></section>}
+        <Button variant="outline" className="alden-record-action" disabled={recorded} onClick={()=>setSession(recordScholarPassage)}>{recorded?<Check/>:<Feather/>}{recorded?'Recorded in Notebook':'Record testimony'}</Button>
+        {history.length>1&&<section className="alden-history" aria-label="Earlier conversation"><h3 className="alden-eyebrow">The conversation so far</h3><ol>{history.slice(0,-1).reverse().map(entry=><li key={entry.id}><div className="alden-history-meta"><span>{String(entry.turn).padStart(2,'0')} · {entry.label}</span>{entry.touched&&<span>You mentioned {entry.touched}</span>}</div><p>{speechParts(entry.words).map(p=>p.text).join('')}</p></li>)}</ol></section>}
       </section>
       <aside className="alden-horizon" aria-label="Active horizon"><div className="alden-section-heading"><h2>Active horizon</h2><span className="alden-eyebrow">5 slots</span></div><ol>{horizon.map((n,i)=><li key={n.id}><div className="alden-slot-label"><span className="alden-slot-number">0{i+1}</span><span>{n.label}</span><span className="alden-energy-number">{(state.energy[n.id]??0).toFixed(3)}</span></div><svg viewBox="0 0 240 3" preserveAspectRatio="none" className="alden-energy-bar" aria-hidden="true"><rect width="240" height="3" fill="var(--paper-deep)"/><rect width={(state.energy[n.id]??0)*240} height="3" fill={i===0?'var(--vermilion)':'var(--indigo)'}/></svg></li>)}</ol><div className="alden-stimulus"><p className="alden-eyebrow">Last touch</p><p>{ALDEN_NODES.find(n=>n.id===state.touched)?.label??'First greeting'}</p></div></aside>
     </div>
+    <AldenScholarFolio key={session.frames[0]?.passage === passage && session.serial===0?'opening':'study'} session={session} onTouch={touch}/>
     <section className="alden-topology" aria-label="Attention topology"><div className="alden-section-heading"><h2>Attention topology</h2><span className="alden-eyebrow">24 nodes · Turn {state.turn}</span></div><div className="alden-graph-layout"><EnergyGraph state={state}/><aside className="alden-network-key"><p><span className="alden-key-dot"/>Foreground</p><p><span className="alden-key-dot dormant"/>Background</p><hr/><p className="text-indigo">Constitutive ━</p><p>Instrumental ─</p><p>Associative ┄</p></aside></div></section>
   </main>;
 }
