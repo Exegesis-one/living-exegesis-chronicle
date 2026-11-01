@@ -23,7 +23,8 @@ describe('isolated Alden encounter',()=> {
     const reached=new Set(['quarry']);
     const queue=['quarry'];
     while(queue.length) {
-      const node=ALDEN_NODES.find(n=>n.id===queue.shift());
+      const id=queue.shift();
+      const node=ALDEN_NODES.find(n=>n.id===id);
       if(!node) continue;
       for(const part of speechParts(node.words)) if(part.target&&!reached.has(part.target)) {
         reached.add(part.target);queue.push(part.target);

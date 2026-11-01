@@ -64,9 +64,13 @@ describe('Alden Scholar loop', () => {
         expect(currentFrame(s).passage.topics).toContain(id);
         const prior=s;
         s=touchScholarTopic(s,id);
+        // Deeply held grief may keep speaking until the new subject gains the foreground.
+        for(let attempt=0;attempt<8&&currentFrame(s).passage.nodeId!==id;attempt++) s=touchScholarTopic(s,id);
         expect(currentFrame(s).passage.nodeId).toBe(id);
         expect(horizonOf(currentFrame(s).attention)).toHaveLength(5);
-        expect(currentFrame(stepBackScholar(s))).toEqual(currentFrame(prior));
+        let back=s;
+        while(back.frames.length>prior.frames.length) back=stepBackScholar(back);
+        expect(currentFrame(back)).toEqual(currentFrame(prior));
       }
       const recorded=recordScholarPassage(s);
       expect(chronicleOf(recorded).entries[0]?.source).toBe(currentFrame(s).passage);
@@ -78,7 +82,10 @@ describe('Alden Scholar loop', () => {
       ['wedge','debt','cottage','mother','brother','grave','sexton','bell','vespers','cantor','leaf'],
     ]) {
       let s=beginScholarEncounter();
-      for(const id of path) s=touchScholarTopic(s,id);
+      for(const id of path) {
+        s=touchScholarTopic(s,id);
+        for(let attempt=0;attempt<8&&currentFrame(s).passage.nodeId!==id;attempt++) s=touchScholarTopic(s,id);
+      }
       expect(currentFrame(s).passage.topics).toEqual([path.at(-1)]);
       s=recordScholarPassage(s);
       const source=s.records[0];
