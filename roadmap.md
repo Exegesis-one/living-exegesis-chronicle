@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Build 3 — consequence wording and triangle playtest
+- [ ] Replace raw resident inventory/tick/category wording with grounded concerns and episode labels, preserving exact source records.
+- [ ] Find a real generated shared episode and follow A → B → C through recorded leads; read all three attributed accounts back in the Chronicle and test reload/citations.
+- [ ] Report added understanding, actual disagreement or its absence, onward leads and the remaining human curiosity question without fabricating a successful result.
 ## Alden v1.0 — reference life (frozen)
 - [x] Shared attention step with touched-node sovereignty (addressed topic answers that turn) and root refractory dampening (last two speakers take in 40% flow). Grief still returns in the horizon but no longer swallows grave, gate, sexton, weir or sluice. 18 tests passed; browser walked wedge → debt → cottage → mother → brother → grave → gate → sexton with no errors.
 - Alden is frozen as the control specimen: no graph, ontology or visual changes.
