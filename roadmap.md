@@ -1,7 +1,7 @@
 # EXEGESIS non-AI update
 ## Weir parchment experiment
-- [ ] Add procedural fiber grain, ruling and edge aging; feather and pool the existing inks with multiply interaction. Preserve 6/10/16 budgets, fixed controls and isolated world state; no persistent previous-reading ghosts.
-- [ ] Verify reading switches, budgets, blind mode, reset, reduced motion and desktop/mobile rendering. Visual legibility still needs human testing.
+- [x] Add procedural fiber grain, ruling and edge aging; feather and pool the existing inks with multiply interaction. Preserve 6/10/16 budgets, fixed controls and isolated world state; no persistent previous-reading ghosts.
+- [x] Five existing grammar tests passed; browser verified all readings and budgets, blind mode, reset, intermediate migration, reduced motion and desktop/mobile fit, unchanged local storage and no page errors. SVG filters use page-space bounds so horizontal marks remain visible. Preview build OK; visual legibility still needs human testing.
 ## Isolated Weir visual grammar — current build
 - [x] Build `/weir` only: Survey / Memory / Scholar from the same 16 primitive identities; 6/10/16-mark tiers, diffusion/reassembly, replay/reset and blind mode. No Alden, law plates, world integration or theory expansion.
 - [x] Sixteen targeted tests passed. Browser exercised all three readings, intermediate migration, budgets, blind mode, reset and reduced motion; screenshots inspected on desktop/mobile, no overflow or page errors, local storage unchanged and preview build OK. Visual literacy and meaning density remain human evaluation questions, not automated proof.
