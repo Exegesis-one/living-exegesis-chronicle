@@ -69,6 +69,8 @@ export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: str
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
+  /** Scholar testimony and leads, never objective ledger evidence. */
+  residentNotebook?: import('./resident-attention').ResidentNotebook;
   worldSeed?: number; playerCommunityId?: string;
   version: 1; chapter: number; phase: Phase; rolls: number;
   characters: CharacterCard[]; places: PlaceEntry[]; cards: DeckCard[]; journal: JournalEntry[];
