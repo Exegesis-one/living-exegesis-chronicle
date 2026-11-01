@@ -26,16 +26,16 @@ function relations(s: AmnesiacState, c: CharacterCard) {
 /** Rank only eligible real adults. Debt improves the first specimen's rank, never its history. */
 export function selectResident(s: AmnesiacState): CharacterCard | undefined {
   return s.characters.filter(c => c.communityId && c.diedAt === undefined && kinAge(c,s) >= 18 && tradeOf(c) && witnessed(s,c).length && relations(s,c).length)
-    .map(c => ({ c, score: (compileResident(s,c)?.nodes.some(n=>n.externalId) ? 100 : 0) + (witnessed(s,c).some(adverse) ? 30 : 0) + (witnessed(s,c).some(e=>/debt|owe[sd]?/i.test(e.text)) ? 10 : 0) + Math.min(8,witnessed(s,c).length) }))
+    .map(c => ({ c, score: (compileResident(s,c)?.nodes.some(n=>n.externalId) ? 100 : 0) + (witnessed(s,c).some(adverse) ? 30 : 0) + (witnessed(s,c).some(e=>/debt|owe[sd]?/i.test(e.text)) ? 10 : 0) + (/miller|smith|cartwright|churchwarden/i.test(tradeOf(c))?12:0) + Math.min(8,witnessed(s,c).length) }))
     .sort((a,b)=>b.score-a.score || a.c.id.localeCompare(b.c.id))[0]?.c;
 }
 export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGraph | undefined {
   if (c.diedAt !== undefined || kinAge(c,s)<18 || !c.communityId || !tradeOf(c)) return undefined;
-  const events = witnessed(s,c).slice(0,8), kin = relations(s,c).slice(0,5);
+  const events = [...new Map(witnessed(s,c).map(e=>[e.text,e])).values()].slice(0,8), kin = relations(s,c).slice(0,5);
   const receipts = (c.oralReceipts ?? []).filter(r=>r.accepted && r.tick <= (s.world?.ticks ?? 0) && r.fromId !== c.id).slice(-3);
   const nodes: ResidentNode[] = [], edges: AttentionGraph['edges'][number][] = [];
   const groups = [{ id:'work', label:clean(tradeOf(c)), score:1 + Math.max(0,3-(c.life?.food ?? 3)) + Math.max(0,3-(c.life?.morale ?? 3)) }];
-  if (events.length) groups.push({id:'history',label:adverse(events[0] as WorldEvent)?'Unsettled history':'Remembered deeds',score:events.reduce((sum,e)=>sum+(adverse(e)?2:0.3),0)});
+  if (events[0]) groups.push({id:'history',label:adverse(events[0])?'Unsettled history':'Remembered deeds',score:events.reduce((sum,e)=>sum+(adverse(e)?2:0.3),0)});
   if (kin.length || receipts.length) groups.push({id:'kin',label:kin.length?'People close to me':'Words received',score:kin.reduce((sum,p)=>sum+1+Math.abs(c.bonds?.[p.id]??0),0)+receipts.length*.5});
   // Bounded unequal shares preserve gravity without an absolute attractor; scores still decide order.
   const ranked = [...groups].sort((a,b)=>b.score-a.score || a.id.localeCompare(b.id));
@@ -63,7 +63,7 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
       edges.push({from:id,to:pid,weight:.4,mode:'associative'});
     }
   }
-  if(events.length) add('history','Remembered history',`What stays with me is [${events[0]?.kind} · year ${events[0]?.year}|event-0].${events.length>1?` There is also [another episode|event-1].`:''}`,'history',events.slice(0,2).map(e=>source('ledger',e.id,e.text)),events.some(adverse));
+  if(events.length) add('history','Remembered history',`What stays with me: ${events.map((e,i)=>`[${e.kind} · year ${e.year}|event-${i}]`).join('; ')}.`,'history',events.map(e=>source('ledger',e.id,e.text)),events.some(adverse));
   for(const p of kin) {
     const relationship=c.kin?.parents?.includes(p.id)?'parent':c.kin?.children?.includes(p.id)?'child':c.kin?.spouseId===p.id?'spouse':'sibling';
     const id=`kin-${p.id}`, living=p.diedAt===undefined&&!!p.communityId;
@@ -77,7 +77,12 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
   if(kin.length||receipts.length) add('kin','People and words',`I keep returning to ${kin.map(p=>`[${nameOf(p)}|kin-${p.id}]`).join(', ') || '[words I received|receipt-0]'}.${kin.length&&receipts.length?' I also keep [words received|receipt-0].':''}`,'kin',kin.map(p=>source('kinship',`${c.id}:${p.id}`,nameOf(p))));
   for(const a of basins) {
     const root=nodes.find(n=>n.id===a.id);
-    if(root) { root.initial=a.share; root.words+=` ${basins.filter(b=>b.id!==a.id).map(b=>`[${b.label}|${b.id}]`).join(' · ')}`; }
+    if(root) {
+      root.initial=a.share;
+      if(a.id==='work') root.words+=` ${nodes.filter(n=>n.basin==='work'&&n.id!=='work').map(n=>`[${n.label}|${n.id}]`).join(' · ')}`;
+      root.words+=` ${basins.filter(b=>b.id!==a.id).map(b=>`[${b.label}|${b.id}]`).join(' · ')}`;
+      for(const b of basins.filter(b=>b.id!==a.id)) edges.push({from:a.id,to:b.id,weight:.18,mode:'associative'});
+    }
   }
   const laidOut=nodes.map((n,i)=>({...n,x:90+(i%4)*210,y:60+Math.floor(i/4)*80}));
   return {residentId:c.id,name:nameOf(c),trade:clean(tradeOf(c)),context:s.world?.communities.find(g=>g.id===c.communityId)?.name??'The settlement',tick:s.world?.ticks??0,basins,nodes:laidOut,edges};
