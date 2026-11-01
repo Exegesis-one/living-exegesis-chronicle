@@ -128,15 +128,15 @@ export function WeirLaboratory() {
           </filter>
           <filter id="weir-diffusion" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560"><feGaussianBlur stdDeviation={blur} /></filter>
           {marks.map(mark => <path key={mark.id} id={`weir-stroke-${mark.id}`} d={markPath(mark)} />)}
-          {overlapStudy && marks.map(mark => <clipPath key={mark.id} id={`weir-intersections-${mark.id}`} clipPathUnits="userSpaceOnUse">
+          {overlapStudy && marks.map(mark => <mask key={mark.id} id={`weir-intersections-${mark.id}`} className="weir-intersection-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
             {marks.filter(other => other.id !== mark.id && other.ink !== mark.ink).map(other => <use key={other.id} href={`#weir-stroke-${other.id}`} fill={other.closed ? 'currentColor' : 'none'} stroke={other.closed ? 'none' : 'currentColor'} strokeWidth={other.width + 4} strokeLinecap="round" strokeLinejoin="round" />)}
-          </clipPath>)}
+          </mask>)}
         </defs>
         {marks.map(mark => <g key={mark.id} data-mark={mark.id} className={`weir-mark weir-${mark.ink}`} fill={mark.closed ? 'currentColor' : 'none'} stroke={mark.closed ? 'none' : 'currentColor'} strokeWidth={mark.width} opacity={mark.opacity} strokeLinecap="round" strokeLinejoin="round">
           {!overlapStudy && <use href={`#weir-stroke-${mark.id}`} className="weir-ink-pool" filter="url(#weir-ink-pool)" />}
           <use href={`#weir-stroke-${mark.id}`} className="weir-ink-feather" filter="url(#weir-ink-feather)" />
           <g filter="url(#weir-diffusion)"><use href={`#weir-stroke-${mark.id}`} filter="url(#weir-ink-core)" /></g>
-          {overlapStudy && treatment !== 'A' && <g className="weir-intersection" clipPath={`url(#weir-intersections-${mark.id})`}><use href={`#weir-stroke-${mark.id}`} filter="url(#weir-overlap-pool)" /></g>}
+          {overlapStudy && treatment !== 'A' && <g className="weir-intersection" mask={`url(#weir-intersections-${mark.id})`}><use href={`#weir-stroke-${mark.id}`} filter="url(#weir-overlap-pool)" /></g>}
         </g>)}
       </svg>
       <figcaption className="weir-caption">
