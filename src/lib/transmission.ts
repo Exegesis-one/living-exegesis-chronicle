@@ -57,6 +57,7 @@ export function concresce(s: AmnesiacState, listener: CharacterCard, a: Cultural
 }
 export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number, performance?: PerformanceContext): AmnesiacState {
   const graph = s.world?.knowledge;
+  if (performance && (performance.tick !== tick || performance.audienceCount !== performance.audienceIds.length || new Set(performance.audienceIds).size !== performance.audienceCount || !performance.audienceIds.includes(listener.id) || !performance.singerIds.includes(source.id) || performance.participationRate !== performance.singerIds.length / performance.audienceCount || performance.audienceIds.some(id => { const c = s.characters.find(p => p.id === id); return !c || c.diedAt !== undefined || c.communityId !== source.communityId || (c.kin?.bornYear !== undefined && c.kin.bornYear > chronicleYear(tick)); }))) return s;
   if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick < node.tick || (source.kin?.bornYear !== undefined && source.kin.bornYear > chronicleYear(tick)) || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
   if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && (r.nodeId === node.id || (node.domain === 'etiology' && r.eventId === node.payload.eventId)))) return s;
   const pressure = mutationPressure(node, listener); const h = hash(`${node.id}:${source.id}:${listener.id}:${tick}:copy`);
@@ -108,9 +109,15 @@ export function performOral(input: AmnesiacState, sourceId: string, nodeId: stri
     // The same edge clauses are repeated in a call/response pulse; no event saying is authored.
     const performed = realizeOral({ ...g, cadence: 'echo', form: 'couplet' });
     candidate = { ...node, id: `rep-shell:${node.id}:${kind}`, parentIds: [node.id], contributorId: source.id, fromId: source.id, generation: node.generation + 1, tick: planned.context.tick, payload: { ...node.payload, oral: { ...g, cadence: 'echo', form: 'couplet', mnemonic: acquireMnemonics(performed, planned.context), links: [{ parentNodeId: node.id, operator: 'descends_from', sourceId: node.payload.eventId }] } } };
-    candidate = graph.nodes.find(n => n.id === candidate.id && n.domain === 'etiology') as typeof candidate ?? candidate;
+    const existing = graph.nodes.find(n => n.id === candidate.id);
+    if (existing?.domain === 'etiology') candidate = existing;
   }
-  let s: AmnesiacState = { ...input, world: { ...input.world, knowledge: { ...graph, nodes: graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate] } }, characters: input.characters.map(c => planned.context.singerIds.includes(c.id) ? { ...c, cultural: { ...c.cultural, positions: { ...c.cultural?.positions, [candidate.id]: { attention: candidate.salience, adoption: c.cultural?.positions[node.id]?.adoption ?? 0.8, rejection: 0, tick: planned.context.tick } } } } : c) };
+  let s: AmnesiacState = { ...input, world: { ...input.world, knowledge: { ...graph, nodes: graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate] } }, characters: input.characters.map(c => {
+    if (!planned.context.singerIds.includes(c.id)) return c;
+    const positions = { ...c.cultural?.positions, [candidate.id]: { attention: candidate.salience, adoption: c.cultural?.positions[node.id]?.adoption ?? 0.8, rejection: 0, tick: planned.context.tick } };
+    const kept = Object.entries(positions).sort((a, b) => Number(b[0] === candidate.id) - Number(a[0] === candidate.id) || b[1].adoption - a[1].adoption).slice(0, MAX_POSITIONS);
+    return { ...c, cultural: { ...c.cultural, positions: Object.fromEntries(kept) } };
+  }) };
   for (const id of planned.context.audienceIds) {
     const listener = s.characters.find(c => c.id === id);
     // Every singer hears another actual singer; a sole nursery giver hears no fictitious chorus.
@@ -127,7 +134,9 @@ export function growTransmission(input: AmnesiacState): AmnesiacState {
   // One bounded gathering per cultural cadence, rotating communities, nursery first.
   const community = s.world?.communities[Math.floor(tick / CULTURAL_STEPS) % Math.max(1, s.world.communities.length)];
   if (community) {
-    gathering: for (const kind of ['nursery', 'work', 'mourning', 'festival'] as const) {
+    const priorities: PerformanceKind[] = ['nursery', 'nursery', 'work', 'nursery', 'mourning', 'nursery', 'work', 'nursery', 'festival', 'work', 'mourning', 'nursery'];
+    const first = priorities[Math.floor(tick / CULTURAL_STEPS) % priorities.length] ?? 'nursery';
+    gathering: for (const kind of [first, ...(['nursery', 'work', 'mourning', 'festival'] as const).filter(k => k !== first)]) {
       for (const source of s.characters.filter(c => c.communityId === community.id && c.diedAt === undefined)) {
         for (const n of adoptedReplicators(s, source)) if (n.domain === 'etiology' && n.payload.oral && planOralPerformance(s, source, n, kind)) {
           s = performOral(s, source.id, n.id, kind); break gathering;
