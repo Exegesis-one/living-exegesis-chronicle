@@ -1,8 +1,8 @@
 # EXEGESIS non-AI update
 ## Atomic oral culture and lived childhood
-- [ ] Replace whole-saying templates with typed operations, grounded relation clauses, independent modal force and observer responses; retain structural ancestry across oral variants.
-- [ ] Save actual active telling receipts and childhood responses; remove invented childhood/twin episodes and connect surviving habits to dialogue and perception.
-- [ ] Tighten wiki contact paths and verify event → telling → childhood habit → inquiry → durable reload.
+- [x] Replace whole-saying templates with typed operations, grounded relation clauses, independent modal force and observer responses; retain structural ancestry across oral variants.
+- [x] Save actual active telling receipts and childhood responses; remove invented childhood/twin episodes and connect surviving habits to dialogue and perception.
+- [x] Tighten wiki contact paths and verify event → telling → childhood habit → inquiry → durable reload. 79 targeted tests pass; a real 251-person active book produced 46 receipts and an age-8 article survived reload without page errors.
 - Later work: autonomous shock resurgence, cultivation, civic protection and full intertextual codex remain separate.
 ## Step 1: Refugia in ordinary play
 - [x] Surface actual held refrains, household sayings and workshop habits in ordinary encounters, repertoire and visible clues, with exact fragment inquiry and honest missing reasons; no invented suppression history or authored lullaby archive.
