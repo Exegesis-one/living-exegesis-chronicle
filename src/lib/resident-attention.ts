@@ -31,7 +31,8 @@ export function selectResident(s: AmnesiacState): CharacterCard | undefined {
 }
 export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGraph | undefined {
   if (c.diedAt !== undefined || kinAge(c,s)<18 || !c.communityId || !tradeOf(c)) return undefined;
-  const events = [...new Map(witnessed(s,c).map(e=>[e.text,e])).values()].slice(0,8), kin = relations(s,c).slice(0,5);
+  const seen = new Set<string>();
+  const events = witnessed(s,c).filter(e=>{if(seen.has(e.text))return false;seen.add(e.text);return true;}).slice(0,8), kin = relations(s,c).slice(0,5);
   const receipts = (c.oralReceipts ?? []).filter(r=>r.accepted && r.tick <= (s.world?.ticks ?? 0) && r.fromId !== c.id).slice(-3);
   const nodes: ResidentNode[] = [], edges: AttentionGraph['edges'][number][] = [];
   const groups = [{ id:'work', label:clean(tradeOf(c)), score:1 + Math.max(0,3-(c.life?.food ?? 3)) + Math.max(0,3-(c.life?.morale ?? 3)) }];
