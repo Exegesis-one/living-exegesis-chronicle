@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { diffuseMarks, MARK_BUDGETS, WEIR_REGIMES, weirMarks } from '@/lib/weir-plate';
+import { diffuseMarks, MARK_BUDGETS, WEIR_REGIMES, weirMarks, studyRegime } from '@/lib/weir-plate';
 
 describe('isolated Weir grammar constraints', () => {
+  it('locks the overlap comparison to Scholar without changing the selected mark budget', () => {
+    for (const regime of WEIR_REGIMES) for (const budget of MARK_BUDGETS) {
+      expect(studyRegime(regime, true)).toBe('scholar');
+      expect(weirMarks(studyRegime(regime, true), budget)).toEqual(weirMarks('scholar', budget));
+    }
+  });
+  it('returns the selected reading outside the overlap comparison', () => {
+    for (const regime of WEIR_REGIMES) expect(studyRegime(regime, false)).toBe(regime);
+  });
   it('keeps the exact 6, 10 and 16-mark budgets in every regime', () => {
     for (const regime of WEIR_REGIMES) for (const budget of MARK_BUDGETS) {
       expect(weirMarks(regime, budget)).toHaveLength(budget);

@@ -6,6 +6,10 @@ export type PlateMark = { id: number; ink: 'ink' | 'indigo' | 'vermilion'; point
 export const WEIR_REGIMES: WeirRegime[] = ['survey', 'memory', 'scholar'];
 export const MARK_BUDGETS: MarkBudget[] = [6, 10, 16];
 export const DIFFUSION_MS = 1900;
+/** The overlap study controls the reading, not its vocabulary or geometry. */
+export function studyRegime(regime: WeirRegime, overlapStudy: boolean): WeirRegime {
+  return overlapStudy ? 'scholar' : regime;
+}
 const COUNT = 17;
 
 function curve(a: Point, b: Point, bend = 0): Point[] {
