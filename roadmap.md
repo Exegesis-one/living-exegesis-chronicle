@@ -1,7 +1,7 @@
 # EXEGESIS non-AI update
 ## Isolated Weir visual grammar — current build
-- [ ] Build `/weir` only: Survey / Memory / Scholar from the same 16 primitive identities; 6/10/16-mark tiers, diffusion/reassembly, replay/reset and blind mode. No Alden, law plates, world integration or theory expansion.
-- [ ] Test budgets, shared identity, bounded transitions and reduced motion; inspect all three states and blind mode in the browser. Visual literacy and meaning density require human evaluation, not automated proof.
+- [x] Build `/weir` only: Survey / Memory / Scholar from the same 16 primitive identities; 6/10/16-mark tiers, diffusion/reassembly, replay/reset and blind mode. No Alden, law plates, world integration or theory expansion.
+- [x] Sixteen targeted tests passed. Browser exercised all three readings, intermediate migration, budgets, blind mode, reset and reduced motion; screenshots inspected on desktop/mobile, no overflow or page errors, local storage unchanged and preview build OK. Visual literacy and meaning density remain human evaluation questions, not automated proof.
 ## Alden Scholar loop — current build
 - [x] Add discovered-topic Notebook, activation re-anchoring and exact one-screen Step Back without changing the authored graph or world saves; Back retains acquired notes.
 - [x] Record actual spoken testimony and project one attributed, source-linked Chronicle card. Twelve targeted tests passed; browser played grief excavation → Record → Chronicle citation → exact source, Back, re-anchor, dead-end escape and reset. Desktop/mobile fit, unchanged local storage, no page errors and preview build OK verified. Notes remain encounter-local; reload persistence, world integration and player enjoyment are not established by this check.
