@@ -9,7 +9,7 @@ export interface EncounterState { energy: Readonly<Record<string, number>>; turn
 export const HORIZON_SIZE = 5;
 
 // Bracketed terms address graph nodes, not branches in a dialogue tree.
-export const ALDEN_NODES: readonly AttentionNode[] = [
+const fixtureNodes: readonly AttentionNode[] = [
   { id:'quarry', label:'quarry seam', conductance:.86, initial:.82, x:120,y:80, words:'The quarry seam is opening under the [frost|slate]. I need a sound [wedge] before the stone comes loose. There is [chalk] all through it.' },
   { id:'wedge', label:'wedge', conductance:.9, initial:.37, x:220,y:125, words:'This wedge has split again. The [smith] could mend it, but there is still that [debt]. Even the [grit] gets into the handle.' },
   { id:'smith', label:'smith', conductance:.78, initial:.2, x:305,y:70, words:'The smith has his own winter to get through. I cannot ask for another [wedge] while I owe him that [debt]. He learnt beside my old [master].' },
@@ -21,7 +21,7 @@ export const ALDEN_NODES: readonly AttentionNode[] = [
   { id:'weir', label:'eastern weir', conductance:.58, initial:.07, x:75,y:310, words:'At the eastern weir, the [river] runs smooth just before it drops. My [brother] used to judge the depth by the stone, not the surface. The [sluice] still needs tending.' },
   { id:'grave', label:'grave', conductance:.42, initial:.02, x:245,y:465, words:'There is no grand inscription on the grave. [Mother|mother] clears the grass. I bring a stone from the [river]. The [sexton] leaves the [churchyard gate|gate] unlatched for us.' },
   { id:'chair', label:'empty chair', conductance:.6, initial:.05, x:330,y:385, words:'The chair is ordinary ash wood. It was my [brother]’s place. [Mother] says moving it would make the room wrong.' },
-  { id:'river', label:'river', conductance:.67, initial:.1, x:35,y:390, words:'The river has not changed its course. Some days I can look at it as water. Some days all I see is the [weir].' },
+  { id:'river', label:'river', conductance:.67, initial:.1, x:35,y:390, words:'The river has not changed its course. Some days I can look at it as water. Some days all I see is the [weir]. There was a [cut rush|rush] on the bank this morning.' },
   { id:'levy', label:'winter levy', conductance:.74, initial:.26, x:465,y:105, words:'The levy is counted by the [measure] of stone we take. The [council] calls that fair. It does not count a broken [wedge].' },
   { id:'measure', label:'stone measure', conductance:.84, initial:.16, x:580,y:65, words:'A cartload by the measure, whether the [slate] is sound or crumbling. That is what goes into the [levy].' },
   { id:'council', label:'council', conductance:.62, initial:.11, x:595,y:190, words:'The council remembers our [oath] when it wants the levy. When we ask for [roof] stone, it remembers the [permit]. I carried a [petition] to its [clerk].' },
@@ -61,13 +61,25 @@ export const ALDEN_NODES: readonly AttentionNode[] = [
   { id:'cantor', label:'parish cantor', conductance:.7, initial:.01, x:1250,y:840, words:'She learnt the tune from her mother. I only know the part we sing at [vespers]. When I ask about the older words, she points to a [torn leaf|leaf].' },
   { id:'leaf', label:'torn hymn leaf', conductance:.88, initial:.01, x:1255,y:955, words:'The corner is missing. Neither of us can read the last words. I will not tell you a whole song from a torn leaf.' },
   { id:'master', label:'old master', conductance:.76, initial:.01, x:380,y:720, words:'My master taught me to listen before swinging the [hammer]. He kept a [tally] of our work. Once he sent me home rather than risk the [scar] he carried.' },
-  { id:'hammer', label:'apprentice hammer', conductance:.85, initial:.02, x:530,y:695, words:'The hammer was too heavy when I first lifted it. The [master] had me mark the stone with [chalk] before striking. Now I teach the [apprentice] that way.' },
-  { id:'apprentice', label:'young apprentice', conductance:.78, initial:.01, x:695,y:750, words:'The apprentice wants to swing before looking. I make him set the [wedge] and check the [rope]. He asks why I watch his hands so closely; I show him the [scar].' },
+  { id:'hammer', label:'apprentice hammer', conductance:.85, initial:.02, x:530,y:695, words:'The hammer was too heavy when I first lifted it. The [master] had me mark the stone with [chalk] before striking. Now I teach the [apprentice] that way. Sometimes we strike [flint].' },
+  { id:'apprentice', label:'young apprentice', conductance:.78, initial:.01, x:695,y:750, words:'The apprentice wants to swing before looking. I make him set the [wedge] and check the [rope]. He asks why I watch his hands so closely; I show him the [scar]. At noon we share a [meal].' },
   { id:'scar', label:'split thumb scar', conductance:.64, initial:.01, x:70,y:845, words:'My thumb split when a stone turned. The [master] bound it with his cloth. That is why I stop the [apprentice] when his grip slips, not because an oath tells me to.' },
   { id:'tally', label:'apprentice tally', conductance:.72, initial:.01, x:260,y:850, words:'The tally has notches for days worked, not cartloads. The council uses its [measure]. My master said a person could be tired before a cart was full.' },
   { id:'meal', label:'shared quarry meal', conductance:.7, initial:.01, x:430,y:875, words:'We share bread at noon. The [apprentice] brings less than the others, so I break mine before anyone counts. It reminds me of my brother’s [bowl].' },
   { id:'flint', label:'struck flint', conductance:.91, initial:.01, x:665,y:950, words:'A spark came off the flint when the [hammer] struck it. I cannot tell you more about that stone. It is not a sign I know how to read.' },
 ];
+// Drawing coordinates only: these four neighborhoods never enter activation or speech selection.
+const plateNeighborhoods = [
+  ['quarry','wedge','smith','slate','grit','peddler','chalk','pebble','master','hammer','apprentice','scar','tally','flint'],
+  ['debt','roof','levy','measure','council','boundary','oath','mark','permit','sluice','miller','petition','clerk','register'],
+  ['cottage','mother','brother','weir','grave','chair','river','bowl','coat','rope','bridge','crossing','rush','meal'],
+  ['plank','carpenter','hearing','seal','wax','gate','sexton','bell','priest','prayer','candle','burial','vespers','cantor','leaf'],
+];
+export const ALDEN_NODES: readonly AttentionNode[] = fixtureNodes.map(node => {
+  const group = plateNeighborhoods.findIndex(ids => ids.includes(node.id));
+  const index = plateNeighborhoods[group]?.indexOf(node.id) ?? 0;
+  return { ...node, x: 110 + (group % 2) * 720 + (index % 3) * 205, y: 55 + Math.floor(group / 2) * 510 + Math.floor(index / 3) * 90 };
+});
 const edge = (from:string,to:string,weight:number,mode:Dependency='associative'):AttentionEdge => ({from,to,weight,mode});
 export const ALDEN_EDGES: readonly AttentionEdge[] = [
   edge('quarry','wedge',.65,'instrumental'), edge('wedge','smith',.3,'instrumental'), edge('wedge','debt',.65,'instrumental'),

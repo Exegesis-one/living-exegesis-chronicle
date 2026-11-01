@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ALDEN_NODES, ALDEN_EDGES, beginEncounter, advanceEncounter, horizonOf, speakerOf, speechParts } from '@/lib/alden-encounter';
 
 describe('isolated Alden encounter',()=> {
-  it('has 24 unique nodes and exactly five foreground slots',()=> {
-    expect(ALDEN_NODES).toHaveLength(24);
-    expect(new Set(ALDEN_NODES.map(n=>n.id)).size).toBe(24);
+  it('has 50–60 unique nodes and exactly five foreground slots',()=> {
+    expect(ALDEN_NODES.length).toBeGreaterThanOrEqual(50);
+    expect(ALDEN_NODES.length).toBeLessThanOrEqual(60);
+    expect(new Set(ALDEN_NODES.map(n=>n.id)).size).toBe(ALDEN_NODES.length);
     expect(horizonOf(beginEncounter())).toHaveLength(5);
     expect(speakerOf(beginEncounter()).id).toBe('quarry');
   });
@@ -18,7 +19,7 @@ describe('isolated Alden encounter',()=> {
     expect(advanceEncounter(s,'wedge')).toEqual(advanceEncounter(s,'wedge'));
     expect(JSON.stringify(s)).toBe(original);
     for(let i=0;i<1000;i++) {
-      s=advanceEncounter(s,ALDEN_NODES[i%24]?.id??'quarry');
+      s=advanceEncounter(s,ALDEN_NODES[i%ALDEN_NODES.length]?.id??'quarry');
       expect(horizonOf(s)).toHaveLength(5);
       for(const value of Object.values(s.energy)) { expect(value).toBeGreaterThanOrEqual(0);expect(value).toBeLessThanOrEqual(1); }
     }
