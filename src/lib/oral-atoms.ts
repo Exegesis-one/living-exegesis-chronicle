@@ -3,6 +3,7 @@ import type { ConceptRelation, TypologicalOperator } from './concept-clusters';
 import { CONCEPT_CLUSTERS } from './concept-clusters';
 import type { EventKind, WorldEvent } from './events';
 import type { PhraseRegime } from './phrase-regimes';
+import { mnemonicProtection, type MnemonicShell, type PerformanceContext } from './oral-mnemonics';
 
 export type ChangeOperation = 'acquire' | 'lose' | 'transfer' | 'transform' | 'bind' | 'unbind' | 'differentiate' | 'integrate';
 export type TemporalOperation = 'repeat' | 'terminate';
@@ -17,11 +18,14 @@ export interface OralGeometry {
   response: ObserverChange[]; explanation: number; detail: number;
   form: 'saying' | 'couplet' | 'taboo'; cadence: 'parallel' | 'echo';
   links: { parentNodeId: string; operator: TypologicalOperator; sourceId: string }[];
+  mnemonic?: MnemonicShell;
 }
 export interface OralReceipt {
   id: string; nodeId: string; eventId: string; fromId: string; tick: number; year: number;
   age: number; words: string; geometry: OralGeometry; response: ObserverChange[];
   accepted: boolean; habit?: string;
+  performance?: PerformanceContext;
+  reinforcement?: { repetitions: number; lastTick: number; strength: number };
 }
 
 // Pressure selects geometry, not a finished sentence. These are domain interpretations,
@@ -55,6 +59,7 @@ const OP_WORD: Record<ChangeOperation, string> = { acquire: 'receive', lose: 'le
 const MODE_WORD: Record<OralModality, string> = { necessary: 'must', actual: 'does', contingent: 'may yet', possible: 'may', forbidden: 'must not', obligatory: 'ought to', sacred: 'keep faith as we' };
 /** Clauses come from edges; no event-kind or cluster-specific prose template exists. */
 export function realizeOral(g: OralGeometry): string {
+  if (g.mnemonic) return g.mnemonic.words;
   const role = (id: string) => g.roles.find(r => r.id === id)?.label ?? '';
   const clauses = g.relations.map(edge => `${role(edge.from)} ${RELATION_WORD[edge.kind]} ${role(edge.to)}`).filter(c => c.trim());
   for (const atom of g.atoms) {
@@ -69,8 +74,10 @@ export function realizeOral(g: OralGeometry): string {
 /** Explanation dies first; details second. Edges and source pointers remain unchanged. */
 export function driftOral(parent: OralGeometry, parentNodeId: string, sourceId: string): OralGeometry {
   const explanation = Math.max(0, parent.explanation - 0.35), detail = Math.max(0, parent.detail - 0.15);
+  const protectedSound = mnemonicProtection(parent) >= 0.55;
   return { ...parent, explanation, detail, roles: parent.roles.map(r => ({ ...r, label: detail < 0.5 ? r.role : r.label })),
-    cadence: parent.cadence === 'parallel' ? 'echo' : 'parallel',
+    cadence: protectedSound ? parent.cadence : parent.cadence === 'parallel' ? 'echo' : 'parallel',
+    ...(parent.mnemonic && !protectedSound ? { mnemonic: undefined } : {}),
     links: [{ parentNodeId, operator: 'descends_from', sourceId }] };
 }
 export function habitFromOral(g: OralGeometry): string {
