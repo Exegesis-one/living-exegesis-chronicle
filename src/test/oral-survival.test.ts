@@ -4,7 +4,7 @@ import { ensureKnowledge, type EtiologyReplicator } from '@/lib/replicators';
 import { performOral, growTransmission, mutationPressure } from '@/lib/transmission';
 import { planOralPerformance } from '@/lib/oral-performance';
 import { acquireMnemonics, choralReinforcement, type PerformanceContext } from '@/lib/oral-mnemonics';
-import { driftOral, realizeOral } from '@/lib/oral-atoms';
+import { driftOral, realizeOral, type OralGeometry } from '@/lib/oral-atoms';
 import { buildCompendiumEntry } from '@/lib/compendium';
 import { encodeBook, decodeBook } from '@/lib/book-save';
 import type { AmnesiacState } from '@/lib/amnesiac';
@@ -67,7 +67,7 @@ describe('oral survival and error correction', () => {
     let g = receipt.geometry; for (let year = 0; year < 300; year += 25) g = driftOral(g, `ancestor-${year}`, 'flood1');
     expect(g.explanation).toBe(0); expect(g.detail).toBe(0); expect(realizeOral(g)).toBe(receipt.words); expect(g.relations).toEqual(receipt.geometry.relations); expect(g.atoms[0]?.sourceId).toBe('flood1');
     const plain = { ...receipt.geometry, mnemonic: undefined };
-    let faded = plain; for (let i = 0; i < 12; i++) faded = driftOral(faded, `p${i}`, 'flood1');
+    let faded: OralGeometry = plain; for (let i = 0; i < 12; i++) faded = driftOral(faded, `p${i}`, 'flood1');
     expect(realizeOral(faded)).not.toBe(receipt.words);
   });
   it('strong mnemonic shells reduce copy error without preserving historical certainty', () => {

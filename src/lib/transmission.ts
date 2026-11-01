@@ -62,7 +62,8 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && (r.nodeId === node.id || (node.domain === 'etiology' && r.eventId === node.payload.eventId)))) return s;
   const pressure = mutationPressure(node, listener); const h = hash(`${node.id}:${source.id}:${listener.id}:${tick}:copy`);
   const family = graph.nodes.filter(n => n.familyId === node.familyId);
-  let candidate = h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
+  // A chorus corrects immediate copy slips; descent/meaning drift occurs between tellings.
+  let candidate = !performance && h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
   // A legacy account first becomes oral during this real encounter, never on load.
   if (node.domain === 'etiology' && !node.payload.oral && influence.strength > 0 && family.length < MAX_VARIANTS_PER_FAMILY) {
     const event = ledgerOf(s).find(e => e.id === node.payload.eventId);

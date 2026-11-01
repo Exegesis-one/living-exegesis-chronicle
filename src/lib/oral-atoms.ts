@@ -18,7 +18,7 @@ export interface OralGeometry {
   response: ObserverChange[]; explanation: number; detail: number;
   form: 'saying' | 'couplet' | 'taboo'; cadence: 'parallel' | 'echo';
   links: { parentNodeId: string; operator: TypologicalOperator; sourceId: string }[];
-  mnemonic?: MnemonicShell;
+  mnemonic?: MnemonicShell | undefined;
 }
 export interface OralReceipt {
   id: string; nodeId: string; eventId: string; fromId: string; tick: number; year: number;
