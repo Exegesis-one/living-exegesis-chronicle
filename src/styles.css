@@ -251,6 +251,11 @@
 .weir-budget { display:flex; align-items:center; gap:12px; margin-left:auto; }
 .weir-tools { display:flex; gap:6px; border-left:1px solid var(--border); padding-left:16px; }
 .weir-figure { margin:0; }
+.weir-study-controls { min-height:64px; display:flex; align-items:center; flex-wrap:wrap; gap:20px; border-bottom:1px solid var(--border); }
+.weir-figure[data-treatment=A] .weir-mark { mix-blend-mode:normal; }
+.weir-intersection { opacity:.15; mix-blend-mode:multiply; }
+.weir-intersection-mask { mask-type:alpha; }
+.weir-figure[data-treatment=C] .weir-intersection { opacity:.38; }
 .weir-canvas { display:block; width:100%; height:auto; max-height:600px; aspect-ratio:900/560; }
 .weir-mark { mix-blend-mode:multiply; }
 .weir-ink-pool { opacity:.17; }
@@ -261,7 +266,7 @@
 .weir-caption { display:flex; align-items:center; justify-content:center; gap:18px; min-height:40px; font-family:var(--font-mono); font-size:11px; color:var(--muted-foreground); }
 .weir-caption-rule { width:50px; height:1px; background:var(--border); }
 .weir-footer { min-height:88px; margin-top:18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.weir-question { font-size:22px; font-style:italic; }
+.weir-question { font-size:22px; font-style:italic; text-align:center; }
 @media(max-width:760px) {
   .weir-page { padding:0 18px 20px; }
   .weir-header { min-height:64px; gap:12px; }.weir-header>.weir-small { display:none; }

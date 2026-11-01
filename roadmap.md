@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## Controlled Weir overlap comparison
+- [x] Add blind A/B/C treatments of identical Scholar marks on identical parchment; vary only blending and intersection deposits, with no previous-reading ghosts. Entering the study locks Scholar and hides descriptive labels; leaving restores the selected reading.
+- [x] Seven grammar tests passed; browser verified A/B/C pixel differences with identical paths, 6/10/16 budgets, blind controls, reset/exit, reduced motion, desktop/mobile fit, unchanged storage and no page errors. Preview build OK. Semantic significance remains a human-test question; no participant results or cross-browser claims.
 ## Weir parchment experiment
 - [x] Add procedural fiber grain, ruling and edge aging; feather and pool the existing inks with multiply interaction. Preserve 6/10/16 budgets, fixed controls and isolated world state; no persistent previous-reading ghosts.
 - [x] Five existing grammar tests passed; browser verified all readings and budgets, blind mode, reset, intermediate migration, reduced motion and desktop/mobile fit, unchanged local storage and no page errors. SVG filters use page-space bounds so horizontal marks remain visible. Preview build OK; visual legibility still needs human testing.

@@ -3,10 +3,13 @@ import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Eye, EyeOff, RotateCcw, Waves } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { DIFFUSION_MS, diffuseMarks, markPath, MARK_BUDGETS, WEIR_REGIMES, weirMarks, type MarkBudget, type PlateMark, type WeirRegime } from '@/lib/weir-plate';
+import { DIFFUSION_MS, diffuseMarks, markPath, MARK_BUDGETS, WEIR_REGIMES, weirMarks, studyRegime, type MarkBudget, type PlateMark, type WeirRegime } from '@/lib/weir-plate';
 
 const LABELS = { survey: 'Survey', memory: 'Memory', scholar: 'Scholar' };
 const NUMERALS = ['I', 'II', 'III'];
+const TREATMENTS = ['A', 'B', 'C'] as const;
+type Treatment = typeof TREATMENTS[number];
+const TREATMENT_LABELS = { A: 'No interaction', B: 'Moderate interaction', C: 'Strong interaction' };
 
 /** Static fibers belong to the page, not to a previous interpretation. */
 function ParchmentSubstrate() {
@@ -41,15 +44,18 @@ export function WeirLaboratory() {
   const [regime, setRegime] = useState<WeirRegime>('survey');
   const [budget, setBudget] = useState<MarkBudget>(6);
   const [blind, setBlind] = useState(false);
+  const [overlapStudy, setOverlapStudy] = useState(false);
+  const [treatment, setTreatment] = useState<Treatment>('B');
   const [replay, setReplay] = useState(0);
   const [marks, setMarks] = useState(() => weirMarks('survey', 6));
   const [blur, setBlur] = useState(0);
   const [moving, setMoving] = useState(false);
   const current = useRef<PlateMark[]>(marks);
   const first = useRef(true);
+  const reading = studyRegime(regime, overlapStudy);
 
   useEffect(() => {
-    const target = weirMarks(regime, budget);
+    const target = weirMarks(reading, budget);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     const settle = () => {
@@ -72,9 +78,9 @@ export function WeirLaboratory() {
     motion.addEventListener('change', preference);
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); motion.removeEventListener('change', preference); };
-  }, [regime, budget, replay]);
+  }, [reading, budget, replay]);
 
-  const reset = () => { setRegime('survey'); setBudget(6); setReplay(value => value + 1); };
+  const reset = () => { setRegime('survey'); setBudget(6); setTreatment('B'); setReplay(value => value + 1); };
   return <main className={`weir-page${blind ? ' weir-blind' : ''}`}>
     <ParchmentSubstrate />
     <header className="weir-header">
@@ -88,7 +94,7 @@ export function WeirLaboratory() {
     </div>
     <div className="weir-controls">
       <div role="group" aria-label="Interpretation" className="weir-segment">
-        {WEIR_REGIMES.map((value, index) => <Button key={value} variant="ghost" aria-pressed={regime === value} onClick={() => setRegime(value)} className="weir-state">{blind ? NUMERALS[index] : LABELS[value]}</Button>)}
+        {WEIR_REGIMES.map((value, index) => <Button key={value} variant="ghost" disabled={overlapStudy} aria-pressed={reading === value} onClick={() => setRegime(value)} className="weir-state">{blind ? NUMERALS[index] : LABELS[value]}</Button>)}
       </div>
       <div className="weir-budget"><span className="weir-small">MARKS</span><div role="group" aria-label="Mark count" className="weir-segment">{MARK_BUDGETS.map(value => <Button key={value} variant="ghost" aria-pressed={budget === value} onClick={() => setBudget(value)}>{value}</Button>)}</div></div>
       <div className="weir-tools">
@@ -96,7 +102,11 @@ export function WeirLaboratory() {
         <Button variant="ghost" size="icon" aria-label="Reset plate" title="Reset plate" onClick={reset}><RotateCcw /></Button>
       </div>
     </div>
-    <figure className="weir-figure" data-moving={moving}>
+    <div className="weir-study-controls">
+      <div className="weir-blind-control"><label htmlFor="weir-overlap">Overlap study</label><Switch id="weir-overlap" checked={overlapStudy} onCheckedChange={value => { setOverlapStudy(value); if (value) { setBlind(true); setTreatment('B'); } }} /></div>
+      {overlapStudy && <><div role="group" aria-label="Overlap treatment" className="weir-segment">{TREATMENTS.map(value => <Button key={value} variant="ghost" aria-pressed={treatment === value} onClick={() => setTreatment(value)}>{value}</Button>)}</div>{!blind && <span className="weir-small">{TREATMENT_LABELS[treatment]}</span>}</>}
+    </div>
+    <figure className="weir-figure" data-moving={moving} data-treatment={overlapStudy ? treatment : 'original'}>
       <svg viewBox="0 0 900 560" className="weir-canvas" role="img" aria-label="Primitive ink plate" data-mark-count={marks.length}>
         <defs>
           <filter id="weir-ink-core" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
@@ -112,21 +122,29 @@ export function WeirLaboratory() {
           <filter id="weir-ink-pool" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
             <feMorphology operator="dilate" radius="1.1" /><feGaussianBlur stdDeviation={1.6 + blur * .4} />
           </filter>
+          <filter id="weir-overlap-pool" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
+            <feMorphology operator="dilate" radius={treatment === 'C' ? 3 : 1.1} />
+            <feGaussianBlur stdDeviation={treatment === 'C' ? 1.8 : .65} />
+          </filter>
           <filter id="weir-diffusion" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560"><feGaussianBlur stdDeviation={blur} /></filter>
           {marks.map(mark => <path key={mark.id} id={`weir-stroke-${mark.id}`} d={markPath(mark)} />)}
+          {overlapStudy && marks.map(mark => <mask key={mark.id} id={`weir-intersections-${mark.id}`} className="weir-intersection-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
+            {marks.filter(other => other.id !== mark.id && other.ink !== mark.ink).map(other => <use key={other.id} href={`#weir-stroke-${other.id}`} fill={other.closed ? 'currentColor' : 'none'} stroke={other.closed ? 'none' : 'currentColor'} strokeWidth={other.width + 4} strokeLinecap="round" strokeLinejoin="round" />)}
+          </mask>)}
         </defs>
         {marks.map(mark => <g key={mark.id} data-mark={mark.id} className={`weir-mark weir-${mark.ink}`} fill={mark.closed ? 'currentColor' : 'none'} stroke={mark.closed ? 'none' : 'currentColor'} strokeWidth={mark.width} opacity={mark.opacity} strokeLinecap="round" strokeLinejoin="round">
-          <use href={`#weir-stroke-${mark.id}`} className="weir-ink-pool" filter="url(#weir-ink-pool)" />
+          {!overlapStudy && <use href={`#weir-stroke-${mark.id}`} className="weir-ink-pool" filter="url(#weir-ink-pool)" />}
           <use href={`#weir-stroke-${mark.id}`} className="weir-ink-feather" filter="url(#weir-ink-feather)" />
           <g filter="url(#weir-diffusion)"><use href={`#weir-stroke-${mark.id}`} filter="url(#weir-ink-core)" /></g>
+          {overlapStudy && treatment !== 'A' && <g className="weir-intersection" mask={`url(#weir-intersections-${mark.id})`}><use href={`#weir-stroke-${mark.id}`} filter="url(#weir-overlap-pool)" /></g>}
         </g>)}
       </svg>
       <figcaption className="weir-caption">
-        <span>{blind ? NUMERALS[WEIR_REGIMES.indexOf(regime)] : LABELS[regime]}</span>
+        <span>{overlapStudy ? treatment : blind ? NUMERALS[WEIR_REGIMES.indexOf(reading)] : LABELS[reading]}</span>
         <span className="weir-caption-rule" />
         <span>{budget} marks</span>
       </figcaption>
     </figure>
-    <footer className="weir-footer">{!blind && <><span className="weir-small">EXEGESIS / EASTERN WEIR</span><span className="weir-question">What happened here?</span><span className="weir-small">I — III</span></>}</footer>
+    <footer className="weir-footer">{!blind && <span className="weir-small">EXEGESIS / EASTERN WEIR</span>}{(overlapStudy || !blind) && <span className="weir-question">{overlapStudy ? 'Which version feels most historically significant?' : 'What happened here?'}</span>}{!blind && <span className="weir-small">I — III</span>}</footer>
   </main>;
 }
