@@ -22,7 +22,7 @@ function AldenPlate() {
   </svg>;
 }
 
-interface Spoken { turn:number; words:string; label:string; touched?:string }
+interface Spoken { turn:number; words:string; label:string; touched?:string | undefined }
 function EnergyGraph({state}:{state:EncounterState}) {
   const top=new Set(horizonOf(state).map(n=>n.id));
   return <svg viewBox="-25 -5 760 520" role="img" aria-label="Live attention network, twenty-four nodes and their directed connections" className="alden-network">

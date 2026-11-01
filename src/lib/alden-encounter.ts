@@ -87,6 +87,7 @@ export function speechParts(words:string):{text:string;target?:string}[] {
   return words.split(/(\[[^\]]+\])/g).filter(Boolean).map(part=> {
     if(!part.startsWith('[')) return {text:part};
     const [text,target]=part.slice(1,-1).split('|');
-    return {text:text??'',target:target??text};
+    const address=(target??text??'').toLowerCase();
+    return {text:text??'',target:address};
   });
 }
