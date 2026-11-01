@@ -2,8 +2,10 @@
 ## Alden v1.0 — reference life (frozen)
 - [x] Shared attention step with touched-node sovereignty (addressed topic answers that turn) and root refractory dampening (last two speakers take in 40% flow). Grief still returns in the horizon but no longer swallows grave, gate, sexton, weir or sluice. 18 tests passed; browser walked wedge → debt → cottage → mother → brother → grave → gate → sexton with no errors.
 - Alden is frozen as the control specimen: no graph, ontology or visual changes.
-## Build 3 — next
-- [ ] `resident-attention.ts`: compile deeds, kin, trade and receipts into internal roots, material facts and external vectors (named other residents → Notebook leads), using the shared attention step. Acceptance: identity, pressure, relations, a lead worth pursuing, a citable Chronicle claim.
+## Build 3 — first generated resident
+- [x] Compile four existing pressures into 2–3 asymmetric basins, with actual tensions and named external vectors; Alden remains frozen.
+- [x] `/resident` opens one eligible adult from the saved settlement; testimony and cited leads save with the book, Chronicle links to exact quotes, and Seek opens a real related resident. Accessible from the hub and resident pages.
+- [x] 25 targeted tests passed; a real 190-person/2,572-event generated book opened Crannn Fuegwood (clay gatherer), recorded their actual debt account and family testimony, yielded six named leads, and opened Crannen Focalcroft with the relationship in focus. Exact source/reload, five-slot horizon, mobile fit and no browser errors checked. This proves the mechanical loop, not human curiosity; a miller-specific playtest and broader generalization remain future evaluation, not invented fixtures.
 ## Bundle One — navigation and Alden density
 - [x] Add Weir study navigation beside Alden on the Amnesiac menu; browser confirmed it opens `/weir`.
 - [x] Expand the isolated Alden fixture to 57 nodes across grief, civic/weir, churchyard and quarry apprenticeship, preserving the five-slot engine, Notebook, exact Back and cited Chronicle. Drawing neighborhoods affect coordinates only; no activation-rule changes.

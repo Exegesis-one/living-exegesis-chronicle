@@ -1,0 +1,139 @@
+// A frozen reading of an actual life, not a second simulation or authored biography.
+import { characterName, chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
+import { ledgerOf, type WorldEvent } from './events';
+import { kinAge } from './kinship';
+import { beginAttention, horizonIn, speechParts, stepAttention, type AttentionGraph, type AttentionNode, type EncounterState } from './alden-encounter';
+
+export interface ResidentSource { kind: 'ledger' | 'kinship' | 'livelihood' | 'receipt'; id: string; text: string; contact: 'direct' | 'inherited' }
+export interface ResidentNode extends AttentionNode { sources: readonly ResidentSource[]; basin: string; externalId?: string; tension?: boolean }
+export interface ResidentGraph extends AttentionGraph { nodes: readonly ResidentNode[]; residentId: string; name: string; trade: string; context: string; tick: number; basins: { id: string; label: string; share: number }[] }
+export interface ResidentTestimony { id: string; residentId: string; name: string; subject: string; quote: string; context: string; tick: number; turn: number; nodeId: string; sources: readonly ResidentSource[] }
+export interface ResidentLead { id: string; residentId: string; targetId: string; targetName: string; subject: string; question: string; sourceId: string }
+export interface ResidentNotebook { records: ResidentTestimony[]; leads: ResidentLead[] }
+export interface ResidentSession { graph: ResidentGraph; frames: { attention: EncounterState; nodeId: string }[]; discovered: string[] }
+const clean = (text: string) => text.replace(/[\[\]|]/g, '').trim();
+const nameOf = (c: CharacterCard) => clean(characterName(c, 0));
+const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value ?? '';
+const adverse = (e: WorldEvent) => /^(dispute|crime|raid|death|flood|blight|wreck)$/.test(e.kind) || /\b(debt|owe[sd]?|shortage|broken|lost|denied|refused)\b/i.test(e.text);
+function witnessed(s: AmnesiacState, c: CharacterCard) {
+  return ledgerOf(s).filter(e => (e.witnesses ?? []).includes(c.id) && e.year <= chronicleYear(s.world?.ticks ?? 0) && (c.kin?.bornYear === undefined || e.year >= c.kin.bornYear)).sort((a,b) => Number(adverse(b))-Number(adverse(a)) || b.year-a.year || a.id.localeCompare(b.id));
+}
+function relations(s: AmnesiacState, c: CharacterCard) {
+  const ids = new Set([...(c.kin?.parents ?? []), ...(c.kin?.children ?? []), ...(c.kin?.spouseId ? [c.kin.spouseId] : [])]);
+  for (const other of s.characters) if (other.id !== c.id && c.kin?.parents?.some(id => other.kin?.parents?.includes(id))) ids.add(other.id);
+  return s.characters.filter(p => p.id !== c.id && ids.has(p.id));
+}
+/** Rank only eligible real adults. Debt improves the first specimen's rank, never its history. */
+export function selectResident(s: AmnesiacState): CharacterCard | undefined {
+  return s.characters.filter(c => c.communityId && c.diedAt === undefined && kinAge(c,s) >= 18 && tradeOf(c) && witnessed(s,c).length && relations(s,c).length)
+    .map(c => ({ c, score: (compileResident(s,c)?.nodes.some(n=>n.externalId) ? 100 : 0) + (witnessed(s,c).some(adverse) ? 30 : 0) + (witnessed(s,c).some(e=>/debt|owe[sd]?/i.test(e.text)) ? 10 : 0) + (/miller|smith|cartwright|churchwarden/i.test(tradeOf(c))?12:0) + Math.min(8,witnessed(s,c).length) }))
+    .sort((a,b)=>b.score-a.score || a.c.id.localeCompare(b.c.id))[0]?.c;
+}
+export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGraph | undefined {
+  if (c.diedAt !== undefined || kinAge(c,s)<18 || !c.communityId || !tradeOf(c)) return undefined;
+  const seen = new Set<string>();
+  const events = witnessed(s,c).filter(e=>{if(seen.has(e.text))return false;seen.add(e.text);return true;}).slice(0,8), kin = relations(s,c).slice(0,5);
+  const receipts = (c.oralReceipts ?? []).filter(r=>r.accepted && r.tick <= (s.world?.ticks ?? 0) && r.fromId !== c.id).slice(-3);
+  const nodes: ResidentNode[] = [], edges: AttentionGraph['edges'][number][] = [];
+  const groups = [{ id:'work', label:clean(tradeOf(c)), score:1 + Math.max(0,3-(c.life?.food ?? 3)) + Math.max(0,3-(c.life?.morale ?? 3)) }];
+  if (events[0]) groups.push({id:'history',label:adverse(events[0])?'Unsettled history':'Remembered deeds',score:events.reduce((sum,e)=>sum+(adverse(e)?2:0.3),0)});
+  if (kin.length || receipts.length) groups.push({id:'kin',label:kin.length?'People close to me':'Words received',score:kin.reduce((sum,p)=>sum+1+Math.abs(c.bonds?.[p.id]??0),0)+receipts.length*.5});
+  // Bounded unequal shares preserve gravity without an absolute attractor; scores still decide order.
+  const ranked = [...groups].sort((a,b)=>b.score-a.score || a.id.localeCompare(b.id));
+  const total = ranked.reduce((sum,g,i)=>sum+Math.sqrt(g.score)/(1+i*.35),0);
+  const basins = ranked.map((g,i)=>({id:g.id,label:g.label,share:Math.sqrt(g.score)/(1+i*.35)/total}));
+  const add = (id:string,label:string,words:string,basin:string,sources:ResidentSource[],tension=false,externalId?:string) => {
+    const share=basins.find(b=>b.id===basin)?.share??0;
+    nodes.push({id,label:clean(label),words,basin,sources,tension,...(externalId?{externalId}:{}),conductance:.72,initial:share*.35,x:0,y:0});
+    if(id!==basin) { edges.push({from:basin,to:id,weight:.3,mode:'instrumental'},{from:id,to:basin,weight:.25,mode:'constitutive'}); }
+  };
+  const source = (kind:ResidentSource['kind'],id:string,text:string,contact:ResidentSource['contact']='direct'):ResidentSource => ({kind,id,text,contact});
+  const workEntry=[...c.entries].reverse().find(e=>e.field==='Occupation');
+  const workSources=[source('livelihood',`${c.id}:occupation`,tradeOf(c))];
+  if(workEntry) workSources.push(source('livelihood',`${c.id}:occupation-citation`,workEntry.citation.note || workEntry.value));
+  add('work',clean(tradeOf(c)),`My work is ${clean(tradeOf(c)).toLowerCase()}.${c.life?` My stores hold ${Object.entries(c.life.stores).map(([key,value])=>`${value} ${key}`).join(', ') || 'nothing'}. I have ${c.life.food} food and ${c.life.coins??0} coins.`:''}`, 'work',workSources,!!c.life&&c.life.food<3);
+  for (const [i,log] of (c.life?.log ?? []).filter(l=>l.kind!=='tale').slice(-3).entries()) add(`work-${i}`,`Work · ${log.kind}`,`At tick ${log.tick}: ${clean(log.text)}`, 'work',[source('livelihood',`${c.id}:log:${log.tick}:${i}`,log.text)]);
+  for (const [i,e] of events.entries()) {
+    const id=`event-${i}`;
+    const contacts=s.characters.filter(p=>p.id!==c.id&&p.diedAt===undefined&&p.communityId&&(e.witnesses??[]).includes(p.id)).slice(0,2);
+    const refs=contacts.map(p=>`[${nameOf(p)}|person-${p.id}]`);
+    add(id,`${e.kind} · year ${e.year}`,`I was there for this recorded episode: “${clean(e.text)}”.${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}.`:''}`, 'history',[source('ledger',e.id,e.text)],adverse(e));
+    for(const p of contacts) {
+      const pid=`person-${p.id}`;
+      if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),`${nameOf(p)} was recorded alongside me in “${clean(e.text)}”. Ask ${nameOf(p)} what they remember; I cannot speak for them.`, 'history',[source('ledger',e.id,e.text)],false,p.id);
+      edges.push({from:id,to:pid,weight:.4,mode:'associative'});
+    }
+  }
+  if(events.length) add('history','Remembered history',`What stays with me: ${events.map((e,i)=>`[${e.kind} · year ${e.year}|event-${i}]`).join('; ')}.`,'history',events.map(e=>source('ledger',e.id,e.text)),events.some(adverse));
+  for(const p of kin) {
+    const relationship=c.kin?.parents?.includes(p.id)?'parent':c.kin?.children?.includes(p.id)?'child':c.kin?.spouseId===p.id?'spouse':'sibling';
+    const id=`kin-${p.id}`, living=p.diedAt===undefined&&!!p.communityId;
+    const bond=c.bonds?.[p.id];
+    add(id,nameOf(p),`${nameOf(p)} is my ${relationship}.${p.diedAt!==undefined?' They are no longer living.':bond!==undefined&&bond<0?' Our recorded bond is strained.':''}${living?` Ask them about our family; their account need not be mine.`:''}`,'kin',[source('kinship',`${c.id}:${p.id}`,`${relationship}: ${p.id}${bond!==undefined?`; bond ${bond}`:''}`)],bond!==undefined&&bond<0,living?p.id:undefined);
+  }
+  for(const [i,r] of receipts.entries()) {
+    const teller=s.characters.find(p=>p.id===r.fromId);
+    add(`receipt-${i}`,'Words kept',`I received these words${teller?` from ${nameOf(teller)}`:''}: “${clean(r.words)}”. Keeping them does not mean I witnessed their origin.`, 'kin',[source('receipt',r.id,r.words,'inherited')],false,teller?.diedAt===undefined&&teller?.communityId?teller.id:undefined);
+  }
+  if(kin.length||receipts.length) add('kin','People and words',`I keep returning to ${kin.map(p=>`[${nameOf(p)}|kin-${p.id}]`).join(', ') || '[words I received|receipt-0]'}.${kin.length&&receipts.length?' I also keep [words received|receipt-0].':''}`,'kin',kin.map(p=>source('kinship',`${c.id}:${p.id}`,nameOf(p))));
+  for(const a of basins) {
+    const root=nodes.find(n=>n.id===a.id);
+    if(root) {
+      root.initial=a.share;
+      if(a.id==='work') root.words+=` ${nodes.filter(n=>n.basin==='work'&&n.id!=='work').map(n=>`[${n.label}|${n.id}]`).join(' · ')}`;
+      root.words+=` ${basins.filter(b=>b.id!==a.id).map(b=>`[${b.label}|${b.id}]`).join(' · ')}`;
+      for(const b of basins.filter(b=>b.id!==a.id)) edges.push({from:a.id,to:b.id,weight:.18,mode:'associative'});
+    }
+  }
+  const laidOut=nodes.map((n,i)=>({...n,x:90+(i%4)*210,y:60+Math.floor(i/4)*80}));
+  return {residentId:c.id,name:nameOf(c),trade:clean(tradeOf(c)),context:s.world?.communities.find(g=>g.id===c.communityId)?.name??'The settlement',tick:s.world?.ticks??0,basins,nodes:laidOut,edges};
+}
+export function beginResident(graph:ResidentGraph):ResidentSession {
+  const attention=beginAttention(graph), node=horizonIn(graph,attention)[0];
+  if(!node) throw new Error('No resident topics');
+  const session={graph,frames:[{attention,nodeId:node.id}],discovered:[]};
+  return discover(session);
+}
+function discover(session:ResidentSession):ResidentSession {
+  const node=residentNode(session);
+  return {...session,discovered:[...new Set([...session.discovered,node.id,...speechParts(node.words).flatMap(p=>p.target&&session.graph.nodes.some(n=>n.id===p.target)?[p.target]:[])])]};
+}
+export function residentNode(session:ResidentSession):ResidentNode {
+  const node=session.graph.nodes.find(n=>n.id===session.frames.at(-1)?.nodeId);
+  if(!node) throw new Error('No current resident topic');
+  return node;
+}
+export function touchResident(session:ResidentSession,id:string):ResidentSession {
+  const frame=session.frames.at(-1);
+  if(!frame||!session.discovered.includes(id))return session;
+  return discover({...session,frames:[...session.frames,{attention:stepAttention(session.graph,frame.attention,id),nodeId:id}]});
+}
+export function backResident(session:ResidentSession):ResidentSession { return session.frames.length<2?session:{...session,frames:session.frames.slice(0,-1)}; }
+/** Carry the question, not the first speaker's answer, into a real contact's own evidence. */
+export function followResidentLead(s:AmnesiacState,lead:ResidentLead):ResidentSession|undefined {
+  const c=s.characters.find(c=>c.id===lead.targetId),graph=c?compileResident(s,c):undefined;
+  if(!graph)return undefined;
+  const prior=s.residentNotebook?.records.find(r=>r.id===lead.sourceId);
+  const focus=graph.nodes.find(n=>n.id!==n.basin&&n.sources.some(source=>source.kind==='ledger'&&prior?.sources.some(p=>p.kind==='ledger'&&p.id===source.id)))
+    ?? graph.nodes.find(n=>n.externalId===lead.residentId);
+  const session=beginResident(graph),frame=session.frames[0];
+  if(!focus||!frame)return session;
+  return discover({...session,frames:[{attention:stepAttention(graph,frame.attention,focus.id),nodeId:focus.id}]});
+}
+export function recordResident(s:AmnesiacState,session:ResidentSession):AmnesiacState {
+  const node=residentNode(session),graph=session.graph,frame=session.frames.at(-1);
+  if(!frame)return s;
+  const quote=speechParts(node.words).map(p=>p.text).join(''), old=s.residentNotebook??{records:[],leads:[]};
+  const id=`resident-note:${graph.residentId}:${graph.tick}:${node.id}`;
+  if(old.records.some(r=>r.id===id&&r.quote===quote))return s;
+  const record:ResidentTestimony={id,residentId:graph.residentId,name:graph.name,subject:node.label,quote,context:graph.context,tick:graph.tick,turn:frame.attention.turn,nodeId:node.id,sources:node.sources};
+  const named=[node,...speechParts(node.words).flatMap(p=>p.target?graph.nodes.filter(n=>n.id===p.target):[])].filter(n=>n.externalId);
+  const leads=named.flatMap(n=> {
+    const target=s.characters.find(c=>c.id===n.externalId&&c.diedAt===undefined&&c.communityId);
+    return target?[{id:`lead:${id}:${target.id}`,residentId:graph.residentId,targetId:target.id,targetName:nameOf(target),subject:node.label,question:`What do you remember about ${node.label.toLowerCase()} with ${graph.name}?`,sourceId:id}]:[];
+  });
+  return {...s,residentNotebook:{records:[...old.records,record],leads:[...old.leads,...leads.filter(l=>!old.leads.some(o=>o.id===l.id))]}};
+}
+export function residentChronicle(s:AmnesiacState,residentId?:string) {
+  return (s.residentNotebook?.records??[]).filter(r=>!residentId||r.residentId===residentId).map((source,i)=>({number:i+1,source,status:'Uncorroborated testimony' as const}));
+}

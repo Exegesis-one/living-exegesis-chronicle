@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AldenRouteImport } from './routes/alden'
 import { Route as AmnesiacRouteImport } from './routes/amnesiac'
+import { Route as ResidentRouteImport } from './routes/resident'
 import { Route as WeirRouteImport } from './routes/weir'
 import { Route as WikiRouteImport } from './routes/wiki'
 
@@ -30,6 +31,11 @@ const AmnesiacRoute = AmnesiacRouteImport.update({
   path: '/amnesiac',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResidentRoute = ResidentRouteImport.update({
+  id: '/resident',
+  path: '/resident',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WeirRoute = WeirRouteImport.update({
   id: '/weir',
   path: '/weir',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/resident': typeof ResidentRoute
   '/weir': typeof WeirRoute
   '/wiki': typeof WikiRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/resident': typeof ResidentRoute
   '/weir': typeof WeirRoute
   '/wiki': typeof WikiRoute
 }
@@ -60,21 +68,24 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/resident': typeof ResidentRoute
   '/weir': typeof WeirRoute
   '/wiki': typeof WikiRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/alden' | '/amnesiac' | '/weir' | '/wiki'
+  fullPaths: '/' | '/alden' | '/amnesiac' | '/resident' | '/weir' | '/wiki'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/alden' | '/amnesiac' | '/weir' | '/wiki'
-  id: '__root__' | '/' | '/alden' | '/amnesiac' | '/weir' | '/wiki'
+  to: '/' | '/alden' | '/amnesiac' | '/resident' | '/weir' | '/wiki'
+  id:
+    '__root__' | '/' | '/alden' | '/amnesiac' | '/resident' | '/weir' | '/wiki'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AldenRoute: typeof AldenRoute
   AmnesiacRoute: typeof AmnesiacRoute
+  ResidentRoute: typeof ResidentRoute
   WeirRoute: typeof WeirRoute
   WikiRoute: typeof WikiRoute
 }
@@ -102,6 +113,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AmnesiacRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resident': {
+      id: '/resident'
+      path: '/resident'
+      fullPath: '/resident'
+      preLoaderRoute: typeof ResidentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/weir': {
       id: '/weir'
       path: '/weir'
@@ -123,6 +141,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AldenRoute: AldenRoute,
   AmnesiacRoute: AmnesiacRoute,
+  ResidentRoute: ResidentRoute,
   WeirRoute: WeirRoute,
   WikiRoute: WikiRoute,
 }

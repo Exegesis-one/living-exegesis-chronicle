@@ -20,8 +20,8 @@ describe('Alden v1.0 conversation dynamics', () => {
 
   it('refractory dampening: a hub that just spoke takes in less flow', () => {
     let s = advanceEncounter(beginEncounter(), 'mother');
-    const spokenRecently = advanceEncounter(s, 'grave').energy.mother;
-    const fresh = advanceEncounter({ ...s, spoken: [] }, 'grave').energy.mother;
+    const spokenRecently = advanceEncounter(s, 'grave').energy['mother'] ?? 0;
+    const fresh = advanceEncounter({ ...s, spoken: [] }, 'grave').energy['mother'] ?? 0;
     expect(spokenRecently).toBeLessThan(fresh);
     s = advanceEncounter(advanceEncounter(s, 'grave'), 'gate');
     expect(s.spoken).toEqual(['gate', 'grave']);

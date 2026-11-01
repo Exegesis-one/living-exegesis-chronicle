@@ -1,4 +1,7 @@
 import { codexCitation } from '@/lib/codex';
+import { Link } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
+import { residentChronicle } from '@/lib/resident-attention';
 import { chronicleYear, type AmnesiacState, type JournalEntry, type CharacterCard } from '@/lib/amnesiac';
 import { ledgerOf, type WorldEvent } from '@/lib/events';
 import { settlementStory } from '@/lib/upbringing';
@@ -33,6 +36,7 @@ export function Chronicle({ s }: { s: AmnesiacState }) {
   return <article className="mx-auto max-w-2xl px-6 py-10">
     <p className="label text-center">The Chronicle</p>
     <h2 className="mt-1 text-center text-3xl">A history of the survey</h2>
+    {!!s.residentNotebook?.records.length && <section className="mt-8" aria-label="Scholar’s collected testimony"><h3 className="border-b border-ink pb-1 font-display text-2xl">Collected accounts</h3><p className="label mt-2 text-vermilion">Uncorroborated testimony</p>{residentChronicle(s).map(({number,source})=><div key={source.id} className="mt-4 text-sm"><p>{source.name} reports: “{source.quote}” <Button asChild variant="link" className="h-auto px-1 text-vermilion"><Link to="/resident" search={{person:source.residentId,source:source.id}}>[{number}]</Link></Button></p></div>)}</section>}
     {!!towns.length && <section className="mt-8">
       <h3 className="border-b border-ink pb-1 font-display text-2xl">The people, together</h3>
       {towns.map(({ g, story }) => <div key={g.id} className="mt-4 text-sm">
