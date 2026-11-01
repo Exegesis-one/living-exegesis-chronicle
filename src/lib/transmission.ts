@@ -98,7 +98,10 @@ export function growTransmission(input: AmnesiacState): AmnesiacState {
     const edges = focused.length ? focused : influences;
     const influence = edges[(hash(`${listener.id}:${tick}:edge`) >>> 0) % edges.length]; if (!influence) continue;
     const source = s.characters.find(c => c.id === influence.sourceId); if (!source) continue;
-    const pool = adoptedReplicators(s, source); const total = pool.reduce((v, n) => v + 0.05 + n.salience, 0);
+    const adopted = adoptedReplicators(s, source);
+    // Household telling gets an actual chance during childhood; no receipt is preassigned.
+    const oral = adopted.filter(n => n.domain === 'etiology' && n.payload.oral);
+    const pool = listener.kin?.bornYear !== undefined && kinAge(listener, s) <= 13 && oral.length ? oral : adopted; const total = pool.reduce((v, n) => v + 0.05 + n.salience, 0);
     let draw = (hash(`${source.id}:${tick}:salience`) % 1000) / 1000 * total;
     const node = pool.find(n => { draw -= 0.05 + n.salience; return draw <= 0; });
     if (node) s = transmit(s, source, listener, node, influence, tick);
