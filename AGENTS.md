@@ -16,7 +16,7 @@
 - Cultural apparatus, Scholar speech and refugia project real holdings; encounters never invent suppression, history or authority. See `src/lib/AGENTS.md`.
 - All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
 - `/amnesiac` uses pure dice-and-citation drafts; interpretations keep citations, uncited stat baselines yield to the latest inscription.
-- `/alden`: frozen fixture; shared `stepAttention` (sovereignty+refractory) serves all graphs. `/weir`: fixed marks, no ghosts.
+- `/alden` is frozen; shared `stepAttention` serves `/resident` history projections too. Optional `residentNotebook` saves testimony/leads outside the ledger. `/weir`: fixed marks, no ghosts.
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
 - `naming.ts` and `name-banks.ts` share offline vocabulary and discovery-index dialects; skills exist only as inscribed entries.
 - `settlement-naming.ts` snapshots conservative local ground and earned apparatus/counterform naming layers; names never drift with map expansion, and legacy repair targets exact generated placeholders while preserving their old labels and all historical records.
