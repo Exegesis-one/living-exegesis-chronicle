@@ -51,4 +51,40 @@ describe('Alden Scholar loop', () => {
     expect(chronicle.entries[0]?.source.quote).toBe(currentFrame(s).passage.quote);
     expect(beginScholarEncounter().records).toEqual([]);
   });
+  it('plays all four lives through heard terms, retaining five slots and exact Back', () => {
+    const paths = [
+      ['wedge','debt','cottage','mother','brother','grave','gate','sexton','burial','crossing','coat'],
+      ['wedge','debt','levy','council','petition','clerk','register'],
+      ['wedge','smith','master','hammer','apprentice','scar'],
+      ['wedge','debt','cottage','mother','brother','grave','sexton','bell','vespers','cantor','leaf'],
+    ];
+    for (const path of paths) {
+      let s=beginScholarEncounter();
+      for (const id of path) {
+        expect(currentFrame(s).passage.topics).toContain(id);
+        const prior=s;
+        s=touchScholarTopic(s,id);
+        expect(currentFrame(s).passage.nodeId).toBe(id);
+        expect(horizonOf(currentFrame(s).attention)).toHaveLength(5);
+        expect(currentFrame(stepBackScholar(s))).toEqual(currentFrame(prior));
+      }
+      const recorded=recordScholarPassage(s);
+      expect(chronicleOf(recorded).entries[0]?.source).toBe(currentFrame(s).passage);
+    }
+  });
+  it('escapes new dead ends by re-anchoring without losing recorded sources', () => {
+    for(const path of [
+      ['wedge','debt','levy','council','permit','seal','wax'],
+      ['wedge','debt','cottage','mother','brother','grave','sexton','bell','vespers','cantor','leaf'],
+    ]) {
+      let s=beginScholarEncounter();
+      for(const id of path) s=touchScholarTopic(s,id);
+      expect(currentFrame(s).passage.topics).toEqual([path.at(-1)]);
+      s=recordScholarPassage(s);
+      const source=s.records[0];
+      const reanchored=touchScholarTopic(s,'quarry');
+      expect(currentFrame(reanchored).passage.nodeId).toBe('quarry');
+      expect(chronicleOf(reanchored).entries[0]?.source).toBe(source);
+    }
+  });
 });

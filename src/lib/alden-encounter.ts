@@ -28,7 +28,7 @@ const fixtureNodes: readonly AttentionNode[] = [
   { id:'boundary', label:'boundary stones', conductance:.66, initial:.09, x:615,y:355, words:'The boundary stones were here before I worked the [quarry]. Every year we renew the [oath] beside them.' },
   { id:'oath', label:'quarry oath', conductance:.5, initial:.05, x:510,y:365, words:'We swore to keep the common quarry open. I meant it. I thought the [council] meant its part too. Now there is a [permit] for every cart.' },
   { id:'mark', label:'cart mark', conductance:.76, initial:.08, x:685,y:270, words:'The mark on the cart says the [permit] was paid. It says nothing about the stone inside. They check it at the [boundary].' },
-  { id:'permit', label:'cart permit', conductance:.72, initial:.13, x:555,y:285, words:'A permit to carry stone from the quarry we keep open ourselves. Another piece of silver before I can mend the [roof]. Another [debt].' },
+  { id:'permit', label:'cart permit', conductance:.72, initial:.13, x:555,y:285, words:'A permit to carry stone from the quarry we keep open ourselves. Another piece of silver before I can mend the [roof]. Another [debt]. They check its [seal] against the cart’s [mark].' },
   { id:'slate', label:'slate', conductance:.9, initial:.31, x:410,y:35, words:'Good slate rings under the hammer. Bad slate falls into [grit]. This seam needs a better [wedge].' },
   { id:'grit', label:'handle grit', conductance:.92, initial:.06, x:140,y:190, words:'Just grit in the handle. The [peddler] sold it to me that way. I do not think there is a story in it.' },
   { id:'peddler', label:'passing peddler', conductance:.8, initial:.01, x:30,y:155, words:'I bought the handle from a passing peddler. I never learnt his name, or where he went. That is all I know.' },

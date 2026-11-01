@@ -13,6 +13,23 @@ describe('isolated Alden encounter',()=> {
     const ids=new Set(ALDEN_NODES.map(n=>n.id));
     for(const n of ALDEN_NODES) for(const p of speechParts(n.words)) if(p.target) expect(ids.has(p.target)).toBe(true);
     for(const e of ALDEN_EDGES) { expect(ids.has(e.from)).toBe(true);expect(ids.has(e.to)).toBe(true); }
+    for(const n of ALDEN_NODES) {
+      expect(Number.isFinite(n.conductance)).toBe(true);
+      expect(n.conductance).toBeGreaterThan(0);expect(n.conductance).toBeLessThanOrEqual(1);
+      expect(n.initial).toBeGreaterThanOrEqual(0);expect(n.initial).toBeLessThanOrEqual(1);
+    }
+  });
+  it('allows every subject to be discovered through spoken anchors from the opening',()=> {
+    const reached=new Set(['quarry']);
+    const queue=['quarry'];
+    while(queue.length) {
+      const node=ALDEN_NODES.find(n=>n.id===queue.shift());
+      if(!node) continue;
+      for(const part of speechParts(node.words)) if(part.target&&!reached.has(part.target)) {
+        reached.add(part.target);queue.push(part.target);
+      }
+    }
+    expect(ALDEN_NODES.filter(n=>!reached.has(n.id)).map(n=>n.id)).toEqual([]);
   });
   it('uses reproducible bounded cascades without mutating the previous encounter',()=> {
     let s=beginEncounter();const original=JSON.stringify(s);
