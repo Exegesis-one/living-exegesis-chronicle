@@ -15,7 +15,7 @@ export function planOralPerformance(s: AmnesiacState, source: CharacterCard, nod
   const tick = s.world?.ticks ?? 0;
   if (!s.world || !node.payload.oral || !performanceEligible(s, source) || !adoptedReplicators(s, source).some(n => n.id === node.id) || tick < node.tick) return undefined;
   const event = ledgerOf(s).find(e => e.id === node.payload.eventId);
-  const locals = s.characters.filter(c => c.communityId === source.communityId && performanceEligible(s, c) && (c.bonds?.[source.id] ?? 0) >= 0);
+  const locals = s.characters.filter(c => c.communityId === source.communityId && performanceEligible(s, c) && (c.bonds?.[source.id] ?? 0) > -2);
   const held = (c: CharacterCard) => adoptedReplicators(s, c).some(n => n.id === node.id);
   const ritualIds = new Set(adoptedReplicators(s, source).filter(n => n.domain === 'ritual').map(n => n.id));
   let audience: CharacterCard[] = [], groundId = '';
