@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Oral survival before verse
+- [x] Wire grounded collective nursery, work, mourning and festival performances into active transmission, with actual participant receipts and bounded repeated reinforcement. Recorded crime/coercion now enters the existing atomic grammar rather than remaining an unvoiced account.
+- [x] Add acquired mnemonic constraints and sound-shell preservation distinct from explanation, detail, authority and history. Conservatively detect rhyme/alliteration; repeat atomic clauses for refrain/parallel pulse, not full verse composition or phonological scansion.
+- [x] Test collective error correction, semantic loss with phonetic survival, contact boundaries and legacy saves: 84 distinct affected tests passed (97 executions including a reused fixture suite). A real 208-person book produced 11 performance receipts; import → Save → three-person festival hearing article → reload retained its two rehearsals with no page errors and preview build OK. Later browser repeats stalled opening the large book, so ancestry-click verification remains unconfirmed. The 300-year sound test is pure descent, not a live demographic survival benchmark.
+- Full verse forms, codices, cultivation and council enforcement remain later work.
 ## Atomic oral culture and lived childhood
 - [x] Replace whole-saying templates with typed operations, grounded relation clauses, independent modal force and observer responses; retain structural ancestry across oral variants.
 - [x] Save actual active telling receipts and childhood responses; remove invented childhood/twin episodes and connect surviving habits to dialogue and perception.

@@ -43,7 +43,7 @@
 - `semiosis.ts` derives myths/identity; `pass2-generation-tick.ts` warms claims on active cadence, reading living warrants from deaths, never saving claims.
 - `compendium.ts` projects resident-known experience/beliefs; optional `compendiumReadings` retains actual Scholar observations outside history for same-referent disagreements and Field Notes.
 - Awakening promotes a born adult with recorded parents when available, retaining birth inheritance/history but removing autonomous residency; drafts use their body and local upbringing, never inventing a second birth. Kinship recognition follows real parent edges.
-- Typed units share `world.knowledge`; residents save once-initialized sparse horizons. Channel-rotating transmission and strain-bound ritual braids retain parent edges; derived observance, work, reasons, civic grounds and friction make adoption consequential without turning interpretations into events or authority.
+- Typed units share `world.knowledge` and sparse horizons. Transmission braids retain parents; `oral-performance.ts` executes grounded gatherings and `oral-mnemonics.ts` protects sound, not reasons. Optional receipt reinforcement preserves old saves; no speech becomes history or authority.
 - `residue.ts` derives taint/salvage and grievance epithets at read time, never saved, so old books load.
 - `sellarsian.ts` derives posits from ledger deeds via `situate()` (provisional intake; clashes add drag that slows gear cells); only optional `woven` ids save. Interact opens `PersonWiki.tsx`, never a text box.
 - The gear substrate (`atomic-grid.ts`) is seeded from real buildings on demand and never saved; strong resident convictions lock gears, so the canvas reflects the world without becoming a second source of truth.

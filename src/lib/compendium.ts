@@ -107,6 +107,8 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
     if (oralReceipt) {
       const giver = s.characters.find(p => p.id === oralReceipt.fromId);
       add('social', oralReceipt.words, `Actually heard in year ${oralReceipt.year}${giver ? ` from ${characterName(giver, 0)}` : ''}`, 0.85, oralReceipt.id);
+      if (oralReceipt.performance) add('social', `${oralReceipt.performance.kind === 'nursery' ? 'Nursery telling' : oralReceipt.performance.kind === 'work' ? 'Work chant' : oralReceipt.performance.kind === 'mourning' ? 'Shared lament' : 'Festival refrain'}: ${oralReceipt.performance.audienceCount} present, ${oralReceipt.performance.singerIds.length} carrying the words.`, `Actual performance in year ${oralReceipt.year}; ${oralReceipt.reinforcement?.repetitions ?? 1} retained repetitions`, 0.85, oralReceipt.performance.id);
+      if (oralReceipt.geometry.mnemonic && oralReceipt.geometry.explanation === 0) add('social', 'The sound is kept; the explanation is no longer carried by this version.', 'Inherited sound, not remembered history', 0.85, oralReceipt.id);
       if (oralReceipt.habit) add('social', oralReceipt.habit, `Response to that telling at age ${oralReceipt.age}`, 0.85, oralReceipt.id);
       return { entityId, entityText: oralReceipt.words, subjectKey: entityId, residentId: c.id, residentName: characterName(c, 0), communityId: g.id, communityName: g.name, layers, linkedTerms: giver ? terms.filter(t => t.entityId === giver.id) : [], ...(term.contact ? { contact: term.contact } : {}) };
     }

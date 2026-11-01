@@ -4,6 +4,7 @@ import { adoptedReplicators, renderReplicator, tradeOf, type CulturalReplicator 
 import { griefPhrase, griefSpeech } from './counterform-speech';
 import { parseSpeech } from './speech';
 import { definitionAsked } from './dictionary';
+import { performanceProvenance } from './oral-mnemonics';
 
 export interface RefugeForm {
   id: string;
@@ -37,10 +38,10 @@ function project(s: AmnesiacState, n: CulturalReplicator): RefugeForm | undefine
 /** These are refuge-capable settings, not proof that a form was ever suppressed. */
 export function refugeForms(s: AmnesiacState, c: CharacterCard): RefugeForm[] {
   if (c.diedAt !== undefined) return [];
-  const heard: RefugeForm[] = (c.oralReceipts ?? []).filter(r => r.accepted).map(r => ({ id: r.nodeId, medium: 'sound', phrase: r.words, body: `I keep these words: “${r.words}”` }));
+  const heard: RefugeForm[] = (c.oralReceipts ?? []).filter(r => r.accepted).map(r => ({ id: r.nodeId, medium: 'sound', phrase: r.words, body: `${r.performance ? `I carry the ${r.performance.kind === 'nursery' ? 'nursery words' : r.performance.kind === 'work' ? 'work chant' : r.performance.kind === 'mourning' ? 'lament' : 'festival refrain'}` : 'I keep these words'}: “${r.words}”` }));
   const held = adoptedReplicators(s, c).filter(n => n.domain !== 'technique' || n.payload.trade === tradeOf(c))
     .flatMap(n => { const form = project(s, n); return form ? [form] : []; });
-  return [...held, ...heard.filter(f => !held.some(h => h.id === f.id))];
+  return [...heard, ...held.filter(f => !heard.some(h => h.id === f.id))];
 }
 export const refugeQuestion = (form: RefugeForm) => `What do you mean by “${form.phrase}”?`;
 export function refugeInPassing(s: AmnesiacState, c: CharacterCard): RefugeForm | undefined {
@@ -79,7 +80,7 @@ export function refugeInquiry(s: AmnesiacState, c: CharacterCard, asked: string,
     const receipt = c.oralReceipts?.find(r => r.nodeId === node.id);
     const giver = s.characters.find(p => p.id === receipt?.fromId);
     const remembered = node.originPersonId === c.id;
-    return { id: form.id, phrase: form.phrase, body: `${form.body} ${receipt ? `${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me this in year ${receipt.year}.` : remembered ? 'I witnessed the event behind my version.' : 'No actual telling is recorded for me.'} ${node.payload.oral.explanation === 0 ? 'I keep the connection, not its explanation.' : 'These words are a reading of what happened, not proof of why it happened.'}` };
+    return { id: form.id, phrase: form.phrase, body: `${form.body} ${receipt ? `${giver ? characterName(giver, 0) : 'A giver whose name is lost'} told me this in year ${receipt.year}.${receipt.performance ? ` ${performanceProvenance(receipt.performance)}.` : ''}` : remembered ? 'I witnessed the event behind my version.' : 'No actual telling is recorded for me.'} ${node.payload.oral.explanation === 0 ? 'I keep the connection, not its explanation.' : 'These words are a reading of what happened, not proof of why it happened.'}` };
   }
   const position = c.cultural?.positions[node.id];
   const source = s.characters.find(p => p.id === position?.fromId);

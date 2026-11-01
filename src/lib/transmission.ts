@@ -11,8 +11,15 @@ import { composeOral, driftOral, habitFromOral, realizeOral, type OralReceipt } 
 import { chronicleYear } from './amnesiac';
 import { kinAge } from './kinship';
 import { ledgerOf } from './events';
+import { acquireMnemonics, choralReinforcement, mnemonicProtection, type PerformanceContext, type PerformanceKind } from './oral-mnemonics';
+import { planOralPerformance } from './oral-performance';
 
-export function mutationPressure(n: CulturalReplicator, listener: CharacterCard) { return unit((1 - n.fidelity) * (0.2 + n.salience * 0.8) * (1 + Math.max(0, capacitiesOf(listener).plasticity) / 8)); }
+export function mutationPressure(n: CulturalReplicator, listener: CharacterCard) {
+  const oral = n.domain === 'etiology' ? n.payload.oral : undefined;
+  const rehearsals = listener.oralReceipts?.find(r => r.nodeId === n.id)?.reinforcement?.repetitions ?? 0;
+  // Meaning still drifts. A mnemonic shell reduces copying failures, not uncertainty.
+  return unit((1 - n.fidelity) * (0.2 + n.salience * 0.8) * (1 + Math.max(0, capacitiesOf(listener).plasticity) / 8) * (oral ? 1 - mnemonicProtection(oral, rehearsals) * 0.65 : 1));
+}
 export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard, tick: number, s: AmnesiacState): CulturalReplicator {
   const h = hash(`${n.id}:${listener.id}:${tick}`); const common = { ...n, id: `rep-${h.toString(36)}-${tick}-${listener.id}`, parentIds: [n.id], contributorId: listener.id, fromId: n.contributorId, communityId: listener.communityId ?? n.communityId, tick, generation: n.generation + 1, fidelity: unit(n.fidelity * 0.97), extinctAt: undefined };
   switch (n.domain) {
@@ -48,13 +55,15 @@ export function concresce(s: AmnesiacState, listener: CharacterCard, a: Cultural
   if (s.world.knowledge.nodes.some(n => n.id === id) || s.world.knowledge.nodes.filter(n => n.familyId === ritual.familyId).length >= MAX_VARIANTS_PER_FAMILY) return undefined;
   return { ...ritual, id, parentIds: parents, contributorId: listener.id, fromId: ritual.contributorId, communityId: listener.communityId ?? ritual.communityId, tick, generation: Math.max(a.generation, b.generation) + 1, extinctAt: undefined, fidelity: unit(Math.min(a.fidelity, b.fidelity) * 0.95), salience: unit(Math.max(a.salience, b.salience) + 0.1), payload: { ...ritual.payload, participation: other.domain === 'technique' ? 'craft' : ritual.payload.participation, frequency: 'season', binding: { domain: other.domain, nodeId: other.id } } };
 }
-export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number): AmnesiacState {
+export function transmit(s: AmnesiacState, source: CharacterCard, listener: CharacterCard, node: CulturalReplicator, influence: ActiveInfluence, tick: number, performance?: PerformanceContext): AmnesiacState {
   const graph = s.world?.knowledge;
-  if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick < node.tick || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
+  if (performance && (performance.tick !== tick || performance.audienceCount !== performance.audienceIds.length || new Set(performance.audienceIds).size !== performance.audienceCount || !performance.audienceIds.includes(listener.id) || !performance.singerIds.includes(source.id) || performance.participationRate !== performance.singerIds.length / performance.audienceCount || performance.audienceIds.some(id => { const c = s.characters.find(p => p.id === id); return !c || c.diedAt !== undefined || c.communityId !== source.communityId || (c.kin?.bornYear !== undefined && c.kin.bornYear > chronicleYear(tick)); }))) return s;
+  if (!s.world || !graph || source.id === listener.id || source.diedAt !== undefined || listener.diedAt !== undefined || tick < node.tick || (source.kin?.bornYear !== undefined && source.kin.bornYear > chronicleYear(tick)) || (listener.kin?.bornYear !== undefined && listener.kin.bornYear > chronicleYear(tick)) || (source.cultural?.positions[node.id]?.adoption ?? 0) <= ADOPTION_THRESHOLD) return s;
   if (listener.oralReceipts?.some(r => r.tick === tick && r.fromId === source.id && (r.nodeId === node.id || (node.domain === 'etiology' && r.eventId === node.payload.eventId)))) return s;
   const pressure = mutationPressure(node, listener); const h = hash(`${node.id}:${source.id}:${listener.id}:${tick}:copy`);
   const family = graph.nodes.filter(n => n.familyId === node.familyId);
-  let candidate = h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
+  // A chorus corrects immediate copy slips; descent/meaning drift occurs between tellings.
+  let candidate = !performance && h % 1000 < pressure * 1000 && family.length < MAX_VARIANTS_PER_FAMILY && influence.strength > 0 ? mutateReplicator(node, listener, tick, s) : node;
   // A legacy account first becomes oral during this real encounter, never on load.
   if (node.domain === 'etiology' && !node.payload.oral && influence.strength > 0 && family.length < MAX_VARIANTS_PER_FAMILY) {
     const event = ledgerOf(s).find(e => e.id === node.payload.eventId);
@@ -65,7 +74,8 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const old = listener.cultural?.positions[candidate.id] ?? { attention: 0, adoption: 0, rejection: 0, tick };
   const fitness = selectionPressure(s, listener, candidate).fitness;
   const opposition = influence.strength < 0;
-  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength) + influence.prestige * 0.2));
+  const reinforcement = performance ? choralReinforcement(performance) : 0;
+  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength) + influence.prestige * 0.2) * (1 + reinforcement * 0.5));
   const position: CulturalPosition = { attention: unit(old.attention + gain), adoption: opposition ? unit(old.adoption - gain) : unit(old.adoption + gain), rejection: opposition ? unit(old.rejection + gain) : unit(old.rejection * 0.9), fromId: source.id, tick };
   const positions = { ...(listener.cultural?.positions ?? {}) };
   // Variants of one referent compete rather than piling up as unrelated beliefs.
@@ -76,17 +86,65 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const oral = candidate.domain === 'etiology' ? candidate.payload.oral : undefined;
   const age = listener.kin?.bornYear === undefined ? -1 : chronicleYear(tick) - listener.kin.bornYear;
   const accepted = !opposition && position.adoption > ADOPTION_THRESHOLD;
-  const receipt: OralReceipt | undefined = oral && candidate.domain === 'etiology' ? { id: `oral:${listener.id}:${source.id}:${candidate.id}:${tick}`, nodeId: candidate.id, eventId: candidate.payload.eventId, fromId: source.id, tick, year: chronicleYear(tick), age, words: realizeOral(oral), geometry: oral, response: accepted ? oral.response : [], accepted, ...(accepted && age >= 4 && age <= 13 ? { habit: habitFromOral(oral) } : {}) } : undefined;
+  const receipt: OralReceipt | undefined = oral && candidate.domain === 'etiology' ? { id: `oral:${listener.id}:${source.id}:${candidate.id}:${tick}`, nodeId: candidate.id, eventId: candidate.payload.eventId, fromId: source.id, tick, year: chronicleYear(tick), age, words: realizeOral(oral), geometry: oral, response: accepted ? oral.response : [], accepted, ...(performance ? { performance, reinforcement: { repetitions: 1, lastTick: tick, strength: reinforcement } } : {}), ...(accepted && age >= 4 && age <= 13 ? { habit: habitFromOral(oral) } : {}) } : undefined;
   // Preserve first encounters and childhood consequences; repeats cannot rewrite them.
-  const receipts = receipt && !(listener.oralReceipts ?? []).some(r => r.nodeId === receipt.nodeId && r.fromId === receipt.fromId && r.accepted === receipt.accepted) ? [...(listener.oralReceipts ?? []), receipt].slice(0, 32) : listener.oralReceipts;
+  const prior = listener.oralReceipts?.find(r => r.nodeId === receipt?.nodeId && r.fromId === receipt?.fromId && r.accepted === receipt?.accepted);
+  const receipts = prior && performance && prior.reinforcement?.lastTick !== tick ? listener.oralReceipts?.map(r => r.id === prior.id ? { ...r, reinforcement: { repetitions: Math.min(255, (r.reinforcement?.repetitions ?? 0) + 1), lastTick: tick, strength: unit(Math.max(r.reinforcement?.strength ?? 0, reinforcement)) } } : r) : receipt && !prior ? [...(listener.oralReceipts ?? []), receipt].slice(0, 32) : listener.oralReceipts;
   const nextListener = { ...listener, ...(receipts ? { oralReceipts: receipts } : {}), cultural: { ...listener.cultural, positions: Object.fromEntries(kept) } };
   const socialChange = (opposition ? -gain * candidate.salience * 0.6 : influence.channels.includes('craft') || influence.channels.includes('kin') ? gain * 0.1 : 0) + culturalAlignment({ ...s, world: { ...s.world, knowledge: { ...graph, nodes } } }, nextListener, source) * gain * 0.6;
   const bond = Math.max(-5, Math.min(5, Math.round(((listener.bonds?.[source.id] ?? 0) + socialChange) * 100) / 100)) || 0;
   return { ...s, world: { ...s.world, knowledge: { ...graph, nodes } }, characters: s.characters.map(c => c.id === listener.id ? { ...nextListener, bonds: { ...c.bonds, [source.id]: bond } } : c) };
 }
+/** Execute a fresh grounded gathering. A frozen chorus cannot recruit listeners mid-song. */
+export function performOral(input: AmnesiacState, sourceId: string, nodeId: string, kind: PerformanceKind): AmnesiacState {
+  const source = input.characters.find(c => c.id === sourceId), node = input.world?.knowledge?.nodes.find(n => n.id === nodeId);
+  if (!source || node?.domain !== 'etiology') return input;
+  const planned = planOralPerformance(input, source, node, kind);
+  if (!planned || planned.context.audienceIds.some(id => input.characters.find(c => c.id === id)?.oralReceipts?.some(r => r.performance?.id === planned.context.id || (r.nodeId === nodeId && r.reinforcement?.lastTick === planned.context.tick)))) return input;
+  const graph = input.world?.knowledge;
+  if (!input.world || !graph || !node.payload.oral) return input;
+  const family = graph.nodes.filter(n => n.familyId === node.familyId);
+  let candidate = node;
+  if (!node.payload.oral.mnemonic && family.length < MAX_VARIANTS_PER_FAMILY) {
+    const g = node.payload.oral;
+    // The same edge clauses are repeated in a call/response pulse; no event saying is authored.
+    const performed = realizeOral({ ...g, cadence: 'echo', form: 'couplet' });
+    candidate = { ...node, id: `rep-shell:${node.id}:${kind}`, parentIds: [node.id], contributorId: source.id, fromId: source.id, generation: node.generation + 1, tick: planned.context.tick, payload: { ...node.payload, oral: { ...g, cadence: 'echo', form: 'couplet', mnemonic: acquireMnemonics(performed, planned.context), links: [{ parentNodeId: node.id, operator: 'descends_from', sourceId: node.payload.eventId }] } } };
+    const existing = graph.nodes.find(n => n.id === candidate.id);
+    if (existing?.domain === 'etiology') candidate = existing;
+  }
+  let s: AmnesiacState = { ...input, world: { ...input.world, knowledge: { ...graph, nodes: graph.nodes.some(n => n.id === candidate.id) ? graph.nodes : [...graph.nodes, candidate] } }, characters: input.characters.map(c => {
+    if (!planned.context.singerIds.includes(c.id)) return c;
+    const positions = { ...c.cultural?.positions, [candidate.id]: { attention: candidate.salience, adoption: c.cultural?.positions[node.id]?.adoption ?? 0.8, rejection: 0, tick: planned.context.tick } };
+    const kept = Object.entries(positions).sort((a, b) => Number(b[0] === candidate.id) - Number(a[0] === candidate.id) || b[1].adoption - a[1].adoption).slice(0, MAX_POSITIONS);
+    return { ...c, cultural: { ...c.cultural, positions: Object.fromEntries(kept) } };
+  }) };
+  for (const id of planned.context.audienceIds) {
+    const listener = s.characters.find(c => c.id === id);
+    // Every singer hears another actual singer; a sole nursery giver hears no fictitious chorus.
+    const giverId = planned.context.singerIds.find(singer => singer !== id);
+    const giver = s.characters.find(c => c.id === giverId);
+    if (!listener || !giver) continue;
+    s = transmit(s, giver, listener, candidate, { sourceId: giver.id, strength: kind === 'nursery' ? 0.75 : 0.5, prestige: 0, envy: 0, notoriety: 0, channels: [kind === 'nursery' ? 'kin' : kind === 'work' ? 'craft' : 'neighbour'] }, planned.context.tick, planned.context);
+  }
+  return s;
+}
 export function growTransmission(input: AmnesiacState): AmnesiacState {
   const world = input.world; if (!world || world.ticks % CULTURAL_STEPS !== 0 || world.knowledge?.lastTick === world.ticks) return input;
   let s = ensureKnowledge(input); const tick = world.ticks;
+  // One bounded gathering per cultural cadence, rotating communities, nursery first.
+  const community = s.world?.communities[Math.floor(tick / CULTURAL_STEPS) % Math.max(1, s.world.communities.length)];
+  if (community) {
+    const priorities: PerformanceKind[] = ['nursery', 'nursery', 'work', 'nursery', 'mourning', 'nursery', 'work', 'nursery', 'festival', 'work', 'mourning', 'nursery'];
+    const first = priorities[Math.floor(tick / CULTURAL_STEPS) % priorities.length] ?? 'nursery';
+    gathering: for (const kind of [first, ...(['nursery', 'work', 'mourning', 'festival'] as const).filter(k => k !== first)]) {
+      for (const source of s.characters.filter(c => c.communityId === community.id && c.diedAt === undefined)) {
+        for (const n of adoptedReplicators(s, source)) if (n.domain === 'etiology' && n.payload.oral && planOralPerformance(s, source, n, kind)) {
+          s = performOral(s, source.id, n.id, kind); break gathering;
+        }
+      }
+    }
+  }
   const alive = s.characters.filter(c => c.diedAt === undefined && c.communityId);
   const start = Math.floor(tick / CULTURAL_STEPS) * RESIDENTS_PER_CULTURAL_STEP;
   for (let i = 0; i < Math.min(RESIDENTS_PER_CULTURAL_STEP, alive.length); i++) {
