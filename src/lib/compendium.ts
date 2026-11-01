@@ -71,7 +71,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   // Concepts enter through recorded work, not an occupation/terrain dictionary or kit.
   if (job && log.some(e => e.kind === 'craft' || e.kind === 'environment')) add({ entityId: `concept:${job}`, text: job, kind: 'concept', contact: { kind: 'direct', why: 'Practised in their retained work log' } });
   for (const b of c.attentional?.beliefs ?? []) add({ entityId: `practice:${subjectKeyOf(b.practice)}`, text: b.practice, kind: 'practice', contact: b.status === 'received' ? { kind: 'inherited', why: 'Received from another' } : { kind: 'direct', why: 'Their own reading' } });
-  for (const r of c.oralReceipts ?? []) if (r.accepted) {
+  for (const r of [...(c.oralReceipts ?? [])].sort((a, b) => Number(!!b.habit) - Number(!!a.habit) || a.tick - b.tick)) if (r.accepted) {
     const giver = s.characters.find(p => p.id === r.fromId);
     add({ entityId: r.nodeId, text: r.words, kind: 'practice', contact: { kind: 'inherited', why: `Heard in year ${r.year}${giver ? ` from ${characterName(giver, 0)}` : '; giver name lost'}` } });
   }
@@ -103,7 +103,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const ownJob = jobOf(c);
   const home = s.world?.infill.find(x => x.id === g?.siteId) ?? s.places.find(x => x.id === g?.siteId);
   if (g && term) {
-    const oralReceipt = c.oralReceipts?.find(r => r.nodeId === entityId && r.accepted);
+    const oralReceipt = [...(c.oralReceipts ?? [])].filter(r => r.nodeId === entityId && r.accepted).sort((a, b) => Number(!!b.habit) - Number(!!a.habit) || a.tick - b.tick)[0];
     if (oralReceipt) {
       const giver = s.characters.find(p => p.id === oralReceipt.fromId);
       add('social', oralReceipt.words, `Actually heard in year ${oralReceipt.year}${giver ? ` from ${characterName(giver, 0)}` : ''}`, 0.85, oralReceipt.id);
