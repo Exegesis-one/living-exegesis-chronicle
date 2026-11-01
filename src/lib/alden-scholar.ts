@@ -6,7 +6,7 @@ export interface AldenPassage {
   turn: number;
   quote: string;
   topics: readonly string[];
-  stimulus?: string;
+  stimulus?: string | undefined;
   observer: 'Alden';
   context: 'At the edge of the quarry, before the day’s work';
 }
