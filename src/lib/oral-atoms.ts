@@ -38,6 +38,7 @@ const PRESSURE: Partial<Record<EventKind, { cluster: string; modality: OralModal
   raid: { cluster: 'home-exile', modality: 'forbidden', regime: 'civic', operation: 'unbind', quality: 'caution' },
   ruling: { cluster: 'authority-conscience', modality: 'obligatory', regime: 'covenant', operation: 'differentiate', quality: 'scrutiny' },
   dispute: { cluster: 'authority-conscience', modality: 'contingent', regime: 'civic', operation: 'differentiate', quality: 'scrutiny' },
+  crime: { cluster: 'authority-conscience', modality: 'contingent', regime: 'civic', operation: 'differentiate', quality: 'scrutiny' },
   omen: { cluster: 'known-unknown', modality: 'possible', regime: 'mythic', operation: 'transform', quality: 'curiosity' },
   harvest: { cluster: 'labor-achievement-decay', modality: 'contingent', regime: 'causal', operation: 'acquire', quality: 'attention' },
 };

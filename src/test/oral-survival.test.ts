@@ -19,6 +19,13 @@ function account(s: AmnesiacState): EtiologyReplicator {
 }
 const context: PerformanceContext = { id: 'p', kind: 'nursery', tick: 120, sourceId: 'keeper', audienceIds: ['keeper', 'child'], singerIds: ['keeper'], audienceCount: 2, participationRate: 0.5, emotionalIntensity: 0.9, groundId: 'kin:keeper' };
 describe('oral survival and error correction', () => {
+  it('recorded coercion can seed oral geometry without anonymous or invented witnesses', () => {
+    const s = oralFixture(); if (!s.world?.events?.[0]) throw Error('event');
+    s.world.events = [{ ...s.world.events[0], kind: 'crime' }];
+    const next = ensureKnowledge(s), n = account(next);
+    expect(n.payload.oral?.clusterId).toBe('authority-conscience'); expect(n.payload.oral?.atoms[0]?.sourceId).toBe('flood1');
+    expect(next.characters[1]?.oralReceipts).toBeUndefined(); expect(next.world?.events).toEqual(s.world.events);
+  });
   it('ranks nursery then work then mourning then festival under equal conditions', () => {
     const values = (['nursery', 'work', 'mourning', 'festival'] as const).map(kind => choralReinforcement({ ...context, kind }));
     expect(values[0]).toBeGreaterThan(values[1] ?? 0); expect(values[1]).toBeGreaterThan(values[2] ?? 0); expect(values[2]).toBeGreaterThan(values[3] ?? 0);
