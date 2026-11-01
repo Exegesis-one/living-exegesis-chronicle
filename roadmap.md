@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Alden Scholar loop — current build
+- [x] Add discovered-topic Notebook, activation re-anchoring and exact one-screen Step Back without changing the authored graph or world saves; Back retains acquired notes.
+- [x] Record actual spoken testimony and project one attributed, source-linked Chronicle card. Twelve targeted tests passed; browser played grief excavation → Record → Chronicle citation → exact source, Back, re-anchor, dead-end escape and reset. Desktop/mobile fit, unchanged local storage, no page errors and preview build OK verified. Notes remain encounter-local; reload persistence, world integration and player enjoyment are not established by this check.
+- Deferred builds: expand Alden to 50–60 nodes, integrate him into settlements, then validate Ferryman separately. Player cognition and theory expansion remain deferred.
 ## Standalone Alden encounter
 - [x] Build isolated 24-node encounter with two linked basins, two ordinary dead-end chains, five attention slots, clickable speech, live energy and reset at `/alden`. Authored test topology and utterances, not emergent biography; no world integration.
 - [x] Nine focused tests pass, including 1,000 bounded turns, five-slot selection, both dead-end chains and routing. Browser played wedge → debt → cottage → mother → brother, alternative levy → council, chalk → pebble and reset; local storage unchanged, no page errors or mobile overflow, preview build OK. Engagement and generalization to other residents remain play-test questions, not established laws.

@@ -197,4 +197,26 @@
   .alden-network-key { display:flex; flex-wrap:wrap; gap:8px 16px; padding-top:6px; }.alden-network-key hr { display:none; }
   .alden-graph-label { font-size:16px; } .alden-history ol { max-height:190px; }
 }
+.alden-navigation { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.alden-record-action { margin-top:18px; }
+.alden-scholar-folio { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:40px; padding:24px 0 36px; border-top:2px solid var(--ink); }
+.alden-scholar-folio section { min-width:0; }
+.alden-scholar-folio h2 { display:flex; align-items:center; gap:8px; }
+.alden-topics { display:flex; flex-wrap:wrap; gap:4px 16px; padding:16px 0 24px; }
+.alden-topic { height:auto; padding:4px 0; white-space:normal; text-align:left; justify-content:flex-start; color:var(--indigo); font-size:16px; }
+.alden-empty { color:var(--muted-foreground); font-style:italic; margin:18px 0; }
+.alden-records { max-height:330px; overflow:auto; padding-right:12px; }
+.alden-records li { padding:16px 0; border-bottom:1px solid var(--border); }
+.alden-records blockquote,.alden-source blockquote { font-size:19px; line-height:1.6; }
+.alden-chronicle { margin-top:20px; padding:22px; border:1px solid var(--border); border-top:3px solid var(--vermilion); background:var(--card); }
+.alden-chronicle h3 { font-size:23px; line-height:1.4; margin:12px 0; }
+.alden-chronicle-intro { font-style:italic; color:var(--muted-foreground); line-height:1.5; }
+.alden-chronicle-claims { max-height:330px; overflow:auto; padding-right:8px; }
+.alden-chronicle-claims li { padding:16px 0; border-bottom:1px solid var(--border); }
+.alden-chronicle-claims p { font-size:19px; line-height:1.6; margin-top:4px; }
+.alden-citation { display:inline; height:auto; padding:0 3px; font-family:var(--font-mono); color:var(--vermilion); vertical-align:baseline; }
+.alden-chronicle footer { margin-top:18px; color:var(--muted-foreground); line-height:1.7; }
+.alden-source { margin-top:20px; border-left:2px solid var(--indigo); padding:0 0 0 18px; }
+.alden-source>.alden-eyebrow { margin:14px 0 8px; }
+@media(max-width:760px) { .alden-scholar-folio { grid-template-columns:minmax(0,1fr); gap:28px; }.alden-navigation { flex-direction:column; }.alden-chronicle { padding:18px; }.alden-heading { align-items:flex-start; } }
 @media(prefers-reduced-motion:reduce) { .alden-utterance { animation:none; }.alden-graph-node circle { transition:none; } }
