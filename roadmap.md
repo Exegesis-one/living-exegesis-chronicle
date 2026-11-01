@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Bundle One — navigation and Alden density
+- [ ] Add Weir study navigation beside Alden on the Amnesiac menu.
+- [ ] Expand the isolated Alden fixture to 50–60 nodes across grief, civic/weir, churchyard and quarry apprenticeship, preserving the five-slot engine, Notebook, exact Back and cited Chronicle.
+- [ ] Run targeted regressions and play the expanded encounter, citation return and study navigation; inspect desktop/mobile layout and preview errors.
+- Separate later builds: settlement integration, then Ferryman. Visual research remains frozen; no trust gates, cognition or cosmogram in this bundle.
 ## Controlled Weir overlap comparison
 - [x] Add blind A/B/C treatments of identical Scholar marks on identical parchment; vary only blending and intersection deposits, with no previous-reading ghosts. Entering the study locks Scholar and hides descriptive labels; leaving restores the selected reading.
 - [x] Seven grammar tests passed; browser verified A/B/C pixel differences with identical paths, 6/10/16 budgets, blind controls, reset/exit, reduced motion, desktop/mobile fit, unchanged storage and no page errors. Preview build OK. Semantic significance remains a human-test question; no participant results or cross-browser claims.
