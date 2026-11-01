@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Oral survival before verse
+- [ ] Wire grounded collective nursery, work, mourning and festival performances into active transmission, with actual participant receipts and bounded repeated reinforcement.
+- [ ] Add acquired mnemonic constraints and sound-shell preservation distinct from explanation, detail, authority and history.
+- [ ] Test collective error correction, semantic loss with phonetic survival, contact boundaries, legacy saves and live inquiry/save/reload.
+- Full verse forms, codices, cultivation and council enforcement remain later work.
 ## Atomic oral culture and lived childhood
 - [x] Replace whole-saying templates with typed operations, grounded relation clauses, independent modal force and observer responses; retain structural ancestry across oral variants.
 - [x] Save actual active telling receipts and childhood responses; remove invented childhood/twin episodes and connect surviving habits to dialogue and perception.
