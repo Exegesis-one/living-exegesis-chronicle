@@ -99,20 +99,20 @@ export function WeirLaboratory() {
     <figure className="weir-figure" data-moving={moving}>
       <svg viewBox="0 0 900 560" className="weir-canvas" role="img" aria-label="Primitive ink plate" data-mark-count={marks.length}>
         <defs>
-          <filter id="weir-ink-core" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id="weir-ink-core" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
             <feTurbulence type="fractalNoise" baseFrequency=".17 .46" numOctaves="2" seed="17" result="fibers" />
             <feDisplacementMap in="SourceGraphic" in2="fibers" scale="1.15" xChannelSelector="R" yChannelSelector="G" />
           </filter>
-          <filter id="weir-ink-feather" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id="weir-ink-feather" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
             <feTurbulence type="fractalNoise" baseFrequency=".17 .46" numOctaves="2" seed="17" result="fibers" />
             <feMorphology in="SourceGraphic" operator="dilate" radius=".65" result="wet" />
             <feDisplacementMap in="wet" in2="fibers" scale={2.6 + blur * .55} xChannelSelector="R" yChannelSelector="G" />
             <feGaussianBlur stdDeviation={.65 + blur * .3} />
           </filter>
-          <filter id="weir-ink-pool" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id="weir-ink-pool" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560">
             <feMorphology operator="dilate" radius="1.1" /><feGaussianBlur stdDeviation={1.6 + blur * .4} />
           </filter>
-          <filter id="weir-diffusion" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={blur} /></filter>
+          <filter id="weir-diffusion" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="560"><feGaussianBlur stdDeviation={blur} /></filter>
           {marks.map(mark => <path key={mark.id} id={`weir-stroke-${mark.id}`} d={markPath(mark)} />)}
         </defs>
         {marks.map(mark => <g key={mark.id} data-mark={mark.id} className={`weir-mark weir-${mark.ink}`} fill={mark.closed ? 'currentColor' : 'none'} stroke={mark.closed ? 'none' : 'currentColor'} strokeWidth={mark.width} opacity={mark.opacity} strokeLinecap="round" strokeLinejoin="round">
