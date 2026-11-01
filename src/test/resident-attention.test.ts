@@ -18,6 +18,7 @@ describe('Resident Compiler Acceptance Test',()=>{
     const s=fixture(),world=s.world,event=world?.events?.[0];if(!world||!event)throw new Error('No hearing');
     const lines=[{by:'miller',text:'I claimed the carrying debt was already answered.'},{by:'carter',text:'I objected that the carrying debt was still owed.'}];
     let book:AmnesiacState={...s,world:{...world,events:[{...event,witnesses:['miller','carter','parent'],arbitration:{domain:'records',pair:['miller','carter'],outcome:'formal',winnerId:'miller',arbiterId:'parent',questionId:'hearing',proceedings:lines}}]}};
+    const recordedWorld=book.world;
     const c=book.characters[0],graph=c?compileResident(book,c):undefined;if(!graph)throw new Error('No graph');
     book=recordResident(book,touchResident(touchResident(beginResident(graph),'history'),'event-0'));
     const bLead=book.residentNotebook?.leads.find(l=>l.targetId==='carter');if(!bLead)throw new Error('No B lead');
@@ -31,7 +32,7 @@ describe('Resident Compiler Acceptance Test',()=>{
     expect(accounts[1]?.source.quote).not.toContain(lines[0]?.text);
     expect(accounts[2]?.source.quote).not.toContain(lines[0]?.text);
     expect(accounts.every(x=>x.source.sources.some(p=>p.id==='mill-debt')&&x.status==='Uncorroborated testimony')).toBe(true);
-    expect(book.world).toBe(world === book.world ? world : book.world);
+    expect(book.world).toBe(recordedWorld);
     expect(book.world?.events?.[0]?.arbitration?.proceedings).toEqual(lines);
   });
   it('compiles 2–3 competing basins from four input families, with unequal opening shares',()=>{const {graph}=compiled();expect(graph.basins.length).toBeGreaterThanOrEqual(2);expect(graph.basins.length).toBeLessThanOrEqual(3);expect(new Set(graph.basins.map(b=>b.share)).size).toBeGreaterThan(1);expect(graph.basins.reduce((sum,b)=>sum+b.share,0)).toBeCloseTo(1);expect(graph.nodes.flatMap(n=>n.sources).every(s=>['ledger','kinship','livelihood','receipt'].includes(s.kind))).toBe(true);});
