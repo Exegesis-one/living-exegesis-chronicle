@@ -5,7 +5,7 @@ export interface AttentionNode {
   x: number; y: number; words: string;
 }
 export interface AttentionEdge { from: string; to: string; weight: number; mode: Dependency }
-export interface EncounterState { energy: Readonly<Record<string, number>>; turn: number; touched?: string }
+export interface EncounterState { energy: Readonly<Record<string, number>>; turn: number; touched?: string; spoken?: readonly string[] }
 export const HORIZON_SIZE = 5;
 
 // Bracketed terms address graph nodes, not branches in a dialogue tree.
@@ -129,32 +129,52 @@ export const ALDEN_EDGES: readonly AttentionEdge[] = [
   edge('tally','measure',.3),edge('tally','master',.3,'constitutive'),
   edge('meal','apprentice',.3,'constitutive'),edge('meal','bowl',.25,'constitutive'),
 ];
-export function beginEncounter():EncounterState {
-  return { energy:Object.fromEntries(ALDEN_NODES.map(n=>[n.id,n.initial])), turn:0 };
+export interface AttentionGraph { nodes: readonly AttentionNode[]; edges: readonly AttentionEdge[] }
+export const ALDEN_GRAPH: AttentionGraph = { nodes: ALDEN_NODES, edges: ALDEN_EDGES };
+/** Turns a node stays refractory after it has held the floor. */
+export const REFRACTORY_TURNS = 2;
+const REFRACTORY_INTAKE = .4;
+export function beginAttention(graph:AttentionGraph):EncounterState {
+  return { energy:Object.fromEntries(graph.nodes.map(n=>[n.id,n.initial])), turn:0 };
 }
+export function beginEncounter():EncounterState { return beginAttention(ALDEN_GRAPH); }
 const coupling:Record<Dependency,number> = { instrumental:.58, constitutive:1, associative:.35 };
 const clamp = (n:number) => Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
-/** Synchronous bounded flow. No subject categories, dialogue branches or random state. */
-export function advanceEncounter(state:EncounterState, touched:string):EncounterState {
-  if (!ALDEN_NODES.some(n=>n.id===touched)) return state;
-  let energy:Record<string,number> = {...state.energy};
-  const node = ALDEN_NODES.find(n=>n.id===touched);
+/**
+ * Synchronous bounded flow shared by every attention graph. Two general laws:
+ * touched-node sovereignty (the addressed topic holds the floor this turn) and
+ * root refractory dampening (recent speakers take in less flow, so hubs cannot
+ * re-capture the conversation every turn). No branches or random state.
+ */
+export function stepAttention(graph:AttentionGraph, state:EncounterState, touched:string):EncounterState {
+  const node = graph.nodes.find(n=>n.id===touched);
   if (!node) return state;
+  const refractory = new Set((state.spoken ?? []).filter(id=>id!==touched));
+  let energy:Record<string,number> = {...state.energy};
   energy[touched] = clamp((energy[touched]??0) + .92*node.conductance);
   for(let step=0;step<3;step++) {
     const incoming:Record<string,number> = {};
-    for(const e of ALDEN_EDGES) incoming[e.to]=(incoming[e.to]??0)+(energy[e.from]??0)*e.weight*coupling[e.mode];
-    energy=Object.fromEntries(ALDEN_NODES.map(n=> {
+    for(const e of graph.edges) incoming[e.to]=(incoming[e.to]??0)+(energy[e.from]??0)*e.weight*coupling[e.mode];
+    energy=Object.fromEntries(graph.nodes.map(n=> {
       const retained=clamp(energy[n.id]??0)*.78;
-      const received=(incoming[n.id]??0)*.25*n.conductance;
+      const intake=refractory.has(n.id)?REFRACTORY_INTAKE:1;
+      const received=(incoming[n.id]??0)*.25*n.conductance*intake;
       return [n.id,clamp(retained+(1-retained)*received)];
     }));
   }
-  return {energy,turn:state.turn+1,touched};
+  const spoken=[touched,...(state.spoken??[]).filter(id=>id!==touched)].slice(0,REFRACTORY_TURNS);
+  return {energy,turn:state.turn+1,touched,spoken};
 }
-export function horizonOf(state:EncounterState):AttentionNode[] {
-  return [...ALDEN_NODES].sort((a,b)=>(state.energy[b.id]??0)-(state.energy[a.id]??0)||ALDEN_NODES.indexOf(a)-ALDEN_NODES.indexOf(b)).slice(0,HORIZON_SIZE);
+export function advanceEncounter(state:EncounterState, touched:string):EncounterState {
+  return stepAttention(ALDEN_GRAPH,state,touched);
 }
+export function horizonIn(graph:AttentionGraph, state:EncounterState):AttentionNode[] {
+  const ranked=[...graph.nodes].sort((a,b)=>(state.energy[b.id]??0)-(state.energy[a.id]??0)||graph.nodes.indexOf(a)-graph.nodes.indexOf(b));
+  const sovereign=state.touched?ranked.find(n=>n.id===state.touched):undefined;
+  const ordered=sovereign?[sovereign,...ranked.filter(n=>n!==sovereign)]:ranked;
+  return ordered.slice(0,HORIZON_SIZE);
+}
+export function horizonOf(state:EncounterState):AttentionNode[] { return horizonIn(ALDEN_GRAPH,state); }
 export function speakerOf(state:EncounterState):AttentionNode {
   const node=horizonOf(state)[0];
   if(!node) throw new Error('The Alden fixture needs a resident attention node.');
