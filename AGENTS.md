@@ -10,11 +10,12 @@
 <!-- LOVABLE:END -->
 
 ## EXEGESIS architecture
+- Before new domains, distinguish projection/accumulation and navigation/mutation; lenses may read history, never fabricate it. Keep argument checking and intra-call composition as exceptions; verify uniqueness claims.
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
-- Game state and seeded mystery generation run entirely in browser-safe TypeScript and save locally; no AI or server game logic, so play is instant and costs no credits.
-- Stable source addresses and immutable citations/manuscripts ground revelations in discovered evidence; passage/ledger caches invalidate by array identity.
+- Games run and save locally in browser-safe TypeScript; no AI, server game logic or credit usage.
+- Immutable source addresses/citations ground revelations; passage/ledger caches invalidate by array identity.
 - Cultural apparatus, Scholar speech and refugia project real holdings; encounters never invent suppression, history or authority. See `src/lib/AGENTS.md`.
-- All visuals use the four-ink tokens (paper, ink, indigo, vermilion) in `src/styles.css`; location art and maps are procedural SVG, not generated images.
+- Visuals use `src/styles.css` four-ink tokens; location art/maps are procedural SVG, not generated images.
 - `/amnesiac` uses pure dice-and-citation drafts; interpretations keep citations, uncited stat baselines yield to the latest inscription.
 - `/alden` is frozen; shared `stepAttention` serves `/resident` history projections too. Optional `residentNotebook` saves testimony/leads outside the ledger. `/weir`: fixed marks, no ghosts.
 - Cards show interpretations and compact folios. `portrait.ts` renders full-body cue-word figures with saved player overrides; name sketches use recognized cues.
