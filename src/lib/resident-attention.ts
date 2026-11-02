@@ -45,13 +45,49 @@ function episodeLabel(e: WorldEvent): string {
   const words = clean(e.text).split(/\s+/).slice(0, 9).join(' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-function episodeAccount(e: WorldEvent, c: CharacterCard): string {
+/** Role comes from explicit IDs, then the hearing record, then the speaker's own log; otherwise they were present. */
+function eventRole(e: WorldEvent, c: CharacterCard): 'actor' | 'target' | 'party' | 'arbiter' | 'lived' | 'present' {
   const a = e.arbitration;
+  if (a?.arbiterId === c.id) return 'arbiter';
+  if ((e.actorId ?? a?.actorId) === c.id) return 'actor';
+  if (e.targetId === c.id || (a?.actorId && a.pair.includes(c.id))) return 'target';
+  if (a?.pair.includes(c.id)) return 'party';
+  if ((c.life?.log ?? []).some(l => clean(l.text) === clean(e.text))) return 'lived';
+  return 'present';
+}
+function episodeAccount(e: WorldEvent, c: CharacterCard, s?: AmnesiacState): string {
+  const a = e.arbitration, bad = adverse(e), r = eventRole(e, c);
   const own = a?.proceedings?.filter(line => line.by === c.id).map(line => `“${clean(line.text)}”`) ?? [];
-  const role = a?.arbiterId === c.id ? 'I heard the competing accounts.'
-    : a?.pair.includes(c.id) ? a.winnerId === c.id ? 'The hearing found in my favour.'
-    : a.winnerId ? 'The hearing did not find in my favour.' : 'My claim was part of the hearing.' : '';
-  return [role, own.length ? `My words in that hearing were ${own.join(' ')}` : '', `The record says: “${clean(e.text)}”.`].filter(Boolean).join(' ');
+  const role = r === 'arbiter' ? 'I heard the competing accounts.'
+    : a && (r === 'party' || r === 'target' || r === 'actor') ? a.winnerId === c.id ? 'The hearing found in my favour.' : a.winnerId ? 'The hearing did not find in my favour.' : 'My claim was part of the hearing.'
+    : r === 'actor' ? bad ? 'It was my doing, and mine to answer for.' : 'I had a hand in it.'
+    : r === 'target' ? bad ? 'It was done to me.' : 'It came to me.'
+    : r === 'lived' ? 'I lived through it myself.' : 'I was recorded among those present.';
+  // Situated stance: only actual bonds and kin edges toward the others recorded there.
+  const others = s ? s.characters.filter(p => p.id !== c.id && (e.witnesses ?? []).includes(p.id)) : [];
+  const stance = others.flatMap(p => {
+    const kin = c.kin?.parents?.includes(p.id) ? 'my parent' : c.kin?.children?.includes(p.id) ? 'my child' : c.kin?.spouseId === p.id ? 'my spouse' : '';
+    const b = c.bonds?.[p.id];
+    const feel = b === undefined ? '' : b < 0 ? 'and things are strained between us now' : b > 0 ? 'and we are on good terms now' : '';
+    return kin || feel ? [`${nameOf(p)}${kin ? `, ${kin},` : ''} was there${feel ? ` ${feel}` : ''}.`] : [];
+  }).slice(0, 2).join(' ');
+  return [role, own.length ? `My words in that hearing were ${own.join(' ')}` : '', stance, `The record says: “${clean(e.text)}”.`].filter(Boolean).join(' ');
+}
+/** Third parties need their own citation edge: arbiter, hearing speaker, or witness of a nearby event sharing a participant. */
+function thirdParties(s: AmnesiacState, e: WorldEvent, c: CharacterCard): { p: CharacterCard; why: string; source: WorldEvent }[] {
+  const inEvent = new Set([c.id, ...(e.witnesses ?? [])]);
+  const live = (id: string) => s.characters.find(p => p.id === id && p.diedAt === undefined && !!p.communityId);
+  const out: { p: CharacterCard; why: string; source: WorldEvent }[] = [];
+  const push = (id: string | undefined, why: string, source: WorldEvent) => { const p = id && !inEvent.has(id) ? live(id) : undefined; if (p && !out.some(o => o.p.id === p.id)) out.push({ p, why, source }); };
+  push(e.arbitration?.arbiterId, 'heard the matter', e);
+  for (const line of e.arbitration?.proceedings ?? []) push(line.by, 'spoke at the hearing', e);
+  const parts = (e.witnesses ?? []).filter(id => id !== c.id);
+  for (const f of ledgerOf(s)) {
+    if (f.id === e.id || Math.abs(f.year - e.year) > 1 || (f.settlementId ?? e.settlementId) !== e.settlementId) continue;
+    if (!(f.witnesses ?? []).some(id => parts.includes(id))) continue;
+    for (const id of f.witnesses ?? []) push(id, 'was recorded in what followed', f);
+  }
+  return out.slice(0, 1);
 }
 function witnessed(s: AmnesiacState, c: CharacterCard) {
   return ledgerOf(s).filter(e => (e.witnesses ?? []).includes(c.id) && e.year <= chronicleYear(s.world?.ticks ?? 0) && (c.kin?.bornYear === undefined || e.year >= c.kin.bornYear)).sort((a,b) => Number(adverse(b))-Number(adverse(a)) || b.year-a.year || a.id.localeCompare(b.id));
@@ -70,7 +106,10 @@ export function selectResident(s: AmnesiacState): CharacterCard | undefined {
 export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGraph | undefined {
   if (c.diedAt !== undefined || kinAge(c,s)<18 || !c.communityId || !tradeOf(c)) return undefined;
   const seen = new Set<string>();
-  const events = witnessed(s,c).filter(e=>{if(seen.has(e.text))return false;seen.add(e.text);return true;}).slice(0,8), kin = relations(s,c).slice(0,5);
+  // Events already in testimony or a lead toward this resident are pinned, so late leads never miss their topic.
+  const pinned = new Set((s.residentNotebook?.records ?? []).filter(r => r.residentId === c.id || s.residentNotebook?.leads.some(l => l.targetId === c.id && l.sourceId === r.id)).flatMap(r => r.sources.filter(x => x.kind === 'ledger').map(x => x.id)));
+  const all = witnessed(s,c).filter(e=>{if(seen.has(e.text))return false;seen.add(e.text);return true;});
+  const events = [...all.slice(0,8), ...all.slice(8).filter(e => pinned.has(e.id))], kin = relations(s,c).slice(0,5);
   const receipts = (c.oralReceipts ?? []).filter(r=>r.accepted && r.tick <= (s.world?.ticks ?? 0) && r.fromId !== c.id).slice(-3);
   const nodes: ResidentNode[] = [], edges: AttentionGraph['edges'][number][] = [];
   const groups = [{ id:'work', label:clean(tradeOf(c)), score:1 + Math.max(0,3-(c.life?.food ?? 3)) + Math.max(0,3-(c.life?.morale ?? 3)) }];
@@ -95,11 +134,14 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
   for (const [i,e] of events.entries()) {
     const id=`event-${i}`;
     const contacts=s.characters.filter(p=>p.id!==c.id&&p.diedAt===undefined&&p.communityId&&(e.witnesses??[]).includes(p.id)).slice(0,2);
+    const extra=thirdParties(s,e,c), absent=(e.witnesses??[]).filter(id=>id!==c.id&&!contacts.some(p=>p.id===id)).flatMap(id=>s.characters.filter(p=>p.id===id&&p.diedAt!==undefined));
     const refs=contacts.map(p=>`[${nameOf(p)}|person-${p.id}]`);
-    add(id,episodeLabel(e),`${episodeAccount(e,c)}${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}. I cannot speak for them.`:''}`, 'history',[source('ledger',e.id,e.text)],adverse(e));
-    for(const p of contacts) {
-      const pid=`person-${p.id}`;
-      if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),`${nameOf(p)} was recorded alongside me in “${clean(e.text)}”. Ask ${nameOf(p)} what they remember; I cannot speak for them.`, 'history',[source('ledger',e.id,e.text)],false,p.id);
+    const dead=absent.length&&!contacts.length?` ${absent.map(nameOf).join(' and ')} ${absent.length===1?'has':'have'} died since; no one else recorded there is living.`:'';
+    const third=extra.map(x=>` [${nameOf(x.p)}|person-${x.p.id}] ${x.why}; their account may reach past mine.`).join('');
+    add(id,episodeLabel(e),`${episodeAccount(e,c,s)}${dead}${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}. I cannot speak for them.`:''}${third}`, 'history',[source('ledger',e.id,e.text),...extra.filter(x=>x.source.id!==e.id).map(x=>source('ledger',x.source.id,x.source.text))],adverse(e));
+    for(const p of [...contacts,...extra.map(x=>x.p)]) {
+      const pid=`person-${p.id}`, x=extra.find(x=>x.p.id===p.id);
+      if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),x?`${nameOf(p)} ${x.why} — “${clean(x.source.text)}”. Ask ${nameOf(p)}; I cannot speak for them.`:`${nameOf(p)} was recorded alongside me in “${clean(e.text)}”. Ask ${nameOf(p)} what they remember; I cannot speak for them.`, 'history',[source('ledger',(x?.source??e).id,(x?.source??e).text)],false,p.id);
       edges.push({from:id,to:pid,weight:.4,mode:'associative'});
     }
   }
