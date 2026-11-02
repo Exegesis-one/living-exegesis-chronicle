@@ -67,4 +67,29 @@ describe('Resident Compiler Acceptance Test',()=>{
     expect(g?.nodes.some(n=>n.sources.some(source=>source.id==='rejected'))).toBe(false);
     expect(graph.nodes.some(n=>n.id==='receipt-0')).toBe(false);
   });
+});describe('Settlement momentum compiler fixes',()=>{
+  const withEvents=(extra:Partial<import('@/lib/events').WorldEvent>[])=>{const s=fixture();const w=s.world!;const base=w.events![0]!;return {...s,world:{...w,events:extra.map((e,i)=>({...base,id:`e${i}`,...e}))}} as AmnesiacState;};
+  it('gives actor and target different personal accounts of the same non-hearing event',()=>{
+    const s=withEvents([{actorId:'carter',targetId:'miller'}]);
+    const a=compileResident(s,s.characters[0]!)!.nodes.find(n=>n.id==='event-0')!.words;
+    const b=compileResident(s,s.characters[1]!)!.nodes.find(n=>n.id==='event-0')!.words;
+    expect(a).toContain('It was done to me.');expect(b).toContain('It was my doing');expect(a).not.toBe(b);
+  });
+  it('keeps a lead-pinned ninth event in the target graph',()=>{
+    const evs=Array.from({length:9},(_,i)=>({id:`e${i}`,year:40-i,text:`Shortage number ${i} at the mill.`}));
+    let s=withEvents(evs);
+    s={...s,residentNotebook:{records:[{id:'r',residentId:'carter',name:'Orm',subject:'x',quote:'q',context:'c',tick:0,turn:0,nodeId:'n',sources:[{kind:'ledger',id:'e8',text:'Shortage number 8 at the mill.',contact:'direct'}]}],leads:[{id:'l',residentId:'carter',targetId:'miller',targetName:'Elspeth',subject:'x',question:'?',sourceId:'r'}]}};
+    expect(compileResident(s,s.characters[0]!)!.nodes.some(n=>n.sources.some(x=>x.id==='e8'))).toBe(true);
+  });
+  it('offers a third party only through a real nearby record sharing a participant',()=>{
+    const s=withEvents([{},{year:40,text:'Orm and Ada mended the mill race.',kind:'founding',witnesses:['carter','parent']}]);
+    const node=compileResident(s,s.characters[0]!)!.nodes.find(n=>n.sources.some(x=>x.id==='e0')&&n.id.startsWith('event'))!;
+    expect(node.words).toContain('person-parent');expect(node.sources.some(x=>x.id==='e1')).toBe(true);
+    const lone=withEvents([{}]);
+    expect(compileResident(lone,lone.characters[0]!)!.nodes.find(n=>n.id==='event-0')!.words).not.toContain('person-parent');
+  });
+  it('names a dead counterparty honestly instead of a silent dead end',()=>{
+    const s=fixture();s.characters[1]={...s.characters[1]!,diedAt:470} as CharacterCard;
+    expect(compileResident(s,s.characters[0]!)!.nodes.find(n=>n.id==='event-0')!.words).toContain('Orm has died since');
+  });
 });
