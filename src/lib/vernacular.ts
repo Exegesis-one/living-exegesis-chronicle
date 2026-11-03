@@ -63,7 +63,7 @@ export function livingVernacular(s: AmnesiacState, g: Community): Vernacular | u
     const next = rule(spoken);
     if (next !== spoken && next.length >= 3) { spoken = next; applied.push(label); }
   }
-  const base: Vernacular = { inscribed, spoken, drift, founderShare, meanGeneration, witnesses, applied };
+  const base: Vernacular = { inscribed, spoken, drift, witnessShare, meanGeneration, witnesses, applied };
   // Folk reading only once no active witness of the current naming remains and the sound has moved.
   if (witnesses > 0 || spoken === inscribed) return base;
   const w = schemaWeights(s, g);
