@@ -1,6 +1,6 @@
 // Living vernacular: how a settlement's inscribed name is actually said now. Derived at read time
 // from real lineage depth (kin.generation) of living residents; never saved, never rewrites layers.
-// Folk etymology is gated by naming witnesses: residents present at the current inscription who are
+// Drift magnitude and folk etymology both key off naming witnesses: residents present at the current inscription who are
 // not yet elders. The latest layer is the anchor, so a fresh inscription is a new fixed point.
 import { chronicleYear, type AmnesiacState, type CharacterCard, type Community } from './amnesiac';
 import { arrivalTickOf, kinAge, kinOf } from './kinship';
