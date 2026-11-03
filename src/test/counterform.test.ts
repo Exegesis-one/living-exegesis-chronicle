@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAmnesiac, type AmnesiacState, type CharacterCard } from '@/lib/amnesiac';
 import { ensureKnowledge, type CounterformReplicator } from '@/lib/replicators';
-import { growCounterforms, stageOf, excavate, livingMeaning, HABIT_AGE, RITE_AGE } from '@/lib/counterform';
+import { growCounterforms, stageOf, excavate, livingMeaning, reasonKeepers, HABIT_AGE, RITE_AGE } from '@/lib/counterform';
 
 const citation = { text: 'We record what the hands have tested.', cite: 'folio 1 ¶1 s.1', note: '' };
 function world(people = 4, tick = 48): AmnesiacState {
@@ -26,12 +26,23 @@ describe('counterforms', () => {
     const s = growCounterforms(world()); const n = forms(s)[0]!;
     expect(stageOf(s, n)).toBe('counterform');
     expect(stageOf(at(s, 48 + HABIT_AGE), n)).toBe('habit');
-    const gone = kill(s, ['p1', 'p2']);
+    const gone = kill(at(s, 48 + HABIT_AGE), ['p1', 'p2']);
     expect(stageOf(gone, n)).toBe('tradition');
     const late = at(gone, 48 + RITE_AGE);
     expect(stageOf(late, n)).toBe('rite');
     expect(livingMeaning(late, n)).not.toContain('limestone');
     expect(excavate(late, n).some(l => l.text.includes('limestone border'))).toBe(true);
+  });
+  it('a reasonless form younger than 96 ticks is still a counterform, not an instant tradition', () => {
+    const s = growCounterforms(world()); const n = forms(s)[0]!;
+    expect(stageOf(kill(at(s, 48 + 2), ['p1', 'p2']), n)).toBe('counterform');
+    expect(stageOf(kill(at(s, 48 + HABIT_AGE - 1), ['p1', 'p2']), n)).toBe('counterform');
+  });
+  it('living witnesses aged 55 or more no longer keep the reason', () => {
+    const s = growCounterforms(world()); const n = forms(s)[0]!;
+    const old = at({ ...s, characters: s.characters.map(c => ['p1', 'p2'].includes(c.id) ? { ...c, kin: { lineage: 'x', generation: 0, sex: 'm', bornYear: -100 } } as CharacterCard : c) }, 48 + HABIT_AGE);
+    expect(reasonKeepers(old, n)).toHaveLength(0);
+    expect(stageOf(old, n)).toBe('tradition');
   });
   it('a prestige counterform mocks a widely held replicator and lowers its prestige once', () => {
     let s = world(9);
