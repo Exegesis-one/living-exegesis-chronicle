@@ -97,7 +97,7 @@ describe('land capacity and frontiers', () => {
     const ready = individuated(grown);
     const [a, b] = ready.world!.communities[0]!.residents;
     // Keep only the test pair married, then let one partner die.
-    const onlyPair = { ...ready, characters: ready.characters.map(c => c.id === a || c.id === b || !c.kin?.spouseId ? c : { ...c, kin: { ...c.kin, spouseId: undefined } }) };
+    const onlyPair = { ...ready, characters: ready.characters.map(c => c.id === a || c.id === b || !c.kin?.spouseId ? c : (() => { const { spouseId: _gone, ...kin } = c.kin!; return { ...c, kin }; })()) };
     expect(canIndividuate(onlyPair, ready.world!.communities[0]!.id)).toBe(true);
     const widow = { ...onlyPair, characters: onlyPair.characters.map(c => c.id === b ? { ...c, diedAt: 1 } : c) };
     expect(canIndividuate(widow, ready.world!.communities[0]!.id)).toBe(false);
