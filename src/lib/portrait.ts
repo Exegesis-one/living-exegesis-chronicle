@@ -2,6 +2,7 @@
 // chosen by matching words in the character's written description, then overridable by the player.
 import { hash } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { founderGenome, inheritGenome, syndromicRace } from './human-genetics';
 
 export const FIGURE_SLOTS = ['race', 'skin', 'body', 'face', 'hair', 'eyes', 'nose', 'mouth', 'beard', 'headwear', 'top', 'bottom', 'shoes', 'item'] as const;
 export type FigureSlot = (typeof FIGURE_SLOTS)[number];
