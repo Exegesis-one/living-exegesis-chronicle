@@ -16,7 +16,7 @@ function world(askerBonds: Record<string, number>) {
   const s: AmnesiacState = { ...base, characters, world: { ...base.world!, events: [], communities: [{ ...community, residents: characters.map(c => c.id), rulings: [] }] } };
   return applySelfHelp(s, openDispute(s, 'asker', 'q1')!, 'asker');
 }
-const account = (s: AmnesiacState, id: string) => compileResident(s, s.characters.find(c => c.id === id)!)!.nodes.map(n => n.text).join(' ');
+const account = (s: AmnesiacState, id: string) => compileResident(s, s.characters.find(c => c.id === id)!)!.nodes.map(n => n.words).join(' ');
 
 describe('self-help provenance', () => {
   it('classifies by magnitude first', () => {
