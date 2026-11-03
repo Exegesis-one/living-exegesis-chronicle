@@ -28,10 +28,19 @@ const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field
 export function kinOf(c: CharacterCard): Kin {
   return c.kin ?? { lineage: surnameOf(c), generation: 0, sex: hash(`${c.id}#sex`) % 2 ? 'f' : 'm' };
 }
-/** Real age for the born, identity-fixed age for everyone else. */
+/** Tick a non-born resident arrived: saved stamp, else the `resident-T` id convention; undefined when unknown. */
+export function arrivalTickOf(c: CharacterCard): number | undefined {
+  if (c.arrivalTick !== undefined) return c.arrivalTick;
+  const m = /^resident-(\d+)$/.exec(c.id);
+  return m ? Number(m[1]) : undefined;
+}
+/** Real age for the born; arrivals age from an identity-fixed arrival age; unknown arrivals stay fixed. */
 export function kinAge(c: CharacterCard, s?: AmnesiacState): number {
   if (c.kin?.bornYear !== undefined && s) return Math.max(0, chronicleYear(s.world?.ticks ?? 0) - c.kin.bornYear);
-  return 16 + (hash(`${c.id}#age`) % 63);
+  const base = 16 + (hash(`${c.id}#age`) % 63);
+  const arrival = arrivalTickOf(c);
+  if (!s || arrival === undefined) return base;
+  return base + Math.max(0, chronicleYear(s.world?.ticks ?? 0) - chronicleYear(arrival));
 }
 const stores = (c: CharacterCard) => Object.values(lifeOf(c).stores).reduce<number>((n, v) => n + (v ?? 0), 0);
 export function wealthOf(s: AmnesiacState, c: CharacterCard): number {
