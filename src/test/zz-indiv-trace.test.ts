@@ -1,16 +1,19 @@
 import { it } from 'vitest';
-import { beginAmnesiac, canIndividuate } from '/dev-server/src/lib/amnesiac';
+import { beginAmnesiac } from '/dev-server/src/lib/amnesiac';
 import { kinOf } from '/dev-server/src/lib/kinship';
 import { rng } from '/dev-server/src/lib/library';
 import { stageOf } from '/dev-server/src/lib/counterform';
 it('trace', () => {
-  for (const seed of [7, 42, 108, 303, 5555]) for (const T of [240, 480, 960]) {
-    const s = beginAmnesiac(rng(seed), T);
+  for (const seed of [108]) {
+    const s = beginAmnesiac(rng(seed), 480);
     const w = s.world!;
-    const g0 = w.communities[0]!;
-    const cfs = (w.knowledge?.nodes ?? []).filter((n: any) => n.domain === 'counterform');
-    const stages = cfs.map((n: any) => `${n.communityId}:${stageOf(s, n)}@${n.tick}`);
-    const married = s.characters.filter(c => kinOf(c).spouseId && c.diedAt === undefined).length;
-    console.log(seed, 'ticks', w.ticks, 'communities', w.communities.length, w.communities.map(c => `${c.id}:${c.residents.length}`).join(' '), 'canInd', canIndividuate(s), 'married', married, 'cfs', stages.slice(0, 8).join(' '));
+    for (const g of w.communities) {
+      const living = (id: string) => s.characters.find(c => c.id === id && c.diedAt === undefined && g.residents.includes(c.id));
+      const pairs = g.residents.filter(id => { const c = living(id), sp = c && kinOf(c).spouseId; return !!sp && !!living(sp); }).length;
+      const married = s.characters.filter(c => kinOf(c).spouseId && g.residents.includes(c.id)).length;
+      const spouseOut = s.characters.filter(c => kinOf(c).spouseId && g.residents.includes(c.id)).slice(0,3).map(c => { const sp = s.characters.find(x => x.id === kinOf(c).spouseId); return `${c.id}->${kinOf(c).spouseId} found=${!!sp} died=${sp?.diedAt} inG=${g.residents.includes(kinOf(c).spouseId!)} kinSaved=${!!c.kin}`; });
+      const cf = (w.knowledge?.nodes ?? []).filter((n: any) => n.domain === 'counterform' && n.communityId === g.id).map((n: any) => `${stageOf(s, n)}${n.extinctAt !== undefined ? 'X' : ''}`);
+      console.log(g.id, g.residents.length, 'pairs', pairs, 'married', married, spouseOut.join(' | '), 'cf', cf.join(','));
+    }
   }
 }, 300000);
