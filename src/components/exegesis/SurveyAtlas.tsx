@@ -14,6 +14,7 @@ import { TownLife } from './TownLife';
 import { connectedGeography, terrainRoads, pointPath } from '@/lib/connected-geography';
 import { architectureOf } from '@/lib/architecture-styles';
 import { settlementDialect } from '@/lib/settlement-naming';
+import { livingVernacular } from '@/lib/vernacular';
 import { sitesOf, weatherOf } from './NaturalHistory';
 
 export type AtlasPick = { kind: 'place' | 'infill' | 'community' | 'building'; id: string };
