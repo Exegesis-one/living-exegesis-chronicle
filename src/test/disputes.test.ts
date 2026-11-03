@@ -20,8 +20,8 @@ function individuated(s: AmnesiacState): AmnesiacState {
   for (const g of world.communities) { const [a, b] = g.residents; if (a && b) { pairs.set(a, b); pairs.set(b, a); } }
   const nodes = world.communities.map(g => ({ id: `cf-test-${g.id}`, familyId: `cf-test-${g.id}`, domain: 'counterform', origin: { kind: 'event', eventId: 'none' }, originPersonId: 'nobody', contributorId: 'nobody', communityId: g.id, parentIds: [], tick: 0, generation: 0, fidelity: 0.95, prestige: 0.05, salience: 0.8,
     payload: { species: 'grief', mode: 'exact inhabitation', medium: 'sound', subject: 'an old loss', tensionRelease: 0.4, prestigeDrag: 0 } })) as unknown as CulturalReplicator[];
-  return { ...s, characters: s.characters.map(c => pairs.has(c.id) ? { ...c, kin: { ...kinOf(c), spouseId: pairs.get(c.id) } } : c),
-    world: { ...world, ticks: Math.max(world.ticks, HABIT_AGE), knowledge: { ...(world.knowledge ?? { nodes: [] }), nodes: [...(world.knowledge?.nodes ?? []), ...nodes] } as typeof world.knowledge } };
+  return { ...s, characters: s.characters.map(c => { const spouse = pairs.get(c.id); return spouse ? { ...c, kin: { ...kinOf(c), spouseId: spouse } } : c; }),
+    world: { ...world, ticks: Math.max(world.ticks, HABIT_AGE), knowledge: { ...world.knowledge, nodes: [...(world.knowledge?.nodes ?? []), ...nodes] } as NonNullable<typeof world.knowledge> } };
 }
 function withQuestion(s: AmnesiacState) {
   const asker = s.characters.find(c => c.questions?.length && c.communityId);
