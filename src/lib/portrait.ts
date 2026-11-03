@@ -63,17 +63,23 @@ export const setFigure = (s: AmnesiacState, id: string, slot: FigureSlot, index:
 /** Bodily slots pass down; dress and carried things are the child's own. */
 const HERITABLE: FigureSlot[] = ['race', 'skin', 'body', 'face', 'hair', 'eyes', 'nose', 'mouth'];
 export type FeatureSource = 'mother' | 'father' | 'own';
-/** ~35% mother, ~35% father, ~30% new for each heritable feature; deterministic by the child's id. */
+/** ~35% mother, ~35% father, ~30% new for each heritable feature; deterministic by the child's id.
+ *  Race is never rolled anew: it follows a parent, unless the child's genome carries a real
+ *  single-gene condition (FGFR3/AIP/WBS/UROS), which sets the matching body label. */
 export function inheritFigure(id: string, mother: CharacterCard, father: CharacterCard) {
   const m = figureFor(mother), f = figureFor(father);
+  const genome = inheritGenome(id, mother.genome ?? founderGenome(mother.id), father.genome ?? founderGenome(father.id));
   const figure: Partial<Record<FigureSlot, number>> = {}, features: Partial<Record<FigureSlot, FeatureSource>> = {};
   for (const slot of HERITABLE) {
     const r = (hash(`${id}#gene#${slot}`) >>> 0) % 20;
-    const from: FeatureSource = r < 7 ? 'mother' : r < 14 ? 'father' : 'own';
+    const from: FeatureSource = slot === 'race' ? (r % 2 ? 'mother' : 'father') : r < 7 ? 'mother' : r < 14 ? 'father' : 'own';
     features[slot] = from;
     figure[slot] = from === 'mother' ? m[slot] : from === 'father' ? f[slot] : (hash(`${id}#novo#${slot}`) >>> 0) % FIGURE_OPTIONS[slot].length;
   }
-  return { figure, features };
+  const syn = syndromicRace(genome);
+  const synIdx = syn ? FIGURE_OPTIONS.race.findIndex(o => o.name === syn) : -1;
+  if (synIdx >= 0) { figure.race = synIdx; features.race = 'own'; }
+  return { figure, features, genome };
 }
 const FEATURE_WORD: Partial<Record<FigureSlot, string>> = { race: 'blood', skin: 'colouring', body: 'build', face: 'face', hair: 'hair', eyes: 'eyes', nose: 'nose', mouth: 'mouth' };
 /** Plain words for the family resemblance, read from what was inherited at birth. */
