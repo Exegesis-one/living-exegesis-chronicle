@@ -12,7 +12,7 @@ export const ELDER_AGE = 55;
 export const WITNESS_GRACE_TICKS = 12;
 
 export interface Vernacular {
-  inscribed: string; spoken: string; drift: number; founderShare: number; meanGeneration: number; witnesses: number;
+  inscribed: string; spoken: string; drift: number; witnessShare: number; meanGeneration: number; witnesses: number;
   applied: string[]; folk?: { schema: SchemaKind; agent: string; mechanism: string; resolution: string };
 }
 
