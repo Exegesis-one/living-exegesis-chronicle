@@ -167,12 +167,19 @@ function appointArbiter(s: AmnesiacState, d: Dispute): AmnesiacState {
   });
 }
 
+/** Magnitude-first: a real grudge (>= 1) toward the rival is direct unless other friction (>= 1) shares under 75%. */
+export function selfHelpProvenance(actor: CharacterCard, rivalId: string | undefined): { mode: 'direct' | 'displaced' | 'mixed'; toward: number; total: number } {
+  const total = grievance(actor), toward = rivalId ? Math.max(0, -bondOf(actor, rivalId)) : 0, other = total - toward;
+  const mode = toward < 1 ? 'displaced' : other < 1 || toward / Math.max(total, 1e-9) >= 0.75 ? 'direct' : 'mixed';
+  return { mode, toward: Math.round(toward * 100) / 100, total: Math.round(total * 100) / 100 };
+}
 /** A recorded unilateral assertion of access, not an invented inventory transfer or legal title. */
 export function applySelfHelp(s: AmnesiacState, d: Dispute, actorId: string, player = false): AmnesiacState {
   const actor = s.characters.find(c => c.id === actorId);
   const episodeId = `self-help-${d.communityId}-${d.questionId}`;
   if (!s.world || !actor || !pairOf(d).includes(actorId) || !s.characters.find(c => c.id === d.askerId)?.questions?.some(q => q.id === d.questionId) || ledgerOf(s).some(e => e.id === episodeId)) return s;
   const rivalId = pairOf(d).find(id => id !== actorId), tick = s.world.ticks;
+  const provenance = selfHelpProvenance(actor, rivalId);
   const text = `${nameOf(actor)} acts without a ruling: they assert access on “${concernOf(d.question)}” despite ${nameOf(s.characters.find(c => c.id === rivalId))}’s objection. The right remains contested.`;
   const citation = { ...d.question.citation, note: text };
   const characters = s.characters.map(c => {
@@ -181,8 +188,8 @@ export function applySelfHelp(s: AmnesiacState, d: Dispute, actorId: string, pla
     return !player && c.id === d.askerId ? { ...next, questions: (next.questions ?? []).filter(q => q.id !== d.questionId) } : next;
   });
   const state = recordWorldEvent({ ...s, characters, journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: 'Unilateral action', text, citation, tick }] }, {
-    id: episodeId, kind: 'dispute', text, citation, motifs: d.question.motifs, year: Math.floor(tick / 12) + 1, tick, settlementId: d.communityId, witnesses: pairOf(d),
-    arbitration: { domain: domainOf(d), pair: pairOf(d), outcome: 'self-help', actorId, questionId: d.questionId },
+    id: episodeId, kind: 'dispute', text, citation, motifs: d.question.motifs, year: Math.floor(tick / 12) + 1, tick, settlementId: d.communityId, witnesses: pairOf(d), actorId, ...(rivalId ? { targetId: rivalId } : {}),
+    arbitration: { domain: domainOf(d), pair: pairOf(d), outcome: 'self-help', actorId, questionId: d.questionId, provenance },
   });
   return appointArbiter(state, d);
 }

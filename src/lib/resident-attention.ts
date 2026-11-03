@@ -55,14 +55,36 @@ function eventRole(e: WorldEvent, c: CharacterCard): 'actor' | 'target' | 'party
   if ((c.life?.log ?? []).some(l => clean(l.text) === clean(e.text))) return 'lived';
   return 'present';
 }
+/** Self-help was never a hearing: wording follows the grievance snapshot saved with the act. */
+function selfHelpAccount(e: WorldEvent, c: CharacterCard, r: ReturnType<typeof eventRole>, s?: AmnesiacState): string {
+  const a = e.arbitration!, actorId = e.actorId ?? a.actorId, targetId = e.targetId ?? a.pair.find(id => id !== actorId);
+  const who = (id?: string) => { const p = id ? s?.characters.find(x => x.id === id) : undefined; return p ? nameOf(p) : 'the other'; };
+  const mode = a.provenance?.mode;
+  if (r === 'actor') {
+    const t = who(targetId);
+    return mode === 'displaced' ? `It was my doing, but not from any long grievance with ${t}. The burdens of the settlement had worn me thin, and I took satisfaction without waiting on any ruling.`
+      : mode === 'mixed' ? `It was my doing. ${t} and I had our own real disagreement, and with the rest of the village wearing on me, I took satisfaction with my own hands without waiting on any ruling.`
+      : mode === 'direct' ? `It was my doing. ${t} had crossed me past bearing, and without waiting on any ruling, I took satisfaction with my own hands.`
+      : 'It was my doing, without waiting on any ruling, and mine to answer for.';
+  }
+  if (r === 'target') {
+    const x = who(actorId);
+    return mode === 'displaced' ? `Without waiting on any ruling, ${x} took satisfaction on me, though the quarrel was not of my making.`
+      : mode === 'mixed' ? `We had our disagreement, but ${x} let the weight of the whole village fall on me and took satisfaction without waiting on any ruling.`
+      : mode === 'direct' ? `Without waiting on any ruling, ${x} took satisfaction with their own hands over our disagreement.`
+      : `${x} acted against me without waiting on any ruling.`;
+  }
+  return r === 'lived' ? 'I lived through it myself; no hearing was held.' : 'I was recorded among those present; no hearing was held.';
+}
 function episodeAccount(e: WorldEvent, c: CharacterCard, s?: AmnesiacState): string {
   const a = e.arbitration, bad = adverse(e), r = eventRole(e, c);
   const own = a?.proceedings?.filter(line => line.by === c.id).map(line => `“${clean(line.text)}”`) ?? [];
-  const role = r === 'arbiter' ? 'I heard the competing accounts.'
+  const selfHelp = a?.outcome === 'self-help' ? selfHelpAccount(e, c, r, s) : undefined;
+  const role = selfHelp ?? (r === 'arbiter' ? 'I heard the competing accounts.'
     : a && (r === 'party' || r === 'target' || r === 'actor') ? a.winnerId === c.id ? 'The hearing found in my favour.' : a.winnerId ? 'The hearing did not find in my favour.' : 'My claim was part of the hearing.'
     : r === 'actor' ? bad ? 'It was my doing, and mine to answer for.' : 'I had a hand in it.'
     : r === 'target' ? bad ? 'It was done to me.' : 'It came to me.'
-    : r === 'lived' ? 'I lived through it myself.' : 'I was recorded among those present.';
+    : r === 'lived' ? 'I lived through it myself.' : 'I was recorded among those present.');
   // Situated stance: only actual bonds and kin edges toward the others recorded there.
   const others = s ? s.characters.filter(p => p.id !== c.id && (e.witnesses ?? []).includes(p.id)) : [];
   const stance = others.flatMap(p => {
