@@ -76,7 +76,9 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       // Founders stay derived (nothing saved); later arrivals are attached to a married local household.
       // About a third of the household's later members are still children when the book opens.
       const young = hash(`${id}#young`) % 3 === 0 ? { bornYear: chronicleYear(world.ticks) - (3 + hash(`${id}#youngage`) % 14) } : {};
-      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: kinOf(parent).generation + 1, parents: [parent.id, parent.kin!.spouseId!], ...young } });
+      // Generation is one deeper than the deeper of both recorded parents, so lineage stays well-founded.
+      const spouse = chars.get(parent?.kin?.spouseId ?? '');
+      if (parent) put({ ...c, kin: { ...kinOf(c), lineage: kinOf(parent).lineage, generation: Math.max(kinOf(parent).generation, spouse ? kinOf(spouse).generation : 0) + 1, parents: [parent.id, parent.kin!.spouseId!], ...young } });
     });
   }
   const events: Parameters<typeof recordWorldEvent>[1][] = [];

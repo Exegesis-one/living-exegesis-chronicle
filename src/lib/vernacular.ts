@@ -1,6 +1,6 @@
 // Living vernacular: how a settlement's inscribed name is actually said now. Derived at read time
 // from real lineage depth (kin.generation) of living residents; never saved, never rewrites layers.
-// Folk etymology is gated by naming witnesses: residents present at the current inscription who are
+// Drift magnitude and folk etymology both key off naming witnesses: residents present at the current inscription who are
 // not yet elders. The latest layer is the anchor, so a fresh inscription is a new fixed point.
 import { chronicleYear, type AmnesiacState, type CharacterCard, type Community } from './amnesiac';
 import { arrivalTickOf, kinAge, kinOf } from './kinship';
@@ -12,7 +12,7 @@ export const ELDER_AGE = 55;
 export const WITNESS_GRACE_TICKS = 12;
 
 export interface Vernacular {
-  inscribed: string; spoken: string; drift: number; founderShare: number; meanGeneration: number; witnesses: number;
+  inscribed: string; spoken: string; drift: number; witnessShare: number; meanGeneration: number; witnesses: number;
   applied: string[]; folk?: { schema: SchemaKind; agent: string; mechanism: string; resolution: string };
 }
 
@@ -41,22 +41,21 @@ export function namingWitnesses(s: AmnesiacState, g: Community): CharacterCard[]
     .filter((c): c is CharacterCard => !!c && c.diedAt === undefined && presentAtNaming(c, t) && kinAge(c, s) < ELDER_AGE);
 }
 
-/** Continuous drift: 0 while every living resident is a founder, rising as descendants of deeper generations replace them. */
+/** Continuous drift: 0 while every living resident witnessed the naming, rising as non-witnesses of deeper lineage replace them. Always in [0, 1). */
 export function vernacularDrift(s: AmnesiacState, g: Community) {
   const living = g.residents.map(id => s.characters.find(c => c.id === id)).filter(c => !!c && c.diedAt === undefined);
-  if (!living.length) return { drift: 0, founderShare: 1, meanGeneration: 0, founders: 0 };
+  const witnesses = namingWitnesses(s, g).length;
+  if (!living.length) return { drift: 0, witnessShare: 1, meanGeneration: 0, witnesses };
   const gens = living.map(c => kinOf(c!).generation);
-  const founders = gens.filter(n => n === 0).length;
-  const founderShare = founders / living.length;
+  const witnessShare = Math.min(1, witnesses / living.length);
   const meanGeneration = gens.reduce((a, b) => a + b, 0) / living.length;
-  return { drift: (1 - founderShare) * (1 - 1 / (1 + meanGeneration)), founderShare, meanGeneration, founders };
+  return { drift: (1 - witnessShare) * (1 - 1 / (1 + meanGeneration)), witnessShare, meanGeneration, witnesses };
 }
 
 export function livingVernacular(s: AmnesiacState, g: Community): Vernacular | undefined {
   const inscribed = g.naming?.layers.at(-1)?.name ?? g.name;
   if (!inscribed) return undefined;
-  const { drift, founderShare, meanGeneration } = vernacularDrift(s, g);
-  const witnesses = namingWitnesses(s, g).length;
+  const { drift, witnessShare, meanGeneration, witnesses } = vernacularDrift(s, g);
   const steps = Math.floor(drift * (RULES.length + 1));
   let spoken = inscribed; const applied: string[] = [];
   for (const [label, rule] of RULES) {
@@ -64,7 +63,7 @@ export function livingVernacular(s: AmnesiacState, g: Community): Vernacular | u
     const next = rule(spoken);
     if (next !== spoken && next.length >= 3) { spoken = next; applied.push(label); }
   }
-  const base: Vernacular = { inscribed, spoken, drift, founderShare, meanGeneration, witnesses, applied };
+  const base: Vernacular = { inscribed, spoken, drift, witnessShare, meanGeneration, witnesses, applied };
   // Folk reading only once no active witness of the current naming remains and the sound has moved.
   if (witnesses > 0 || spoken === inscribed) return base;
   const w = schemaWeights(s, g);
