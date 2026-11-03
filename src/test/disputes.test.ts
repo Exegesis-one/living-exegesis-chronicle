@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { advanceLivingAtlas, applyRoll, chartPlace, emptyAmnesiac, foundFrontier, LAND_BUILDING_CAP, landCapacity, rollDice, type AmnesiacState, type SettlementBuilding } from '../lib/amnesiac';
+import { advanceLivingAtlas, applyRoll, canIndividuate, chartPlace, emptyAmnesiac, foundFrontier, LAND_BUILDING_CAP, landCapacity, rollDice, type AmnesiacState, type SettlementBuilding } from '../lib/amnesiac';
+import { kinOf } from '../lib/kinship';
+import { HABIT_AGE } from '../lib/counterform';
+import type { CulturalReplicator } from '../lib/replicators';
+import type { CharacterCard } from '../lib/amnesiac';
 import { nextInfill, surveyBorder, withinSurvey } from '../lib/atlas';
 import { askOwnQuestion, openDispute, PLAYER_ID, resolveDispute, settleAmongNeighbours } from '../lib/dispute';
 import { ledgerOf } from '../lib/events';
@@ -10,6 +14,16 @@ function land() {
   return s;
 }
 const grown = advanceLivingAtlas(land(), 5_000 * 120);
+/** Every hearth gets one living married pair and one custom whose reason nobody living keeps. */
+function individuated(s: AmnesiacState): AmnesiacState {
+  const world = s.world!;
+  const pairs = new Map<string, string>();
+  for (const g of world.communities) { const [a, b] = g.residents; if (a && b) { pairs.set(a, b); pairs.set(b, a); } }
+  const nodes = world.communities.map(g => ({ id: `cf-test-${g.id}`, familyId: `cf-test-${g.id}`, domain: 'counterform', origin: { kind: 'event', eventId: 'none' }, originPersonId: 'nobody', contributorId: 'nobody', communityId: g.id, parentIds: [], tick: 0, generation: 0, fidelity: 0.95, prestige: 0.05, salience: 0.8,
+    payload: { species: 'grief', mode: 'exact inhabitation', medium: 'sound', subject: 'an old loss', tensionRelease: 0.4, prestigeDrag: 0 } })) as unknown as CulturalReplicator[];
+  return { ...s, characters: s.characters.map(c => { const spouse = pairs.get(c.id); return spouse ? { ...c, kin: { ...kinOf(c), spouseId: spouse } } as CharacterCard : c; }),
+    world: { ...world, ticks: Math.max(world.ticks, HABIT_AGE), knowledge: { ...world.knowledge, nodes: [...(world.knowledge?.nodes ?? []), ...nodes] } as NonNullable<typeof world.knowledge> } };
+}
 function withQuestion(s: AmnesiacState) {
   const asker = s.characters.find(c => c.questions?.length && c.communityId);
   if (!asker?.questions?.[0]) throw new Error('No question grew');
@@ -64,15 +78,30 @@ describe('land capacity and frontiers', () => {
     expect(later.world!.buildings!.length).toBeLessThanOrEqual(landCapacity(later));
     if (landCapacity(later) === cap) expect(later.world!.buildings!.length).toBeLessThanOrEqual(cap);
   });
-  it('a pioneer founds a new land outside the old border and capacity grows', () => {
-    const s = foundFrontier(grown);
-    const border = surveyBorder(grown.places);
+  it('a hearth without a living married pair and a reasonless custom sends out no pioneer', () => {
+    expect(canIndividuate(grown)).toBe(false);
+    expect(foundFrontier(grown)).toBe(grown);
+  });
+  it('a pioneer from an individuated hearth founds a new land outside the old border and capacity grows', () => {
+    const ready = individuated(grown);
+    expect(canIndividuate(ready)).toBe(true);
+    const s = foundFrontier(ready);
+    const border = surveyBorder(ready.places);
     const place = s.places.at(-1)!;
-    expect(s.places.length).toBe(grown.places.length + 1);
+    expect(s.places.length).toBe(ready.places.length + 1);
     expect(withinSurvey(place, border)).toBe(false);
     expect(place.founder).toBeTruthy();
     expect(s.characters.find(c => c.id === place.founder)?.communityId).toBe(s.world!.communities.at(-1)!.id);
-    expect(landCapacity(s)).toBe(landCapacity(grown) + 80);
+    expect(landCapacity(s)).toBe(landCapacity(ready) + 80);
+  });
+  it('a marriage whose partner has died no longer satisfies the first slot', () => {
+    const ready = individuated(grown);
+    const [a, b] = ready.world!.communities[0]!.residents;
+    // Keep only the test pair married, then let one partner die.
+    const onlyPair = { ...ready, characters: ready.characters.map(c => c.id === a || c.id === b || !c.kin?.spouseId ? c : (() => { const { spouseId: _gone, ...kin } = c.kin!; return { ...c, kin }; })()) };
+    expect(canIndividuate(onlyPair, ready.world!.communities[0]!.id)).toBe(true);
+    const widow = { ...onlyPair, characters: onlyPair.characters.map(c => c.id === b ? { ...c, diedAt: 1 } : c) };
+    expect(canIndividuate(widow, ready.world!.communities[0]!.id)).toBe(false);
   });
 });
 

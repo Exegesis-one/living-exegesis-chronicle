@@ -49,7 +49,7 @@ describe('continuous saved atlas growth', () => {
     for(const detail of s.world?.infill ?? []) { expect(withinSurvey(detail,border)).toBe(true); expect(detail.rule).toBe('coastal deposition'); }
     expect(JSON.parse(JSON.stringify(s)).world).toEqual(s.world);
   });
-  it('creates a cited resident every fifteen active seconds and grows a community before founding another', () => {
+  it('creates a cited resident every fifteen active seconds and keeps one hearth until it can individuate', () => {
     let s = frontier();
     s=advanceLivingAtlas(s,14_999);
     expect(s.characters).toHaveLength(0);
@@ -67,7 +67,9 @@ describe('continuous saved atlas growth', () => {
     expect(s.world?.communities).toHaveLength(1);
     expect(s.world?.communities[0]?.residents).toHaveLength(3);
     s=advanceLivingAtlas(s,15_000);
-    expect(s.world?.communities).toHaveLength(2);
+    // No living married pair or reasonless custom yet, so the newcomer joins the first hearth.
+    expect(s.world?.communities).toHaveLength(1);
+    expect(s.world?.communities[0]?.residents).toHaveLength(4);
     expect(s.characters).toHaveLength(4);
     expect(s).toEqual(advanceLivingAtlas(frontier(),60_000));
   });

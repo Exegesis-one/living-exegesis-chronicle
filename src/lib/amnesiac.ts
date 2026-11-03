@@ -4,7 +4,7 @@ import { foundingSettlementName, growSettlementNames, type SettlementNaming } fr
 import { runTransmissionTick, ensureAtomicFoundations } from './atomic-culture';
 import { repairCharacterNames, uniquePersonName, rawName } from './unique-names';
 import { growTransmission } from './transmission';
-import { growCounterforms } from './counterform';
+import { growCounterforms, stageOf } from './counterform';
 import { growApparatusPulse, integrateApparatus, growApparatusEpoch } from './civilization-metabolism';
 import type { ApparatusInstallation, CivilizationMetabolism } from './apparatus-types';
 import type { ResidentCulture, WorldKnowledgeGraph } from './replicators';
@@ -401,6 +401,21 @@ export function surveyCellAt(s: AmnesiacState, x: number, y: number): AmnesiacSt
     journal: [...s.journal, { chapter: s.chapter, phase: s.phase, heading: `Surveyed: ${cell.name}`, text: `${cell.description}\n\n${cell.fauna.join('. ')}.`, citation: null, tick: world.ticks }] };
 }
 
+/**
+ * Lewisian individuation: a hearth may send out a daughter only when it has
+ * Slot 1, a living married pair (both partners alive and resident), and
+ * Slot 2, a counterform that has outlived its non-elder reason-keepers.
+ */
+export function canIndividuate(s: AmnesiacState, communityId?: string): boolean {
+  const communities = (s.world?.communities ?? []).filter(g => !communityId || g.id === communityId);
+  return communities.some(g => {
+    const living = (id: string) => s.characters.find(c => c.id === id && c.diedAt === undefined && g.residents.includes(c.id));
+    const slot1 = g.residents.some(id => { const c = living(id), spouse = c && kinOf(c).spouseId; return !!spouse && !!living(spouse); });
+    if (!slot1) return false;
+    return (s.world?.knowledge?.nodes ?? []).some(n => n.domain === 'counterform' && n.communityId === g.id && n.extinctAt === undefined && (() => { const st = stageOf(s, n); return st === 'tradition' || st === 'rite'; })());
+  });
+}
+
 function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const regions = s.places;
   if (surveyBorder(regions).length < 3) return s;
@@ -415,6 +430,8 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   }
   if (world.ticks % ATLAS_RESIDENT_STEPS !== 0 || !world.infill.length) return constructed;
   let community = world.communities.find(c => c.residents.length < 3);
+  // A daughter hearth needs an individuated parent; until then newcomers join the smallest existing hearth.
+  if (!community && world.communities.length && !canIndividuate(constructed)) community = [...world.communities].sort((a, b) => a.residents.length - b.residents.length || a.id.localeCompare(b.id))[0];
   if (!community) {
     const site = world.infill.find(p => !world.communities.some(c => c.siteId === p.id));
     if (!site) return constructed;
@@ -464,7 +481,7 @@ export function foundFrontier(s: AmnesiacState): AmnesiacState {
   const appetite = (c: CharacterCard) => grievance(c) * 2 + (FRONTIER_TRADES.includes(occ(c)) ? 2 : 0) + (world.buildings?.some(b => b.builderId === c.id) ? 0 : 1);
   const pioneer = [...residents].sort((a, b) => appetite(b) - appetite(a) || a.id.localeCompare(b.id))[0];
   const home = world.communities.find(g => g.residents.includes(pioneer?.id ?? ''));
-  if (!pioneer || !home) return s;
+  if (!pioneer || !home || !canIndividuate(s, home.id)) return s;
   const seed = hash(`${s.places.map(p => p.id).join('|')}#frontier#${world.ticks}`);
   const pos = frontierPosition(s.places, seed);
   if (!pos) return s;

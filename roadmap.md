@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Lewisian individuation and the event horizon
+- [x] Phase 1: daughter hearths and frontier pioneers require a living married pair (both alive, both resident) and a living custom that has outlived its non-elder reason-keepers; a reasonless form under 96 ticks stays a counterform. Multi-seed trace run on the fixed predicate.
+- [ ] Phase 2: two-track naming — inscribed name and placed markers vs. living vernacular drift with a new founder-liveness tracker (not a reuse of reasonKeepers); physical weathering is new work; folk etymology lands as ordinary Compendium fragments.
+- [ ] Phase 3: liminal mirror laws in a new `mirror-laws.ts` — four closed operators inverting each community's own dominant friction through its SchemaKind/Heritage; divergent per culture. Mirror-law utterances are recorded as ordinary Compendium fragments, tagged with the operator and the local condition it inverted — never as verified cosmology.
 ## Build 3 — consequence wording and triangle playtest
 - [x] Replace raw resident inventory/tick/category wording with grounded concerns and episode labels; conditions remain cited metadata, and hearing roles/own proceedings retain their exact source records. No invented symptoms or motives.
 - [x] Real generated book, completed through normal civic training: Arbro Fawilford → Etoilil Realtwood → Etoilil Focalcombe on the same flood-records hearing. Browser followed recorded Notebook leads, recorded three accounts, read the combined Chronicle and exact sources after reload; ledger unchanged, five slots, mobile fit and no browser errors. 26 targeted tests passed.

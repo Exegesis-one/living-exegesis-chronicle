@@ -6,6 +6,7 @@ import type { AmnesiacState, Community, CharacterCard } from './amnesiac';
 import { characterName, chronicleYear } from './amnesiac';
 import { hash } from './library';
 import { capacitiesOf } from './niche';
+import { kinAge } from './kinship';
 import { ensureKnowledge, renderReplicator, MAX_POSITIONS, type CulturalReplicator, type CounterformReplicator } from './replicators';
 import { functionalProfile } from './functional-niches';
 import { SENSORY_MEDIA, type SensoryMedium } from './apparatus-types';
@@ -104,14 +105,18 @@ export function growCounterforms(input: AmnesiacState): AmnesiacState {
   return s;
 }
 
-/** Living people who still hold the reason: witnesses of the wound, or the author. */
+/** Age at which a living witness has stepped back from keeping the reason; the form passes to the young. */
+export const ELDER_AGE = 55;
+/** Living, non-elder people who still hold the reason: witnesses of the wound, or the author. */
 export function reasonKeepers(s: AmnesiacState, n: CounterformReplicator): CharacterCard[] {
   const e = n.payload.incidentEventId ? s.world?.events?.find(x => x.id === n.payload.incidentEventId) : undefined;
-  return s.characters.filter(c => c.diedAt === undefined && (c.id === n.contributorId || !!e?.witnesses?.includes(c.id)));
+  return s.characters.filter(c => c.diedAt === undefined && kinAge(c, s) < ELDER_AGE && (c.id === n.contributorId || !!e?.witnesses?.includes(c.id)));
 }
 export function stageOf(s: AmnesiacState, n: CounterformReplicator): CounterformStage {
   const age = (s.world?.ticks ?? n.tick) - n.tick, keepers = reasonKeepers(s, n).length;
   if (keepers) return age >= HABIT_AGE ? 'habit' : 'counterform';
+  // A wound authored by elders cannot be an ancient custom on the day it happens.
+  if (age < HABIT_AGE) return 'counterform';
   return age >= RITE_AGE ? 'rite' : 'tradition';
 }
 /** What the living say it means: their best retroactive reading, never the ledger's reason. */
