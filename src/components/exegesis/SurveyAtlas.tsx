@@ -171,6 +171,9 @@ export function AtlasDetail({ s, pick, onPerson, onClose }: { s: AmnesiacState; 
           {c.naming.layers.map((layer, i, layers) => <details key={`${layer.tick}:${layer.name}`} className="mt-2" open={i === layers.length - 1}><summary className="cursor-pointer break-words font-display">{layer.name} · tick {layer.tick}</summary><p className="mt-1 text-sm">{layer.reason}</p>
             {layer.evidence.map((e, j) => <p key={`${e.sourceId}:${j}`} className="mt-1 break-words text-sm text-indigo">{e.text} <span className="font-mono text-xs">[{e.sourceId}{e.eventId ? ` → ${e.eventId}` : ''}]</span></p>)}
           </details>)}
+          {(() => { const v = livingVernacular(s, c); if (!v || v.spoken === v.inscribed) return null; return <div className="mt-3"><p className="label text-indigo">As it is said now</p><p className="break-words font-display">{v.spoken}</p>
+            <p className="mt-1 text-sm">Worn from {v.inscribed} by {v.applied.join(', ')}; {Math.round((1 - v.founderShare) * 100)}% of the living were born after the founders (mean generation {v.meanGeneration.toFixed(1)}).</p>
+            {v.folk && <p className="mt-1 text-sm italic text-vermilion">No living founder remains. Folk reading, not the record: named for {v.folk.agent}, because {v.folk.mechanism}.</p>}</div>; })()}
         </section>}
         <IntelligibilityNote result={playerCommunity(s) ? calculateIntelligibility(playerCommunity(s) ?? c, c) : undefined} />
         <TextFolio s={s} community={c} />
