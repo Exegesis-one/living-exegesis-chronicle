@@ -30,7 +30,8 @@ describe('counterforms', () => {
     expect(stageOf(gone, n)).toBe('tradition');
     const late = at(gone, 48 + RITE_AGE);
     expect(stageOf(late, n)).toBe('rite');
-    expect(livingMeaning(late, n)).not.toContain('limestone');
+    // The settlement's own name may appear through its myth; the wound itself (the border netting) must not.
+    expect(livingMeaning(late, n)).not.toMatch(/limestone border|netted|raid/i);
     expect(excavate(late, n).some(l => l.text.includes('limestone border'))).toBe(true);
   });
   it('a reasonless form younger than 96 ticks is still a counterform, not an instant tradition', () => {
