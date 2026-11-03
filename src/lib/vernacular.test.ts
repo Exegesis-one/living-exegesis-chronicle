@@ -4,8 +4,8 @@ import { kinAge } from './kinship';
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 
 // Born residents get bornYear after the naming by default, so they never witnessed it.
-const person = (id: string, generation: number, extra: Partial<CharacterCard> = {}, bornYear: number | undefined = 50): CharacterCard =>
-  ({ id, entries: [], kin: { lineage: 'X', generation, sex: 'f', ...(bornYear !== undefined ? { bornYear } : {}) }, ...extra } as unknown as CharacterCard);
+const person = (id: string, generation: number, extra: Partial<CharacterCard> = {}, bornYear: number | null = 50): CharacterCard =>
+  ({ id, entries: [], kin: { lineage: 'X', generation, sex: 'f', ...(bornYear !== null ? { bornYear } : {}) }, ...extra } as unknown as CharacterCard);
 const worldOf = (chars: CharacterCard[], ticks = 1200, namedTick = 0) => {
   const g = { id: 'community-0', name: 'Strathbrook-Meadow', residents: chars.map(c => c.id), customs: [], naming: { dialectIndex: 0, layers: [{ name: 'Strathbrook-Meadow', tick: namedTick, reason: '', evidence: [] }] } } as unknown as Community;
   return { s: { version: 1, chapter: 1, phase: 'development', rolls: 0, characters: chars, places: [], cards: [], journal: [], current: null, world: { ticks, infill: [], communities: [g] } } as unknown as AmnesiacState, g };
@@ -40,11 +40,11 @@ describe('living vernacular', () => {
     expect(livingVernacular(s, g)!.folk).toBeDefined();
   });
   it('a later immigrant (generation 0) is not a naming witness', () => {
-    const { s, g } = worldOf([person('resident-453', 0, {}, undefined), person('r1', 3), person('r2', 4)], 480, 258);
+    const { s, g } = worldOf([person('resident-453', 0, {}, null), person('r1', 3), person('r2', 4)], 480, 258);
     expect(namingWitnesses(s, g)).toHaveLength(0);
   });
   it('arrivals present at the naming count, and the latest inscription is the anchor', () => {
-    const early = person('resident-260', 0, { arrivalTick: 260 }, undefined);
+    const early = person('resident-260', 0, { arrivalTick: 260 }, null);
     const { s, g } = worldOf([early], 300, 258);
     if (kinAge(early, s) < 55) expect(namingWitnesses(s, g)).toHaveLength(1);
     expect(namingWitnesses(worldOf([early], 300, 400).s, worldOf([early], 300, 400).g)).toHaveLength(kinAge(early, s) < 55 ? 1 : 0);
@@ -53,10 +53,10 @@ describe('living vernacular', () => {
 
 describe('kinAge for arrivals', () => {
   it('ages with elapsed chronicle years since arrival; unknown arrivals stay fixed', () => {
-    const c = person('resident-0', 0, {}, undefined);
+    const c = person('resident-0', 0, {}, null);
     const at = (ticks: number) => ({ world: { ticks } } as unknown as AmnesiacState);
     expect(kinAge(c, at(240)) - kinAge(c, at(0))).toBe(20);
-    const legacy = person('c3', 0, {}, undefined);
+    const legacy = person('c3', 0, {}, null);
     expect(kinAge(legacy, at(240))).toBe(kinAge(legacy, at(0)));
   });
 });
