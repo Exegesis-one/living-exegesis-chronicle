@@ -10,6 +10,7 @@ import { uniquePersonName, rawName } from './unique-names';
 import { ownedItems } from './inventory';
 import { recordWorldEvent } from './events';
 import { capacitiesOf, chooseNiche, inheritCapacities, keepsFamilyTrade, nicheContext } from './niche';
+import { genomeCapacityShift } from './human-genetics';
 import { figureFor, FIGURE_OPTIONS, inheritFigure, type FigureSlot } from './portrait';
 import { personalMemory } from './memory';
 import { divergentCapacities, parentMean } from './becoming';
@@ -146,14 +147,15 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     // capacities from their mean bent by the house the child grows up in.
     const poorHouse = lifeOf(mother).food + lifeOf(father).food < 8 && (lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0) < 6;
     const capacities = inheritCapacities(id, mother, father, { hungry: lifeOf(mother).food + lifeOf(father).food < 6, poor: poorHouse });
-    const { figure, features } = inheritFigure(id, mother, father);
+    const { figure, features, genome } = inheritFigure(id, mother, father);
+    for (const [k, d] of Object.entries(genomeCapacityShift(genome))) capacities[k as keyof typeof capacities] = Math.max(-2, Math.min(2, capacities[k as keyof typeof capacities] + (d ?? 0))) || 0;
     const probe: CharacterCard = { id, entries: [], capacities, ...(mother.memory ? { memory: mother.memory } : {}) };
     const ctx = nicheContext({ ...s, characters: [...chars.values()], world }, g);
     const trade = keepsFamilyTrade(capacitiesOf(probe), familyTrade, ctx) ? familyTrade : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`)).trade;
     const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
     const own = personalMemory(text, id, 4 + hash(`${id}#memage`) % 6);
     const child: CharacterCard = {
-      id, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(mother.heard ?? []), ...(mother.memory ? [mother.memory.text] : [])].slice(-3), capacities, figure,
+      id, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(mother.heard ?? []), ...(mother.memory ? [mother.memory.text] : [])].slice(-3), capacities, figure, genome,
       ...(mother.memory ? { memory: { ...mother.memory, text: own.replace(/^./, x => x.toUpperCase()), citation: { ...mother.memory.citation, note: own } } } : {}),
       kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: fem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year, features },
       bonds: { [mother.id]: 2, [father.id]: 2 },
@@ -177,6 +179,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       twinName = tname;
       const tcap = divergentCapacities(capacities, parentMean(mother, father), tid);
       const tf = inheritFigure(tid, mother, father);
+      for (const [k, d] of Object.entries(genomeCapacityShift(tf.genome))) tcap[k as keyof typeof tcap] = Math.max(-2, Math.min(2, tcap[k as keyof typeof tcap] + (d ?? 0))) || 0;
       const key = trade.toLowerCase();
       const ttrade = chooseNiche(tcap, { ...ctx, counts: { ...ctx.counts, [key]: (ctx.counts[key] ?? 0) + 2 } }, hash(`${tid}#niche`)).trade;
       const motherFavoursTwin = hash(`${id}#favour`) % 2 === 0;
@@ -186,7 +189,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       child.life = { ...child.life!, drive: lifeOf(motherFavoursTwin ? father : mother).drive, stores: half(inherited, true), coins: Math.ceil((child.life!.coins ?? 0) / 2) };
       child.bonds = { [mother.id]: motherFavoursTwin ? 1 : 3, [father.id]: motherFavoursTwin ? 3 : 1, [tid]: 0.5 };
       put({
-        id: tid, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(father.heard ?? []), ...(father.memory ? [father.memory.text] : [])].slice(-3), capacities: tcap, figure: tf.figure,
+        id: tid, communityId: g.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [...(father.heard ?? []), ...(father.memory ? [father.memory.text] : [])].slice(-3), capacities: tcap, figure: tf.figure, genome: tf.genome,
         ...(mother.memory ? { memory: { ...mother.memory, text: personalMemory(text, tid, 4 + hash(`${tid}#memage`) % 6).replace(/^./, x => x.toUpperCase()), citation: { ...mother.memory.citation, note: tname } } } : {}),
         kin: { lineage: fk.lineage, generation: Math.max(fk.generation, mk.generation) + 1, sex: tfem ? 'f' : 'm', parents: [mother.id, father.id], bornYear: year, features: tf.features },
         bonds: { [mother.id]: motherFavoursTwin ? 3 : 1, [father.id]: motherFavoursTwin ? 1 : 3, [id]: 0.5 },
