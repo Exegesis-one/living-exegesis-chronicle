@@ -8,12 +8,14 @@ import { compressBook, decodeBook } from '../lib/book-save';
 import { webOf } from '../lib/belief-web';
 
 const base = beginAmnesiac(rng(7), 960);
-const g = base.world?.communities.find(g => communityClaimsOf(base, g).length > 0);
+if (!base.world) throw new Error('Missing world');
+// Daughter hearths are founded late now (after individuation), so claims are read on a matured copy.
+const mature: AmnesiacState = { ...base, world: { ...base.world, ticks: 960, communities: base.world.communities.map(x => ({ ...x, foundedTick: 0 })) } };
+const g = mature.world?.communities.find(g => communityClaimsOf(mature, g).length > 0);
 const resident = base.characters.find(c => g?.residents.includes(c.id));
 if (!resident) throw new Error('Real opening has no resident');
-if (!g || !base.world) throw new Error('Missing community');
+if (!g) throw new Error('Missing community');
 const community = g;
-const mature: AmnesiacState = { ...base, world: { ...base.world, ticks: 960, communities: base.world.communities.map(x => ({ ...x, foundedTick: 0 })) } };
 describe('Pass 2 real engine integration', () => {
   it('cadence remains pure and does not duplicate derived claims into saves', () => {
     expect(runCrystallizationPass(mature)).toBe(mature);

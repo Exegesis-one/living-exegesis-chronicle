@@ -7,7 +7,8 @@ import { explainEvent } from '../lib/world-facts';
 import { compressBook, decodeBook, encodeBook, prepareBook } from '../lib/book-save';
 import { separateConversationHistory } from '../lib/conversation-archive';
 
-const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
+// Daughter hearths now require an individuated parent, so the opening needs enough prehistory for one.
+const base = awaken(beginAmnesiac(() => 0.3, 480), 'Visitor', 'n', 'm');
 const resident = base.characters.find(c => c.communityId && c.communityId !== base.playerCommunityId);
 if (!resident?.communityId || !base.world) throw new Error('Need a cross-community resident');
 const citation = resident.entries[0]?.citation;
