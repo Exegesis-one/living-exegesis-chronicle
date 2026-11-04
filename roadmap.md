@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Historical physics prototype — current request
+- [x] Build opt-in offline verification physics: explicit laboratory pressure inputs, general claims, capability-gated protocols, adversarial discovery, repair and differential persistence.
+- [x] Build derived historicity profiles and blind structural homology; no Scholar UI or new gameplay history.
+- [x] Run Keld-Margin declared reference, counterexamples and 100-seed synthetic epoch batches; 49 tests passed. All three regimes appear, but mean yield rises rather than showing the predicted inverted-U. Report: `.lovable/historicity-prototype.md`.
+- Existing fission, material affordances and visual Pass 3 remain separate, not silently included in this prototype.
 ## Ten-domain cultural lineages and cross-domain channels
 - [x] Pass 1: ornament style (from real finished buildings, maker surplus ≥6) and settled belief (hardened from an account held by ≥3 residents, 96+ ticks old, no living witness) join the eight existing kinds; first settlers choose work from their land; wider landscape words.
 - [x] Pass 2: trades bud children under local pressure or a held belief/style (smith → locksmith/horseshoe/tool smith, weaver → colour theorist, joiner → interior fitter, healer → exorcist, pedlar → confidence man, etc.); budded trades become choosable; building forms carried abroad cross with local ways; belief words drifting loosen the belief; style and belief feed settled culture. 6 new tests.
