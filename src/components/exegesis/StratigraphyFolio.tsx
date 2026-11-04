@@ -19,7 +19,7 @@ const WORLDS: World[] = [
 const STEPS = ['Disagreement', 'Evidence', 'Inscription', 'Deployment'];
 
 export function StratigraphyFolio() {
-  const [worldId, setWorldId] = useState(WORLDS[0].id);
+  const [worldId, setWorldId] = useState('keld');
   const world = WORLDS.find(w => w.id === worldId)!;
   const { entries, profile } = useMemo(() => {
     const run = world.id === 'keld' ? runVerificationBenchmark('keld-margin', [world.year], keldMarginEnvironment) : runVerificationBenchmark(world.id, [world.year]);

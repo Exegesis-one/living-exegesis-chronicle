@@ -26,9 +26,9 @@ describe('stratigraphy folio', () => {
   });
   it('gives a reading support from evidence; an unlisted lineage earns no lineage support', () => {
     const e = entries.find(x => x.candidates.length && x.pressures.length)!;
-    const best = inscribe(e, e.candidates[0].protocol, e.pressures[0].uncertainty);
+    const best = inscribe(e, e.candidates[0]!.protocol, e.pressures[0]!.uncertainty);
     expect(best.support).toBeGreaterThan(0);
     const absent = (['somatic_witness', 'statistical_prediction', 'embodied_ordeal'] as const).find(p => !e.candidates.some(c => c.protocol === p));
-    if (absent) expect(inscribe(e, absent, e.pressures[0].uncertainty).support).toBeLessThan(best.support);
+    if (absent) expect(inscribe(e, absent, e.pressures[0]!.uncertainty).support).toBeLessThan(best.support);
   });
 });
