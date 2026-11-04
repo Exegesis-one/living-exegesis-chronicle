@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { runVerificationBenchmark } from '@/lib/verification-benchmark';
+import type { HistoricityProfile } from '@/lib/historicity';
 it('runs 100 fixed synthetic worlds through 500, 1000 and 2000 active years without prescribing regime outcomes', () => {
-  const totals: Record<string, number> = {}, rows = [];
+  const totals: Record<string, number> = {}, rows: (HistoricityProfile & { seed: string })[] = [];
   for (let i = 0; i < 100; i++) {
     const run = runVerificationBenchmark(`historicity-v1:${i}`, [500, 1000, 2000]);
     expect(run.profiles.map(p => p.year)).toEqual([500, 1000, 2000]);
