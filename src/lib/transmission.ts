@@ -13,6 +13,9 @@ import { kinAge } from './kinship';
 import { ledgerOf } from './events';
 import { acquireMnemonics, choralReinforcement, mnemonicProtection, type PerformanceContext, type PerformanceKind } from './oral-mnemonics';
 import { planOralPerformance } from './oral-performance';
+import { WORK_METHODS } from './work-method';
+import { doctrineRetention, hardenEtiologies, speciateTrade } from './cultural-speciation';
+import { schemaWeights, SCHEMA_KINDS } from './schemas';
 
 export function mutationPressure(n: CulturalReplicator, listener: CharacterCard) {
   const oral = n.domain === 'etiology' ? n.payload.oral : undefined;
@@ -24,15 +27,19 @@ export function mutationPressure(n: CulturalReplicator, listener: CharacterCard)
 export const MEDIUM_DECAY: Record<ReproductionMode, number> = { oral: 0.92, scribal: 0.98, xylograph: 0.995, movable_type: 0.999 };
 export const MEDIUM_DIFFUSION: Record<ReproductionMode, number> = { oral: 1, scribal: 0.6, xylograph: 2, movable_type: 4.5 };
 const DISCURSIVE = new Set(['precedent', 'etiology', 'lexicon']);
-export function copyFidelity(n: CulturalReplicator): number { return DISCURSIVE.has(n.domain) && n.medium ? MEDIUM_DECAY[n.medium.mode] : 0.97; }
+export function copyFidelity(n: CulturalReplicator, s?: AmnesiacState): number { return n.domain === 'doctrine' ? doctrineRetention(s, n) : DISCURSIVE.has(n.domain) && n.medium ? MEDIUM_DECAY[n.medium.mode] : 0.97; }
 export function mediumDiffusion(n: CulturalReplicator): number { return DISCURSIVE.has(n.domain) && n.medium ? MEDIUM_DIFFUSION[n.medium.mode] : 1; }
 export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard, tick: number, s: AmnesiacState): CulturalReplicator {
-  const h = hash(`${n.id}:${listener.id}:${tick}`); const common = { ...n, id: `rep-${h.toString(36)}-${tick}-${listener.id}`, parentIds: [n.id], contributorId: listener.id, fromId: n.contributorId, communityId: listener.communityId ?? n.communityId, tick, generation: n.generation + 1, fidelity: unit(n.fidelity * copyFidelity(n)), extinctAt: undefined };
+  const h = hash(`${n.id}:${listener.id}:${tick}`); const common = { ...n, id: `rep-${h.toString(36)}-${tick}-${listener.id}`, parentIds: [n.id], contributorId: listener.id, fromId: n.contributorId, communityId: listener.communityId ?? n.communityId, tick, generation: n.generation + 1, fidelity: unit(n.fidelity * copyFidelity(n, s)), extinctAt: undefined };
   switch (n.domain) {
     case 'counterform': return { ...common, domain: 'counterform', payload: { ...n.payload, tensionRelease: unit(n.payload.tensionRelease + (h % 2 ? 0.05 : -0.05)), prestigeDrag: unit(n.payload.prestigeDrag * 0.9) } };
     case 'apparatus': return { ...common, domain: 'apparatus', payload: { ...n.payload, efficacy: unit(n.payload.efficacy + (h % 2 ? 0.05 : -0.05)), maintenance: Math.max(1, Math.min(3, n.payload.maintenance + (h % 2 ? 1 : -1))), attentionShift: { ...n.payload.attentionShift, [n.payload.medium]: unit((n.payload.attentionShift[n.payload.medium] ?? 0) + 0.05) }, worldTransform: { ...n.payload.worldTransform } } };
     case 'lexicon': { const phonemes = [...n.payload.phonemes]; const vowels = phonemes.map((p, i) => /[aeiou]/.test(p) ? i : -1).filter(i => i >= 0); const i = vowels[h % Math.max(1, vowels.length)]; if (i !== undefined) { const vowel = phonemes[i] ?? 'a'; phonemes[i] = ({ a: 'e', e: 'i', i: 'a', o: 'u', u: 'o' } as Record<string, string>)[vowel] ?? vowel; } else if (phonemes.length > 2) phonemes.splice(1, 1); return { ...common, domain: 'lexicon', payload: { ...n.payload, phonemes, drift: n.payload.drift + 1 } }; }
-    case 'technique': { const removable = n.payload.steps.filter(step => step === 'inspect' || step === 'test'); const step = removable[h % Math.max(1, removable.length)]; return { ...common, domain: 'technique', payload: { ...n.payload, steps: step ? n.payload.steps.filter(s => s !== step) : ['inspect', 'prepare', 'work', 'test'], shortcut: step ? n.payload.shortcut + 1 : 0 } }; }
+    case 'technique': {
+      // Vertical speciation: under real local pressure (or an adopted doctrine/style) the trade itself buds a child.
+      const child = (h >>> 3) % 3 === 0 ? speciateTrade(s, listener, n.payload.trade, h) : undefined;
+      if (child) return { ...common, domain: 'technique', payload: { ...n.payload, trade: child, methodIndex: Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(child))), steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } };
+      const removable = n.payload.steps.filter(step => step === 'inspect' || step === 'test'); const step = removable[h % Math.max(1, removable.length)]; return { ...common, domain: 'technique', payload: { ...n.payload, steps: step ? n.payload.steps.filter(s => s !== step) : ['inspect', 'prepare', 'work', 'test'], shortcut: step ? n.payload.shortcut + 1 : 0 } }; }
     case 'precedent': { const scopes = ['parties', 'households', 'settlement', 'strangers'] as const; return { ...common, domain: 'precedent', payload: { ...n.payload, scope: scopes[Math.min(3, scopes.indexOf(n.payload.scope) + 1)] ?? 'strangers', force: 'obligation' } }; }
     case 'etiology': { if (n.payload.oral) return { ...common, domain: 'etiology', payload: { ...n.payload, oral: driftOral(n.payload.oral, n.id, n.payload.eventId), operator: 'omission', cause: 'unknown' } }; const operators = ['omission', 'conventionalization', 'rationalization', 'importation'] as const; const operator = operators[h % 4] ?? 'omission'; const e = s.world?.events?.find(e => e.id === n.payload.eventId); const anchor = e?.witnesses?.find(id => s.characters.some(c => c.id === id)); return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
     case 'ritual': {
@@ -43,7 +50,17 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
       }
       const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: h % 2 ? 'household' : 'craft' } };
     }
-    case 'architecture': return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: h % 2 ? 'reuse-stock' : 'omit-finish', communal: !n.payload.communal } };
+    case 'architecture': {
+      // Foreign contact: a form carried into another settlement crosses with local ways rather than copying.
+      if (listener.communityId && listener.communityId !== n.communityId && !n.payload.hybridOf) return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: 'hybrid', hybridOf: n.communityId } };
+      return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: h % 2 ? 'reuse-stock' : 'omit-finish', communal: !n.payload.communal } };
+    }
+    case 'style': return { ...common, domain: 'style', payload: { ...n.payload, elaboration: unit(n.payload.elaboration + (h % 2 ? 0.08 : -0.08)) } };
+    case 'doctrine': {
+      const g = s.world?.communities.find(g => g.id === listener.communityId);
+      const w = g ? schemaWeights(s, g) : undefined; const local = w ? [...SCHEMA_KINDS].sort((a, b) => w[b] - w[a] || a.localeCompare(b))[0] : undefined;
+      return { ...common, domain: 'doctrine', payload: { ...n.payload, confidence: unit(n.payload.confidence + (h % 2 ? 0.05 : -0.05)), warrant: local && h % 4 === 0 ? local : n.payload.warrant } };
+    }
   }
 }
 /** Concrescence binds an existing observance to a held process under actual strain.
@@ -184,6 +201,8 @@ export function growTransmission(input: AmnesiacState): AmnesiacState {
     const third = activeInfluences(s, source).find(e => e.sourceId !== listener.id && e.channels.includes('bond'));
     if (third) s = applyTriad(s, listener.id, source.id, third.sourceId);
   }
+  if (!s.world?.knowledge) return s;
+  s = hardenEtiologies(s);
   if (!s.world?.knowledge) return s;
   const holders = new Set(s.characters.filter(c => c.diedAt === undefined).flatMap(c => Object.entries(c.cultural?.positions ?? {}).filter(([, p]) => p.adoption > ADOPTION_THRESHOLD).map(([id]) => id)));
   // Extinct nodes stay as ancestry, but stop circulating. Their descendants can remain alive.

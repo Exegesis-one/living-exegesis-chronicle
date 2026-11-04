@@ -52,6 +52,8 @@ export function culturalPressure(s: AmnesiacState, g: Community): Culture {
       else if (r.domain === 'ritual') add({ order: r.payload.participation === 'neighbours' ? 0.4 : -0.2, piety: r.payload.frequency === 'daily' ? 0.4 : 0.1, revelry: r.payload.participation === 'neighbours' ? 0.2 : 0 }, weight);
       else if (r.domain === 'architecture') add({ thrift: r.payload.adaptation === 'original' ? 0 : 0.4, order: r.payload.communal ? 0.3 : -0.1 }, weight);
       else if (r.domain === 'lexicon') add({ openness: -Math.min(0.4, r.payload.drift * 0.05) }, weight);
+      else if (r.domain === 'style') add({ revelry: r.payload.elaboration * 0.4, thrift: -r.payload.elaboration * 0.3 }, weight);
+      else if (r.domain === 'doctrine') add({ piety: r.payload.confidence * 0.6, order: r.payload.warrant === 'contractual' || r.payload.warrant === 'lineage' ? 0.3 : 0, openness: r.payload.warrant === 'purifying' ? -0.3 : 0 }, weight);
     }
   }
   const resentment = g.resentment ?? 0;
