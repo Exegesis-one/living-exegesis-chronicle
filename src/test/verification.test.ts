@@ -75,6 +75,18 @@ describe('offline verification physics', () => {
     expect(s.forms[0]?.currentExplanation).toEqual([]);
     expect(s.forms[0]?.originObservationId).toBe('observation:1');
   });
+  it('does not alternate inferior protocols annually when scale exceeds every available capacity', () => {
+    const state = advance(100, env => ({ ...env, population: 2000, agents: env.agents.map(a => ({ ...a, incentive: 0 })) }));
+    expect(state.forms).toHaveLength(1);
+    expect(state.forms[0]?.protocol).toBe('matched_token');
+  });
+  it('allows repeated unclosed exploitation to capture a protocol rather than repairing by omniscience', () => {
+    const state = advance(200);
+    const first = state.episodes.find(e => e.kind === 'exploit');
+    expect(first).toBeDefined();
+    expect(state.episodes.some(e => e.kind === 'capture')).toBe(true);
+    expect(state.episodes.filter(e => e.kind === 'repair').every(e => !first || e.year > first.year)).toBe(true);
+  });
   it('rejects fabricated contact, reused observations and identity-swapped claims', () => {
     const s = advance(1), env = environment();
     expect(() => stepVerification(s, env)).toThrow('new');

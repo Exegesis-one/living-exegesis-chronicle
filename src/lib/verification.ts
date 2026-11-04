@@ -80,8 +80,8 @@ export function beginVerification(seed: string, year = 0): VerificationState {
   return { version: 1, seed, year, forms: [], episodes: [], observations: [], claims: [], active: {} };
 }
 export function pressureMagnitude(p: PressureObservation): number { return bounded(p.intensity * p.recurrence * Math.max(0, p.amplifier)); }
-export function selectProtocol(env: VerificationEnvironment, uncertainty: Uncertainty, pressure: number, value: number, excluded?: VerificationProtocol): ProtocolDefinition | undefined {
-  return VERIFICATION_PROTOCOLS.filter(p => p.id !== excluded && p.requires.every(c => env.capabilities.includes(c)) && p.solves.includes(uncertainty))
+export function selectProtocol(env: VerificationEnvironment, uncertainty: Uncertainty, pressure: number, value: number, excluded?: VerificationProtocol, minimumCapacity = 0): ProtocolDefinition | undefined {
+  return VERIFICATION_PROTOCOLS.filter(p => p.id !== excluded && p.capacity > minimumCapacity && p.requires.every(c => env.capabilities.includes(c)) && p.solves.includes(uncertainty))
     .map(p => ({ p, score: pressure * value * (0.5 + Math.min(1, p.capacity / Math.max(1, env.population))) - p.cost / Math.max(0.1, env.resources) }))
     .filter(p => p.score > 0.025).sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id))[0]?.p;
 }
@@ -148,17 +148,19 @@ export function stepVerification(state: VerificationState, env: VerificationEnvi
       exploitKnowledge[agent.id] = knowledge;
       const cost = protocol.cost + (1 - agent.skill) * 0.35;
       const payoff = value * agent.incentive - cost;
-      if (f.pendingCrack || knowledge < 0.6 || payoff <= 0 || !protocol.vulnerabilities.length) continue;
+      if (knowledge < 0.6 || payoff <= 0 || !protocol.vulnerabilities.length) continue;
       if (verificationDice(`${state.seed}:${year}:${f.id}:${agent.id}:exploit`) >= knowledge * agent.skill * 0.2) continue;
-      const crack = protocol.vulnerabilities[Math.floor(verificationDice(`${state.seed}:${year}:${agent.id}:crack`) * protocol.vulnerabilities.length)];
+      const crack = f.pendingCrack ?? protocol.vulnerabilities[Math.floor(verificationDice(`${state.seed}:${year}:${agent.id}:crack`) * protocol.vulnerabilities.length)];
       if (!crack) continue;
+      const previousIntegrity = f.integrity;
       f = { ...f, pendingCrack: crack, integrity: Math.max(0, f.integrity - payoff * 0.5) };
       emit('exploit', f, observation?.id ?? f.originObservationId, { pressure, value, cost, knowledge, payoff }, agent.id, crack);
-      if (f.integrity < 0.5) emit('capture', f, observation?.id ?? f.originObservationId, { pressure, value, cost, knowledge, payoff }, agent.id, crack);
+      if (previousIntegrity >= 0.5 && f.integrity < 0.5) emit('capture', f, observation?.id ?? f.originObservationId, { pressure, value, cost, knowledge, payoff }, agent.id, crack);
     }
     return { ...f, exploitKnowledge };
   });
   const byId = new Map(forms.map(f => [f.id, f]));
+  const previousById = new Map(state.forms.map(f => [f.id, f]));
   for (const claim of [...env.claims].sort((a, b) => a.id.localeCompare(b.id))) {
     const observation = observations.get(claim.id);
     if (!observation) continue;
@@ -166,8 +168,11 @@ export function stepVerification(state: VerificationState, env: VerificationEnvi
     // A discovered vulnerability is a second-order pressure. Scale overload is another one.
     const overload = old ? Math.max(0, env.population / protocolOf(old.protocol).capacity - 1) : 0;
     if (old && !old.pendingCrack && overload < 0.5) continue;
+    // Do not let an exploit observed this year trigger a clairvoyant same-year repair.
+    if (old?.pendingCrack && !previousById.get(old.id)?.pendingCrack) continue;
     const crack = old?.pendingCrack ?? observation.uncertainty;
-    const candidate = selectProtocol(env, crack, bounded(pressure + (old?.pendingCrack ? 0.35 : overload * 0.1)), observation.value, old?.protocol);
+    const candidate = selectProtocol(env, crack, bounded(pressure + (old?.pendingCrack ? 0.35 : overload * 0.1)), observation.value, old?.protocol,
+      old && !old.pendingCrack ? protocolOf(old.protocol).capacity : 0);
     const creator = agents.find(a => a.communityId === claim.communityId && (!old || a.knownFormIds.includes(old.id)));
     if (!candidate || !creator) continue;
     // Real shared use can braid lineages; resemblance alone never manufactures a parent.
