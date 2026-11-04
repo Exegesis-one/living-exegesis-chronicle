@@ -159,7 +159,6 @@ export function groundOf(s: AmnesiacState, community: Community): string {
 /** Trades carried by a living resident's adopted technique that descends from a different parent trade. */
 const speciatedCache = new WeakMap<object, WeakMap<object, Map<string, string[]>>>();
 export function speciatedTrades(s: AmnesiacState, community: Community): string[] {
-  if (process.env.NOSP) return [];
   const nodes = s.world?.knowledge?.nodes; if (!nodes?.length) return [];
   let inner = speciatedCache.get(s.characters); if (!inner) { inner = new WeakMap(); speciatedCache.set(s.characters, inner); }
   let byCommunity = inner.get(nodes); if (!byCommunity) { byCommunity = new Map(); inner.set(nodes, byCommunity); }

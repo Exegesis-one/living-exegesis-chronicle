@@ -49,7 +49,6 @@ export function speciationPressure(s: AmnesiacState, g: Community, listener: Cha
 }
 /** The child trade a technique buds into for this listener, or undefined when no pressure opens a branch. */
 export function speciateTrade(s: AmnesiacState, listener: CharacterCard, trade: string, seed: number): string | undefined {
-  if (process.env.NOSP) return undefined;
   const g = s.world?.communities.find(g => g.id === listener.communityId); if (!g) return undefined;
   const open = TRADE_BRANCHES.filter(b => b.parent.test(trade.toLowerCase()) && b.child.toLowerCase() !== trade.toLowerCase());
   if (!open.length) return undefined;
@@ -69,7 +68,6 @@ const CLAIMS: Record<EtiologyReplicator['payload']['cause'], (kind: string) => s
 };
 /** Etiology → doctrine: an account held by several living residents, long after its last living witness, settles into a claim. */
 export function hardenEtiologies(s: AmnesiacState): AmnesiacState {
-  if (process.env.NOSP) return s;
   const graph = s.world?.knowledge; if (!s.world || !graph) return s;
   const tick = s.world.ticks; const ids = new Set(graph.nodes.map(n => n.id));
   const living = s.characters.filter(c => c.diedAt === undefined);
