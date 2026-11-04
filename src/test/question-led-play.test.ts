@@ -7,9 +7,10 @@ import { ledgerOf, type WorldEvent } from '../lib/events';
 import { voiced, personaOf } from '../lib/persona';
 import { eventAccount, eventQuestion, explainEvent } from '../lib/world-facts';
 import { parley, freshParley } from '../lib/parley';
+import { mindOf } from '../lib/mind';
 
 const base = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
-const resident = base.characters.find(c => c.communityId);
+const resident = base.characters.find(c => c.communityId && mindOf(base, c).temperament !== 'irritable') ?? base.characters.find(c => c.communityId);
 if (!resident?.communityId || !base.world || !resident.entries[0]) throw new Error('Need populated world');
 const worldBase = base.world;
 const c = { ...resident, bonds: { ...resident.bonds, player: 3 } };

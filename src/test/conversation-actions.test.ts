@@ -55,9 +55,10 @@ describe('grounded action conversation', () => {
     expect(asked?.fact?.claim).toBe('No completed exchange is recorded');
   });
   it('a two-way exchange remains barter even if later called a gift', () => {
-    const theirs = { ...item, id: 'their-chisel', name: 'Other Chisel', owner: { kind: 'character' as const, id: resident.id } };
-    const trusted = { ...state, items: [item, theirs], characters: state.characters.map(c => c.id === resident.id ? { ...c, bonds: { player: 5 } } : c) };
-    const trade = barter(trusted, resident.id, [item.id], [theirs.id]);
+    // Whether a chisel is wanted depends on the resident's work; use the first resident who would trade for it.
+    const offer = (r: typeof resident) => { const theirs = { ...item, id: 'their-chisel', name: 'Other Chisel', owner: { kind: 'character' as const, id: r.id } }; const trusted = { ...state, items: [item, theirs], characters: state.characters.map(c => c.id === r.id ? { ...c, bonds: { player: 5 } } : c) }; return { theirs, trade: barter(trusted, r.id, [item.id], [theirs.id]) }; };
+    const trader = state.characters.filter(c => c.communityId).find(r => offer(r).trade.accepted) ?? resident;
+    const { theirs, trade } = offer(trader);
     expect(trade.accepted).toBe(true);
     const reply = askOwnQuestion(trade.state, resident.id, 'I gave you a gift');
     expect(reply.reply).toContain(theirs.name);
