@@ -119,7 +119,9 @@ export function objectionGrounds(s: AmnesiacState, c: CharacterCard, question: s
   for (const r of adoptedReplicators(s, c)) {
     if (r.domain !== 'precedent' || !relevantIds.has(r.payload.eventId)) continue;
     const adoption = c.cultural?.positions[r.id]?.adoption ?? 0;
-    g.push({ key: `replicator:${r.id}`, weight: 2 + adoption * r.salience * 2, domain: primary,
+    // Preserved law argues more strongly: fidelity scales 50–100%, a written carrier and illumination stack on top.
+    const mediumBonus = r.medium ? (r.medium.illuminated ? 1.4 : 1.2) : 1;
+    g.push({ key: `replicator:${r.id}`, weight: (2 + adoption * r.salience * 2) * (0.5 + r.fidelity * 0.5) * mediumBonus, domain: primary,
       text: `${renderReplicator(s, r)} Its basis is ${originDescription(s, r)}. I argue from this received rule; it is not proof of the present claim and cannot grant authority by itself.` });
   }
   g.push({ key: `precedent:${p.heritage}`, weight: 1.5, domain: primary, ...(p.citation ? { citation: p.citation } : {}),

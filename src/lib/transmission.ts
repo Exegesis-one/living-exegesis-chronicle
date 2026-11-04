@@ -81,7 +81,7 @@ export function transmit(s: AmnesiacState, source: CharacterCard, listener: Char
   const fitness = selectionPressure(s, listener, candidate).fitness;
   const opposition = influence.strength < 0;
   const reinforcement = performance ? choralReinforcement(performance) : 0;
-  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength) + influence.prestige * 0.2) * (1 + reinforcement * 0.5));
+  const gain = unit((0.12 + fitness * 0.2 + candidate.salience * 0.12) * (0.5 + Math.abs(influence.strength) + influence.prestige * 0.2) * (1 + reinforcement * 0.5) * mediumDiffusion(candidate));
   const position: CulturalPosition = { attention: unit(old.attention + gain), adoption: opposition ? unit(old.adoption - gain) : unit(old.adoption + gain), rejection: opposition ? unit(old.rejection + gain) : unit(old.rejection * 0.9), fromId: source.id, tick };
   const positions = { ...(listener.cultural?.positions ?? {}) };
   // Variants of one referent compete rather than piling up as unrelated beliefs.
