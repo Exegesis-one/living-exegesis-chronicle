@@ -63,7 +63,7 @@ export interface Niche {
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },
@@ -124,7 +124,26 @@ export const NICHES: Niche[] = [
 export const ILLICIT_TRADES = NICHES.filter(n => n.illicit).map(n => n.trade.toLowerCase());
 /** Apparatus-bound trades open only while a matching installation in the settlement still runs. */
 export const LANDSCAPE_NICHES: Niche[] = LANDSCAPE_TRADES.map(t => ({ trade: t.trade, ground: /./, fit: t.fit, gathers: t.gathers, kit: t.kit, building: t.building, detail: t.detail, tier: 1, needs: x => x.landscapeTrades?.working.includes(t.trade.toLowerCase()) ?? false }));
-export const nicheOf = (trade: string) => NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase());
+/** Trades that exist only once a held technique lineage has budded them (see cultural-speciation.ts). */
+const sp = (trade: string, fit: Partial<Capacities>, gathers: Material[], kit: string, building: string, detail: string, illicit = false): Niche => ({ trade, ground: /./, fit, gathers, kit, building, detail, tier: 1, ...(illicit ? { illicit } : {}), needs: x => x.speciated?.includes(trade.toLowerCase()) ?? false });
+export const SPECIATED_NICHES: Niche[] = [
+  sp('Horseshoe smith', { brawn: 1, dexterity: 1 }, ['stone'], 'shoeing hammer and nail pritchel', 'shoeing forge', 'with a tethering rail and a cooling trough'),
+  sp('Locksmith', { dexterity: 2, cunning: 1 }, ['stone'], 'warding files and a tumbler pick', 'lock shop', 'with keys hung by size behind a grille'),
+  sp('Tool smith', { brawn: 1, dexterity: 1 }, ['stone'], 'swage block and edge stone', 'edge-tool forge', 'with blanks laid out by the anvil'),
+  sp('Marsh-fowler', { dexterity: 1, plasticity: 1 }, ['meat', 'fleece'], 'punt gun rest and reed decoys', 'fowler\u2019s punt shed', 'with a flat punt drawn up on the reeds'),
+  sp('Tanner', { brawn: 1, scruple: 0 }, ['pelt'], 'fleshing beam and bark liquor tubs', 'tan yard', 'with stinking pits and hides hung to cure'),
+  sp('Chronicle keeper', { cunning: 2, scruple: 1 }, ['goods'], 'scraped pelt leaves and a reed pen', 'chronicle room', 'with dated leaves pressed between boards'),
+  sp('Boundary witness', { cunning: 1, scruple: 2 }, ['goods'], 'marked staff and a bound-stone tally', 'boundary house', 'with the bounds recited on a painted board'),
+  sp('Glossator', { cunning: 2, plasticity: 1 }, ['goods'], 'margin pen and a commentary quire', 'gloss room', 'with copies laid open side by side'),
+  sp('Colour theorist', { cunning: 2, dexterity: 1 }, ['herbs'], 'graded dye swatches and a prism of clear stone', 'colour room', 'with dyed cloths ranked by hue along the wall'),
+  sp('Interior fitter', { dexterity: 2, plasticity: 1 }, ['timber'], 'moulding planes and a pattern book', 'fitting shop', 'with panelled samples and hung cloth'),
+  sp('Ornament carver', { dexterity: 2 }, ['stone'], 'point chisels and a drawn pattern', 'carving yard', 'with half-cut finials among the chips'),
+  sp('Exorcist', { scruple: 1, plasticity: 1 }, ['herbs'], 'purifying smoke bundle and a sealing cord', 'cleansing house', 'with a swept threshold and bowls of ash'),
+  sp('Confidence man', { cunning: 2, scruple: -2 }, ['goods'], 'false letters of credit and a borrowed coat', 'rented front room', 'with good chairs and an empty strongbox', true),
+  sp('Food taster', { scruple: 1, brawn: 1 }, ['grain'], 'tasting spoon and a waiting bench', 'tasting pantry', 'with every dish set out before it is served'),
+  sp('Cave delver', { brawn: 1, plasticity: 2 }, ['stone'], 'tallow lamp, knotted rope and saltpetre scraper', 'cave mouth store', 'with sacks of scraped earth stacked to dry'),
+];
+export const nicheOf = (trade: string) => SPECIATED_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase());
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 /** What a settlement's ground holds: its own site, its animals, and the nearest neighbouring places. */
@@ -136,6 +155,21 @@ export function groundOf(s: AmnesiacState, community: Community): string {
   const near = world.infill.filter(p => p.id !== site.id && Math.hypot(p.x - site.x, p.y - site.y) < 12).slice(0, 4);
   const anchors = s.places.filter(p => site.anchors.includes(p.id));
   return [site, ...near].map(p => `${p.terrain} ${p.name} ${p.description} ${p.fauna ?? ''}`).concat(anchors.map(p => `${p.terrain ?? ''} ${p.description}`)).join(' ');
+}
+/** Trades carried by a living resident's adopted technique that descends from a different parent trade. */
+export function speciatedTrades(s: AmnesiacState, community: Community): string[] {
+  const nodes = s.world?.knowledge?.nodes ?? []; const byId = new Map(nodes.map(n => [n.id, n]));
+  const out = new Set<string>();
+  for (const id of community.residents) {
+    const c = s.characters.find(x => x.id === id); if (!c || c.diedAt !== undefined) continue;
+    for (const [nid, p] of Object.entries(c.cultural?.positions ?? {})) {
+      if (p.adoption <= 0.1) continue;
+      const n = byId.get(nid); if (n?.domain !== 'technique' || n.extinctAt !== undefined) continue;
+      const parent = byId.get(n.parentIds[0] ?? '');
+      if (parent?.domain === 'technique' && parent.payload.trade !== n.payload.trade) out.add(n.payload.trade);
+    }
+  }
+  return [...out].sort();
 }
 export function nicheContext(s: AmnesiacState, community: Community): NicheContext {
   const people = community.residents.map(id => s.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);
@@ -153,6 +187,7 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
     crimes: s.world?.events?.filter(e => e.kind === 'crime' && e.settlementId === community.id).length ?? 0,
     generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
     landscapeTrades: landscapeTradeStatus(apparatusWorks(s, community)),
+    speciated: speciatedTrades(s, community),
     ...(community.culture ? { culture: community.culture } : {}),
   };
 }
@@ -160,10 +195,10 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
 /** Score every open niche: ground, capacity fit, crowding, culture; the best (seeded tie) wins. */
 export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): { niche: Niche; score: number }[] {
   const culture = ctx.culture ?? {};
-  return [...NICHES, ...LANDSCAPE_NICHES].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
+  return [...NICHES, ...LANDSCAPE_NICHES, ...SPECIATED_NICHES].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
     const key = n.trade.toLowerCase();
     const crowd = ctx.counts[key] ?? 0;
-    const bound = LANDSCAPE_NICHES.includes(n);
+    const bound = LANDSCAPE_NICHES.includes(n) || SPECIATED_NICHES.includes(n);
     const groundHits = bound ? 3 : n.ground.source === '.' ? 0.5 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
     if (!groundHits) return { niche: n, score: -99 };
     const fit = (Object.keys(n.fit) as Capacity[]).reduce((t, k) => t + (n.fit[k] ?? 0) * cap[k], 0);
