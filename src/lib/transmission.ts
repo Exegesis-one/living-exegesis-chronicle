@@ -2,7 +2,7 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { hash } from './library';
 import { capacitiesOf } from './niche';
-import { CULTURAL_STEPS, RESIDENTS_PER_CULTURAL_STEP, MAX_POSITIONS, MAX_VARIANTS_PER_FAMILY, ADOPTION_THRESHOLD, adoptedReplicators, ensureKnowledge, selectionPressure, unit, type CulturalReplicator, type CulturalPosition, type RitualReplicator } from './replicators';
+import { CULTURAL_STEPS, RESIDENTS_PER_CULTURAL_STEP, MAX_POSITIONS, MAX_VARIANTS_PER_FAMILY, ADOPTION_THRESHOLD, adoptedReplicators, ensureKnowledge, selectionPressure, unit, type CulturalReplicator, type CulturalPosition, type RitualReplicator, type ReproductionMode } from './replicators';
 import { activeInfluences, applyTriad, type ActiveInfluence } from './triads';
 import { lifeOf } from './livelihood';
 import { culturalAlignment } from './cultural-effects';
@@ -20,8 +20,14 @@ export function mutationPressure(n: CulturalReplicator, listener: CharacterCard)
   // Meaning still drifts. A mnemonic shell reduces copying failures, not uncertainty.
   return unit((1 - n.fidelity) * (0.2 + n.salience * 0.8) * (1 + Math.max(0, capacitiesOf(listener).plasticity) / 8) * (oral ? 1 - mnemonicProtection(oral, rehearsals) * 0.65 : 1));
 }
+/** Per-copy fidelity retention by reproduction technology; only discursive domains carry a medium. */
+export const MEDIUM_DECAY: Record<ReproductionMode, number> = { oral: 0.92, scribal: 0.98, xylograph: 0.995, movable_type: 0.999 };
+export const MEDIUM_DIFFUSION: Record<ReproductionMode, number> = { oral: 1, scribal: 0.6, xylograph: 2, movable_type: 4.5 };
+const DISCURSIVE = new Set(['precedent', 'etiology', 'lexicon']);
+export function copyFidelity(n: CulturalReplicator): number { return DISCURSIVE.has(n.domain) && n.medium ? MEDIUM_DECAY[n.medium.mode] : 0.97; }
+export function mediumDiffusion(n: CulturalReplicator): number { return DISCURSIVE.has(n.domain) && n.medium ? MEDIUM_DIFFUSION[n.medium.mode] : 1; }
 export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard, tick: number, s: AmnesiacState): CulturalReplicator {
-  const h = hash(`${n.id}:${listener.id}:${tick}`); const common = { ...n, id: `rep-${h.toString(36)}-${tick}-${listener.id}`, parentIds: [n.id], contributorId: listener.id, fromId: n.contributorId, communityId: listener.communityId ?? n.communityId, tick, generation: n.generation + 1, fidelity: unit(n.fidelity * 0.97), extinctAt: undefined };
+  const h = hash(`${n.id}:${listener.id}:${tick}`); const common = { ...n, id: `rep-${h.toString(36)}-${tick}-${listener.id}`, parentIds: [n.id], contributorId: listener.id, fromId: n.contributorId, communityId: listener.communityId ?? n.communityId, tick, generation: n.generation + 1, fidelity: unit(n.fidelity * copyFidelity(n)), extinctAt: undefined };
   switch (n.domain) {
     case 'counterform': return { ...common, domain: 'counterform', payload: { ...n.payload, tensionRelease: unit(n.payload.tensionRelease + (h % 2 ? 0.05 : -0.05)), prestigeDrag: unit(n.payload.prestigeDrag * 0.9) } };
     case 'apparatus': return { ...common, domain: 'apparatus', payload: { ...n.payload, efficacy: unit(n.payload.efficacy + (h % 2 ? 0.05 : -0.05)), maintenance: Math.max(1, Math.min(3, n.payload.maintenance + (h % 2 ? 1 : -1))), attentionShift: { ...n.payload.attentionShift, [n.payload.medium]: unit((n.payload.attentionShift[n.payload.medium] ?? 0) + 0.05) }, worldTransform: { ...n.payload.worldTransform } } };
