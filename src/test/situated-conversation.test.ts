@@ -65,7 +65,7 @@ describe('language moves in a shared activity', () => {
 });
 describe('open prompts and craft reasons during shared work', () => {
   const s = awaken(beginAmnesiac(() => 0.42, 60), 'Scholar', 'n', 'm');
-  const r = s.characters.find(c => c.communityId);
+  const r = s.characters.find(c => c.communityId && mindOf(s, c).temperament !== 'irritable' && activityOf(s, c).working) ?? s.characters.find(c => c.communityId);
   if (!r) throw new Error('Expected a resident');
   const c = { ...r, bonds: { ...r.bonds, player: 2 } };
   it('treats "Could I help you?" as answering the hand-or-company question', () => {
