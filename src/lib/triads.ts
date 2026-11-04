@@ -22,7 +22,7 @@ export function activeInfluences(s: AmnesiacState, c: CharacterCard): ActiveInfl
 }
 export function triadicTarget(ab: number, bc: number, ac: number): number {
   if (ab === 0 || bc === 0) return ac;
-  return Math.max(-5, Math.min(5, Math.round((ac + Math.sign(ab * bc) * Math.min(Math.abs(ab), Math.abs(bc)) * 0.25) * 100) / 100));
+  return Math.max(-5, Math.min(5, Math.round((ac + Math.sign(ab * bc) * Math.min(Math.abs(ab), Math.abs(bc)) * 0.25) * 100) / 100)) || 0; // never -0, so saves round-trip
 }
 export function applyTriad(s: AmnesiacState, aId: string, bId: string, cId: string): AmnesiacState {
   if (new Set([aId, bId, cId]).size !== 3) return s;

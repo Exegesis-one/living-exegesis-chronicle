@@ -5,11 +5,13 @@ import { openReply, associateLine } from '@/lib/open-sentence';
 import { mindOf } from '@/lib/mind';
 import { parley, freshParley } from '@/lib/parley';
 import { presenceMove } from '@/lib/situated-conversation';
+import { activityOf } from '@/lib/pastime';
 import { askOwnQuestion } from '@/lib/dispute';
 
 describe('language moves in a shared activity', () => {
   const s = awaken(beginAmnesiac(() => 0.3, 60), 'Visitor', 'n', 'm');
-  const resident = s.characters.find(c => c.communityId);
+  // Founders now take work from their ground, so pick an even-tempered working resident rather than the first one.
+  const resident = s.characters.find(c => c.communityId && mindOf(s, c).temperament !== 'irritable' && activityOf(s, c).working) ?? s.characters.find(c => c.communityId);
   if (!resident) throw new Error('Expected a resident');
   const c = { ...resident, bonds: { ...resident.bonds, player: 2 } };
   it('distinguishes joining someone from recruiting them', () => {
@@ -63,7 +65,7 @@ describe('language moves in a shared activity', () => {
 });
 describe('open prompts and craft reasons during shared work', () => {
   const s = awaken(beginAmnesiac(() => 0.42, 60), 'Scholar', 'n', 'm');
-  const r = s.characters.find(c => c.communityId);
+  const r = s.characters.find(c => c.communityId && mindOf(s, c).temperament !== 'irritable' && activityOf(s, c).working) ?? s.characters.find(c => c.communityId);
   if (!r) throw new Error('Expected a resident');
   const c = { ...r, bonds: { ...r.bonds, player: 2 } };
   it('treats "Could I help you?" as answering the hand-or-company question', () => {

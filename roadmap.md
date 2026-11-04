@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Ten-domain cultural lineages and cross-domain channels
+- [x] Pass 1: ornament style (from real finished buildings, maker surplus ≥6) and settled belief (hardened from an account held by ≥3 residents, 96+ ticks old, no living witness) join the eight existing kinds; first settlers choose work from their land; wider landscape words.
+- [x] Pass 2: trades bud children under local pressure or a held belief/style (smith → locksmith/horseshoe/tool smith, weaver → colour theorist, joiner → interior fitter, healer → exorcist, pedlar → confidence man, etc.); budded trades become choosable; building forms carried abroad cross with local ways; belief words drifting loosen the belief; style and belief feed settled culture. 6 new tests.
+- [ ] Checkpoint before Pass 3: watch a long real playthrough to see how often beliefs, branched trades and blended buildings appear. Waits on a human playthrough.
+- [ ] Pass 3 (held): clothing, held items, bodies and building drawings follow trade kits, stores, genome and blended forms.
+- [ ] Dialect-coloured trade titles — not built yet.
 ## Lewisian individuation and the event horizon
 - [x] Phase 1: daughter hearths and frontier pioneers require a living married pair (both alive, both resident) and a living custom that has outlived its non-elder reason-keepers; a reasonless form under 96 ticks stays a counterform. Multi-seed trace run on the fixed predicate.
 - [ ] Phase 2: two-track naming — inscribed name and placed markers vs. living vernacular drift with a new founder-liveness tracker (not a reuse of reasonKeepers); physical weathering is new work; folk etymology lands as ordinary Compendium fragments.

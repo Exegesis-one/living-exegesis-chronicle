@@ -32,7 +32,7 @@ import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
 import { capacitiesOf, describeCapacities, chooseNiche, nicheContext, nicheOf, type Capacities } from './niche';
-import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growSocratic, type TaughtSkill } from './instruction';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
@@ -452,13 +452,12 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const c: Citation = { text: reading.text, cite: reading.cite, note: (suggestion.note.split(/\n\s*Name:/i)[0] ?? suggestion.note).replace(/\s\S+ works as an? [^.]+\./, '') };
   // The resident's trade comes from the settlement's tiers, so the sketch's own trade guess is dropped.
   // Trades widen as the whole survey builds and fills; existing residents keep theirs.
-  const built = (constructed.world?.buildings ?? []).filter(b => b.completedTick !== undefined).length;
   const population = world.communities.reduce((n, g) => n + g.residents.length, 0);
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
   const probe: CharacterCard = { id, ...(recursive ? { reading: recursive } : {}), entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(localReading, 0, id), citation: c } };
-  const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
-    : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
+  // Founders read the ground too: even the first settler weighs terrain, capacities and crowding.
+  const occupation = chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
   const remembered = foundationalMemory(localReading, 0, id);
   const character: CharacterCard = { id, arrivalTick: world.ticks, communityId: community.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
