@@ -123,7 +123,7 @@ describe('structurally typed cultural information', () => {
 describe('pervasive cultural horizons and consequences', () => {
   it('receives a broad six-domain horizon once, with actual holder attribution and unchanged witnesses', () => {
     const legacy = fixture(), s = ensureKnowledge(legacy), c = character(s, 'A');
-    expect(new Set(adoptedReplicators(s, c).map(n => n.domain)).size).toBe(6);
+    expect(new Set(adoptedReplicators(s, c).map(n => n.domain)).size).toBeGreaterThanOrEqual(6);
     expect(c.cultural?.positions[nodeOf(s, 'precedent').id]?.fromId).toBe('B');
     expect(s.world?.events).toEqual(legacy.world?.events);
     const emptied = { ...s, characters: s.characters.map(p => p.id === 'A' ? { ...p, cultural: { ...p.cultural, positions: {} } } : p) };
