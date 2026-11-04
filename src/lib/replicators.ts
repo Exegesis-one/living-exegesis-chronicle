@@ -3,6 +3,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { characterName } from './amnesiac';
 import { ledgerOf } from './events';
 import { lifeOf } from './livelihood';
+import { culturalPressure } from './culture';
 import { WORK_METHODS } from './work-method';
 import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
@@ -10,7 +11,11 @@ import { composeOral, realizeOral, type OralGeometry } from './oral-atoms';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
-interface ReplicatorBase { id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
+/** Physical carrier of an inscribed discursive unit; embodied domains never carry one. */
+export type InscriptionCarrier = 'clay_tablet' | 'scraped_parchment' | 'rag_paper';
+export type ReproductionMode = 'oral' | 'scribal' | 'xylograph' | 'movable_type';
+export interface ManuscriptMedium { carrier?: InscriptionCarrier; mode: ReproductionMode; illuminated?: boolean }
+interface ReplicatorBase { medium?: ManuscriptMedium; id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
 export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
 export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
@@ -112,7 +117,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     if (!who) continue;
     const origin: Origin = { kind: 'event', eventId: e.id };
     const b = base(`rep-event-${e.id}`, who, origin, 0.7, /flood|blight|death|crime|raid/.test(e.kind) ? 0.95 : 0.5);
-    if (e.kind === 'ruling') add({ ...b, domain: 'precedent', payload: { eventId: e.id, scope: 'parties', force: 'example' } }, witnesses);
+    if (e.kind === 'ruling') { const medium = precedentMedium(s, e.settlementId, witnesses.map(id => chars.get(id)!)); add({ ...b, ...(medium ? { medium } : {}), domain: 'precedent', payload: { eventId: e.id, scope: 'parties', force: 'example' } }, witnesses); }
     else if (/flood|blight|death|omen|wreck|raid|crime|dispute|harvest/.test(e.kind)) {
       const g = s.world.communities.find(g => g.id === e.settlementId);
       const oral = g ? composeOral(e, g) : undefined;
@@ -151,4 +156,13 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     chars.set(c.id, { ...c, cultural: { positions, horizonVersion: 1 } });
   }
   return { ...s, characters: [...chars.values()], world: { ...s.world, knowledge: { version: 1, nodes, lastTick: s.world.knowledge?.lastTick ?? -1, scannedEvents: events.length } } };
+}
+/** A ruling is written down only where a finished reading hall stands and a witness actually holds pelt to scrape; otherwise it stays oral (no medium). */
+export function precedentMedium(s: AmnesiacState, communityId: string | undefined, witnesses: CharacterCard[]): ManuscriptMedium | undefined {
+  if (!communityId) return undefined;
+  const hall = (s.world?.buildings ?? []).some(b => b.communityId === communityId && b.use === 'reading hall' && b.completedTick !== undefined && b.state !== 'ruined');
+  if (!hall || !witnesses.some(c => (lifeOf(c).stores.pelt ?? 0) > 0)) return undefined;
+  const g = s.world?.communities.find(g => g.id === communityId);
+  const piety = g ? (g.culture?.piety ?? culturalPressure(s, g).piety ?? 0) : 0;
+  return { carrier: 'scraped_parchment', mode: 'scribal', ...(piety > 0.4 ? { illuminated: true } : {}) };
 }
