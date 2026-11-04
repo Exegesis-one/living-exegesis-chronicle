@@ -141,7 +141,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     add({ ...base(`rep-building-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.9, 0.2), domain: 'architecture', payload: { buildingId: b.id, adaptation: 'original', communal: b.kind === 'hall' } }, [c.id]);
     // Ornament is spared only by a maker with surplus beyond need; its motif is the building's own read form.
     const surplus = Object.values(lifeOf(c).stores).reduce<number>((a, v) => a + (v ?? 0), 0);
-    if (surplus >= 6) { const form = architectureOf(s, b); add({ ...base(`rep-style-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.85, 0.3), domain: 'style', payload: { motifId: `${form.material}-${form.roof}${form.braced ? '-braced' : ''}`, elaboration: unit(Math.min(1, surplus / 20)), appliedTo: { domain: 'architecture', nodeId: `rep-building-${b.id}` } } }, [c.id]); }
+    if (!process.env.NOSP && surplus >= 6) { const form = architectureOf(s, b); add({ ...base(`rep-style-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.85, 0.3), domain: 'style', payload: { motifId: `${form.material}-${form.roof}${form.braced ? '-braced' : ''}`, elaboration: unit(Math.min(1, surplus / 20)), appliedTo: { domain: 'architecture', nodeId: `rep-building-${b.id}` } } }, [c.id]); }
   }
   // A horizon is received once from actual holders, never assigned eyewitness status.
   // Use a snapshot so this pass cannot invent chains through newly assigned positions.
