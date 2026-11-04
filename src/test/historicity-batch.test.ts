@@ -12,7 +12,7 @@ it('runs 100 fixed synthetic worlds through 500, 1000 and 2000 active years with
       expect(Object.values(p).filter(v => typeof v === 'number').every(Number.isFinite)).toBe(true);
       expect(p.scholarRecoverability).toBeGreaterThanOrEqual(0);
       expect(p.scholarRecoverability).toBeLessThanOrEqual(1);
-      expect(p.historicalYield).toBeCloseTo(p.traceDepth * p.scholarRecoverability);
+      expect(p.historicalYield).toBeCloseTo(p.traceDepth * p.scholarRecoverability / (1 + Math.log(1 + p.historicalCompression)));
       totals[`${p.year}:${p.regime}`] = (totals[`${p.year}:${p.regime}`] ?? 0) + 1;
       rows.push({ seed: run.seed, ...p });
     }

@@ -11,6 +11,8 @@ export interface HistoricityProfile {
   historicalYield: number; survivalRate: number; extinctionRate: number; captureRate: number;
   fossilizationRate: number; regime: HistoricityRegime;
 }
+/** Logarithmic: each extra stratum costs less than the one before, so deep ruins stay worth investigating. */
+export const compressionDiscountedYield = (depth: number, recoverability: number, compression: number) => depth * recoverability / (1 + Math.log(1 + Math.max(0, compression)));
 const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length);
 export const isSurviving = (form: HistoricalForm) => Math.max(...Object.values(form.evidence)) >= 0.08;
 export function lineageDepths(state: VerificationState): Map<string, number> {
@@ -66,6 +68,7 @@ export function deriveHistoricity(state: VerificationState): HistoricityProfile 
   }));
   const capture = new Set(state.episodes.filter(e => e.kind === 'capture').map(e => e.formId));
   const fossilizationRate = fossils.length / Math.max(1, total);
+  const compression = average(surviving.map(f => (depths.get(f.id) ?? 1) / Math.max(0.1, f.evidence.material + f.evidence.spatial + f.evidence.procedural + f.evidence.linguistic)));
   const c = HISTORICITY_CALIBRATION;
   let regime: HistoricityRegime = 'mixed';
   if (traceDepth < c.minimumDepth && fossilizationRate < c.fossilShare) regime = 'static_equilibrium';
@@ -74,10 +77,10 @@ export function deriveHistoricity(state: VerificationState): HistoricityProfile 
   return { year: state.year, forms: state.forms.length, survivingForms: total, traceDepth,
     maximumTraceDepth: Math.max(0, ...depths.values()), genealogicalDensity: state.forms.reduce((n, f) => n + f.parentIds.length, 0) / Math.max(1, state.forms.length),
     lineageProductivity: productive.size / Math.max(1, transitions), interpretiveDistance,
-    historicalCompression: average(surviving.map(f => (depths.get(f.id) ?? 1) / Math.max(0.1, f.evidence.material + f.evidence.spatial + f.evidence.procedural + f.evidence.linguistic))),
+    historicalCompression: compression,
     verificationComplexity: average(surviving.map(f => protocolOf(f.protocol).operations.length + protocolOf(f.protocol).requires.length)),
     protocolDiversity: diversity, verificationEntropy: bounded(entropy), protocolDepth: Math.max(0, ...surviving.map(f => depths.get(f.id) ?? 0)),
-    scholarRecoverability: recoverability, historicalYield: traceDepth * recoverability,
+    scholarRecoverability: recoverability, historicalYield: compressionDiscountedYield(traceDepth, recoverability, compression),
     survivalRate: total / Math.max(1, state.forms.length), extinctionRate: (state.forms.length - total) / Math.max(1, state.forms.length),
     captureRate: capture.size / Math.max(1, state.forms.length), fossilizationRate, regime };
 }
