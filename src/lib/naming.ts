@@ -142,9 +142,9 @@ export const TERRAINS = ['mountain', 'forest', 'coast', 'lake', 'marsh', 'river'
 export type Terrain = (typeof TERRAINS)[number];
 const TERRAIN_CUES: [Terrain, RegExp][] = [
   ['tower', /tower|castle|fort|wall|keep|gate/i], ['shrine', /temple|shrine|church|god|holy|altar|statue/i], ['ruin', /ruin|tomb|grave|ash|wrack|broken/i],
-  ['cave', /cave|abyss|deep|hollow|cavern|pit|under/i], ['island', /island|isle/i], ['coast', /coast|shore|sea|harbou?r|port|beach|tide|surturbrand/i],
-  ['lake', /lake|pool|well|mere/i], ['river', /river|stream|brook|ford/i], ['marsh', /marsh|bog|fen|swamp|mire|peat/i],
-  ['mountain', /mountain|hill|cliff|peak|ridge|crag|stone|rock/i], ['forest', /forest|wood|tree|pine|fir|birch|oak|grove/i], ['plain', /./],
+  ['cave', /cave|abyss|deep|hollow|cavern|pit|under/i], ['island', /island|isle/i], ['coast', /coast|shore|sea|harbou?r|port|beach|tide|surturbrand|strand|shingle|estuary|inlet|cove|spit|dune/i],
+  ['lake', /lake|pool|well|mere|tarn|loch/i], ['river', /river|stream|brook|ford|creek|weir|beck|rill|torrent|cataract|waterfall/i], ['marsh', /marsh|bog|fen|swamp|mire|peat|oxbow|sedge|reed|rush|carr|silt|slough/i],
+  ['mountain', /mountain|hill|cliff|peak|ridge|crag|stone|rock|scree|tor|fell|ledge|spur|slope|outcrop/i], ['forest', /forest|wood|tree|pine|fir|birch|oak|grove|coppice|thicket|copse|holt|spinney|willow|hazel|ash tree/i], ['plain', /./],
 ];
 export function terrainOf(text: string): Terrain { return (TERRAIN_CUES.find(([, re]) => re.test(text)) ?? ['plain'])[0]; }
 const SUFFIX: Record<Terrain, string[]> = {

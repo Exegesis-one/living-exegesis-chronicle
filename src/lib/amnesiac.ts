@@ -457,8 +457,8 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const tradeSeed = hash(`${reading.cite}#trade#${world.ticks}`);
   // Newcomers weigh the ground, their own capacities and how crowded each trade already is.
   const probe: CharacterCard = { id, ...(recursive ? { reading: recursive } : {}), entries: [{ section: 'Basics', field: 'Name', value: '', points: null, citation: c, chapter: s.chapter }], memory: { ...foundationalMemory(localReading, 0, id), citation: c } };
-  const occupation = population < 3 ? occupationFor(reading.text, settlementTier(built, population), tradeSeed)
-    : chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
+  // Founders read the ground too: even the first settler weighs terrain, capacities and crowding.
+  const occupation = chooseNiche(capacitiesOf(probe), nicheContext({ ...constructed, world: { ...world, buildings: constructed.world?.buildings ?? [] } }, community), tradeSeed, reading.text).trade;
   const remembered = foundationalMemory(localReading, 0, id);
   const character: CharacterCard = { id, arrivalTick: world.ticks, communityId: community.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
