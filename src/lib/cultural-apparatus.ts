@@ -46,6 +46,8 @@ function mediation(n: CulturalReplicator): { regime: PhraseRegime; modality: Mod
     case 'ritual': return { regime: 'civic', modality: 'actual', reasoning: false };
     case 'counterform': return { regime: n.payload.species === 'grief' ? 'elegiac' : 'civic', modality: 'actual', reasoning: false };
     case 'lexicon': return { regime: 'mythic', modality: 'actual', reasoning: false };
+    case 'style': return { regime: 'civic', modality: 'actual', reasoning: false };
+    case 'doctrine': return { regime: 'mythic', modality: 'actual', reasoning: true };
   }
 }
 function originTrace(s: AmnesiacState, n: CulturalReplicator): CulturalTrace {

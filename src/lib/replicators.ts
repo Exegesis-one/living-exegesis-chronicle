@@ -5,11 +5,13 @@ import { ledgerOf } from './events';
 import { lifeOf } from './livelihood';
 import { culturalPressure } from './culture';
 import { WORK_METHODS } from './work-method';
+import { architectureOf } from './architecture-styles';
 import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
 import { composeOral, realizeOral, type OralGeometry } from './oral-atoms';
+import type { SchemaKind } from './schemas';
 
-export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform';
+export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform' | 'style' | 'doctrine';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
 /** Physical carrier of an inscribed discursive unit; embodied domains never carry one. */
 export type InscriptionCarrier = 'clay_tablet' | 'scraped_parchment' | 'rag_paper';
@@ -21,10 +23,14 @@ export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; p
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
 export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string; oral?: OralGeometry } }
 export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily'; binding?: { domain: 'technique' | 'etiology' | 'precedent'; nodeId: string } } }
-export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish'; communal: boolean } }
+export interface ArchitectureReplicator extends ReplicatorBase { domain: 'architecture'; payload: { buildingId: string; adaptation: 'original' | 'reuse-stock' | 'omit-finish' | 'hybrid'; communal: boolean; /** Community whose building form was crossed in through real contact (Mudéjar pattern). */ hybridOf?: string } }
 export interface ApparatusReplicator extends ReplicatorBase { domain: 'apparatus'; payload: ApparatusPayload }
 export interface CounterformReplicator extends ReplicatorBase { domain: 'counterform'; payload: import('./counterform').CounterformPayload }
-export type CulturalReplicator = CounterformReplicator | ApparatusReplicator | TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
+/** Seriation (Dunnell): an ornament motif read from a real finished building; elaboration drifts by small steps. */
+export interface StyleReplicator extends ReplicatorBase { domain: 'style'; payload: { motifId: string; elaboration: number; appliedTo?: { domain: 'technique' | 'architecture' | 'apparatus'; nodeId: string } } }
+/** Epidemiology of representations (Sperber): a settled claim hardened from a long-held account; warrant uses the custom schema vocabulary. */
+export interface DoctrineReplicator extends ReplicatorBase { domain: 'doctrine'; payload: { claim: string; warrant: SchemaKind; confidence: number; eventId: string; lexiconFamilyId?: string } }
+export type CulturalReplicator = StyleReplicator | DoctrineReplicator | CounterformReplicator | ApparatusReplicator | TechniqueReplicator | LexiconReplicator | PrecedentReplicator | EtiologyReplicator | RitualReplicator | ArchitectureReplicator;
 export interface CulturalPosition { attention: number; adoption: number; rejection: number; fromId?: string; tick: number }
 export interface ResidentCulture { positions: Record<string, CulturalPosition>; horizonVersion?: 1 }
 export interface WorldKnowledgeGraph { version: 1; nodes: CulturalReplicator[]; lastTick: number; scannedEvents: number }
@@ -61,7 +67,9 @@ export function renderReplicator(s: AmnesiacState, n: CulturalReplicator): strin
     case 'precedent': return `${n.medium ? `Written on ${(n.medium.carrier ?? 'a page').replace(/_/g, ' ')}${n.medium.illuminated ? ' with decorated margins' : ''}: ` : 'Kept only in spoken memory: '}The decision of year ${ledgerOf(s).find(e => e.id === n.payload.eventId)?.year ?? '?'} is ${n.payload.force === 'example' ? 'an example' : 'held binding'} for ${n.payload.scope}.`;
     case 'etiology': { if (n.payload.oral) return realizeOral(n.payload.oral); const e = ledgerOf(s).find(e => e.id === n.payload.eventId); const causes = { unknown: 'its cause remains unknown', conduct: 'some attribute it to how people behaved', warning: 'some retell it as a warning', ancestral: 'some give it an ancestral meaning' }; const anchor = n.payload.anchorPersonId ? s.characters.find(c => c.id === n.payload.anchorPersonId) : undefined; return `The account of ${e?.kind ?? 'an unavailable event'} in year ${e?.year ?? '?'}: ${causes[n.payload.cause]}${anchor ? `, naming ${characterName(anchor, 0)} in the retelling` : ''}.`; }
     case 'ritual': { const bound = n.payload.binding ? graphIndex(s.world?.knowledge?.nodes ?? []).get(n.payload.binding.nodeId) : undefined; return `${originDescription(s, n)} Kept by ${n.payload.participation}, ${n.payload.frequency === 'occasion' ? 'on its original occasion' : n.payload.frequency === 'season' ? 'each season' : 'daily'}.${bound && bound.domain !== 'ritual' ? ` Joined to this practice: ${renderReplicator(s, bound)}${bound.domain === 'etiology' ? ' This association is a retelling, not a cause.' : ''}` : ''}`; }
-    case 'architecture': { const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId); return `The form of ${b?.name ?? 'a recorded building'}, ${n.payload.adaptation === 'original' ? 'following the original design' : n.payload.adaptation === 'reuse-stock' ? 'adapted to reuse stock' : 'with its finishing omitted'}${n.payload.communal ? ', maintained together' : ', maintained by the household'}.`; }
+    case 'architecture': { const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId); return `The form of ${b?.name ?? 'a recorded building'}, ${n.payload.adaptation === 'original' ? 'following the original design' : n.payload.adaptation === 'hybrid' ? `crossed with the building ways of ${s.world?.communities.find(g => g.id === n.payload.hybridOf)?.name ?? 'a neighbouring place'}` : n.payload.adaptation === 'reuse-stock' ? 'adapted to reuse stock' : 'with its finishing omitted'}${n.payload.communal ? ', maintained together' : ', maintained by the household'}.`; }
+    case 'style': { const b = n.origin.kind === 'building' ? s.world?.buildings?.find(b => b.id === (n.origin as { buildingId: string }).buildingId) : undefined; return `The ${n.payload.motifId.replace(/-/g, ' ')} ornament first seen on ${b?.name ?? 'a recorded building'}, worked ${n.payload.elaboration >= 0.66 ? 'richly' : n.payload.elaboration >= 0.33 ? 'plainly' : 'barely'}.`; }
+    case 'doctrine': { const e = ledgerOf(s).find(e => e.id === n.payload.eventId); return `Held as settled: ${n.payload.claim}${e ? ` (hardened from the account of year ${e.year})` : ''}; ${n.payload.confidence >= 0.66 ? 'few doubt it' : n.payload.confidence >= 0.33 ? 'some doubt it' : 'many doubt it'}.`; }
   }
 }
 export function ancestryOf(s: AmnesiacState, node: CulturalReplicator): CulturalReplicator[] {
@@ -131,6 +139,9 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
   for (const b of s.world.buildings ?? []) {
     const c = chars.get(b.builderId); if (!c || b.completedTick === undefined) continue;
     add({ ...base(`rep-building-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.9, 0.2), domain: 'architecture', payload: { buildingId: b.id, adaptation: 'original', communal: b.kind === 'hall' } }, [c.id]);
+    // Ornament is spared only by a maker with surplus beyond need; its motif is the building's own read form.
+    const surplus = Object.values(lifeOf(c).stores).reduce<number>((a, v) => a + (v ?? 0), 0);
+    if (surplus >= 6) { const form = architectureOf(s, b); add({ ...base(`rep-style-${b.id}`, c, { kind: 'building', buildingId: b.id }, 0.85, 0.3), domain: 'style', payload: { motifId: `${form.material}-${form.roof}${form.braced ? '-braced' : ''}`, elaboration: unit(Math.min(1, surplus / 20)), appliedTo: { domain: 'architecture', nodeId: `rep-building-${b.id}` } } }, [c.id]); }
   }
   // A horizon is received once from actual holders, never assigned eyewitness status.
   // Use a snapshot so this pass cannot invent chains through newly assigned positions.
@@ -145,7 +156,7 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
       const source = holders.get(n.id)?.filter(p => p.id !== c.id && (p.communityId === c.communityId || kin.has(p.id) || c.bonds?.[p.id] !== undefined)).sort((a, b) => Number(kin.has(b.id)) - Number(kin.has(a.id)) || (c.bonds?.[b.id] ?? 0) - (c.bonds?.[a.id] ?? 0) || a.id.localeCompare(b.id))[0];
       return source ? [{ n, source }] : [];
     });
-    const domains: ReplicatorDomain[] = ['ritual', 'lexicon', 'technique', 'etiology', 'precedent', 'architecture', 'apparatus', 'counterform'];
+    const domains: ReplicatorDomain[] = ['ritual', 'lexicon', 'technique', 'etiology', 'precedent', 'architecture', 'apparatus', 'counterform', 'style', 'doctrine'];
     for (let round = 0; round < 3; round++) for (const domain of domains) {
       if (Object.keys(positions).length >= MAX_POSITIONS) break;
       const chosen = candidates.filter(x => x.n.domain === domain && !positions[x.n.id]).sort((a, b) => Number(b.n.domain === 'technique' && b.n.payload.trade === tradeOf(c)) - Number(a.n.domain === 'technique' && a.n.payload.trade === tradeOf(c)) || a.n.id.localeCompare(b.n.id))[0];
