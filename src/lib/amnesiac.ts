@@ -32,7 +32,7 @@ import { growAsymmetry, type Creed } from './asymmetry';
 import { growEvolution, type Technology } from './evolution';
 import type { Culture } from './culture';
 import { capacitiesOf, describeCapacities, chooseNiche, nicheContext, nicheOf, type Capacities } from './niche';
-import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, occupationFor, retainQuestion, settlementTier, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
+import { addMotifs, ATLAS_QUESTION_STEPS, MAX_RESIDENT_QUESTIONS, makeQuestion, nearestSocialTarget, retainQuestion, type MotifVector, type ResidentQuestion, type SocialTarget } from './social';
 import { growSocratic, type TaughtSkill } from './instruction';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
