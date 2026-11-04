@@ -163,6 +163,6 @@ export function precedentMedium(s: AmnesiacState, communityId: string | undefine
   const hall = (s.world?.buildings ?? []).some(b => b.communityId === communityId && b.use === 'reading hall' && b.completedTick !== undefined && b.state !== 'ruined');
   if (!hall || !witnesses.some(c => (lifeOf(c).stores.pelt ?? 0) > 0)) return undefined;
   const g = s.world?.communities.find(g => g.id === communityId);
-  const piety = g?.culture?.piety ?? culturalPressure(s, g!).piety;
+  const piety = g ? (g.culture?.piety ?? culturalPressure(s, g).piety) : 0;
   return { carrier: 'scraped_parchment', mode: 'scribal', ...(piety > 0.4 ? { illuminated: true } : {}) };
 }
