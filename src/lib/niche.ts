@@ -157,11 +157,16 @@ export function groundOf(s: AmnesiacState, community: Community): string {
   return [site, ...near].map(p => `${p.terrain} ${p.name} ${p.description} ${p.fauna ?? ''}`).concat(anchors.map(p => `${p.terrain ?? ''} ${p.description}`)).join(' ');
 }
 /** Trades carried by a living resident's adopted technique that descends from a different parent trade. */
+const speciatedCache = new WeakMap<object, WeakMap<object, Map<string, string[]>>>();
 export function speciatedTrades(s: AmnesiacState, community: Community): string[] {
-  const nodes = s.world?.knowledge?.nodes ?? []; const byId = new Map(nodes.map(n => [n.id, n]));
+  const nodes = s.world?.knowledge?.nodes; if (!nodes?.length) return [];
+  let inner = speciatedCache.get(s.characters); if (!inner) { inner = new WeakMap(); speciatedCache.set(s.characters, inner); }
+  let byCommunity = inner.get(nodes); if (!byCommunity) { byCommunity = new Map(); inner.set(nodes, byCommunity); }
+  const key = `${community.id}:${community.residents.join(',')}`; const hit = byCommunity.get(key); if (hit) return hit;
+  const byId = new Map(nodes.map(n => [n.id, n])); const people = new Map(s.characters.map(c => [c.id, c]));
   const out = new Set<string>();
   for (const id of community.residents) {
-    const c = s.characters.find(x => x.id === id); if (!c || c.diedAt !== undefined) continue;
+    const c = people.get(id); if (!c || c.diedAt !== undefined) continue;
     for (const [nid, p] of Object.entries(c.cultural?.positions ?? {})) {
       if (p.adoption <= 0.1) continue;
       const n = byId.get(nid); if (n?.domain !== 'technique' || n.extinctAt !== undefined) continue;
@@ -169,7 +174,7 @@ export function speciatedTrades(s: AmnesiacState, community: Community): string[
       if (parent?.domain === 'technique' && parent.payload.trade !== n.payload.trade) out.add(n.payload.trade);
     }
   }
-  return [...out].sort();
+  const result = [...out].sort(); byCommunity.set(key, result); return result;
 }
 export function nicheContext(s: AmnesiacState, community: Community): NicheContext {
   const people = community.residents.map(id => s.characters.find(c => c.id === id)).filter((c): c is CharacterCard => !!c);

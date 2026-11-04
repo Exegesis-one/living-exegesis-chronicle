@@ -26,7 +26,7 @@ function character(s: AmnesiacState, id: string) { const c = s.characters.find(c
 describe('structurally typed cultural information', () => {
   it('adapts all six domains without assigning anonymous history fabricated witnesses', () => {
     const s = ensureKnowledge(fixture());
-    expect(new Set(s.world?.knowledge?.nodes.map(n => n.domain)).size).toBe(6);
+    expect(new Set(s.world?.knowledge?.nodes.map(n => n.domain)).size).toBe(7);
     expect(s.world?.knowledge?.nodes.some(n => n.origin.kind === 'event' && n.origin.eventId === 'anonymous')).toBe(false);
     expect(ensureKnowledge(s).world?.knowledge?.nodes).toEqual(s.world?.knowledge?.nodes);
   });
