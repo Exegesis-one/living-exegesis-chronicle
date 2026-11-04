@@ -60,9 +60,9 @@ describe('grounded action conversation', () => {
     const trader = state.characters.filter(c => c.communityId).find(r => offer(r).trade.accepted) ?? resident;
     const { theirs, trade } = offer(trader);
     expect(trade.accepted).toBe(true);
-    const reply = askOwnQuestion(trade.state, resident.id, 'I gave you a gift');
+    const reply = askOwnQuestion(trade.state, trader.id, 'I gave you a gift');
     expect(reply.reply).toContain(theirs.name);
-    const memory = reply.state.characters.find(c => c.id === resident.id)?.recollections?.at(-1)?.conversation;
+    const memory = reply.state.characters.find(c => c.id === trader.id)?.recollections?.at(-1)?.conversation;
     expect(memory?.transaction?.kind).toBe('barter');
   });
 });
