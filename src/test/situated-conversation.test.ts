@@ -4,7 +4,8 @@ import { answerDialogue } from '@/lib/dialogue';
 import { openReply, associateLine } from '@/lib/open-sentence';
 import { mindOf } from '@/lib/mind';
 import { parley, freshParley } from '@/lib/parley';
-import { presenceMove, activityOf } from '@/lib/situated-conversation';
+import { presenceMove } from '@/lib/situated-conversation';
+import { activityOf } from '@/lib/pastime';
 import { askOwnQuestion } from '@/lib/dispute';
 
 describe('language moves in a shared activity', () => {
