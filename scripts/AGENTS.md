@@ -1,2 +1,3 @@
 ## scripts rules
 - `audit-reverse-lineage.ts` is instrumentation only: it re-expresses the niche-pressure formula for term ablation and aborts on drift from `functionalProfile()`, so audits never measure a stale copy; it must not feed gameplay.
+- `audit-decision-sensitivity.ts` is instrumentation only: it perturbs copies of real state and calls the engine's own decision functions (no re-expressed formulas), writing `.lovable/decision-sensitivity-v1.json`; loop-closure and menu-ceiling bands are labelled as code traces, not measurements.
