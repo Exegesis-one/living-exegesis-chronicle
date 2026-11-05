@@ -2,6 +2,7 @@
 import type { AmnesiacState } from './amnesiac';
 import { hash } from './library';
 import { cellLife } from './ecology';
+import { mechanicalBehaviorOf } from './materials-science';
 import { describe, naturalHistory, type Lineage, type Site } from './species';
 
 export function sitesOf(s: AmnesiacState): Site[] {
@@ -39,5 +40,5 @@ export function evolvedLife(s: AmnesiacState, point: { x: number; y: number; ter
   };
 }
 export function resourcesAt(s: AmnesiacState, point: { x: number; y: number; terrain?: string }) {
-  return localLineages(s, point).map(l => ({ id: l.id, name: l.name, value: l.value ?? 'food', kind: l.kind }));
+  return localLineages(s, point).map(l => ({ id: l.id, name: l.name, value: l.value ?? 'food', kind: l.kind, regime: mechanicalBehaviorOf(l) }));
 }

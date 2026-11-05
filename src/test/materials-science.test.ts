@@ -27,3 +27,11 @@ describe('onsetMannerOf', () => {
     expect(onsetMannerOf('luz')).toBe('liquid');
   });
 });
+
+import { MANNER_FOR_BEHAVIOR } from '@/lib/materials-science';
+describe('regime to manner', () => {
+  it('viscous joins fluid in the flow family rather than inventing a sixth manner', () => {
+    expect(MANNER_FOR_BEHAVIOR.viscous).toBe('liquid');
+    expect(new Set(Object.values(MANNER_FOR_BEHAVIOR)).size).toBe(5);
+  });
+});

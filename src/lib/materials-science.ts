@@ -44,3 +44,9 @@ export function onsetMannerOf(word: string): ConsonantManner | undefined {
   if (/^[lrwy]/.test(onset)) return 'liquid';
   return undefined;
 }
+
+/** Acoustic manner matching each regime's energy-transfer profile. Viscous shares 'liquid' with fluid:
+ *  both are flow mechanics differing in degree of shear resistance, not a distinct deformation mode. */
+export const MANNER_FOR_BEHAVIOR: Record<MechanicalRegime, ConsonantManner> = {
+  brittle: 'plosive', granular: 'fricative', fibrous: 'affricate', plastic: 'nasal', fluid: 'liquid', viscous: 'liquid',
+};
