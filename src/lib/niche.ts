@@ -65,7 +65,7 @@ export interface Niche {
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number; /** Built from a lineage in reach × an operation its matter affords. */ composed?: boolean;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime | undefined }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },

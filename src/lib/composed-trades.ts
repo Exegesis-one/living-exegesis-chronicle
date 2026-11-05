@@ -18,7 +18,7 @@ export const OPERATIONS: Record<MechanicalRegime, [agent: string, process: strin
 };
 const AGENTS = new Map(Object.entries(OPERATIONS).flatMap(([regime, ops]) => ops.map(o => [o[0], { regime: regime as MechanicalRegime, op: o }] as const)));
 
-export interface LocalResource { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime }
+export interface LocalResource { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime | undefined }
 export interface ComposedTrade { trade: string; sourceId: string; regime: MechanicalRegime; gathers: Material[]; kit: string; building: string; detail: string }
 
 /** What the worked matter becomes, read from the regime and the use the lineage already serves. */
