@@ -102,8 +102,10 @@ for (let i = 0; i < N; i++) {
     const attnPart = p[win] - parts.reduce((v, [, x]) => v + x, 0);
     for (const [id, x] of [...parts, [`${win}.attention`, attnPart] as const]) { const r = sens[id] ??= { sum: 0, n: 0 }; r.sum += x / Math.max(1e-9, p[win]); r.n++; }
     // Composition: across all niches, magnitude of each term in the demand sum (pre-multiplier) and attention's share of the multiplier.
-    for (const t of TERMS) comp[t.inputClass] += t.coefficient * inp[t.input] * mult;
-    comp.attention += FUNCTIONAL_NICHES.reduce((v, n) => v + prof.attention[n] / (ATTENTION_FLOOR + prof.attention[n]) * p[n], 0) / FUNCTIONAL_NICHES.length;
+    // Same decomposition as sensitivity: each demand term at the 0.25 floor, attention carries the remainder.
+    void mult;
+    for (const t of TERMS) comp[t.inputClass] += t.coefficient * inp[t.input] * ATTENTION_FLOOR / (1 + prof.capacity[t.niche]);
+    comp.attention += FUNCTIONAL_NICHES.reduce((v, n) => v + p[n] * prof.attention[n] / (ATTENTION_FLOOR + prof.attention[n]), 0);
     // groundOf aggregation audit: does reading only the community's own site change the terrain tags and the winner?
     const site = inputsOf(s, g, siteOnlyGround(s, g));
     wetAgg += inp.wet; highAgg += inp.high; wetSite += site.wet; highSite += site.high;
