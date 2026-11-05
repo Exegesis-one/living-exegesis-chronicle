@@ -56,4 +56,3 @@
 - `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
 - `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.
 - `composed-trades.ts` builds trades from lineages in reach × regime-afforded operations; names recover work via `parseComposedTrade`, so saves need no catalogue entry.
-- `scripts/audit-reverse-lineage.ts` is instrumentation only: it re-expresses the niche-pressure formula for term ablation and aborts on drift from `functionalProfile()`, so audits never measure a stale copy; it must not feed gameplay.
