@@ -1,0 +1,146 @@
+{
+  "version": "decision-sensitivity-v1",
+  "seeds": 2,
+  "seedRule": "rng(1000 + i*7919)",
+  "prehistoryTicks": 240,
+  "communities": 10,
+  "runtimeSec": 8,
+  "caveats": [
+    "Perturbations are single-step injections on a snapshot; they measure immediate decision control, not long-run dynamics.",
+    "Loop Closure and Menu Ceiling bands are code-traced, not measured.",
+    "Bands: High ≥25%, Medium ≥8%, Low >0%, None = 0% flips."
+  ],
+  "consequenceArchitecture": [
+    {
+      "subsystem": "Functional pressures",
+      "cases": 10,
+      "fired": 10,
+      "persistence": {
+        "band": "None",
+        "historyErasureFlipPct": 0
+      },
+      "crisisLeverage": {
+        "band": "None",
+        "flipPct": {
+          "hunger": 0,
+          "death": 0,
+          "crime": 0,
+          "resentment": 0
+        }
+      },
+      "loopClosure": {
+        "band": "Partial",
+        "method": "static code trace (not measured)",
+        "trace": "top niche → proposeApparatus → registered tech raises capacity → capacity damps the same niche (negative loop); attention regex reads labels, not outcomes"
+      },
+      "menuCeiling": {
+        "ceiling": "High",
+        "alphabet": 8,
+        "note": "fixed authored niche list"
+      },
+      "distinctOutcomes": 2
+    },
+    {
+      "subsystem": "Occupation assignment",
+      "cases": 40,
+      "fired": 40,
+      "persistence": {
+        "band": "None",
+        "historyErasureFlipPct": 0,
+        "assignmentErasureFlipPct": 57.5
+      },
+      "crisisLeverage": {
+        "band": "Low",
+        "flipPct": {
+          "hunger": 0,
+          "death": 0,
+          "crime": 2.5,
+          "resentment": 7.5
+        }
+      },
+      "loopClosure": {
+        "band": "Partial (state, not need)",
+        "method": "static code trace (not measured)",
+        "trace": "assigned trade → ctx.counts → crowding term for later residents; no read of whether the work met a need"
+      },
+      "menuCeiling": {
+        "ceiling": "High",
+        "alphabet": "114 authored + composed",
+        "note": "composed share of winners 55%"
+      },
+      "distinctOutcomes": 23
+    },
+    {
+      "subsystem": "Cultural speciation",
+      "cases": 226,
+      "fired": 34,
+      "persistence": {
+        "band": "None",
+        "historyErasureFlipPct": 0
+      },
+      "crisisLeverage": {
+        "band": "Medium",
+        "flipPct": {
+          "hunger": 0,
+          "death": 11.8,
+          "crime": 0,
+          "resentment": 11.8
+        }
+      },
+      "loopClosure": {
+        "band": "Weak",
+        "method": "static code trace (not measured)",
+        "trace": "child trade → ctx.counts → has() gates of other branches; ledger gates read events the trade does not produce"
+      },
+      "menuCeiling": {
+        "ceiling": "High",
+        "alphabet": 17,
+        "note": "TRADE_BRANCHES children only"
+      },
+      "distinctOutcomes": 7
+    },
+    {
+      "subsystem": "Arbitration",
+      "cases": 9,
+      "fired": 9,
+      "persistence": {
+        "band": "None",
+        "historyErasureFlipPct": 0
+      },
+      "crisisLeverage": {
+        "band": "None",
+        "flipPct": {
+          "hunger": 0,
+          "death": 0,
+          "crime": 0,
+          "resentment": 0
+        }
+      },
+      "loopClosure": {
+        "band": "High",
+        "method": "static code trace (not measured)",
+        "trace": "ruling → ledger arbitration event + community.rulings + bonds/recollections → grievance, precedent weight, appointArbiter on later disputes"
+      },
+      "menuCeiling": {
+        "ceiling": "None (outcomes are relations among real residents)",
+        "alphabet": "asker / interjector / common / self-help × residents",
+        "note": "stance set is small but winners are realized people"
+      },
+      "distinctOutcomes": 2
+    }
+  ],
+  "rankings": {
+    "byPersistence": [
+      "Functional pressures 0%",
+      "Occupation assignment 0%",
+      "Cultural speciation 0%",
+      "Arbitration 0%"
+    ],
+    "byCrisisLeverage": [
+      "Cultural speciation 11.8%",
+      "Occupation assignment 7.5%",
+      "Functional pressures 0%",
+      "Arbitration 0%"
+    ]
+  }
+}
