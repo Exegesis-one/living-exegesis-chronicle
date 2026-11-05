@@ -9,7 +9,10 @@
 - [x] Pass 2: trades bud children under local pressure or a held belief/style (smith → locksmith/horseshoe/tool smith, weaver → colour theorist, joiner → interior fitter, healer → exorcist, pedlar → confidence man, etc.); budded trades become choosable; building forms carried abroad cross with local ways; belief words drifting loosen the belief; style and belief feed settled culture. 6 new tests.
 - [ ] Checkpoint before Pass 3: watch a long real playthrough to see how often beliefs, branched trades and blended buildings appear. Waits on a human playthrough.
 - [ ] Pass 3 (held): clothing, held items, bodies and building drawings follow trade kits, stores, genome and blended forms.
-- [ ] Dialect-coloured trade titles — not built yet.
+- [x] Lineage-composed trades: local species × operation its matter affords; open only while the lineage is in reach. Benchmark: `scripts/benchmark-occupations.ts`.
+- [x] Viscous maps to liquid manner (flow family), no sixth manner.
+- [ ] Retire/gate the universal catalogue trades (Constable, Race starter, Casino keeper, etc.) — they still appear in every world.
+- [ ] Dialect-coloured trade titles via onset-manner-filtered roots — not built yet.
 ## Lewisian individuation and the event horizon
 - [x] Phase 1: daughter hearths and frontier pioneers require a living married pair (both alive, both resident) and a living custom that has outlived its non-elder reason-keepers; a reasonless form under 96 ticks stays a counterform. Multi-seed trace run on the fixed predicate.
 - [ ] Phase 2: two-track naming — inscribed name and placed markers vs. living vernacular drift with a new founder-liveness tracker (not a reuse of reasonKeepers); physical weathering is new work; folk etymology lands as ordinary Compendium fragments.

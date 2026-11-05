@@ -55,3 +55,4 @@
 - One ordered IndexedDB worker saves compact books; localStorage holds a pointer after durable legacy migration. `/wiki` shares live snapshots and resident previews, never external definitions.
 - `perception.ts` derives observer-only morphology from upbringing, conditions, trade, disposition and pressure; physical lineages and history never change.
 - `architecture-styles.ts` derives building grammar from atoms/materials/makers/pressure; `connected-geography.ts` derives bounded priority-flood drainage, Strahler orders and least-cost roads without relocating saved places.
+- `composed-trades.ts` builds trades from lineages in reach × regime-afforded operations; names recover work via `parseComposedTrade`, so saves need no catalogue entry.
