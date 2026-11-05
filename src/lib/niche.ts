@@ -9,6 +9,8 @@ import type { Material } from './livelihood';
 import { resourcesAt } from './living-natural-history';
 import { activeApparatusEffects } from './functional-niches';
 import { LANDSCAPE_TRADES, apparatusWorks, landscapeTradeStatus } from './landscape-trades';
+import { composeTrades, parseComposedTrade, type ComposedTrade } from './composed-trades';
+import type { MechanicalRegime } from './materials-science';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -61,9 +63,9 @@ export function describeCapacities(c: CharacterCard): string {
 export interface Niche {
   trade: string; ground: RegExp; fit: Partial<Capacities>; gathers: Material[]; kit: string; building: string; detail: string;
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
-  needs?: (ctx: NicheContext) => boolean; tier?: number;
+  needs?: (ctx: NicheContext) => boolean; tier?: number; /** Built from a lineage in reach × an operation its matter affords. */ composed?: boolean;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },
@@ -143,7 +145,11 @@ export const SPECIATED_NICHES: Niche[] = [
   sp('Food taster', { scruple: 1, brawn: 1 }, ['grain'], 'tasting spoon and a waiting bench', 'tasting pantry', 'with every dish set out before it is served'),
   sp('Cave delver', { brawn: 1, plasticity: 2 }, ['stone'], 'tallow lamp, knotted rope and saltpetre scraper', 'cave mouth store', 'with sacks of scraped earth stacked to dry'),
 ];
-export const nicheOf = (trade: string) => SPECIATED_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase());
+/** A composed trade as a niche: open only while its source lineage is still in reach. */
+const COMPOSED_FIT: Record<MechanicalRegime, Partial<Capacities>> = { brittle: { brawn: 1, dexterity: 1 }, granular: { brawn: 1 }, fibrous: { dexterity: 2 }, plastic: { dexterity: 1, plasticity: 1 }, viscous: { cunning: 1, brawn: 1 }, fluid: { dexterity: 1, cunning: 1 } };
+const composedNiche = (t: Omit<ComposedTrade, 'sourceId'> & { sourceId?: string }): Niche => ({ trade: t.trade, ground: /./, fit: COMPOSED_FIT[t.regime], gathers: t.gathers, kit: t.kit, building: t.building, detail: t.detail, composed: true, ...(t.sourceId ? { needs: (x: NicheContext) => x.resources?.some(r => r.id === t.sourceId) ?? false } : {}) });
+export const composedNiches = (ctx: NicheContext): Niche[] => composeTrades(ctx.resources).map(composedNiche);
+export const nicheOf = (trade: string) => SPECIATED_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? (() => { const t = parseComposedTrade(trade); return t ? composedNiche(t) : undefined; })();
 
 const tradeOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 /** What a settlement's ground holds: its own site, its animals, and the nearest neighbouring places. */
@@ -200,11 +206,12 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
 /** Score every open niche: ground, capacity fit, crowding, culture; the best (seeded tie) wins. */
 export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): { niche: Niche; score: number }[] {
   const culture = ctx.culture ?? {};
-  return [...NICHES, ...LANDSCAPE_NICHES, ...SPECIATED_NICHES].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
+  return [...NICHES, ...LANDSCAPE_NICHES, ...SPECIATED_NICHES, ...composedNiches(ctx)].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
     const key = n.trade.toLowerCase();
     const crowd = ctx.counts[key] ?? 0;
     const bound = LANDSCAPE_NICHES.includes(n) || SPECIATED_NICHES.includes(n);
-    const groundHits = bound ? 3 : n.ground.source === '.' ? 0.5 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
+    // Composed work is grounded by a living lineage in reach; universal wildcards earn almost nothing.
+    const groundHits = bound ? 3 : n.composed ? 2.5 : n.ground.source === '.' ? 0.25 : (ctx.ground.match(new RegExp(n.ground.source, 'gi'))?.length ?? 0);
     if (!groundHits) return { niche: n, score: -99 };
     const fit = (Object.keys(n.fit) as Capacity[]).reduce((t, k) => t + (n.fit[k] ?? 0) * cap[k], 0);
     // Crowding: the first practitioner is welcome, each further one shares a thinner living.
