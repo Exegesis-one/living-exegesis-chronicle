@@ -1,9 +1,9 @@
 {
   "version": "provenance-audit-v1",
-  "seeds": 3,
+  "seeds": 30,
   "seedRule": "rng(1000 + i*7919)",
   "prehistoryTicks": 240,
-  "communities": 11,
+  "communities": 88,
   "instrumented": [
     "functional-niches.ts pressure ranking",
     "civilization-metabolism.ts apparatus niche"
@@ -17,68 +17,91 @@
   ],
   "outcome": {
     "topPressureNiche": {
-      "Transit": 9,
-      "Observation": 2
+      "Transit": 64,
+      "Observation": 19,
+      "Energy": 5
     },
-    "apparatusProposals": 7,
+    "apparatusProposals": 66,
     "apparatusNiche": {
-      "Transit": 5,
-      "Observation": 2
+      "Transit": 48,
+      "Observation": 17,
+      "Energy": 1
     },
-    "nichesAboveApparatusThresholdPct": 65.9
+    "nichesAboveApparatusThresholdPct": 66.6
   },
   "provenanceCompositionPct": {
-    "physical": 10.5,
+    "physical": 11.4,
     "ledger": 0,
-    "semantic": 11.7,
-    "authored-constant": 13.8,
-    "attention": 64
+    "semantic": 11.5,
+    "authored-constant": 14.2,
+    "attention": 62.9
   },
   "effectiveCausalInfluence": [
     {
-      "ablation": "class:all semantic terrain terms",
-      "flipRatePct": 36.4,
-      "inputClass": "aggregate",
-      "causalMassV1": 0.364
-    },
-    {
       "ablation": "attention multiplier (regex attention)",
-      "flipRatePct": 27.3,
+      "flipRatePct": 43.2,
       "inputClass": "aggregate",
-      "causalMassV1": 0.273
+      "causalMassV1": 0.432
     },
     {
-      "ablation": "term:Observation.wet",
-      "flipRatePct": 18.2,
-      "inputClass": "semantic",
-      "coefficient": 0.6,
-      "causalMassV1": 0.182
+      "ablation": "class:all semantic terrain terms",
+      "flipRatePct": 39.8,
+      "inputClass": "aggregate",
+      "causalMassV1": 0.398
     },
     {
       "ablation": "input:wet (all niches)",
-      "flipRatePct": 18.2,
+      "flipRatePct": 21.6,
       "inputClass": "aggregate",
-      "causalMassV1": 0.182
+      "causalMassV1": 0.216
+    },
+    {
+      "ablation": "term:Observation.wet",
+      "flipRatePct": 20.5,
+      "inputClass": "semantic",
+      "coefficient": 0.6,
+      "causalMassV1": 0.205
+    },
+    {
+      "ablation": "term:Transit.wet",
+      "flipRatePct": 9.1,
+      "inputClass": "semantic",
+      "coefficient": 0.5,
+      "causalMassV1": 0.091
     },
     {
       "ablation": "term:Observation.const",
-      "flipRatePct": 9.1,
+      "flipRatePct": 6.8,
       "inputClass": "authored-constant",
       "coefficient": 0.35,
-      "causalMassV1": 0.091
+      "causalMassV1": 0.068
+    },
+    {
+      "ablation": "term:Energy.const",
+      "flipRatePct": 4.5,
+      "inputClass": "authored-constant",
+      "coefficient": 0.3,
+      "causalMassV1": 0.045
+    },
+    {
+      "ablation": "term:Energy.empty",
+      "flipRatePct": 4.5,
+      "inputClass": "physical",
+      "coefficient": 0.7,
+      "causalMassV1": 0
     },
     {
       "ablation": "term:Transit.high",
-      "flipRatePct": 9.1,
+      "flipRatePct": 2.3,
       "inputClass": "semantic",
       "coefficient": 0.6,
-      "causalMassV1": 0.091
+      "causalMassV1": 0.023
     },
     {
       "ablation": "input:high (all niches)",
-      "flipRatePct": 9.1,
+      "flipRatePct": 2.3,
       "inputClass": "aggregate",
-      "causalMassV1": 0.091
+      "causalMassV1": 0.023
     },
     {
       "ablation": "term:Observation.losses",
@@ -134,27 +157,6 @@
       "flipRatePct": 0,
       "inputClass": "authored-constant",
       "coefficient": 0.3,
-      "causalMassV1": 0
-    },
-    {
-      "ablation": "term:Transit.wet",
-      "flipRatePct": 0,
-      "inputClass": "semantic",
-      "coefficient": 0.5,
-      "causalMassV1": 0
-    },
-    {
-      "ablation": "term:Energy.const",
-      "flipRatePct": 0,
-      "inputClass": "authored-constant",
-      "coefficient": 0.3,
-      "causalMassV1": 0
-    },
-    {
-      "ablation": "term:Energy.empty",
-      "flipRatePct": 0,
-      "inputClass": "physical",
-      "coefficient": 0.7,
       "causalMassV1": 0
     },
     {
@@ -221,60 +223,78 @@
   ],
   "sensitivityProfileOfWinner": [
     {
-      "term": "Observation.attention",
-      "meanShareOfWinnerPressurePct": 84.8,
-      "timesWinner": 2
+      "term": "Transit.attention",
+      "meanShareOfWinnerPressurePct": 83.5,
+      "timesWinner": 64
     },
     {
-      "term": "Transit.attention",
-      "meanShareOfWinnerPressurePct": 83.9,
-      "timesWinner": 9
+      "term": "Observation.attention",
+      "meanShareOfWinnerPressurePct": 83.5,
+      "timesWinner": 19
+    },
+    {
+      "term": "Energy.attention",
+      "meanShareOfWinnerPressurePct": 47.4,
+      "timesWinner": 5
+    },
+    {
+      "term": "Energy.empty",
+      "meanShareOfWinnerPressurePct": 35.8,
+      "timesWinner": 5
+    },
+    {
+      "term": "Energy.const",
+      "meanShareOfWinnerPressurePct": 16.8,
+      "timesWinner": 5
     },
     {
       "term": "Observation.wet",
-      "meanShareOfWinnerPressurePct": 9.6,
-      "timesWinner": 2
-    },
-    {
-      "term": "Transit.high",
-      "meanShareOfWinnerPressurePct": 7.2,
-      "timesWinner": 9
-    },
-    {
-      "term": "Observation.const",
-      "meanShareOfWinnerPressurePct": 5.6,
-      "timesWinner": 2
+      "meanShareOfWinnerPressurePct": 10.5,
+      "timesWinner": 19
     },
     {
       "term": "Transit.wet",
-      "meanShareOfWinnerPressurePct": 5.2,
-      "timesWinner": 9
+      "meanShareOfWinnerPressurePct": 7.1,
+      "timesWinner": 64
+    },
+    {
+      "term": "Observation.const",
+      "meanShareOfWinnerPressurePct": 6.1,
+      "timesWinner": 19
+    },
+    {
+      "term": "Transit.high",
+      "meanShareOfWinnerPressurePct": 5,
+      "timesWinner": 64
     },
     {
       "term": "Transit.const",
-      "meanShareOfWinnerPressurePct": 3.6,
-      "timesWinner": 9
+      "meanShareOfWinnerPressurePct": 4.4,
+      "timesWinner": 64
     },
     {
       "term": "Observation.losses",
       "meanShareOfWinnerPressurePct": 0,
-      "timesWinner": 2
+      "timesWinner": 19
     }
   ],
   "groundAggregation": {
     "wetPct": {
-      "aggregate8Place": 90.9,
-      "siteOnly": 36.4
+      "aggregate8Place": 97.7,
+      "siteOnly": 62.5
     },
     "highPct": {
-      "aggregate8Place": 81.8,
-      "siteOnly": 0
+      "aggregate8Place": 51.1,
+      "siteOnly": 1.1
     },
-    "winnerFlipsWhenSiteOnlyPct": 9.1,
+    "winnerFlipsWhenSiteOnlyPct": 5.7,
     "siteOnlyTopPressureNiche": {
-      "Transit": 8,
+      "Transit": 61,
       "Measurement": 1,
-      "Observation": 2
+      "Observation": 17,
+      "Energy": 6,
+      "Memory": 2,
+      "Agriculture": 1
     }
   }
 }

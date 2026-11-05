@@ -97,13 +97,10 @@ for (let i = 0; i < N; i++) {
     for (const n of FUNCTIONAL_NICHES) { nichesTotal++; if (p[n] >= APPARATUS_THRESHOLD) aboveThreshold++; }
     for (const [k, knock] of Object.entries(ablations)) if (top(pressures(inp, prof.attention, prof.capacity, knock)) !== win) flips[k]++;
     // Sensitivity: share of the winner's pressure carried by each term, plus the attention-multiplier share.
-    const mult = (ATTENTION_FLOOR + prof.attention[win]) / (1 + prof.capacity[win]);
     const parts = TERMS.filter(t => t.niche === win).map(t => [t.id, t.coefficient * inp[t.input] * ATTENTION_FLOOR / (1 + prof.capacity[win])] as const);
     const attnPart = p[win] - parts.reduce((v, [, x]) => v + x, 0);
     for (const [id, x] of [...parts, [`${win}.attention`, attnPart] as const]) { const r = sens[id] ??= { sum: 0, n: 0 }; r.sum += x / Math.max(1e-9, p[win]); r.n++; }
-    // Composition: across all niches, magnitude of each term in the demand sum (pre-multiplier) and attention's share of the multiplier.
-    // Same decomposition as sensitivity: each demand term at the 0.25 floor, attention carries the remainder.
-    void mult;
+    // Composition across all niches, same decomposition as sensitivity: each demand term at the 0.25 floor, attention carries the remainder.
     for (const t of TERMS) comp[t.inputClass] += t.coefficient * inp[t.input] * ATTENTION_FLOOR / (1 + prof.capacity[t.niche]);
     comp.attention += FUNCTIONAL_NICHES.reduce((v, n) => v + p[n] * prof.attention[n] / (ATTENTION_FLOOR + prof.attention[n]), 0);
     // groundOf aggregation audit: does reading only the community's own site change the terrain tags and the winner?
