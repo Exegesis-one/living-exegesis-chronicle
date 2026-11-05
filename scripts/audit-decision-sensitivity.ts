@@ -6,7 +6,7 @@
 //   4. Arbitration            settleAmongNeighbours() ruling outcome    (dispute.ts)
 // Method: perturb a copy of real state, re-run the decision, count winner flips.
 //   Crisis Leverage  — hunger (food 0), death (+2 deaths), crime (+2 crimes), resentment (+6).
-//   Persistence      — flip rate when accumulated history (ledger events + community rulings) is erased.
+//   Persistence      — flip rate when accumulated history is erased: ledger (events + rulings) and, separately, social memory (bonds, recollections, motif vectors).
 //   State feedback   — flip rate when prior assignments (occupation counts) are erased; occupations only.
 //   Menu Ceiling     — reachable outcome alphabet: authored entries the decision can return vs. composed ones.
 //   Loop Closure     — STATIC CODE TRACE (not measured): does the output write state the same decision later reads?
@@ -34,6 +34,7 @@ const PERTURB: Record<string, Perturb> = {
   death: inject('death'),
   crime: inject('crime'),
   resentment: (s, g) => withWorld(s, w => ({ communities: w.communities.map(x => x.id === g.id ? { ...x, resentment: (x.resentment ?? 0) + 6 } : x) })),
+  socialMemoryErased: (s, g) => ({ ...s, characters: s.characters.map(c => g.residents.includes(c.id) ? { ...c, bonds: {}, recollections: [], lasting: [], motifVector: {} } : c) }),
   historyErased: (s, g) => withWorld(s, w => ({ events: w.events.filter(e => e.settlementId !== g.id), communities: w.communities.map(x => x.id === g.id ? { ...x, rulings: [] } : x) })),
 };
 const CRISES = ['hunger', 'death', 'crime', 'resentment'] as const;
@@ -62,7 +63,7 @@ const SITES: Site[] = [
 
 const N = Number(process.argv[2] ?? 6), PRE = Number(process.argv[3] ?? 240);
 type Tally = { cases: number; fired: number; flips: Record<string, number>; outcomes: Record<string, number> };
-const tally: Record<string, Tally> = Object.fromEntries(SITES.map(x => [x.id, { cases: 0, fired: 0, flips: { ...Object.fromEntries([...CRISES, 'historyErased', 'assignmentsErased'].map(k => [k, 0])) }, outcomes: {} }]));
+const tally: Record<string, Tally> = Object.fromEntries(SITES.map(x => [x.id, { cases: 0, fired: 0, flips: { ...Object.fromEntries([...CRISES, 'historyErased', 'socialMemoryErased', 'assignmentsErased'].map(k => [k, 0])) }, outcomes: {} }]));
 const authoredTrades = new Set([...NICHES, ...LANDSCAPE_NICHES, ...SPECIATED_NICHES].map(n => n.trade.toLowerCase()));
 let communities = 0, occupationComposedWins = 0, occupationWins = 0;
 const t0 = Date.now();
@@ -76,7 +77,7 @@ for (let i = 0; i < N; i++) {
       const base = c.run(s, g); if (base === undefined && site.id !== 'Cultural speciation') continue;
       T.fired += base !== undefined ? 1 : 0; T.outcomes[base ?? '(none)'] = (T.outcomes[base ?? '(none)'] ?? 0) + 1;
       if (site.id === 'Occupation assignment' && base) { occupationWins++; if (!authoredTrades.has(base)) occupationComposedWins++; }
-      for (const k of [...CRISES, 'historyErased'] as const) { const s2 = PERTURB[k](s, g); if (c.run(s2, comm(s2, g.id)) !== base) T.flips[k]++; }
+      for (const k of [...CRISES, 'historyErased', 'socialMemoryErased'] as const) { const s2 = PERTURB[k](s, g); if (c.run(s2, comm(s2, g.id)) !== base) T.flips[k]++; }
       if (site.id === 'Occupation assignment') {
         const me = s.characters.find(x => x.id === c.label)!, ctx = nicheContext(s, g);
         if (rankNiches(capacitiesOf(me), { ...ctx, counts: {} }, 7000 + site.cases(s, g).findIndex(x => x.label === c.label))[0]?.niche.trade.toLowerCase() !== base) T.flips.assignmentsErased++;
@@ -103,14 +104,14 @@ const MENU: Record<string, { ceiling: string; alphabet: number | string; note: s
 const rows = SITES.map(({ id }) => {
   const T = tally[id], d = T.fired || T.cases;
   const crisis = Object.fromEntries(CRISES.map(k => [k, pct(T.flips[k], d)])) as Record<string, number>;
-  const maxCrisis = Math.max(...Object.values(crisis)), persistence = pct(T.flips.historyErased, d);
+  const maxCrisis = Math.max(...Object.values(crisis)), social = pct(T.flips.socialMemoryErased, d), persistence = Math.max(pct(T.flips.historyErased, d), social);
   return {
     subsystem: id, cases: T.cases, fired: T.fired,
-    persistence: { band: band(persistence), historyErasureFlipPct: persistence, ...(id === 'Occupation assignment' ? { assignmentErasureFlipPct: pct(T.flips.assignmentsErased, d) } : {}) },
+    persistence: { band: band(persistence), historyErasureFlipPct: pct(T.flips.historyErased, d), socialMemoryErasureFlipPct: social, ...(id === 'Occupation assignment' ? { assignmentErasureFlipPct: pct(T.flips.assignmentsErased, d) } : {}) },
     crisisLeverage: { band: band(maxCrisis), flipPct: crisis },
     loopClosure: { band: LOOP[id].closure, method: 'static code trace (not measured)', trace: LOOP[id].trace },
     menuCeiling: MENU[id],
-    distinctOutcomes: Object.keys(T.outcomes).length,
+    distinctOutcomes: Object.keys(T.outcomes).length, outcomeKinds: Object.fromEntries(Object.entries(T.outcomes).map(([k, v]) => [k.replace(/:.*/, ''), v]).reduce((m, [k, v]) => m.set(k as string, (m.get(k as string) ?? 0) + (v as number)), new Map<string, number>())),
   };
 });
 const report = {
@@ -118,7 +119,7 @@ const report = {
   caveats: ['Perturbations are single-step injections on a snapshot; they measure immediate decision control, not long-run dynamics.', 'Loop Closure and Menu Ceiling bands are code-traced, not measured.', 'Bands: High ≥25%, Medium ≥8%, Low >0%, None = 0% flips.'],
   consequenceArchitecture: rows,
   rankings: {
-    byPersistence: [...rows].sort((a, b) => b.persistence.historyErasureFlipPct - a.persistence.historyErasureFlipPct).map(r => `${r.subsystem} ${r.persistence.historyErasureFlipPct}%`),
+    byPersistence: [...rows].sort((a, b) => Math.max(b.persistence.historyErasureFlipPct, b.persistence.socialMemoryErasureFlipPct) - Math.max(a.persistence.historyErasureFlipPct, a.persistence.socialMemoryErasureFlipPct)).map(r => `${r.subsystem} ledger ${r.persistence.historyErasureFlipPct}% / social ${r.persistence.socialMemoryErasureFlipPct}%`),
     byCrisisLeverage: [...rows].sort((a, b) => Math.max(...Object.values(b.crisisLeverage.flipPct)) - Math.max(...Object.values(a.crisisLeverage.flipPct))).map(r => `${r.subsystem} ${Math.max(...Object.values(r.crisisLeverage.flipPct))}%`),
   },
 };

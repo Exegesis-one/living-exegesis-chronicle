@@ -1,10 +1,10 @@
 {
   "version": "decision-sensitivity-v1",
-  "seeds": 2,
+  "seeds": 6,
   "seedRule": "rng(1000 + i*7919)",
   "prehistoryTicks": 240,
-  "communities": 10,
-  "runtimeSec": 8,
+  "communities": 14,
+  "runtimeSec": 22,
   "caveats": [
     "Perturbations are single-step injections on a snapshot; they measure immediate decision control, not long-run dynamics.",
     "Loop Closure and Menu Ceiling bands are code-traced, not measured.",
@@ -13,11 +13,12 @@
   "consequenceArchitecture": [
     {
       "subsystem": "Functional pressures",
-      "cases": 10,
-      "fired": 10,
+      "cases": 14,
+      "fired": 14,
       "persistence": {
         "band": "None",
-        "historyErasureFlipPct": 0
+        "historyErasureFlipPct": 0,
+        "socialMemoryErasureFlipPct": 0
       },
       "crisisLeverage": {
         "band": "None",
@@ -38,24 +39,29 @@
         "alphabet": 8,
         "note": "fixed authored niche list"
       },
-      "distinctOutcomes": 2
+      "distinctOutcomes": 2,
+      "outcomeKinds": {
+        "Transit": 11,
+        "Observation": 3
+      }
     },
     {
       "subsystem": "Occupation assignment",
-      "cases": 40,
-      "fired": 40,
+      "cases": 72,
+      "fired": 72,
       "persistence": {
         "band": "None",
         "historyErasureFlipPct": 0,
-        "assignmentErasureFlipPct": 57.5
+        "socialMemoryErasureFlipPct": 0,
+        "assignmentErasureFlipPct": 69.4
       },
       "crisisLeverage": {
         "band": "Low",
         "flipPct": {
           "hunger": 0,
           "death": 0,
-          "crime": 2.5,
-          "resentment": 7.5
+          "crime": 1.4,
+          "resentment": 4.2
         }
       },
       "loopClosure": {
@@ -66,25 +72,68 @@
       "menuCeiling": {
         "ceiling": "High",
         "alphabet": "114 authored + composed",
-        "note": "composed share of winners 55%"
+        "note": "composed share of winners 75%"
       },
-      "distinctOutcomes": 23
+      "distinctOutcomes": 40,
+      "outcomeKinds": {
+        "geter eanham renderer": 2,
+        "alterneth saphagnridge twiner": 5,
+        "charcoal burner": 1,
+        "sliabab sliabwell twiner": 2,
+        "herbalist": 2,
+        "pedlar": 2,
+        "cranneth getridge stripper": 1,
+        "peat cutter": 1,
+        "lime burner": 1,
+        "wildfowler": 1,
+        "sliabe sliabford twiner": 2,
+        "proto scientist": 3,
+        "horse breaker": 2,
+        "goatherd": 2,
+        "reed cutter": 1,
+        "wedgan tetby smoker": 1,
+        "cranna crannwell twiner": 1,
+        "woodcutter": 2,
+        "geto getcroft smoker": 3,
+        "cranne wiskby twiner": 2,
+        "wiske wiskcroft stripper": 1,
+        "wiskow wiskwell stripper": 1,
+        "cranneth wiskham stripper": 1,
+        "fawiler eanmore renderer": 3,
+        "eanan realtwood twiner": 3,
+        "crannis blatwood stripper": 2,
+        "geten getcombe renderer": 2,
+        "realtlt realtthorne stripper": 1,
+        "gett getthorne renderer": 1,
+        "realteth realtby cracker": 1,
+        "garden realtlt realtthorne twiner": 1,
+        "getan getwell stripper": 1,
+        "whorleth ringedcroft twiner": 1,
+        "wedgen tetridge smoker": 2,
+        "capsuleth ringedcroft stripper": 3,
+        "geter eanridge renderer": 1,
+        "succulul alternmore stripper": 2,
+        "geto fawilcroft smoker": 3,
+        "eann getcombe twiner": 2,
+        "solasow crannwood twiner": 3
+      }
     },
     {
       "subsystem": "Cultural speciation",
-      "cases": 226,
-      "fired": 34,
+      "cases": 692,
+      "fired": 101,
       "persistence": {
         "band": "None",
-        "historyErasureFlipPct": 0
+        "historyErasureFlipPct": 0,
+        "socialMemoryErasureFlipPct": 0
       },
       "crisisLeverage": {
         "band": "Medium",
         "flipPct": {
           "hunger": 0,
-          "death": 11.8,
+          "death": 23.8,
           "crime": 0,
-          "resentment": 11.8
+          "resentment": 15.8
         }
       },
       "loopClosure": {
@@ -97,15 +146,25 @@
         "alphabet": 17,
         "note": "TRADE_BRANCHES children only"
       },
-      "distinctOutcomes": 7
+      "distinctOutcomes": 7,
+      "outcomeKinds": {
+        "(none)": 591,
+        "tanner": 20,
+        "marsh-fowler": 30,
+        "cave delver": 36,
+        "interior fitter": 6,
+        "glossator": 4,
+        "eel trapper": 5
+      }
     },
     {
       "subsystem": "Arbitration",
-      "cases": 9,
-      "fired": 9,
+      "cases": 25,
+      "fired": 25,
       "persistence": {
-        "band": "None",
-        "historyErasureFlipPct": 0
+        "band": "High",
+        "historyErasureFlipPct": 0,
+        "socialMemoryErasureFlipPct": 84
       },
       "crisisLeverage": {
         "band": "None",
@@ -126,19 +185,23 @@
         "alphabet": "asker / interjector / common / self-help × residents",
         "note": "stance set is small but winners are realized people"
       },
-      "distinctOutcomes": 2
+      "distinctOutcomes": 2,
+      "outcomeKinds": {
+        "self-help": 19,
+        "informal": 6
+      }
     }
   ],
   "rankings": {
     "byPersistence": [
-      "Functional pressures 0%",
-      "Occupation assignment 0%",
-      "Cultural speciation 0%",
-      "Arbitration 0%"
+      "Arbitration ledger 0% / social 84%",
+      "Functional pressures ledger 0% / social 0%",
+      "Occupation assignment ledger 0% / social 0%",
+      "Cultural speciation ledger 0% / social 0%"
     ],
     "byCrisisLeverage": [
-      "Cultural speciation 11.8%",
-      "Occupation assignment 7.5%",
+      "Cultural speciation 23.8%",
+      "Occupation assignment 4.2%",
       "Functional pressures 0%",
       "Arbitration 0%"
     ]
