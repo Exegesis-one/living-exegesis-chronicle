@@ -65,7 +65,7 @@ export interface Niche {
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number; /** Built from a lineage in reach × an operation its matter affords. */ composed?: boolean;
 }
-export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime | undefined }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
+export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime | undefined }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; /** Residents whose food is exhausted (same default as `lifeOf`: food 3 when unrecorded). */ hunger?: number; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
 export const NICHES: Niche[] = [
   { trade: 'Fisher', ground: /coast|river|lake|trout|pike|shallow|inlet|creek/i, fit: { brawn: 1 }, gathers: ['fish'], kit: 'hemp fishing net and bone netting needle', building: 'fish weir with drying frames', detail: 'with wattle fences across the run' },
@@ -199,6 +199,8 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
     generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
     landscapeTrades: landscapeTradeStatus(apparatusWorks(s, community)),
     speciated: speciatedTrades(s, community),
+    // Mirrors lifeOf() (livelihood.ts imports this module, so the default is inlined): unrecorded food is 3.
+    hunger: people.filter(c => c.diedAt === undefined && (c.life?.food ?? 3) <= 0).length,
     ...(community.culture ? { culture: community.culture } : {}),
   };
 }
@@ -219,7 +221,10 @@ export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue
     const cued = cue && new RegExp(n.ground.source, 'i').test(cue) && n.ground.source !== '.' ? 1 : 0;
     const taste = n.illicit ? -(culture.order ?? 0) - (culture.piety ?? 0) * 0.5 + (culture.revelry ?? 0) * 0.5 : /saloon|race|brew/.test(n.building) ? (culture.revelry ?? 0) : n.trade === 'Constable' ? (culture.order ?? 0) : 0;
     const jitter = ((hash(`${seed}#${key}`) >>> 0) % 100) / 100;
-    return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + jitter };
+    // Crisis magnitude pulls labour after the gate opens: the gate says a need exists, these say how badly.
+    const disorderPull = /constable|watch|investigator|patrol/i.test(n.trade) ? Math.min(3, (ctx.crimes ?? 0) * 0.4 + ctx.resentment * 0.25) : 0;
+    const subsistencePull = (ctx.hunger ?? 0) > 0 && n.gathers.some(g => g === 'fish' || g === 'meat' || g === 'grain' || g === 'herbs') ? Math.min(2.5, (ctx.hunger ?? 0) * 0.5) : 0;
+    return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + disorderPull + subsistencePull + jitter };
   }).filter(x => x.score > -50).sort((a, b) => b.score - a.score || a.niche.trade.localeCompare(b.niche.trade));
 }
 export function chooseNiche(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): Niche {
