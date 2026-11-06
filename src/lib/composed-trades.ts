@@ -157,6 +157,20 @@ export function parseComposedTrade(trade: string): Omit<ComposedTrade, 'sourceId
   return { trade, regime: hit.regime, gathers: gathersOf(hit.regime, 'food', 'flora'), kit: hit.tool, building: `${species} ${hit.place}`, detail: `with ${species} laid out for ${hit.process}`, citation: hit.citation };
 }
 
+/** A parallel local word for an already-composed trade: drawn from the same real corpus pool and
+ *  manner class as the trade's own agent noun, but via an independent seed, so it usually differs from
+ *  the trade's own name. Fixes `lexicon.ts`'s "one shared local term per trade": previously that term
+ *  was just the trade's own name split into characters and rejoined (vacuous — "X" names X). Undefined
+ *  for a non-composed (authored/civic) trade: honest failure, not a fabricated word for a trade with no
+ *  real regime to draw one from. */
+export function lexiconWordFor(trade: string, seed: string): string | undefined {
+  const hit = parseComposedTrade(trade);
+  if (!hit) return undefined;
+  const words = MANNER_WORDS[hit.regime];
+  if (!words.length) return undefined;
+  return words[(hash(`lex#${seed}`) >>> 0) % words.length]!;
+}
+
 /** A composed trade's own citation, for the Occupation entry that names it: the real sentence whose
  *  word licensed the trade, not the resident's unrelated founding reading. `baseNote` is kept as the
  *  entry's leading sentence; the quoted source line is appended so the citation stays genuinely

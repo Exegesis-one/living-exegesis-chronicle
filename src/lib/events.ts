@@ -130,6 +130,12 @@ export function ledgerOf(s: AmnesiacState): WorldEvent[] {
   const clean = events.some(isConversationEvent) ? events.filter(e => !isConversationEvent(e)) : events;
   ledgerCache.set(events, clean); return clean;
 }
+/** The event's own witness still living in this world, or undefined. Shared by etiology genesis and
+ *  transmission so both agree on what "a living witness remains" actually means, rather than each
+ *  reimplementing its own (possibly inconsistent) check. */
+export function livingWitnessOf(e: WorldEvent, s: AmnesiacState): string | undefined {
+  return e.witnesses?.find(id => { const c = s.characters.find(c => c.id === id); return c !== undefined && c.diedAt === undefined; });
+}
 export function recordWorldEvent(s: AmnesiacState, event: WorldEvent): AmnesiacState {
   if (isConversationEvent(event)) return recordConversation(s, conversationRecord(event));
   s = separateConversationHistory(s);

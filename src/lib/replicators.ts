@@ -10,6 +10,7 @@ import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
 import { composeOral, realizeOral, type OralGeometry } from './oral-atoms';
 import type { SchemaKind } from './schemas';
+import { lexiconWordFor } from './composed-trades';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform' | 'style' | 'doctrine';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
@@ -113,8 +114,12 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     const trade = tradeOf(c); const origin: Origin = { kind: 'work', personId: c.id, entryIndex: index };
     const methodIndex = Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(trade)));
     add({ ...base(`rep-work-${c.id}-${index}`, c, origin, 0.9, 0.25), domain: 'technique', payload: { trade, methodIndex, steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } }, [c.id]);
-    // One shared term per local trade, not a duplicated dictionary on every card.
-    add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: trade.split(''), drift: 0 } }, [c.id]);
+    // One shared term per local trade, not a duplicated dictionary on every card. The term is a real,
+    // independently-drawn corpus word of the trade's own manner (lexiconWordFor), not the trade's own
+    // name split into characters and rejoined — that was vacuous ("X" names X). A trade with no real
+    // regime to draw from (authored/civic trades) honestly gets no local-coinage lexicon entry yet.
+    const word = lexiconWordFor(trade, `${c.communityId}:${trade}`);
+    if (word) add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: [...word], drift: 0 } }, [c.id]);
   }
   const events = ledgerOf(s);
   // History can receive an older dated record; IDs, never an array cursor, establish novelty.
@@ -129,7 +134,14 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     else if (/flood|blight|death|omen|wreck|raid|crime|dispute|harvest/.test(e.kind)) {
       const g = s.world.communities.find(g => g.id === e.settlementId);
       const oral = g ? composeOral(e, g) : undefined;
-      add({ ...b, domain: 'etiology', payload: { eventId: e.id, cause: 'unknown', operator: 'account', ...(oral ? { oral } : {}) } }, witnesses);
+      // Real event state, not a fixed stamp: a known actor means it was someone's conduct; an omen
+      // kind is literally a warning sign; otherwise it's honestly unknown rather than guessed.
+      // ('ancestral' isn't reachable here: `witnesses` above is already required non-empty for this
+      // replicator to be created at all, so a genesis etiology always has a live, eligible witness by
+      // construction — 'ancestral' is a real transition only once that witness later dies, handled in
+      // transmission.ts's drift step below, not a possibility at first telling.)
+      const cause = e.actorId ? 'conduct' : e.kind === 'omen' ? 'warning' : 'unknown';
+      add({ ...b, domain: 'etiology', payload: { eventId: e.id, cause, operator: 'account', ...(oral ? { oral } : {}) } }, witnesses);
     }
   }
   for (const g of s.world.communities) {

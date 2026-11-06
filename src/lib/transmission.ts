@@ -10,7 +10,7 @@ import { customAccount } from './superstition';
 import { composeOral, driftOral, habitFromOral, realizeOral, type OralReceipt } from './oral-atoms';
 import { chronicleYear } from './amnesiac';
 import { kinAge } from './kinship';
-import { ledgerOf } from './events';
+import { ledgerOf, livingWitnessOf } from './events';
 import { acquireMnemonics, choralReinforcement, mnemonicProtection, type PerformanceContext, type PerformanceKind } from './oral-mnemonics';
 import { planOralPerformance } from './oral-performance';
 import { WORK_METHODS } from './work-method';
@@ -41,19 +41,39 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
       if (child) return { ...common, domain: 'technique', payload: { ...n.payload, trade: child, methodIndex: Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(child))), steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } };
       const removable = n.payload.steps.filter(step => step === 'inspect' || step === 'test'); const step = removable[h % Math.max(1, removable.length)]; return { ...common, domain: 'technique', payload: { ...n.payload, steps: step ? n.payload.steps.filter(s => s !== step) : ['inspect', 'prepare', 'work', 'test'], shortcut: step ? n.payload.shortcut + 1 : 0 } }; }
     case 'precedent': { const scopes = ['parties', 'households', 'settlement', 'strangers'] as const; return { ...common, domain: 'precedent', payload: { ...n.payload, scope: scopes[Math.min(3, scopes.indexOf(n.payload.scope) + 1)] ?? 'strangers', force: 'obligation' } }; }
-    case 'etiology': { if (n.payload.oral) return { ...common, domain: 'etiology', payload: { ...n.payload, oral: driftOral(n.payload.oral, n.id, n.payload.eventId), operator: 'omission', cause: 'unknown' } }; const operators = ['omission', 'conventionalization', 'rationalization', 'importation'] as const; const operator = operators[h % 4] ?? 'omission'; const e = s.world?.events?.find(e => e.id === n.payload.eventId); const anchor = e?.witnesses?.find(id => s.characters.some(c => c.id === id)); return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
+    case 'etiology': { if (n.payload.oral) return { ...common, domain: 'etiology', payload: { ...n.payload, oral: driftOral(n.payload.oral, n.id, n.payload.eventId), operator: 'omission', cause: 'unknown' } };
+      const e = s.world?.events?.find(e => e.id === n.payload.eventId);
+      // Real gate, not a bare round-robin: while the event still has a living witness, the story can
+      // still be corrected, so only its detail erodes (omission); only once no living witness remains
+      // does it genuinely leave direct memory and become free to harden into a fuller distortion.
+      const anchor = e ? livingWitnessOf(e, s) : undefined;
+      const operators = (anchor ? ['omission'] : ['conventionalization', 'rationalization', 'importation']) as const;
+      const operator = operators[h % operators.length] ?? 'omission';
+      return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
     case 'ritual': {
       const g = s.world?.communities.find(g => g.id === n.payload.communityId), custom = g?.customs[n.payload.customIndex]?.atomic;
+      // Real signal already used elsewhere for this exact choice (concresce() at line ~87 below): a
+      // ritual actually bound to a technique replicator is evidence it's craft-practiced; absent that,
+      // 'household' is the honest default rather than a coin flip standing in for missing evidence.
+      const craftBound = n.payload.binding?.domain === 'technique';
       if (custom) {
         const account = customAccount(custom, g?.atomic?.history);
-        return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: account.type === 'oscillating' ? 'season' : account.stage === 'folk religion' || account.stage === 'theology' ? 'daily' : 'occasion', participation: account.stage === 'folk religion' || account.stage === 'theology' ? 'neighbours' : h % 2 ? 'household' : 'craft' } };
+        return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: account.type === 'oscillating' ? 'season' : account.stage === 'folk religion' || account.stage === 'theology' ? 'daily' : 'occasion', participation: account.stage === 'folk religion' || account.stage === 'theology' ? 'neighbours' : craftBound ? 'craft' : 'household' } };
       }
-      const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: h % 2 ? 'household' : 'craft' } };
+      const frequencies = ['occasion', 'season', 'daily'] as const; return { ...common, domain: 'ritual', payload: { ...n.payload, frequency: frequencies[(frequencies.indexOf(n.payload.frequency) + 1) % 3] ?? 'occasion', participation: craftBound ? 'craft' : 'household' } };
     }
     case 'architecture': {
       // Foreign contact: a form carried into another settlement crosses with local ways rather than copying.
       if (listener.communityId && listener.communityId !== n.communityId && !n.payload.hybridOf) return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: 'hybrid', hybridOf: n.communityId } };
-      return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: h % 2 ? 'reuse-stock' : 'omit-finish', communal: !n.payload.communal } };
+      // Same-community retelling: reuse the real building/community state architecture-styles.ts
+      // already derives from, rather than a coin flip. A community under real strain (same resentment
+      // threshold Constable's own eligibility uses) cuts corners on finishing; otherwise retellings
+      // settle toward steady salvage/reuse. `communal` tracks whether the actual building is a
+      // shared-use kind, not an unconditional toggle with nothing behind it.
+      const b = s.world?.buildings?.find(b => b.id === n.payload.buildingId);
+      const g = s.world?.communities.find(g => g.id === (b?.communityId ?? n.communityId));
+      const strained = (g?.resentment ?? 0) >= 4;
+      return { ...common, domain: 'architecture', payload: { ...n.payload, adaptation: strained ? 'omit-finish' : 'reuse-stock', communal: b ? b.kind === 'hall' : n.payload.communal } };
     }
     case 'style': return { ...common, domain: 'style', payload: { ...n.payload, elaboration: unit(n.payload.elaboration + (h % 2 ? 0.08 : -0.08)) } };
     case 'doctrine': {
