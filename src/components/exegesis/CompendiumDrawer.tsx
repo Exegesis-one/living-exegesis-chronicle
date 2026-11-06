@@ -12,6 +12,7 @@ import { BuildingGlyph } from './SettlementBuildings';
 import { SpecimenPlate } from './SpecimenPlate';
 import { perceptionOf } from '@/lib/perception';
 import { WikiLink, WikiScope } from './WikiLink';
+import { TranslationDossierPanel } from './TranslationDossierPanel';
 
 const TITLES = { material: 'Substance & handling', social: 'People & practice', institutional: 'Power & obligations', mythic: 'Belief & remembrance' };
 export function IllustrationCard({ s, entry }: { s: AmnesiacState; entry: CompendiumEntry }) {
@@ -50,6 +51,7 @@ export function CompendiumDrawer({ s, entry, onClose, onFollow, onBack, onAsk }:
     {onBack && <Button variant="ghost" size="icon" title="Previous entry" aria-label="Previous entry" className="mb-3" onClick={onBack}><ArrowLeft /></Button>}
     <p className="mb-4"><WikiLink term={{entityId:entry.entityId,text:entry.entityText}}>Open the full account</WikiLink></p>
     <IllustrationCard s={s} entry={entry} />
+    {entry.dossier && <TranslationDossierPanel d={entry.dossier} />}
     {(['material', 'social', 'institutional', 'mythic'] as const).map(kind => <section key={kind} className="mb-5 border-b border-ink/20 pb-4"><h3 className="mb-2 text-lg">{TITLES[kind]}</h3>{entry.layers.filter(l => l.kind === kind).map(l => <div key={l.basisId} className="mb-3"><p className="break-words leading-relaxed"><LinkedText text={l.text} terms={entry.linkedTerms} onFollow={onFollow} /></p><p className="label mt-1 text-indigo">{l.provenance}</p></div>)}{!entry.layers.some(l => l.kind === kind) && <p className="text-sm italic text-muted-foreground">{kind === 'institutional' ? 'No account entrusted to you.' : 'No further account offered.'}</p>}</section>)}
     <Button variant="outline" className="h-auto w-full whitespace-normal" onClick={() => { onClose(); onAsk(`What do you know about ${entry.entityText}?`); }}>Ask {entry.residentName.split(' ')[0]} about this</Button>
   </SheetContent></Sheet></WikiScope>;

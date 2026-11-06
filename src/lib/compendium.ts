@@ -20,6 +20,7 @@ import { worldModelOf } from './sellarsian';
 import { termsFor } from './folio-lexicon';
 import { heritageOf } from './corpus-reasoning';
 import { ledgerOf } from './events';
+import { translationDossier, vernacularOf, type TranslationDossier } from './translation-dossier';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
 export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; provenance: string; confidence: number; basisId: string; schema?: SchemaKind; proposition?: { subject: string; predicate: string; value: string } }
@@ -27,7 +28,7 @@ export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; prov
 export type ContactKind = 'direct' | 'inherited' | 'fossil';
 export interface Contact { kind: ContactKind; why: string }
 export interface LinkedTerm { entityId: string; text: string; kind: 'person' | 'place' | 'building' | 'specimen' | 'item' | 'concept' | 'practice'; contact?: Contact }
-export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; contact?: Contact; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number } }
+export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; contact?: Contact; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number }; dossier?: TranslationDossier }
 export interface CompendiumObservation { id: string; tick: number; entry: CompendiumEntry }
 const jobOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 export const subjectKeyOf = (t: string) => t.toLowerCase().replace(/^(?:the|a|an|our|my)\s+/, '').replace(/[^a-z\s'-]/g, '').trim().split(/\s+/).map(normalise).join(' ');
@@ -81,6 +82,11 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
     if (n.domain === 'etiology' && n.payload.oral && !receipt && n.originPersonId !== c.id) continue;
     const contact: Contact = n.originPersonId === c.id ? { kind: 'direct', why: 'Their own making' } : source ? { kind: 'inherited', why: `Received from ${characterName(source, 0)}` } : { kind: 'fossil', why: 'Kept, but nobody remembers who passed it on' };
     add({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice', contact });
+  }
+  // Vernacular sound-words inside names of things they actually hold or live beside.
+  for (const t of [...out]) if (t.kind === 'item' || t.kind === 'building') {
+    const v = vernacularOf(t.text);
+    if (v) add({ entityId: `vernacular:${v.toLowerCase()}`, text: v, kind: 'concept', contact: { kind: 'direct', why: `A local word in the name ${t.text}` } });
   }
   
   return out;
@@ -156,6 +162,9 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
       const bond = c.bonds?.[p.id] ?? 0;
       if (bond) add('social', bond > 0 ? 'I look for a familiar ally in their words.' : 'I watch their promises closely; there is grievance between us.', 'Personal relationship, not a verdict', 0.6, `bond:${c.id}:${p.id}`);
       for(const posit of worldModelOf(s,c).posits.filter(n=>n.aboutId===p.id).slice(0,5)) add('social',posit.claim,`${posit.intake ?? 'Inherited'} personal interpretation · ${posit.heritage}`,posit.confidence,posit.id);
+    } else if (term.entityId.startsWith('vernacular:')) {
+      const named = terms.filter(t => (t.kind === 'item' || t.kind === 'building') && vernacularOf(t.text) === term.text);
+      add('material', `A word of ${g.name}'s speech, heard in the name${named.length === 1 ? '' : 's'} ${named.map(t => t.text).join(', ')}. It has no English equal; the nearest plain words leave things out.`, 'Local naming sound, not a definition', 0.6, term.entityId);
     } else if (item) {
       add('material', item.description, item.owner.id === c.id ? 'Own possession' : 'Seen locally', item.owner.id === c.id ? 0.9 : 0.6, item.id);
     } else if (term.kind === 'place') {
@@ -203,6 +212,8 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   if (!layers.length) add('material', `I cannot give an account of ${entityText} from my own life${g ? ` in ${g.name}` : ''}.`, 'Knowledge boundary', 0, `unknown:${subject}`);
   const prose = layers.map(l => l.text).join(' ');
   const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);
+  const vern = term?.entityId.startsWith('vernacular:') || ((term?.kind === 'item' || term?.kind === 'building') && vernacularOf(term.text));
+  const dossier = g && vern ? translationDossier(s, g, term?.kind === 'item' ? 'commodity' : term?.kind === 'building' ? 'property' : undefined) : undefined;
   return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms, ...(term?.contact ? { contact: term.contact } : {}),
-    ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}) };
+    ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}), ...(dossier ? { dossier } : {}) };
 }
