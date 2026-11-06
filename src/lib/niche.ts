@@ -10,7 +10,7 @@ import { resourcesAt } from './living-natural-history';
 import { activeApparatusEffects } from './functional-niches';
 import { LANDSCAPE_TRADES, apparatusWorks, landscapeTradeStatus } from './landscape-trades';
 import { composeTrades, parseComposedTrade, type ComposedTrade } from './composed-trades';
-import type { MechanicalRegime } from './materials-science';
+import { DEFAULT_FOOD, type MechanicalRegime } from './materials-science';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -64,6 +64,7 @@ export interface Niche {
   trade: string; ground: RegExp; fit: Partial<Capacities>; gathers: Material[]; kit: string; building: string; detail: string;
   resource?: string; illicit?: boolean; /** Social conditions: coins in circulation, inequality, existing trades. */
   needs?: (ctx: NicheContext) => boolean; tier?: number; /** Built from a lineage in reach × an operation its matter affords. */ composed?: boolean;
+  /** Work that answers disorder; crime/resentment magnitude pulls labour toward it (structural, not name-matched). */ restoresOrder?: boolean;
 }
 export interface NicheContext { ground: string; counts: Record<string, number>; coins: number; population: number; resentment: number; uses: string[]; resources?: { id: string; name: string; value: string; kind: string; regime?: MechanicalRegime | undefined }[]; crimes?: number; generations?: number; techs?: number; myths?: number; landscapeTrades?: { working: string[]; fossil: string[] }; /** Child trades budded from held technique lineages in this settlement. */ speciated?: string[]; /** Residents whose food is exhausted (same default as `lifeOf`: food 3 when unrecorded). */ hunger?: number; culture?: Partial<Record<'order' | 'piety' | 'openness' | 'martial' | 'thrift' | 'revelry', number>> }
 
@@ -100,7 +101,7 @@ export const NICHES: Niche[] = [
   { trade: 'Pedlar', ground: /./, fit: { cunning: 1, plasticity: 2 }, gathers: ['goods'], kit: 'pack frame and set of brass weights', building: 'pedlar\u2019s lean-to', detail: 'with a shuttered counter onto the path', tier: 1, needs: x => x.coins >= 10 },
   { trade: 'Moneylender', ground: /./, fit: { cunning: 2, scruple: -1 }, gathers: ['goods'], kit: 'notched tally sticks and an iron coffer', building: 'counting house', detail: 'with a barred window and a ledger desk', tier: 1, needs: x => x.coins >= 20 && x.resentment >= 2 },
   { trade: 'Innkeeper', ground: /./, fit: { cunning: 1, scruple: 0 }, gathers: ['grain'], kit: 'pewter tankards and a tapping mallet', building: 'saloon', detail: 'with a long bar, a hearth and a gallery of rooms', tier: 1, needs: x => x.population >= 10 && (x.counts['brewer'] ?? 0) > 0 },
-  { trade: 'Constable', ground: /./, fit: { brawn: 1, scruple: 2 }, gathers: ['grain'], kit: 'iron manacles and an ash cudgel', building: 'jail', detail: 'with a barred cell, a straw pallet and a watch room', tier: 1, needs: x => (x.crimes ?? 0) >= 2 || x.uses.some(u => /hazard|casino|narcotics|still|den|fence/.test(u)) || x.resentment >= 4 },
+  { trade: 'Constable', ground: /./, fit: { brawn: 1, scruple: 2 }, gathers: ['grain'], kit: 'iron manacles and an ash cudgel', building: 'jail', detail: 'with a barred cell, a straw pallet and a watch room', tier: 1, restoresOrder: true, needs: x => (x.crimes ?? 0) >= 2 || x.uses.some(u => /hazard|casino|narcotics|still|den|fence/.test(u)) || x.resentment >= 4 },
   { trade: 'Race starter', ground: /plain|downs|steppe|prairie|meadow|pony/i, fit: { cunning: 1, plasticity: 1 }, gathers: ['goods'], kit: 'starting flag and a bettor\u2019s slate', building: 'race track', detail: 'with a turf oval, a rail and a judge\u2019s stand', tier: 1, needs: x => (x.counts['horse breaker'] ?? 0) > 0 && x.coins >= 12 },
   // Biological opportunities branch into work; social institutions require a second cause.
   { trade: 'Beast milker', ground: /./, resource: 'milk', fit: { dexterity: 1, brawn: 1 }, gathers: ['grain'], kit: 'milking pail and padded beast halter', building: 'beast dairy', detail: 'with wide stalls and a cool milk room', needs: x => x.resources?.some(r => r.value === 'milk') ?? false },
@@ -109,7 +110,7 @@ export const NICHES: Niche[] = [
   { trade: 'Dog race keeper', ground: /./, resource: 'racing', fit: { cunning: 1, plasticity: 1 }, gathers: ['goods'], kit: 'starting flag and race-entry slate', building: 'dog racing track', detail: 'with a fenced oval and a lure carriage', needs: x => (x.counts['dog breeder'] ?? 0) > 0 && x.uses.includes('coursing kennels') && x.coins >= 12 },
   { trade: 'Casino keeper', ground: /./, fit: { cunning: 2, scruple: -2 }, gathers: ['goods'], kit: 'bone counters and marked gaming ledger', building: 'casino', detail: 'with gaming tables and a guarded cash room', illicit: true, needs: x => x.coins >= 20 && x.population >= 10 && x.uses.some(u => /track|hazard|market/.test(u)) },
   { trade: 'Narcotics seller', ground: /./, resource: 'narcotic', fit: { cunning: 1, scruple: -2 }, gathers: ['herbs'], kit: 'sealed sap pots and weighing spoon', building: 'narcotics den', detail: 'with shuttered rooms and a watched rear door', illicit: true, needs: x => (x.resources?.some(r => r.value === 'narcotic') ?? false) && (x.counts['dreamweed grower'] ?? 0) > 0 && x.resentment >= 2 },
-  { trade: 'Watch investigator', ground: /./, fit: { cunning: 2, scruple: 2 }, gathers: ['goods'], kit: 'witness notebook and sealed evidence box', building: 'watch inquiry house', detail: 'with witness benches and locked evidence shelves', needs: x => (x.crimes ?? 0) >= 2 && (x.counts['constable'] ?? 0) > 0 },
+  { trade: 'Watch investigator', ground: /./, fit: { cunning: 2, scruple: 2 }, gathers: ['goods'], kit: 'witness notebook and sealed evidence box', building: 'watch inquiry house', detail: 'with witness benches and locked evidence shelves', restoresOrder: true, needs: x => (x.crimes ?? 0) >= 2 && (x.counts['constable'] ?? 0) > 0 },
   { trade: 'Archaeologist', ground: /ruin|broken|masonry|grave|old stone/i, fit: { cunning: 2, plasticity: 1 }, gathers: ['stone'], kit: 'excavation trowel and layer notebook', building: 'antiquities room', detail: 'with finds arranged by the depth at which they lay', needs: x => x.population >= 6 },
   { trade: 'Proto scientist', ground: /./, fit: { cunning: 2, plasticity: 2 }, gathers: ['goods'], kit: 'measuring calipers and specimen notebook', building: 'experimental workshop', detail: 'with comparison beds and measured specimen shelves', needs: x => (x.techs ?? 0) >= 1 && (x.resources?.length ?? 0) >= 3 },
   { trade: 'Philosopher', ground: /./, fit: { cunning: 2, scruple: 1 }, gathers: ['goods'], kit: 'argument tablets and reed pen', building: 'disputation school', detail: 'with opposing benches around a speaking table', needs: x => x.population >= 8 && x.uses.some(u => /hall|school|moot/.test(u)) },
@@ -199,8 +200,8 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
     generations: Math.max(0, ...people.map(c => c.kin?.generation ?? 0)), techs: community.techs?.length ?? 0, myths: community.myths?.length ?? 0,
     landscapeTrades: landscapeTradeStatus(apparatusWorks(s, community)),
     speciated: speciatedTrades(s, community),
-    // Mirrors lifeOf() (livelihood.ts imports this module, so the default is inlined): unrecorded food is 3.
-    hunger: people.filter(c => c.diedAt === undefined && (c.life?.food ?? 3) <= 0).length,
+    // Same default as lifeOf(), via the shared constant (livelihood.ts imports this module, so lifeOf can't be).
+    hunger: people.filter(c => c.diedAt === undefined && (c.life?.food ?? DEFAULT_FOOD) <= 0).length,
     ...(community.culture ? { culture: community.culture } : {}),
   };
 }
@@ -223,7 +224,7 @@ export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue
     const jitter = ((hash(`${seed}#${key}`) >>> 0) % 100) / 100;
     // Crisis magnitude pulls labour after the gate opens: the gate says a need exists, these say how badly.
     // Proportional, not capped: a hard cap re-saturates in already-troubled places, recreating the boolean gate.
-    const disorderPull = /constable|watch|investigator|patrol/i.test(n.trade) ? Math.log1p(ctx.crimes ?? 0) * 0.6 + Math.log1p(ctx.resentment) * 0.6 : 0;
+    const disorderPull = n.restoresOrder ? Math.log1p(ctx.crimes ?? 0) * 0.6 + Math.log1p(ctx.resentment) * 0.6 : 0;
     const hungerShare = (ctx.hunger ?? 0) / Math.max(1, ctx.population);
     const subsistencePull = n.gathers.some(g => g === 'fish' || g === 'meat' || g === 'grain' || g === 'herbs') ? hungerShare * 2.5 : 0;
     return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + disorderPull + subsistencePull + jitter };
