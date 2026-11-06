@@ -222,8 +222,10 @@ export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue
     const taste = n.illicit ? -(culture.order ?? 0) - (culture.piety ?? 0) * 0.5 + (culture.revelry ?? 0) * 0.5 : /saloon|race|brew/.test(n.building) ? (culture.revelry ?? 0) : n.trade === 'Constable' ? (culture.order ?? 0) : 0;
     const jitter = ((hash(`${seed}#${key}`) >>> 0) % 100) / 100;
     // Crisis magnitude pulls labour after the gate opens: the gate says a need exists, these say how badly.
-    const disorderPull = /constable|watch|investigator|patrol/i.test(n.trade) ? Math.min(3, (ctx.crimes ?? 0) * 0.4 + ctx.resentment * 0.25) : 0;
-    const subsistencePull = (ctx.hunger ?? 0) > 0 && n.gathers.some(g => g === 'fish' || g === 'meat' || g === 'grain' || g === 'herbs') ? Math.min(2.5, (ctx.hunger ?? 0) * 0.5) : 0;
+    // Proportional, not capped: a hard cap re-saturates in already-troubled places, recreating the boolean gate.
+    const disorderPull = /constable|watch|investigator|patrol/i.test(n.trade) ? Math.log1p(ctx.crimes ?? 0) * 0.6 + Math.log1p(ctx.resentment) * 0.6 : 0;
+    const hungerShare = (ctx.hunger ?? 0) / Math.max(1, ctx.population);
+    const subsistencePull = n.gathers.some(g => g === 'fish' || g === 'meat' || g === 'grain' || g === 'herbs') ? hungerShare * 2.5 : 0;
     return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + disorderPull + subsistencePull + jitter };
   }).filter(x => x.score > -50).sort((a, b) => b.score - a.score || a.niche.trade.localeCompare(b.niche.trade));
 }
