@@ -3,6 +3,7 @@
 import { hash, motifs, type Motif } from './library';
 import type { AmnesiacState, CharacterCard, Citation, JournalEntry } from './amnesiac';
 import { nicheOf } from './niche';
+import { DEFAULT_FOOD } from './materials-science';
 import { resourcesAt } from './living-natural-history';
 import { depletion } from './becoming';
 import { adoptedReplicators, techniqueOutcome } from './replicators';
@@ -66,7 +67,7 @@ export function driveOf(c: CharacterCard): Drive {
   const text = `${c.memory?.text ?? ''} ${c.entries.find(e => e.field === 'Name')?.citation.text ?? ''}`;
   return DRIVE_CUES.find(([, re]) => re.test(text))?.[0] ?? (['mastery', 'provision', 'kinship', 'autonomy', 'reverence', 'restitution'] as Drive[])[hash(c.id) % 6]!;
 }
-export const lifeOf = (c: CharacterCard): Livelihood => c.life ?? { drive: driveOf(c), food: 3, morale: 3, stores: {}, log: [] };
+export const lifeOf = (c: CharacterCard): Livelihood => c.life ?? { drive: driveOf(c), food: DEFAULT_FOOD, morale: 3, stores: {}, log: [] };
 
 export interface Mood { sustenance: 'abundant' | 'satisfied' | 'straitened' | 'famished'; morale: 'resolute' | 'content' | 'weary' | 'distressed'; temper: 'composed' | 'wary' | 'aggrieved' | 'desperate' }
 export function moodOf(c: CharacterCard): Mood {

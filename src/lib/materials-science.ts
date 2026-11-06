@@ -47,6 +47,9 @@ export function onsetMannerOf(word: string): ConsonantManner | undefined {
 
 /** Acoustic manner matching each regime's energy-transfer profile. Viscous shares 'liquid' with fluid:
  *  both are flow mechanics differing in degree of shear resistance, not a distinct deformation mode. */
+/** Food a resident has when none is recorded; shared by `lifeOf` and niche hunger so the two never drift. */
+export const DEFAULT_FOOD = 3;
+
 export const MANNER_FOR_BEHAVIOR: Record<MechanicalRegime, ConsonantManner> = {
   brittle: 'plosive', granular: 'fricative', fibrous: 'affricate', plastic: 'nasal', fluid: 'liquid', viscous: 'liquid',
 };
