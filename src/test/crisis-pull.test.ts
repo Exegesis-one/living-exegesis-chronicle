@@ -24,4 +24,3 @@ describe('crisis magnitude pulls labour after the gate opens', () => {
     expect(d).toBeCloseTo(0.6 * (Math.log1p(40) - Math.log1p(2)), 10);
   });
 });
-});
