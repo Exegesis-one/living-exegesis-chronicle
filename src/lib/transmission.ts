@@ -47,7 +47,7 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
       // still be corrected, so only its detail erodes (omission); only once no living witness remains
       // does it genuinely leave direct memory and become free to harden into a fuller distortion.
       const anchor = e ? livingWitnessOf(e, s) : undefined;
-      const operators = (anchor ? ['omission'] : ['conventionalization', 'rationalization', 'importation']) as const;
+      const operators: readonly ('omission' | 'conventionalization' | 'rationalization' | 'importation')[] = anchor ? ['omission'] : ['conventionalization', 'rationalization', 'importation'];
       const operator = operators[h % operators.length] ?? 'omission';
       return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
     case 'ritual': {
