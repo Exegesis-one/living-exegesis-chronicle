@@ -15,6 +15,7 @@ import { figureFor, FIGURE_OPTIONS, inheritFigure, type FigureSlot } from './por
 import { personalMemory } from './memory';
 import { divergentCapacities, parentMean } from './becoming';
 import { generationText, readingForCitation, retainReading } from './recursive-reading';
+import { composedTradeCitation } from './composed-trades';
 
 export interface Kin { lineage: string; generation: number; sex: 'f' | 'm'; parents?: string[]; spouseId?: string; children?: string[]; bornYear?: number; spurned?: number; /** Which parent each inherited bodily feature came from. */ features?: Partial<Record<string, 'mother' | 'father' | 'own'>> }
 export const KIN_STEPS = 4;
@@ -162,7 +163,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       life: { drive: lifeOf(hash(id) % 2 ? mother : father).drive, food: 3, morale: 3, stores: inherited, log: [], coins: Math.floor(((lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0)) / 4) },
       entries: [
         { section: 'Basics', field: 'Name', value: name, points: null, citation, chapter: input.chapter },
-        { section: 'Basics', field: 'Occupation', value: trade, points: null, citation: { ...citation, note: trade === familyTrade ? `${name} learns the family trade.` : `${name} turns from the crowded ${familyTrade.toLowerCase()}'s work to become a ${trade.toLowerCase()}.` }, chapter: input.chapter },
+        { section: 'Basics', field: 'Occupation', value: trade, points: null, citation: composedTradeCitation(trade, trade === familyTrade ? `${name} learns the family trade.` : `${name} turns from the crowded ${familyTrade.toLowerCase()}'s work to become a ${trade.toLowerCase()}.`) ?? { ...citation, note: trade === familyTrade ? `${name} learns the family trade.` : `${name} turns from the crowded ${familyTrade.toLowerCase()}'s work to become a ${trade.toLowerCase()}.` }, chapter: input.chapter },
       ],
     };
     // Twins: one cradle, two lives. The second is bent away from the first, crowded out of the trade
@@ -196,7 +197,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
         life: tlife,
         entries: [
           { section: 'Basics', field: 'Name', value: tname, points: null, citation: tcite, chapter: input.chapter },
-          { section: 'Basics', field: 'Occupation', value: ttrade, points: null, citation: { ...tcite, note: ttrade === trade ? `${tname} shares ${name}'s trade.` : `${tname} leaves the ${trade.toLowerCase()}'s bench to ${name} and becomes a ${ttrade.toLowerCase()}.` }, chapter: input.chapter },
+          { section: 'Basics', field: 'Occupation', value: ttrade, points: null, citation: composedTradeCitation(ttrade, ttrade === trade ? `${tname} shares ${name}'s trade.` : `${tname} leaves the ${trade.toLowerCase()}'s bench to ${name} and becomes a ${ttrade.toLowerCase()}.`) ?? { ...tcite, note: ttrade === trade ? `${tname} shares ${name}'s trade.` : `${tname} leaves the ${trade.toLowerCase()}'s bench to ${name} and becomes a ${ttrade.toLowerCase()}.` }, chapter: input.chapter },
         ],
       });
       mBonds = { ...mBonds, [id]: motherFavoursTwin ? 1 : 3, [tid]: motherFavoursTwin ? 3 : 1 };

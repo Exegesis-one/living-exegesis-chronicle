@@ -37,6 +37,7 @@ import { growSocratic, type TaughtSkill } from './instruction';
 import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
 import { askOwnQuestion, FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
+import { composedTradeCitation } from './composed-trades';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -461,7 +462,7 @@ function growAtlasPopulation(s: AmnesiacState): AmnesiacState {
   const remembered = foundationalMemory(localReading, 0, id);
   const character: CharacterCard = { id, arrivalTick: world.ticks, communityId: community.id, ...(recursive ? { reading: recursive } : {}), questions: [], heard: [], memory: { ...remembered, citation: { ...c, note: remembered.text } }, entries: [
     { section: 'Basics', field: 'Name', value: suggestion.title, points: null, citation: c, chapter: s.chapter },
-    { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
+    { section: 'Basics', field: 'Occupation', value: occupation, points: null, citation: composedTradeCitation(occupation, `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.`) ?? { ...c, note: `${suggestion.title} earns a living as a ${occupation.toLowerCase()}.` }, chapter: s.chapter },
   ] };
   const theme = motifs(reading.text)[0] ?? 'memory';
   character.motifVector = addMotifs(addMotifs({}, motifs(reading.text)), [theme]);

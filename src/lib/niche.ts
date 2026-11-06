@@ -146,8 +146,13 @@ export const SPECIATED_NICHES: Niche[] = [
   sp('Food taster', { scruple: 1, brawn: 1 }, ['grain'], 'tasting spoon and a waiting bench', 'tasting pantry', 'with every dish set out before it is served'),
   sp('Cave delver', { brawn: 1, plasticity: 2 }, ['stone'], 'tallow lamp, knotted rope and saltpetre scraper', 'cave mouth store', 'with sacks of scraped earth stacked to dry'),
 ];
-/** A composed trade as a niche: open only while its source lineage is still in reach. */
-const COMPOSED_FIT: Record<MechanicalRegime, Partial<Capacities>> = { brittle: { brawn: 1, dexterity: 1 }, granular: { brawn: 1 }, fibrous: { dexterity: 2 }, plastic: { dexterity: 1, plasticity: 1 }, viscous: { cunning: 1, brawn: 1 }, fluid: { dexterity: 1, cunning: 1 } };
+/** A composed trade as a niche: open only while its source lineage is still in reach. Fluid and
+ *  viscous share one fit profile on purpose: materials-science.ts's own acoustic model treats them as
+ *  the same manner ("not a distinct deformation mode"), and composed-trades.ts's word pool for both is
+ *  therefore identical, so a saved trade's regime label can land as either on reload — giving them
+ *  different fit weights would make that reload-time coin-flip change a resident's capacity fit. */
+const LIQUID_FIT: Partial<Capacities> = { dexterity: 1, cunning: 1 };
+const COMPOSED_FIT: Record<MechanicalRegime, Partial<Capacities>> = { brittle: { brawn: 1, dexterity: 1 }, granular: { brawn: 1 }, fibrous: { dexterity: 2 }, plastic: { dexterity: 1, plasticity: 1 }, viscous: LIQUID_FIT, fluid: LIQUID_FIT };
 const composedNiche = (t: Omit<ComposedTrade, 'sourceId'> & { sourceId?: string }): Niche => ({ trade: t.trade, ground: /./, fit: COMPOSED_FIT[t.regime], gathers: t.gathers, kit: t.kit, building: t.building, detail: t.detail, composed: true, ...(t.sourceId ? { needs: (x: NicheContext) => x.resources?.some(r => r.id === t.sourceId) ?? false } : {}) });
 export const composedNiches = (ctx: NicheContext): Niche[] => composeTrades(ctx.resources).map(composedNiche);
 export const nicheOf = (trade: string) => SPECIATED_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? LANDSCAPE_NICHES.find(n => n.trade.toLowerCase() === trade.toLowerCase()) ?? (() => { const t = parseComposedTrade(trade); return t ? composedNiche(t) : undefined; })();

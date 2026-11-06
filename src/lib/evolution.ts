@@ -13,6 +13,7 @@ import { lifeOf } from './livelihood';
 import { recordWorldEvent, type WorldEvent } from './events';
 import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 import { isReclaimed, reclaimedUse, withEpoch } from './strata';
+import { composedTradeCitation } from './composed-trades';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
@@ -60,7 +61,8 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
           const source = ctx.resources?.find(r => r.value === next.niche.resource);
           const why = source ? `${source.name} supplies ${source.value}` : `the community now meets the conditions for ${next.niche.building}`;
           const text = `${characterName(mover, 0)} left ${tradeOf(mover)}'s work for ${next.niche.trade.toLowerCase()}: ${why}`;
-          chars.set(mover.id, { ...mover, entries: [...mover.entries, { section: 'Basics', field: 'Occupation', value: next.niche.trade, points: null, citation: { ...citation, note: text }, chapter: input.chapter }] });
+          const occCitation = composedTradeCitation(next.niche.trade, text) ?? { ...citation, note: text };
+          chars.set(mover.id, { ...mover, entries: [...mover.entries, { section: 'Basics', field: 'Occupation', value: next.niche.trade, points: null, citation: occCitation, chapter: input.chapter }] });
           events.push({ id: `career-${mover.id}-${tick}`, year, tick, kind: 'craft', text, motifs: ['memory'], citation: { ...citation, note: text }, settlementId: g.id, witnesses: [mover.id] });
           note(`New work at ${g.name}`, text, citation);
         }
