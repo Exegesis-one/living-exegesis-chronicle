@@ -3,8 +3,8 @@
   "seeds": 6,
   "seedRule": "rng(1000 + i*7919)",
   "prehistoryTicks": 240,
-  "communities": 14,
-  "runtimeSec": 22,
+  "communities": 23,
+  "runtimeSec": 25,
   "caveats": [
     "Perturbations are single-step injections on a snapshot; they measure immediate decision control, not long-run dynamics.",
     "Loop Closure and Menu Ceiling bands are code-traced, not measured.",
@@ -13,8 +13,8 @@
   "consequenceArchitecture": [
     {
       "subsystem": "Functional pressures",
-      "cases": 14,
-      "fired": 14,
+      "cases": 23,
+      "fired": 23,
       "persistence": {
         "band": "None",
         "historyErasureFlipPct": 0,
@@ -41,27 +41,27 @@
       },
       "distinctOutcomes": 2,
       "outcomeKinds": {
-        "Transit": 11,
+        "Transit": 20,
         "Observation": 3
       }
     },
     {
       "subsystem": "Occupation assignment",
-      "cases": 72,
-      "fired": 72,
+      "cases": 98,
+      "fired": 98,
       "persistence": {
-        "band": "None",
-        "historyErasureFlipPct": 0,
+        "band": "Low",
+        "historyErasureFlipPct": 1,
         "socialMemoryErasureFlipPct": 0,
-        "assignmentErasureFlipPct": 69.4
+        "assignmentErasureFlipPct": 64.3
       },
       "crisisLeverage": {
-        "band": "Low",
+        "band": "High",
         "flipPct": {
-          "hunger": 0,
+          "hunger": 29.6,
           "death": 0,
-          "crime": 1.4,
-          "resentment": 4.2
+          "crime": 7.1,
+          "resentment": 16.3
         }
       },
       "loopClosure": {
@@ -72,68 +72,70 @@
       "menuCeiling": {
         "ceiling": "High",
         "alphabet": "114 authored + composed",
-        "note": "composed share of winners 75%"
+        "note": "composed share of winners 66.3%"
       },
-      "distinctOutcomes": 40,
+      "distinctOutcomes": 42,
       "outcomeKinds": {
-        "geter eanham renderer": 2,
+        "geter eanham renderer": 3,
         "alterneth saphagnridge twiner": 5,
-        "charcoal burner": 1,
         "sliabab sliabwell twiner": 2,
         "herbalist": 2,
-        "pedlar": 2,
+        "pedlar": 4,
         "cranneth getridge stripper": 1,
         "peat cutter": 1,
-        "lime burner": 1,
+        "lime burner": 4,
         "wildfowler": 1,
         "sliabe sliabford twiner": 2,
-        "proto scientist": 3,
-        "horse breaker": 2,
+        "proto scientist": 5,
+        "horse breaker": 3,
         "goatherd": 2,
         "reed cutter": 1,
         "wedgan tetby smoker": 1,
         "cranna crannwell twiner": 1,
-        "woodcutter": 2,
+        "herder": 1,
+        "charcoal burner": 1,
         "geto getcroft smoker": 3,
-        "cranne wiskby twiner": 2,
-        "wiske wiskcroft stripper": 1,
-        "wiskow wiskwell stripper": 1,
+        "wiske wiskcroft stripper": 3,
+        "wisksk crannwell stripper": 1,
         "cranneth wiskham stripper": 1,
         "fawiler eanmore renderer": 3,
-        "eanan realtwood twiner": 3,
-        "crannis blatwood stripper": 2,
+        "blateth crannwell knapper": 5,
         "geten getcombe renderer": 2,
-        "realtlt realtthorne stripper": 1,
+        "realtis realtmore stripper": 4,
         "gett getthorne renderer": 1,
         "realteth realtby cracker": 1,
-        "garden realtlt realtthorne twiner": 1,
-        "getan getwell stripper": 1,
-        "whorleth ringedcroft twiner": 1,
-        "wedgen tetridge smoker": 2,
-        "capsuleth ringedcroft stripper": 3,
-        "geter eanridge renderer": 1,
-        "succulul alternmore stripper": 2,
+        "alterneth thornwood stripper": 11,
+        "sliabeth sliabford stripper": 1,
+        "crannan sliabcroft smoker": 1,
+        "constable": 1,
+        "botharon crannthorne twiner": 2,
+        "race starter": 3,
+        "eel trapper": 1,
+        "small-game trapper": 1,
+        "bark peeler": 2,
+        "botharon getham twiner": 1,
+        "sliabab sliabworth twiner": 1,
+        "crannn crannridge twiner": 1,
         "geto fawilcroft smoker": 3,
-        "eann getcombe twiner": 2,
-        "solasow crannwood twiner": 3
+        "solasow crannwood twiner": 5
       }
     },
     {
       "subsystem": "Cultural speciation",
-      "cases": 692,
-      "fired": 101,
+      "cases": 716,
+      "fired": 95,
       "persistence": {
         "band": "None",
         "historyErasureFlipPct": 0,
         "socialMemoryErasureFlipPct": 0
       },
       "crisisLeverage": {
-        "band": "Medium",
+        "band": "High",
         "flipPct": {
           "hunger": 0,
-          "death": 23.8,
+          "death": 34.7,
           "crime": 0,
-          "resentment": 15.8
+          "resentment": 11.6
         }
       },
       "loopClosure": {
@@ -148,23 +150,23 @@
       },
       "distinctOutcomes": 7,
       "outcomeKinds": {
-        "(none)": 591,
+        "(none)": 621,
         "tanner": 20,
-        "marsh-fowler": 30,
-        "cave delver": 36,
-        "interior fitter": 6,
+        "marsh-fowler": 32,
+        "cave delver": 28,
+        "eel trapper": 10,
         "glossator": 4,
-        "eel trapper": 5
+        "interior fitter": 1
       }
     },
     {
       "subsystem": "Arbitration",
-      "cases": 25,
-      "fired": 25,
+      "cases": 27,
+      "fired": 27,
       "persistence": {
         "band": "High",
         "historyErasureFlipPct": 0,
-        "socialMemoryErasureFlipPct": 84
+        "socialMemoryErasureFlipPct": 74.1
       },
       "crisisLeverage": {
         "band": "None",
@@ -185,23 +187,23 @@
         "alphabet": "asker / interjector / common / self-help × residents",
         "note": "stance set is small but winners are realized people"
       },
-      "distinctOutcomes": 2,
+      "distinctOutcomes": 4,
       "outcomeKinds": {
         "self-help": 19,
-        "informal": 6
+        "informal": 8
       }
     }
   ],
   "rankings": {
     "byPersistence": [
-      "Arbitration ledger 0% / social 84%",
+      "Arbitration ledger 0% / social 74.1%",
+      "Occupation assignment ledger 1% / social 0%",
       "Functional pressures ledger 0% / social 0%",
-      "Occupation assignment ledger 0% / social 0%",
       "Cultural speciation ledger 0% / social 0%"
     ],
     "byCrisisLeverage": [
-      "Cultural speciation 23.8%",
-      "Occupation assignment 4.2%",
+      "Cultural speciation 34.7%",
+      "Occupation assignment 29.6%",
       "Functional pressures 0%",
       "Arbitration 0%"
     ]
