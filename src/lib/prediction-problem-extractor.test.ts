@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { worldEvents } from './events';
+import { worldEvents, type WorldEvent } from './events';
 import { extractPredictionProblems, failureClusters } from './prediction-problem-extractor';
 
 const top = (seed: string) => extractPredictionProblems(worldEvents(seed, 60))[0]?.cluster.kind;
@@ -16,8 +16,8 @@ describe('prediction problems come from recorded failures, not biome', () => {
     expect(extractPredictionProblems(evts).some(p => p.cluster.kind === 'fever')).toBe(false);
   });
   it('secret spirit sales become a social problem', () => {
-    const evts = [{ id: 'x1', year: 1, kind: 'crime' as const, text: 'Ana sold Bo spirit in secret', motifs: [], citation: { text: '', cite: '', note: '' } }];
-    const p = extractPredictionProblems([...evts, { ...evts[0], id: 'x2' }, { ...evts[0], id: 'x3' }]);
+    const sale = (id: string): WorldEvent => ({ id, year: 1, kind: 'crime', text: 'Ana sold Bo spirit in secret', motifs: [], citation: { text: '', cite: '', note: '' } });
+    const p = extractPredictionProblems([sale('x1'), sale('x2'), sale('x3')]);
     expect(p[0]?.cluster.kind).toBe('illicit_trade');
     expect(p[0]?.domain).toBe('social');
     expect(p[0]?.cluster.eventIds).toEqual(['x1', 'x2', 'x3']);
