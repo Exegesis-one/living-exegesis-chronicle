@@ -54,6 +54,9 @@ const PROFILES: Record<FailureKind, Profile> = {
   elder_death: { domain: 'social', mortality: 0.3, subsistence: 0.1, labor: 0.1, question: 'Who carries the work when the old die?', observer: 'none', indicators: [] },
 };
 
+/** The recurring question a failure kind poses; culture forms around this, not around the event. */
+export function questionOf(kind: FailureKind): string { return PROFILES[kind].question; }
+
 /** Classify one recorded event by its kind and its own words; unmatched events yield nothing. */
 export function failureKindOf(e: WorldEvent): FailureKind | undefined {
   const t = e.text.toLowerCase();
