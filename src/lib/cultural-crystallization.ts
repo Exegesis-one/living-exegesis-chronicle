@@ -22,14 +22,14 @@ import { generateInstitutionalTitle } from './cultural-morphology';
  *  own refusal, not a new restriction here). */
 export function crystallizedInstitutionalTitle(s: AmnesiacState, communityId: string, seed: CulturalArtifactSeed): string | null {
   if (seed.archetype !== 'SpecialistWatcher') return null;
-  const own = generateInstitutionalTitle(seed);
+  const own = generateInstitutionalTitle(s, communityId, seed);
   if (!own) return null;
   const events = s.world?.events ?? [];
   const contactTitles = (s.world?.communities ?? [])
     .filter(g => g.id !== communityId && tradeContact(s, communityId, g.id))
     .flatMap(g => {
       const theirs = routeCulturalSeeds(events, g.id).find(x => x.failureKind === seed.failureKind);
-      const title = theirs ? generateInstitutionalTitle(theirs) : null;
+      const title = theirs ? generateInstitutionalTitle(s, g.id, theirs) : null;
       return title ? [title] : [];
     });
   if (!contactTitles.length) return own; // no real contact yet: local coinage stands uncontested

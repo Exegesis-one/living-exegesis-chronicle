@@ -35,9 +35,9 @@ function sampleOf(s: AmnesiacState, communityId: string, seed: CulturalArtifactS
   let l = beginLineage(seed); if (!l) return null;
   const root = l.nodes[0]!.id;
   const push = (stage: LineageStage, label: string | null, parent: string) => { if (label) l = addLineageNode(l!, stage, label, parent); return l!.nodes[l!.nodes.length - 1]!.id; };
-  if (seed.archetype === 'SpecialistWatcher') { const o = push('observer', generateObserverRole(seed), root); push('institution', crystallizedInstitutionalTitle(s, communityId, seed), o); }
-  else if (seed.archetype === 'ApotropaicRite') { push('myth', generateEtiologicalFigure(seed), root); push('ritual', generateThresholdRite(seed), root); }
-  else push('idiom', generateNickname(seed), root);
+  if (seed.archetype === 'SpecialistWatcher') { const o = push('observer', generateObserverRole(s, communityId, seed), root); push('institution', crystallizedInstitutionalTitle(s, communityId, seed), o); }
+  else if (seed.archetype === 'ApotropaicRite') { push('myth', generateEtiologicalFigure(s, communityId, seed), root); push('ritual', generateThresholdRite(s, communityId, seed), root); }
+  else push('idiom', generateNickname(s, communityId, seed), root);
   const strata = [...l.nodes].reverse().map(n => ({ stage: n.stage, label: n.label }));
   const anchors = seed.sourceEventIds.map(id => byId.get(id)).filter((e): e is WorldEvent => !!e).map(e => ({ id: e.id, year: e.year, text: e.text })).sort((a, b) => a.year - b.year);
   return { seedId: seed.id, archetype: seed.archetype, failureKind: seed.failureKind, question: seed.originatingQuestion, trauma: seed.traumaScore, attention: seed.attentionScore, strata, anchors };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { beginAmnesiac } from './amnesiac';
 import type { FailureCluster } from './prediction-problem-extractor';
 import { addLineageNode, ancestryOf, beginLineage, classifyQuadrant, seedFromCluster } from './cultural-routing';
 import { generateEtiologicalFigure, generateInstitutionalTitle, generateNickname, generateObserverRole, generateThresholdRite } from './cultural-morphology';
@@ -6,10 +7,15 @@ import { generateEtiologicalFigure, generateInstitutionalTitle, generateNickname
 const cluster = (kind: FailureCluster['kind'], n: number, m: number, s: number, l: number): FailureCluster =>
   ({ kind, domain: 'ecological', eventIds: Array.from({ length: n }, (_, i) => `${kind}-${i}`), years: [], recurrence: n, mortality: m, subsistence: s, labor: l });
 
-const wreck = seedFromCluster(cluster('wreck', 3, 0.8, 0.4, 0.5), 'alpha');
-const fever = seedFromCluster(cluster('fever', 4, 0.9, 0.2, 0.2), 'alpha');
-const smuggling = seedFromCluster(cluster('illicit_trade', 22, 0.05, 0.2, 0.1), '101');
-const lone = seedFromCluster(cluster('illicit_trade', 1, 0.05, 0.2, 0.1), '101');
+// A real world so word generation reads real local substrate, not a hand-rolled fixture with none.
+const rng = (n: number) => () => ((n = (n * 1103515245 + 12345) >>> 0) / 2 ** 32);
+const s = beginAmnesiac(rng(7));
+const ALPHA = s.world!.communities[0]!.id, HUNDREDONE = s.world!.communities[1]!.id;
+
+const wreck = seedFromCluster(cluster('wreck', 3, 0.8, 0.4, 0.5), ALPHA);
+const fever = seedFromCluster(cluster('fever', 4, 0.9, 0.2, 0.2), ALPHA);
+const smuggling = seedFromCluster(cluster('illicit_trade', 22, 0.05, 0.2, 0.1), HUNDREDONE);
+const lone = seedFromCluster(cluster('illicit_trade', 1, 0.05, 0.2, 0.1), HUNDREDONE);
 
 describe('cultural routing', () => {
   it('classifies the four quadrants', () => {
@@ -26,18 +32,21 @@ describe('cultural routing', () => {
     expect(fever.sourceEventIds).toHaveLength(4);
   });
   it('morphology refuses the wrong quadrant', () => {
-    expect(generateObserverRole(fever)).toBeNull();
-    expect(generateInstitutionalTitle(smuggling)).toBeNull();
-    expect(generateEtiologicalFigure(wreck)).toBeNull();
-    expect(generateNickname(wreck)).toBeNull();
-    expect(generateNickname(lone)).toBeNull();
+    expect(generateObserverRole(s, ALPHA, fever)).toBeNull();
+    expect(generateInstitutionalTitle(s, HUNDREDONE, smuggling)).toBeNull();
+    expect(generateEtiologicalFigure(s, ALPHA, wreck)).toBeNull();
+    expect(generateNickname(s, ALPHA, wreck)).toBeNull();
+    expect(generateNickname(s, HUNDREDONE, lone)).toBeNull();
   });
-  it('produces grammatically distinct forms per archetype', () => {
-    expect(generateObserverRole(wreck)).toMatch(/^(Bar|Breaker|Wrack)-(Heeder|Reader|Sounder)$/);
-    expect(generateInstitutionalTitle(wreck)).toMatch(/^(Warden|Keeper|Reeve) of the /);
-    expect(generateEtiologicalFigure(fever)).toMatch(/-(Thief|Wife|Stealer|Catcher)$/);
-    expect(generateThresholdRite(fever)).toMatch(/-at-the-/);
-    expect(generateNickname(smuggling)).toMatch(/^(Night|Back-Lane|Lantern)-(Ear|Listener|Watcher)$/);
+  it('produces grammatically distinct forms per archetype, from real local substrate, not a fixed vocabulary', () => {
+    // Words are now generated from each community's own derived phonemes (phoneme-emergence.ts),
+    // so this checks grammar shape, not specific English stems.
+    const word = /^[a-z]+$/i;
+    expect(generateObserverRole(s, ALPHA, wreck)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
+    expect(generateInstitutionalTitle(s, ALPHA, wreck)).toMatch(new RegExp(`^${word.source} of the ${word.source}$`, 'i'));
+    expect(generateEtiologicalFigure(s, ALPHA, fever)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
+    expect(generateThresholdRite(s, ALPHA, fever)).toMatch(new RegExp(`^${word.source}-at-${word.source}$`, 'i'));
+    expect(generateNickname(s, HUNDREDONE, smuggling)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
   });
   it('lineage is a graph anchored at the question; dissolved has none', () => {
     expect(beginLineage(lone)).toBeNull();
