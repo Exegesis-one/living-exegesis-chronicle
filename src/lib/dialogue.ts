@@ -121,14 +121,14 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 type DialogueMode = { simulation?: boolean; learning?: ConversationLearning; speakerId?: string };
 /** Ordinary replies may carry one inherited form of the speaker's own community (lineage-speech.ts). */
 export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: DialogueMode = {}): { body: string; intent: string; memory: ConversationMemory } {
-  const r = answerDialogueCore(s, c, asked, lore, previous, context, mode);
+  const r = answerDialogueFlow(s, c, asked, lore, previous, context, mode);
   if (mode.simulation || context.kind !== 'ambient' || r.intent === 'cultural' || !r.body.endsWith('”')) return r;
   const aside = lineageAside(s, c, asked, r.memory.turns);
   if (!aside || r.memory.reply.includes(aside) || r.memory.recent.slice(0, -1).some(x => x.includes(aside))) return r;
   const reply = `${r.memory.reply} ${aside}`;
   return { ...r, body: `${r.body.slice(0, -1)} ${aside}”`, memory: { ...r.memory, reply, recent: [...r.memory.recent.slice(0, -1), reply] } };
 }
-function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous: ConversationMemory | undefined, context: DialogueContext, mode: DialogueMode): { body: string; intent: string; memory: ConversationMemory } {
+function answerDialogueFlow(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous: ConversationMemory | undefined, context: DialogueContext, mode: DialogueMode): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const exchange = context.kind === 'ambient' && !mode.simulation ? scholarReply(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined, prior?.fact?.topic === 'Scholar reading' ? prior.culturalExchange : undefined) : undefined;
