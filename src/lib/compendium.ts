@@ -20,6 +20,7 @@ import { worldModelOf } from './sellarsian';
 import { termsFor } from './folio-lexicon';
 import { heritageOf } from './corpus-reasoning';
 import { ledgerOf } from './events';
+import { lineageAccount, lineageTerms } from './lineage-speech';
 import { communityStratigraphy, sampleForLabel, type CommunityStratigraphy } from './cultural-archaeology';
 import { translationDossier, vernacularOf, type TranslationDossier } from './translation-dossier';
 
@@ -210,6 +211,7 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
     const claims = communityClaimsOf(s, g).filter(claim => term.kind === 'place' || term.kind === 'person' && p?.communityId === g.id || claim.linkedEntityIds.includes(entityId) || matches(claim.originalBasis ?? '', subject) || b && nicheOf(claim.originalBasis ?? '')?.building === b.use);
     for (const claim of claims) add('mythic', claim.claim, 'Community interpretation — not a record', claim.confidence, claim.id, claim.schemaId);
   }
+  if (entityId.startsWith('lineage:')) { const lt = lineageTerms(s, c).find(x => `lineage:${x.seedId}` === entityId); if (lt) add('social', lineageAccount(s, c, lt), 'Personal account — not a record', 0.5, entityId); }
   if (!layers.length) add('material', `I cannot give an account of ${entityText} from my own life${g ? ` in ${g.name}` : ''}.`, 'Knowledge boundary', 0, `unknown:${subject}`);
   const prose = layers.map(l => l.text).join(' ');
   const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);

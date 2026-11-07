@@ -6,12 +6,14 @@
 import type { AmnesiacState, Community } from './amnesiac';
 import { ledgerOf, type WorldEvent } from './events';
 import { addLineageNode, beginLineage, routeCulturalSeeds, type CulturalArtifactSeed, type IncidentArchetype, type LineageStage } from './cultural-routing';
+import type { FailureKind } from './prediction-problem-extractor';
 import { generateEtiologicalFigure, generateInstitutionalTitle, generateNickname, generateObserverRole, generateThresholdRite } from './cultural-morphology';
 
 export interface Stratum { stage: LineageStage; label: string }
 export interface ArchaeologicalSample {
   seedId: string;
   archetype: IncidentArchetype;
+  failureKind: FailureKind;
   question: string;
   trauma: number;
   attention: number;
@@ -37,11 +39,18 @@ function sampleOf(seed: CulturalArtifactSeed, byId: Map<string, WorldEvent>): Ar
   else push('idiom', generateNickname(seed), root);
   const strata = [...l.nodes].reverse().map(n => ({ stage: n.stage, label: n.label }));
   const anchors = seed.sourceEventIds.map(id => byId.get(id)).filter((e): e is WorldEvent => !!e).map(e => ({ id: e.id, year: e.year, text: e.text })).sort((a, b) => a.year - b.year);
-  return { seedId: seed.id, archetype: seed.archetype, question: seed.originatingQuestion, trauma: seed.traumaScore, attention: seed.attentionScore, strata, anchors };
+  return { seedId: seed.id, archetype: seed.archetype, failureKind: seed.failureKind, question: seed.originatingQuestion, trauma: seed.traumaScore, attention: seed.attentionScore, strata, anchors };
 }
 
+const CACHE = new WeakMap<readonly WorldEvent[], Map<string, CommunityStratigraphy>>();
 export function communityStratigraphy(s: AmnesiacState, g: Community): CommunityStratigraphy {
-  const events = ledgerOf(s), byId = new Map(events.map(e => [e.id, e]));
+  const events = ledgerOf(s);
+  let per = CACHE.get(events); if (!per) { per = new Map(); CACHE.set(events, per); }
+  const hit = per.get(g.id); if (hit) return hit;
+  const out = computeStratigraphy(events, g); per.set(g.id, out); return out;
+}
+function computeStratigraphy(events: readonly WorldEvent[], g: Community): CommunityStratigraphy {
+  const byId = new Map(events.map(e => [e.id, e]));
   const seeds = routeCulturalSeeds(events, g.id);
   const samples = seeds.map(x => sampleOf(x, byId)).filter((x): x is ArchaeologicalSample => !!x);
   const dissolved = seeds.filter(x => x.archetype === 'DissolvedNothing').map(x => ({ question: x.originatingQuestion, count: x.sourceEventIds.length }));
