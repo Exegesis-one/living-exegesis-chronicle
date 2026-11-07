@@ -46,10 +46,16 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
       // Real gate, not a bare round-robin: while the event still has a living witness, the story can
       // still be corrected, so only its detail erodes (omission); only once no living witness remains
       // does it genuinely leave direct memory and become free to harden into a fuller distortion.
-      const anchor = e ? livingWitnessOf(e, s) : undefined;
-      const operators: readonly ('omission' | 'conventionalization' | 'rationalization' | 'importation')[] = anchor ? ['omission'] : ['conventionalization', 'rationalization', 'importation'];
+      const hasLivingWitness = e ? livingWitnessOf(e, s) !== undefined : false;
+      // Separate from the gate above: a retelling can still name a witness who is no longer alive —
+      // that is what 'importation' means here. Using the living-only check for both the gate and the
+      // name would make 'importation' + anchorPersonId mutually exclusive by construction (it is only
+      // ever reachable once there's no living witness), so this looks up any witness still present as
+      // a character record, dead or alive.
+      const namedWitness = e?.witnesses?.find(id => s.characters.some(c => c.id === id));
+      const operators: readonly ('omission' | 'conventionalization' | 'rationalization' | 'importation')[] = hasLivingWitness ? ['omission'] : ['conventionalization', 'rationalization', 'importation'];
       const operator = operators[h % operators.length] ?? 'omission';
-      return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && anchor ? { anchorPersonId: anchor } : {}) } }; }
+      return { ...common, domain: 'etiology', payload: { ...n.payload, operator, cause: operator === 'omission' ? 'unknown' : operator === 'conventionalization' ? 'warning' : operator === 'rationalization' ? 'conduct' : 'ancestral', ...(operator === 'importation' && namedWitness ? { anchorPersonId: namedWitness } : {}) } }; }
     case 'ritual': {
       const g = s.world?.communities.find(g => g.id === n.payload.communityId), custom = g?.customs[n.payload.customIndex]?.atomic;
       // Real signal already used elsewhere for this exact choice (concresce() at line ~87 below): a
