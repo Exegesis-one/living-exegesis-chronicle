@@ -5,6 +5,7 @@ import { culturalInquiry } from './cultural-inquiry';
 import { scholarReply, type CulturalExchange } from './scholar-speech';
 import { counterformInquiry } from './counterform-speech';
 import { refugeInquiry } from './refugia-speech';
+import { lineageAside, lineageInquiry } from './lineage-speech';
 // Offline conversation planning: select a relevant fact first, then realise one speech act.
 // No language model, arbitrary noun analogy, or invented historical witness.
 import { hash } from './library';
@@ -117,7 +118,17 @@ function pickFresh(options: string[], recent: string[], turn: number): string {
 
 /** Reason-giving comes first outside councils: "why?" walks the web of belief, and a self-contradiction
  *  by the interlocutor is met according to the listener's stance. Assertions are kept per conversation. */
-export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: { simulation?: boolean; learning?: ConversationLearning; speakerId?: string } = {}): { body: string; intent: string; memory: ConversationMemory } {
+type DialogueMode = { simulation?: boolean; learning?: ConversationLearning; speakerId?: string };
+/** Ordinary replies may carry one inherited form of the speaker's own community (lineage-speech.ts). */
+export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous?: ConversationMemory, context: DialogueContext = { kind: 'ambient' }, mode: DialogueMode = {}): { body: string; intent: string; memory: ConversationMemory } {
+  const r = answerDialogueCore(s, c, asked, lore, previous, context, mode);
+  if (mode.simulation || context.kind !== 'ambient' || r.intent === 'cultural' || !r.body.endsWith('”')) return r;
+  const aside = lineageAside(s, c, asked, r.memory.turns);
+  if (!aside || r.memory.reply.includes(aside) || r.memory.recent.slice(0, -1).some(x => x.includes(aside))) return r;
+  const reply = `${r.memory.reply} ${aside}`;
+  return { ...r, body: `${r.body.slice(0, -1)} ${aside}”`, memory: { ...r.memory, reply, recent: [...r.memory.recent.slice(0, -1), reply] } };
+}
+function answerDialogueCore(s: AmnesiacState, c: CharacterCard, asked: string, lore: string, previous: ConversationMemory | undefined, context: DialogueContext, mode: DialogueMode): { body: string; intent: string; memory: ConversationMemory } {
   const saved = mode.simulation ? undefined : [...(c.recollections ?? [])].reverse().find(r => r.withId === 'player' && r.conversation)?.conversation;
   const prior = previous ?? saved;
   const exchange = context.kind === 'ambient' && !mode.simulation ? scholarReply(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined, prior?.fact?.topic === 'Scholar reading' ? prior.culturalExchange : undefined) : undefined;
@@ -131,6 +142,12 @@ export function answerDialogue(s: AmnesiacState, c: CharacterCard, asked: string
     const said = cohereResponse(place.body);
     return { body: `“${said}”`, intent: 'lore', memory: { ...prior, culturalExchange: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24), attention: undefined,
       fact: { topic: place.current.name, claim: said, source: place.known === place.current ? 'observed' : 'remembered' } } };
+  }
+  const lineage = context.kind === 'ambient' && !mode.simulation ? lineageInquiry(s, c, asked) : undefined;
+  if (lineage) {
+    const said = cohereResponse(lineage.body);
+    return { body: `“${said}”`, intent: 'cultural', memory: { ...prior, culturalExchange: undefined, attention: undefined, asked, reply: said, turns: (prior?.turns ?? 0) + 1, recent: [...(prior?.recent ?? []), said].slice(-24),
+      fact: { topic: lineage.term.label, claim: said, source: 'interpretation' }, thread: { kind: 'cultural', id: `lineage:${lineage.term.seedId}` } } };
   }
   const refuge = context.kind === 'ambient' && !mode.simulation && (!prior?.social?.move || prior.social.move.status === 'withdrawn') && !prior?.presence
     ? refugeInquiry(s, c, asked, prior?.thread?.kind === 'cultural' ? prior.thread.id : undefined) : undefined;

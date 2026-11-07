@@ -8,6 +8,7 @@ import { tradeKit } from './resident-items';
 import { epistemicTerms } from './compendium';
 import { griefPhrase, heldGriefForms } from './counterform-speech';
 import { refugeForms } from './refugia-speech';
+import { lineageTerms } from './lineage-speech';
 export { buildCompendiumEntry } from './compendium';
 
 export interface DialogueSpan { start: number; end: number; text: string; kind: 'person' | 'place' | 'thread' | 'word'; entityId?: string | undefined; head?: string | undefined }
@@ -46,6 +47,7 @@ export function dialogueSpans(s: AmnesiacState, c: CharacterCard, reply: string,
   const horizon = epistemicTerms(s, c);
   for (const n of heldGriefForms(s, c)) mention(griefPhrase(n), 'thread', n.id);
   for (const f of refugeForms(s, c)) mention(f.phrase, 'thread', f.id);
+  for (const t of lineageTerms(s, c)) { mention(t.label, 'thread', `lineage:${t.seedId}`); if (t.role) mention(t.role, 'thread', `lineage:${t.seedId}`); }
   for (const term of horizon) mention(term.text, term.kind === 'person' ? 'person' : term.kind === 'place' ? 'place' : 'thread', term.entityId);
   const a = memory?.attention;
   if (a && memory?.reply === reply) {
