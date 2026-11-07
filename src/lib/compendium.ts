@@ -20,6 +20,7 @@ import { worldModelOf } from './sellarsian';
 import { termsFor } from './folio-lexicon';
 import { heritageOf } from './corpus-reasoning';
 import { ledgerOf } from './events';
+import { communityStratigraphy, sampleForLabel, type CommunityStratigraphy } from './cultural-archaeology';
 import { translationDossier, vernacularOf, type TranslationDossier } from './translation-dossier';
 
 export type CompendiumLayerKind = 'material' | 'social' | 'institutional' | 'mythic';
@@ -28,7 +29,7 @@ export interface CompendiumLayer { kind: CompendiumLayerKind; text: string; prov
 export type ContactKind = 'direct' | 'inherited' | 'fossil';
 export interface Contact { kind: ContactKind; why: string }
 export interface LinkedTerm { entityId: string; text: string; kind: 'person' | 'place' | 'building' | 'specimen' | 'item' | 'concept' | 'practice'; contact?: Contact }
-export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; contact?: Contact; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number }; dossier?: TranslationDossier }
+export interface CompendiumEntry { entityId: string; entityText: string; subjectKey: string; residentId: string; residentName: string; communityId: string; communityName: string; layers: CompendiumLayer[]; linkedTerms: LinkedTerm[]; contact?: Contact; illustration?: { entityId: string; kind: LinkedTerm['kind']; confidence: number }; dossier?: TranslationDossier; archaeology?: { st: CommunityStratigraphy; focusSeedId?: string } }
 export interface CompendiumObservation { id: string; tick: number; entry: CompendiumEntry }
 const jobOf = (c: CharacterCard) => [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase() ?? '';
 export const subjectKeyOf = (t: string) => t.toLowerCase().replace(/^(?:the|a|an|our|my)\s+/, '').replace(/[^a-z\s'-]/g, '').trim().split(/\s+/).map(normalise).join(' ');
@@ -214,6 +215,8 @@ export function buildCompendiumEntry(s: AmnesiacState, c: CharacterCard, entityI
   const linkedTerms = terms.filter(t => t.entityId !== term?.entityId && matches(prose, subjectKeyOf(t.text)) && prose.toLowerCase().includes(t.text.toLowerCase())).filter((t, i, xs) => xs.findIndex(x => x.entityId === t.entityId) === i);
   const vern = term?.entityId.startsWith('vernacular:') || ((term?.kind === 'item' || term?.kind === 'building') && vernacularOf(term.text));
   const dossier = g && vern ? translationDossier(s, g, term?.kind === 'item' ? 'commodity' : term?.kind === 'building' ? 'property' : undefined) : undefined;
+  const st = g ? communityStratigraphy(s, g) : undefined, focus = st ? sampleForLabel(st, term?.text ?? entityText) : undefined;
+  const archaeology = st && (focus || term?.kind === 'place') ? { st, ...(focus ? { focusSeedId: focus.seedId } : {}) } : undefined;
   return { entityId: term?.entityId ?? entityId, entityText: term?.text ?? entityText, subjectKey: term?.kind === 'concept' || term?.kind === 'practice' ? subject : term?.entityId ?? `unknown:${subject}`, residentId: c.id, residentName: characterName(c, 0), communityId: g?.id ?? '', communityName: g?.name ?? '', layers, linkedTerms, ...(term?.contact ? { contact: term.contact } : {}),
-    ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}), ...(dossier ? { dossier } : {}) };
+    ...(term && ['person', 'place', 'building', 'specimen'].includes(term.kind) ? { illustration: { entityId: term.entityId, kind: term.kind, confidence: layers[0]?.confidence ?? 0.3 } } : {}), ...(dossier ? { dossier } : {}), ...(archaeology ? { archaeology } : {}) };
 }

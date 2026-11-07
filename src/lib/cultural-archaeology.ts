@@ -1,0 +1,55 @@
+/**
+ * Cultural archaeology: a read-time core sample from a surviving cultural form down to the
+ * question and the recorded events that produced it. Pure projection over the fenced ledger and
+ * the routing layer; nothing is saved, and dissolved incidents are reported as leaving no form.
+ */
+import type { AmnesiacState, Community } from './amnesiac';
+import { ledgerOf, type WorldEvent } from './events';
+import { addLineageNode, beginLineage, routeCulturalSeeds, type CulturalArtifactSeed, type IncidentArchetype, type LineageStage } from './cultural-routing';
+import { generateEtiologicalFigure, generateInstitutionalTitle, generateNickname, generateObserverRole, generateThresholdRite } from './cultural-morphology';
+
+export interface Stratum { stage: LineageStage; label: string }
+export interface ArchaeologicalSample {
+  seedId: string;
+  archetype: IncidentArchetype;
+  question: string;
+  trauma: number;
+  attention: number;
+  /** Surface first, question last. */
+  strata: Stratum[];
+  anchors: { id: string; year: number; text: string }[];
+}
+export interface CommunityStratigraphy { communityId: string; samples: ArchaeologicalSample[]; dissolved: { question: string; count: number }[] }
+
+export const ARCHETYPE_LABEL: Record<IncidentArchetype, string> = {
+  SpecialistWatcher: 'Expertise — watchers and offices',
+  ApotropaicRite: 'Rite — figures and protections',
+  VigilantHabit: 'Vigilance — nicknames and habits',
+  DissolvedNothing: 'Absorbed — left no form',
+};
+
+function sampleOf(seed: CulturalArtifactSeed, byId: Map<string, WorldEvent>): ArchaeologicalSample | null {
+  let l = beginLineage(seed); if (!l) return null;
+  const root = l.nodes[0]!.id;
+  const push = (stage: LineageStage, label: string | null, parent: string) => { if (label) l = addLineageNode(l!, stage, label, parent); return l!.nodes[l!.nodes.length - 1]!.id; };
+  if (seed.archetype === 'SpecialistWatcher') { const o = push('observer', generateObserverRole(seed), root); push('institution', generateInstitutionalTitle(seed), o); }
+  else if (seed.archetype === 'ApotropaicRite') { push('myth', generateEtiologicalFigure(seed), root); push('ritual', generateThresholdRite(seed), root); }
+  else push('idiom', generateNickname(seed), root);
+  const strata = [...l.nodes].reverse().map(n => ({ stage: n.stage, label: n.label }));
+  const anchors = seed.sourceEventIds.map(id => byId.get(id)).filter((e): e is WorldEvent => !!e).map(e => ({ id: e.id, year: e.year, text: e.text })).sort((a, b) => a.year - b.year);
+  return { seedId: seed.id, archetype: seed.archetype, question: seed.originatingQuestion, trauma: seed.traumaScore, attention: seed.attentionScore, strata, anchors };
+}
+
+export function communityStratigraphy(s: AmnesiacState, g: Community): CommunityStratigraphy {
+  const events = ledgerOf(s), byId = new Map(events.map(e => [e.id, e]));
+  const seeds = routeCulturalSeeds(events, g.id);
+  const samples = seeds.map(x => sampleOf(x, byId)).filter((x): x is ArchaeologicalSample => !!x);
+  const dissolved = seeds.filter(x => x.archetype === 'DissolvedNothing').map(x => ({ question: x.originatingQuestion, count: x.sourceEventIds.length }));
+  return { communityId: g.id, samples, dissolved };
+}
+
+/** The sample whose surviving form carries this exact label, if any. */
+export function sampleForLabel(st: CommunityStratigraphy, label: string): ArchaeologicalSample | undefined {
+  const k = label.trim().toLowerCase();
+  return st.samples.find(x => x.strata.some(n => n.stage !== 'question' && n.label.toLowerCase() === k));
+}
