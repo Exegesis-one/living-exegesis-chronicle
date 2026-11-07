@@ -14,7 +14,7 @@ export type LineageStage = 'question' | 'observer' | 'institution' | 'idiom' | '
 
 export interface CulturalArtifactSeed {
   id: string;
-  settlementId?: string;
+  settlementId?: string | undefined;
   failureKind: FailureKind;
   archetype: IncidentArchetype;
   originatingQuestion: string;
