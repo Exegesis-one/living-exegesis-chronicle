@@ -4,7 +4,7 @@ import { communityStratigraphy, sampleForLabel } from './cultural-archaeology';
 
 const rng = (n: number) => () => ((n = (n * 1103515245 + 12345) >>> 0) / 2 ** 32);
 const s = beginAmnesiac(rng(7));
-const g = s.communities[0]!;
+const g = s.world!.communities[0]!;
 const st = communityStratigraphy(s, g);
 
 describe('cultural archaeology', () => {
