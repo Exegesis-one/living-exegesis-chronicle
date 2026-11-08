@@ -74,7 +74,7 @@ export function WorldStage({ state }: { state: AmnesiacState }) {
     <div className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_18rem]">
       <section className="space-y-3">
         <svg ref={svg} viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} className="w-full touch-none select-none rounded-3xl border-4" style={{ borderColor: L }}
-          onPointerMove={e => drag && setDrag(toSvg(e))} onPointerUp={e => { if (drag) { drop(toSvg(e)); setDrag(null); } }} onPointerLeave={() => setDrag(null)}>
+          onPointerMove={e => drag && setDrag(toSvg(e))} onPointerUp={e => { if (drag) { drop(toSvg(e)); setDrag(null); } }}>
           <rect width={STAGE_W} height={190} fill={v("toca-wall")} />
           <rect y={190} width={STAGE_W} height={STAGE_H - 190} fill={v(FLOOR[room.floor])} />
           <path d={`M0 190 H${STAGE_W}`} stroke={L} strokeWidth={3} />
@@ -83,7 +83,7 @@ export function WorldStage({ state }: { state: AmnesiacState }) {
           {drag && ground.spots.map(s => <ellipse key={s.id} cx={s.x} cy={s.y + 92} rx={22} ry={7} fill="none" stroke={v("toca-teal")} strokeWidth={3} />)}
           {drag && ground.refusals.slice(1).map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={12} fill={v("vermilion")} opacity={0.18} />)}
           {room.occupants.map(o => { const d = dolls.get(o.id)!; return <g key={o.id} className="cursor-pointer" onClick={() => setTalk({ who: o, lines: [] })}><PaperDoll x={cellX(o.x)} y={cellFeet(o.y) - 90} doll={d} scale={0.8} /></g>; })}
-          <g className="cursor-grab" onPointerDown={e => { (e.target as Element).setPointerCapture?.(e.pointerId); setDrag(toSvg(e)); }}>
+          <g className="cursor-grab" onPointerDown={e => { setDrag(toSvg(e)); }}>
             <PaperDoll x={pos.x} y={drag ? pos.y - 60 : pos.y} doll={myDoll} scale={0.8} sit={!drag && at.pose === "sit"} lifted={!!drag} />
           </g>
         </svg>
