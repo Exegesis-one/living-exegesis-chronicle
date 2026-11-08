@@ -110,7 +110,7 @@ export function CottageExperiment() {
     if (r.outcome === 'no-pattern') setToast(`No visible pattern between these yet.`);
     else if (r.outcome === 'linked') {
       const l = r.bench.links[r.bench.links.length - 1];
-      setToast(`Possible correspondence: ${describeFacets(l.shared)}.`);
+      setToast(`Possible correspondence: ${describeFacets(l?.shared ?? [])}.`);
       setBench(r.bench);
     }
   };
@@ -131,7 +131,7 @@ export function CottageExperiment() {
           ))}
           {people.map(p => {
             const pos = { elder: [150, 250], daughter: [330, 260], child: [500, 330], reeve: [470, 250] }[p];
-            return <g key={p} className="cursor-pointer" onClick={() => speak(p, OPEN[p])}><Figure x={pos[0]} y={pos[1]} small={p === 'child'} who={p} /></g>;
+            return <g key={p} className="cursor-pointer" onClick={() => speak(p, OPEN[p])}><Figure x={pos[0]!} y={pos[1]!} small={p === 'child'} who={p} /></g>;
           })}
           <rect x={scene === 'inside' ? 560 : 20} y={scene === 'inside' ? 95 : 300} width={scene === 'inside' ? 40 : 80} height={scene === 'inside' ? 230 : 60} fill="transparent" className="cursor-pointer" onClick={() => { setScene(scene === 'inside' ? 'yard' : 'inside'); setTalk(null); setGaze(null); }}>
             <title>{scene === 'inside' ? 'The door' : 'Back inside'}</title>
@@ -139,7 +139,7 @@ export function CottageExperiment() {
         </svg>
         <p className="text-sm text-muted-foreground">Click people, things, and the door. Underlined words in speech can be asked about.</p>
 
-        {gaze && <div className="border border-ink p-3 bg-card"><p className="font-display">{ANOMALIES[gaze].seen}</p></div>}
+        {gaze && <div className="border border-ink p-3 bg-card"><p className="font-display">{ANOMALIES[gaze]!.seen}</p></div>}
         {talk && (
           <div className="border border-ink p-3 bg-card space-y-2">
             <p className="text-lg">
@@ -150,7 +150,7 @@ export function CottageExperiment() {
             {bench.seen.length > 0 && (
               <div className="flex flex-wrap gap-1 text-xs">
                 <span className="text-muted-foreground mr-1">Ask about:</span>
-                {bench.seen.map(id => <button key={id} className="border border-ink px-1.5 hover:bg-paper-deep" onClick={() => ask(talk.who, id)}>{ANOMALIES[id].title}</button>)}
+                {bench.seen.map(id => <button key={id} className="border border-ink px-1.5 hover:bg-paper-deep" onClick={() => ask(talk.who, id)}>{ANOMALIES[id]!.title}</button>)}
               </div>
             )}
           </div>
@@ -169,7 +169,7 @@ export function CottageExperiment() {
           <div key={g.join()} className="border border-ink/40 p-2 space-y-1">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{clusterStatus(bench, g)}</p>
             {g.map(id => (
-              <button key={id} onClick={() => choose(id)} className={`block w-full text-left text-sm px-1 ${pick === id ? 'bg-vermilion text-primary-foreground' : 'hover:bg-paper-deep'}`}>{ANOMALIES[id].title}</button>
+              <button key={id} onClick={() => choose(id)} className={`block w-full text-left text-sm px-1 ${pick === id ? 'bg-vermilion text-primary-foreground' : 'hover:bg-paper-deep'}`}>{ANOMALIES[id]!.title}</button>
             ))}
           </div>
         ))}

@@ -32,9 +32,9 @@ describe('cottage braid', () => {
     w = link(w, 'pegs', 'post', 1).bench; w = link(w, 'post', 'fourth', 2).bench;
     w = link(w, 'fourth', 'boy', 3).bench; w = link(w, 'blade', 'post', 4).bench;
     w = corroborate(w, 'fourth');
-    expect(clusterStatus(w, clusters(w)[0])).toBe('contested');
+    expect(clusterStatus(w, clusters(w)[0]!)).toBe('contested');
     w = notice(w, 'tablet'); w = link(w, 'tablet', 'pegs', 5).bench;
     w = corroborate(w, 'tablet'); w = corroborate(w, 'boy');
-    expect(clusterStatus(w, clusters(w)[0])).toBe('closed');
+    expect(clusterStatus(w, clusters(w)[0]!)).toBe('closed');
   });
 });
