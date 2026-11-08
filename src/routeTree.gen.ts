@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AldenRouteImport } from './routes/alden'
 import { Route as AmnesiacRouteImport } from './routes/amnesiac'
+import { Route as CottageRouteImport } from './routes/cottage'
 import { Route as FolioRouteImport } from './routes/folio'
 import { Route as ResidentRouteImport } from './routes/resident'
 import { Route as RoomRouteImport } from './routes/room'
@@ -31,6 +32,11 @@ const AldenRoute = AldenRouteImport.update({
 const AmnesiacRoute = AmnesiacRouteImport.update({
   id: '/amnesiac',
   path: '/amnesiac',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CottageRoute = CottageRouteImport.update({
+  id: '/cottage',
+  path: '/cottage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FolioRoute = FolioRouteImport.update({
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/cottage'
     | '/folio'
     | '/resident'
     | '/room'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/cottage'
     | '/folio'
     | '/resident'
     | '/room'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/cottage'
     | '/folio'
     | '/resident'
     | '/room'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AldenRoute: typeof AldenRoute
   AmnesiacRoute: typeof AmnesiacRoute
+  CottageRoute: typeof CottageRoute
   FolioRoute: typeof FolioRoute
   ResidentRoute: typeof ResidentRoute
   RoomRoute: typeof RoomRoute
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/amnesiac'
       fullPath: '/amnesiac'
       preLoaderRoute: typeof AmnesiacRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cottage': {
+      id: '/cottage'
+      path: '/cottage'
+      fullPath: '/cottage'
+      preLoaderRoute: typeof CottageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/folio': {
@@ -199,6 +219,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AldenRoute: AldenRoute,
   AmnesiacRoute: AmnesiacRoute,
+  CottageRoute: CottageRoute,
   FolioRoute: FolioRoute,
   ResidentRoute: ResidentRoute,
   RoomRoute: RoomRoute,
