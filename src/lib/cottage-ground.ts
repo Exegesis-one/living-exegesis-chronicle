@@ -14,7 +14,7 @@ export const GROUND: Record<'inside' | 'yard', Ground> = {
   inside: {
     spots: [
       ...[260, 340, 420, 500].map((x, i) => feet(x, 350 + (i % 2) * 14, `floor-${i}`, 'floor planks over packed earth')),
-      { id: 'bench', x: 350, y: 205, pose: 'sit', support: 'ash bench, waist high' },
+      { id: 'bench', x: 420, y: 205, pose: 'sit', support: 'ash bench, waist high' },
       feet(630, 350, 'threshold', 'stone threshold'),
       { ...feet(730, 352, 'out', 'the doorway'), exit: 'yard' },
     ],

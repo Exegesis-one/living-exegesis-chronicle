@@ -120,7 +120,7 @@ export { type Doll };
 export function Figure({ x, y, small, who }: { x: number; y: number; small?: boolean; who: string; seed?: string }) {
   const life = LIVES[who];
   if (!life) return null;
-  return <PaperDoll x={x} y={y} doll={composeDoll(life)} scale={small ? 0.62 : 1} />;
+  return <PaperDoll x={x} y={y} doll={composeDoll(life)} scale={small && life.age >= 14 ? 0.62 : 1} />;
 }
 
 const has = (d: Doll, kind: string) => d.layers.find(l => l.kind === kind);
