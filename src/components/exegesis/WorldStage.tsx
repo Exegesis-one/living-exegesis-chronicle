@@ -84,6 +84,7 @@ export function WorldStage({ state }: { state: AmnesiacState }) {
           {drag && ground.refusals.slice(1).map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={12} fill={v("vermilion")} opacity={0.18} />)}
           {room.occupants.map(o => { const d = dolls.get(o.id)!; return <g key={o.id} className="cursor-pointer" onClick={() => setTalk({ who: o, lines: [] })}><PaperDoll x={cellX(o.x)} y={cellFeet(o.y) - 90} doll={d} scale={0.8} /></g>; })}
           <g className="cursor-grab" onPointerDown={e => { setDrag(toSvg(e)); }}>
+            {!drag && <rect x={at.x - 40} y={at.y - 60} width={80} height={160} fill="transparent" />}
             <PaperDoll x={pos.x} y={drag ? pos.y - 60 : pos.y} doll={myDoll} scale={0.8} sit={!drag && at.pose === "sit"} lifted={!!drag} />
           </g>
         </svg>
