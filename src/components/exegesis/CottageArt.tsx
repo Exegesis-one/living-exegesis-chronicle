@@ -5,7 +5,6 @@ const L = v('toca-line');
 const SW = 3;
 
 function hash(s: string) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function pick<T>(arr: T[], h: number, salt: number): T { return arr[((h >>> (salt * 3)) ^ (h * (salt + 1))) >>> 0 % arr.length] ?? arr[(h >>> salt) % arr.length]!; }
 const choose = <T,>(arr: T[], h: number, salt: number) => arr[((h >>> (salt * 4)) >>> 0) % arr.length]!;
 
 export function Inside() {
@@ -195,4 +194,3 @@ export function Figure({ x, y, small, who, seed = '' }: { x: number; y: number; 
     </g>
   );
 }
-void pick;
