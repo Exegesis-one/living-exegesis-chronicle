@@ -3,6 +3,7 @@ import {
   ANOMALIES, emptyBench, notice, link, strain, corroborate, clusters, clusterStatus, describeFacets,
   type Workbench,
 } from '@/lib/cottage-braid';
+import { Inside, Yard, Figure } from './CottageArt';
 
 type Scene = 'inside' | 'yard';
 type Who = 'elder' | 'daughter' | 'child' | 'reeve';
@@ -122,7 +123,7 @@ export function CottageExperiment() {
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-4 p-4 min-h-screen bg-paper text-ink">
       <section className="space-y-3">
-        <svg viewBox="0 0 800 400" className="w-full border border-ink bg-paper-deep" role="img" aria-label={scene === 'inside' ? 'Inside the cottage' : 'The yard'}>
+        <svg viewBox="0 0 800 400" className="w-full rounded-3xl border-4 border-ink bg-paper-deep overflow-hidden" role="img" aria-label={scene === 'inside' ? 'Inside the cottage' : 'The yard'}>
           {scene === 'inside' ? <Inside /> : <Yard phase={phase} />}
           {INSPECT[scene].map(h => (
             <rect key={h.id} x={h.x} y={h.y} width={h.w} height={h.h} fill="transparent" className="cursor-pointer hover:stroke-[var(--vermilion)]" strokeWidth={2} onClick={() => observe(h.id)}>
@@ -181,59 +182,3 @@ export function CottageExperiment() {
   );
 }
 
-/* ---------- Procedural scenes, token colours only ---------- */
-
-const ink = 'var(--ink)', paper = 'var(--paper)', deep = 'var(--paper-deep)', indigo = 'var(--indigo)', verm = 'var(--vermilion)';
-
-function Inside() {
-  return (
-    <g>
-      <rect width="800" height="400" fill={deep} />
-      <rect y="330" width="800" height="70" fill={paper} stroke={ink} />
-      <rect x="40" y="250" width="160" height="80" fill={ink} opacity=".85" />
-      <ellipse cx="120" cy="250" rx="40" ry="12" fill={verm} opacity=".7" />
-      <path d="M100 240 q20 -60 0 -110 M130 240 q-15 -50 10 -100" stroke={ink} fill="none" opacity=".4" />
-      <rect x="250" y="290" width="200" height="16" fill={ink} /><rect x="262" y="306" width="8" height="24" fill={ink} /><rect x="430" y="306" width="8" height="24" fill={ink} />
-      <rect x="560" y="95" width="140" height="235" fill={paper} stroke={ink} strokeWidth="3" />
-      <rect x="555" y="80" width="150" height="15" fill={ink} />
-      {[0, 1, 2, 3, 4].map(i => <rect key={i} x={575 + i * 26} y={66} width="6" height="16" fill={i === 3 ? paper : ink} stroke={ink} />)}
-      <line x1="635" y1="160" x2="635" y2="320" stroke={ink} strokeWidth="5" />
-      <path d="M635 300 q30 10 25 -30" stroke={indigo} strokeWidth="9" fill="none" />
-      <rect x="622" y="190" width="26" height="6" fill={ink} /><rect x="622" y="250" width="26" height="6" fill={ink} transform="rotate(90 635 253)" />
-      <circle cx="635" cy="243" r="5" fill="none" stroke={verm} strokeWidth="2" />
-      <path d="M640 285 q15 15 20 -10" stroke="var(--muted-foreground)" strokeWidth="6" fill="none" />
-    </g>
-  );
-}
-
-function Yard({ phase }: { phase: number }) {
-  return (
-    <g>
-      <rect width="800" height="400" fill={paper} />
-      <path d="M0 200 L800 140 L800 180 L0 240Z" fill={deep} stroke={ink} />
-      <path d="M0 175 Q400 60 800 110 L800 145 L0 205Z" fill={indigo} opacity=".25" />
-      <path d="M200 140 Q480 50 800 70 L800 110 Q450 90 200 160Z" fill={deep} stroke={ink} />
-      {[300, 380, 460].map(x => <g key={x}><line x1={x} y1="85" x2={x} y2="65" stroke={ink} strokeWidth="3" /><circle cx={x} cy="60" r="5" fill={ink} /></g>)}
-      <rect x="160" y="170" width="22" height="150" fill={deep} stroke={ink} strokeWidth="2" />
-      {[0, 1, 2, 3, 4].map(i => <line key={i} x1="162" x2="180" y1={190 + i * 14} y2={190 + i * 14} stroke={ink} strokeWidth="2" />)}
-      <rect x="160" y="260" width="22" height="60" fill="var(--muted-foreground)" opacity=".5" />
-      {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M${i * 60} ${320 + (i % 3) * 18} q15 -6 30 0`} stroke={ink} fill="none" opacity=".4" />)}
-      <rect x="20" y="300" width="80" height="60" fill={deep} stroke={ink} />
-      {phase >= 2 && <g><Figure x={phase >= 3 ? 210 : 620} y={phase >= 3 ? 270 : 240} small who="boy" /><line x1={phase >= 3 ? 222 : 632} y1={phase >= 3 ? 220 : 190} x2={phase >= 3 ? 250 : 660} y2={phase >= 3 ? 170 : 140} stroke={ink} strokeWidth="3" /></g>}
-    </g>
-  );
-}
-
-function Figure({ x, y, small, who }: { x: number; y: number; small?: boolean; who: string }) {
-  const s = small ? 0.6 : 1;
-  const cloak = { elder: indigo, daughter: verm, child: ink, reeve: ink, boy: verm }[who] ?? ink;
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d="M-26 80 L-18 0 Q0 -14 18 0 L26 80Z" fill={cloak} opacity=".85" stroke={ink} />
-      <circle cy="-24" r="17" fill={paper} stroke={ink} strokeWidth="2" />
-      {who === 'elder' && <path d="M-17 -30 Q0 -52 17 -30" fill={deep} stroke={ink} />}
-      {who === 'reeve' && <><line x1="30" y1="-40" x2="20" y2="90" stroke={ink} strokeWidth="4" /><rect x="-30" y="30" width="14" height="18" fill={deep} stroke={ink} /></>}
-      <circle cx="-6" cy="-25" r="2" fill={ink} /><circle cx="6" cy="-25" r="2" fill={ink} />
-    </g>
-  );
-}
