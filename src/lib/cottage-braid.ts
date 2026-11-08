@@ -108,10 +108,10 @@ export function link(w: Workbench, a: string, b: string, step: number): LinkResu
   const sizeOf = (x: string) => before.find(g => g.includes(x))?.length ?? 1;
   const merging = before.find(g => g.includes(a)) !== before.find(g => g.includes(b));
   // evidence already in hand that bears on this pattern counts as support
-  const support = w.seen.filter(s => CORROBORATORS.includes(s) && ANOMALIES[s].facets.some(f => shared.includes(f))).length;
+  const support = w.seen.filter(s => CORROBORATORS.includes(s) && ANOMALIES[s]!.facets.some(f => shared.includes(f))).length;
   const next: Workbench = { ...w, links: [...w.links, { a, b, shared, support }] };
   const relief = merging && sizeOf(a) >= 2 && sizeOf(b) >= 2
-    ? [...w.reliefs, { at: step, from: before.length, to: before.length - 1, why: `${ANOMALIES[a].title} ↔ ${ANOMALIES[b].title}` }]
+    ? [...w.reliefs, { at: step, from: before.length, to: before.length - 1, why: `${ANOMALIES[a]!.title} ↔ ${ANOMALIES[b]!.title}` }]
     : w.reliefs;
   return { bench: { ...next, reliefs: relief }, outcome: 'linked' };
 }
