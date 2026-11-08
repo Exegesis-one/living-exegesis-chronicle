@@ -174,7 +174,7 @@ export function CottageExperiment() {
           </div>
         ))}
         {firstAh && (
-          <p className="text-xs border-t border-ink/30 pt-2">First relief at action {firstAh.at}: {firstAh.from} → {firstAh.to} mysteries.</p>
+          <p className="text-xs border-t border-ink/30 pt-2">First relief at action {firstAh.at}: two separate puzzles became one ({firstAh.why}).</p>
         )}
       </aside>
     </div>

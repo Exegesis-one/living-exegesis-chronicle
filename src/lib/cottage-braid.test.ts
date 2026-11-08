@@ -20,8 +20,8 @@ describe('cottage braid', () => {
     for (const id of ['blade', 'pegs', 'post', 'pin', 'fourth']) w = notice(w, id);
     expect(strain(w)).toBe(5);
     w = link(w, 'pegs', 'post', 1).bench;
-    w = link(w, 'post', 'fourth', 2).bench;
-    w = link(w, 'fourth', 'pin', 3).bench;
+    w = link(w, 'fourth', 'pin', 2).bench;
+    w = link(w, 'post', 'fourth', 3).bench; // two pairs collapse into one: relief
     w = link(w, 'blade', 'post', 4).bench;
     expect(strain(w)).toBe(1);
     expect(w.reliefs.length).toBeGreaterThan(0);
