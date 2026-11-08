@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { composeDoll, dress, LIVES, COTTAGE_GARMENTS, type Layer } from '@/lib/paper-doll';
+import { GROUND, resolveDrop, type Spot } from '@/lib/cottage-ground';
 import {
   ANOMALIES, emptyBench, notice, link, strain, corroborate, clusters, clusterStatus, describeFacets,
   type Workbench,
 } from '@/lib/cottage-braid';
-import { Inside, Yard, Figure } from './CottageArt';
+import { Inside, Yard, Figure, PaperDoll } from './CottageArt';
 
 type Scene = 'inside' | 'yard';
 type Who = 'elder' | 'daughter' | 'child' | 'reeve';
@@ -76,6 +78,17 @@ export function CottageExperiment() {
   const [toast, setToast] = useState<string | null>(null);
   const [yardActs, setYardActs] = useState(0);
   const [phase, setPhase] = useState(0); // 0 none, 1 reeve, 2 boy, 3 tablet
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [me, setMe] = useState<Spot>(GROUND.inside.spots[2]!);
+  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const [doll, setDoll] = useState(() => composeDoll(LIVES.scholar!));
+  const [worn, setWorn] = useState<string[]>([]);
+  const [why, setWhy] = useState<string | null>(null);
+  const toSvg = (cx: number, cy: number) => {
+    const el = svgRef.current; const m = el?.getScreenCTM(); if (!el || !m) return { x: 0, y: 0 };
+    const pt = new DOMPoint(cx, cy).matrixTransform(m.inverse()); return { x: pt.x, y: pt.y };
+  };
+  const NPC_POS: Record<Who, [number, number]> = { elder: [150, 250], daughter: [330, 260], child: [500, 330], reeve: [470, 250] };
 
   const tick = (w: Workbench, inYard = scene === 'yard') => {
     setStep(s => s + 1);
@@ -116,6 +129,23 @@ export function CottageExperiment() {
     }
   };
 
+  const drop = (x: number, y: number) => {
+    const r = resolveDrop(GROUND[scene], x, y);
+    if ('refused' in r) { setWhy(r.refused); return; }
+    const spot = r.spot;
+    setWhy(`${spot.pose === 'sit' ? 'Sitting on' : 'Standing on'} ${spot.support}.`);
+    if (spot.exit) {
+      const next = spot.exit; setScene(next); setTalk(null); setGaze(null);
+      setMe(next === 'yard' ? GROUND.yard.spots[0]! : GROUND.inside.spots.find(s => s.id === 'threshold')!);
+      return;
+    }
+    setMe(spot);
+    const near = people.find(p => Math.hypot(NPC_POS[p][0] - spot.x, NPC_POS[p][1] - spot.y) < 130);
+    const thing = INSPECT[scene].find(h => Math.abs(h.x + h.w / 2 - spot.x) < 70);
+    if (near) speak(near, OPEN[near]); else if (thing) observe(thing.id);
+  };
+  const wear = (g: Layer) => { setDoll(d => dress(d, g)); setWorn(w => [...w, g.kind]); setWhy(`Wearing it: ${g.why}.`); };
+
   const groups = useMemo(() => clusters(bench), [bench]);
   const people: Who[] = scene === 'inside' ? ['elder', 'daughter', 'child'] : phase >= 1 ? ['reeve'] : [];
   const firstAh = bench.reliefs[0];
@@ -123,7 +153,12 @@ export function CottageExperiment() {
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-4 p-4 min-h-screen bg-paper text-ink">
       <section className="space-y-3">
-        <svg viewBox="0 0 800 400" className="w-full rounded-3xl border-4 border-ink bg-paper-deep overflow-hidden" role="img" aria-label={scene === 'inside' ? 'Inside the cottage' : 'The yard'}>
+        <svg ref={svgRef} viewBox="0 0 800 400" style={{ touchAction: 'none' }}
+          onPointerMove={e => { if (drag) { const p = toSvg(e.clientX, e.clientY); setDrag({ ...drag, x: p.x, y: p.y }); } }}
+          onPointerUp={() => { if (drag) { drop(drag.x - drag.dx, drag.y - drag.dy); setDrag(null); } }}
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => { const g = COTTAGE_GARMENTS.find(x => x.kind === e.dataTransfer.getData('text/garment')); const p = toSvg(e.clientX, e.clientY); if (g && Math.hypot(p.x - me.x, p.y - me.y) < 90) wear(g); else if (g) setWhy('Drop it onto yourself to put it on.'); }}
+          className="w-full rounded-3xl border-4 border-ink bg-paper-deep overflow-hidden" role="img" aria-label={scene === 'inside' ? 'Inside the cottage' : 'The yard'}>
           {scene === 'inside' ? <Inside /> : <Yard phase={phase} />}
           {INSPECT[scene].map(h => (
             <rect key={h.id} x={h.x} y={h.y} width={h.w} height={h.h} fill="transparent" className="cursor-pointer hover:stroke-[var(--vermilion)]" strokeWidth={2} onClick={() => observe(h.id)}>
@@ -131,14 +166,30 @@ export function CottageExperiment() {
             </rect>
           ))}
           {people.map(p => {
-            const pos = { elder: [150, 250], daughter: [330, 260], child: [500, 330], reeve: [470, 250] }[p];
+            const pos = NPC_POS[p];
             return <g key={p} className="cursor-pointer" onClick={() => speak(p, OPEN[p])}><Figure x={pos[0]!} y={pos[1]!} small={p === 'child'} who={p} /></g>;
           })}
           <rect x={scene === 'inside' ? 560 : 20} y={scene === 'inside' ? 95 : 300} width={scene === 'inside' ? 40 : 80} height={scene === 'inside' ? 230 : 60} fill="transparent" className="cursor-pointer" onClick={() => { setScene(scene === 'inside' ? 'yard' : 'inside'); setTalk(null); setGaze(null); }}>
             <title>{scene === 'inside' ? 'The door' : 'Back inside'}</title>
           </rect>
+          {drag && GROUND[scene].spots.map(sp => <circle key={sp.id} cx={sp.x} cy={sp.y + (sp.pose === 'sit' ? 70 : 92)} r="14" fill="var(--toca-teal)" opacity=".45" stroke="var(--toca-line)" strokeWidth="2" strokeDasharray="4 3" />)}
+          {drag && GROUND[scene].refusals.map((f, i) => <rect key={i} x={f.x} y={f.y} width={f.w} height={f.h} rx="12" fill="var(--vermilion)" opacity=".12" />)}
+          <g className={drag ? 'cursor-grabbing' : 'cursor-grab'} aria-label="You (drag to move)"
+            onPointerDown={e => { const p = toSvg(e.clientX, e.clientY); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ x: p.x, y: p.y, dx: p.x - me.x, dy: p.y - me.y }); }}>
+            <PaperDoll x={drag ? drag.x - drag.dx : me.x} y={drag ? drag.y - drag.dy : me.y} doll={doll} sit={!drag && me.pose === 'sit'} lifted={!!drag} />
+          </g>
         </svg>
-        <p className="text-sm text-muted-foreground">Click people, things, and the door. Underlined words in speech can be asked about.</p>
+        <p className="text-sm text-muted-foreground">Drag yourself around. Teal rings show where the ground will hold you; drop beside someone to talk, beside a thing to look, at the door to go through.</p>
+        {why && <p className="text-sm text-indigo">{why}</p>}
+        {scene === 'inside' && (
+          <div className="flex flex-wrap gap-2 items-center text-xs">
+            <span className="text-muted-foreground">Hanging in the cottage (drag onto yourself):</span>
+            {COTTAGE_GARMENTS.filter(g => !worn.includes(g.kind)).map(g => (
+              <span key={g.kind} draggable onDragStart={e => e.dataTransfer.setData('text/garment', g.kind)} onDoubleClick={() => wear(g)}
+                className="cursor-grab rounded-full border-2 border-ink px-3 py-1 bg-card" title={g.why}>{g.kind.replace('-', ' ')}</span>
+            ))}
+          </div>
+        )}
 
         {gaze && <div className="border border-ink p-3 bg-card"><p className="font-display">{ANOMALIES[gaze]!.seen}</p></div>}
         {talk && (
