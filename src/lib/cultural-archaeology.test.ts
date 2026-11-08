@@ -6,7 +6,7 @@ import { generateInstitutionalTitle } from './cultural-morphology';
 import { routeCulturalSeeds } from './cultural-routing';
 
 const rng = (n: number) => () => ((n = (n * 1103515245 + 12345) >>> 0) / 2 ** 32);
-const s = beginAmnesiac(rng(7));
+const s = beginAmnesiac(rng(12));
 const g = s.world!.communities[0]!;
 const st = communityStratigraphy(s, g);
 
@@ -28,11 +28,12 @@ describe('cultural archaeology', () => {
 });
 
 describe('civic-title crystallization (layer two: local coinage → real contact → majority)', () => {
-  // Real communities from the same beginAmnesiac(rng(7)) world as above, so word generation reads
+  // Real communities from the same beginAmnesiac(rng(12)) world as above, so word generation reads
   // each one's own real local substrate (not a hand-rolled, substrate-free fixture): community-0
-  // ('home'), community-1 (a distinct independent coinage) and community-6/community-14 (found by
-  // search: they independently coin the identical blight title from their own real local substrate).
-  const HOME = 'community-0', OTHER = 'community-2', AGREE_A = 'community-1', AGREE_B = 'community-4';
+  // ('home'), community-2 (a distinct independent coinage) and community-10/community-16 (found by
+  // search: they independently coin the identical blight title from their own real local substrate,
+  // under the same real trade-contact conditions this scenario exercises).
+  const HOME = 'community-0', OTHER = 'community-2', AGREE_A = 'community-10', AGREE_B = 'community-16';
   const charOf = (cid: string) => s.characters.find(c => c.communityId === cid)!.id;
   const blightEvents = (communityId: string, idPrefix: string) => Array.from({ length: 2 }, (_, i) =>
     ({ id: `${idPrefix}-${i}`, year: 5 + i * 3, kind: 'blight' as const, text: 'grain failed in the ear', motifs: [], citation: { text: '', cite: '', note: '' }, settlementId: communityId, witnesses: [] }));

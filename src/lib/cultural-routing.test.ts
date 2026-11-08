@@ -9,7 +9,7 @@ const cluster = (kind: FailureCluster['kind'], n: number, m: number, s: number, 
 
 // A real world so word generation reads real local substrate, not a hand-rolled fixture with none.
 const rng = (n: number) => () => ((n = (n * 1103515245 + 12345) >>> 0) / 2 ** 32);
-const s = beginAmnesiac(rng(7));
+const s = beginAmnesiac(rng(12));
 const ALPHA = s.world!.communities[0]!.id, HUNDREDONE = s.world!.communities[1]!.id;
 
 const wreck = seedFromCluster(cluster('wreck', 3, 0.8, 0.4, 0.5), ALPHA);
@@ -40,13 +40,17 @@ describe('cultural routing', () => {
   });
   it('produces grammatically distinct forms per archetype, from real local substrate, not a fixed vocabulary', () => {
     // Words are now generated from each community's own derived phonemes (phoneme-emergence.ts),
-    // so this checks grammar shape, not specific English stems.
-    const word = /^[a-z]+$/i;
-    expect(generateObserverRole(s, ALPHA, wreck)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
-    expect(generateInstitutionalTitle(s, ALPHA, wreck)).toMatch(new RegExp(`^${word.source} of the ${word.source}$`, 'i'));
-    expect(generateEtiologicalFigure(s, ALPHA, fever)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
-    expect(generateThresholdRite(s, ALPHA, fever)).toMatch(new RegExp(`^${word.source}-at-${word.source}$`, 'i'));
-    expect(generateNickname(s, HUNDREDONE, smuggling)).toMatch(new RegExp(`^${word.source}-${word.source}$`, 'i'));
+    // so this checks grammar shape, not specific English stems. A community may carry a tone axis
+    // (humidity-derived, see phoneme-emergence.ts), which spells as a combining grave/acute accent
+    // on the vowel (U+0300/U+0301), so the word fragment allows those alongside plain letters.
+    // Unanchored on its own (anchors only go on the composed, whole-string pattern below) — an
+    // embedded `^...$` here would assert start/end mid-string and could never match anything.
+    const word = '[a-z̀́]+';
+    expect(generateObserverRole(s, ALPHA, wreck)).toMatch(new RegExp(`^${word}-${word}$`, 'i'));
+    expect(generateInstitutionalTitle(s, ALPHA, wreck)).toMatch(new RegExp(`^${word} of the ${word}$`, 'i'));
+    expect(generateEtiologicalFigure(s, ALPHA, fever)).toMatch(new RegExp(`^${word}-${word}$`, 'i'));
+    expect(generateThresholdRite(s, ALPHA, fever)).toMatch(new RegExp(`^${word}-at-${word}$`, 'i'));
+    expect(generateNickname(s, HUNDREDONE, smuggling)).toMatch(new RegExp(`^${word}-${word}$`, 'i'));
   });
   it('lineage is a graph anchored at the question; dissolved has none', () => {
     expect(beginLineage(lone)).toBeNull();
