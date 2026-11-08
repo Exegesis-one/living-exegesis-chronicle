@@ -109,6 +109,5 @@ export function testimony(s: AmnesiacState, speaker: RoomOccupant, p: RoomProp):
     : owner && owner.kin?.parents?.includes(speaker.id) ? 'my child' : owner && speaker.card.kin?.spouseId === owner.id ? 'my spouse' : ownerName;
   const lines = [`I think you would call that ${BRIDGE[it.kind] ?? 'a thing'}. We say ${it.name}. It's not quite the same.`];
   lines.push(mine ? 'It is mine.' : owner ? `It belongs to ${kinWord}.` : 'It belongs to the house.');
-  if (it.use) lines.push(`What it's for — ${it.use.charAt(0).toLowerCase()}${it.use.slice(1)}`);
   return lines;
 }
