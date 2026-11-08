@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { RoomView } from "@/components/exegesis/RoomView";
+import { WorldStage } from "@/components/exegesis/WorldStage";
 import { GenesisShuffle } from "@/components/exegesis/GenesisShuffle";
 import { beginSteps, type AmnesiacState } from "@/lib/amnesiac";
 import { schoolingOf } from "@/lib/education";
@@ -76,6 +76,6 @@ function Page() {
     return () => { active = false; };
   }, []);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
-  if (world) return <main><RoomView state={world} /></main>;
+  if (world) return <main><WorldStage state={world} /></main>;
   return <GenesisShuffle glimpses={glimpses} progress={progress} final={final} />;
 }
