@@ -124,6 +124,7 @@ function Page() {
         <Button variant="outline" onClick={() => file.current?.click()}>Import a saved book</Button>
         <Button variant="outline" onClick={() => nav({ to: "/alden" })}>Alden encounter study</Button>
         <Button variant="outline" onClick={() => nav({ to: "/weir" })}>Weir visual study</Button>
+        {hasBook && <Button variant="outline" onClick={() => nav({ to: "/room" })}>Wake in a room</Button>}
         {hasBook && <Button variant="outline" onClick={() => nav({ to: "/resident", search: { person: '', source: '' } })}>Settlement accounts</Button>}
         <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import a saved book" onChange={e => { void importBook(e.target.files?.[0]); e.target.value = ""; }} />
         <Button variant="ghost" className="btn-ghost" onClick={() => nav({ to: "/" })}>Back</Button>
