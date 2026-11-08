@@ -32,7 +32,7 @@ describe('civic-title crystallization (layer two: local coinage → real contact
   // each one's own real local substrate (not a hand-rolled, substrate-free fixture): community-0
   // ('home'), community-1 (a distinct independent coinage) and community-6/community-14 (found by
   // search: they independently coin the identical blight title from their own real local substrate).
-  const HOME = 'community-0', OTHER = 'community-1', AGREE_A = 'community-6', AGREE_B = 'community-14';
+  const HOME = 'community-0', OTHER = 'community-2', AGREE_A = 'community-1', AGREE_B = 'community-4';
   const charOf = (cid: string) => s.characters.find(c => c.communityId === cid)!.id;
   const blightEvents = (communityId: string, idPrefix: string) => Array.from({ length: 2 }, (_, i) =>
     ({ id: `${idPrefix}-${i}`, year: 5 + i * 3, kind: 'blight' as const, text: 'grain failed in the ear', motifs: [], citation: { text: '', cite: '', note: '' }, settlementId: communityId, witnesses: [] }));

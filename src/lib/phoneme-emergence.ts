@@ -15,6 +15,7 @@ import { mechanicalBehaviorOf, MANNER_FOR_BEHAVIOR, type ConsonantManner } from 
 import { elevation, humidity } from './hydrology';
 import { hash } from './library';
 import type { FaunaGenes, Lineage } from './species';
+import { gatherFor } from './livelihood';
 
 export type Place = 'labial' | 'coronal' | 'dorsal' | 'glottal';
 export type Voicing = 'voiced' | 'voiceless';
@@ -58,8 +59,19 @@ export function communityPhonemes(s: AmnesiacState, communityId: string): Phonem
     const place = MOUTH_PLACE[(l.genes as FaunaGenes).mouth];
     if (!places.has(place)) places.set(place, l.cite);
   }
-  // Consonant manner: any real local substrate (fauna or flora) licenses its own regime's manner.
+  // Consonant manner: any real local substrate licenses its own regime's manner. Fauna/flora
+  // lineages can only ever yield brittle/fibrous/viscous (mechanicalBehaviorOf's Lineage branches
+  // never return granular or plastic), so granular (fricative) and plastic (nasal) are only
+  // reachable through real worked materials the ground itself affords — gatherFor's own
+  // terrain-only logic (livelihood.ts), already used elsewhere for exactly this, not a table
+  // invented here. Marsh/river/lake ground also affords clay independent of any trade.
   const manners = new Map<ConsonantManner, string>();
+  const terrain = home.terrain ?? '';
+  const groundMaterials = [...gatherFor('', terrain), ...(/marsh|river|lake/.test(terrain) ? ['clay' as const] : [])];
+  for (const m of groundMaterials) {
+    const regime = mechanicalBehaviorOf(m);
+    if (regime) { const manner = MANNER_FOR_BEHAVIOR[regime]; if (!manners.has(manner)) manners.set(manner, `${m} of the ${terrain || 'home'} ground`); }
+  }
   for (const l of lineages) {
     const manner = MANNER_FOR_BEHAVIOR[mechanicalBehaviorOf(l as Lineage) ?? 'fibrous'];
     if (!manners.has(manner)) manners.set(manner, l.cite);
