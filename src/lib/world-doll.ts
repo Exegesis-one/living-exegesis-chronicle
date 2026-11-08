@@ -54,7 +54,7 @@ export function dollOf(s: AmnesiacState, c: CharacterCard, scholar = false): Dol
   else if (OFFICE.test(trade) && heavy) layers.push({ slot: 'prop', kind: 'rod', ink: 'toca-wood', why: `${trade}'s measuring rod` });
   else if (RECKON.test(trade)) layers.push({ slot: 'prop', kind: 'tablet', ink: 'toca-iron', why: 'tally slate for reckoning' });
   else if (items.some(i => i.kind === 'tool' && /iron|metal|pin/i.test(i.description))) layers.push({ slot: 'prop', kind: 'pin', ink: 'toca-iron', why: `carries their own ${items.find(i => i.kind === 'tool')!.name}` });
-  const mood = (c.life?.morale ?? 0.5) < 0.35 ? 'worried' : (c.life?.morale ?? 0.5) > 0.7 ? 'bright' : 'calm';
+  const mood = (c.life?.morale ?? 0.5) < 0.35 ? 'worried' : (c.life?.morale ?? 0.5) > 0.7 ? 'curious' : 'calm';
   return {
     id: c.id, build, mood, layers,
     hair: age > 55 ? 'bun' : pick(['crop', 'curls', 'braids', 'tuft', 'bun'], h, 2),
