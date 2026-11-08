@@ -47,4 +47,4 @@ export function spriteOf(g: Pick<Glimpse, 'kind' | 'seed'>): number[] {
   return px;
 }
 
-export const nameOfCard = (c: CharacterCard) => characterName(c);
+export const nameOfCard = (c: CharacterCard) => characterName(c, 0);
