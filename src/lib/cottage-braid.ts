@@ -104,21 +104,25 @@ export function link(w: Workbench, a: string, b: string, step: number): LinkResu
   if (w.links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return { bench: w, outcome: 'already' };
   const shared = correspondence(a, b);
   if (!shared.length) return { bench: w, outcome: 'no-pattern' };
-  const before = strain(w);
-  const next: Workbench = { ...w, links: [...w.links, { a, b, shared, support: 0 }] };
-  return { bench: recordRelief(next, before, step, `linked ${ANOMALIES[a].title} ↔ ${ANOMALIES[b].title}`), outcome: 'linked' };
+  const before = clusters(w);
+  const sizeOf = (x: string) => before.find(g => g.includes(x))?.length ?? 1;
+  const merging = before.find(g => g.includes(a)) !== before.find(g => g.includes(b));
+  // evidence already in hand that bears on this pattern counts as support
+  const support = w.seen.filter(s => CORROBORATORS.includes(s) && ANOMALIES[s].facets.some(f => shared.includes(f))).length;
+  const next: Workbench = { ...w, links: [...w.links, { a, b, shared, support }] };
+  const relief = merging && sizeOf(a) >= 2 && sizeOf(b) >= 2
+    ? [...w.reliefs, { at: step, from: before.length, to: before.length - 1, why: `${ANOMALIES[a].title} ↔ ${ANOMALIES[b].title}` }]
+    : w.reliefs;
+  return { bench: { ...next, reliefs: relief }, outcome: 'linked' };
 }
+
+/** Later observations that can corroborate a pattern. */
+const CORROBORATORS = ['fourth', 'boy', 'tablet'];
 
 /** Corroborating observations add support to links sharing their facets. */
 export function corroborate(w: Workbench, id: string): Workbench {
   const facets = ANOMALIES[id]?.facets.filter(f => STRONG.has(f)) ?? [];
   return { ...w, links: w.links.map(l => l.shared.some(f => facets.includes(f)) ? { ...l, support: l.support + 1 } : l) };
-}
-
-function recordRelief(w: Workbench, before: number, at: number, why: string): Workbench {
-  const after = strain(w);
-  return before - after >= 1 && w.links.length >= 2 && before >= 3 && after <= Math.ceil(w.seen.length / 3)
-    ? { ...w, reliefs: [...w.reliefs, { at, from: before, to: after, why }] } : w;
 }
 
 export type StrandStatus = 'anomaly' | 'correspondence' | 'hypothesis' | 'contested' | 'closed';
