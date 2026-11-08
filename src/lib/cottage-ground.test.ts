@@ -17,11 +17,11 @@ describe('cottage ground', () => {
 
 describe('paper doll', () => {
   it('mud-ground labour yields tall boots and silt on the hem', () => {
-    const kinds = composeDoll(LIVES.elder!).layers.map(l => l.kind);
+    const kinds = composeDoll(LIVES['elder']!).layers.map(l => l.kind);
     expect(kinds).toContain('tall-boots');
     expect(kinds).toContain('silt-hem');
   });
   it('the Scholar arrives in road shoes', () => {
-    expect(composeDoll(LIVES.scholar!).layers.find(l => l.slot === 'feet')?.kind).toBe('shoes');
+    expect(composeDoll(LIVES['scholar']!).layers.find(l => l.slot === 'feet')?.kind).toBe('shoes');
   });
 });

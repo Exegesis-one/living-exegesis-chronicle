@@ -81,7 +81,7 @@ export function CottageExperiment() {
   const svgRef = useRef<SVGSVGElement>(null);
   const [me, setMe] = useState<Spot>(GROUND.inside.spots[2]!);
   const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
-  const [doll, setDoll] = useState(() => composeDoll(LIVES.scholar!));
+  const [doll, setDoll] = useState(() => composeDoll(LIVES['scholar']!));
   const [worn, setWorn] = useState<string[]>([]);
   const [why, setWhy] = useState<string | null>(null);
   const toSvg = (cx: number, cy: number) => {
