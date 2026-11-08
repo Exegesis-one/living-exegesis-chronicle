@@ -13,10 +13,10 @@ export function PixelSprite({ g, size = 192 }: { g: Pick<Glimpse, "kind" | "seed
 }
 
 /** Shuffles through real glimpses of the world being generated; `final` locks onto the Scholar. */
-export function GenesisShuffle({ glimpses, progress, final }: { glimpses: Glimpse[]; progress: number; final?: Glimpse }) {
+export function GenesisShuffle({ glimpses, progress, final }: { glimpses: Glimpse[]; progress: number; final?: Glimpse | undefined }) {
   const [i, setI] = useState(0);
   useEffect(() => { if (final) return; const t = setInterval(() => setI(n => n + 1), 260); return () => clearInterval(t); }, [final]);
-  const noise = { kind: (["animal", "plant", "person", "object", "house"] as const)[i % 5], seed: `static-${i}` };
+  const noise = { kind: (["animal", "plant", "person", "object", "house"] as const)[i % 5] ?? "animal", seed: `static-${i}` };
   const shown = final ?? glimpses[i % Math.max(1, glimpses.length)] ?? noise;
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 bg-paper-deep" role="status" aria-live="polite" aria-label="The world is being generated">
