@@ -218,7 +218,7 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
   for (;;) { const n = steps.next(); if (n.done) return n.value; }
 }
 /** The same world start as `beginAmnesiac`, yielding progress (0–1) so a loading screen can breathe. */
-export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): Generator<{ stage: 'books' | 'history'; progress: number }, AmnesiacState> {
+export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): Generator<{ stage: 'books' | 'history'; progress: number; state: AmnesiacState }, AmnesiacState> {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {
     s = applyRoll(s, rollDice(r));
@@ -226,8 +226,8 @@ export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTO
     const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
-  yield { stage: 'books', progress: 1 };
-  for (let i = 0; i < prehistory; i++) { s = growLivingAtlas(s); if (i % 8 === 7) yield { stage: 'history', progress: (i + 1) / prehistory }; }
+  yield { stage: 'books', progress: 1, state: s };
+  for (let i = 0; i < prehistory; i++) { s = growLivingAtlas(s); if (i % 8 === 7) yield { stage: 'history', progress: (i + 1) / prehistory, state: s }; }
   return finishBegin(s, r);
 }
 function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
