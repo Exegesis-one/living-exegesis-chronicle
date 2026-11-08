@@ -52,7 +52,7 @@ export function compileRoom(s: AmnesiacState, buildingId: string): CompiledRoom 
   const items = (s.items ?? []).filter(i => ids.has(i.owner.id));
   if (items.some(i => /book|scroll|codex|letter/i.test(i.description))) props.push({ id: 'shelf', kind: 'fixture', fixture: 'shelf', x: 0, y: 2 });
   const slots = [[0, 1], [ROOM_W - 1, 5], [0, 5], [4, 1], [ROOM_W - 1, 1], [8, 6]];
-  items.slice(0, slots.length).forEach((it, i) => { const [x, y] = slots[i]!; props.push({ id: it.id, kind: 'item', item: it, x, y }); });
+  items.slice(0, slots.length).forEach((it, i) => { const [x = 0, y = 1] = slots[i] ?? []; props.push({ id: it.id, kind: 'item', item: it, x, y }); });
   const seats = [[3, 4], [7, 3], [4, 6], [8, 4], [2, 2], [6, 5]];
   const occupants = housed.slice(0, seats.length).map((c, i) => ({ id: c.id, card: c, x: seats[i]![0]!, y: seats[i]![1]!, name: characterName(c, s.characters.indexOf(c)) }));
   return { buildingId: b.id, communityId: b.communityId, terrain, floor: FLOOR[terrain] ?? 'plank', props, occupants, spawn: { x: 5, y: ROOM_H - 2 } };
