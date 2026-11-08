@@ -35,6 +35,10 @@ export function RoomView({ state }: { state: AmnesiacState }) {
   const [lane, setLane] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   useEffect(() => { if (room) setPos(room.spawn); setLooking(null); setTalking(null); setSaid([]); }, [room]);
+  // The room draws itself outward from the Scholar, tile by tile, before anything in it appears.
+  const [reveal, setReveal] = useState(0);
+  useEffect(() => { setReveal(0); const t = setInterval(() => setReveal(r => { if (r >= ROOM_W + ROOM_H) { clearInterval(t); return r; } return r + 1; }), 70); return () => clearInterval(t); }, [room]);
+  const ready = reveal >= ROOM_W + ROOM_H;
 
   const blocked = useCallback((x: number, y: number) => x < 0 || y < 1 || x >= ROOM_W || y >= ROOM_H - 1 || !!room?.props.some(p => p.x === x && p.y === y) || !!room?.occupants.some(o => o.x === x && o.y === y), [room]);
   const near = <A extends { x: number; y: number }>(a: A) => Math.abs(a.x - pos.x) + Math.abs(a.y - pos.y) <= 1 || (a.y === 0 && a.x === pos.x && pos.y === 1) || (a.y === ROOM_H - 1 && a.x === pos.x && pos.y === ROOM_H - 2);
@@ -53,13 +57,13 @@ export function RoomView({ state }: { state: AmnesiacState }) {
       if (lane) return;
       const d: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
       const v = d[e.key];
-      if (v) { e.preventDefault(); setPos(p => blocked(p.x + v[0], p.y + v[1]) ? p : { x: p.x + v[0], y: p.y + v[1] }); return; }
+      if (v) { e.preventDefault(); if (!ready) return; setPos(p => blocked(p.x + v[0], p.y + v[1]) ? p : { x: p.x + v[0], y: p.y + v[1] }); return; }
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); act(); }
       if (e.key === "Escape") { setLooking(null); setTalking(null); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [blocked, act, lane]);
+  }, [blocked, act, lane, ready]);
 
   if (!room) return <p className="p-8">There is no finished house in this world yet for the Scholar to wake in.</p>;
   const ask = (p: RoomProp) => { if (!talking) return; const lines = testimony(state, talking, p); setSaid(lines); note(`${talking.name}: “${lines.join(" ")}”`); };
@@ -68,11 +72,11 @@ export function RoomView({ state }: { state: AmnesiacState }) {
   return (
     <div className="mx-auto grid max-w-5xl gap-4 p-4 md:grid-cols-[1fr_18rem]">
       <section className="space-y-3">
-        <svg viewBox={`0 0 ${ROOM_W * T} ${ROOM_H * T}`} className="w-full border-4 border-ink bg-paper-deep" style={{ imageRendering: "pixelated" }} shapeRendering="crispEdges" role="img" aria-label="The room you are standing in">
-          <rect width={ROOM_W * T} height={T} fill="var(--ink)" opacity={0.85} />
-          {Array.from({ length: ROOM_W * (ROOM_H - 1) }, (_, i) => { const x = i % ROOM_W, y = 1 + Math.floor(i / ROOM_W); return <rect key={i} x={x * T} y={y * T} width={T} height={T} fill={(x + y) % 2 ? "var(--paper)" : "var(--paper-deep)"} opacity={room.floor === "turf" ? 0.75 : 1} stroke="var(--ink)" strokeOpacity={room.floor === "plank" ? 0.12 : 0.05} />; })}
-          {room.props.map(p => <g key={p.id} onClick={() => { const t = { x: p.x, y: Math.min(Math.max(p.y + (p.y === 0 ? 1 : 0), 1), ROOM_H - 2) }; if (!blocked(t.x, t.y)) setPos(t); }} className="cursor-pointer"><Sprite p={p} /></g>)}
-          {room.occupants.map(o => <g key={o.id} className="cursor-pointer" onClick={() => { setTalking(o); setSaid([]); }}><Person o={o} /></g>)}
+        <svg viewBox={`0 0 ${ROOM_W * T} ${ROOM_H * T}`} className="w-full border-4 border-ink bg-ink" style={{ imageRendering: "pixelated" }} shapeRendering="crispEdges" role="img" aria-label="The room you are standing in">
+          {ready && <rect width={ROOM_W * T} height={T} fill="var(--ink)" opacity={0.85} />}
+          {Array.from({ length: ROOM_W * (ROOM_H - 1) }, (_, i) => { const x = i % ROOM_W, y = 1 + Math.floor(i / ROOM_W); if (Math.abs(x - pos.x) + Math.abs(y - pos.y) > reveal) return null; return <rect key={i} x={x * T} y={y * T} width={T} height={T} fill={(x + y) % 2 ? "var(--paper)" : "var(--paper-deep)"} opacity={room.floor === "turf" ? 0.75 : 1} stroke="var(--ink)" strokeOpacity={room.floor === "plank" ? 0.12 : 0.05} />; })}
+          {ready && room.props.map(p => <g key={p.id} onClick={() => { const t = { x: p.x, y: Math.min(Math.max(p.y + (p.y === 0 ? 1 : 0), 1), ROOM_H - 2) }; if (!blocked(t.x, t.y)) setPos(t); }} className="cursor-pointer"><Sprite p={p} /></g>)}
+          {ready && room.occupants.map(o => <g key={o.id} className="cursor-pointer" onClick={() => { setTalking(o); setSaid([]); }}><Person o={o} /></g>)}
           <Person scholar={pos} />
         </svg>
         <p className="label">Arrow keys or WASD to walk · Space to look, speak or open · Esc to step back</p>
