@@ -21,9 +21,12 @@ const DE_NOVO: Partial<Record<Mendelian, number>> = { FGFR3: 0.002, WBS: 0.001 }
 const u = (key: string) => (hash(key) >>> 0) / 0x100000000;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-export function founderGenome(id: string): HumanGenome {
-  const poly = Object.fromEntries(POLYGENIC.map(k => [k, r3((u(`${id}#poly#${k}#a`) + u(`${id}#poly#${k}#b`)) / 2)])) as Record<Polygenic, number>;
-  const alleles = Object.fromEntries(MENDELIAN.map(k => [k, ((u(`${id}#al#${k}#0`) < FREQ[k] ? 1 : 0) + (u(`${id}#al#${k}#1`) < FREQ[k] ? 1 : 0)) as 0 | 1 | 2])) as Record<Mendelian, 0 | 1 | 2>;
+/** `worldSeed` salts every draw so the same resident id in two different worlds gets two different
+ *  founder genomes; omitting it (legacy callers) falls back to the pre-fix, world-blind behaviour. */
+export function founderGenome(id: string, worldSeed: number | string = 0): HumanGenome {
+  const salt = `${worldSeed}:${id}`;
+  const poly = Object.fromEntries(POLYGENIC.map(k => [k, r3((u(`${salt}#poly#${k}#a`) + u(`${salt}#poly#${k}#b`)) / 2)])) as Record<Polygenic, number>;
+  const alleles = Object.fromEntries(MENDELIAN.map(k => [k, ((u(`${salt}#al#${k}#0`) < FREQ[k] ? 1 : 0) + (u(`${salt}#al#${k}#1`) < FREQ[k] ? 1 : 0)) as 0 | 1 | 2])) as Record<Mendelian, 0 | 1 | 2>;
   return { poly, alleles };
 }
 

@@ -67,9 +67,9 @@ export type FeatureSource = 'mother' | 'father' | 'own';
 /** ~35% mother, ~35% father, ~30% new for each heritable feature; deterministic by the child's id.
  *  Race is never rolled anew: it follows a parent, unless the child's genome carries a real
  *  single-gene condition (FGFR3/AIP/WBS/UROS), which sets the matching body label. */
-export function inheritFigure(id: string, mother: CharacterCard, father: CharacterCard) {
+export function inheritFigure(id: string, mother: CharacterCard, father: CharacterCard, worldSeed: number | string = 0) {
   const m = figureFor(mother), f = figureFor(father);
-  const genome = inheritGenome(id, mother.genome ?? founderGenome(mother.id), father.genome ?? founderGenome(father.id));
+  const genome = inheritGenome(id, mother.genome ?? founderGenome(mother.id, worldSeed), father.genome ?? founderGenome(father.id, worldSeed));
   const figure: Partial<Record<FigureSlot, number>> = {}, features: Partial<Record<FigureSlot, FeatureSource>> = {};
   for (const slot of HERITABLE) {
     const r = (hash(`${id}#gene#${slot}`) >>> 0) % 20;

@@ -4,6 +4,7 @@
 // Pure, deterministic and active-tick only; every field is optional so old saves load unchanged.
 import { hash } from './library';
 import { chronicleYear, type AmnesiacState, type CharacterCard } from './amnesiac';
+import { worldSeedOf } from './community-text';
 import { lifeOf, type Material } from './livelihood';
 import { personName } from './naming';
 import { uniquePersonName, rawName } from './unique-names';
@@ -148,7 +149,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     // capacities from their mean bent by the house the child grows up in.
     const poorHouse = lifeOf(mother).food + lifeOf(father).food < 8 && (lifeOf(mother).coins ?? 0) + (lifeOf(father).coins ?? 0) < 6;
     const capacities = inheritCapacities(id, mother, father, { hungry: lifeOf(mother).food + lifeOf(father).food < 6, poor: poorHouse });
-    const { figure, features, genome } = inheritFigure(id, mother, father);
+    const { figure, features, genome } = inheritFigure(id, mother, father, worldSeedOf(s));
     for (const [k, d] of Object.entries(genomeCapacityShift(genome))) capacities[k as keyof typeof capacities] = Math.max(-2, Math.min(2, capacities[k as keyof typeof capacities] + (d ?? 0))) || 0;
     const probe: CharacterCard = { id, entries: [], capacities, ...(mother.memory ? { memory: mother.memory } : {}) };
     const ctx = nicheContext({ ...s, characters: [...chars.values()], world }, g);
@@ -179,7 +180,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       const tname = uniquePersonName(`${tgiven} ${fk.lineage}`, tid, localText, [...[...chars.values()].map(rawName), name], dialectIndex);
       twinName = tname;
       const tcap = divergentCapacities(capacities, parentMean(mother, father), tid);
-      const tf = inheritFigure(tid, mother, father);
+      const tf = inheritFigure(tid, mother, father, worldSeedOf(s));
       for (const [k, d] of Object.entries(genomeCapacityShift(tf.genome))) tcap[k as keyof typeof tcap] = Math.max(-2, Math.min(2, tcap[k as keyof typeof tcap] + (d ?? 0))) || 0;
       const key = trade.toLowerCase();
       const ttrade = chooseNiche(tcap, { ...ctx, counts: { ...ctx.counts, [key]: (ctx.counts[key] ?? 0) + 2 } }, hash(`${tid}#niche`)).trade;

@@ -24,6 +24,11 @@ describe('human genetics', () => {
     for (let i = 0; i < 50; i++) expect(inheritGenome(`c${i}`, a, a).alleles.LCT).toBe(2);
   });
   it('founder genomes are deterministic', () => {
-    expect(founderGenome('x')).toEqual(founderGenome('x'));
+    expect(founderGenome('x', 12)).toEqual(founderGenome('x', 12));
+  });
+  it('the same resident id in two different worlds gets two different founder genomes', () => {
+    // Regression: founderGenome used to hash only `id`, so every world's "resident-3" (ids are
+    // assigned positionally, not seeded) got byte-identical genomes regardless of worldSeed.
+    expect(founderGenome('resident-3', 1976082691)).not.toEqual(founderGenome('resident-3', 4113254430));
   });
 });
