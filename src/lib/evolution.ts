@@ -15,6 +15,8 @@ import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 import { isReclaimed, reclaimedUse, withEpoch } from './strata';
 import { composedTradeCitation } from './composed-trades';
 import { stepVitality, lethalForce, CRITICAL_FORCE_HIT, vitalityOf } from './mortality';
+import { founderGenome } from './human-genetics';
+import { worldSeedOf } from './community-text';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
@@ -54,7 +56,7 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       const candidates = g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c && (!c.kin?.bornYear || year - c.kin.bornYear >= 18));
       const mover = candidates[(hash(`${g.id}:${tick}:niche`) >>> 0) % Math.max(1, candidates.length)];
       if (mover) {
-        const cap = capacitiesOf(mover), ranked = rankNiches(cap, ctx, hash(`${mover.id}:${tick}`));
+        const cap = capacitiesOf(mover), moverGenome = mover.genome ?? founderGenome(mover.id, worldSeedOf(input)), ranked = rankNiches(cap, ctx, hash(`${mover.id}:${tick}`), '', moverGenome);
         const current = ranked.find(r => r.niche.trade.toLowerCase() === tradeOf(mover).toLowerCase());
         const next = ranked.find(r => (ctx.counts[r.niche.trade.toLowerCase()] ?? 0) === 0 && r.niche.trade !== tradeOf(mover));
         const citation = mover.entries.find(e => e.field === 'Occupation')?.citation ?? mover.memory?.citation;

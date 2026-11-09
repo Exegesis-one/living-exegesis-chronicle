@@ -20,6 +20,9 @@ import { heritageOf } from './corpus-reasoning';
 import { pressureOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 import { ledgerOf, type WorldEvent } from './events';
 import { hash } from './library';
+import { founderGenome } from './human-genetics';
+import { worldSeedOf } from './community-text';
+import { tradeOf } from './replicators';
 
 export const DEFAULT_VITALITY = 100;
 export const vitalityOf = (c: CharacterCard): number => c.life?.vitality ?? DEFAULT_VITALITY;
@@ -38,7 +41,21 @@ const recentHazard = (s: AmnesiacState): boolean => {
   return ledgerOf(s).some(e => LETHAL_HAZARDS.has(e.kind) && year - e.year >= 0 && year - e.year <= HAZARD_WINDOW_YEARS);
 };
 
-/** Net vitality change for one active tick -- every term is a signal the game already tracks. */
+/** Culture-side half of the LCT (lactase persistence) <-> dairying gene-culture coupling discussed
+ *  for Lala: whether this resident's own community has a real, practiced dairying economy right
+ *  now (someone actually working as a Beast milker, not just suitable ground), the one real signal
+ *  niche.ts's own trade system already tracks. Never the resident's own trade -- a non-dairying
+ *  neighbour still eats what the community's dairy produces. */
+const dairyingCommunity = (s: AmnesiacState, c: CharacterCard): boolean =>
+  !!c.communityId && s.characters.some(x => x.communityId === c.communityId && x.diedAt === undefined && tradeOf(x) === 'beast milker');
+
+/** Net vitality change for one active tick -- every term is a signal the game already tracks.
+ *  The LCT term is real gene-culture coevolution (Holden & Mace), not Lamarckian inheritance: a
+ *  community that actually works dairying gives its own lactase-persistent adults a genuine
+ *  nutritional edge (they can digest the milk the community already produces) and a mild cost to
+ *  those who can't -- the same mechanism that already decides every other death here. Mendelian
+ *  transmission itself (human-genetics.ts's inheritGenome) stays untouched; allele frequency can
+ *  only drift here through who actually survives to become a parent, never by biasing the draw. */
 export function vitalityDelta(s: AmnesiacState, c: CharacterCard): number {
   const age = kinAge(c, s), l = lifeOf(c), pressure = pressureOf(s, c);
   let delta = 0;
@@ -47,6 +64,9 @@ export function vitalityDelta(s: AmnesiacState, c: CharacterCard): number {
   if (pressure >= CRITICAL_AT) delta -= 2; else if (pressure >= ACTS_AT) delta -= 0.5;
   if (recentHazard(s)) delta -= 2;
   if (delta === 0 && l.food > 2 && pressure < ACTS_AT) delta += 1;
+  // Applied after the regen check, not folded into it: a dairying-community resident's nutritional
+  // edge/cost is a modifier on whatever their health already is, never a substitute for it.
+  if (dairyingCommunity(s, c)) delta += (c.genome ?? founderGenome(c.id, worldSeedOf(s))).alleles.LCT >= 1 ? 0.5 : -0.5;
   return delta;
 }
 

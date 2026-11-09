@@ -11,6 +11,7 @@ import { activeApparatusEffects } from './functional-niches';
 import { LANDSCAPE_TRADES, apparatusWorks, landscapeTradeStatus } from './landscape-trades';
 import { composeTrades, parseComposedTrade, type ComposedTrade } from './composed-trades';
 import { DEFAULT_FOOD, type MechanicalRegime } from './materials-science';
+import type { HumanGenome } from './human-genetics';
 
 export type Capacity = 'brawn' | 'dexterity' | 'cunning' | 'scruple' | 'plasticity';
 export type Capacities = Record<Capacity, number>;
@@ -212,7 +213,16 @@ export function nicheContext(s: AmnesiacState, community: Community): NicheConte
 }
 
 /** Score every open niche: ground, capacity fit, crowding, culture; the best (seeded tie) wins. */
-export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): { niche: Niche; score: number }[] {
+/** Biology-side half of the LCT (lactase persistence) <-> dairying gene-culture coupling discussed
+ *  for Lala: a resident who can actually digest milk as an adult finds the dairy's own work more
+ *  attractive, not through the generic five-capacity system (lactase persistence has no honest fit
+ *  among brawn/dexterity/cunning/scruple/plasticity), but as a direct, explicit bonus scoped to the
+ *  one trade it's really about. The cultural-side half (dairying prevalence raising real LCT
+ *  frequency over generations through differential survival) lives in mortality.ts's vitalityDelta,
+ *  not here -- this file only ever reads genome, never writes or selects it. `genome` is optional so
+ *  every existing caller (none of which supplied one) is unaffected; see AGENTS.md.
+ */
+export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue = '', genome?: HumanGenome): { niche: Niche; score: number }[] {
   const culture = ctx.culture ?? {};
   return [...NICHES, ...LANDSCAPE_NICHES, ...SPECIATED_NICHES, ...composedNiches(ctx)].filter(n => !n.resource || ctx.resources?.some(r => r.value === n.resource)).filter(n => !n.needs || n.needs(ctx)).filter(n => !n.illicit || cap.scruple <= -1).map(n => {
     const key = n.trade.toLowerCase();
@@ -232,11 +242,12 @@ export function rankNiches(cap: Capacities, ctx: NicheContext, seed: number, cue
     const disorderPull = n.restoresOrder ? Math.log1p(ctx.crimes ?? 0) * 0.6 + Math.log1p(ctx.resentment) * 0.6 : 0;
     const hungerShare = (ctx.hunger ?? 0) / Math.max(1, ctx.population);
     const subsistencePull = n.gathers.some(g => g === 'fish' || g === 'meat' || g === 'grain' || g === 'herbs') ? hungerShare * 2.5 : 0;
-    return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + disorderPull + subsistencePull + jitter };
+    const dairyingFit = key === 'beast milker' && genome && genome.alleles.LCT >= 1 ? 1.2 : 0;
+    return { niche: n, score: Math.min(3, groundHits) * 0.8 + fit * 0.7 + crowding + cued + taste + disorderPull + subsistencePull + dairyingFit + jitter };
   }).filter(x => x.score > -50).sort((a, b) => b.score - a.score || a.niche.trade.localeCompare(b.niche.trade));
 }
-export function chooseNiche(cap: Capacities, ctx: NicheContext, seed: number, cue = ''): Niche {
-  return rankNiches(cap, ctx, seed, cue)[0]?.niche ?? NICHES.find(n => n.trade === 'Forager')!;
+export function chooseNiche(cap: Capacities, ctx: NicheContext, seed: number, cue = '', genome?: HumanGenome): Niche {
+  return rankNiches(cap, ctx, seed, cue, genome)[0]?.niche ?? NICHES.find(n => n.trade === 'Forager')!;
 }
 /** Whether a grown child keeps the family trade: the crowded and the restless strike out. */
 export function keepsFamilyTrade(cap: Capacities, inherited: string, ctx: NicheContext): boolean {

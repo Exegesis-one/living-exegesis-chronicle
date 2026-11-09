@@ -153,7 +153,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
     for (const [k, d] of Object.entries(genomeCapacityShift(genome))) capacities[k as keyof typeof capacities] = Math.max(-2, Math.min(2, capacities[k as keyof typeof capacities] + (d ?? 0))) || 0;
     const probe: CharacterCard = { id, entries: [], capacities, ...(mother.memory ? { memory: mother.memory } : {}) };
     const ctx = nicheContext({ ...s, characters: [...chars.values()], world }, g);
-    const trade = keepsFamilyTrade(capacitiesOf(probe), familyTrade, ctx) ? familyTrade : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`)).trade;
+    const trade = keepsFamilyTrade(capacitiesOf(probe), familyTrade, ctx) ? familyTrade : chooseNiche(capacitiesOf(probe), ctx, hash(`${id}#niche`), '', genome).trade;
     const citation = { ...(mother.memory?.citation ?? mother.entries[0]!.citation!), note: `${name}, child of ${nameOf(mother)} and ${nameOf(father)}.` };
     const own = personalMemory(text, id, 4 + hash(`${id}#memage`) % 6);
     const child: CharacterCard = {
@@ -183,7 +183,7 @@ export function growKinship(input: AmnesiacState): AmnesiacState {
       const tf = inheritFigure(tid, mother, father, worldSeedOf(s));
       for (const [k, d] of Object.entries(genomeCapacityShift(tf.genome))) tcap[k as keyof typeof tcap] = Math.max(-2, Math.min(2, tcap[k as keyof typeof tcap] + (d ?? 0))) || 0;
       const key = trade.toLowerCase();
-      const ttrade = chooseNiche(tcap, { ...ctx, counts: { ...ctx.counts, [key]: (ctx.counts[key] ?? 0) + 2 } }, hash(`${tid}#niche`)).trade;
+      const ttrade = chooseNiche(tcap, { ...ctx, counts: { ...ctx.counts, [key]: (ctx.counts[key] ?? 0) + 2 } }, hash(`${tid}#niche`), '', tf.genome).trade;
       const motherFavoursTwin = hash(`${id}#favour`) % 2 === 0;
       const half = (st: Partial<Record<Material, number>>, up: boolean) => Object.fromEntries(Object.entries(st).map(([m, v]) => [m, up ? Math.ceil((v ?? 0) / 2) : Math.floor((v ?? 0) / 2)])) as Partial<Record<Material, number>>;
       const tcite = { ...citation, note: `${tname}, twin of ${name}.` };
