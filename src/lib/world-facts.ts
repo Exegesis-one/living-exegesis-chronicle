@@ -11,6 +11,9 @@ import { kinAge } from './kinship';
 import { ledgerOf, distanceTo, type WorldEvent, type EventKind } from './events';
 import { webOf } from './belief-web';
 import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
+import { capacitiesOf } from './niche';
+import { heritageOf } from './corpus-reasoning';
+import { hash } from './library';
 
 export interface Fact { relation: string; holds: boolean; claim: string; ground: string }
 
@@ -99,7 +102,42 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['harvest', /\bharvest\w*/], ['omen', /\bomen\w*|\bsign\b/], ['ruling', /\bruling|\bverdict|\bdecided/], ['custom', /\bcustom\w*|\btook up/],
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
-export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined }
+export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined; follyOperator?: FolkOperator | undefined }
+
+// --- Folk etiology: a confident but wrong reason, never a wrong cause ---------------------
+// For the "acausal" natural kinds (blight/flood/wreck/omen/harvest/death/birth) a resident with
+// no cultural retelling and no learned reading does not have to admit ignorance; people reach
+// for an explanation drawn from whatever they actually know best — their own trade, their own
+// body, a real grievance, their heritage's maxims — and apply it to an event it has nothing to
+// do with. Each operator only fires when the resident really has that substrate (a trade, a
+// felt weakness, a known enemy, a heritage book); with none, folkReason returns undefined and
+// the honest "I do not know" in explainEvent stands. This only ever supplies a `reason` (the
+// space of what this resident thinks it meant) — it never touches `cause` (the space of what
+// the ledger says actually happened), so it cannot rewrite history, only misread it.
+export type FolkOperator = 'trade_projection' | 'body_projection' | 'moralization' | 'ancestral_authority';
+const FOLK_KINDS = new Set<EventKind>(['blight', 'flood', 'wreck', 'omen', 'harvest', 'death', 'birth']);
+export function folkReason(s: AmnesiacState, c: CharacterCard, event: WorldEvent): { operator: FolkOperator; claim: string; ground: string } | undefined {
+  if (!FOLK_KINDS.has(event.kind)) return undefined;
+  const job = [...c.entries].reverse().find(e => e.field === 'Occupation')?.value.toLowerCase();
+  const cap = capacitiesOf(c);
+  const enemy = Object.entries(c.bonds ?? {}).filter(([, v]) => v < -1).map(([id]) => s.characters.find(x => x.id === id)).find((x): x is CharacterCard => !!x);
+  const heritage = c.communityId ? heritageOf(c) : undefined;
+  const candidates: { operator: FolkOperator; claim: string; ground: string }[] = [];
+  if (job) candidates.push({ operator: 'trade_projection',
+    claim: `I know the signs of a bad turn from my own ${job}'s work, and I saw the same signs before that year's ${event.kind}.`,
+    ground: `My own ${job}'s eye, not a witnessed cause` });
+  if (cap.scruple < -1 || cap.brawn < -1) candidates.push({ operator: 'body_projection',
+    claim: `I felt a weakness in myself before it happened — the kind that always goes before bad luck.`,
+    ground: 'My own ailment, not a witnessed cause' });
+  if (enemy) candidates.push({ operator: 'moralization',
+    claim: `${characterName(enemy, 0)} has done wrong by people before, and trouble follows those who do.`,
+    ground: 'A grievance of mine, not a witnessed cause' });
+  if (heritage) candidates.push({ operator: 'ancestral_authority',
+    claim: `${heritage.label} teaches that such things come when people forget themselves — so the elders would say.`,
+    ground: "Heritage reading, not a witnessed cause" });
+  if (!candidates.length) return undefined;
+  return candidates[hash(`${c.id}:${event.id}:folk`) % candidates.length];
+}
 export function eventQuestion(event: WorldEvent): string {
   return `Why did the ${event.kind} of year ${event.year}${event.arbitration ? ` about ${event.arbitration.domain}` : ''} happen?`;
 }
@@ -138,9 +176,13 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
   const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
   const cultural = adoptedReplicators(s, c).find(n => n.domain === 'etiology' && n.payload.eventId === event.id);
-  const reason = cultural ? `${renderReplicator(s, cultural)} This is a retelling, not evidence of its cause` : reading?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
+  // Before admitting ignorance, a resident with neither a cultural retelling nor a learned reading
+  // reaches for a real-but-irrelevant piece of their own life (folkReason) rather than leaving the
+  // "why" unanswered — confidently wrong is how people actually talk, not a parallel fact.
+  const folk = !cultural && !reading ? folkReason(s, c, event) : undefined;
+  const reason = cultural ? `${renderReplicator(s, cultural)} This is a retelling, not evidence of its cause` : reading?.claim ?? folk?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
   const cause = eventAccount(s, c, event);
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. ${cultural || reading ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
-  return { event, cause, reason, distance: dist, line, ground: cultural ? `${originDescription(s, cultural)}; this association does not establish a cause` : reading?.ground.text, cite: reading?.ground.cite };
+  const line = `In year ${event.year}, ${cause} — ${how}. ${cultural || reading || folk ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
+  return { event, cause, reason, distance: dist, line, ground: cultural ? `${originDescription(s, cultural)}; this association does not establish a cause` : reading?.ground.text ?? folk?.ground, cite: reading?.ground.cite, follyOperator: folk?.operator };
 }
