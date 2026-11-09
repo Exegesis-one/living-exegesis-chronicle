@@ -17,7 +17,7 @@ export interface LifeEvent { tick: number; kind: 'social' | 'environment' | 'cra
 /** Saved per resident: what they hold, how they fare, and what has happened to them lately. */
 /** A tale a person knows: who told it, whether they hold it true, and the part they take to heart. */
 export interface StoryKnown { text: string; fromId?: string; tick: number; held: 'believes' | 'doubts' | 'in part'; tenet: string }
-export interface Livelihood { drive: Drive; food: number; morale: number; stores: Partial<Record<Material, number>>; log: LifeEvent[]; tales?: string[]; stories?: StoryKnown[]; possessions?: string[]; coins?: number; inventorySeeded?: boolean; itemTick?: number }
+export interface Livelihood { drive: Drive; food: number; morale: number; stores: Partial<Record<Material, number>>; log: LifeEvent[]; tales?: string[]; stories?: StoryKnown[]; possessions?: string[]; coins?: number; inventorySeeded?: boolean; itemTick?: number; /** 0..100, read by mortality.ts; absent means the default (see vitalityOf there). */ vitality?: number }
 export const MAX_STORIES = 6;
 export const MAX_POSSESSIONS = 5;
 /** What each trade's hands make from spare raw stuff; names a real possession instead of abstract goods. */

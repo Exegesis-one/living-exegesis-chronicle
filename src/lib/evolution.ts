@@ -14,6 +14,7 @@ import { recordWorldEvent, type WorldEvent } from './events';
 import { pressureOf, outletOf, ACTS_AT, CRITICAL_AT } from './drive-pressure';
 import { isReclaimed, reclaimedUse, withEpoch } from './strata';
 import { composedTradeCitation } from './composed-trades';
+import { stepVitality, lethalForce, CRITICAL_FORCE_HIT, vitalityOf } from './mortality';
 
 export const EVOLUTION_STEPS = 3;
 export const MAX_TECHS = 16;
@@ -169,18 +170,32 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       events.push({ id: `crime-${r.id}-${tick}`, year, tick, kind: 'crime', text, motifs: ['power'], citation: cite(seed, text), settlementId: g.id, witnesses: [r.id, m.id, ...(caught ? [constable.id] : [])] });
     }
   }
+  // Vitality: every living resident's own hunger, age, chronic drive-pressure and any recent
+  // regional hazard (mortality.ts) tell for or against them each active tick; crossing zero is a
+  // real, witnessed death (age/hunger/hazard are visible to the whole settlement, unlike the
+  // critical-force case below). `diedThisTick` is removed from its community's residents once,
+  // after both this pass and the pressure/outlet pass below have had their say.
+  const diedThisTick = new Set<string>();
+  for (const g of communities) {
+    for (const id of g.residents) {
+      const c = chars.get(id); if (!c) continue;
+      const { card, death } = stepVitality(input, c, tick, g.residents.filter(x => x !== id).slice(0, 3));
+      chars.set(id, card);
+      if (death) { diedThisTick.add(id); events.push(death); }
+    }
+  }
   // Motive-driven transgression, expression and compulsion: any resident whose unmet drive has
   // built past ACTS_AT acts on it through whichever outlet their own capacities dispose them to --
   // not just the handful of trade-flagged rogues above, who keep acting as the service economy
   // (gambling dens, moonshine, fencing) they already were. Rate-limited per community (a 1-in-4
   // chance per eligible tick, capped at 3) so this reads as occasional eruption, not constant noise.
-  // Critical-tier force stays short of killing anyone: `endLife` in rebirth.ts is explicitly never
-  // inferred from a combat wound, by existing design, and actual death belongs to a separate,
-  // bigger decision (what a solvable "unsolved murder" needs from investigation and rebirth) that
-  // hasn't been made yet.
+  // Critical-tier force can now kill (mortality.ts), but only a victim already run down close to
+  // zero vitality -- the violence is the trigger, the accumulated weakness is the cause -- and such
+  // a death is witnessed only by the attacker, leaving it a real open question for whoever, if
+  // anyone, ever investigates it (mortality.ts's deathDetermination).
   const pressureScene: AmnesiacState = { ...input, characters: [...chars.values()], world: { ...world, buildings } };
   for (const g of communities) {
-    const people = g.residents.map(id => chars.get(id)).filter((c): c is CharacterCard => !!c);
+    const people = g.residents.filter(id => !diedThisTick.has(id)).map(id => chars.get(id)).filter((c): c is CharacterCard => !!c);
     const scene = pressureScene;
     // Roll the cheap 1-in-4 dice before reading anyone's mind: same outcome, a quarter of the work.
     const pressured = people
@@ -210,8 +225,24 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
         put(log(t, text, p.id));
         witnesses.push(t.id);
       } else if (outlet === 'force' && target) {
-        let t = chars.get(target.id)!, tl = lifeOf(t);
-        tl = { ...tl, morale: Math.max(0, tl.morale - (critical ? 3 : 1)) };
+        const t0 = chars.get(target.id)!;
+        if (critical && lethalForce(t0, CRITICAL_FORCE_HIT)) {
+          // The violence is only the trigger: t0 was already this weakened by real hunger, age,
+          // chronic pressure or a recent hazard (mortality.ts). Witnessed only by the attacker, so
+          // the community is left with a real open question (mortality.ts's deathDetermination).
+          text = `${pn} set upon ${characterName(t0, 0)} in the dark, and they did not survive it; no one has named the hand that did it`;
+          diedThisTick.add(t0.id);
+          put({ ...t0, diedAt: tick, deathCause: { kind: 'violence', tick, perpetratorId: p.id }, life: { ...lifeOf(t0), vitality: 0 } });
+          p = { ...p, life: pl };
+          put(log(p, text));
+          // actorId is deliberately omitted: the only public fact is that someone died unwitnessed.
+          // Ground truth lives solely in deathCause.perpetratorId on the character, surfaced only
+          // through deathDetermination's own gated paths (a solved inquest, never a bare lookup).
+          events.push({ id: `death-${t0.id}-${tick}`, year, tick, kind: 'death', text, motifs: ['power'], citation: cite(seed, text), settlementId: g.id, witnesses: [p.id], targetId: t0.id });
+          continue;
+        }
+        let t = t0, tl = lifeOf(t);
+        tl = { ...tl, morale: Math.max(0, tl.morale - (critical ? 3 : 1)), vitality: Math.max(0, vitalityOf(t) - (critical ? CRITICAL_FORCE_HIT : 10)) };
         text = critical
           ? `${pn} set upon ${characterName(t, 0)} in the dark and left them beaten half-senseless; no one has named the hand that did it`
           : `${pn} shoved ${characterName(t, 0)} hard in a dispute at the well, a fist half-raised before others pulled them apart`;
@@ -236,7 +267,8 @@ export function growEvolution(input: AmnesiacState): AmnesiacState {
       events.push({ id: `pressure-${outlet}-${p.id}-${tick}`, year, tick, kind: outlet === 'expression' ? 'craft' : 'crime', text, motifs: [outlet === 'expression' ? 'memory' : 'power'], citation: cite(seed, text), settlementId: g.id, witnesses });
     }
   }
-  let next: AmnesiacState = { ...input, characters: input.characters.map(c => chars.get(c.id) ?? c), world: { ...world, communities, buildings }, journal: [...input.journal, ...journal] };
+  const livingCommunities = diedThisTick.size ? communities.map(g => ({ ...g, residents: g.residents.filter(id => !diedThisTick.has(id)) })) : communities;
+  let next: AmnesiacState = { ...input, characters: input.characters.map(c => chars.get(c.id) ?? c), world: { ...world, communities: livingCommunities, buildings }, journal: [...input.journal, ...journal] };
   for (const e of events) next = recordWorldEvent(next, e);
   return next;
 }

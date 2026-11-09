@@ -14,6 +14,7 @@ import { adoptedReplicators, renderReplicator, originDescription } from './repli
 import { capacitiesOf } from './niche';
 import { heritageOf } from './corpus-reasoning';
 import { hash } from './library';
+import { deathDetermination } from './mortality';
 
 export interface Fact { relation: string; holds: boolean; claim: string; ground: string }
 
@@ -176,13 +177,18 @@ export function explainEvent(s: AmnesiacState, c: CharacterCard, text: string): 
   const dist = event.witnesses ? event.witnesses.includes(c.id) ? 'witnessed' : 'heard' : distanceTo(event.year, age, now);
   const reading = webOf(s, c).nodes.find(n => n.id !== `event:${event.id}` && (n.id === `learned:${event.id}` || n.dependsOn.includes(`event:${event.id}`)));
   const cultural = adoptedReplicators(s, c).find(n => n.domain === 'etiology' && n.payload.eventId === event.id);
-  // Before admitting ignorance, a resident with neither a cultural retelling nor a learned reading
-  // reaches for a real-but-irrelevant piece of their own life (folkReason) rather than leaving the
-  // "why" unanswered — confidently wrong is how people actually talk, not a parallel fact.
-  const folk = !cultural && !reading ? folkReason(s, c, event) : undefined;
-  const reason = cultural ? `${renderReplicator(s, cultural)} This is a retelling, not evidence of its cause` : reading?.claim ?? folk?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
+  // A death has its own, better-fitting account than a generic retelling: mortality.ts already
+  // separates ground truth (deathCause, never shown as-is) from what the community concludes --
+  // plain fact for a natural death, a solved inquest or a folk guess for an unwitnessed violent one.
+  const deceased = event.kind === 'death' && event.targetId ? s.characters.find(x => x.id === event.targetId) : undefined;
+  const inquest = deceased && !cultural && !reading ? deathDetermination(s, deceased, event) : undefined;
+  // Before admitting ignorance otherwise, a resident with neither a cultural retelling nor a learned
+  // reading reaches for a real-but-irrelevant piece of their own life (folkReason) rather than
+  // leaving the "why" unanswered — confidently wrong is how people actually talk, not a parallel fact.
+  const folk = !cultural && !reading && !inquest ? folkReason(s, c, event) : undefined;
+  const reason = cultural ? `${renderReplicator(s, cultural)} This is a retelling, not evidence of its cause` : reading?.claim ?? inquest?.verdict ?? folk?.claim ?? 'I do not know its cause; knowing what happened does not tell me why';
   const cause = eventAccount(s, c, event);
   const how = dist === 'witnessed' ? 'I saw it myself' : dist === 'childhood' ? 'I was a child then' : dist === 'heard' ? 'it was before my time; the elders tell it' : 'my grandmother\'s mother told it';
-  const line = `In year ${event.year}, ${cause} — ${how}. ${cultural || reading || folk ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
-  return { event, cause, reason, distance: dist, line, ground: cultural ? `${originDescription(s, cultural)}; this association does not establish a cause` : reading?.ground.text ?? folk?.ground, cite: reading?.ground.cite, follyOperator: folk?.operator };
+  const line = `In year ${event.year}, ${cause} — ${how}. ${cultural || reading || folk || inquest ? `My reading is that ${reason}.` : 'I know the outcome, but I cannot give a further cause without evidence.'}`;
+  return { event, cause, reason, distance: dist, line, ground: cultural ? `${originDescription(s, cultural)}; this association does not establish a cause` : reading?.ground.text ?? (inquest ? inquest.solved ? 'A settled finding, not a confession' : 'The village\'s own guess, not a witnessed cause' : folk?.ground), cite: reading?.ground.cite, follyOperator: folk?.operator ?? (inquest && !inquest.solved ? inquest.operator : undefined) };
 }
