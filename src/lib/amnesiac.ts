@@ -232,7 +232,7 @@ export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTO
 }
 function finishBegin(s: AmnesiacState, r: () => number): AmnesiacState {
   if (s.world) {
-    const baseline = worldEvents(s.places.slice(0, 3).map(p => p.id).join('|'), Math.floor(s.world.ticks / 12) + 1);
+    const baseline = worldEvents(s.places.slice(0, 3).map(p => p.id).join('|'), Math.floor(s.world.ticks / 12) + 1, s.world.infill.map(p => p.terrain ?? ''));
     const recorded = s.world.events ?? [];
     s = { ...s, world: { ...s.world, events: [...baseline, ...recorded.filter(e => !baseline.some(b => b.id === e.id))].sort((a, b) => a.year - b.year) } };
   }

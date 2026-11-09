@@ -42,10 +42,41 @@ const TEMPLATES: Record<Exclude<EventKind, 'craft' | 'trade' | 'marriage' | 'rai
   birth: ['three children were born in one week and the settlement counted itself growing', 'a child was born on the night of the storm and named for it'],
 };
 
-/** The full objective history: founding, then a cited event every two to four years. */
-export function worldEvents(seed: string, years = PREHISTORY_YEARS): WorldEvent[] {
+/** Ground that carries real water (same set `hydrology.ts`'s `humidity` treats as wet). */
+const WET_TERRAIN = new Set(['marsh', 'coast', 'river', 'lake']);
+const DRY_TERRAIN = new Set(['mountain', 'hill']);
+
+/**
+ * Event-kind weights for a landscape: `terrains` is the real terrain of every surveyed site (an
+ * empty list, the pre-fix default, yields the flat 9-way split every kind used to get). A
+ * water-heavy survey rolls more floods and wrecks and fewer blights; a dry, upland one the reverse.
+ * Purely social kinds (death/dispute/ruling/omen/birth) stay terrain-blind, as they should.
+ */
+function kindWeights(terrains: string[]): Record<Exclude<EventKind, 'founding'>, number> {
+  const wet = terrains.length ? terrains.filter(t => WET_TERRAIN.has(t)).length / terrains.length : 0;
+  const dry = terrains.length ? terrains.filter(t => DRY_TERRAIN.has(t)).length / terrains.length : 0;
+  return {
+    blight: 1 + dry, flood: 0.15 + wet * 3, harvest: 1 + wet * 0.3, death: 1, dispute: 1, ruling: 1,
+    wreck: 0.1 + wet * 3, omen: 1, birth: 1,
+    craft: 0, trade: 0, marriage: 0, raid: 0, creed: 0, crime: 0, invention: 0, repurpose: 0, custom: 0, salvage: 0,
+  };
+}
+
+/** Deterministic weighted pick over the kinds `worldEvents` actually draws (weight 0 excluded). */
+function weightedKind(r: () => number, weights: Record<Exclude<EventKind, 'founding'>, number>): EventKind {
+  const entries = (Object.entries(weights) as [EventKind, number][]).filter(([, w]) => w > 0);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let x = r() * total;
+  for (const [kind, w] of entries) { if (x < w) return kind; x -= w; }
+  return entries[entries.length - 1]?.[0] ?? 'harvest';
+}
+
+/** The full objective history: founding, then a cited event every two to four years.
+ *  `terrains` (every surveyed site's real terrain) weights which kind of event is likely here;
+ *  omitting it (legacy callers) falls back to the pre-fix, terrain-blind flat split. */
+export function worldEvents(seed: string, years = PREHISTORY_YEARS, terrains: string[] = []): WorldEvent[] {
   const events: WorldEvent[] = [];
-  const kinds: EventKind[] = ['blight', 'flood', 'harvest', 'death', 'dispute', 'ruling', 'wreck', 'omen', 'birth'];
+  const weights = kindWeights(terrains);
   let year = 0;
   const founding: Citation = eventCitation(`${seed}#founding`);
   events.push({ id: 'ev-0', year: 0, kind: 'founding', text: TEMPLATES.founding[hash(seed) % 2]!, motifs: motifs(founding.text), citation: founding });
@@ -53,7 +84,7 @@ export function worldEvents(seed: string, years = PREHISTORY_YEARS): WorldEvent[
     const r = rng(hash(`${seed}#gap#${year}`));
     year += 2 + Math.floor(r() * 3);
     if (year > years) break;
-    const kind = kinds[Math.floor(r() * kinds.length)] ?? 'harvest';
+    const kind = weightedKind(r, weights);
     const citation = eventCitation(`${seed}#ev#${year}`);
     const text = TEMPLATES[kind as keyof typeof TEMPLATES][Math.floor(r() * 2)] ?? '';
     events.push({ id: `ev-${year}`, year, kind, text, motifs: motifs(text), citation });
@@ -125,7 +156,7 @@ export const eventLine = (e: WorldEvent) => `Year ${e.year}: ${cap(e.text)}.`;
 /** Snapshot the old derived history once; subsequent episodes are actual simulated outcomes. */
 const ledgerCache = new WeakMap<WorldEvent[], WorldEvent[]>();
 export function ledgerOf(s: AmnesiacState): WorldEvent[] {
-  const events = s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1);
+  const events = s.world?.events ?? worldEvents(s.places.slice(0, 3).map(p => p.id).join('|') || 'empty-survey', Math.floor((s.world?.ticks ?? 0) / 12) + 1, s.world?.infill.map(p => p.terrain ?? '') ?? []);
   const hit = ledgerCache.get(events); if (hit) return hit;
   const clean = events.some(isConversationEvent) ? events.filter(e => !isConversationEvent(e)) : events;
   ledgerCache.set(events, clean); return clean;
