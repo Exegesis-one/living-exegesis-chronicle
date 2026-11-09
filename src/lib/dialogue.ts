@@ -29,7 +29,7 @@ import { ambitionAim, ambitionBarriers } from './ambition';
 import { actionReply, type ConversationTransaction } from './conversation-actions';
 import { personaOf, voiced } from './persona';
 import { agendaOpening } from './agency';
-import { weatherAt } from './hydrology';
+import { humidity, weatherAt } from './hydrology';
 import { sceneOf, satisfy, verdict } from './scene-model';
 import { explainEvent, factQuery } from './world-facts';
 import { framed } from './sentence-frames';
@@ -253,7 +253,10 @@ function answerDialogueFlow(s: AmnesiacState, c: CharacterCard, asked: string, l
     }
     // Weather is real: the same sky the atlas shows.
     if (/\b(weather|rain|raining|wind|windy|cold|warm out|sky|storm|snow|season)\b/.test(lowAsked) && !/\b(myth|story|god)\b/.test(lowAsked)) {
-      const w = weatherAt(s.world?.ticks ?? 0, s.worldSeed ?? 0, 0.5), m = mindOf(s, c);
+      // Asked about the weather, answer with their own ground's humidity, not a fixed mid-value.
+      const home = s.world?.communities.find(x => x.id === c.communityId), site = s.world?.infill.find(p => p.id === home?.siteId);
+      const wet = site ? humidity(site, s.world!.infill, s.worldSeed ?? 0) : 0.5;
+      const w = weatherAt(s.world?.ticks ?? 0, s.worldSeed ?? 0, wet), m = mindOf(s, c);
       const sky = { fair: 'Fair, for once', mist: 'Mist lying in the low ground', drizzle: 'A thin drizzle that gets into everything', rain: 'Rain, and more coming', gale: 'A hard gale — hold onto your hat', frost: 'Frost on the ground', snow: 'Snow' }[w.sky];
       const tie = /fish|net|boat/.test(m.trade) ? (w.strength > 0.6 ? 'Too rough to put the boats out.' : 'Good enough for the boats.') : /farm|plough|forag|herd|shep/.test(m.trade) ? (w.sky === 'rain' || w.sky === 'drizzle' ? 'The ground will be heavy tomorrow.' : 'Fine for the fields.') : /salt|kiln|lime|charcoal/.test(m.trade) ? (w.sky === 'fair' ? 'Good drying weather for my work.' : 'Damp air is no friend to my fires.') : `It's ${w.season}; you get what ${w.season} gives.`;
       return plainReply(`${sky}, and the wind's from the ${w.windName}. ${tie}`, 'wellbeing', prior?.thread);

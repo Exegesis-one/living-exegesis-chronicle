@@ -225,8 +225,12 @@ export function naturalHistory(sites: Site[], ticks: number, seed = 0, tended: n
   const ancestor = new Map(living.map(l => [l.id, l]));
   const archive = new Map(living.map(l => [l.id, { ...l }]));
   let serial = 0;
+  // One shared weather draw per generation (a region's weather, not a site's), so its wetness is the
+  // landscape's average humidity rather than a hardcoded mid-value — a marsh-pocked region now runs
+  // wetter generations than a dry upland one, same as envAt already varies temperature per site.
+  const regionWetness = sites.length ? sites.reduce((sum, p) => sum + humidity(p, sites, seed), 0) / sites.length : 0.5;
   for (let gen = 1; gen <= generation; gen++) {
-    const w = weatherAt(gen * GENERATION_TICKS, seed, 0.5), wx = windVector(w);
+    const w = weatherAt(gen * GENERATION_TICKS, seed, regionWetness), wx = windVector(w);
     const r = rng(hash(`${seed}:gen:${gen}`));
     living = living.map(l => adapt(l, envAt(sites[l.siteIndex]!, sites, seed, w.temperature), r, w.strength));
     const born: Lineage[] = [];

@@ -5,7 +5,7 @@
 // ground that makes it true or false, so the reply can always say *why*. Pure; nothing saved.
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { activityOf, type Activity } from './pastime';
-import { weatherAt, type Weather } from './hydrology';
+import { humidity, weatherAt, type Weather } from './hydrology';
 import { ownedItems } from './inventory';
 import { lifeOf, type Material } from './livelihood';
 
@@ -26,8 +26,12 @@ export function sceneOf(s: AmnesiacState, c: CharacterCard): Scene {
   const g = s.world?.communities.find(x => x.id === c.communityId);
   const beside = s.characters.filter(x => x.id !== c.id && !x.diedAt && x.communityId && x.communityId === c.communityId && activityOf(s, x).place === activity.place).map(x => nameOf(x));
   const life = lifeOf(c);
+  // This resident's own community sits on real ground, so its weather is drawn with that ground's
+  // humidity — a marsh commons gets rain and drizzle more often than a dry upland one.
+  const site = s.world?.infill.find(p => p.id === g?.siteId);
+  const wet = site ? humidity(site, s.world!.infill, s.worldSeed ?? 0) : 0.5;
   return {
-    weather: weatherAt(s.world?.ticks ?? 0, s.worldSeed ?? 0, 0.5), activity, settlement: g?.name ?? 'this place', beside,
+    weather: weatherAt(s.world?.ticks ?? 0, s.worldSeed ?? 0, wet), activity, settlement: g?.name ?? 'this place', beside,
     items: ownedItems(s, { kind: 'character', id: c.id }).map(i => i.name), stores: life.stores, food: life.food, morale: life.morale, coins: life.coins ?? 0,
   };
 }
