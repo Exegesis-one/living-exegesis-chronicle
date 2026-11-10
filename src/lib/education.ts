@@ -111,7 +111,7 @@ export const PASSIONS: Passion[] = [
   { id: 'faith', label: 'the meaning of the old books', words: /\b(gods?|god|faith|books?|scripture|souls?|prayers?|priests?|church|meaning|truth)\b/, lines: ['I have read the same leaf a hundred ways and each reading was true for the year I read it in.', 'The old book says one thing and the priest says another; I like to sit between them and see who blinks.'] },
 ];
 
-export interface Lesson { domain: Domain; teacherId?: string; teacherName: string; teacherOutlook: Outlook; question: string; kept: boolean; outlook: Outlook }
+export interface Lesson { domain: Domain; teacherId?: string; teacherName: string; teacherOutlook: Outlook; question: string; kept: boolean; outlook: Outlook; mimicked: boolean }
 export interface Schooling { teacherName: string; teacherId?: string; inquiry: Inquiry; lessons: Lesson[]; passions: Passion[] }
 
 const OUTLOOKS: Outlook[] = ['reverent', 'sceptical', 'practical', 'tender', 'hard'];
@@ -151,9 +151,14 @@ export function schoolingOf(s: AmnesiacState, c: CharacterCard): Schooling {
     const t = pickTeacher(domain);
     const teacherOutlook = t ? outlookOf(t, domain) : at(OUTLOOKS, hash(`${c.communityId}:${domain}:custom`));
     const own = outlookOf(c, domain);
-    // Pliable pupils keep the lesson; stubborn or contrary ones go their own way.
-    const kept = own === teacherOutlook || ((hash(`${c.id}:kept:${domain}`) >>> 0) % 4) < 1 + Math.max(0, Math.round(cap.plasticity * -1 + 1));
-    return { domain, ...(t ? { teacherId: t.id } : {}), teacherName: t ? characterName(t, 0) : 'the old women at the well', teacherOutlook, question: QUESTION[domain][inquiry], kept, outlook: kept ? teacherOutlook : own };
+    // Pliable pupils keep the lesson; stubborn or contrary ones go their own way. When the keep comes
+    // from real agreement (own === teacherOutlook) there is independent content behind it; when it
+    // comes only from the rigidity roll below, the pupil kept the teacher's word without their own
+    // view ever backing it -- form without content, same category as a child who parrots cause and
+    // effect they do not yet grasp (see belief-web.ts's 'mimicked' GroundKind).
+    const agreed = own === teacherOutlook;
+    const kept = agreed || ((hash(`${c.id}:kept:${domain}`) >>> 0) % 4) < 1 + Math.max(0, Math.round(cap.plasticity * -1 + 1));
+    return { domain, ...(t ? { teacherId: t.id } : {}), teacherName: t ? characterName(t, 0) : 'the old women at the well', teacherOutlook, question: QUESTION[domain][inquiry], kept, outlook: kept ? teacherOutlook : own, mimicked: kept && !agreed };
   });
   const main = lessons[0]!;
   const n = 1 + ((hash(`${c.id}:passions`) >>> 0) % 2);

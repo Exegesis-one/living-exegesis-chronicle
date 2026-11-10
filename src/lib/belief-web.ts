@@ -15,7 +15,16 @@ import { communityClaimsOf } from './pass2-generation-tick';
 import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
 
 export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
-export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard';
+// 'mimicked': kept a teacher's word with no independent agreement behind it -- form without content,
+// same category as a child who repeats cause-and-effect language they don't yet grasp (real signal:
+// education.ts's Lesson.mimicked, which is kept===true reached only via the rigidity roll, never
+// own===teacherOutlook agreement).
+// 'tacit': holds a real, competent disposition that was never built out of propositional justification
+// in the first place -- Ryle's knowing-how vs. knowing-that; Dreyfus's account of expertise operating
+// past deliberate reasoning. Real signal: education.ts's schoolingOf(s,c).inquiry === 'how', itself
+// caused by that resident's own capacitiesOf (dexterity+brawn outweighing cunning+plasticity across
+// their whole childhood), not a free-floating trait.
+export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit';
 export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined }
 export interface BeliefNode { id: string; layer: Layer; claim: string; ground: Ground; confidence: number; dependsOn: string[] }
 export type EpistemicStance = 'jurist' | 'sophist' | 'strongman' | 'traditionalist' | 'common';
@@ -64,9 +73,11 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const nodes: BeliefNode[] = [...AXIOMS, ...(learned?.readings ?? []).map(r => ({ id: `learned:${r.episodeId}`, layer: 'inner' as const, claim: r.claim, ground: { kind: 'heritage' as const, text: r.reason, ...(r.fromId ? { fromId: r.fromId } : {}) }, confidence: r.confidence, dependsOn: ['axiom:sufficient-reason'] }))];
   const school = schoolingOf(s, c);
   for (const l of school.lessons.slice(0, 4)) {
+    const ground = l.mimicked
+      ? { kind: 'mimicked' as const, text: `${l.teacherName} taught me so when I asked "${l.question}", and I have kept to it since`, ...(l.teacherId ? { fromId: l.teacherId } : {}) }
+      : { kind: 'teacher' as const, text: l.kept ? `${l.teacherName} taught me so when I asked "${l.question}"` : `I asked ${l.teacherName} "${l.question}" and found the answer wanting`, ...(l.teacherId ? { fromId: l.teacherId } : {}) };
     nodes.push({ id: `teacher:${l.domain}`, layer: 'inner', claim: `on ${DOMAINS[l.domain].label.toLowerCase()}, the ${l.outlook} view is the true one`,
-      ground: { kind: 'teacher', text: l.kept ? `${l.teacherName} taught me so when I asked "${l.question}"` : `I asked ${l.teacherName} "${l.question}" and found the answer wanting`, ...(l.teacherId ? { fromId: l.teacherId } : {}) },
-      confidence: l.kept ? 0.8 : 0.65, dependsOn: ['axiom:sufficient-reason'] });
+      ground, confidence: l.mimicked ? 0.7 : l.kept ? 0.8 : 0.65, dependsOn: ['axiom:sufficient-reason'] });
   }
   const h = heritageOf(c), pre = precedentFor(c, h.worldview);
   nodes.push({ id: `heritage:${h.id}`, layer: 'inner', claim: pre.maxim.replace(/[.]+$/, ''), ground: { kind: 'heritage', text: `${h.label} says it`, cite: pre.citation?.cite }, confidence: 0.75, dependsOn: [] });
@@ -171,6 +182,13 @@ export function reasonFor(s: AmnesiacState, c: CharacterCard, about: string | un
     const seed = hash(`${c.id}:power:${about ?? ''}`) >>> 0;
     return [`Why? Because I say it, and there are more of my blood on this ground than of yours.`, `You want a reason, stranger? The reason is I hold the ${tradeOf(c) || 'ground'}'s tools and you hold none.`, `Reasons are for kin. For you, it is enough that it is so.`][seed % 3]!;
   }
+  // A resident whose whole childhood ran on 'how' (schoolingOf's inquiry, caused by their own
+  // dexterity+brawn outweighing cunning+plasticity) was never built to answer "why" propositionally
+  // in the first place -- Ryle's knowing-how, not knowing-that. This only preempts a thin, secondhand
+  // ground (no match at all, a borrowed maxim, a kept-without-agreement lesson): real witnessed or
+  // craft grounding is their own, and a 'how' resident states that as plainly as anyone.
+  const tacit = schoolingOf(s, c).inquiry === 'how' && (!node || node.ground.kind === 'heritage' || node.ground.kind === 'teacher' || node.ground.kind === 'mimicked');
+  if (tacit) return `I don't hold a reason for it. My hands know; ask them, not me.`;
   if (!node) return `I hold it because ${AXIOMS[1]!.ground.text}, and I have not seen better.`;
   const ground = groundLine(s, node);
   if (node.id.startsWith('incident:')) return `${bodilyClaim(node.claim)}, because ${ground}. That is my experience, not a rule for everyone.`;
@@ -183,6 +201,8 @@ function groundLine(s: AmnesiacState, n: BeliefNode): string {
   switch (n.ground.kind) {
     case 'witnessed': return n.ground.text === 'I was there' ? 'I was there and saw it' : n.ground.text.replace(/^./, x => x.toLowerCase()).replace(/[.]+$/, '');
     case 'heard': return `${from ? nameOf(from) : 'a neighbour'} showed me, and I could find no fault in it`;
+    case 'mimicked': return `${n.ground.text.replace(/[.]+$/, '')}, though if you pressed me on why, I could not tell you past that`;
+    case 'tacit': return n.ground.text.replace(/[.]+$/, '');
     default: return n.ground.text.replace(/[.]+$/, '');
   }
 }
@@ -209,7 +229,11 @@ export function argueCase(s: AmnesiacState, c: CharacterCard, concern: string, r
 }
 
 export interface Verdict { winner: 'asker' | 'interjector' | 'common'; decree: string; scores: [number, number]; reasons: string[] }
-const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, axiom: 0 };
+// mimicked sits below heard: a neighbour's heard claim is at least independently vouched by someone
+// else's real work, where a mimicked lesson has no independent check behind it at all, just a kept
+// word. tacit sits at heard's weight: a real, competent disposition, but one that can offer no
+// propositional defense if pressed, so it can't outweigh anyone who actually grounds their claim.
+const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, mimicked: 0.5, axiom: 0 };
 /** The arbiter weighs reasons, but is a person: their stance tilts the scale and kin pull at them. */
 export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefined, a: Argument, b: Argument | undefined): Verdict {
   const coherence = arbiter ? coherenceOf(arbiter) : 0.5, st = arbiter ? stanceOf(arbiter) : 'common';
