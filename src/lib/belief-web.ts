@@ -37,7 +37,12 @@ export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 // to nothing (oral-mnemonics.ts's real MnemonicShell + oral-atoms.ts's OralGeometry.explanation --
 // surfaced here, not newly built).
 export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit' | 'borrowed-authority' | 'motivated' | 'playful';
-export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined }
+// corroborators: how many real, independent sources could vouch for this, when that count means
+// anything (meaningful for 'heard' -- several real tradespeople the asker could have heard it from
+// -- not for a single witnessed/craft/axiom ground, so left undefined there). Ad populum: more
+// voices never make a claim truer, but judgeArguments' scoring below gives it real psychological
+// weight anyway, same as choralReinforcement does for sound.
+export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined; corroborators?: number | undefined }
 export interface BeliefNode { id: string; layer: Layer; claim: string; ground: Ground; confidence: number; dependsOn: string[] }
 export type EpistemicStance = 'jurist' | 'sophist' | 'strongman' | 'traditionalist' | 'common';
 export interface Web { stance: EpistemicStance; coherence: number; nodes: BeliefNode[] }
@@ -164,7 +169,11 @@ function heardBeliefs(s: AmnesiacState, c: CharacterCard, own: BeliefNode[]): Be
     // A jurist adopts only what a ground supports; a strongman adopts only from kin.
     const st = stanceOf(c);
     if (st === 'strongman' && !kin) continue;
-    out.push({ id: `heard:${domain}`, layer: 'periphery', claim: CLAIM[domain], ground: { kind: 'heard', text: `${nameOf(n)} showed me from the ${tradeOf(n)}'s work`, fromId: n.id }, confidence: kin ? 0.6 : 0.45, dependsOn: [] });
+    // Real independent corroborators: every other living community member who actually practises a
+    // trade in this same domain, not just the one named source -- a real count of this community's
+    // composition, never an invented social-proof number.
+    const corroborators = (g?.residents ?? []).filter(id => { const x = s.characters.find(p => p.id === id); return !!x && x.id !== c.id && x.id !== n.id && x.diedAt === undefined && STAKE[tradeOf(x)] === domain; }).length + 1;
+    out.push({ id: `heard:${domain}`, layer: 'periphery', claim: CLAIM[domain], ground: { kind: 'heard', text: `${nameOf(n)} showed me from the ${tradeOf(n)}'s work`, fromId: n.id, corroborators }, confidence: kin ? 0.6 : 0.45, dependsOn: [] });
     if (out.length >= 2) break;
   }
   return out;
@@ -304,6 +313,10 @@ export interface Verdict { winner: 'asker' | 'interjector' | 'common'; decree: s
 // claim-shaped) it carries no explanation at all by construction (explanation === 0), just a
 // retained sound.
 const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, motivated: 1, mimicked: 0.5, 'borrowed-authority': 0.5, playful: 0.25, axiom: 0 };
+/** Cap on the ad populum boost (judgeArguments' score()): even every real tradesperson in a
+ *  community corroborating caps out at 1.5x heard's base weight (1.5), never past craft's (2) --
+ *  a crowd's agreement never outweighs someone's own real, direct experience of the work. */
+const CORROBORATION_CAP = 0.5;
 /** The arbiter weighs reasons, but is a person: their stance tilts the scale and kin pull at them. */
 export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefined, a: Argument, b: Argument | undefined): Verdict {
   const coherence = arbiter ? coherenceOf(arbiter) : 0.5, st = arbiter ? stanceOf(arbiter) : 'common';
@@ -311,7 +324,14 @@ export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefi
   const score = (x: Argument) => {
     const reasons: string[] = [];
     let n = 0;
-    if (x.grounded && x.ground) { n += GROUND_WEIGHT[x.ground.kind] * (0.5 + coherence); reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} gave a ground (${x.ground.kind})`); }
+    if (x.grounded && x.ground) {
+      // Ad populum: real independent corroborators add real social weight, saturating (CORROBORATION_CAP),
+      // never truth -- at corroborators=1 (the floor; no other real tradesperson in this community),
+      // the factor is exactly 1, so every existing seed's single-source 'heard' claims are unchanged.
+      const corroboration = x.ground.corroborators ? 1 + CORROBORATION_CAP * (1 - Math.exp(-(x.ground.corroborators - 1) / 3)) : 1;
+      n += GROUND_WEIGHT[x.ground.kind] * (0.5 + coherence) * corroboration;
+      reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} gave a ground (${x.ground.kind}${x.ground.corroborators && x.ground.corroborators > 1 ? `, heard from ${x.ground.corroborators}` : ''})`);
+    }
     if (x.selfContradicts) { n -= 3 * coherence; reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} contradicted themself`); }
     if (x.bluster) { n += st === 'strongman' ? 1.5 : -1.5 * coherence; reasons.push(`${nameOf(people.find(p => p.id === x.speakerId))} ${st === 'strongman' ? 'stood firm' : 'offered only force'}`); }
     const sp = people.find(p => p.id === x.speakerId);
