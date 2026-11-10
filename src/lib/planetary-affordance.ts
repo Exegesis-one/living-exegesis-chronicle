@@ -44,6 +44,10 @@ export interface PlanetaryAffordanceVector {
   /** Why each field landed where it did -- a real, openable source line, exactly as composed trades and
    *  world events are grounded; the line is the draw's provenance, not an assertion about its meaning. */
   citation: Record<PAVField, Citation>;
+  /** The continuous [0,1) reading each field's enum was floored from, kept rather than discarded so a
+   *  downstream consumer (individuation.ts) can read PAV as a real continuous input instead of an
+   *  already-finished category. Purely additive: every existing field above is unchanged by this. */
+  raw: Record<PAVField, number>;
 }
 
 const OPTIONS = {
@@ -55,17 +59,18 @@ const OPTIONS = {
   dissipationRate: ['rapid-weathering', 'mineralizing-preservation', 'glass-static'] as const,
 };
 
-function draw<T extends string>(seed: number, field: string, options: readonly T[]): { value: T; citation: Citation } {
+function draw<T extends string>(seed: number, field: string, options: readonly T[]): { value: T; citation: Citation; raw: number } {
   // Not `hash(...) % options.length` directly: for these close, same-structure salts (one seed,
   // five-odd field-name suffixes differing only in a short trailing word), FNV-1a's raw low bits
   // correlate strongly across fields -- confirmed empirically (15 real generated worlds collapsed
   // into 9 duplicate profiles, with the same 5 fields moving together almost every time). Routing
   // the hash through the project's own rng() mixer first, the same step cite()/rollDice already
   // take, restores real independence (same 15 worlds then gave 15 distinct profiles).
-  const idx = Math.floor(rng(hash(`${seed}:pav:${field}`))() * options.length);
+  const raw = rng(hash(`${seed}:pav:${field}`))();
+  const idx = Math.floor(raw * options.length);
   const value = options[idx]!;
   const reading = readAt(rollDice(rng(hash(`${seed}:pav:${field}:cite`))));
-  return { value, citation: { text: reading.text, cite: reading.cite, note: `root affordance ${field} = ${value}` } };
+  return { value, raw, citation: { text: reading.text, cite: reading.cite, note: `root affordance ${field} = ${value}` } };
 }
 
 /** Pure and deterministic: the same world seed always yields the same vector, and nothing is saved,
@@ -84,6 +89,10 @@ export function planetaryAffordanceOf(s: AmnesiacState): PlanetaryAffordanceVect
     citation: {
       energyFlux: energyFlux.citation, fluidMedium: fluidMedium.citation, mineralPrecipitation: mineralPrecipitation.citation,
       fluidDensity: fluidDensity.citation, inheritanceChannel: inheritanceChannel.citation, dissipationRate: dissipationRate.citation,
+    },
+    raw: {
+      energyFlux: energyFlux.raw, fluidMedium: fluidMedium.raw, mineralPrecipitation: mineralPrecipitation.raw,
+      fluidDensity: fluidDensity.raw, inheritanceChannel: inheritanceChannel.raw, dissipationRate: dissipationRate.raw,
     },
   };
 }
