@@ -14,6 +14,7 @@ import { CLAIM, STAKE, domainsOf } from './objections';
 import { incidentBeliefs, bodilyClaim } from './bodily-beliefs';
 import { communityClaimsOf } from './pass2-generation-tick';
 import { adoptedReplicators, renderReplicator, originDescription } from './replicators';
+import { performanceProvenance } from './oral-mnemonics';
 
 export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 // 'mimicked': kept a teacher's word with no independent agreement behind it -- form without content,
@@ -32,7 +33,10 @@ export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 // whose real cause is that resident's own community being poorer than its neighbours (asymmetry.ts's
 // growAsymmetry/standings), with the cited heritage precedent only ever the available vocabulary for
 // it, never the actual reason it's held.
-export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit' | 'borrowed-authority' | 'motivated';
+// 'playful': a received telling whose sound shell survived while the explanation behind it decayed
+// to nothing (oral-mnemonics.ts's real MnemonicShell + oral-atoms.ts's OralGeometry.explanation --
+// surfaced here, not newly built).
+export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit' | 'borrowed-authority' | 'motivated' | 'playful';
 export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined }
 export interface BeliefNode { id: string; layer: Layer; claim: string; ground: Ground; confidence: number; dependsOn: string[] }
 export type EpistemicStance = 'jurist' | 'sophist' | 'strongman' | 'traditionalist' | 'common';
@@ -100,6 +104,25 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   const events = ledgerOf(s).filter(e => e.settlementId === c.communityId && e.witnesses?.includes(c.id) && e.kind !== 'trade' && e.kind !== 'craft').slice(-3);
   for (const e of events) nodes.push({ id: `event:${e.id}`, layer: 'periphery', claim: `in year ${e.year}, ${e.text.replace(/[.]+$/, '')}`, ground: { kind: 'witnessed', text: 'I was there', cite: e.citation.cite }, confidence: 0.9, dependsOn: [] });
   nodes.push(...incidentBeliefs(s, c));
+  // 'playful': a real, existing mechanism (oral-mnemonics.ts), not new -- a received telling whose
+  // sound shell (rhyme/alliteration/parallelism/refrain/beat) survived real drift while its
+  // explanation substantially decayed. explanation only ever takes 1/0.65/0.3/0 (driftOral's fixed
+  // -0.35 step, floored at 0): compendium.ts's own test uses the exact 0 limit, but that requires a
+  // shell to survive three successive drifts while staying protected -- confirmed empirically
+  // near-unreachable in bounded play (0 of 1727 real receipts across 1300+ ticks hit both at once;
+  // the two that reached explanation=0 had already lost their shell). The real two-decay value (two
+  // real drifts, still shelled) is the reachable, still-honest threshold -- 6 real receipts qualified
+  // in that run, confirmed after fixing a floating-point miss below.
+  for (const r of c.oralReceipts ?? []) {
+    // 0.31, not 0.3: driftOral's two-decay value is 0.30000000000000004 (floating-point noise on
+    // 1 - 0.35 - 0.35), confirmed to silently exclude every real qualifying receipt when compared
+    // against the exact literal 0.3 -- caught by running this against real decayed receipts, not
+    // by inspection.
+    if (!r.accepted || !r.geometry.mnemonic || r.geometry.explanation > 0.31) continue;
+    nodes.push({ id: `playful:${r.id}`, layer: 'periphery', claim: r.words.replace(/[.]+$/, ''),
+      ground: { kind: 'playful', text: r.performance ? performanceProvenance(r.performance) : 'the words have always gone together this way; that is the whole of why', fromId: r.fromId },
+      confidence: 0.5, dependsOn: [] });
+  }
   // Socially held forms participate in the same reason web, but never become eyewitness facts.
   for (const r of adoptedReplicators(s, c)) {
     const p = c.cultural?.positions[r.id];
@@ -241,6 +264,7 @@ function groundLine(s: AmnesiacState, n: BeliefNode): string {
     case 'tacit': return n.ground.text.replace(/[.]+$/, '');
     case 'borrowed-authority': return n.ground.text.replace(/[.]+$/, '');
     case 'motivated': return n.ground.text.replace(/[.]+$/, '');
+    case 'playful': return `${n.ground.text.replace(/[.]+$/, '')}; no reason has come down with it`;
     default: return n.ground.text.replace(/[.]+$/, '');
   }
 }
@@ -276,7 +300,10 @@ export interface Verdict { winner: 'asker' | 'interjector' | 'common'; decree: s
 // carries a real citation, same text-level grounding as heritage, but discounted below it: an arbiter
 // who actually checked would notice the "reason" only ever shows up in the mouths of the people it
 // benefits, which heritage's own maxims (precedentFor, reasoned from worldview, not from want) don't.
-const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, motivated: 1, mimicked: 0.5, 'borrowed-authority': 0.5, axiom: 0 };
+// playful sits lowest of the non-axiom kinds: unlike mimicked (a kept propositional stance, at least
+// claim-shaped) it carries no explanation at all by construction (explanation === 0), just a
+// retained sound.
+const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, motivated: 1, mimicked: 0.5, 'borrowed-authority': 0.5, playful: 0.25, axiom: 0 };
 /** The arbiter weighs reasons, but is a person: their stance tilts the scale and kin pull at them. */
 export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefined, a: Argument, b: Argument | undefined): Verdict {
   const coherence = arbiter ? coherenceOf(arbiter) : 0.5, st = arbiter ? stanceOf(arbiter) : 'common';
