@@ -4,7 +4,8 @@
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { hash } from './library';
 import { capacitiesOf } from './niche';
-import { kinOf } from './kinship';
+import { kinOf, wealthOf } from './kinship';
+import { creedOfCommunity } from './asymmetry';
 import { mindOf } from './mind';
 import { heritageOf, precedentFor } from './corpus-reasoning';
 import { schoolingOf, DOMAINS } from './education';
@@ -24,7 +25,14 @@ export type Layer = 'core' | 'inner' | 'middle' | 'periphery';
 // past deliberate reasoning. Real signal: education.ts's schoolingOf(s,c).inquiry === 'how', itself
 // caused by that resident's own capacitiesOf (dexterity+brawn outweighing cunning+plasticity across
 // their whole childhood), not a free-floating trait.
-export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit';
+// 'borrowed-authority': ad verecundiam -- held because the source is real, checkably high-standing
+// (wealthOf, same signal asymmetry.ts's own standings() uses), not because their trade bears on the
+// claim at all (unlike 'heard', which is scoped to a source whose own trade genuinely touches the
+// domain). 'motivated': ad consequentiam -- a creed's tenet (asymmetry.ts's CreedKind/CREED_TENET),
+// whose real cause is that resident's own community being poorer than its neighbours (asymmetry.ts's
+// growAsymmetry/standings), with the cited heritage precedent only ever the available vocabulary for
+// it, never the actual reason it's held.
+export type GroundKind = 'axiom' | 'teacher' | 'heritage' | 'craft' | 'witnessed' | 'heard' | 'mimicked' | 'tacit' | 'borrowed-authority' | 'motivated';
 export interface Ground { kind: GroundKind; text: string; cite?: string | undefined; fromId?: string | undefined }
 export interface BeliefNode { id: string; layer: Layer; claim: string; ground: Ground; confidence: number; dependsOn: string[] }
 export type EpistemicStance = 'jurist' | 'sophist' | 'strongman' | 'traditionalist' | 'common';
@@ -103,6 +111,14 @@ export function webOf(s: AmnesiacState, c: CharacterCard): Web {
   if (community) for (const claim of communityClaimsOf(s, community)) nodes.push({ id: `community:${claim.id}`, layer: 'middle', claim: claim.claim,
     ground: { kind: 'heard', text: `people of ${community.name} interpret ${claim.originalBasis ?? 'their work'} this way; it is a belief, not a witnessed origin` }, confidence: claim.confidence, dependsOn: [] });
   nodes.push(...heardBeliefs(s, c, nodes));
+  nodes.push(...borrowedAuthorityBeliefs(s, c));
+  const creed = creedOfCommunity(s, c);
+  if (creed) {
+    const h = heritageOf(c);
+    nodes.push({ id: `motivated:${creed.kind}`, layer: 'periphery', claim: creed.tenet,
+      ground: { kind: 'motivated', text: `${h.label} gives the words for it, and it reads truest from a hungry table`, cite: creed.citation.cite },
+      confidence: 0.6, dependsOn: [] });
+  }
   const out: Web = { stance: stanceOf(c), coherence: coherenceOf(c), nodes };
   bucket.set(c.id, out); webCache.set(s, bucket);
   return out;
@@ -129,6 +145,26 @@ function heardBeliefs(s: AmnesiacState, c: CharacterCard, own: BeliefNode[]): Be
     if (out.length >= 2) break;
   }
   return out;
+}
+
+/** Ad verecundiam: the community's one real stand-out in wealth, believed on standing alone -- their
+ *  own trade need bear no relation to the claim at all, unlike heardBeliefs' craft-adjacent pass.
+ *  Not everyone defers; the roll is independent per (asker, authority) pair, same discipline as every
+ *  other seeded draw here. */
+function borrowedAuthorityBeliefs(s: AmnesiacState, c: CharacterCard): BeliefNode[] {
+  if (!c.communityId) return [];
+  const g = s.world?.communities.find(x => x.id === c.communityId);
+  if (!g) return [];
+  const own = wealthOf(s, c);
+  const richer = g.residents.map(id => s.characters.find(x => x.id === id)).filter((n): n is CharacterCard => !!n && n.id !== c.id && n.diedAt === undefined)
+    .map(n => ({ n, w: wealthOf(s, n) })).filter(x => x.w > Math.max(2, own * 1.5)).sort((a, b) => b.w - a.w)[0];
+  if (!richer) return [];
+  const roll = ((hash(`${c.id}:borrowed:${richer.n.id}`) >>> 0) % 100) / 100;
+  if (roll > 0.3) return [];
+  const h = heritageOf(richer.n), pre = precedentFor(richer.n, h.worldview);
+  return [{ id: `borrowed:${richer.n.id}`, layer: 'periphery', claim: pre.maxim.replace(/[.]+$/, ''),
+    ground: { kind: 'borrowed-authority', text: `${nameOf(richer.n)}'s household wants for nothing, and said so; who am I to doubt someone who has done so well`, fromId: richer.n.id, cite: pre.citation?.cite },
+    confidence: 0.55, dependsOn: [] }];
 }
 
 // ---------- Propositions and contradiction ----------
@@ -203,6 +239,8 @@ function groundLine(s: AmnesiacState, n: BeliefNode): string {
     case 'heard': return `${from ? nameOf(from) : 'a neighbour'} showed me, and I could find no fault in it`;
     case 'mimicked': return `${n.ground.text.replace(/[.]+$/, '')}, though if you pressed me on why, I could not tell you past that`;
     case 'tacit': return n.ground.text.replace(/[.]+$/, '');
+    case 'borrowed-authority': return n.ground.text.replace(/[.]+$/, '');
+    case 'motivated': return n.ground.text.replace(/[.]+$/, '');
     default: return n.ground.text.replace(/[.]+$/, '');
   }
 }
@@ -233,7 +271,12 @@ export interface Verdict { winner: 'asker' | 'interjector' | 'common'; decree: s
 // else's real work, where a mimicked lesson has no independent check behind it at all, just a kept
 // word. tacit sits at heard's weight: a real, competent disposition, but one that can offer no
 // propositional defense if pressed, so it can't outweigh anyone who actually grounds their claim.
-const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, mimicked: 0.5, axiom: 0 };
+// borrowed-authority sits below heard: heard at least connects to a source whose own trade touches
+// the claim; borrowed-authority connects to nothing but the source's unrelated wealth. motivated
+// carries a real citation, same text-level grounding as heritage, but discounted below it: an arbiter
+// who actually checked would notice the "reason" only ever shows up in the mouths of the people it
+// benefits, which heritage's own maxims (precedentFor, reasoned from worldview, not from want) don't.
+const GROUND_WEIGHT: Record<GroundKind, number> = { witnessed: 3, craft: 2, teacher: 1.5, heritage: 1.5, heard: 1, tacit: 1, motivated: 1, mimicked: 0.5, 'borrowed-authority': 0.5, axiom: 0 };
 /** The arbiter weighs reasons, but is a person: their stance tilts the scale and kin pull at them. */
 export function judgeArguments(s: AmnesiacState, arbiter: CharacterCard | undefined, a: Argument, b: Argument | undefined): Verdict {
   const coherence = arbiter ? coherenceOf(arbiter) : 0.5, st = arbiter ? stanceOf(arbiter) : 'common';
