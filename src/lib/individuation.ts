@@ -30,10 +30,11 @@
 // planetary-affordance.ts itself -- formalize and verify the mechanism in isolation first. Wiring it
 // in would change what every existing seed's FREQ.LCT resolves to, exactly the reason PAV itself was
 // left unconsumed.
-import { planetaryAffordanceOf } from './planetary-affordance';
+import { planetaryAffordanceOf, type PAVField } from './planetary-affordance';
 import { rollDice, readAt, type AmnesiacState, type Citation } from './amnesiac';
 import { worldSeedOf } from './community-text';
 import { hash, rng } from './library';
+import type { Capacity } from './niche';
 
 /** How many rounds of settling count as "fully regularized" -- the reference limit at which both
  *  displacement terms vanish and the result must equal today's shipped FREQ.LCT exactly. Not a
@@ -94,6 +95,91 @@ export function individuatedLCT(s: AmnesiacState): IndividuatedLocus {
     citation: {
       pav: { text: pavReading.text, cite: pavReading.cite, note: `LCT displacement explained by this world's own planetary affordance: ${pavPull.toFixed(4)}` },
       residual: { text: residualReading.text, cite: residualReading.cite, note: `LCT displacement this slice cannot explain: ${residual.toFixed(4)}` },
+    },
+  };
+}
+
+// ---------- A second proof case: niche.ts's five capacities ----------
+// Same regularization mechanism, applied to a different fixed category: niche.ts's CUES (the word
+// list + seeded roll that produces brawn/dexterity/cunning/scruple/plasticity) is a hand-authored
+// vocabulary and roll range, identical in every world -- the one gap the morality audit actually
+// found (scruple's CUE words are an authored axiom, same category as belief-web.ts's AXIOMS array,
+// but unlike every other fixed-threshold category here, it never varies per world). What a capacity
+// actually IS in this engine is never the vocabulary: it's the role each plays downstream (scruple
+// gates illicit trades and feeds stanceOf; plasticity feeds keepsFamilyTrade and culture's openness,
+// etc.) -- so the vocabulary and roll range are shape, not identity, and can take a per-world pull the
+// same way LCT's founder frequency does, without changing what any capacity means or does.
+//
+// Each capacity is paired with two PAV fields chosen for a stated, falsifiable reason (never an
+// arbitrary pair), same provenance discipline as every citation in this codebase:
+export const CAPACITY_PAV_FIELDS: Record<Capacity, readonly [PAVField, PAVField]> = {
+  // Physical build answers to how hard the dominant medium pushes back (fluidDensity) and how intense
+  // the driver a body works against day to day actually is (energyFlux) -- brawn is the capacity most
+  // directly about mass and force, so it is paired with the two fields that are literally about force
+  // and resistance, before any culture enters it.
+  brawn: ['fluidDensity', 'energyFlux'],
+  // Fine manual skill answers to how fast/workable the primary solvent is (fluidMedium) and what there
+  // actually is to work finely with (mineralPrecipitation) -- a world with nothing but brine and vapor
+  // affords less to be deft with than one with silica to flake or fibre to twist.
+  dexterity: ['fluidMedium', 'mineralPrecipitation'],
+  // Calculative cleverness answers to how durably a world's own past gets physically recorded at all
+  // (inheritanceChannel -- the PAV field closest to "a substrate for holding information") and what
+  // there is to reckon with (mineralPrecipitation) -- cunning is the capacity most about tracking and
+  // using what is around you.
+  cunning: ['inheritanceChannel', 'mineralPrecipitation'],
+  // Scruple -- the one capacity the morality audit actually turned on -- answers to how fast an
+  // unmaintained promise or debt rots if nobody enforces it (dissipationRate) and how traceably a
+  // wrong stays on record once done (inheritanceChannel): a glass-static, well-recorded world
+  // plausibly breeds more law than a rapid-weathering one where nothing sticks regardless.
+  scruple: ['dissipationRate', 'inheritanceChannel'],
+  // Plasticity (openness to change vs. fixity to custom) answers to how changeable the world's own
+  // underlying physics is -- the same two fields `individuatedLCT` already reads (a chaotic-flaring
+  // driver and a fast aqueous medium vs. a steady-thermal, viscous one) -- picked again here on
+  // purpose: a changeable world and a disposition to wander are the same kind of thing at two scales.
+  plasticity: ['energyFlux', 'fluidMedium'],
+};
+
+// Capacities live on a -2..2 scale (range 4), not a 0..1 probability, so the bounds are the same two
+// fractions PAV_PULL_MAX/RESIDUAL_MAX use of their own range (0.12 and 0.04), scaled onto that range --
+// not independently chosen numbers, so the two proof cases stay comparable.
+export const CAPACITY_PULL_MAX = 0.12 * 4;
+export const CAPACITY_RESIDUAL_MAX = 0.04 * 4;
+
+export interface IndividuatedCapacityBias {
+  capacity: Capacity;
+  rounds: number;
+  /** The part of the bias this world's own planetary affordance explains. */
+  pull: number;
+  /** The part this slice cannot explain -- drawn from a salt independent of PAV's own fields. */
+  residual: number;
+  /** pull + residual: the one number a consumer would add to whatever capacitiesOf() otherwise
+   *  computes. Not clamped here -- clamping is capacitiesOf()'s own job, same as it is today. */
+  total: number;
+  citation: { pav: Citation; residual: Citation };
+}
+
+/** The same two-term settling process as `individuatedLCT`, generalized to all five capacities.
+ *  Deliberately NOT wired into `niche.ts`'s `capacitiesOf`: formalized and verified in isolation
+ *  first, same discipline PAV and `individuatedLCT` were both built under. Wiring it in would change
+ *  every existing seed's capacities and therefore every niche/stance/culture outcome downstream --
+ *  that is a separate, deliberate decision, not a side effect of formalizing the term. */
+export function individuatedCapacityBias(s: AmnesiacState, capacity: Capacity): IndividuatedCapacityBias {
+  const seed = worldSeedOf(s);
+  const rounds = individuationRoundsOf(s);
+  const d = decay(rounds);
+  const [fa, fb] = CAPACITY_PAV_FIELDS[capacity];
+  const pav = planetaryAffordanceOf(s);
+  const centered = ((pav.raw[fa] - 0.5) + (pav.raw[fb] - 0.5)) / 2;
+  const pull = d * centered * 2 * CAPACITY_PULL_MAX;
+  const residualRaw = rng(hash(`${seed}:individuation:capacity:${capacity}:residual`))() - 0.5;
+  const residual = d * residualRaw * 2 * CAPACITY_RESIDUAL_MAX;
+  const pavReading = readAt(rollDice(rng(hash(`${seed}:individuation:capacity:${capacity}:pav:cite`))));
+  const residualReading = readAt(rollDice(rng(hash(`${seed}:individuation:capacity:${capacity}:residual:cite`))));
+  return {
+    capacity, rounds, pull, residual, total: pull + residual,
+    citation: {
+      pav: { text: pavReading.text, cite: pavReading.cite, note: `${capacity} displacement explained by this world's own planetary affordance: ${pull.toFixed(4)}` },
+      residual: { text: residualReading.text, cite: residualReading.cite, note: `${capacity} displacement this slice cannot explain: ${residual.toFixed(4)}` },
     },
   };
 }
