@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAFS, cafOf } from '@/lib/caf/registry';
+import { CAFS, GLOBS, cafOf } from '@/lib/caf/registry';
 import { TELOS_POINTS } from '@/lib/caf/telos';
 import { cafTrial, renderTrial, surveyWorlds } from '@/lib/caf/trial';
 import { TRIAL_LOG, recurringFaults, type TrialRecord } from '@/lib/caf/trial-log';
@@ -48,10 +48,32 @@ describe('CAF trial sheet', () => {
   });
 });
 
+describe('globs', () => {
+  it('are each made of at least two real CAFs and act back on at least one', () => {
+    const cafs = new Set<string>(CAFS.map(c => c.id));
+    expect(new Set(GLOBS.map(g => g.id)).size).toBe(GLOBS.length);
+    for (const g of GLOBS) {
+      expect(cafs.has(g.id)).toBe(false);
+      expect(new Set(g.madeOf).size).toBe(g.madeOf.length);
+      expect(g.madeOf.length).toBeGreaterThanOrEqual(2);
+      expect(g.feedsBack.length).toBeGreaterThan(0);
+      for (const c of g.madeOf) expect(cafs.has(c), `${g.id} made of ${c}`).toBe(true);
+      for (const f of g.feedsBack) expect(cafs.has(f.to), `${g.id} acts back on ${f.to}`).toBe(true);
+    }
+  });
+  it('appear on every sheet, strained exactly where a CAF they are made of carries a warning', () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const t = cafTrial(seed), warned = new Set(t.rows.filter(r => r.warnings.length).map(r => r.caf));
+      expect(t.globs.map(g => g.glob)).toEqual(GLOBS.map(g => g.id));
+      for (const g of t.globs) expect(g.strained).toEqual(g.madeOf.filter(c => warned.has(c)));
+    }
+  });
+});
+
 describe('CAF trial log', () => {
   it('has unique trial ids and only real CAFs', () => {
     expect(new Set(TRIAL_LOG.map(t => t.id)).size).toBe(TRIAL_LOG.length);
-    const ids = new Set<string>([...CAFS.map(c => c.id), 'premise']);
+    const ids = new Set<string>([...CAFS.map(c => c.id), ...GLOBS.map(g => g.id), 'premise']);
     for (const t of TRIAL_LOG) for (const f of t.faults) expect(ids.has(f.caf)).toBe(true);
   });
   it('counts a fault by the distinct worlds it was found in, widest first', () => {

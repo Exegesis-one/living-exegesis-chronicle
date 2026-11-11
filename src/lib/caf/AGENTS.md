@@ -23,7 +23,11 @@ set yet. The lab finds it by trial and error:
 - **CAF**: a domain that breaks into discrete units which recombine, are copied with changes, and
   leave a traceable history. The sixteen are in `registry.ts`.
 - **Atom**: a first unit of a CAF, stated by function, never by Earth material (edge, not flint).
-- **Glob**: an institution (religion, economy, courts). A bundle of several CAFs, never a CAF itself.
+- **Glob**: something that arises from several CAFs pressing on each other (religion, exchange, law,
+  war). It is not an atom, but it is NOT causally detached either: once it exists it acts back on the
+  CAFs it came from, and on others. The ten are in `GLOBS` in `registry.ts`, each with `madeOf` and
+  `feedsBack`. If a trial shows that one of the sixteen CAFs is really made of others, move it to
+  `GLOBS`; if a glob turns out to have atoms of its own, move it to `CAFS`. Record either as a fault.
 - **End-state point (telos)**: a posited outcome, checked against the world. A hypothesis, never a guarantee.
 - **Worn sequence**: the habitual order a CAF's units are used in. Counts only if repeated use makes
   the next use cheaper AND the use leaves a trace someone else can follow.
@@ -32,7 +36,7 @@ set yet. The lab finds it by trial and error:
 
 | File | What it holds |
 |---|---|
-| `registry.ts` | The sixteen CAFs: atoms, how each is inherited, Earth assumptions found in it, where the engine tracks it |
+| `registry.ts` | The sixteen CAFs (atoms, how each is inherited, Earth assumptions found in it, where the engine tracks it) and the ten globs (what each is made of, what it acts back on) |
 | `world-reading.ts` | What the IAS settles: sight, sound, time, weight or buoyancy, fire, whether things last |
 | `telos.ts` | End-state points and the needs each rests on |
 | `trial.ts` | `cafTrial(worldSeed, telosId?)` builds the sheet; `renderTrial` prints it; `surveyWorlds` lists many worlds briefly |
@@ -53,12 +57,18 @@ set yet. The lab finds it by trial and error:
    - `WARNING`: an Earth assumption is broken here. Ask what replaces it in this world.
    - `open`: posit an answer. Then ask what that answer forces in the CAFs already walked. If it
      contradicts one, revise the later posit, never the IAS.
-5. **Check the end-state point.** For each `unmet` need, either take the suggested revision, write a
+5. **Walk the globs**, after every CAF has been walked. For each one: does this people have it yet,
+   and which CAF events caused it? Then follow each `acts back on` line and ask what it changed
+   there. If that change contradicts a posit made in step 4, revise the posit. A feedback that
+   reaches `genes` matters most: it is how a custom ends up changing the body over generations
+   (dairying and milk tolerance is the one case already in the engine). `STRAINED` means a CAF the
+   glob is made of already breaks an Earth assumption here, so the glob cannot look as it does on Earth.
+6. **Check the end-state point.** For each `unmet` need, either take the suggested revision, write a
    better one, or drop the point. Never change the IAS to make a point reachable.
-6. **Record the trial** as a new entry at the end of `TRIAL_LOG` in `trial-log.ts`: seed, point,
+7. **Record the trial** as a new entry at the end of `TRIAL_LOG` in `trial-log.ts`: seed, point,
    one-line summary, and every fault. Word a fault exactly as an earlier trial worded it if it is the
    same fault, or it will not be counted as recurring.
-7. **Report** `recurringFaults()` to Tony. Anything at two or more worlds is ready to build.
+8. **Report** `recurringFaults()` to Tony. Anything at two or more worlds is ready to build.
 
 ## Turning a recurring fault into code
 
@@ -106,6 +116,10 @@ set yet. The lab finds it by trial and error:
 - Trade names still take nouns from the six books (forms like "jesuser"). Saved trade names are how
   the game recovers what the work is, so replacing them needs its own careful step.
 - `first-words.ts` binds voiced first words only. A voiceless people has none yet.
+- `STRAINED` fires for almost every glob in almost every world (1,600 to 2,000 of 2,000 worlds
+  sampled), because most worlds break at least one Earth assumption. As built it says little; it
+  needs to say WHICH assumption and what replaces it before it is useful.
+- The `feedsBack` lists are a first map written without trials behind them. Expect to correct them.
 
 ## First job
 

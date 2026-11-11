@@ -5,12 +5,13 @@
 // A fault is anything a trial showed to be wrong or missing in the CAF map, the world readings, the
 // body, or an end-state point. `recurringFaults` counts them across trials: a fault seen in two or
 // more different worlds is the signal to turn it into a rule in code. One seen once stays a note.
-import type { CafId } from './registry';
+import type { CafId, GlobId } from './registry';
 
 export type FaultKind = 'atom-too-narrow' | 'missing-check' | 'missing-channel' | 'telos-unreachable' | 'premise-conflict';
 export type Resolution = 'open' | 'needs-decision' | 'widened' | 'checked';
 export interface TrialFault {
-  caf: CafId | 'premise';
+  /** The CAF or glob the fault is in, or 'premise' for a fault in something fixed above them all. */
+  caf: CafId | GlobId | 'premise';
   kind: FaultKind;
   /** Short and stable: the same fault found again in another world must be worded the same. */
   fault: string;

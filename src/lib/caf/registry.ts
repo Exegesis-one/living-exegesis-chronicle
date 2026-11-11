@@ -7,8 +7,11 @@
 // `assumes` lists the Earth assumptions already found hiding in a CAF's atoms, so a trial can warn
 // when a world breaks one. Add to it whenever a trial finds another.
 //
-// Institutions (religion, economy, courts, government, war) are NOT here: each is a bundle of
-// several CAFs pressing on each other, not an atom of its own.
+// Institutions (religion, economy, courts, government, war) are not in this list: each is a bundle
+// of several CAFs pressing on each other. They are kept in GLOBS below, because although they arise
+// FROM the CAFs they are not causally detached from them afterwards: once a religion or a market
+// exists it changes the buildings, the food, who may pair, and in the end who survives to have young.
+// A glob is therefore tracked by what it is made of AND by what it feeds back into.
 export type CafId = 'genes' | 'phonesemes' | 'signs' | 'marks' | 'tools' | 'architecture' | 'clothing' | 'foodways'
   | 'kin-rules' | 'rites' | 'stories' | 'precedent' | 'rhythm' | 'count' | 'play' | 'routes';
 /** How a CAF's units pass on. Genes go only parent to child; everything cultural also passes
@@ -53,3 +56,48 @@ export const cafOf = (id: CafId): Caf => CAFS.find(c => c.id === id)!;
  *  of making a tool, the acts of a rite, the grounds a person reaches for in an argument). A
  *  sequence counts as worn only if both hold; otherwise "pathway" would explain nothing. */
 export const WORN_SEQUENCE_TEST: readonly string[] = ['repeated use makes the next use cheaper', 'the use leaves a trace someone else can follow'];
+
+// ---------- Globs: what arises from several CAFs and then acts back on them ----------
+export type GlobId = 'religion' | 'exchange' | 'law' | 'office' | 'war' | 'teaching' | 'healing' | 'calendar' | 'property' | 'contact-speech';
+export interface Feedback { to: CafId; how: string }
+export interface Glob {
+  id: GlobId; label: string;
+  /** The CAFs it is made of. A glob with fewer than two is a CAF, not a glob. */
+  madeOf: readonly CafId[];
+  /** What it changes once it exists. Never empty: a thing that changed nothing would not be worth
+   *  tracking. A starting map of this engine's own, to be corrected by trials. */
+  feedsBack: readonly Feedback[];
+}
+export const GLOBS: readonly Glob[] = [
+  { id: 'religion', label: 'Religion', madeOf: ['rites', 'stories', 'architecture', 'rhythm', 'marks'], feedsBack: [
+    { to: 'architecture', how: 'observance demands buildings no household needs' }, { to: 'foodways', how: 'what may and may not be eaten' },
+    { to: 'kin-rules', how: 'who may pair, and when' }, { to: 'genes', how: 'through who pairs and what is eaten, who has young' }] },
+  { id: 'exchange', label: 'Exchange', madeOf: ['tools', 'foodways', 'count', 'routes', 'precedent'], feedsBack: [
+    { to: 'routes', how: 'a way that carries goods is kept open and others lapse' }, { to: 'count', how: 'trade forces agreed measures' },
+    { to: 'tools', how: 'a household can make one thing only and trade for the rest' }, { to: 'phonesemes', how: 'words travel with goods' }] },
+  { id: 'law', label: 'Law', madeOf: ['precedent', 'rites', 'marks', 'kin-rules'], feedsBack: [
+    { to: 'precedent', how: 'a ruling becomes the case the next one answers to' }, { to: 'kin-rules', how: 'who inherits is settled and then enforced' },
+    { to: 'marks', how: 'what is ruled has to be kept' }] },
+  { id: 'office', label: 'Office and rule', madeOf: ['precedent', 'kin-rules', 'architecture', 'routes', 'clothing'], feedsBack: [
+    { to: 'architecture', how: 'rule builds for itself' }, { to: 'routes', how: 'rule keeps the ways it needs' },
+    { to: 'clothing', how: 'office is worn' }, { to: 'kin-rules', how: 'office is inherited or kept from being inherited' }] },
+  { id: 'war', label: 'War', madeOf: ['tools', 'routes', 'kin-rules', 'stories', 'architecture'], feedsBack: [
+    { to: 'genes', how: 'who survives to have young' }, { to: 'architecture', how: 'walls and refuges' },
+    { to: 'tools', how: 'the edge and the point are pushed hardest here' }, { to: 'stories', how: 'the dead are told' }] },
+  { id: 'teaching', label: 'Teaching', madeOf: ['stories', 'play', 'rites', 'phonesemes', 'signs'], feedsBack: [
+    { to: 'stories', how: 'what is taught is copied more faithfully than what is overheard' }, { to: 'tools', how: 'a craft taught keeps its steps' },
+    { to: 'play', how: 'the young are given things to practise on' }] },
+  { id: 'healing', label: 'Healing', madeOf: ['foodways', 'rites', 'stories', 'tools'], feedsBack: [
+    { to: 'genes', how: 'who lives through sickness and birth' }, { to: 'foodways', how: 'what is taken as a remedy becomes food or forbidden' },
+    { to: 'rites', how: 'a cure that seemed to work is repeated' }] },
+  { id: 'calendar', label: 'Calendar', madeOf: ['count', 'rites', 'marks'], feedsBack: [
+    { to: 'rites', how: 'observances are fixed to counted days' }, { to: 'foodways', how: 'work is begun by the count, not by the weather' },
+    { to: 'count', how: 'the cycle counted sets the base others are reckoned in' }] },
+  { id: 'property', label: 'Property', madeOf: ['precedent', 'kin-rules', 'marks', 'architecture', 'routes'], feedsBack: [
+    { to: 'architecture', how: 'boundaries are built' }, { to: 'marks', how: 'what is owned is marked' },
+    { to: 'routes', how: 'a way across owned ground is granted or closed' }, { to: 'kin-rules', how: 'pairing follows what is to be inherited' }] },
+  { id: 'contact-speech', label: 'Contact speech', madeOf: ['phonesemes', 'signs', 'routes'], feedsBack: [
+    { to: 'phonesemes', how: 'a contrast one side cannot make is dropped by both' }, { to: 'signs', how: 'what cannot be said across is shown' },
+    { to: 'kin-rules', how: 'those who can talk to each other can pair' }] },
+];
+export const globOf = (id: GlobId): Glob => GLOBS.find(g => g.id === id)!;

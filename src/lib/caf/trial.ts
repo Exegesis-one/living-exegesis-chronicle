@@ -12,11 +12,14 @@ import { worldSeedOf } from '../community-text';
 import { planetaryAffordanceOf, type PAVField, type PlanetaryAffordanceVector } from '../planetary-affordance';
 import { positSapientBody, type PositedBody } from '../sapient-body';
 import { channelUnits } from '../signal-channels';
-import { CAFS, type CafId } from './registry';
+import { CAFS, GLOBS, type CafId, type Feedback, type GlobId } from './registry';
 import { telosOf, type Need, type TelosPoint } from './telos';
 import { readWorld, type WorldReading } from './world-reading';
 
 export interface CafRow { caf: CafId; label: string; forced: string[]; warnings: string[]; open: string[] }
+/** A glob in this world: which of the CAFs it is made of already stand on a broken Earth assumption
+ *  here (so the glob cannot take its familiar form), and what it would act back on once it exists. */
+export interface GlobRow { glob: GlobId; label: string; madeOf: CafId[]; strained: CafId[]; feedsBack: Feedback[]; open: string[] }
 export type NeedStatus = 'met' | 'unmet' | 'open';
 export interface NeedCheck { need: Need; status: NeedStatus; why: string; revise?: string }
 export interface TrialSheet {
@@ -27,6 +30,7 @@ export interface TrialSheet {
   /** How this people would hold English, which reached them whole twenty years ago. */
   english: string;
   rows: CafRow[];
+  globs: GlobRow[];
   telos?: { point: TelosPoint; checks: NeedCheck[]; reachable: NeedStatus };
 }
 
@@ -150,11 +154,14 @@ export function cafTrial(worldSeed: number, telosId?: string): TrialSheet {
   const english = body.channels.includes('voice') ? 'spoken aloud'
     : `this body has no voice, so English would be held in its own channel (${body.channels.join(', ')}) -- UNDECIDED: the alternative is to allow only bodies that can voice English`;
   const rows = CAFS.map(c => ({ caf: c.id, label: c.label, ...rowFor(c.id, world, body) }));
+  const warned = new Set(rows.filter(r => r.warnings.length).map(r => r.caf));
+  const globs: GlobRow[] = GLOBS.map(g => ({ glob: g.id, label: g.label, madeOf: [...g.madeOf], strained: g.madeOf.filter(c => warned.has(c)), feedsBack: [...g.feedsBack],
+    open: [`does this people have ${g.label.toLowerCase()} yet, and what caused it?`, 'once it existed, what did it change in each CAF it acts back on?'] }));
   const point = telosId ? telosOf(telosId) : undefined;
-  if (!point) return { worldSeed, ias, world, body, english, rows };
+  if (!point) return { worldSeed, ias, world, body, english, rows, globs };
   const checks = point.needs.map(n => checkNeed(n, world, body));
   const reachable: NeedStatus = checks.some(c => c.status === 'unmet') ? 'unmet' : checks.some(c => c.status === 'open') ? 'open' : 'met';
-  return { worldSeed, ias, world, body, english, rows, telos: { point, checks, reachable } };
+  return { worldSeed, ias, world, body, english, rows, globs, telos: { point, checks, reachable } };
 }
 /** The same sheet for a live book. */
 export const cafTrialOf = (s: AmnesiacState, telosId?: string): TrialSheet => cafTrial(worldSeedOf(s), telosId);
@@ -178,6 +185,13 @@ export function renderTrial(t: TrialSheet): string {
     for (const x of r.forced) lines.push(`  forced:  ${x}`);
     for (const x of r.warnings) lines.push(`  WARNING: ${x}`);
     for (const x of r.open) lines.push(`  open:    ${x}`);
+  }
+  lines.push('', 'GLOBS (each arises from several CAFs, then acts back on them)');
+  for (const g of t.globs) {
+    lines.push(`${g.label.toUpperCase()} -- made of ${g.madeOf.join(', ')}`);
+    if (g.strained.length) lines.push(`  STRAINED: cannot take its familiar form here; ${g.strained.join(', ')} already break an Earth assumption`);
+    for (const f of g.feedsBack) lines.push(`  acts back on ${f.to}: ${f.how}`);
+    for (const x of g.open) lines.push(`  open:    ${x}`);
   }
   if (t.telos) {
     lines.push('', `END-STATE POINT (${t.telos.point.id}): ${t.telos.point.statement}`, `  overall: ${t.telos.reachable}`);
