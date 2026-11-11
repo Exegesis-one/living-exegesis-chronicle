@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { CAFS, cafOf } from '@/lib/caf/registry';
+import { TELOS_POINTS } from '@/lib/caf/telos';
+import { cafTrial, renderTrial, surveyWorlds } from '@/lib/caf/trial';
+import { TRIAL_LOG, recurringFaults, type TrialRecord } from '@/lib/caf/trial-log';
+import { channelCarries } from '@/lib/signal-channels';
+
+const ABYSS = 1976082691; // the world of trial-001
+
+describe('CAF trial sheet', () => {
+  it('lists every CAF once, in registry order', () => {
+    expect(new Set(CAFS.map(c => c.id)).size).toBe(CAFS.length);
+    expect(cafTrial(ABYSS).rows.map(r => r.caf)).toEqual(CAFS.map(c => c.id));
+  });
+  it('is the same sheet every time for the same seed', () => {
+    expect(renderTrial(cafTrial(ABYSS, 'hatching-order'))).toBe(renderTrial(cafTrial(ABYSS, 'hatching-order')));
+    expect(surveyWorlds(1, 20)).toEqual(surveyWorlds(1, 20));
+  });
+  it('only warns about an assumption the registry lists for that CAF', () => {
+    for (let seed = 0; seed < 400; seed++) for (const row of cafTrial(seed).rows) for (const w of row.warnings) {
+      const quoted = /^"([^"]+)"/.exec(w)?.[1];
+      expect(quoted, `${row.caf}: ${w}`).toBeDefined();
+      expect(cafOf(row.caf).assumes, `${row.caf}: ${w}`).toContain(quoted);
+    }
+  });
+  it('never gives a body a channel its world cannot carry, and always leaves it one', () => {
+    for (let seed = 0; seed < 400; seed++) {
+      const t = cafTrial(seed);
+      expect(t.body.settled).toBe(true);
+      expect(t.body.channels.length).toBeGreaterThan(0);
+      for (const c of t.body.channels) expect(channelCarries(c, t.world.carrying)).toBe(true);
+      expect(t.english === 'spoken aloud').toBe(t.body.channels.includes('voice'));
+    }
+  });
+  it('finds the yearly hatching rite unreachable in a world without seasons, and says how to revise it', () => {
+    const t = cafTrial(ABYSS, 'hatching-order');
+    expect(t.world.cycle.value).toBe('none');
+    expect(t.telos?.reachable).toBe('unmet');
+    expect(t.telos?.checks.find(c => c.need === 'regular-cycle')?.status).toBe('unmet');
+    expect(cafTrial(ABYSS, 'no-such-point').telos).toBeUndefined();
+  });
+  it('gives every unmet need a suggested revision, for every point in every world tried', () => {
+    for (const p of TELOS_POINTS) for (let seed = 0; seed < 200; seed++) {
+      const t = cafTrial(seed, p.id);
+      expect(t.telos?.checks.map(c => c.need)).toEqual([...p.needs]);
+      for (const c of t.telos?.checks ?? []) if (c.status === 'unmet') expect(c.revise, `${p.id}/${c.need}`).toBeTruthy();
+    }
+  });
+});
+
+describe('CAF trial log', () => {
+  it('has unique trial ids and only real CAFs', () => {
+    expect(new Set(TRIAL_LOG.map(t => t.id)).size).toBe(TRIAL_LOG.length);
+    const ids = new Set<string>([...CAFS.map(c => c.id), 'premise']);
+    for (const t of TRIAL_LOG) for (const f of t.faults) expect(ids.has(f.caf)).toBe(true);
+  });
+  it('counts a fault by the distinct worlds it was found in, widest first', () => {
+    const mk = (id: string, worldSeed: number, faults: string[]): TrialRecord => ({ id, date: '2026-01-01', worldSeed, by: 'test', summary: '', faults: faults.map(fault => ({ caf: 'tools', kind: 'atom-too-narrow', fault, resolution: 'open' })) });
+    const out = recurringFaults([mk('a', 1, ['assumes fire', 'assumes hands']), mk('b', 2, ['assumes fire']), mk('c', 2, ['assumes fire'])]);
+    expect(out[0]).toMatchObject({ fault: 'assumes fire', worlds: 2, trials: ['a', 'b', 'c'], unresolved: true });
+    expect(out[1]).toMatchObject({ fault: 'assumes hands', worlds: 1 });
+  });
+});

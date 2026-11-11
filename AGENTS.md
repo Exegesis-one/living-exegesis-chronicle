@@ -12,6 +12,7 @@
 ## EXEGESIS architecture
 - Before new domains, distinguish projection/accumulation and navigation/mutation; lenses may read history, never fabricate it. Keep argument checking and intra-call composition as exceptions; verify uniqueness claims.
 - Subdirectories have their own `AGENTS.md`; read it before changing files there.
+- The CAF lab (`src/lib/caf/`) is the working method for moving language and belief off the six source books: plot a world's IAS, body and cultural atomic frameworks one at a time, record faults, and code only what recurs. Read `src/lib/caf/AGENTS.md` before any work on bodies, signal channels, first words, or world trials, and whenever Tony asks to "run a trial". It is a development instrument wired into no game system.
 - Games run and save locally in browser-safe TypeScript; no AI, server game logic or credit usage.
 - Immutable source addresses/citations ground revelations; passage/ledger caches invalidate by array identity.
 - Cultural apparatus, Scholar speech and refugia project real holdings; encounters never invent suppression, history or authority. See `src/lib/AGENTS.md`.
