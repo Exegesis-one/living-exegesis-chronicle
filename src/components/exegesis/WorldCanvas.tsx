@@ -18,7 +18,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const [, setTick] = useState(0);
   useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
   const state = canvasState(frames, prologue ? -1 : index);
-  const placed = useMemo(() => terrain && world ? placeLineages(terrain, world.descent.radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, world, seed]);
+  const radiation = world?.descent.radiation;
+  const placed = useMemo(() => terrain && radiation ? placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, radiation, seed]);
   const sitePos = useMemo(() => {
     const m = new Map<string, { x: number; y: number }>();
     if (!terrain || !world) return m;
