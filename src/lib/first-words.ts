@@ -41,7 +41,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { hash } from './library';
 import { kinOf } from './kinship';
 import { communityPhonemes } from './phoneme-emergence';
-import { HUMAN_BODY, type SapientBody } from './sapient-body';
+import { HUMAN_BODY, feedingSyllable, type SapientBody } from './sapient-body';
 import { frameSyllables, type FrameSyllable } from './vocal-frame';
 
 export type FirstSense = 'nurse' | 'carer';
@@ -66,19 +66,14 @@ export function firstWords(s: AmnesiacState, c: CharacterCard, body: SapientBody
   const inv = c.communityId ? communityPhonemes(s, c.communityId) : undefined;
   const syllables = frameSyllables(body.apparatus, inv?.consonants[0]?.voicing ?? 'voiced');
   const orals = syllables.filter(x => x.consonant.manner === 'plosive');
-  // The syllable free during feeding: the nasal murmur at a sealed mouth, or the widest-open call
-  // of a gaping one (the lip frame is the jaw opening and nothing else; failing that, the first
-  // open-vowelled frame, failing that any). Self-feeding young have no feeding to attach a sound to.
-  const feeding: FrameSyllable | undefined = body.rearing === 'suckled' ? syllables.find(x => x.consonant.manner === 'nasal')
-    : body.rearing === 'provisioned' ? orals.find(x => x.consonant.place === 'labial') ?? orals.find(x => x.vowel.height === 'open') ?? orals[0]
-    : undefined;
+  const feeding = feedingSyllable(body, inv?.consonants[0]?.voicing ?? 'voiced');
   const kin = kinOf(c);
   const parents = (kin.parents ?? []).map(id => s.characters.find(p => p.id === id)).filter((p): p is CharacterCard => !!p);
   const mother = parents.find(p => kinOf(p).sex === 'f'), father = parents.find(p => kinOf(p).sex === 'm');
   const motherThere = !!mother && presentThroughInfancy(mother, kin.bornYear), fatherThere = !!father && presentThroughInfancy(father, kin.bornYear);
   // The carer-word's frame is the lineage's convention among the oral frames the feeding sound
   // did not take: one draw per lineage, shared by all its children.
-  const carerFrames = orals.filter(x => x !== feeding);
+  const carerFrames = orals.filter(x => x.spelled !== feeding?.spelled);
   const oral: FrameSyllable | undefined = carerFrames.length ? carerFrames[(hash(`${kin.lineage}:carer-frame`) >>> 0) % carerFrames.length] : undefined;
   const double = (x: FrameSyllable) => x.spelled + x.spelled;
   const none = parents.length ? undefined : 'no parent is recorded';

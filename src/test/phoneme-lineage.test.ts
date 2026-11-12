@@ -39,7 +39,7 @@ describe('phoneme lineage', () => {
   it('begins undifferentiated and every division changes exactly one thing', () => {
     const { out } = run(3);
     const root = out.lineage.nodes[0]!;
-    expect(new Set(Object.values(root.traits.forms).map(f => f.units.join('')))).toHaveProperty('size', 1);
+    expect(new Set(Object.entries(root.traits.forms).filter(([k]) => k !== 'feed').map(([, f]) => f.units.join('')))).toHaveProperty('size', 1); // all but the feeding call, which starts from the first-words rule
     for (const n of out.lineage.nodes.slice(1)) {
       const p = out.lineage.nodes.find(x => x.id === n.parent)!;
       const diff = Object.keys(n.traits.forms).filter(k => JSON.stringify(n.traits.forms[k]) !== JSON.stringify(p.traits.forms[k])).length
@@ -71,5 +71,22 @@ describe('phoneme lineage', () => {
   });
   it('different worlds do not all end in the same repertoire', () => {
     expect(new Set(SEEDS.map(s => JSON.stringify(run(s).out.best.forms))).size).toBeGreaterThan(10);
+  });
+});
+
+describe('phoneme lineage joins the first-words rule', () => {
+  it('the feeding call starts from the sound free while feeding (nasal if suckled, open lip call if provisioned), said twice; self-feeding young have no feed need', () => {
+    const seen = new Set<string>();
+    for (let s = 1; s <= 80; s++) {
+      const { body, out } = run(s);
+      const root = out.lineage.nodes[0]!.traits;
+      if (body.rearing === 'self-feeding') { expect(out.needs.some(n => n.id === 'feed')).toBe(false); expect(out.needs.some(n => n.id === 'follow')).toBe(true); continue; }
+      if (!body.channels.includes('voice')) continue;
+      const f = root.forms.feed!; seen.add(body.rearing);
+      expect(f.channel).toBe('voice'); expect(f.units.length).toBe(2); expect(f.units[0]).toBe(f.units[1]);
+      if (body.rearing === 'suckled') expect(f.units[0]).toMatch(/^[mn]/);
+      expect(out.best.forms.feed!.channel).toBe('voice'); // the infant's call stays in the only channel free while feeding
+    }
+    expect(seen.size).toBe(2);
   });
 });

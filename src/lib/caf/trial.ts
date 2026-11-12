@@ -139,7 +139,7 @@ function checkNeed(need: Need, w: WorldReading, b: PositedBody): NeedCheck {
     case 'lasting-route': return w.persistence.value === 'lasting' ? { need, status: 'met', why: w.persistence.why }
       : { need, status: 'unmet', why: w.persistence.why, revise: 'a way that must be walked to exist: its keeping becomes a duty' };
     case 'open-fire': return w.fire.value ? { need, status: 'met', why: w.fire.why } : { need, status: 'unmet', why: w.fire.why, revise: 'replace the fire with something else kept alive and passed on (a culture, a current, a living thing)' };
-    case 'seen-signal': return b.channels.includes('sign') ? { need, status: 'met', why: w.carrying.why.sight } : { need, status: 'unmet', why: w.carrying.sight ? 'this body has no seen signal' : w.carrying.why.sight, revise: 'make it a signal that is felt' };
+    case 'seen-signal': return b.channels.includes('sign') ? { need, status: 'met', why: 'sightBy' in b ? String(b.sightBy) : w.carrying.why.sight } : { need, status: 'unmet', why: w.carrying.sight ? 'this body has no seen signal' : w.carrying.why.sight, revise: 'make it a signal that is felt' };
     case 'heard-signal': return b.channels.includes('voice') || b.channels.includes('click') ? { need, status: 'met', why: w.carrying.why.sound }
       : { need, status: 'unmet', why: w.carrying.sound ? 'this body has no voice or click' : w.carrying.why.sound, revise: w.carrying.sound ? 'make it struck or drummed, if tool-made signals are allowed' : 'make it a signal that is felt or seen' };
   }
@@ -173,6 +173,7 @@ export function renderTrial(t: TrialSheet): string {
   lines.push('', 'WHAT THE WORLD SETTLES',
     `  sight: ${t.world.carrying.sight ? 'carries' : 'does not carry'} -- ${t.world.carrying.why.sight}`,
     `  sound: ${t.world.carrying.sound ? 'carries' : 'does not carry'} -- ${t.world.carrying.why.sound}`,
+    `  this people sees by: ${t.body.sightBy}`,
     `  time: ${t.world.cycle.value} -- ${t.world.cycle.why}`,
     `  building: ${t.world.bearing.value} -- ${t.world.bearing.why}`,
     `  fire: ${t.world.fire.value ? 'yes' : 'no'} -- ${t.world.fire.why}`,

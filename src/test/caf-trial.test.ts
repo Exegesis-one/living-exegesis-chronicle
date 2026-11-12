@@ -28,7 +28,7 @@ describe('CAF trial sheet', () => {
       const t = cafTrial(seed);
       expect(t.body.settled).toBe(true);
       expect(t.body.channels.length).toBeGreaterThan(0);
-      for (const c of t.body.channels) expect(channelCarries(c, t.world.carrying)).toBe(true);
+      for (const c of t.body.channels) expect(channelCarries(c, t.world.carrying, t.body)).toBe(true);
       expect(t.english === 'spoken aloud').toBe(t.body.channels.includes('voice'));
     }
   });
@@ -81,5 +81,17 @@ describe('CAF trial log', () => {
     const out = recurringFaults([mk('a', 1, ['assumes fire', 'assumes hands']), mk('b', 2, ['assumes fire']), mk('c', 2, ['assumes fire'])]);
     expect(out[0]).toMatchObject({ fault: 'assumes fire', worlds: 2, trials: ['a', 'b', 'c'], unresolved: true });
     expect(out[1]).toMatchObject({ fault: 'assumes hands', worlds: 1 });
+  });
+});
+
+describe('a people sees by what its world gives', () => {
+  it('a lightless world makes a dark-sighted body, so a seen sign still carries there; a lit world does not', () => {
+    let dark = 0, lit = 0;
+    for (let s = 1; s <= 200; s++) {
+      const t = cafTrial(s);
+      if (!t.world.carrying.sight) { dark++; expect(t.body.darkSight).toBe(true); expect(t.body.channels).toContain('sign'); expect(t.body.sightBy).toMatch(/sees by what is left/); }
+      else { lit++; expect(t.body.darkSight).toBe(false); }
+    }
+    expect(dark).toBeGreaterThan(0); expect(lit).toBeGreaterThan(0);
   });
 });

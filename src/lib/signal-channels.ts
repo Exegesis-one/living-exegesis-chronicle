@@ -31,7 +31,9 @@ import { frameSyllables, type VocalApparatus } from './vocal-frame';
 export type Channel = 'voice' | 'click' | 'sign' | 'touch';
 export const CHANNELS: readonly Channel[] = ['voice', 'click', 'sign', 'touch'];
 /** The parts of a body that signals are made with. */
-export interface SignalBody { apparatus: VocalApparatus; hands: boolean }
+/** `darkSight`: the body sees by something other than light (heat, the glow of living things), so a seen
+ *  sign still carries where there is no ambient light. A posit of this engine's own. */
+export interface SignalBody { apparatus: VocalApparatus; hands: boolean; darkSight?: boolean }
 
 const HANDSHAPES = ['fist', 'flat', 'spread', 'point'] as const;
 const SIGN_PLACES = ['space', 'head', 'chest'] as const;
@@ -66,8 +68,8 @@ export function carryingOf(pav: Pick<PlanetaryAffordanceVector, 'energyFlux' | '
     why: { sight: dark ?? 'there is light to see by', sound: thin ? 'a thin gas over sparse vapor carries sound only a little way' : 'the medium has substance enough to carry sound' },
   };
 }
-export function channelCarries(channel: Channel, world: Carrying): boolean {
-  return channel === 'touch' ? true : channel === 'sign' ? world.sight : world.sound;
+export function channelCarries(channel: Channel, world: Carrying, body?: Pick<SignalBody, 'darkSight'>): boolean {
+  return channel === 'touch' ? true : channel === 'sign' ? world.sight || !!body?.darkSight : world.sound;
 }
 /** The channels a body has that this world lets carry. More than one is usual, and none is chosen. */
-export const viableChannels = (body: SignalBody, world: Carrying): Channel[] => channelsOf(body).filter(c => channelCarries(c, world));
+export const viableChannels = (body: SignalBody, world: Carrying): Channel[] => channelsOf(body).filter(c => channelCarries(c, world, body));

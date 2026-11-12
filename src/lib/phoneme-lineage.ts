@@ -24,6 +24,7 @@
 //
 // Pure, read-time, nothing saved. Deliberately NOT wired into proto-language.ts, lexiconWordFor,
 // replicators or first-words.ts: formalised and verified in isolation first.
+import { feedingSyllable } from './sapient-body';
 import { evolveLineage, type Fitness, type Lineage } from './lineage';
 import { telosOf } from './caf/telos';
 import { readWorld, type WorldReading } from './caf/world-reading';
@@ -66,11 +67,13 @@ function formDist(body: SapientBody, a: Form, b: Form): number {
 }
 
 /** The needs a people has in this world: the base ones, plus whatever the telos point rests on. */
-export function needsOf(world: WorldReading, telosId?: string): Need[] {
+export function needsOf(world: WorldReading, telosId?: string, rearing: SapientBody['rearing'] = 'suckled'): Need[] {
   const out: Need[] = [
     { id: 'call', why: 'to bring someone across a distance', wants: ['carry', 'short'] },
     { id: 'warn', why: 'to warn at once, over a call', wants: ['carry', 'short', 'apart'], group: 'urgent' },
-    { id: 'feed', why: 'the young ask to be fed (first-words.ts rearing)', wants: ['short', 'apart'], group: 'kin' },
+    rearing === 'self-feeding'
+      ? { id: 'follow', why: 'the young call the carer they follow (first-words.ts: imprinting)', wants: ['apart'], group: 'kin' }
+      : { id: 'feed', why: 'the young ask to be fed (first-words.ts rearing)', wants: ['apart'], group: 'kin' },
     { id: 'kin', why: 'to tell the one who feeds from the other carer', wants: ['short', 'apart'], group: 'kin' },
   ];
   out.find(n => n.id === 'call')!.wants.push('apart'); out.find(n => n.id === 'call')!.group = 'urgent';
@@ -97,7 +100,7 @@ export interface PhonemeLineage {
 
 export function phonemeLineage(worldSeed: string | number, body: SapientBody, pav: Parameters<typeof readWorld>[0], channels: Channel[], telosId?: string, generations = 60): PhonemeLineage {
   const world = readWorld(pav), dense = pav.fluidDensity !== 'thin-gaseous';
-  const needs = needsOf(world, telosId);
+  const needs = needsOf(world, telosId, body.rearing);
   const open = channels.filter(c => viableChannels(body, world.carrying).includes(c));
   const pool = (c: Channel) => channelUnits(body, c);
   // The root: the first unit of the first carrying channel said for every need.
@@ -105,6 +108,18 @@ export function phonemeLineage(worldSeed: string | number, body: SapientBody, pa
   const inventory = Object.fromEntries(CHANNELS.map(c => [c, [] as string[]])) as Record<Channel, string[]>;
   const root: Repertoire = { inventory, forms: {} };
   if (c0 && pool(c0).length) { inventory[c0] = [pool(c0)[0]!]; for (const n of needs) root.forms[n.id] = { channel: c0, units: [pool(c0)[0]!] }; }
+  // The feeding call does not start undifferentiated: the first prelinguistic rule (first-words.ts,
+  // Jakobson 1960; Kilner & Johnstone 1997) already says which sound the young can make while being
+  // fed, said twice (Oller 1980). Selection may then keep, shorten or move it.
+  const fs = feedingSyllable(body);
+  // An infant being fed can only use the sound that is free while it feeds, so the feeding call is
+  // bound to the voice for as long as the body has one that carries; selection may reshape it, not move it.
+  const feedNeed = needs.find(n => n.id === 'feed');
+  if (fs && open.includes('voice') && feedNeed) feedNeed.wants = [...feedNeed.wants, 'channel:voice'];
+  if (fs && open.includes('voice') && root.forms.feed) {
+    const fresh = Array.from(new Set([fs.spelled, ...inventory.voice]));
+    inventory.voice = fresh; root.forms.feed = { channel: 'voice', units: [fs.spelled, fs.spelled] };
+  }
 
   const fitness = (r: Repertoire): Fitness => {
     const parts: Record<string, number> = {};

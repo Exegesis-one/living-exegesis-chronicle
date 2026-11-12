@@ -24,7 +24,8 @@ import { hash, rng } from './library';
 import { planetaryAffordanceOf } from './planetary-affordance';
 import { carryingOf, viableChannels, type Carrying, type Channel } from './signal-channels';
 import { FAUNA_SLOTS, type FaunaGenes } from './species';
-import { HUMANOID, type VocalApparatus } from './vocal-frame';
+import type { Voicing } from './phoneme-emergence';
+import { HUMANOID, frameSyllables, type FrameSyllable, type VocalApparatus } from './vocal-frame';
 
 export type Mouth = FaunaGenes['mouth'];
 /** How the young are fed. Suckled: at the body, mouth sealed on it. Provisioned: food is brought and
@@ -53,11 +54,11 @@ export const APPARATUS_OF_MOUTH: Record<Mouth, VocalApparatus> = {
 /** Mouths that can close around a teat: suckling needs lips to seal with. */
 const CAN_SEAL: ReadonlySet<Mouth> = new Set(['teeth', 'filter']);
 
-export interface SapientBody { mouth: Mouth; rearing: Rearing; apparatus: VocalApparatus; hands: boolean }
+export interface SapientBody { mouth: Mouth; rearing: Rearing; apparatus: VocalApparatus; hands: boolean; darkSight: boolean }
 /** The body every resident has been assumed to have until now. */
-export const HUMAN_BODY: SapientBody = { mouth: 'teeth', rearing: 'suckled', apparatus: HUMANOID, hands: true };
+export const HUMAN_BODY: SapientBody = { mouth: 'teeth', rearing: 'suckled', apparatus: HUMANOID, hands: true, darkSight: false };
 /** The humanoid frame always has hands. */
-export const bodyOf = (mouth: Mouth, rearing: Rearing): SapientBody => ({ mouth, rearing, apparatus: APPARATUS_OF_MOUTH[mouth], hands: true });
+export const bodyOf = (mouth: Mouth, rearing: Rearing, darkSight = false): SapientBody => ({ mouth, rearing, apparatus: APPARATUS_OF_MOUTH[mouth], hands: true, darkSight });
 /** A world in which everything carries: the default when no world is given. */
 export const OPEN_WORLD: Carrying = { sight: true, sound: true, why: { sight: 'there is light to see by', sound: 'the medium has substance enough to carry sound' } };
 
@@ -70,6 +71,18 @@ export function failedCondition(b: SapientBody, world: Carrying = OPEN_WORLD): {
   return undefined;
 }
 
+/** The syllable free during feeding: the nasal murmur at a sealed mouth, or the widest-open call of a
+ *  gaping one (the lip frame is the jaw opening and nothing else; failing that, the first open-vowelled
+ *  frame, failing that any). Self-feeding young have no feeding to attach a sound to. Shared by first-words.ts
+ *  and phoneme-lineage.ts, so a people's feeding call starts from one rule. */
+export function feedingSyllable(body: SapientBody, voicing: Voicing = 'voiced'): FrameSyllable | undefined {
+  const syllables = frameSyllables(body.apparatus, voicing);
+  const orals = syllables.filter(x => x.consonant.manner === 'plosive');
+  return body.rearing === 'suckled' ? syllables.find(x => x.consonant.manner === 'nasal')
+    : body.rearing === 'provisioned' ? orals.find(x => x.consonant.place === 'labial') ?? orals.find(x => x.vowel.height === 'open') ?? orals[0]
+    : undefined;
+}
+
 export interface PositedBody extends SapientBody {
   /** Every posit that was tried and revised, in order, with the condition it failed. */
   rejected: { mouth: Mouth; rearing: Rearing; condition: FailedCondition; why: string }[];
@@ -77,6 +90,8 @@ export interface PositedBody extends SapientBody {
   settled: boolean;
   /** Every channel this body has that its world lets carry. None is chosen as the people's main one. */
   channels: Channel[];
+  /** How this people sees, and why: by the light there is, or by what a lightless world gives instead. */
+  sightBy: string;
 }
 const REVISION_BUDGET = 16;
 const draw = <T,>(key: string, from: readonly T[]): T => from[Math.floor(rng(hash(key))() * from.length)]!;
@@ -84,19 +99,25 @@ const draw = <T,>(key: string, from: readonly T[]): T => from[Math.floor(rng(has
 /** Posit a body for this world, check it, and revise only the part that failed until it holds.
  *  Deterministic: same world seed, same body, same record of rejected posits. */
 export function positSapientBody(worldSeed: string | number, world: Carrying = OPEN_WORLD): PositedBody {
+  // A people that grew up where there is no light to see by sees by what the world does give (heat,
+  // the glow of living things): the world sets this, it is not drawn. (Tony: dark is fine if the
+  // people are equipped for it.) The engine's own posit.
+  const darkSight = !world.sight;
+  const sightBy = darkSight ? `${world.why.sight}; a people grown up here sees by what is left (heat, the glow of living things)` : world.why.sight;
+  const made = (m: Mouth, r: Rearing) => bodyOf(m, r, darkSight);
   let mouth = draw(`${worldSeed}:sapient-body:mouth:0`, FAUNA_SLOTS.mouth);
   let rearing = draw(`${worldSeed}:sapient-body:rearing:0`, REARINGS);
   const rejected: PositedBody['rejected'] = [];
   for (let round = 1; round <= REVISION_BUDGET; round++) {
-    const failed = failedCondition(bodyOf(mouth, rearing), world);
-    if (!failed) return { ...bodyOf(mouth, rearing), rejected, settled: true, channels: viableChannels(bodyOf(mouth, rearing), world) };
+    const failed = failedCondition(made(mouth, rearing), world);
+    if (!failed) return { ...made(mouth, rearing), rejected, settled: true, channels: viableChannels(made(mouth, rearing), world), sightBy };
     rejected.push({ mouth, rearing, ...failed });
     // Revise only what failed: a mouth that leaves no carrying channel is redrawn; a rearing the
     // mouth cannot serve is redrawn and the mouth is kept.
     if (failed.condition === 'signal') mouth = draw(`${worldSeed}:sapient-body:mouth:${round}`, FAUNA_SLOTS.mouth);
     else rearing = draw(`${worldSeed}:sapient-body:rearing:${round}`, REARINGS);
   }
-  return { ...bodyOf(mouth, rearing), rejected, settled: !failedCondition(bodyOf(mouth, rearing), world), channels: viableChannels(bodyOf(mouth, rearing), world) };
+  return { ...made(mouth, rearing), rejected, settled: !failedCondition(made(mouth, rearing), world), channels: viableChannels(made(mouth, rearing), world), sightBy };
 }
 /** This world's own body, checked against what this world's own planetary affordance lets carry. */
 export const sapientBodyOf = (s: AmnesiacState): PositedBody => positSapientBody(worldSeedOf(s), carryingOf(planetaryAffordanceOf(s)));
