@@ -11,8 +11,8 @@ import { phonemeLineage } from './phoneme-lineage';
 import { evolveCulture } from './evolved-culture';
 import type { DescentWorld } from './descent-types';
 
-export function buildEvolutionaryWorld(s: AmnesiacState): DescentWorld {
-  const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s), cascade = globCascade(seed, pav), origin = deriveLECA(cascade);
+export function buildEvolutionaryWorld(s: AmnesiacState, native = false): DescentWorld {
+  const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s, native), cascade = globCascade(seed, pav), origin = deriveLECA(cascade);
   const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
   let world: DescentWorld = { version: 1, seed, pav, origin, radiation, tools: [], lexicon: [], episodes: [], games: [], records: [...origin.chemistry.records, ...origin.records, ...radiation.records], faults: [...origin.faults, ...radiation.faults] };
   const descendant = radiation.nodes.find(n => n.id === radiation.sapientId);

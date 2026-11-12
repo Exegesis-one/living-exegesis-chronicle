@@ -59,7 +59,7 @@ const OPTIONS = {
   dissipationRate: ['rapid-weathering', 'mineralizing-preservation', 'glass-static'] as const,
 };
 
-function draw<T extends string>(seed: number, field: string, options: readonly T[]): { value: T; citation: Citation; raw: number } {
+function draw<T extends string>(seed: number, field: string, options: readonly T[], native = false): { value: T; citation: Citation; raw: number } {
   // Not `hash(...) % options.length` directly: for these close, same-structure salts (one seed,
   // five-odd field-name suffixes differing only in a short trailing word), FNV-1a's raw low bits
   // correlate strongly across fields -- confirmed empirically (15 real generated worlds collapsed
@@ -68,21 +68,23 @@ function draw<T extends string>(seed: number, field: string, options: readonly T
   // take, restores real independence (same 15 worlds then gave 15 distinct profiles).
   const raw = rng(hash(`${seed}:pav:${field}`))();
   const idx = Math.floor(raw * options.length);
-  const value = options[idx]!;
+  const value = options[idx];
+  if (!value) throw new Error('No planetary affordance available');
+  if (native) return { value, raw, citation: { text: `${field}: ${value}; seeded reading ${raw}`, cite: `ias:${seed}:${field}`, note: 'Engine hypothesis; seeded physical affordance, not a literary cause.' } };
   const reading = readAt(rollDice(rng(hash(`${seed}:pav:${field}:cite`))));
   return { value, raw, citation: { text: reading.text, cite: reading.cite, note: `root affordance ${field} = ${value}` } };
 }
 
 /** Pure and deterministic: the same world seed always yields the same vector, and nothing is saved,
  *  so this can be called as freely as hydrology.ts or species.ts already are. */
-export function planetaryAffordanceOf(s: AmnesiacState): PlanetaryAffordanceVector {
+export function planetaryAffordanceOf(s: AmnesiacState, native = false): PlanetaryAffordanceVector {
   const seed = worldSeedOf(s);
-  const energyFlux = draw(seed, 'energyFlux', OPTIONS.energyFlux);
-  const fluidMedium = draw(seed, 'fluidMedium', OPTIONS.fluidMedium);
-  const mineralPrecipitation = draw(seed, 'mineralPrecipitation', OPTIONS.mineralPrecipitation);
-  const fluidDensity = draw(seed, 'fluidDensity', OPTIONS.fluidDensity);
-  const inheritanceChannel = draw(seed, 'inheritanceChannel', OPTIONS.inheritanceChannel);
-  const dissipationRate = draw(seed, 'dissipationRate', OPTIONS.dissipationRate);
+  const energyFlux = draw(seed, 'energyFlux', OPTIONS.energyFlux, native);
+  const fluidMedium = draw(seed, 'fluidMedium', OPTIONS.fluidMedium, native);
+  const mineralPrecipitation = draw(seed, 'mineralPrecipitation', OPTIONS.mineralPrecipitation, native);
+  const fluidDensity = draw(seed, 'fluidDensity', OPTIONS.fluidDensity, native);
+  const inheritanceChannel = draw(seed, 'inheritanceChannel', OPTIONS.inheritanceChannel, native);
+  const dissipationRate = draw(seed, 'dissipationRate', OPTIONS.dissipationRate, native);
   return {
     energyFlux: energyFlux.value, fluidMedium: fluidMedium.value, mineralPrecipitation: mineralPrecipitation.value,
     fluidDensity: fluidDensity.value, inheritanceChannel: inheritanceChannel.value, dissipationRate: dissipationRate.value,
