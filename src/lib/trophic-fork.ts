@@ -39,8 +39,8 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const repair = t.cohesion * s.fidelity * 0.12;
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
-    // Telos only tips near-ties among ingestors: a small bounded pull, never larger than upkeep.
-    const pull = niche === 'ingestor' ? 0.05 * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal : 0;
+    // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
+    const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal
     return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
@@ -53,7 +53,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
         // Which trait varies is underdetermined by physics; for motile lines the telos weights it.
         let key = keys[Math.floor(r() * keys.length)], drift = 0;
-        if ((p.niche === 'microbe' || p.niche === 'ingestor') && r() < 0.5) {
+        if (p.niche !== 'virus' && r() < (p.niche === 'harvester' ? 0.25 : 0.5)) {
           let x = r() * telosTotal; key = TELOS_KEYS.find(k => (x -= telos[k]) <= 0) ?? 'sensing'; drift = 0.04 * telos[key];
         }
         if (!key) continue;
