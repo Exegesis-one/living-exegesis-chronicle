@@ -125,12 +125,12 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <line key={`e${e.from}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="world-channel" style={{ strokeWidth: Math.sqrt(e.acc) * terrain.radius / 400 }} /> : null; })}
     {terrain && land > 0.5 && terrain.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
     {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
-    {life?.trails.map(t => <path key={`t${t.p.node.id}`} d={t.d} className="world-trail" />)}
-    {life?.plants.map(p => visible(p.x, p.y, 40) ? <path key={p.id} d={p.d} className={`world-life ${p.cls}`} /> : null)}
-    {life?.trails.map(({ p, route }) => {
+    {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
+    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} /> : null)}
+    {life?.trails.map(({ p, route }, ti) => {
       const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
       const a = route[i % loop]!, b = route[(i + 1) % loop]!, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
-      return visible(x, y, 20) ? <path key={`a${p.node.id}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" /> : null;
+      return visible(x, y, 20) ? <path key={`a${p.node.id}:${ti}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" /> : null;
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
