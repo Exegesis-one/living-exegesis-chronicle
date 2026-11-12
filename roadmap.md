@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Unbroken genesis and deep concept webs — current request
+- [x] One persistent canvas: opening cells settle into ground, drainage channels and pools; moss-like mats and fronds colonise wet ground by lineage; eaters roam with trails and grazing; dwellings and contacts appear on the same land. Records show only in a magnified inset.
+- [x] Inhabitants learn hundreds of world-grounded things (living lineages, ancestor remains, ground, tools, body) by demonstration or telling; entry waits until each can tell of 200+. Seeds 11/23/777/2026: 203–377 each.
+- [x] Browser: fresh world played without a cut from first division to entry; inhabitant held 344 concepts with divergent forms between neighbours.
+- [ ] Families/births, home vs school divergence, glob mutual revision, telos-shaped tools/words, in-world dictionary split screen, and the generic `inferAbout` line remain unbuilt.
 ## Causal civilization and automatic entry — current request
 - [x] Hidden telos steers underdetermined biological choices so most worlds reach sapience (57/60 surveyed; remaining stalls are early chemistry).
 - [x] Opening prologue: one body divides into a contained body, then four varied parts that morph, divide and encapsulate while the camera tracks the busiest area.
