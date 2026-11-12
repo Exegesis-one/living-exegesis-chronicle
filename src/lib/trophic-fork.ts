@@ -3,20 +3,19 @@
 // (2003). These dimensionless fitness functions are hypotheses, not calibrated biological laws.
 import { hash, rng } from './library';
 import type { Cascade } from './glob-cascade';
+import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
+import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
 
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
 // which inherited trait varies next and which of near-equal variants is kept. It never adds a
 // trait the lineage lacks, never overrides metabolic cost and is never shown in the replay.
-const TELOS_KEYS = ['ingestion', 'sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
-export function radiationTelos(seedId: string) {
-  const r = rng(hash(`${seedId}:telos:biology`));
-  return Object.fromEntries(TELOS_KEYS.map(k => [k, 0.4 + r() * 0.6])) as Record<(typeof TELOS_KEYS)[number], number>;
-}
+// Weights come from the two-way synthesis in telos-synthesis.ts (backward cultural demand × forward drift).
+export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) { return { ...synthesizeTelos(seedId, pav).weights }; }
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
-export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600): Radiation {
-  const telos = radiationTelos(c.bioSeed.id); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector): Radiation {
+  const telos = radiationTelos(c.bioSeed.id, pav); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };

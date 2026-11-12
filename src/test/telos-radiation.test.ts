@@ -17,3 +17,19 @@ describe('hidden telos in biological radiation', () => {
     expect(ok).toBeGreaterThanOrEqual(55);
   }, 120000);
 });
+
+import { synthesizeTelos } from '@/lib/telos-synthesis';
+import { planetaryAffordanceOf } from '@/lib/planetary-affordance';
+describe('two-way telos synthesis', () => {
+  const pav = planetaryAffordanceOf({ ...emptyAmnesiac(), worldSeed: 777 }, true);
+  test('backward cultural goals change the forward weights', () => {
+    const p = synthesizeTelos('x', pav);
+    expect(p.goals).toHaveLength(3);
+    expect(p.weights).not.toEqual(p.forward);
+  });
+  test('physics bends the backward demand', () => {
+    const keep = synthesizeTelos('x', { ...pav, dissipationRate: 'glass-static' });
+    const wear = synthesizeTelos('x', { ...pav, dissipationRate: 'rapid-weathering' });
+    expect(wear.backward.memory).toBeGreaterThanOrEqual(keep.backward.memory);
+  });
+});
