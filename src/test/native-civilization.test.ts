@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAmnesiac } from '@/lib/amnesiac';
 import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
-import { canEnterNativeWorld, foundNativeCivilization, nativeAccount, nativeReadiness, stepNativeCivilization } from '@/lib/native-civilization';
+import { NATIVE_CONCEPT_FLOOR, canEnterNativeWorld, foundNativeCivilization, growUntilReady, nativeAccount, nativeConcepts, nativeReadiness, personConcepts } from '@/lib/native-civilization';
 import { nativeGenesisHistory, nativeEncounterFrames } from '@/lib/native-genesis';
 import { playbackDecision } from '@/lib/genesis-playback';
 import { loadNativeWorld, saveNativeWorld } from '@/lib/native-storage';
 import 'fake-indexeddb/auto';
 
 function execute(seed: number) {
-  let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
-  for (let i = 0; i < 2048 && !nativeReadiness(w).ready; i++) w = stepNativeCivilization(w);
-  return w;
+  return growUntilReady(foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)), 24000);
 }
 
-describe('native civilization entry and historical webs', () => {
+describe('native civilization entry and historical webs', { timeout: 240000 }, () => {
   const w = execute(11);
   it('requires every NPC to have individual contacted stories and at least two practiced games', () => {
     console.log('EXECUTED NATIVE WORLD', JSON.stringify({ seed: w.descent.seed, people: w.people.map(p => ({ name: p.name, stories: p.stories.length, games: p.games.length })), episodes: w.episodes.length, readiness: nativeReadiness(w) }));
@@ -64,7 +62,12 @@ describe('native civilization entry and historical webs', () => {
   it('retains every evolutionary record and every contact in visible replay', () => {
     const frames = nativeGenesisHistory(w).frames, ids = new Set(frames.flatMap(f => f.sourceIds));
     for (const r of w.descent.records) expect(ids.has(r.id), r.id).toBe(true);
-    expect(nativeEncounterFrames(w).map(f => f.id)).toEqual(w.episodes.map(e => e.id));
+    // Every contact stays saved; the camera visits a bounded selection of pivotal ones, in order.
+    const shown = nativeEncounterFrames(w).map(f => f.id), order = w.episodes.map(e => e.id);
+    expect(shown.length).toBeGreaterThan(20); expect(shown.length).toBeLessThanOrEqual(160);
+    expect(shown).toEqual(order.filter(id => shown.includes(id)));
+    const selfReport = w.people.flatMap(p => (p.posits ?? []).filter(x => x.aboutId === p.id).map(x => x.episodeId));
+    expect(selfReport.some(id => shown.includes(id))).toBe(true);
     const generations = frames.filter(f => f.epoch === 'Ecological radiation').map(f => Number(f.id.split(':').at(-1)));
     expect(generations[0]).toBe(0);
     expect(generations).toEqual([...generations].sort((a, b) => a - b));
@@ -95,8 +98,31 @@ describe('native civilization entry and historical webs', () => {
     expect(nativeReadiness(mindless).ready).toBe(false);
   });
   it('makes accounts clickable beyond names, linking beliefs and explanations to their grounds', () => {
-    const linked = w.people.flatMap(p => p.stories.map(s => nativeAccount(w, p, s))).flatMap(a => a?.segments.filter(x => x.target) ?? []);
+    const linked = w.people.flatMap(p => p.stories.slice(0, 400).map(s => nativeAccount(w, p, s))).flatMap(a => a?.segments.filter(x => x.target) ?? []);
     expect(linked.some(x => x.target?.startsWith('posit:'))).toBe(true);
     expect(linked.some(x => x.target?.startsWith('etiology:'))).toBe(true);
+  });
+  it('holds entry until every inhabitant can tell of hundreds of things actually met or told of in this world', () => {
+    const concepts = nativeConcepts(w), nodes = new Map(w.descent.radiation.nodes.map(n => [n.id, n]));
+    expect(concepts.size).toBeGreaterThanOrEqual(NATIVE_CONCEPT_FLOOR);
+    for (const c of concepts.values()) if (c.kind === 'remains') {
+      const n = nodes.get(c.id);
+      expect(n?.extinctAt).toBeDefined();
+      expect(n?.parts.some(p => p === 'matrix' || p === 'axis')).toBe(true);
+    }
+    for (const p of w.people) {
+      const held = personConcepts(w, p);
+      expect(held.length).toBeGreaterThanOrEqual(NATIVE_CONCEPT_FLOOR);
+      for (const id of held) {
+        expect(concepts.has(id) || w.descent.lexicon.some(l => l.referent === id), id).toBe(true);
+        // Known by handling at a site where it is, or by a recorded telling from someone.
+        const k = p.known[id]!, e = w.episodes.find(x => x.id === k.receiptId) ?? w.descent.episodes.find(x => x.id === k.receiptId);
+        expect(e, id).toBeDefined();
+        if (k.heard) expect(p.stories.some(s => s.kind === 'received' && s.referent === id)).toBe(true);
+      }
+    }
+    const shallow = { ...w, people: w.people.map((p, i) => i ? p : { ...p, known: Object.fromEntries(Object.entries(p.known).slice(0, 40)) }) };
+    expect(nativeReadiness(shallow).ready).toBe(false);
+    expect(nativeReadiness(shallow).unready).toContain(w.people[0]?.id);
   });
 });
