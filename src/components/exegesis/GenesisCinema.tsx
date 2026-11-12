@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, FastForward, ArrowRight, RotateCcw, GitBranch } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pause, Play, FastForward, RotateCcw, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
 import type { PrimitiveMark } from '@/lib/genesis-primitives';
+import { frameDuration, playbackDecision } from '@/lib/genesis-playback';
 
 function Mark({ mark }: { mark: PrimitiveMark }) {
   const { kind, x, y, size: r, angle } = mark;
@@ -53,15 +54,19 @@ function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) 
   </svg>;
 }
 
-const duration = (f: GenesisFrame) => f.gap ? 4500 : f.epoch === 'Physical descent' ? 1400 : f.epoch === 'Ecological radiation' || f.epoch === 'Biological inheritance' ? 70 : f.epoch === 'Signals and distinctions' ? 180 : 450;
-export function GenesisCinema({ history, records, progress, ready, onEnter }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void }) {
+export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean }) {
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(1), [ancestry, setAncestry] = useState(false);
-  const frames = [...(history?.frames ?? []), ...records], frame = frames[index];
+  const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
+  const entered = useRef(false);
   useEffect(() => {
-    if (paused || !frame || index >= frames.length - 1) return;
-    const timer = setTimeout(() => setIndex(i => i + 1), duration(frame) / speed);
+    const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap));
+    if (!frame || decision === 'wait') return;
+    const timer = setTimeout(() => {
+      if (decision === 'advance') setIndex(i => i + 1);
+      else if (!entered.current) { entered.current = true; onEnter(); }
+    }, frameDuration(frame) / speed);
     return () => clearTimeout(timer);
-  }, [paused, speed, index, frame, frames.length]);
+  }, [paused, speed, index, frame, frames, ready, blocked, onEnter]);
   const parentIds = new Set(frame?.compositions.flatMap(c => c.parentIds) ?? []);
   const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
   return <main className="genesis-page">
@@ -83,6 +88,6 @@ export function GenesisCinema({ history, records, progress, ready, onEnter }: { 
       <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 1 ? 4 : v === 4 ? 16 : 1)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
       <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
     </div><div className="genesis-progress"><span>{ready ? 'World recorded' : 'World developing'} · {Math.round(progress * 100)}%</span><progress value={progress} max={1} aria-label="World preparation" /></div>
-    {ready && <Button onClick={onEnter} className="genesis-enter">Awaken <ArrowRight size={16} /></Button>}</footer>
+    </footer>
   </main>;
 }
