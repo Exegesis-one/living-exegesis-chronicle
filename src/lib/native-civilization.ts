@@ -5,11 +5,15 @@ import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
 import { hash, rng } from './library';
+import { globCascade } from './glob-cascade';
+import type { EcologicalNode } from './descent-types';
 
 export interface NativeReceipt {
   id: string; tick: number; actor: string; listener: string; referent: string; gameId: string;
   parentIds: string[]; form: string[]; received: string[]; success: boolean; effort: number;
   response: 'repair' | 'coordinate' | 'repeat'; outcome: number;
+  /** Where the contact happened, when the actor had walked to another site. */
+  visitSiteId?: string;
 }
 export interface NativePractice {
   id: string; referent: string; parentIds: string[]; sequence: string[];
@@ -18,10 +22,12 @@ export interface NativePractice {
 export interface NativeStory {
   id: string; episodeId: string; fromId: string; parentIds: string[];
   kind: 'witnessed' | 'received'; retainedForm: string[]; explanationHeld: boolean;
+  /** The thing the contact was about (saved from this engine version on; older stories resolve through the episode). */
+  referent?: string;
 }
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
-  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string }>;
+  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
   stories: NativeStory[]; games: string[];
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
@@ -84,62 +90,174 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
   return w;
 }
 
-export function stepNativeCivilization(input: NativeCivilization): NativeCivilization {
+// ---- Concepts: what a site physically offers to be shown, named and talked about ----------------
+// Engine posits (stated, not calibrated): standing lineages dwell at one site each; only extinct
+// direct ancestors with structural parts (matrix or axis) leave remains in a site's ground; the last
+// substrate division's patches are the ground itself; tools and the body go wherever people go.
+export type ConceptKind = 'organism' | 'remains' | 'ground' | 'tool' | 'body';
+export interface NativeConcept { id: string; kind: ConceptKind; features: string[]; parents: string[]; siteIds: string[]; describe: string }
+export const NATIVE_CONCEPT_FLOOR = 200;
+
+const NICHE_WORD: Record<EcologicalNode['niche'], string> = { harvester: 'standing grower', ingestor: 'roaming eater', recycler: 'decay feeder', microbe: 'living film', virus: 'copying speck' };
+const traitWord = (n: EcologicalNode) => {
+  const t = n.traits, pairs: [number, string][] = [[t.branching, 'branching'], [t.mobility, 'quick'], [t.size, 'large'], [t.cohesion, 'clustering'], [t.sensing, 'watchful'], [t.manipulation, 'grasping'], [t.flexibility, 'pliant']];
+  return pairs.sort((a, b) => b[0] - a[0])[0]?.[1] ?? 'plain';
+};
+const conceptCache = new WeakMap<object, Map<string, NativeConcept>>();
+export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept> {
+  const key = w.descent.radiation, hit = conceptCache.get(key);
+  if (hit && hit.size) return hit;
+  const map = new Map<string, NativeConcept>(), d = w.descent;
+  if (!w.sites.length) return map;
+  const add = (c: NativeConcept) => { const old = map.get(c.id); if (old) old.siteIds = [...new Set([...old.siteIds, ...c.siteIds])]; else map.set(c.id, c); };
+  const byId = new Map(d.radiation.nodes.map(n => [n.id, n]));
+  const dwell = (id: string) => w.sites.find(s => s.ecologyId === id) ?? w.sites[hash(`${d.seed}:dwell:${id}`) % w.sites.length]!;
+  for (const n of d.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche !== 'virus')) {
+    const site = dwell(n.id), word = traitWord(n);
+    add({ id: n.id, kind: 'organism', features: [...n.parts.map(p => `part:${p}`), `niche:${n.niche}`, `trait:${word}`], parents: n.parents, siteIds: [site.id], describe: `the ${word} ${NICHE_WORD[n.niche]}` });
+    const seen = new Set<string>();
+    for (let a = byId.get(n.parents[0] ?? ''); a && !seen.has(a.id); a = byId.get(a.parents[0] ?? '')) {
+      seen.add(a.id);
+      if (a.extinctAt === undefined || !(a.parts.includes('matrix') || a.parts.includes('axis'))) continue;
+      add({ id: a.id, kind: 'remains', features: [...a.parts.map(p => `part:${p}`), `niche:${a.niche}`, 'remains'], parents: [a.id, n.id, ...a.parents], siteIds: [site.id],
+        describe: `the remains of an older ${traitWord(a)} ${NICHE_WORD[a.niche]} in the ground, kin to ${word} things living now` });
+    }
+  }
+  const last = globCascade(d.seed, d.pav).rounds.at(-1) ?? [];
+  const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+  const dm = med(last.map(g => g.density)), vm = med(last.map(g => g.viscosity));
+  for (const g of last) {
+    const heavy = g.density >= dm, slow = g.viscosity >= vm, site = w.sites[hash(`${d.seed}:ground:${g.id}`) % w.sites.length]!;
+    add({ id: `ground:${g.id}`, kind: 'ground', features: [`ground:${heavy ? 'heavy' : 'light'}`, `ground:${slow ? 'slow' : 'running'}`, 'ground'], parents: [g.id, ...(g.parent ? [g.parent] : [])], siteIds: [site.id],
+      describe: `${heavy ? 'heavy' : 'light'}, ${slow ? 'slow-settling' : 'running'} ground` });
+  }
+  const all = w.sites.map(s => s.id);
+  for (const t of d.tools) add({ id: t.id, kind: 'tool', features: t.parts.map(p => `part:${p}`).concat('tool'), parents: t.parents, siteIds: all, describe: `the ${t.process}` });
+  const b = d.body;
+  if (b) {
+    const anc = [b.ancestorId];
+    add({ id: 'body:mouth', kind: 'body', features: ['body', `mouth:${b.mouth}`], parents: anc, siteIds: all, describe: `our ${b.mouth === 'teeth' ? 'toothed mouth' : b.mouth}` });
+    add({ id: 'body:rearing', kind: 'body', features: ['body', `rearing:${b.rearing}`], parents: anc, siteIds: all, describe: `how our young are fed (${b.rearing})` });
+    if (b.hands) add({ id: 'body:hands', kind: 'body', features: ['body', 'part:tether', 'hands'], parents: anc, siteIds: all, describe: 'our hands' });
+    for (const c of b.channels) add({ id: `body:channel:${c}`, kind: 'body', features: ['body', `channel:${c}`], parents: anc, siteIds: all, describe: `making signs by ${c}` });
+  }
+  conceptCache.set(key, map);
+  return map;
+}
+const siteCache = new WeakMap<Map<string, NativeConcept>, Map<string, string[]>>();
+const conceptsAt = (concepts: Map<string, NativeConcept>, siteId: string) => {
+  const per = siteCache.get(concepts) ?? siteCache.set(concepts, new Map()).get(concepts)!;
+  return per.get(siteId) ?? per.set(siteId, [...concepts.values()].filter(c => c.siteIds.includes(siteId)).map(c => c.id)).get(siteId)!;
+};
+const storyReferent = (w: NativeCivilization, s: NativeStory, index?: Map<string, NativeReceipt>) => s.referent ?? (index?.get(s.episodeId) ?? w.episodes.find(e => e.id === s.episodeId))?.referent;
+
+/** Things this person can tell a story about: a known form plus at least one remembered contact or telling about it. */
+export function personConcepts(w: NativeCivilization, p: NativePerson) {
+  const index = new Map(w.episodes.map(e => [e.id, e]));
+  const told = new Set(p.stories.map(s => storyReferent(w, s, index)).filter((x): x is string => !!x));
+  return Object.keys(p.known).filter(k => told.has(k));
+}
+
+export function stepNativeCivilization(input: NativeCivilization): NativeCivilization { return growNativeCivilization(input, 1); }
+
+/** Advance `ticks` contacts on one working copy (the input is never mutated). */
+export function growNativeCivilization(input: NativeCivilization, ticks: number): NativeCivilization {
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
-  const w: NativeCivilization = { ...input, ticks: input.ticks + 1, people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
+  const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
+    people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records] };
+  const index = new Map(w.episodes.map(e => [e.id, e]));
+  const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
+  const concepts = nativeConcepts(w);
+  for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts);
+  return w;
+}
+
+/** Grow in chunks until every inhabitant is ready or `maxTicks` contacts have happened. */
+export function growUntilReady(input: NativeCivilization, maxTicks: number, chunk = 64) {
+  let w = input;
+  for (let done = 0; done < maxTicks && !nativeReadiness(w).ready; done += chunk) {
+    const next = growNativeCivilization(w, Math.min(chunk, maxTicks - done));
+    if (next === w) break; w = next;
+  }
+  return w;
+}
+
+function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>) {
+  w.ticks++;
   const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
-  // Rotate initiators, but a partner is selected only among co-present inhabitants.
+  const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+  // Rotate initiators. A partner is co-present: at home, or where the actor has walked to.
   const actor = w.people[(w.ticks - 1) % w.people.length];
-  if (!actor) return w;
-  const neighbours = w.people.filter(p => p.id !== actor.id && p.siteId === actor.siteId);
-  const listener = neighbours[Math.floor(r() * neighbours.length)], site = w.sites.find(s => s.id === actor.siteId);
-  if (!listener || !site) return w;
-  const available = w.descent.lexicon.filter(l => l.referent === site.ecologyId || w.descent.tools.some(t => t.id === l.referent));
-  const word = available[Math.floor(r() * available.length)];
-  if (!word) return w;
-  const tool = w.descent.tools.find(t => t.id === word.referent);
-  const own = actor.known[word.referent], expected = listener.known[word.referent];
+  if (!actor) return;
+  const away = w.sites.length > 1 && r() < 0.12 ? pick(w.sites.filter(s => s.id !== actor.siteId)) : undefined;
+  const site = away ?? w.sites.find(s => s.id === actor.siteId);
+  if (!site) return;
+  const listener = pick(w.people.filter(p => p.id !== actor.id && p.siteId === site.id));
+  if (!listener) return;
+  // What is physically here to be shown. Teaching what the actor already holds, finding something
+  // neither has named, or working again on familiar things -- all limited to what is present.
+  const env = conceptsAt(concepts, site.id).length ? conceptsAt(concepts, site.id) : [site.ecologyId, ...w.descent.tools.map(t => t.id)];
+  const teach = env.filter(k => actor.known[k] && !listener.known[k]), novel = env.filter(k => !actor.known[k]), roll = r();
+  const referent = (roll < 0.4 && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(env)) ?? site.ecologyId;
+  const id = `contact:${w.ticks}`;
+  let word = words.get(referent);
+  if (!word) {
+    // First demonstration: the form is coined now, from the language already held.
+    const c = concepts.get(referent);
+    const coined = coinWord(ctx, { id: referent, features: c?.features ?? [`thing:${referent}`], frequency: 0.2 }, w.descent.lexicon, 8);
+    // Only kept divisions are this word's descent; dropped trial forms are not saved with the world.
+    word = { ...coined, trace: coined.trace.filter(d => d.kept) };
+    w.descent.lexicon.push(word); words.set(referent, word);
+    w.records.push({ id: `coined:${referent}`, parents: [referent, id, ...(word.parent.startsWith('need:') ? [] : [word.parent])], step: w.ticks, domain: 'usage', process: 'form coined at first demonstration',
+      parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: 'A co-present demonstration needs a contrastive form; it is copied and varied from the most related held word.' });
+  }
+  const tool = w.descent.tools.find(t => t.id === referent);
+  const own = actor.known[referent], expected = listener.known[referent];
   // Direct demonstration licenses first learning: physical handling, not an omniscient teacher.
   const form = [...(own?.form ?? word.form.units)], pool = channelUnits(body, word.form.channel);
   const received = [...form];
   if (r() < 0.18 && pool.length > 1) received[Math.floor(r() * received.length)] = pool[Math.floor(r() * pool.length)] ?? received[0] ?? '';
   const repeated = form.join('|') === expected?.form.join('|');
-  const prior = w.practices.filter(g => g.referent === word.referent && actor.games.includes(g.id));
+  const prior = w.practices.filter(g => g.referent === referent && actor.games.includes(g.id));
   // A copying slip is sometimes retained for repeatability after participants can already work
   // together. The new criterion descends from an actual failed/changed form, not a game catalogue.
   const playful = prior.some(g => g.successes >= 2) && (received.join('|') !== form.join('|') || prior.some(g => g.criterion === 'repetition'));
   const criterion = playful ? 'repetition' as const : 'outcome' as const;
   let practice = prior.find(g => g.criterion === criterion);
-  const id = `contact:${w.ticks}`;
   if (!practice) {
-    practice = { id: `practice:${w.practices.length}`, referent: word.referent, parentIds: [word.referent, id, ...(prior.at(-1) ? [prior.at(-1)?.id ?? ''] : [])],
+    practice = { id: `practice:${w.practices.length}`, referent, parentIds: [referent, id, ...(prior.at(-1) ? [prior.at(-1)?.id ?? ''] : [])],
       sequence: [...(playful ? received : form)], criterion, usages: [], successes: 0 };
     w.practices.push(practice);
   }
   const success = criterion === 'repetition' ? expected?.form.join('|') === practice.sequence.join('|') : repeated;
   const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful ? (tool?.values['yield'] ?? 0.3) : 0;
-  const parentIds = [word.referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
-  const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent: word.referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
-    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome };
-  w.episodes.push(e); practice.usages.push(id); if (success) practice.successes++;
+  const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
+  const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
+    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, ...(away ? { visitSiteId: away.id } : {}) };
+  w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
   const taught = playful ? practice.sequence : form;
-  actor.known[word.referent] = { form: [...taught], receiptId: id };
-  listener.known[word.referent] = { form: [...(playful ? taught : received)], receiptId: id };
+  actor.known[referent] = { form: [...taught], receiptId: id };
+  listener.known[referent] = { form: [...(playful ? taught : received)], receiptId: id };
   for (const p of [actor, listener]) {
     if (!p.games.includes(practice.id)) p.games.push(practice.id);
-    p.stories.push({ id: `${id}:${p.id}`, episodeId: id, fromId: p.id, parentIds, kind: 'witnessed', retainedForm: [...(p === actor ? form : received)], explanationHeld: !playful });
-    // Actual telling of one earlier contact to the present partner; old forms can survive the reason.
+    p.stories.push({ id: `${id}:${p.id}`, episodeId: id, fromId: p.id, parentIds, kind: 'witnessed', retainedForm: [...(p === actor ? form : received)], explanationHeld: !playful, referent });
+    // Actual telling of one earlier contact to the present partner, preferring something the hearer
+    // has never met; the hearer learns the told form, and old forms can survive the reason.
+    const hearer = p === actor ? listener : actor;
     const older = p.stories.filter(s => s.episodeId !== id && s.kind === 'witnessed');
-    const story = older[Math.floor(r() * older.length)], hearer = p === actor ? listener : actor;
-    if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id,
-      kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25 });
+    const unheard = older.filter(s => { const k = storyReferent(w, s, index); return k && !hearer.known[k]; });
+    const story = pick(unheard.length && r() < 0.7 ? unheard : older);
+    if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) {
+      const k = storyReferent(w, story, index);
+      hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id, kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25, ...(k ? { referent: k } : {}) });
+      if (k && !hearer.known[k]) hearer.known[k] = { form: [...story.retainedForm], receiptId: id, heard: true };
+    }
   }
-  addMinds(w, e, actor, listener, expected, site.ecologyId);
+  addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
     parts: tool?.parts ?? ['template', 'matrix'], values: { success: e.success ? 1 : 0, effort, outcome }, reason: 'Two recorded co-present participants act on a descended material or organism; each learns and remembers their own contact.' });
-  return w;
 }
 
 const teacherOf = (w: NativeCivilization, receiptId: string, learner: string) => {
@@ -147,7 +265,7 @@ const teacherOf = (w: NativeCivilization, receiptId: string, learner: string) =>
   return r ? (r.actor === learner ? r.listener : r.actor) : undefined;
 };
 /** Public behaviour → posits about others → learned self-ascription → etiologies for orphaned forms. */
-function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, listener: NativePerson, expected: { form: string[]; receiptId: string } | undefined, ecologyId: string) {
+function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, listener: NativePerson, expected: { form: string[]; receiptId: string } | undefined, ecologyId: string, index: Map<string, NativeReceipt>) {
   const posit = (holder: NativePerson, about: NativePerson, state: PositState, grounds: string[], teacherId?: string) => {
     const list = holder.posits ?? (holder.posits = []);
     list.push({ id: `posit:${e.id}:${holder.id}:${about.id}`, aboutId: about.id, state, episodeId: e.id, grounds: [...new Set([e.id, ...grounds])], ...(teacherId ? { teacherId } : {}) });
@@ -169,7 +287,7 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
   // Forms outlive reasons: whoever holds a reasonless story or a repetition game invents a cause from what they actually know.
   const game = w.practices.find(g => g.id === e.gameId);
   for (const p of [actor, listener]) {
-    const orphan = p.stories.find(s => !s.explanationHeld && w.episodes.find(x => x.id === s.episodeId)?.gameId === e.gameId);
+    const orphan = p.stories.find(s => !s.explanationHeld && index.get(s.episodeId)?.gameId === e.gameId);
     if (!game || (!orphan && !(game.criterion === 'repetition' && game.successes >= 3))) continue;
     const list = p.etiologies ?? (p.etiologies = []);
     if (list.some(x => x.practiceId === game.id)) continue;
@@ -195,6 +313,13 @@ export function nativeReadiness(w: NativeCivilization) {
   if (unready.length) reasons.push(`${unready.length} inhabitants are still acquiring individual accounts and practiced games.`);
   if (minds.length) reasons.push(`${minds.length} inhabitants have not yet formed beliefs about others, heard stories and explanations for inherited forms.`);
   unready.push(...minds);
+  // Hundreds of things each person can tell about: only things they met or were told of.
+  const offered = nativeConcepts(w).size;
+  if (w.people.length && offered < NATIVE_CONCEPT_FLOOR) reasons.push(`This world offers only ${offered} things to be shown and named.`);
+  const index = new Map(w.episodes.map(e => [e.id, e]));
+  const thin = w.people.filter(p => !unready.includes(p) && (() => { const told = new Set(p.stories.map(s => storyReferent(w, s, index))); return Object.keys(p.known).filter(k => told.has(k)).length < NATIVE_CONCEPT_FLOOR; })());
+  if (thin.length) reasons.push(`${thin.length} inhabitants can still tell of fewer than ${NATIVE_CONCEPT_FLOOR} things.`);
+  unready.push(...thin);
   const causes = new Map<string, Set<string>>();
   for (const p of w.people) for (const x of p.etiologies ?? []) (causes.get(x.practiceId) ?? causes.set(x.practiceId, new Set()).get(x.practiceId))?.add(`${x.causeKind}:${x.causeId}`);
   if (w.people.length && ![...causes.values()].some(c => c.size > 1)) reasons.push('No two inhabitants yet disagree about why an inherited form is kept.');
@@ -228,7 +353,11 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   const seg: AccountSegment[] = [];
   const add = (text: string, target?: string) => seg.push(target ? { text, target } : { text });
   if (story.kind === 'received') { add(speaker, teller?.id); add(' told me about '); } else add(person.id === e.actor ? 'I remember working with ' : 'I remember watching ');
-  add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); add(where, site?.ecologyId); add('. We used '); add(story.retainedForm.join(' '), e.id); add(' for '); add(name, e.referent); add('. ');
+  add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); add(where, site?.ecologyId); add('. We used '); add(story.retainedForm.join(' '), e.id); add(' for '); add(name, e.referent);
+  const concept = nativeConcepts(w).get(e.referent);
+  add(concept ? `, ${concept.describe}. ` : '. ');
+  const first = person.known[e.referent], firstFrom = first && first.receiptId !== e.id ? teacherOf(w, first.receiptId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
+  if (firstP) { add(first?.heard ? 'I first heard of it from ' : 'I first had it from '); add(firstP.name, firstP.id); add('. '); }
   add(e.response === 'repeat' ? 'We kept repeating the changed form; the repetition mattered, not a material result.'
     : e.success ? 'Our forms matched and the work held. It took less effort after earlier attempts.' : 'The response did not match. We stopped and demonstrated the form again.');
   const posit = (person.posits ?? []).find(p => p.episodeId === e.id);

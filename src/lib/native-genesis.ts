@@ -38,8 +38,27 @@ export function nativeGenesisHistory(w: NativeCivilization): GenesisHistory {
   return { seed: d.seed, frames };
 }
 
+/** The pivotal contacts the camera visits: first self-report, beliefs naming a teacher, explanations
+ *  invented for orphaned forms, trust after failure, walks to other sites and first namings of each
+ *  kind of thing. All contacts stay in the saved world; only the selection is cinematic. */
+export function pivotalEpisodes(w: NativeCivilization, limit = 160) {
+  const score = new Map<string, number>(), bump = (id: string, v: number) => score.set(id, (score.get(id) ?? 0) + v);
+  for (const p of w.people) {
+    for (const x of p.posits ?? []) bump(x.episodeId, x.aboutId === p.id ? 6 : x.teacherId ? 3 : x.state === 'came-to-trust' ? 2 : 0.5);
+    for (const x of p.etiologies ?? []) if (x.grounds[0]) bump(x.grounds[0], 4);
+  }
+  const firstKind = new Set<string>();
+  for (const e of w.episodes) {
+    if (e.visitSiteId) bump(e.id, 1.5);
+    const kind = e.referent.split(':')[0] ?? '';
+    if (!firstKind.has(kind)) { firstKind.add(kind); bump(e.id, 5); }
+  }
+  const chosen = new Set([...score].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([id]) => id));
+  return w.episodes.filter(e => chosen.has(e.id));
+}
+
 export function nativeEncounterFrames(w: NativeCivilization): GenesisFrame[] {
-  return w.episodes.map(e => {
+  return pivotalEpisodes(w).map(e => {
     const listener = w.people.find(p => p.id === e.listener), story = listener?.stories.find(s => s.episodeId === e.id && s.kind === 'witnessed');
     const account = listener && story ? nativeAccount(w, listener, story) : null;
     const organism = w.descent.radiation.nodes.find(n => n.id === w.descent.body?.ancestorId);

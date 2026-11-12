@@ -1,0 +1,114 @@
+// The unbroken genesis canvas, as a pure projection. The same cells that divided in the opening
+// settle into ground: each cell's inherited density and viscosity become its height, water runs to
+// its lowest neighbour (a steepest-descent drainage over the cell graph), and the descended
+// ecological lineages are placed on those cells by ancestry -- a daughter lineage starts on or beside
+// its parent's cell -- so colonisation spreads outward from where life first held.
+// Engine posits (visual, labelled): height = density - viscosity drag + rim; harvesters prefer wet
+// cells, recyclers sinks, ingestors anywhere. Nothing here is saved or used as evidence.
+import { hash } from './library';
+import type { Flow } from './primordial-flow';
+import type { EcologicalNode } from './descent-types';
+
+export interface TerrainCell { id: number; x: number; y: number; r: number; elev: number; down: number; acc: number; sink: boolean; moist: number; near: number[] }
+export interface Terrain { cells: TerrainCell[]; edges: { from: number; to: number; acc: number }[]; cx: number; cy: number; radius: number }
+
+export function settleTerrain(flow: Flow): Terrain {
+  const root = flow.blobs[0], live = flow.blobs.slice(1);
+  const cx = root?.x ?? 0, cy = root?.y ?? 0, radius = root?.r ?? 60;
+  const cells: TerrainCell[] = live.map((b, i) => {
+    const rim = Math.hypot(b.x - cx, b.y - cy) / Math.max(1, radius);
+    const noise = (hash(`${flow.seed}:elev:${b.id}`) % 1000) / 1000;
+    return { id: i, x: b.x, y: b.y, r: b.r, elev: (b.density - 0.8) * 2 - b.viscosity * 0.12 + (1 - rim) * 0.35 + noise * 0.15, down: -1, acc: 1, sink: false, moist: 0, near: [] };
+  });
+  for (const a of cells) for (const b of cells) if (a.id < b.id && Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 1.4) { a.near.push(b.id); b.near.push(a.id); }
+  for (const c of cells) {
+    let best = -1, lo = c.elev;
+    for (const n of c.near) { const o = cells[n]!; if (o.elev < lo) { lo = o.elev; best = n; } }
+    c.down = best; c.sink = best < 0;
+  }
+  for (const c of [...cells].sort((a, b) => b.elev - a.elev)) if (c.down >= 0) cells[c.down]!.acc += c.acc;
+  const maxAcc = Math.max(1, ...cells.map(c => c.acc));
+  for (const c of cells) c.moist = Math.min(1, Math.log1p(c.acc) / Math.log1p(maxAcc) + (c.sink ? 0.35 : 0));
+  // Revealed tributaries first, trunk last: the network is carved from its headwaters down.
+  const edges = cells.filter(c => c.down >= 0).map(c => ({ from: c.id, to: c.down, acc: c.acc })).sort((a, b) => a.acc - b.acc || a.from - b.from);
+  return { cells, edges, cx, cy, radius };
+}
+
+export interface PlacedLineage { node: EcologicalNode; cell: number; x: number; y: number }
+/** Place every lineage by descent: roots on the wettest/suited cells, daughters on or beside the parent's cell. */
+export function placeLineages(t: Terrain, nodes: EcologicalNode[], seed: number): Map<string, PlacedLineage> {
+  const placed = new Map<string, PlacedLineage>();
+  if (!t.cells.length) return placed;
+  const suit = (c: TerrainCell, n: EcologicalNode) => n.niche === 'harvester' ? c.moist : n.niche === 'recycler' ? (c.sink ? 1 : c.moist * 0.6) : n.niche === 'microbe' ? 1 - Math.abs(c.moist - 0.6) : 0.5;
+  const ranked = [...t.cells].sort((a, b) => b.moist - a.moist);
+  for (const n of [...nodes].sort((a, b) => a.generation - b.generation || (a.id < b.id ? -1 : 1))) {
+    const h = hash(`${seed}:place:${n.id}`), parent = placed.get(n.parents[0] ?? '');
+    let cell: TerrainCell;
+    if (parent) {
+      const home = t.cells[parent.cell]!, options = [home, ...home.near.map(i => t.cells[i]!)].sort((a, b) => suit(b, n) - suit(a, n));
+      cell = options[h % Math.min(options.length, 3)] ?? home;
+    } else cell = ranked[h % Math.min(ranked.length, 8)]!;
+    const a = ((h >>> 8) % 628) / 100, d = cell.r * (0.15 + ((h >>> 4) % 60) / 100);
+    placed.set(n.id, { node: n, cell: cell.id, x: cell.x + Math.cos(a) * d, y: cell.y + Math.sin(a) * d });
+  }
+  return placed;
+}
+
+export const aliveAt = (n: EcologicalNode, g: number) => n.generation <= g && (n.extinctAt === undefined || n.extinctAt > g);
+
+const f1 = (v: number) => v.toFixed(1);
+/** A frond: an arching stem with alternating pinnae, recursively subdivided by branching; the tip stays curled while young. */
+export function frondPath(x: number, y: number, len: number, angle: number, depth: number, growth: number): string {
+  let d = '';
+  const step = (sx: number, sy: number, l: number, a: number, k: number) => {
+    const n = 6, seg = l / n; let px = sx, py = sy, ang = a;
+    d += `M ${f1(px)} ${f1(py)} `;
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const curl = growth < 1 && i >= n - 2 ? (1 - growth) * 1.4 : 0;
+      ang += 0.08 + curl; px += Math.cos(ang) * seg; py += Math.sin(ang) * seg;
+      d += `L ${f1(px)} ${f1(py)} `; pts.push([px, py, ang]);
+    }
+    if (k <= 0) return;
+    pts.slice(0, n - 1).forEach(([qx, qy, qa], i) => {
+      const side = i % 2 ? 1 : -1, sub = l * 0.42 * (1 - i / n);
+      if (sub > 0.8) step(qx, qy, sub, qa + side * 1.05, k - 1);
+    });
+  };
+  step(x, y, len * Math.max(0.15, growth), angle, depth);
+  return d;
+}
+/** A mat: a low cushion of short upright threads (moss-like), denser with cohesion. */
+export function matPath(x: number, y: number, w: number, count: number, seed: number): string {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const h = hash(`${seed}:mat:${i}`), a = (h % 628) / 100, rr = w * Math.sqrt(((h >>> 9) % 100) / 100);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.55, tall = w * (0.12 + ((h >>> 3) % 10) / 60);
+    d += `M ${f1(px)} ${f1(py)} l ${f1(tall * 0.2)} ${f1(-tall)} `;
+  }
+  return d;
+}
+/** A walking body: an ellipse with paired limbs, more pairs with mobility, longer with manipulation. */
+export function animalPath(x: number, y: number, s: number, n: EcologicalNode, phase: number): string {
+  const pairs = 1 + Math.round(n.traits.mobility * 3), reach = s * (0.6 + n.traits.manipulation);
+  let d = `M ${f1(x - s)} ${f1(y)} a ${f1(s)} ${f1(s * 0.55)} 0 1 0 ${f1(2 * s)} 0 a ${f1(s)} ${f1(s * 0.55)} 0 1 0 ${f1(-2 * s)} 0 `;
+  for (let i = 0; i < pairs; i++) {
+    const px = x - s * 0.7 + (i / Math.max(1, pairs - 1 || 1)) * s * 1.4, sw = Math.sin(phase + i) * s * 0.3;
+    d += `M ${f1(px)} ${f1(y)} l ${f1(sw)} ${f1(reach)} M ${f1(px)} ${f1(y)} l ${f1(-sw)} ${f1(-reach)} `;
+  }
+  if (n.traits.sensing > 0.3) d += `M ${f1(x + s)} ${f1(y)} l ${f1(s * 0.6)} ${f1(-s * 0.4)} M ${f1(x + s)} ${f1(y)} l ${f1(s * 0.6)} ${f1(s * 0.4)} `;
+  return d;
+}
+
+/** Which stage of the descent the frame list has reached, as a continuous canvas state. */
+export type CanvasStage = 'land' | 'life' | 'people';
+const LAND = new Set(['Physical descent', 'Origin of life', 'Common ancestry']);
+export function canvasState(frames: { id: string; epoch: string }[], index: number) {
+  const landFrames = frames.filter(f => LAND.has(f.epoch)).length;
+  const frame = frames[index];
+  const landDone = frames.slice(0, index + 1).filter(f => LAND.has(f.epoch)).length;
+  const ecoFrames = frames.slice(0, index + 1).filter(f => f.epoch === 'Ecological radiation');
+  const lastEco = ecoFrames.at(-1)?.id.match(/:(\d+)$/)?.[1];
+  const stage: CanvasStage = !frame || LAND.has(frame.epoch) ? 'land' : frame.epoch === 'Ecological radiation' ? 'life' : 'people';
+  return { stage, land: landFrames ? Math.min(1, landDone / landFrames) : 1, generation: lastEco ? Number(lastEco) : stage === 'land' ? -1 : Number.MAX_SAFE_INTEGER, lifeBegun: frames.slice(0, index + 1).some(f => f.epoch === 'Common ancestry') };
+}
