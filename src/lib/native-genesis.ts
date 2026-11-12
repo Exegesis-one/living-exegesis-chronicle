@@ -22,7 +22,11 @@ export function nativeGenesisHistory(w: NativeCivilization): GenesisHistory {
     const group = groups.get(key); if (group) group.push(n); else groups.set(key, [n]);
   }
   const epochs: Record<DescentRecord['domain'], string> = { chemistry: 'Origin of life', cell: 'Common ancestry', ecology: 'Ecological radiation', body: 'Body and sensorium', tool: 'Tools and material work', usage: 'Signals and distinctions', game: 'Working language', mind: 'Public thought and self-report' };
-  for (const [key, nodes] of groups) {
+  const domainOrder: DescentRecord['domain'][] = ['chemistry', 'cell', 'ecology', 'body', 'tool', 'usage', 'game', 'mind'];
+  for (const [key, nodes] of [...groups].sort((a, b) => {
+    const x = a[1][0], y = b[1][0];
+    return x && y ? domainOrder.indexOf(x.domain) - domainOrder.indexOf(y.domain) || x.step - y.step : 0;
+  })) {
     const n = nodes[0]; if (!n) continue;
     const focus = nodes.reduce((best, x, i) => x.parts.length > (nodes[best]?.parts.length ?? 0) ? i : best, 0);
     frames.push({ id: key, epoch: epochs[n.domain], label: `${n.domain === 'ecology' ? 'Generation' : n.domain === 'usage' ? 'Signal change' : 'Step'} ${n.step}`,

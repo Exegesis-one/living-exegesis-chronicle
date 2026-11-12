@@ -44,7 +44,7 @@ function Page() {
       setHistory(nativeGenesisHistory(st)); setProgress(0.35);
       await tick();
       // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
-      if (st.descent.faults.length) { setBlocked(true); setProgress(1); return; }
+      if (st.descent.faults.length) { await saveNativeWorld(st); setBlocked(true); setProgress(1); return; }
       for (let i = 0; i < 2048 && !nativeReadiness(st).ready; i++) {
         if (!active) return;
         st = stepNativeCivilization(st);
@@ -53,7 +53,11 @@ function Page() {
       if (!active) return;
       await saveNativeWorld(st);
       setRecords(nativeEncounterFrames(st)); setProgress(1);
-      if (nativeReadiness(st).ready) setPrepared(st); else setBlocked(true);
+      if (nativeReadiness(st).ready) setPrepared(st); else {
+        setBlocked(true);
+        setRecords([...nativeEncounterFrames(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
+          detail: nativeReadiness(st).reasons.join(' '), sourceIds: [], compositions: [], focus: 0, gap: true }]);
+      }
     })().catch(() => active && setError("The world could not be opened."));
     return () => { active = false; };
   }, []);

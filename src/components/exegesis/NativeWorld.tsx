@@ -7,7 +7,7 @@ import { saveNativeWorld } from '@/lib/native-storage';
 
 export function NativeWorld({ initial }: { initial: NativeCivilization }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
-  const [storyId, setStoryId] = useState(''), [recordId, setRecordId] = useState(''), [notebook, setNotebook] = useState(false), [saving, setSaving] = useState(false);
+  const [storyId, setStoryId] = useState(''), [recordId, setRecordId] = useState(''), [notebook, setNotebook] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
   const person = world.people.find(p => p.id === personId), story = person?.stories.find(s => s.id === storyId) ?? person?.stories.filter(s => s.kind === 'witnessed').at(-1);
   const account = person && story ? nativeAccount(world, person, story) : null;
   const record = world.records.find(n => n.id === recordId) ?? world.descent.records.find(n => n.id === recordId);
@@ -20,7 +20,7 @@ export function NativeWorld({ initial }: { initial: NativeCivilization }) {
     if (!person || !story || saving) return;
     const next = { ...world, notebook: world.notebook.some(n => n.personId === person.id && n.storyId === story.id) ? world.notebook : [...world.notebook, { personId: person.id, storyId: story.id }] };
     setSaving(true);
-    try { await saveNativeWorld(next); setWorld(next); } finally { setSaving(false); }
+    try { await saveNativeWorld(next); setWorld(next); setSaveError(''); } catch { setSaveError('The account could not be saved. Please try again.'); } finally { setSaving(false); }
   };
   const nameOf = (id: string) => world.people.find(p => p.id === id)?.name ?? world.descent.lexicon.find(l => l.referent === id)?.form.units.join(' ') ?? id;
   // Gloss words navigate only through this person's actual account. No dictionary or book router.
@@ -60,7 +60,7 @@ export function NativeWorld({ initial }: { initial: NativeCivilization }) {
             <div className="flex flex-wrap gap-2">{(record?.parents ?? episode?.parentIds ?? []).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{nameOf(id)}</Button>)}</div>
           </div> : account && <><p className="native-speech">{account.text.split(/(\s+)/).map((piece, i) => { const clean = piece.replace(/[.,;!?]/g, ''), target = wordLinks.get(clean); return target ? <Button key={i} variant="link" className="native-word" onClick={() => setRecordId(target)}>{piece}</Button> : <span key={i}>{piece}</span>; })}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
-            <Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button></>}
+            <Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
           <div className="native-story-list" aria-label="Remembered contacts">{person.stories.filter(s => s.kind === 'witnessed').slice(-8).reverse().map(s => <Button key={s.id} variant="ghost" onClick={() => inspectStory(s)}>{s.retainedForm.join(' ')} <span className="genesis-seed">{s.episodeId}</span></Button>)}</div>
         </>}
       </section>

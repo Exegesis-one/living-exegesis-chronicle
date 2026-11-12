@@ -5,7 +5,7 @@ import { TELOS_POINTS } from '@/lib/caf/telos';
 import { surveyWorlds } from '@/lib/caf/trial';
 
 export const Route = createFileRoute('/caf-lab')({
-  head: () => ({ meta: [{ title: 'CAF Lab — EXEGESIS' }, { name: 'description', content: 'Plot one world from the IAS up: substrate, biology, body, phonemes, words, and generated telos seeds.' }] }),
+  head: () => ({ meta: [{ title: 'CAF Lab — EXEGESIS' }, { name: 'description', content: 'Plot one world from the IAS up: substrate, biology, body, phonemes, words, and generated telos seeds.' }, { property: 'og:title', content: 'CAF Lab — EXEGESIS' }, { property: 'og:description', content: 'Inspect a seeded world’s substrate, biology and cultural possibilities without changing its history.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: CafLab,
 });
 
