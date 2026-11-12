@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Causal civilization and automatic entry — current request
+- [ ] Replace the new-game book-derived town path with a separately saved native civilization accumulated from evolutionary descent.
+- [ ] Accumulate individual contact, story and practiced-game webs; gate entry on every living resident and complete replay, with no Awaken control.
+- [ ] Replay all recorded generations and interactions; verify native naming, evidence traversal, reload and mobile layout with actual outputs.
+- [ ] Extend bounded practical culture into richer open-ended institutions and telos-mediated divergence; retain explicit unresolved transitions.
 ## IAS-to-culture system — current request
 - [ ] Accumulate substrate chemistry, generalized common ancestry, divergent ecology and sapient descent with explicit causal records.
 - [ ] Derive tools, native signals, learned language games and cultural transmission from those records; connect new-book residents without rewriting legacy history.
