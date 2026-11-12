@@ -85,7 +85,7 @@ describe('native civilization entry and historical webs', () => {
       expect((p.posits ?? []).filter(x => x.aboutId !== p.id).length).toBeGreaterThanOrEqual(2);
       expect(p.stories.some(s => s.kind === 'received')).toBe(true);
       expect((p.etiologies ?? []).length).toBeGreaterThanOrEqual(1);
-      for (const x of p.posits ?? []) for (const g of x.grounds) expect(w.episodes.some(e => e.id === g) || w.practices.some(g2 => g2.id === g)).toBe(true);
+      for (const x of p.posits ?? []) for (const g of x.grounds) expect(w.episodes.some(e => e.id === g) || w.descent.episodes.some(e => e.id === g) || w.practices.some(g2 => g2.id === g)).toBe(true);
     }
     expect(w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))).toBe(true);
     const causes = new Map<string, Set<string>>();
