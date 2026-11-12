@@ -206,7 +206,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   if (!word) {
     // First demonstration: the form is coined now, from the language already held.
     const c = concepts.get(referent);
-    word = coinWord(ctx, { id: referent, features: c?.features ?? [`thing:${referent}`], frequency: 0.2 }, w.descent.lexicon, 12);
+    const coined = coinWord(ctx, { id: referent, features: c?.features ?? [`thing:${referent}`], frequency: 0.2 }, w.descent.lexicon, 8);
+    // Only kept divisions are this word's descent; dropped trial forms are not saved with the world.
+    word = { ...coined, trace: coined.trace.filter(d => d.kept) };
     w.descent.lexicon.push(word); words.set(referent, word);
     w.records.push({ id: `coined:${referent}`, parents: [referent, id, ...(word.parent.startsWith('need:') ? [] : [word.parent])], step: w.ticks, domain: 'usage', process: 'form coined at first demonstration',
       parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: 'A co-present demonstration needs a contrastive form; it is copied and varied from the most related held word.' });
