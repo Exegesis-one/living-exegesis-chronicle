@@ -99,8 +99,7 @@ set yet. The lab finds it by trial and error:
 1. **English and a voiceless body.** A people with no voice cannot speak English aloud. The sheet
    assumes English is held in the body's own channel (signed or by touch) and shown to the player as
    text. The alternative is to allow only bodies that can voice English, which removes most of them.
-2. **How the young are born** (one, a litter, a clutch) is not part of the body yet. Kin rules and
-   the hatching end-state point both wait on it.
+2. **How the young are born** (one, a litter, a clutch) is now a free attribute (`../free-attributes.ts`, printed on the sheet): a telos point may suggest it, the history may refuse it. It is still not part of the body or read by `first-words.ts`; kin rules wait on it.
 3. **Tool-made signals** (drumming, whistles) are not a channel yet.
 4. **Two kinds of people in one world**, and whether they live apart or together, is to be posited
    per world and checked, not fixed by rule. Nothing models it yet.
