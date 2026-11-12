@@ -30,7 +30,7 @@ describe('native civilization entry and historical webs', () => {
   it('never enters before full replay and never enters a stalled world', () => {
     expect(canEnterNativeWorld(w)).toBe(false);
     expect(canEnterNativeWorld({ ...w, replayComplete: true })).toBe(true);
-    expect(canEnterNativeWorld({ ...execute(42), replayComplete: true })).toBe(false);
+    expect(canEnterNativeWorld({ ...execute(451383), replayComplete: true })).toBe(false);
     expect(playbackDecision(0, 3, false, true, false)).toBe('advance');
     expect(playbackDecision(2, 3, false, true, false)).toBe('enter');
     expect(playbackDecision(2, 3, false, true, true)).toBe('wait');
