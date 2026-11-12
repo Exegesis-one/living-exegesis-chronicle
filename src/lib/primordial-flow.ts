@@ -78,9 +78,9 @@ export function stepFlow(f: Flow, dt: number): Flow {
   // Accumulated energy divides a part unevenly or encloses a new body inside it.
   if (f.stage === 2 && f.blobs.length < MAX_BLOBS) {
     for (const b of [...f.blobs]) {
-      if (b.id < 2 || b.energy < 1 || f.blobs.length >= MAX_BLOBS) continue;
+      if (b.id < 2 || b.energy < 2.4 || f.blobs.length >= MAX_BLOBS) continue;
       const p = byId.get(b.parent); b.energy = 0;
-      if (b.r > 12 && R() < 0.35) { b.flash = 1; f.blobs.push(child(f, b, b.r * (0.35 + R() * 0.2), 0, 0)); continue; }
+      if (b.r > 10 && R() < 0.45) { b.flash = 1; f.blobs.push(child(f, b, b.r * (0.35 + R() * 0.2), 0, 0)); continue; }
       if (!p) continue;
       const share = 0.3 + R() * 0.4, a = R() * Math.PI * 2;
       const r1 = b.r * Math.sqrt(share) * 1.05, r2 = b.r * Math.sqrt(1 - share) * 1.05;
@@ -104,7 +104,7 @@ export function stepFlow(f: Flow, dt: number): Flow {
   let best = root, score = -1;
   for (const b of f.blobs) { const s = Math.hypot(b.vx, b.vy) * 0.05 + Math.abs(b.spin) * 0.4 + b.flash * 3 + b.depth * 0.3; if (b.id > 0 && s > score) { score = s; best = b; } }
   const wide = f.time < 6 || Math.floor(f.time / 7) % 3 === 2;
-  const target = wide ? { x: root.x, y: root.y, width: root.r * 2.8 } : { x: best.x, y: best.y, width: Math.max(90, (byId.get(best.parent)?.r ?? root.r) * 2.4) };
+  const target = wide ? { x: root.x, y: root.y, width: root.r * 2.8 } : (() => { const par = byId.get(best.parent) ?? root; return { x: best.x * 0.6 + par.x * 0.4, y: best.y * 0.6 + par.y * 0.4, width: Math.max(110, par.r * 2.6) }; })();
   const k = Math.min(1, dt * 1.2);
   f.focus = { x: f.focus.x + (target.x - f.focus.x) * k, y: f.focus.y + (target.y - f.focus.y) * k, width: f.focus.width + (target.width - f.focus.width) * k };
   return f;
@@ -112,11 +112,16 @@ export function stepFlow(f: Flow, dt: number): Flow {
 
 /** A wobbling closed outline; low viscosity morphs more. */
 export function blobPath(b: Blob, t: number) {
-  const amp = 0.1 / (0.5 + b.viscosity), pts: string[] = [];
-  for (let i = 0; i < 28; i++) {
-    const a = i / 28 * Math.PI * 2;
+  const amp = 0.1 / (0.5 + b.viscosity), pts: [number, number][] = [], n = 24;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2;
     const r = b.r * (1 + amp * Math.sin(3 * a + b.phase + t * 0.7) + amp * 0.6 * Math.sin(5 * a - b.phase * 1.3 + t));
-    pts.push(`${(b.x + Math.cos(a) * r).toFixed(1)} ${(b.y + Math.sin(a) * r).toFixed(1)}`);
+    pts.push([b.x + Math.cos(a) * r, b.y + Math.sin(a) * r]);
   }
-  return `M ${pts.join(' L ')} Z`;
+  // Smooth closed outline: quadratic curves through the midpoints of successive samples.
+  const mid = (i: number) => { const p = pts[i % n] ?? [0, 0], q = pts[(i + 1) % n] ?? [0, 0]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+  const f = (v: number) => v.toFixed(1), m0 = mid(0);
+  let d = `M ${f(m0[0] ?? 0)} ${f(m0[1] ?? 0)}`;
+  for (let i = 1; i <= n; i++) { const c = pts[i % n] ?? [0, 0], m = mid(i); d += ` Q ${f(c[0])} ${f(c[1])} ${f(m[0] ?? 0)} ${f(m[1] ?? 0)}`; }
+  return `${d} Z`;
 }

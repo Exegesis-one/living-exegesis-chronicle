@@ -82,7 +82,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'Primordial matter' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? 'One body divides' : frame?.label ?? 'The first pattern'}</h2></div><span className="genesis-seed">{index + 1} / {Math.max(1, frames.length)}</span></div>
     <div className="genesis-split">
       <section className="genesis-scene">{prologue ? <PrimordialFlow seed={history?.seed ?? 0} paused={paused} speed={speed} onDone={endPrologue} /> : frame ? <DescentPlate frame={frame} index={index} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
-        <div className="genesis-scene-caption"><span>{frame?.compositions.length ?? 0} recorded forms</span><span>{frame?.gap ? 'Unconnected model boundary' : 'Descent record'}</span></div>
+        <div className="genesis-scene-caption"><span>{prologue ? 'Seeded primordial flow' : `${frame?.compositions.length ?? 0} recorded forms`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'Descent record'}</span></div>
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
         <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{frame?.detail ?? 'Preparing the recorded descent.'}</p>
