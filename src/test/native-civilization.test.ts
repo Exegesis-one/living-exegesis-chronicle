@@ -46,7 +46,10 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
   });
   it('keeps contacts local, preserves exact fallible receipts and retains independent personal webs', () => {
     for (const e of w.episodes) {
-      expect(w.people.find(p => p.id === e.actor)?.siteId).toBe(w.people.find(p => p.id === e.listener)?.siteId);
+      // Co-present: at the actor's home, or at a site the actor explicitly walked to.
+      const actor = w.people.find(p => p.id === e.actor);
+      expect(e.visitSiteId ?? actor?.siteId).toBe(w.people.find(p => p.id === e.listener)?.siteId);
+      if (e.visitSiteId) expect(e.visitSiteId).not.toBe(actor?.siteId);
       expect(e.actor).not.toBe(e.listener);
     }
     expect(w.episodes.some(e => e.form.join('|') !== e.received.join('|'))).toBe(true);
