@@ -23,7 +23,14 @@ export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string }>;
   stories: NativeStory[]; games: string[];
+  /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
+  posits?: NativePosit[];
+  /** Folk explanations invented for a practice whose original reason was not received. */
+  etiologies?: NativeEtiology[];
 }
+export type PositState = 'kept-other-way' | 'unattending' | 'came-to-trust' | 'knows-the-work' | 'delights';
+export interface NativePosit { id: string; aboutId: string; state: PositState; episodeId: string; grounds: string[]; teacherId?: string }
+export interface NativeEtiology { id: string; practiceId: string; causeKind: 'teller' | 'organism' | 'material'; causeId: string; grounds: string[] }
 export interface NativeSite { id: string; name: string; parentIds: string[]; ecologyId: string; x: number; y: number }
 export interface NativeCivilization {
   version: 1; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
@@ -80,7 +87,7 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
 export function stepNativeCivilization(input: NativeCivilization): NativeCivilization {
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
-  const w: NativeCivilization = { ...input, ticks: input.ticks + 1, people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games] })),
+  const w: NativeCivilization = { ...input, ticks: input.ticks + 1, people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records] };
   const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
   // Rotate initiators, but a partner is selected only among co-present inhabitants.
@@ -129,9 +136,46 @@ export function stepNativeCivilization(input: NativeCivilization): NativeCiviliz
     if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id,
       kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25 });
   }
+  addMinds(w, e, actor, listener, expected, site.ecologyId);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
     parts: tool?.parts ?? ['template', 'matrix'], values: { success: e.success ? 1 : 0, effort, outcome }, reason: 'Two recorded co-present participants act on a descended material or organism; each learns and remembers their own contact.' });
   return w;
+}
+
+const teacherOf = (w: NativeCivilization, receiptId: string, learner: string) => {
+  const r = w.episodes.find(x => x.id === receiptId) ?? w.descent.episodes.find(x => x.id === receiptId);
+  return r ? (r.actor === learner ? r.listener : r.actor) : undefined;
+};
+/** Public behaviour → posits about others → learned self-ascription → etiologies for orphaned forms. */
+function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, listener: NativePerson, expected: { form: string[]; receiptId: string } | undefined, ecologyId: string) {
+  const posit = (holder: NativePerson, about: NativePerson, state: PositState, grounds: string[], teacherId?: string) => {
+    const list = holder.posits ?? (holder.posits = []);
+    list.push({ id: `posit:${e.id}:${holder.id}:${about.id}`, aboutId: about.id, state, episodeId: e.id, grounds: [...new Set([e.id, ...grounds])], ...(teacherId ? { teacherId } : {}) });
+  };
+  const earlierFailures = w.episodes.filter(x => x.id !== e.id && !x.success && x.referent === e.referent && [x.actor, x.listener].includes(actor.id) && [x.actor, x.listener].includes(listener.id)).map(x => x.id);
+  if (e.response === 'repair') {
+    // The actor sees only a mismatched answer; the listener's earlier teacher is evidence only when a prior receipt exists.
+    const prior = expected && expected.form.join('|') !== e.form.join('|') ? expected.receiptId : undefined;
+    if (prior) posit(actor, listener, 'kept-other-way', [prior], teacherOf(w, prior, listener.id)); else posit(actor, listener, 'unattending', []);
+    // Self-report is learned: a listener who already ascribes inattention to others may now say it of themselves.
+    if ((listener.posits ?? []).some(p => p.state === 'unattending' && p.aboutId !== listener.id)) posit(listener, listener, 'unattending', (listener.posits ?? []).filter(p => p.state === 'unattending').map(p => p.episodeId));
+  } else if (e.response === 'coordinate') {
+    if (earlierFailures.length) { posit(actor, listener, 'came-to-trust', earlierFailures); posit(listener, actor, 'came-to-trust', earlierFailures); }
+    else posit(listener, actor, 'knows-the-work', []);
+  } else posit(listener, actor, 'delights', [e.gameId]);
+  // Forms outlive reasons: whoever holds a reasonless story or a repetition game invents a cause from what they actually know.
+  const game = w.practices.find(g => g.id === e.gameId);
+  for (const p of [actor, listener]) {
+    const orphan = p.stories.find(s => !s.explanationHeld && w.episodes.find(x => x.id === s.episodeId)?.gameId === e.gameId);
+    if (!game || (!orphan && !(game.criterion === 'repetition' && game.successes >= 3))) continue;
+    const list = p.etiologies ?? (p.etiologies = []);
+    if (list.some(x => x.practiceId === game.id)) continue;
+    const teller = orphan && orphan.fromId !== p.id ? orphan.fromId : undefined;
+    const options: NativeEtiology['causeKind'][] = [...(teller ? ['teller' as const] : []), 'organism', ...(w.descent.tools.some(t => t.id === game.referent) ? ['material' as const] : [])];
+    const kind = options[hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`) % options.length] ?? 'organism';
+    list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? ecologyId : game.referent,
+      grounds: [...new Set([e.id, ...(orphan ? [orphan.episodeId] : []), ...game.usages.slice(0, 3)])] });
+  }
 }
 
 export function nativeReadiness(w: NativeCivilization) {
@@ -143,23 +187,56 @@ export function nativeReadiness(w: NativeCivilization) {
   if (new Set(names).size !== names.length) reasons.push('Identifying forms have not differentiated.');
   const ids = new Set(w.episodes.map(e => e.id));
   const unready = w.people.filter(p => p.stories.filter(s => ids.has(s.episodeId)).length < 3 || p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2 && g.usages.some(e => w.episodes.some(x => x.id === e && (x.actor === p.id || x.listener === p.id))))).length < 2);
+  const minds = w.people.filter(p => !unready.includes(p) && (
+    (p.posits ?? []).filter(x => x.aboutId !== p.id).length < 2 || !p.stories.some(s => s.kind === 'received') || !(p.etiologies ?? []).length));
   if (unready.length) reasons.push(`${unready.length} inhabitants are still acquiring individual accounts and practiced games.`);
+  if (minds.length) reasons.push(`${minds.length} inhabitants have not yet formed beliefs about others, heard stories and explanations for inherited forms.`);
+  unready.push(...minds);
+  const causes = new Map<string, Set<string>>();
+  for (const p of w.people) for (const x of p.etiologies ?? []) (causes.get(x.practiceId) ?? causes.set(x.practiceId, new Set()).get(x.practiceId))?.add(`${x.causeKind}:${x.causeId}`);
+  if (w.people.length && ![...causes.values()].some(c => c.size > 1)) reasons.push('No two inhabitants yet disagree about why an inherited form is kept.');
+  if (w.people.length && !w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))) reasons.push('No inhabitant has yet learned to say of themselves what they say of others.');
   return { ready: reasons.length === 0, reasons, unready: unready.map(p => p.id) };
 }
 
 export function canEnterNativeWorld(w: NativeCivilization) { return w.replayComplete && nativeReadiness(w).ready; }
+
+export interface AccountSegment { text: string; target?: string }
+const STATE: Record<PositState, string> = {
+  'kept-other-way': 'was holding to a form they had learned elsewhere', unattending: 'was not attending to me',
+  'came-to-trust': 'had come to trust the work after we failed at it before', 'knows-the-work': 'knew the work better than I did',
+  delights: 'cared more for the repeating itself than for any result' };
+export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: NativePosit) => p.aboutId === holder.id
+  ? 'I was not attending; I say of myself what I learned to say of others.'
+  : `${w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
+export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
+  ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
+  : x.causeKind === 'organism' ? `because the ${w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? 'living'} growth at our site will not yield otherwise`
+  : `because the ${w.descent.lexicon.find(l => l.referent === x.causeId)?.form.units.join(' ') ?? 'material'} fails without it`;
 
 export function nativeAccount(w: NativeCivilization, person: NativePerson, story: NativeStory) {
   const e = w.episodes.find(e => e.id === story.episodeId); if (!e) return null;
   const actor = w.people.find(p => p.id === e.actor), listener = w.people.find(p => p.id === e.listener);
   const game = w.practices.find(g => g.id === e.gameId), referent = w.descent.lexicon.find(l => l.referent === e.referent);
   const name = referent?.form.units.join(' ') ?? e.referent;
-  const where = w.sites.find(s => s.id === actor?.siteId)?.name ?? '';
-  const speaker = w.people.find(p => p.id === story.fromId)?.name ?? story.fromId;
-  const opening = story.kind === 'received' ? `${speaker} told me about ` : person.id === e.actor ? 'I remember working with ' : 'I remember watching ';
-  const partner = person.id === e.actor ? listener?.name : actor?.name;
-  const result = e.response === 'repeat' ? 'We kept repeating the changed form; the repetition mattered, not a material result.'
-    : e.success ? `Our forms matched and the work held. It took less effort after earlier attempts.` : `The response did not match. We stopped and demonstrated the form again.`;
-  return { text: `${opening}${partner ?? speaker} at ${where}. We used ${story.retainedForm.join(' ')} for ${name}. ${result} ${story.explanationHeld ? '' : 'I have kept the form, but not the reason they first gave.'}`.trim(),
-    episode: e, game, actor, listener, referent, where };
+  const site = w.sites.find(s => s.id === actor?.siteId), where = site?.name ?? '';
+  const teller = w.people.find(p => p.id === story.fromId), speaker = teller?.name ?? story.fromId;
+  const partnerP = person.id === e.actor ? listener : actor;
+  const seg: AccountSegment[] = [];
+  const add = (text: string, target?: string) => seg.push(target ? { text, target } : { text });
+  if (story.kind === 'received') { add(speaker, teller?.id); add(' told me about '); } else add(person.id === e.actor ? 'I remember working with ' : 'I remember watching ');
+  add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); add(where, site?.ecologyId); add('. We used '); add(story.retainedForm.join(' '), e.id); add(' for '); add(name, e.referent); add('. ');
+  add(e.response === 'repeat' ? 'We kept repeating the changed form; the repetition mattered, not a material result.'
+    : e.success ? 'Our forms matched and the work held. It took less effort after earlier attempts.' : 'The response did not match. We stopped and demonstrated the form again.');
+  const posit = (person.posits ?? []).find(p => p.episodeId === e.id);
+  if (posit) { add(' I took it that '); add(positPhrase(w, person, posit), posit.id); }
+  const why = (person.etiologies ?? []).find(x => x.practiceId === e.gameId);
+  if (!story.explanationHeld) add(' I have kept the form, but not the reason they first gave.');
+  if (why) { add(' We still do it '); add(etiologyPhrase(w, why), why.id); add('.');
+    const rival = w.people.flatMap(p => (p.etiologies ?? []).map(x => ({ p, x }))).find(({ p, x }) => p.id !== person.id && x.practiceId === why.practiceId && `${x.causeKind}:${x.causeId}` !== `${why.causeKind}:${why.causeId}`);
+    if (rival) { add(' '); add(rival.p.name, rival.p.id); add(' says otherwise: '); add(etiologyPhrase(w, rival.x), rival.x.id); add('.'); } }
+  const about = w.people.find(p => p.id !== person.id && (person.posits ?? []).some(x => x.aboutId === p.id && x.episodeId !== e.id));
+  const other = about && (person.posits ?? []).filter(x => x.aboutId === about.id && x.episodeId !== e.id).at(-1);
+  if (other) { add(' And of '); add(about.name, about.id); add(', I believe '); add(positPhrase(w, person, other).replace(/^\S+ /, 'they '), other.id); }
+  return { text: seg.map(x => x.text).join('').trim(), segments: seg, episode: e, game, actor, listener, referent, where };
 }
