@@ -44,6 +44,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const s = sitePos.get(ep?.visitSiteId ?? actor?.siteId ?? world?.sites[0]?.id ?? '');
     return index % 8 === 7 || !s ? wide : { x: s.x, y: s.y, width: R * 0.4 };
   }, [terrain, state.stage, state.land, state.generation, index, placed, world, frames, sitePos]);
+  const targetRef = useRef(target); targetRef.current = target;
   useEffect(() => {
     if (paused) return;
     let last: number | undefined, req = 0;
@@ -71,7 +72,6 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
   }, [paused, speed, onPrologueDone]);
-  const targetRef = useRef(target); targetRef.current = target;
 
   const g = state.generation;
   const life = useMemo(() => {
@@ -108,7 +108,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
       if (!terrain || b.id === 0) {
         const inner = b.id > 0 && b.r / c.width > 0.012 ? cellInterior(b) : undefined;
-        return <g key={b.id}><path d={terrain && b.id === 0 ? frozen.current.length ? blobPath(b, f.time) : '' : blobPath(b, f.time)} className={`flow-blob flow-depth-${b.id === 0 ? 0 : 1 + (b.depth % 4)}`} style={{ strokeWidth: sw * (1 + b.flash * 2) }} />
+        return <g key={b.id}><path d={blobPath(b, f.time)} className={`flow-blob flow-depth-${b.id === 0 ? 0 : 1 + (b.depth % 4)}`} style={{ strokeWidth: sw * (1 + b.flash * 2) }} />
           {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
           {inner?.bodies.map((o, k) => <circle key={`o${k}`} cx={o.x} cy={o.y} r={o.r} className="flow-organelle" />)}</g>;
       }
