@@ -43,7 +43,7 @@ export function coinWord(ctx: LexiconContext, ref: Referent, existing: Lexeme[],
   const baseParents = Object.entries(base.forms).map(([id, form]) => ({ id: `need:${id}`, form, features: [`need:${id}`] }));
   const kin = [...existing.map(e => ({ id: e.referent, form: e.form, features: e.features })), ...baseParents]
     .map(p => ({ ...p, rel: jaccard(ref.features, p.features) })).sort((a, b) => b.rel - a.rel || (a.id < b.id ? -1 : 1));
-  const parent = kin[0] && kin[0].rel > 0 ? kin[0] : { id: 'need:call', form: base.forms.call ?? Object.values(base.forms)[0]!, features: [], rel: 0 };
+  const parent = kin[0] && kin[0].rel > 0 ? kin[0] : { id: 'need:call', form: base.forms['call'] ?? Object.values(base.forms)[0]!, features: [], rel: 0 };
   const poolOf = (c: Channel) => channelUnits(body, c);
   const heldOf = (c: Channel) => new Set<string>([...base.inventory[c], ...existing.filter(e => e.form.channel === c).flatMap(e => e.form.units), ...(parent.form.channel === c ? parent.form.units : [])]);
   const others: Form[] = [...existing.map(e => e.form), ...baseParents.map(p => p.form)];

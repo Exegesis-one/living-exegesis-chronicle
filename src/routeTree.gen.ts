@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AldenRouteImport } from './routes/alden'
 import { Route as AmnesiacRouteImport } from './routes/amnesiac'
+import { Route as CafLabRouteImport } from './routes/caf-lab'
 import { Route as CottageRouteImport } from './routes/cottage'
 import { Route as FolioRouteImport } from './routes/folio'
 import { Route as InterrogateRouteImport } from './routes/interrogate'
@@ -33,6 +34,11 @@ const AldenRoute = AldenRouteImport.update({
 const AmnesiacRoute = AmnesiacRouteImport.update({
   id: '/amnesiac',
   path: '/amnesiac',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CafLabRoute = CafLabRouteImport.update({
+  id: '/caf-lab',
+  path: '/caf-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CottageRoute = CottageRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/interrogate': typeof InterrogateRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/interrogate': typeof InterrogateRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alden': typeof AldenRoute
   '/amnesiac': typeof AmnesiacRoute
+  '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
   '/interrogate': typeof InterrogateRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/caf-lab'
     | '/cottage'
     | '/folio'
     | '/interrogate'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/caf-lab'
     | '/cottage'
     | '/folio'
     | '/interrogate'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alden'
     | '/amnesiac'
+    | '/caf-lab'
     | '/cottage'
     | '/folio'
     | '/interrogate'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AldenRoute: typeof AldenRoute
   AmnesiacRoute: typeof AmnesiacRoute
+  CafLabRoute: typeof CafLabRoute
   CottageRoute: typeof CottageRoute
   FolioRoute: typeof FolioRoute
   InterrogateRoute: typeof InterrogateRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/amnesiac'
       fullPath: '/amnesiac'
       preLoaderRoute: typeof AmnesiacRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/caf-lab': {
+      id: '/caf-lab'
+      path: '/caf-lab'
+      fullPath: '/caf-lab'
+      preLoaderRoute: typeof CafLabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cottage': {
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AldenRoute: AldenRoute,
   AmnesiacRoute: AmnesiacRoute,
+  CafLabRoute: CafLabRoute,
   CottageRoute: CottageRoute,
   FolioRoute: FolioRoute,
   InterrogateRoute: InterrogateRoute,

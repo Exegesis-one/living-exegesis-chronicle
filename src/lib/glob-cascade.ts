@@ -74,17 +74,17 @@ export interface Substrate {
 export function substrateOf(p: PAV): Substrate {
   const pick = <K extends string>(t: Record<K, number>, k: K) => t[k];
   const why: Record<string, string> = {};
-  const coupling = pick({ 'aqueous-rapid': 0.8, 'viscous-hydrocarbon': 0.5, 'ammoniacal': 0.6, 'vapor-sparse': 0.2 }, p.fluidMedium); why.coupling = `${p.fluidMedium}: a fast solvent hands spin from piece to piece, a sparse vapor barely does`;
-  const mediumViscosity = pick({ 'aqueous-rapid': 0.2, 'viscous-hydrocarbon': 1.0, 'ammoniacal': 0.5, 'vapor-sparse': 0.05 }, p.fluidMedium); why.mediumViscosity = `${p.fluidMedium}: what a piece draws in carries this viscosity with it`;
-  const drag = pick({ 'thin-gaseous': 0.02, 'dense-supercritical': 0.15, 'shallow-marine': 0.1, 'deep-abyssal': 0.2 }, p.fluidDensity); why.drag = `${p.fluidDensity}: the denser the fluid the more of any motion it takes`;
-  const accretion = pick({ 'thin-gaseous': 0.02, 'dense-supercritical': 0.12, 'shallow-marine': 0.08, 'deep-abyssal': 0.1 }, p.fluidDensity); why.accretion = `${p.fluidDensity}: a dense fluid has more to draw in as a piece expands`;
-  const mediumDensity = pick({ 'thin-gaseous': 0.05, 'dense-supercritical': 0.9, 'shallow-marine': 0.6, 'deep-abyssal': 1.1 }, p.fluidDensity); why.mediumDensity = `${p.fluidDensity}: what a piece draws in carries this density with it`;
-  const stick = pick({ 'carbon-neutral': 0.2, 'silica-heavy': 0.6, 'ferrous-alkaline': 0.4, 'evaporite-brine': 0.3 }, p.mineralPrecipitation); why.stick = `${p.mineralPrecipitation}: how much a meeting between pieces stays with them as heat instead of bouncing`;
-  const fidelity = pick({ 'molecular-nucleic': 0.98, 'mineral-epitaxy': 0.9, 'hydrological-imprinting': 0.75, 'symbiotic-inoculation': 0.85 }, p.inheritanceChannel); why.fidelity = `${p.inheritanceChannel}: how exactly a division copies what the parent carried`;
-  const cooling = pick({ 'rapid-weathering': 0.5, 'mineralizing-preservation': 0.2, 'glass-static': 0.05 }, p.dissipationRate); why.cooling = `${p.dissipationRate}: how fast what is unmaintained gives up its heat`;
+  const coupling = pick({ 'aqueous-rapid': 0.8, 'viscous-hydrocarbon': 0.5, 'ammoniacal': 0.6, 'vapor-sparse': 0.2 }, p.fluidMedium); why['coupling'] = `${p.fluidMedium}: a fast solvent hands spin from piece to piece, a sparse vapor barely does`;
+  const mediumViscosity = pick({ 'aqueous-rapid': 0.2, 'viscous-hydrocarbon': 1.0, 'ammoniacal': 0.5, 'vapor-sparse': 0.05 }, p.fluidMedium); why['mediumViscosity'] = `${p.fluidMedium}: what a piece draws in carries this viscosity with it`;
+  const drag = pick({ 'thin-gaseous': 0.02, 'dense-supercritical': 0.15, 'shallow-marine': 0.1, 'deep-abyssal': 0.2 }, p.fluidDensity); why['drag'] = `${p.fluidDensity}: the denser the fluid the more of any motion it takes`;
+  const accretion = pick({ 'thin-gaseous': 0.02, 'dense-supercritical': 0.12, 'shallow-marine': 0.08, 'deep-abyssal': 0.1 }, p.fluidDensity); why['accretion'] = `${p.fluidDensity}: a dense fluid has more to draw in as a piece expands`;
+  const mediumDensity = pick({ 'thin-gaseous': 0.05, 'dense-supercritical': 0.9, 'shallow-marine': 0.6, 'deep-abyssal': 1.1 }, p.fluidDensity); why['mediumDensity'] = `${p.fluidDensity}: what a piece draws in carries this density with it`;
+  const stick = pick({ 'carbon-neutral': 0.2, 'silica-heavy': 0.6, 'ferrous-alkaline': 0.4, 'evaporite-brine': 0.3 }, p.mineralPrecipitation); why['stick'] = `${p.mineralPrecipitation}: how much a meeting between pieces stays with them as heat instead of bouncing`;
+  const fidelity = pick({ 'molecular-nucleic': 0.98, 'mineral-epitaxy': 0.9, 'hydrological-imprinting': 0.75, 'symbiotic-inoculation': 0.85 }, p.inheritanceChannel); why['fidelity'] = `${p.inheritanceChannel}: how exactly a division copies what the parent carried`;
+  const cooling = pick({ 'rapid-weathering': 0.5, 'mineralizing-preservation': 0.2, 'glass-static': 0.05 }, p.dissipationRate); why['cooling'] = `${p.dissipationRate}: how fast what is unmaintained gives up its heat`;
   const inject = (round: number, rnd: () => number) => p.energyFlux === 'high-periodic' ? 0.5 * (1 + 0.8 * Math.sin((2 * Math.PI * round) / 3))
     : p.energyFlux === 'steady-thermal' ? 0.5 : p.energyFlux === 'chaotic-flaring' ? 0.15 + 1.5 * rnd() * rnd() : 0.15;
-  why.inject = `${p.energyFlux}: ${p.energyFlux === 'high-periodic' ? 'feeds in on a beat' : p.energyFlux === 'steady-thermal' ? 'feeds in steadily' : p.energyFlux === 'chaotic-flaring' ? 'feeds in in irregular flares' : 'feeds in only a little, from below'}`;
+  why['inject'] = `${p.energyFlux}: ${p.energyFlux === 'high-periodic' ? 'feeds in on a beat' : p.energyFlux === 'steady-thermal' ? 'feeds in steadily' : p.energyFlux === 'chaotic-flaring' ? 'feeds in in irregular flares' : 'feeds in only a little, from below'}`;
   return { coupling, drag, stick, fidelity, cooling, accretion, mediumDensity, mediumViscosity, inject, why };
 }
 

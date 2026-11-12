@@ -130,3 +130,13 @@ the existing routes): a number field for the world seed, a select for the end-st
 (`TELOS_POINTS`, plus "none"), the sheet from `renderTrial(cafTrial(seed, telosId))` in a `<pre>`,
 a list from `surveyWorlds(seed, 20)` whose lines set the seed when clicked, and `recurringFaults()`
 as a short table. Read-only. It must not touch any saved book.
+
+## The lab page (built; no Lovable build step needed beyond loading it)
+
+`/caf-lab` (`src/routes/caf-lab.tsx`, text from `lab-report.ts`) runs ONE world from the IAS up, live, and prints: the trial sheet, the glob cascade (rejected posits, telos guesses), the biology (does exchange arise; sexual or clonal), the phoneme lineage, a sample of coined words, and the generated telos seeds (whole-people stories, kinds of people joined to the biology, and whole-world seeds). Pick a world seed and an end-state point; "Copy everything" copies the whole text. Nothing is saved or changed. `routeTree.gen.ts` has a hand-mirrored `/caf-lab` entry (the router regenerates it on build); if Lovable reports a route error, delete that entry and let it regenerate. DO NOT edit `src/lib/*lineage*.ts`, `glob-cascade.ts`, `free-attributes.ts` or `src/lib/caf/*` unless Tony asks; they are verified by `src/test/*` and rewriting them silently changes every world.
+
+### Where the engine now stands (so Lovable need not rediscover it)
+
+- WIRED into live books: coined lexicon words (`lexicon-coinage.ts`, used by `replicators.ts`, `cultural-speciation.ts`, `transmission.ts`).
+- STANDALONE (read by the lab only, not by any game system): glob cascade, biology, free attributes, phoneme lineage, narrative grammar, kind seeds, world seeds, body/channels join. Wiring any of these changes every existing book; wait for Tony to name the piece.
+- Decisions Tony has given for kinship (not built yet): clones are identical at first with differences by mutation (like plants); family bonds form by choice when members live among one another; two sexes; in worlds that have both, clones act as a third sex.

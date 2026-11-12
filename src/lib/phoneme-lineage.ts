@@ -49,12 +49,12 @@ export const featuresOf = (body: SapientBody, channel: Channel, unit: string): F
 };
 /** Effort of making a unit: marked values cost more (least effort). Approximate. */
 const COST: Record<string, number> = { dorsal: 0.3, nasal: 0.1, close: 0.1, back: 0.1, space: 0.2, head: 0.1, spread: 0.1, point: 0.1, fist: 0.05, click: 0.3 };
-export const costOf = (f: Features) => Object.values(f).reduce((n, v) => n + (COST[v] ?? 0), 0) + (f.click ? COST.click! : 0);
+export const costOf = (f: Features) => Object.values(f).reduce((n, v) => n + (COST[v] ?? 0), 0) + (f['click'] ? COST['click']! : 0);
 /** How well a unit carries to a listener at a distance, 0..1. `dense`: low sounds travel far in a dense medium. */
 export function carryOf(channel: Channel, f: Features, dense: boolean): number {
-  if (channel === 'voice') return Math.min(1, (f.height === 'open' ? 0.5 : 0.2) + (f.manner === 'plosive' ? 0.3 : dense ? 0.4 : 0.1) + (f.back === 'back' && dense ? 0.1 : 0));
+  if (channel === 'voice') return Math.min(1, (f['height'] === 'open' ? 0.5 : 0.2) + (f['manner'] === 'plosive' ? 0.3 : dense ? 0.4 : 0.1) + (f['back'] === 'back' && dense ? 0.1 : 0));
   if (channel === 'click') return 0.7;
-  if (channel === 'sign') return (({ space: 1, head: 0.6, chest: 0.3 } as Record<string, number>)[f.place ?? ''] ?? 0.3) * 0.5 + (({ spread: 1, flat: 0.7, point: 0.5, fist: 0.3 } as Record<string, number>)[f.shape ?? ''] ?? 0.3) * 0.5;
+  if (channel === 'sign') return (({ space: 1, head: 0.6, chest: 0.3 } as Record<string, number>)[f['place'] ?? ''] ?? 0.3) * 0.5 + (({ spread: 1, flat: 0.7, point: 0.5, fist: 0.3 } as Record<string, number>)[f['shape'] ?? ''] ?? 0.3) * 0.5;
   return 0; // touch needs contact: it cannot reach across a distance
 }
 const dist = (a: Features, b: Features) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0; for (const x of k) if (a[x] !== b[x]) d++; return d / k.size; };
@@ -116,9 +116,9 @@ export function phonemeLineage(worldSeed: string | number, body: SapientBody, pa
   // bound to the voice for as long as the body has one that carries; selection may reshape it, not move it.
   const feedNeed = needs.find(n => n.id === 'feed');
   if (fs && open.includes('voice') && feedNeed) feedNeed.wants = [...feedNeed.wants, 'channel:voice'];
-  if (fs && open.includes('voice') && root.forms.feed) {
+  if (fs && open.includes('voice') && root.forms['feed']) {
     const fresh = Array.from(new Set([fs.spelled, ...inventory.voice]));
-    inventory.voice = fresh; root.forms.feed = { channel: 'voice', units: [fs.spelled, fs.spelled] };
+    inventory.voice = fresh; root.forms['feed'] = { channel: 'voice', units: [fs.spelled, fs.spelled] };
   }
 
   const fitness = (r: Repertoire): Fitness => {
@@ -135,13 +135,13 @@ export function phonemeLineage(worldSeed: string | number, body: SapientBody, pa
       parts[n.id] = carried < CARRY_FLOOR || wrongChannel ? 0 : w.reduce((a, b) => a + b, 0) / w.length;
     }
     const used = Object.values(r.forms).flatMap(f => f.units.map(u => featuresOf(body, f.channel, u)));
-    parts.cost = used.length ? used.reduce((a, b) => a + costOf(b), 0) / used.length : 0;
-    parts.inventory = CHANNELS.reduce((n, c) => n + r.inventory[c].length, 0);
+    parts['cost'] = used.length ? used.reduce((a, b) => a + costOf(b), 0) / used.length : 0;
+    parts['inventory'] = CHANNELS.reduce((n, c) => n + r.inventory[c].length, 0);
     const served = needs.reduce((a, n) => a + (parts[n.id] ?? 0), 0) / needs.length;
     // Each channel in use is a whole separate system to keep up (economy, Martinet 1955), so a need
     // moves to a new channel only when that pays for the upkeep -- not as a free way to stay apart.
-    parts.channels = CHANNELS.filter(c => Object.values(r.forms).some(f => f.channel === c)).length;
-    return { score: served - 0.25 * parts.cost! - 0.02 * parts.inventory! - 0.06 * parts.channels, parts };
+    parts['channels'] = CHANNELS.filter(c => Object.values(r.forms).some(f => f.channel === c)).length;
+    return { score: served - 0.25 * parts['cost']! - 0.02 * parts['inventory']! - 0.06 * parts['channels'], parts };
   };
 
   const vary = (r: Repertoire, rnd: () => number): { traits: Repertoire; change: string } | undefined => {
