@@ -35,6 +35,8 @@ describe('native civilization entry and historical webs', () => {
     expect(playbackDecision(2, 3, false, true, false)).toBe('enter');
     expect(playbackDecision(2, 3, false, true, true)).toBe('wait');
     expect(playbackDecision(2, 3, true, true, false)).toBe('wait');
+    expect(playbackDecision(2, 3, false, true, false, new Set(['last']), ['first', 'middle', 'last'])).toBe('wait');
+    expect(playbackDecision(2, 3, false, true, false, new Set(['first', 'middle', 'last']), ['first', 'middle', 'last'])).toBe('enter');
   });
   it('uses only seeded IAS addresses and identifies people through descended signal units', () => {
     expect(Object.values(w.descent.pav.citation).every(c => c.cite.startsWith('ias:11:'))).toBe(true);
@@ -63,6 +65,9 @@ describe('native civilization entry and historical webs', () => {
     const frames = nativeGenesisHistory(w).frames, ids = new Set(frames.flatMap(f => f.sourceIds));
     for (const r of w.descent.records) expect(ids.has(r.id), r.id).toBe(true);
     expect(nativeEncounterFrames(w).map(f => f.id)).toEqual(w.episodes.map(e => e.id));
+    const generations = frames.filter(f => f.epoch === 'Ecological radiation').map(f => Number(f.id.split(':').at(-1)));
+    expect(generations[0]).toBe(0);
+    expect(generations).toEqual([...generations].sort((a, b) => a - b));
   });
   it('saves native testimony separately and restores the exact world', async () => {
     const saved = { ...w, replayComplete: true, notebook: [{ personId: w.people[0]?.id ?? '', storyId: w.people[0]?.stories[0]?.id ?? '' }] };

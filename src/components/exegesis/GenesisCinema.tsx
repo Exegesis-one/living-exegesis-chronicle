@@ -57,13 +57,18 @@ function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) 
 export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean }) {
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(1), [ancestry, setAncestry] = useState(false);
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
-  const entered = useRef(false);
+  const entered = useRef(false), completed = useRef(new Set<string>());
   useEffect(() => {
-    const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap));
-    if (!frame || decision === 'wait') return;
+    if (!frame || paused) return;
     const timer = setTimeout(() => {
+      completed.current.add(frame.id);
+      const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
       if (decision === 'advance') setIndex(i => i + 1);
-      else if (!entered.current) { entered.current = true; onEnter(); }
+      else if (decision === 'wait' && ready && !blocked && !frames.some(f => f.gap)) {
+        const missing = frames.findIndex(f => !completed.current.has(f.id));
+        if (missing >= 0) setIndex(missing);
+      }
+      else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
     }, frameDuration(frame) / speed);
     return () => clearTimeout(timer);
   }, [paused, speed, index, frame, frames, ready, blocked, onEnter]);
