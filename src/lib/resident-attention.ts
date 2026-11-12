@@ -95,6 +95,21 @@ function episodeAccount(e: WorldEvent, c: CharacterCard, s?: AmnesiacState): str
   }).slice(0, 2).join(' ');
   return [role, own.length ? `My words in that hearing were ${own.join(' ')}` : '', stance, `The record says: “${clean(e.text)}”.`].filter(Boolean).join(' ');
 }
+
+/** A guess about another person, built only from what the speaker can see of them: trade, hunger, bond, kin. Labelled as a guess, never as their testimony. */
+function inferAbout(s: AmnesiacState, c: CharacterCard, p: CharacterCard, e: WorldEvent): string {
+  const n = nameOf(p), trade = clean(tradeOf(p)).toLowerCase(), m = p.life ? moodOf(p) : undefined;
+  const b = c.bonds?.[p.id] ?? 0, kin = c.kin?.parents?.includes(p.id) ? 'my own parent' : c.kin?.children?.includes(p.id) ? 'my own child' : c.kin?.spouseId === p.id ? 'my spouse' : '';
+  const actor = e.actorId === p.id || (!e.actorId && e.text.startsWith(n)), target = e.targetId === p.id;
+  const who = `${n}${trade ? `, the ${trade},` : ''}`;
+  const need = m?.sustenance === 'famished' ? 'there was nothing in their pot' : m?.sustenance === 'straitened' ? 'their meals had been stretched thin' : m?.temper === 'aggrieved' ? 'they had been nursing a grudge' : m?.morale === 'distressed' || m?.morale === 'weary' ? 'they had been worn down for a while' : '';
+  const motive = actor
+    ? (e.kind === 'crime' ? `If you ask me, ${who} did it because ${need || (trade ? `a ${trade} sees chances the rest of us walk past` : 'the chance was there')}.` : `${who} had a hand in it, and ${need ? `I think it was because ${need}` : 'I took it as their own business'}.`)
+    : target ? `It fell on ${who}${need ? `, and ${need} already` : ''}; I would guess they remember it less kindly than I do.`
+    : `${who} saw it too${need ? `, though ${need}, so it may have weighed on them more` : ''}.`;
+  const tie = kin ? ` ${n} is ${kin}, so I watch what they do closer than most.` : b < 0 ? ` We are not on good terms, so take my reading of them with salt.` : b > 0 ? ` I think well of ${n}, so maybe I am too kind.` : '';
+  return `${motive}${tie} That is my guess, not their telling — [${n}|person-${p.id}] would put it their own way.`;
+}
 /** Third parties need their own citation edge: arbiter, hearing speaker, or witness of a nearby event sharing a participant. */
 function thirdParties(s: AmnesiacState, e: WorldEvent, c: CharacterCard): { p: CharacterCard; why: string; source: WorldEvent }[] {
   const inEvent = new Set([c.id, ...(e.witnesses ?? [])]);
@@ -159,11 +174,11 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
     const extra=thirdParties(s,e,c), absent=(e.witnesses??[]).filter(id=>id!==c.id&&!contacts.some(p=>p.id===id)).flatMap(id=>s.characters.filter(p=>p.id===id&&p.diedAt!==undefined));
     const refs=contacts.map(p=>`[${nameOf(p)}|person-${p.id}]`);
     const dead=absent.length&&!contacts.length?` ${absent.map(nameOf).join(' and ')} ${absent.length===1?'has':'have'} died since; no one else recorded there is living.`:'';
-    const third=extra.map(x=>` [${nameOf(x.p)}|person-${x.p.id}] ${x.why}; their account may reach past mine.`).join('');
-    add(id,episodeLabel(e),`${episodeAccount(e,c,s)}${dead}${refs.length?` ${refs.join(' and ')} ${refs.length===1?'was':'were'} also recorded there; ask what ${refs.length===1?'they remember':'each remembers'}. I cannot speak for them.`:''}${third}`, 'history',[source('ledger',e.id,e.text),...extra.filter(x=>x.source.id!==e.id).map(x=>source('ledger',x.source.id,x.source.text))],adverse(e));
+    const third=extra.map(x=>` [${nameOf(x.p)}|person-${x.p.id}] ${x.why}; I would guess they know the part I missed.`).join('');
+    add(id,episodeLabel(e),`${episodeAccount(e,c,s)}${dead}${contacts.length?` ${contacts.map(p=>inferAbout(s,c,p,e)).join(' ')}`:''}${third}`, 'history',[source('ledger',e.id,e.text),...extra.filter(x=>x.source.id!==e.id).map(x=>source('ledger',x.source.id,x.source.text))],adverse(e));
     for(const p of [...contacts,...extra.map(x=>x.p)]) {
       const pid=`person-${p.id}`, x=extra.find(x=>x.p.id===p.id);
-      if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),x?`${nameOf(p)} ${x.why} — “${clean(x.source.text)}”. Ask ${nameOf(p)}; I cannot speak for them.`:`${nameOf(p)} was recorded alongside me in “${clean(e.text)}”. Ask ${nameOf(p)} what they remember; I cannot speak for them.`, 'history',[source('ledger',(x?.source??e).id,(x?.source??e).text)],false,p.id);
+      if(!nodes.some(n=>n.id===pid)) add(pid,nameOf(p),x?`${nameOf(p)} ${x.why}, after “${clean(x.source.text)}”. ${inferAbout(s,c,p,x.source)}`:inferAbout(s,c,p,e), 'history',[source('ledger',(x?.source??e).id,(x?.source??e).text)],false,p.id);
       edges.push({from:id,to:pid,weight:.4,mode:'associative'});
     }
   }
