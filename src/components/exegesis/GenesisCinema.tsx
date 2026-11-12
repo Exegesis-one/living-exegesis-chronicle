@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, FastForward, ArrowRight, RotateCcw, GitBranch } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
+import type { PrimitiveMark } from '@/lib/genesis-primitives';
+
+function Mark({ mark }: { mark: PrimitiveMark }) {
+  const { kind, x, y, size: r, angle } = mark;
+  const shape = kind === 'envelope' ? <ellipse rx={r} ry={r * 0.8} />
+    : kind === 'template' ? <path d={`M ${-r} 0 Q 0 ${-r} ${r} 0 Q 0 ${r} ${-r} 0 M 0 ${-r / 2} L 0 ${r / 2}`} />
+    : kind === 'compartment' ? <ellipse rx={r} ry={r * 0.65} />
+    : kind === 'catalyst' ? <path d={`M 0 ${-r} L ${r} 0 L 0 ${r} L ${-r} 0 Z`} />
+    : kind === 'axis' ? <path d={`M 0 ${-r} Q 8 0 0 ${r}`} />
+    : kind === 'tether' ? <path d={`M 0 0 Q ${-r / 3} ${-r / 2} 0 ${-r} M 0 ${-r} l -5 -5 m 5 5 l 5 -5`} />
+    : kind === 'module' ? <path d={`M ${-r} 0 Q 0 ${-r / 2} ${r} 0 Q 0 ${r / 2} ${-r} 0`} />
+    : kind === 'aperture' ? <path d={`M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0 M ${-r} 4 L ${r} 4`} />
+    : <path d={`M ${-r} ${-r / 2} L ${r} ${r / 2} M ${-r} 0 L ${r} ${r} M ${-r} ${r / 2} L ${r} ${-r / 2}`} />;
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`} className={`genesis-mark genesis-${kind}`} data-primitive={kind}>{shape}</g>;
+}
+const position = (i: number, count: number) => {
+  if (count === 1) return { x: 500, y: 330 };
+  const columns = Math.ceil(Math.sqrt(count * 1.5)), rows = Math.ceil(count / columns);
+  return { x: 80 + (i % columns) * 840 / Math.max(1, columns - 1), y: 90 + Math.floor(i / columns) * 480 / Math.max(1, rows - 1) };
+};
+function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) {
+  const [box, setBox] = useState([0, 0, 1000, 660]);
+  const current = useRef([0, 0, 1000, 660]);
+  useEffect(() => {
+    const count = frame.compositions.length, focus = position(Math.min(frame.focus, Math.max(0, count - 1)), count);
+    const close = count > 1 && index % 3 !== 0;
+    const width = close ? Math.max(220, 1000 / Math.sqrt(count) * 3) : 1000;
+    const target = close ? [focus.x - width / 2, focus.y - width * 0.33, width, width * 0.66] : [0, 0, 1000, 660];
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { current.current = target; setBox(target); return; }
+    const from = [...current.current]; let start: number | undefined; let request = 0;
+    const animate = (time: number) => {
+      start ??= time; const t = Math.min(1, (time - start) / 700), ease = t * t * (3 - 2 * t);
+      current.current = target.map((v, i) => (from[i] ?? v) + (v - (from[i] ?? v)) * ease);
+      setBox(current.current); if (t < 1) request = requestAnimationFrame(animate);
+    };
+    request = requestAnimationFrame(animate); return () => cancelAnimationFrame(request);
+  }, [frame, index]);
+  return <svg className="genesis-plate" viewBox={box.join(' ')} role="img" aria-label={`${frame.epoch}: ${frame.label}`}>
+    <defs><pattern id="genesis-lines" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M 0 28 L 28 0" className="genesis-hatching" /></pattern></defs>
+    <rect x="-1000" y="-1000" width="3000" height="3000" fill="url(#genesis-lines)" />
+    {frame.compositions.map((c, i) => {
+      const p = position(i, frame.compositions.length), scale = frame.compositions.length > 32 ? 0.5 : frame.compositions.length === 1 ? 3 : 1.4;
+      return <g key={c.id} transform={`translate(${p.x} ${p.y}) scale(${scale})`} data-entity={c.id}>
+        {c.marks.map(mark => <Mark key={mark.id} mark={mark} />)}
+        {frame.compositions.length < 10 && <text y="70" textAnchor="middle" className="genesis-specimen-id">{c.id}</text>}
+      </g>;
+    })}
+    {!frame.compositions.length && <path d="M 270 360 L 450 360 M 550 360 L 730 360 M 480 330 L 520 390 M 480 390 L 520 330" className="genesis-missing-edge" />}
+  </svg>;
+}
+
+const duration = (f: GenesisFrame) => f.gap ? 4500 : f.epoch === 'Physical descent' ? 1400 : f.epoch === 'Biological inheritance' ? 70 : f.epoch === 'Signals and distinctions' ? 180 : 450;
+export function GenesisCinema({ history, records, progress, ready, onEnter }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void }) {
+  const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(1), [ancestry, setAncestry] = useState(false);
+  const frames = [...(history?.frames ?? []), ...records], frame = frames[index];
+  useEffect(() => {
+    if (paused || !frame || index >= frames.length - 1) return;
+    const timer = setTimeout(() => setIndex(i => i + 1), duration(frame) / speed);
+    return () => clearTimeout(timer);
+  }, [paused, speed, index, frame, frames.length]);
+  const parentIds = new Set(frame?.compositions.flatMap(c => c.parentIds) ?? []);
+  const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
+  return <main className="genesis-page">
+    <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
+    <div className="genesis-title"><div><p className="genesis-eyebrow">{frame?.epoch ?? 'Genesis'}</p><h2>{frame?.label ?? 'The first pattern'}</h2></div><span className="genesis-seed">{index + 1} / {Math.max(1, frames.length)}</span></div>
+    <div className="genesis-split">
+      <section className="genesis-scene">{frame ? <DescentPlate frame={frame} index={index} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
+        <div className="genesis-scene-caption"><span>{frame?.compositions.length ?? 0} recorded forms</span><span>{frame?.gap ? 'Unconnected model boundary' : 'Descent record'}</span></div>
+      </section>
+      <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
+        <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{frame?.detail ?? 'Preparing the recorded descent.'}</p>
+        <div className="genesis-sources"><h4>Record addresses</h4><div>{frame?.sourceIds.slice(0, 24).map(id => <span key={id}>{id}</span>)}{(frame?.sourceIds.length ?? 0) > 24 && <span>+ {(frame?.sourceIds.length ?? 0) - 24} in this frame</span>}</div></div>
+        <Button variant="ghost" className="genesis-ancestry-toggle" onClick={() => setAncestry(v => !v)} aria-expanded={ancestry}><GitBranch size={15} /> Parent records</Button>
+        {ancestry && <div className="genesis-parent-records">{parents.length ? parents.map(p => <Button key={p.id} variant="link" onClick={() => { setPaused(true); setIndex(frames.indexOf(p)); }}>{p.label}</Button>) : <p>No recorded parent edge in this model.</p>}</div>}
+      </aside>
+    </div>
+    <footer className="genesis-footer"><div className="genesis-controls">
+      <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>
+      <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 1 ? 4 : v === 4 ? 16 : 1)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
+      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
+    </div><div className="genesis-progress"><span>{ready ? 'World recorded' : 'World developing'} · {Math.round(progress * 100)}%</span><progress value={progress} max={1} aria-label="World preparation" /></div>
+    {ready && <Button onClick={onEnter} className="genesis-enter">Awaken <ArrowRight size={16} /></Button>}</footer>
+  </main>;
+}

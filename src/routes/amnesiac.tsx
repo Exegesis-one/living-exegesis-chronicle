@@ -1,15 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CharacterRegister } from "@/components/exegesis/CharacterRegister";
-import { GenesisShuffle } from "@/components/exegesis/GenesisShuffle";
+import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { beginSteps, type AmnesiacState } from "@/lib/amnesiac";
 import { schoolingOf } from "@/lib/education";
 import { colloquyOf } from "@/lib/colloquy";
 import { loadLocalBook, saveLocalBook } from "@/lib/book-storage";
 import { loadLexicon } from "@/lib/lexicon";
 import { trainCivic } from "@/lib/civic-learning";
-import { glimpsesOf, type Glimpse } from "@/lib/genesis-glimpses";
-import { protagonistOf } from "@/lib/room-projection";
+import { genesisHistory, recordedGenesisFrames, type GenesisHistory, type GenesisFrame } from "@/lib/genesis-history";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
@@ -26,56 +25,50 @@ export const Route = createFileRoute("/amnesiac")({
 });
 
 const tick = () => new Promise(r => setTimeout(r, 0));
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const hasBook = (s: AmnesiacState | null): s is AmnesiacState => !!s && (s.rolls > 0 || s.characters.length > 0);
 
 function Page() {
-  const [glimpses, setGlimpses] = useState<Glimpse[]>([]);
+  const [history, setHistory] = useState<GenesisHistory | null>(null);
+  const [records, setRecords] = useState<GenesisFrame[]>([]);
   const [progress, setProgress] = useState(0);
-  const [final, setFinal] = useState<Glimpse | undefined>();
+  const [prepared, setPrepared] = useState<AmnesiacState | null>(null);
   const [world, setWorld] = useState<AmnesiacState | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    const look = (st: AmnesiacState) => { if (active) setGlimpses(glimpsesOf(st)); };
-    const awaken = async (st: AmnesiacState) => {
-      const me = protagonistOf(st);
-      if (me && active) setFinal({ id: me.id, kind: "person", seed: me.id });
-      await wait(1600);
-      if (active) setWorld(st);
-    };
     (async () => {
-      await loadLexicon(p => active && setProgress(p * 0.05));
       const saved = await loadLocalBook().catch(() => null);
-      if (hasBook(saved)) { look(saved); setProgress(1); await wait(1800); return awaken(saved); }
+      if (!active) return;
+      if (hasBook(saved)) { setWorld(saved); return; }
+      await loadLexicon(p => active && setProgress(p * 0.05));
+      if (!active) return;
       const steps = beginSteps();
       let st: AmnesiacState;
-      let n = 0;
       for (;;) {
+        if (!active) return;
         const r = steps.next();
         if (r.done) { st = r.value; break; }
-        if (n++ % 4 === 0) look(r.value.state);
+        if (r.value.stage === 'books') setHistory(genesisHistory(r.value.state));
         if (active) setProgress(0.05 + r.value.progress * 0.65);
         await tick();
       }
-      look(st);
-      st.characters.forEach((pupil, i) => { schoolingOf(st, pupil); if (i % 6 === 5 && active) setProgress(0.7 + (i / st.characters.length) * 0.12); });
+      for (const [i, pupil] of st.characters.entries()) { if (!active) return; schoolingOf(st, pupil); if (i % 6 === 5) { setProgress(0.7 + (i / st.characters.length) * 0.12); await tick(); } }
       await tick();
       for (const c of st.world?.communities ?? []) { colloquyOf(st, c.id); await tick(); }
       const training = trainCivic(st);
       for (;;) {
+        if (!active) return;
         const r = training.next();
         if (r.done) { st = r.value; break; }
         if (active) setProgress(0.9 + r.value.completed / Math.max(1, r.value.total) * 0.1);
         await tick();
       }
       await saveLocalBook(st);
-      if (active) setProgress(1);
-      return awaken(st);
+      if (active) { setRecords(recordedGenesisFrames(st)); setProgress(1); setPrepared(st); }
     })().catch(() => active && setError("The world could not be opened."));
     return () => { active = false; };
   }, []);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
   if (world) return <CharacterRegister initial={world} />;
-  return <GenesisShuffle glimpses={glimpses} progress={progress} final={final} />;
+  return <GenesisCinema history={history} records={records} progress={progress} ready={!!prepared} onEnter={() => { if (prepared) setWorld(prepared); }} />;
 }
