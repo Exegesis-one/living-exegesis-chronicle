@@ -5,6 +5,7 @@ import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
 import type { PrimitiveMark } from '@/lib/genesis-primitives';
 import { frameDuration, playbackDecision } from '@/lib/genesis-playback';
 import { WorldCanvas } from './WorldCanvas';
+import { glossText } from '@/lib/native-gloss';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 function Mark({ mark }: { mark: PrimitiveMark }) {
@@ -80,7 +81,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
-    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'Primordial matter' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? 'One body divides' : frame?.label ?? 'The first pattern'}</h2></div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
+    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'Primordial matter' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? 'One body divides' : glossText(frame?.label ?? 'The first pattern')}</h2></div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
     <div className="genesis-split">
       <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
         {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
@@ -88,7 +89,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
         <div className="genesis-scene-caption"><span>{prologue ? 'Seeded primordial flow' : `${frame?.compositions.length ?? 0} recorded forms magnified`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
-        <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{frame?.detail ?? 'Preparing the recorded descent.'}</p>
+        <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{glossText(frame?.detail ?? 'Preparing the recorded descent.')}</p>
         <div className="genesis-sources"><h4>Record addresses</h4><div>{frame?.sourceIds.slice(0, 24).map((id, i) => <span key={`${id}:${i}`}>{id}</span>)}{(frame?.sourceIds.length ?? 0) > 24 && <span>+ {(frame?.sourceIds.length ?? 0) - 24} in this frame</span>}</div></div>
         <Button variant="ghost" className="genesis-ancestry-toggle" onClick={() => setAncestry(v => !v)} aria-expanded={ancestry}><GitBranch size={15} /> Parent records</Button>
         {ancestry && <div className="genesis-parent-records">{parents.length ? parents.map(p => <Button key={p.id} variant="link" onClick={() => { setPaused(true); setIndex(frames.indexOf(p)); }}>{p.label}</Button>) : <p>No recorded parent edge in this model.</p>}</div>}

@@ -94,7 +94,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const cells = [home, ...home.near.map(i => terrain.cells[i]!).sort((a, b) => b.moist - a.moist)].slice(0, spread);
       return cells.map((cell, k) => {
         const h = (n.generation * 977 + cell.id * 131 + k * 17) >>> 0, x = k ? cell.x + ((h % 100) / 100 - 0.5) * cell.r : p.x, y = k ? cell.y + (((h >>> 7) % 100) / 100 - 0.5) * cell.r : p.y;
-        const s = cell.r * (0.55 + n.traits.size * 0.7) * (k ? 0.75 : 1);
+        const s = cell.r * (0.95 + n.traits.size * 0.9) * (k ? 0.75 : 1);
         const cls = `world-${n.niche}${grazed.has(cell.id) ? ' world-grazed' : ''}${dead ? ' world-withered' : ''}`;
         const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(x, y, s, -Math.PI / 2 - 0.5 + (h % 10) / 10, 1 + Math.round(n.traits.branching * 1.6), growth)
           : n.niche === 'recycler' ? `M ${(x - s * 0.15).toFixed(1)} ${y.toFixed(1)} a ${(s * 0.15).toFixed(1)} ${(s * 0.15).toFixed(1)} 0 1 0 ${(s * 0.3).toFixed(1)} 0 a ${(s * 0.09).toFixed(1)} ${(s * 0.09).toFixed(1)} 0 1 0 ${(-s * 0.18).toFixed(1)} 0`
