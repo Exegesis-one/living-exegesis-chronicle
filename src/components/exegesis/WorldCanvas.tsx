@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
+import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, type Terrain } from '@/lib/world-canvas';
+import type { GenesisFrame } from '@/lib/genesis-history';
+import type { NativeCivilization } from '@/lib/native-civilization';
+
+const STEP = 0.025;
+type Cam = { x: number; y: number; width: number };
+
+/** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey }: {
+  seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
+  prologue: boolean; onPrologueDone: () => void; resetKey: number;
+}) {
+  const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrain] = useState<Terrain | null>(null);
+  const cam = useRef<Cam>({ x: 0, y: 0, width: 220 }), clock = useRef(0), carry = useRef(0), done = useRef(false);
+  const frozen = useRef<string[]>([]);
+  const [, setTick] = useState(0);
+  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
+  const state = canvasState(frames, prologue ? -1 : index);
+  const placed = useMemo(() => terrain && world ? placeLineages(terrain, world.descent.radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, world, seed]);
+  const sitePos = useMemo(() => {
+    const m = new Map<string, { x: number; y: number }>();
+    if (!terrain || !world) return m;
+    for (const [i, s] of world.sites.entries()) {
+      const p = placed?.get(s.ecologyId), c = terrain.cells[(i * 37) % Math.max(1, terrain.cells.length)];
+      m.set(s.id, p ? { x: p.x, y: p.y } : { x: c?.x ?? terrain.cx, y: c?.y ?? terrain.cy });
+    }
+    return m;
+  }, [terrain, world, placed]);
+  // Where the most change is happening right now, at this stage of the descent.
+  const target = useMemo((): Cam | null => {
+    if (!terrain) return null;
+    const R = terrain.radius, wide = { x: terrain.cx, y: terrain.cy, width: R * 2.5 };
+    if (state.stage === 'land') {
+      const k = Math.floor(state.land * terrain.edges.length), e = terrain.edges[Math.max(0, k - 1)], c = e ? terrain.cells[e.from] : undefined;
+      return index % 6 === 5 || !c ? wide : { x: c.x, y: c.y, width: R * 0.9 };
+    }
+    if (state.stage === 'life' && placed) {
+      const born = [...placed.values()].filter(p => p.node.generation === state.generation).sort((a, b) => b.node.population - a.node.population)[0];
+      return state.generation % 7 === 6 || !born ? wide : { x: born.x, y: born.y, width: R * (0.35 + (index % 3) * 0.15) };
+    }
+    const ep = world?.episodes.find(e => e.id === frames[index]?.id), actor = world?.people.find(p => p.id === ep?.actor);
+    const s = sitePos.get(ep?.visitSiteId ?? actor?.siteId ?? world?.sites[0]?.id ?? '');
+    return index % 8 === 7 || !s ? wide : { x: s.x, y: s.y, width: R * 0.4 };
+  }, [terrain, state.stage, state.land, state.generation, index, placed, world, frames, sitePos]);
+  useEffect(() => {
+    if (paused) return;
+    let last: number | undefined, req = 0;
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now;
+      const f = flow.current;
+      if (!done.current) {
+        // Fixed steps make the opening, and so the land it becomes, the same for a given world.
+        carry.current += dt;
+        while (carry.current >= STEP && f.time < PROLOGUE_SECONDS) { stepFlow(f, STEP); carry.current -= STEP; }
+        cam.current = { ...f.focus };
+        if (f.time >= PROLOGUE_SECONDS) {
+          done.current = true;
+          frozen.current = f.blobs.slice(1).map(b => blobPath(b, f.time));
+          setTerrain(settleTerrain(f)); onPrologueDone();
+        }
+      } else {
+        clock.current += dt;
+        const t = targetRef.current;
+        if (t) { const k = Math.min(1, dt * 0.6); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
+      }
+      setTick(n => n + 1);
+      req = requestAnimationFrame(loop);
+    };
+    req = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(req);
+  }, [paused, speed, onPrologueDone]);
+  const targetRef = useRef(target); targetRef.current = target;
+
+  const g = state.generation;
+  const life = useMemo(() => {
+    if (!placed || !terrain || state.stage === 'land') return null;
+    const alive = [...placed.values()].filter(p => aliveAt(p.node, g));
+    const withering = [...placed.values()].filter(p => p.node.extinctAt !== undefined && p.node.extinctAt <= g && p.node.extinctAt > g - 4);
+    const eaters = alive.filter(p => p.node.niche === 'ingestor').sort((a, b) => b.node.population - a.node.population).slice(0, 40);
+    const trails = eaters.map(p => {
+      const home = terrain.cells[p.cell]!, route = [home, ...home.near.slice(0, 3).map(i => terrain.cells[i]!)];
+      return { p, route, d: `M ${route.map(c => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')} Z` };
+    });
+    const grazed = new Set(trails.flatMap(t => t.route.map(c => c.id)));
+    const growers = [...alive.filter(p => p.node.niche !== 'ingestor').sort((a, b) => b.node.population - a.node.population).slice(0, 220), ...withering.slice(0, 30)];
+    const plants = growers.map(p => {
+      const n = p.node, cell = terrain.cells[p.cell]!, s = cell.r * (0.25 + n.traits.size * 0.55), dead = !aliveAt(n, g);
+      const growth = Math.min(1, (g - n.generation + 1) / 4), cls = `world-${n.niche}${grazed.has(p.cell) ? ' world-grazed' : ''}${dead ? ' world-withered' : ''}`;
+      const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(p.x, p.y, s, -Math.PI / 2 - 0.6 + ((n.id.length * 7) % 10) / 8, 1 + Math.round(n.traits.branching * 1.6), growth)
+        : n.niche === 'recycler' ? `M ${(p.x - s * 0.2).toFixed(1)} ${p.y.toFixed(1)} a ${(s * 0.2).toFixed(1)} ${(s * 0.2).toFixed(1)} 0 1 0 ${(s * 0.4).toFixed(1)} 0 a ${(s * 0.12).toFixed(1)} ${(s * 0.12).toFixed(1)} 0 1 0 ${(-s * 0.24).toFixed(1)} 0`
+        : matPath(p.x, p.y, s * (n.niche === 'microbe' ? 0.6 : 0.8), 6 + Math.round(n.traits.cohesion * 14 * growth), n.generation * 131 + p.cell);
+      return { id: n.id, d, cls, x: p.x, y: p.y };
+    });
+    return { plants, trails };
+  }, [placed, terrain, g, state.stage]);
+
+  const f = flow.current, c = cam.current, h = c.width * 0.66, half = c.width * 0.65;
+  const visible = (x: number, y: number, r = 0) => Math.abs(x - c.x) < half + r && Math.abs(y - c.y) < h + r;
+  const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
+  const revealed = terrain ? terrain.edges.slice(0, Math.floor(land * terrain.edges.length)) : [];
+  const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
+  const time = clock.current;
+  return <svg className="genesis-plate world-canvas" viewBox={`${c.x - c.width / 2} ${c.y - h / 2} ${c.width} ${h}`} role="img"
+    aria-label={terrain ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
+    {f.blobs.map((b, i) => {
+      if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
+      if (!terrain || b.id === 0) {
+        const inner = b.id > 0 && b.r / c.width > 0.012 ? cellInterior(b) : undefined;
+        return <g key={b.id}><path d={terrain && b.id === 0 ? frozen.current.length ? blobPath(b, f.time) : '' : blobPath(b, f.time)} className={`flow-blob flow-depth-${b.id === 0 ? 0 : 1 + (b.depth % 4)}`} style={{ strokeWidth: sw * (1 + b.flash * 2) }} />
+          {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
+          {inner?.bodies.map((o, k) => <circle key={`o${k}`} cx={o.x} cy={o.y} r={o.r} className="flow-organelle" />)}</g>;
+      }
+      // After the opening, the same cells become ground: membrane fades as height and water show.
+      const cell = terrain.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
+      const inner = b.r / c.width > 0.012 && land < 0.6 ? cellInterior(b) : undefined;
+      return <g key={b.id}>
+        <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: 1 - land * 0.75 }} />
+        <path d={frozen.current[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: land }} />
+        {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
+      </g>;
+    })}
+    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <line key={`e${e.from}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="world-channel" style={{ strokeWidth: Math.sqrt(e.acc) * terrain.radius / 400 }} /> : null; })}
+    {terrain && land > 0.5 && terrain.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
+    {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
+    {life?.trails.map(t => <path key={`t${t.p.node.id}`} d={t.d} className="world-trail" />)}
+    {life?.plants.map(p => visible(p.x, p.y, 40) ? <path key={p.id} d={p.d} className={`world-life ${p.cls}`} /> : null)}
+    {life?.trails.map(({ p, route }) => {
+      const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
+      const a = route[i % loop]!, b = route[(i + 1) % loop]!, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+      return visible(x, y, 20) ? <path key={`a${p.node.id}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" /> : null;
+    })}
+    {state.stage === 'people' && world && world.sites.map(s => {
+      const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
+      const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id);
+      return <g key={s.id}>
+        <circle cx={pos.x} cy={pos.y} r={R * (2.5 + Math.min(4, world.practices.length / 120))} className="world-worked" />
+        {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;
+          return <g key={p.id}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
+            <path d={`M ${x} ${y - R * 0.5} l 0 ${R * 0.7} M ${x - R * 0.3} ${y - R * 0.1} l ${R * 0.6} 0`} className="world-person" /></g>; })}
+      </g>;
+    })}
+    {ep && world && (() => {
+      const pa = world.people.find(p => p.id === ep.actor), pl = world.people.find(p => p.id === ep.listener);
+      const a = sitePos.get(ep.visitSiteId ?? pa?.siteId ?? ''), b = sitePos.get(pl?.siteId ?? '');
+      return a && b ? <path d={`M ${a.x} ${a.y} Q ${(a.x + b.x) / 2} ${Math.min(a.y, b.y) - 20} ${b.x} ${b.y}`} className={`world-contact${ep.success ? '' : ' world-contact-repair'}`} /> : null;
+    })()}
+  </svg>;
+}
