@@ -20,7 +20,7 @@
 // the people (the "sender" is the history's own fact), and the revision order below.
 import { hash, rng } from '../library';
 import { globCascade } from '../glob-cascade';
-import { biology } from '../organism-lineage';
+import { biology, type Biology } from '../organism-lineage';
 import { fillFree, type Filled } from '../free-attributes';
 import { planetaryAffordanceOf, type PlanetaryAffordanceVector } from '../planetary-affordance';
 import { positSapientBody, type PositedBody } from '../sapient-body';
@@ -29,13 +29,13 @@ import { readWorld, type WorldReading } from './world-reading';
 import { checkNeed, type NeedCheck, type NeedStatus } from './trial';
 import type { Need } from './telos';
 
-export interface History { worldSeed: number; pav: PlanetaryAffordanceVector; world: WorldReading; body: PositedBody; free: Filled[]; sexual: boolean }
+export interface History { worldSeed: number; pav: PlanetaryAffordanceVector; world: WorldReading; body: PositedBody; free: Filled[]; sexual: boolean; bio: Biology }
 export function historyOf(worldSeed: number): History {
   const pav = planetaryAffordanceOf({ worldSeed } as unknown as AmnesiacState), world = readWorld(pav);
   const body = positSapientBody(worldSeed, world.carrying);
   const free = fillFree(worldSeed, undefined, { world, body, pav }, {}, ['birth']);
   const bio = biology(worldSeed, globCascade(worldSeed, pav));
-  return { worldSeed, pav, world, body, free, sexual: bio.origin?.established !== undefined };
+  return { worldSeed, pav, world, body, free, sexual: bio.origin?.established !== undefined, bio };
 }
 
 type Pole = 'a' | 'b';
