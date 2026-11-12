@@ -16,7 +16,7 @@ export function radiationTelos(seedId: string) {
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600): Radiation {
-  const telos = radiationTelos(c.bioSeed.id), telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
+  const telos = radiationTelos(c.bioSeed.id); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
@@ -78,6 +78,16 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     for (const p of standing) if (!kept.has(p.id) && p.extinctAt === undefined) p.extinctAt = gen;
     for (const n of candidates.filter(n => n.generation === gen)) if (!kept.has(n.id)) n.extinctAt = gen;
     standing = keep;
+    // The forming world revises the telos: every 40 generations each weight bends toward what the
+    // standing eaters actually carry, so a pull the world never rewarded fades instead of persisting.
+    if (gen % 40 === 0) {
+      const eaters = standing.filter(n => n.niche === 'ingestor');
+      if (eaters.length) for (const k of TELOS_KEYS) {
+        const held = eaters.reduce((a, n) => a + n.traits[k], 0) / eaters.length;
+        telos[k] = Math.min(1, Math.max(0.2, telos[k] * 0.85 + (0.4 + held * 0.6) * 0.15));
+      }
+      telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
+    }
     // Viral escape AND reductive origins are separate events from actual hosts (Koonin et al. 2006,
     // multiple-origin hypotheses). No viruses precede a copying host.
     const viralDraw = rng(hash(`${c.bioSeed.id}:viral:${gen}`));
