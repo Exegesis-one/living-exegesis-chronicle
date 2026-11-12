@@ -82,5 +82,5 @@ function Page() {
   }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
   if (world) return <NativeWorld key={run} initial={world} onReplay={() => restart(false)} onNewWorld={() => restart(true)} />;
-  return <GenesisCinema history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
+  return <GenesisCinema key={run} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
 }
