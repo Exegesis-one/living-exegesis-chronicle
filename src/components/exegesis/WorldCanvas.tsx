@@ -85,14 +85,22 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       return { p, route, d: `M ${route.map(c => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')} Z` };
     });
     const grazed = new Set(trails.flatMap(t => t.route.map(c => c.id)));
-    const growers = [...alive.filter(p => p.node.niche !== 'ingestor').sort((a, b) => b.node.population - a.node.population).slice(0, 220), ...withering.slice(0, 30)];
-    const plants = growers.map(p => {
-      const n = p.node, cell = terrain.cells[p.cell]!, s = cell.r * (0.25 + n.traits.size * 0.55), dead = !aliveAt(n, g);
-      const growth = Math.min(1, (g - n.generation + 1) / 4), cls = `world-${n.niche}${grazed.has(p.cell) ? ' world-grazed' : ''}${dead ? ' world-withered' : ''}`;
-      const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(p.x, p.y, s, -Math.PI / 2 - 0.6 + ((n.id.length * 7) % 10) / 8, 1 + Math.round(n.traits.branching * 1.6), growth)
-        : n.niche === 'recycler' ? `M ${(p.x - s * 0.2).toFixed(1)} ${p.y.toFixed(1)} a ${(s * 0.2).toFixed(1)} ${(s * 0.2).toFixed(1)} 0 1 0 ${(s * 0.4).toFixed(1)} 0 a ${(s * 0.12).toFixed(1)} ${(s * 0.12).toFixed(1)} 0 1 0 ${(-s * 0.24).toFixed(1)} 0`
-        : matPath(p.x, p.y, s * (n.niche === 'microbe' ? 0.6 : 0.8), 6 + Math.round(n.traits.cohesion * 14 * growth), n.generation * 131 + p.cell);
-      return { id: n.id, d, cls, x: p.x, y: p.y };
+    const growers = [...alive.filter(p => p.node.niche !== 'ingestor').sort((a, b) => b.node.population - a.node.population).slice(0, 120), ...withering.slice(0, 30)];
+    const maxPop = Math.max(1, ...growers.map(p => p.node.population));
+    // A thriving lineage spreads over its own cell and the cells beside it: colonisation is visible.
+    const plants = growers.flatMap(p => {
+      const n = p.node, home = terrain.cells[p.cell]!, dead = !aliveAt(n, g), growth = Math.min(1, (g - n.generation + 1) / 4);
+      const spread = dead ? 1 : 1 + Math.round(5 * Math.sqrt(n.population / maxPop) * growth);
+      const cells = [home, ...home.near.map(i => terrain.cells[i]!).sort((a, b) => b.moist - a.moist)].slice(0, spread);
+      return cells.map((cell, k) => {
+        const h = (n.generation * 977 + cell.id * 131 + k * 17) >>> 0, x = k ? cell.x + ((h % 100) / 100 - 0.5) * cell.r : p.x, y = k ? cell.y + (((h >>> 7) % 100) / 100 - 0.5) * cell.r : p.y;
+        const s = cell.r * (0.55 + n.traits.size * 0.7) * (k ? 0.75 : 1);
+        const cls = `world-${n.niche}${grazed.has(cell.id) ? ' world-grazed' : ''}${dead ? ' world-withered' : ''}`;
+        const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(x, y, s, -Math.PI / 2 - 0.5 + (h % 10) / 10, 1 + Math.round(n.traits.branching * 1.6), growth)
+          : n.niche === 'recycler' ? `M ${(x - s * 0.15).toFixed(1)} ${y.toFixed(1)} a ${(s * 0.15).toFixed(1)} ${(s * 0.15).toFixed(1)} 0 1 0 ${(s * 0.3).toFixed(1)} 0 a ${(s * 0.09).toFixed(1)} ${(s * 0.09).toFixed(1)} 0 1 0 ${(-s * 0.18).toFixed(1)} 0`
+          : matPath(x, y, s * (n.niche === 'microbe' ? 0.5 : 0.65), 10 + Math.round(n.traits.cohesion * 22 * growth), h);
+        return { id: `${n.id}:${cell.id}`, d, cls, x, y };
+      });
     });
     return { plants, trails };
   }, [placed, terrain, g, state.stage]);
@@ -122,7 +130,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
       </g>;
     })}
-    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <line key={`e${e.from}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="world-channel" style={{ strokeWidth: Math.sqrt(e.acc) * terrain.radius / 400 }} /> : null; })}
+    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * terrain.radius / 1500 }} /> : null; })}
     {terrain && land > 0.5 && terrain.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
     {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
@@ -136,7 +144,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
       const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id);
       return <g key={s.id}>
-        <circle cx={pos.x} cy={pos.y} r={R * (2.5 + Math.min(4, world.practices.length / 120))} className="world-worked" />
+        <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" />
         {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;
           return <g key={p.id}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
             <path d={`M ${x} ${y - R * 0.5} l 0 ${R * 0.7} M ${x - R * 0.3} ${y - R * 0.1} l ${R * 0.6} 0`} className="world-person" /></g>; })}

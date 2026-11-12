@@ -384,9 +384,9 @@
 .world-ground-1 { fill:var(--paper-deep); fill-opacity:.7; }
 .world-ground-2 { fill:var(--paper-deep); fill-opacity:.95; }
 .world-ground-3 { fill:var(--ink); fill-opacity:.14; }
-.world-channel { stroke:var(--indigo); stroke-linecap:round; opacity:.75; fill:none; }
+.world-channel { stroke:var(--indigo); stroke-linecap:round; opacity:.5; fill:none; }
 .world-pool { fill:var(--indigo); fill-opacity:.28; stroke:var(--indigo); stroke-width:.4; vector-effect:non-scaling-stroke; }
-.world-life { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; stroke-width:1.1; }
+.world-life { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; stroke-width:1.3; }
 .world-harvester { stroke:var(--ink); }
 .world-microbe { stroke:var(--indigo); fill:none; vector-effect:non-scaling-stroke; stroke-width:.9; opacity:.8; }
 .world-recycler { stroke:var(--vermilion); opacity:.8; }
