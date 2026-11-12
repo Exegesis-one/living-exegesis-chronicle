@@ -89,7 +89,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
         <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{frame?.detail ?? 'Preparing the recorded descent.'}</p>
-        <div className="genesis-sources"><h4>Record addresses</h4><div>{frame?.sourceIds.slice(0, 24).map(id => <span key={id}>{id}</span>)}{(frame?.sourceIds.length ?? 0) > 24 && <span>+ {(frame?.sourceIds.length ?? 0) - 24} in this frame</span>}</div></div>
+        <div className="genesis-sources"><h4>Record addresses</h4><div>{frame?.sourceIds.slice(0, 24).map((id, i) => <span key={`${id}:${i}`}>{id}</span>)}{(frame?.sourceIds.length ?? 0) > 24 && <span>+ {(frame?.sourceIds.length ?? 0) - 24} in this frame</span>}</div></div>
         <Button variant="ghost" className="genesis-ancestry-toggle" onClick={() => setAncestry(v => !v)} aria-expanded={ancestry}><GitBranch size={15} /> Parent records</Button>
         {ancestry && <div className="genesis-parent-records">{parents.length ? parents.map(p => <Button key={p.id} variant="link" onClick={() => { setPaused(true); setIndex(frames.indexOf(p)); }}>{p.label}</Button>) : <p>No recorded parent edge in this model.</p>}</div>}
       </aside>
