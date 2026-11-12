@@ -158,7 +158,10 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
     const prior = expected && expected.form.join('|') !== e.form.join('|') ? expected.receiptId : undefined;
     if (prior) posit(actor, listener, 'kept-other-way', [prior], teacherOf(w, prior, listener.id)); else posit(actor, listener, 'unattending', []);
     // Self-report is learned: a listener who already ascribes inattention to others may now say it of themselves.
-    if ((listener.posits ?? []).some(p => p.state === 'unattending' && p.aboutId !== listener.id)) posit(listener, listener, 'unattending', (listener.posits ?? []).filter(p => p.state === 'unattending').map(p => p.episodeId));
+    const learned = (listener.posits ?? []).filter(p => p.aboutId !== listener.id && (p.state === 'unattending' || p.state === 'kept-other-way'));
+    const own = expected && expected.form.join('|') !== e.form.join('|');
+    const st = own && learned.some(p => p.state === 'kept-other-way') ? 'kept-other-way' as const : learned.some(p => p.state === 'unattending') ? 'unattending' as const : undefined;
+    if (st) posit(listener, listener, st, learned.filter(p => p.state === st).map(p => p.episodeId));
   } else if (e.response === 'coordinate') {
     if (earlierFailures.length) { posit(actor, listener, 'came-to-trust', earlierFailures); posit(listener, actor, 'came-to-trust', earlierFailures); }
     else posit(listener, actor, 'knows-the-work', []);
@@ -206,9 +209,9 @@ const STATE: Record<PositState, string> = {
   'kept-other-way': 'was holding to a form they had learned elsewhere', unattending: 'was not attending to me',
   'came-to-trust': 'had come to trust the work after we failed at it before', 'knows-the-work': 'knew the work better than I did',
   delights: 'cared more for the repeating itself than for any result' };
-export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: NativePosit) => p.aboutId === holder.id
-  ? 'I was not attending; I say of myself what I learned to say of others.'
-  : `${w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
+export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: NativePosit, pronoun = false) => p.aboutId === holder.id
+  ? `I ${p.state === 'kept-other-way' ? 'was holding to the form I first learned' : 'was not attending'}; I say of myself what I learned to say of others.`
+  : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
 export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
   : x.causeKind === 'organism' ? `because the ${w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? 'living'} growth at our site will not yield otherwise`
@@ -237,6 +240,6 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
     if (rival) { add(' '); add(rival.p.name, rival.p.id); add(' says otherwise: '); add(etiologyPhrase(w, rival.x), rival.x.id); add('.'); } }
   const about = w.people.find(p => p.id !== person.id && (person.posits ?? []).some(x => x.aboutId === p.id && x.episodeId !== e.id));
   const other = about && (person.posits ?? []).filter(x => x.aboutId === about.id && x.episodeId !== e.id).at(-1);
-  if (other) { add(' And of '); add(about.name, about.id); add(', I believe '); add(positPhrase(w, person, other).replace(/^\S+ /, 'they '), other.id); }
+  if (other) { add(' And of '); add(about.name, about.id); add(', I believe '); add(positPhrase(w, person, other, true), other.id); }
   return { text: seg.map(x => x.text).join('').trim(), segments: seg, episode: e, game, actor, listener, referent, where };
 }
