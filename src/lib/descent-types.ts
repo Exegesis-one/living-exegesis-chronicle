@@ -1,0 +1,32 @@
+// Forward accumulated records, not a projection that invents missing history.
+import type { Primitive } from './genesis-primitives';
+import type { PositedBody } from './sapient-body';
+import type { PhonemeLineage } from './phoneme-lineage';
+import type { PlanetaryAffordanceVector } from './planetary-affordance';
+import type { Lexeme } from './word-lineage';
+
+export interface DescentRecord {
+  id: string; parents: string[]; step: number; domain: 'chemistry' | 'cell' | 'ecology' | 'body' | 'tool' | 'usage' | 'game' | 'mind';
+  process: string; parts: Primitive[]; values: Record<string, number>; reason: string;
+}
+export interface ChemicalState { feedstock: number; monomers: number; polymers: number; templates: number; catalysts: number; boundaries: number; storedEnergy: number }
+export interface ChemistryResult { records: DescentRecord[]; final: ChemicalState; suppliedMatter: number; suppliedEnergy: number; dissipatedEnergy: number; spentEnergy: number; protocell?: string }
+export interface GeneralizedCell {
+  id: string; parents: string[]; core: { fidelity: number; redundancy: number };
+  boundary: { retention: number; permeability: number; flexibility: number };
+  metabolism: { throughput: number; harvest: number; ingestion: number };
+  organization: { compartments: number; coupling: number }; parts: Primitive[];
+}
+export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; faults: string[] }
+export interface OrganismTraits { harvest: number; ingestion: number; mobility: number; branching: number; cohesion: number; sensing: number; memory: number; manipulation: number; flexibility: number; size: number }
+export interface EcologicalNode { id: string; parents: string[]; generation: number; niche: 'harvester' | 'ingestor' | 'recycler' | 'microbe' | 'virus'; traits: OrganismTraits; fitness: number; population: number; parts: Primitive[]; extinctAt?: number }
+export interface Radiation { nodes: EcologicalNode[]; records: DescentRecord[]; sapientId?: string; faults: string[] }
+export interface CultureEpisode { id: string; parents: string[]; step: number; actor: string; listener: string; referent: string; form: string[]; channel: string; success: boolean; cost: number; learnedFrom?: string }
+export interface EvolvedGame { id: string; parents: string[]; referent: string; sequence: string[]; repetitions: number; firstCost: number; currentCost: number; usages: string[]; interpretation: 'practical' | 'uncertain'; }
+export interface DescentWorld {
+  version: 1; seed: number; pav: PlanetaryAffordanceVector; origin: CellOrigin; radiation: Radiation;
+  body?: PositedBody & { ancestorId: string }; signals?: PhonemeLineage;
+  tools: DescentRecord[]; lexicon: Lexeme[]; episodes: CultureEpisode[]; games: EvolvedGame[];
+  records: DescentRecord[]; faults: string[];
+}
+export interface ResidentDescent { ancestorId: string; parentIds: string[]; bornTick: number; receipts: { id: string; fromId: string; referent: string; form: string[]; episodeId: string; tick: number; success: boolean }[] }
