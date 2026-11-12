@@ -59,14 +59,14 @@ export function stepFlow(f: Flow, dt: number): Flow {
   }
   // Stage 2: once grown, the held body begins its first cleavage; from here every cell cycles itself.
   if (f.stage === 1 && f.time > 4.5) f.stage = 2;
-  const cells = f.blobs.slice(1), heat = Math.sin(f.time * 0.35);
+  const cells = f.blobs.slice(1); let committed = f.blobs.length + cells.filter(c => c.furrow > 0).length; const heat = Math.sin(f.time * 0.35);
   for (const c of cells) {
     c.flash = Math.max(0, c.flash - dt * 0.8);
     if (c.r < c.target) c.r = Math.min(c.target, c.r + dt * c.target * 0.35);
     // A grown cell begins a furrow; low viscosity cells cycle faster.
-    if (f.stage === 2 && c.furrow === 0 && c.r >= c.target * 0.98 && f.blobs.length < MAX_CELLS + 1) {
+    if (f.stage === 2 && c.furrow === 0 && c.r >= c.target * 0.98 && committed < MAX_CELLS + 1) {
       c.energy += dt * (0.55 + 0.5 / c.viscosity) * (0.7 + R() * 0.6);
-      if (c.energy > 1.2) { c.furrow = 0.001; c.energy = 0; c.share = 0.38 + R() * 0.24; }
+      if (c.energy > 1.2) { c.furrow = 0.001; c.energy = 0; c.share = 0.38 + R() * 0.24; committed++; }
     }
     if (c.furrow > 0) {
       c.furrow += dt * (0.45 + 0.25 / c.viscosity);
