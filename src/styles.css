@@ -375,3 +375,5 @@
 .flow-depth-2 { fill:var(--vermilion); fill-opacity:.16; stroke:var(--vermilion); }
 .flow-depth-3 { fill:var(--ink); fill-opacity:.1; stroke:var(--ink); }
 .flow-depth-4 { fill:var(--indigo); fill-opacity:.22; stroke:var(--vermilion); }
+.flow-nucleus { fill:var(--ink); fill-opacity:.18; stroke:var(--ink); }
+.flow-organelle { fill:var(--vermilion); fill-opacity:.45; stroke:none; }
