@@ -31,6 +31,7 @@ export function growResidentDescent(s: AmnesiacState): AmnesiacState {
     const pool = channelUnits(body, word.form.channel);
     if (r() < 0.15 && pool.length > 1) form[0] = pool[Math.floor(r() * pool.length)] ?? form[0] ?? '';
     const episodeId = `learning:${g.id}:${world.ticks}:${pupil.id}`;
+    if (pupil.descent.receipts.some(x => x.id === episodeId)) continue;
     chars.set(pupil.id, { ...pupil, descent: { ...pupil.descent, receipts: [...pupil.descent.receipts, { id: episodeId, episodeId,
       fromId: teacher.id, referent: word.referent, form, tick: world.ticks, success } ] } });
   }
@@ -44,7 +45,7 @@ export function descentTopics(s: AmnesiacState, c: CharacterCard) {
     const teacher = s.characters.find(p => p.id === receipt.fromId);
     const name = teacher?.entries.filter(e => e.field === 'Name').at(-1)?.value ?? receipt.fromId;
     const ref = world.records.find(n => n.id === receipt.referent);
-    const label = ref?.process ?? receipt.referent;
+    const label = ref?.domain === 'ecology' ? `${(ref.values['mobility'] ?? 0) > 0.3 ? 'moving' : 'rooted'} ${ref.parts.includes('matrix') ? 'latticed' : 'enclosed'} life` : ref?.process ?? receipt.referent;
     return { id: receipt.id, label, teacherId: teacher?.id, words: `At our hearth, ${name} showed me ${receipt.form.join(' ')} while we attended to ${label}. ${receipt.success ? 'I recognized the form they used.' : 'My earlier form did not match theirs; this is the one I received.'}`,
       source: `Received at active tick ${receipt.tick} from ${receipt.fromId}; referent ${receipt.referent}; episode ${receipt.episodeId}.` };
   });

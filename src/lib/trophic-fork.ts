@@ -37,7 +37,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
       for (let daughter = 0; daughter < 3; daughter++) {
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
         const key = keys[Math.floor(r() * keys.length)]; if (!key) continue;
-        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.38) * 0.24)) };
+        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24)) };
         // The first trophic forks are alternative uptake investments of the same chassis.
         const niche = traits.harvest * (1 + traits.branching) >= traits.ingestion * (1 + traits.mobility)
           ? 'harvester' : traits.mobility > 0.12 ? 'ingestor' : 'recycler';
@@ -55,11 +55,12 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     standing = keep;
     // Viral escape AND reductive origins are separate events from actual hosts (Koonin et al. 2006,
     // multiple-origin hypotheses). No viruses precede a copying host.
-    if (gen % 32 === 0) {
+    const viralDraw = rng(hash(`${c.bioSeed.id}:viral:${gen}`));
+    if (viralDraw() < (1 - s.fidelity + s.cooling * 0.1)) {
       const host = standing.find(n => n.niche === 'ingestor') ?? standing[0];
       if (host) {
         const v = add([host.id], gen, 'virus', { ...host.traits, size: 0.02, harvest: 0, mobility: 0, cohesion: 0 }, 0.1, 0.2);
-        records.push({ id: v.id, parents: v.parents, step: gen, domain: 'ecology', process: gen % 64 === 0 ? 'reductive host-dependent copying' : 'template escape into host-dependent copying', parts: ['template', 'envelope', 'tether'], values: { hostDependence: 1 }, reason: 'A copying host exists first; the daughter loses autonomous metabolism and uses host turnover.' });
+        records.push({ id: v.id, parents: v.parents, step: gen, domain: 'ecology', process: viralDraw() < 0.5 ? 'reductive host-dependent copying' : 'template escape into host-dependent copying', parts: ['template', 'envelope', 'tether'], values: { hostDependence: 1 }, reason: 'A copying host exists first; copy error and weathering gate host-dependent variants, never a scheduled origin.' });
         // Microbial/viral pressure has a real selective cost on host abundance.
         host.population *= Math.max(0.5, 1 - s.cooling * 0.2);
       }
