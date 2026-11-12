@@ -47,7 +47,7 @@ function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) 
     <rect x="-1000" y="-1000" width="3000" height="3000" fill="url(#genesis-lines)" />
     {frame.compositions.map((c, i) => {
       const p = position(i, frame.compositions.length), scale = frame.compositions.length > 32 ? 0.5 : frame.compositions.length === 1 ? 3 : 1.4;
-      return <g key={c.id} transform={`translate(${p.x} ${p.y}) scale(${scale})`} data-entity={c.id}>
+      return <g key={`${c.id}:${i}`} transform={`translate(${p.x} ${p.y}) scale(${scale})`} data-entity={c.id}>
         {c.marks.map(mark => <Mark key={mark.id} mark={mark} />)}
         {frame.compositions.length < 10 && <text y="70" textAnchor="middle" className="genesis-specimen-id">{c.id}</text>}
       </g>;
