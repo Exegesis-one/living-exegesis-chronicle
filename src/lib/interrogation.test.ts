@@ -14,6 +14,6 @@ describe('blind interrogation', () => {
   it('words map to terms case-insensitively with punctuation', () => {
     expect(termOf('Bran,')).toBe('bran');
     expect(termOf("brother's")).toBe('brother');
-    expect(claimsIn('elder', 'brother')[0].id).toBe('elder-brother');
+    expect(claimsIn('elder', 'brother')[0]?.id).toBe('elder-brother');
   });
 });
