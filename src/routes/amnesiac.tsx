@@ -5,7 +5,7 @@ import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { buildEvolutionaryWorld } from "@/lib/evolutionary-world";
 import { emptyAmnesiac } from "@/lib/amnesiac";
 import { canEnterNativeWorld, foundNativeCivilization, nativeReadiness, stepNativeCivilization, type NativeCivilization } from "@/lib/native-civilization";
-import { loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
+import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
 import { nativeGenesisHistory, nativeEncounterFrames } from "@/lib/native-genesis";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
 
@@ -33,12 +33,18 @@ function Page() {
   const [world, setWorld] = useState<NativeCivilization | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
+  const [run, setRun] = useState(0);
+  const [replay, setReplay] = useState(false);
   useEffect(() => {
     let active = true;
     (async () => {
       const saved = await loadNativeWorld();
       if (!active) return;
-      if (saved && canEnterNativeWorld(saved)) { setWorld(saved); return; }
+      if (saved && canEnterNativeWorld(saved)) {
+        if (!replay) { setWorld(saved); return; }
+        // Replay: show the recorded descent again from the saved world itself.
+        setHistory(nativeGenesisHistory(saved)); setRecords(nativeEncounterFrames(saved)); setProgress(1); setPrepared(saved); return;
+      }
       const seed = saved?.descent.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
       // A saved world from an older engine that stalled is regrown from its same seed.
       let st = saved && !saved.descent.faults.length && saved.people.length ? saved : foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
@@ -61,7 +67,13 @@ function Page() {
       }
     })().catch(() => active && setError("The world could not be opened."));
     return () => { active = false; };
-  }, []);
+  }, [run, replay]);
+  const restart = (fresh: boolean) => {
+    (fresh ? clearNativeWorld() : Promise.resolve()).then(() => {
+      setWorld(null); setPrepared(null); setHistory(null); setRecords([]); setProgress(0); setBlocked(false);
+      setReplay(!fresh); setRun(r => r + 1);
+    });
+  };
   const enter = useCallback(() => {
     if (!prepared) return;
     const next = { ...prepared, replayComplete: true };
@@ -69,6 +81,6 @@ function Page() {
     saveNativeWorld(next).then(() => setWorld(next)).catch(() => setError('The recorded world could not be saved.'));
   }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
-  if (world) return <NativeWorld initial={world} />;
-  return <GenesisCinema history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
+  if (world) return <NativeWorld key={run} initial={world} onReplay={() => restart(false)} onNewWorld={() => restart(true)} />;
+  return <GenesisCinema key={run} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
 }
