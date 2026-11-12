@@ -38,6 +38,8 @@ import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
 import { askOwnQuestion, FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
 import { composedTradeCitation } from './composed-trades';
+import { buildEvolutionaryWorld } from './evolutionary-world';
+import { growResidentDescent } from './resident-descent';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -49,7 +51,7 @@ export interface Citation { text: string; cite: string; note: string }
 export interface SheetEntry { section: Section; field: string; value: string; points: number | null; citation: Citation; chapter: number }
 /** A formative event carried by one person; `heard` holds memories other residents have told them. */
 export interface CharacterMemory { text: string; myth: string; citation: Citation }
-export interface CharacterCard { oralReceipts?: import('./oral-atoms').OralReceipt[]; originalName?: string; id: string; /** Tick a non-born resident arrived; legacy saves fall back to the `resident-T` id. */ arrivalTick?: number; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; /** Ground truth for an environment-caused death (vitality.ts); never shown to the world as-is -- see mortality.ts's deathDetermination. */ deathCause?: { kind: 'age' | 'hunger' | 'hazard' | 'violence'; tick: number; perpetratorId?: string }; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[]; /** Born residents' genome; founders derive one on demand. */ genome?: import('./human-genetics').HumanGenome }
+export interface CharacterCard { descent?: import('./descent-types').ResidentDescent; oralReceipts?: import('./oral-atoms').OralReceipt[]; originalName?: string; id: string; /** Tick a non-born resident arrived; legacy saves fall back to the `resident-T` id. */ arrivalTick?: number; entries: SheetEntry[]; cultural?: ResidentCulture; attentional?: ResidentAttention; reading?: RecursiveReading; rebirthFragments?: RebirthFragment[]; diedAt?: number; /** Ground truth for an environment-caused death (vitality.ts); never shown to the world as-is -- see mortality.ts's deathDetermination. */ deathCause?: { kind: 'age' | 'hunger' | 'hazard' | 'violence'; tick: number; perpetratorId?: string }; rebornAs?: string; previousLifeId?: string; wounds?: number; guarding?: boolean; figure?: Partial<Record<FigureSlot, number>>; communityId?: string; motifVector?: MotifVector; questions?: ResidentQuestion[]; memory?: CharacterMemory; heard?: string[]; bonds?: Record<string, number>; recollections?: Recollection[]; /** Memories that mattered, kept after they leave the vivid list (bounded). */ lasting?: Recollection[]; life?: Livelihood; kin?: Kin; /** Inherited at birth from both parents plus childhood; founders derive theirs. */ capacities?: Partial<Capacities>; /** Recruited to walk with the player. */ companion?: boolean; /** Skills taught by Socratic questioning (player or neighbours). */ taught?: TaughtSkill[]; /** How this person has learned to talk with the player, apart from village habit. */ playerLearning?: import('./conversation-learning').ConversationLearning; /** Posit ids the protagonist has woven into their own world-model. */ woven?: string[]; /** Born residents' genome; founders derive one on demand. */ genome?: import('./human-genetics').HumanGenome }
 export interface CommunityMyth { text: string; memory: string; citation: Citation; tick: number }
 export interface Community { naming?: SettlementNaming; apparatuses?: ApparatusInstallation[]; metabolism?: CivilizationMetabolism; atomic?: import('./atomic-culture').CommunityAtomicState; id: string; name: string; siteId: string; foundedTick?: number; lastTextTick?: number; text?: CommunityText; residents: string[]; customs: { text: string; citation: Citation; atomic?: import('./superstition').AtomicCustom }[]; visits: number; myths?: CommunityMyth[]; disputes?: string[]; rulings?: Ruling[]; beliefs?: Belief[]; resentment?: number; creed?: Creed; culture?: Culture; techs?: Technology[] }
 export interface SettlementBuilding { id: string; communityId: string; builderId: string; name: string; kind: 'shelter' | 'workshop' | 'hall' | 'outbuilding'; description: string; citation: Citation; x: number; y: number; progress: number; startedTick: number; completedTick?: number; chapter: number; use?: string; parentId?: string; state?: 'neglected' | 'ruined' | 'salvaged'; since?: number; formerUse?: string; salvagedFrom?: { donorId: string; donorName: string; material: string }; epochs?: import('./strata').BuildingEpoch[] }
@@ -70,6 +72,8 @@ export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: str
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
+  /** Forward accumulated genesis; absent on legacy books, never synthesized during loading. */
+  descent?: import('./descent-types').DescentWorld;
   /** Scholar testimony and leads, never objective ledger evidence. */
   residentNotebook?: import('./resident-attention').ResidentNotebook;
   worldSeed?: number; playerCommunityId?: string;
@@ -218,13 +222,17 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
   for (;;) { const n = steps.next(); if (n.done) return n.value; }
 }
 /** The same world start as `beginAmnesiac`, yielding progress (0–1) so a loading screen can breathe. */
-export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): Generator<{ stage: 'books' | 'history'; progress: number; state: AmnesiacState }, AmnesiacState> {
+export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS, evolutionary = false, descentSeed?: number): Generator<{ stage: 'books' | 'history'; progress: number; state: AmnesiacState }, AmnesiacState> {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {
     s = applyRoll(s, rollDice(r));
     const text = s.current?.text ?? '';
     const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
+  }
+  if (evolutionary) {
+    s = { ...s, worldSeed: descentSeed ?? worldSeedOf(s) };
+    s = { ...s, descent: buildEvolutionaryWorld(s) };
   }
   yield { stage: 'books', progress: 1, state: s };
   for (let i = 0; i < prehistory; i++) { s = growLivingAtlas(s); if (i % 8 === 7) yield { stage: 'history', progress: (i + 1) / prehistory, state: s }; }
@@ -365,7 +373,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   next = integrateApparatus(next);
   next = growApparatusEpoch(next);
   next = growCounterforms(next);
-  return runCrystallizationPass(growSettlementNames(next));
+  return growResidentDescent(runCrystallizationPass(growSettlementNames(next)));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */

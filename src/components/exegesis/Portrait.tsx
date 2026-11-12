@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { AmnesiacState, CharacterCard } from '@/lib/amnesiac';
 import { FIGURE_OPTIONS, FIGURE_SLOTS, SLOT_LABEL, figureFor, setFigure, type FigureSlot } from '@/lib/portrait';
+import { DescentFigure } from './DescentFigure';
 
 // Paints only with the four-ink tokens; skin tones are the one data-driven exception.
 const INK = ['var(--ink)', 'var(--indigo)', 'var(--vermilion)', 'var(--paper-deep)', 'var(--paper)'];
@@ -23,6 +24,7 @@ const RACE = (name: string) => ({
 });
 
 export function Figure({ c }: { c: CharacterCard }) {
+  if (c.descent?.morphology) return <DescentFigure c={c} />;
   const p = figureFor(c), o = (k: FigureSlot) => FIGURE_OPTIONS[k][p[k]] ?? { shape: 0, mod: 0, name: '' };
   const race = RACE(o('race').name);
   const sk = race.tint ?? skin(o('skin').shape, o('skin').mod);
