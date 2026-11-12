@@ -7,7 +7,7 @@ function h(s: string): number { let x = 2166136261; for (let i = 0; i < s.length
 export const isNativeUnit = (w: string) => /^[a-z]+@[a-z]+$/i.test(w);
 export function unitSyllable(unit: string): string {
   const [shape, place] = unit.split('@');
-  return C[h('c:' + shape) % C.length] + V[h('v:' + place) % V.length];
+  return (C[h('c:' + shape) % C.length] ?? '') + (V[h('v:' + place) % V.length] ?? '');
 }
 export function glossForm(units: readonly string[]): string {
   const w = units.map(unitSyllable).join('');
