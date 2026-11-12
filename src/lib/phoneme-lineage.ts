@@ -37,8 +37,8 @@ export type Want = 'short' | 'long' | 'carry' | 'apart' | `channel:${Channel}`;
 export interface Need { id: string; why: string; wants: Want[]; /** Needs sharing a group must stay apart from each other. */ group?: string }
 export interface Repertoire { inventory: Record<Channel, string[]>; forms: Record<string, Form> }
 
-type Features = Record<string, string>;
-const featuresOf = (body: SapientBody, channel: Channel, unit: string): Features => {
+export type Features = Record<string, string>;
+export const featuresOf = (body: SapientBody, channel: Channel, unit: string): Features => {
   if (channel === 'voice') {
     const s = frameSyllables(body.apparatus).find(x => x.spelled === unit);
     return s ? { place: s.consonant.place, manner: s.consonant.manner, height: s.vowel.height, back: s.vowel.backness } : { unit };
@@ -49,9 +49,9 @@ const featuresOf = (body: SapientBody, channel: Channel, unit: string): Features
 };
 /** Effort of making a unit: marked values cost more (least effort). Approximate. */
 const COST: Record<string, number> = { dorsal: 0.3, nasal: 0.1, close: 0.1, back: 0.1, space: 0.2, head: 0.1, spread: 0.1, point: 0.1, fist: 0.05, click: 0.3 };
-const costOf = (f: Features) => Object.values(f).reduce((n, v) => n + (COST[v] ?? 0), 0) + (f.click ? COST.click! : 0);
+export const costOf = (f: Features) => Object.values(f).reduce((n, v) => n + (COST[v] ?? 0), 0) + (f.click ? COST.click! : 0);
 /** How well a unit carries to a listener at a distance, 0..1. `dense`: low sounds travel far in a dense medium. */
-function carryOf(channel: Channel, f: Features, dense: boolean): number {
+export function carryOf(channel: Channel, f: Features, dense: boolean): number {
   if (channel === 'voice') return Math.min(1, (f.height === 'open' ? 0.5 : 0.2) + (f.manner === 'plosive' ? 0.3 : dense ? 0.4 : 0.1) + (f.back === 'back' && dense ? 0.1 : 0));
   if (channel === 'click') return 0.7;
   if (channel === 'sign') return (({ space: 1, head: 0.6, chest: 0.3 } as Record<string, number>)[f.place ?? ''] ?? 0.3) * 0.5 + (({ spread: 1, flat: 0.7, point: 0.5, fist: 0.3 } as Record<string, number>)[f.shape ?? ''] ?? 0.3) * 0.5;
@@ -59,7 +59,7 @@ function carryOf(channel: Channel, f: Features, dense: boolean): number {
 }
 const dist = (a: Features, b: Features) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0; for (const x of k) if (a[x] !== b[x]) d++; return d / k.size; };
 /** Distance between two forms: unit-by-unit over the longer length; a missing unit counts as fully different. */
-function formDist(body: SapientBody, a: Form, b: Form): number {
+export function formDist(body: SapientBody, a: Form, b: Form): number {
   if (a.channel !== b.channel) return 1;
   const n = Math.max(a.units.length, b.units.length); let d = 0;
   for (let i = 0; i < n; i++) d += a.units[i] && b.units[i] ? dist(featuresOf(body, a.channel, a.units[i]!), featuresOf(body, b.channel, b.units[i]!)) : 1;
