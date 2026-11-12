@@ -1,6 +1,7 @@
 // Mutations change typed slots. No free-text rewrite or manufactured historical event.
 import type { AmnesiacState, CharacterCard } from './amnesiac';
 import { hash } from './library';
+import { driftUnits } from './lexicon-coinage';
 import { capacitiesOf } from './niche';
 import { CULTURAL_STEPS, RESIDENTS_PER_CULTURAL_STEP, MAX_POSITIONS, MAX_VARIANTS_PER_FAMILY, ADOPTION_THRESHOLD, adoptedReplicators, ensureKnowledge, selectionPressure, unit, type CulturalReplicator, type CulturalPosition, type RitualReplicator, type ReproductionMode } from './replicators';
 import { activeInfluences, applyTriad, type ActiveInfluence } from './triads';
@@ -34,7 +35,8 @@ export function mutateReplicator(n: CulturalReplicator, listener: CharacterCard,
   switch (n.domain) {
     case 'counterform': return { ...common, domain: 'counterform', payload: { ...n.payload, tensionRelease: unit(n.payload.tensionRelease + (h % 2 ? 0.05 : -0.05)), prestigeDrag: unit(n.payload.prestigeDrag * 0.9) } };
     case 'apparatus': return { ...common, domain: 'apparatus', payload: { ...n.payload, efficacy: unit(n.payload.efficacy + (h % 2 ? 0.05 : -0.05)), maintenance: Math.max(1, Math.min(3, n.payload.maintenance + (h % 2 ? 1 : -1))), attentionShift: { ...n.payload.attentionShift, [n.payload.medium]: unit((n.payload.attentionShift[n.payload.medium] ?? 0) + 0.05) }, worldTransform: { ...n.payload.worldTransform } } };
-    case 'lexicon': { const phonemes = [...n.payload.phonemes]; const vowels = phonemes.map((p, i) => /[aeiou]/.test(p) ? i : -1).filter(i => i >= 0); const i = vowels[h % Math.max(1, vowels.length)]; if (i !== undefined) { const vowel = phonemes[i] ?? 'a'; phonemes[i] = ({ a: 'e', e: 'i', i: 'a', o: 'u', u: 'o' } as Record<string, string>)[vowel] ?? vowel; } else if (phonemes.length > 2) phonemes.splice(1, 1); return { ...common, domain: 'lexicon', payload: { ...n.payload, phonemes, drift: n.payload.drift + 1 } }; }
+    case 'lexicon': { const coined = n.payload.channel ? driftUnits(s, n.payload.channel, n.payload.phonemes, h) : undefined; if (coined) return { ...common, domain: 'lexicon', payload: { ...n.payload, phonemes: coined, drift: n.payload.drift + 1 } };
+      const phonemes = [...n.payload.phonemes]; const vowels = phonemes.map((p, i) => /[aeiou]/.test(p) ? i : -1).filter(i => i >= 0); const i = vowels[h % Math.max(1, vowels.length)]; if (i !== undefined) { const vowel = phonemes[i] ?? 'a'; phonemes[i] = ({ a: 'e', e: 'i', i: 'a', o: 'u', u: 'o' } as Record<string, string>)[vowel] ?? vowel; } else if (phonemes.length > 2) phonemes.splice(1, 1); return { ...common, domain: 'lexicon', payload: { ...n.payload, phonemes, drift: n.payload.drift + 1 } }; }
     case 'technique': {
       // Vertical speciation: under real local pressure (or an adopted doctrine/style) the trade itself buds a child.
       const child = (h >>> 3) % 3 === 0 ? speciateTrade(s, listener, n.payload.trade, h) : undefined;

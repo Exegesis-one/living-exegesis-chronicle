@@ -10,7 +10,9 @@ import { customAccount } from './superstition';
 import type { ApparatusPayload } from './apparatus-types';
 import { composeOral, realizeOral, type OralGeometry } from './oral-atoms';
 import type { SchemaKind } from './schemas';
-import { lexiconWordFor } from './composed-trades';
+import { parseComposedTrade } from './composed-trades';
+import { coinForState } from './lexicon-coinage';
+import type { Channel } from './signal-channels';
 
 export type ReplicatorDomain = 'technique' | 'lexicon' | 'precedent' | 'etiology' | 'ritual' | 'architecture' | 'apparatus' | 'counterform' | 'style' | 'doctrine';
 export type Origin = { kind: 'event'; eventId: string } | { kind: 'work'; personId: string; entryIndex: number } | { kind: 'custom'; communityId: string; index: number } | { kind: 'building'; buildingId: string };
@@ -20,7 +22,7 @@ export type ReproductionMode = 'oral' | 'scribal' | 'xylograph' | 'movable_type'
 export interface ManuscriptMedium { carrier?: InscriptionCarrier; mode: ReproductionMode; illuminated?: boolean }
 interface ReplicatorBase { medium?: ManuscriptMedium; id: string; familyId: string; origin: Origin; originPersonId: string; communityId: string; parentIds: string[]; contributorId: string; fromId?: string; tick: number; generation: number; fidelity: number; prestige: number; salience: number; extinctAt?: number | undefined }
 export interface TechniqueReplicator extends ReplicatorBase { domain: 'technique'; payload: { trade: string; methodIndex: number; steps: ('inspect' | 'prepare' | 'work' | 'test')[]; shortcut: number } }
-export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number } }
+export interface LexiconReplicator extends ReplicatorBase { domain: 'lexicon'; payload: { referent: string; phonemes: string[]; drift: number; /** Set for words coined by word-lineage.ts: the channel the units belong to, and the word this one began as a copy of. Absent on older saved words, whose phonemes are letters. */ channel?: Channel; parent?: string } }
 export interface PrecedentReplicator extends ReplicatorBase { domain: 'precedent'; payload: { eventId: string; scope: 'parties' | 'households' | 'settlement' | 'strangers'; force: 'example' | 'obligation' } }
 export interface EtiologyReplicator extends ReplicatorBase { domain: 'etiology'; payload: { eventId: string; cause: 'unknown' | 'conduct' | 'warning' | 'ancestral'; operator: 'account' | 'omission' | 'conventionalization' | 'rationalization' | 'importation'; anchorPersonId?: string; oral?: OralGeometry } }
 export interface RitualReplicator extends ReplicatorBase { domain: 'ritual'; payload: { customIndex: number; communityId: string; participation: 'household' | 'craft' | 'neighbours'; frequency: 'occasion' | 'season' | 'daily'; binding?: { domain: 'technique' | 'etiology' | 'precedent'; nodeId: string } } }
@@ -114,12 +116,20 @@ export function ensureKnowledge(s: AmnesiacState): AmnesiacState {
     const trade = tradeOf(c); const origin: Origin = { kind: 'work', personId: c.id, entryIndex: index };
     const methodIndex = Math.max(0, WORK_METHODS.findIndex(m => m.matches.test(trade)));
     add({ ...base(`rep-work-${c.id}-${index}`, c, origin, 0.9, 0.25), domain: 'technique', payload: { trade, methodIndex, steps: ['inspect', 'prepare', 'work', 'test'], shortcut: 0 } }, [c.id]);
-    // One shared term per local trade, not a duplicated dictionary on every card. The term is a real,
-    // independently-drawn corpus word of the trade's own manner (lexiconWordFor), not the trade's own
-    // name split into characters and rejoined — that was vacuous ("X" names X). A trade with no real
-    // regime to draw from (authored/civic trades) honestly gets no local-coinage lexicon entry yet.
-    const word = lexiconWordFor(trade, `${c.communityId}:${trade}`);
-    if (word) add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: [...word], drift: 0 } }, [c.id]);
+    // One shared term per local trade, COINED not drawn: word-lineage.ts starts it as a copy of the
+    // community's most related word (or the people's first call) and lets it divide under contrast,
+    // economy and carry. A trade with no real regime (authored/civic) still gets no entry yet.
+    if (parseComposedTrade(trade)) {
+      const wid = `rep-word-${c.communityId}-${trade}`;
+      let word: ReturnType<typeof coinForState>;
+      if (!ids.has(wid)) {
+        const here = nodes.filter((n): n is LexiconReplicator => n.domain === 'lexicon' && n.communityId === c.communityId);
+        const folk = s.characters.filter(x => x.diedAt === undefined && x.communityId === c.communityId);
+        const share = folk.filter(x => tradeOf(x) === trade).length / Math.max(1, folk.length);
+        word = coinForState(s, trade, Math.min(1, share * 4), here.map(n => ({ referent: n.payload.referent, phonemes: n.payload.phonemes, channel: n.payload.channel, parent: n.payload.parent })));
+      }
+      if (word) add({ ...base(`rep-word-${c.communityId}-${trade}`, c, origin, 0.8, 0.3), domain: 'lexicon', payload: { referent: trade, phonemes: word.phonemes, drift: 0, channel: word.channel, parent: word.parent } }, [c.id]);
+    }
   }
   const events = ledgerOf(s);
   // History can receive an older dated record; IDs, never an array cursor, establish novelty.

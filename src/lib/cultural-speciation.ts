@@ -4,6 +4,7 @@
 // drifting loosens how faithfully it is held. Pure and deterministic; nothing here invents an event.
 import type { AmnesiacState, CharacterCard, Community } from './amnesiac';
 import { hash } from './library';
+import { coinForState } from './lexicon-coinage';
 import { lifeOf } from './livelihood';
 import { nicheContext, type NicheContext } from './niche';
 import { schemaWeights, SCHEMA_KINDS } from './schemas';
@@ -84,7 +85,9 @@ export function hardenEtiologies(s: AmnesiacState): AmnesiacState {
     const author = holders[0]!;
     // The word for what happened is a real referent; its drift later loosens the doctrine.
     const wordId = `rep-word-${g.id}-${event.kind}`;
-    if (!ids.has(wordId)) { ids.add(wordId); added.push({ id: wordId, familyId: wordId, origin: n.origin, originPersonId: author.id, contributorId: author.id, communityId: g.id, parentIds: [], tick, generation: 0, fidelity: 0.8, salience: 0.3, prestige: n.prestige, domain: 'lexicon', payload: { referent: event.kind, phonemes: event.kind.split(''), drift: 0 } }); }
+    const here = [...graph.nodes, ...added].filter((x): x is LexiconReplicator => x.domain === 'lexicon' && x.communityId === g.id);
+    const coined = ids.has(wordId) ? undefined : coinForState(s, event.kind, n.salience, here.map(x => ({ referent: x.payload.referent, phonemes: x.payload.phonemes, channel: x.payload.channel, parent: x.payload.parent })));
+    if (coined) { ids.add(wordId); added.push({ id: wordId, familyId: wordId, origin: n.origin, originPersonId: author.id, contributorId: author.id, communityId: g.id, parentIds: [], tick, generation: 0, fidelity: 0.8, salience: 0.3, prestige: n.prestige, domain: 'lexicon', payload: { referent: event.kind, phonemes: coined.phonemes, drift: 0, channel: coined.channel, parent: coined.parent } }); }
     const doctrine: DoctrineReplicator = { id, familyId: id, origin: n.origin, originPersonId: author.id, contributorId: author.id, communityId: g.id, parentIds: [n.id], tick, generation: n.generation + 1, fidelity: unit(n.fidelity * 0.95), salience: unit(n.salience), prestige: n.prestige, domain: 'doctrine',
       payload: { claim: CLAIMS[n.payload.cause](event.kind), warrant, confidence: unit(Math.min(1, holders.length / 8 + 0.3)), eventId: event.id, lexiconFamilyId: wordId } };
     ids.add(id); added.push(doctrine);
