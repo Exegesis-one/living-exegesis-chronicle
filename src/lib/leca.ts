@@ -18,8 +18,12 @@ export function deriveLECA(c: Cascade): CellOrigin {
   records.push({ id: partner, parents: [microbialId], step: 194, domain: 'cell', process: 'retained catalytic specialist', parts: ['template', 'catalyst', 'envelope'],
     values: { coupling: s.coupling, throughput: norm(q.catalysts + q.templates) }, reason: 'A retained specialist concentrates catalytic turnover; compatibility is the existing solvent coupling.' });
   let integration = 0, parent = microbialId;
-  for (let i = 0; i < 64; i++) {
+  // Weakly coupled worlds integrate slowly but are given geological time rather than discarded;
+  // past the first 64 rounds only every 32nd round (and the last) is recorded, to keep the replay legible.
+  for (let i = 0; i < 1024; i++) {
     integration += (1 - integration) * s.coupling * norm(q.catalysts) * 0.12;
+    if (i >= 64 && integration >= 0.1) break;
+    if (i >= 64 && i % 32 !== 0) continue;
     const id = `cell:integration:${i}`;
     records.push({ id, parents: [parent, ...(i === 0 ? [partner] : [])], step: 195 + i, domain: 'cell', process: 'host–partner integration', parts: ['template', 'envelope', 'catalyst', 'compartment', 'tether'],
       values: { integration }, reason: 'Retained partner turnover increases coupled energy availability; integration accumulates, rather than arriving at a named epoch.' });
