@@ -5,7 +5,18 @@ import { hash, rng } from './library';
 import type { Cascade } from './glob-cascade';
 import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
 
-export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160): Radiation {
+// Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
+// which inherited trait varies next and which of near-equal variants is kept. It never adds a
+// trait the lineage lacks, never overrides metabolic cost and is never shown in the replay.
+const TELOS_KEYS = ['sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
+export function radiationTelos(seedId: string) {
+  const r = rng(hash(`${seedId}:telos:biology`));
+  return Object.fromEntries(TELOS_KEYS.map(k => [k, 0.4 + r() * 0.6])) as Record<(typeof TELOS_KEYS)[number], number>;
+}
+const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
+
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 900): Radiation {
+  const telos = radiationTelos(c.bioSeed.id), telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
@@ -28,16 +39,25 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const repair = t.cohesion * s.fidelity * 0.12;
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
-    return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep;
+    // Telos only tips near-ties among ingestors: a small bounded pull, never larger than upkeep.
+    const pull = niche === 'ingestor' ? 0.05 * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal : 0;
+    return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
-  for (let gen = 1; gen <= generations; gen++) {
+  // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
+  for (let gen = 1; gen <= maxGenerations; gen++) {
+    if (gen > generations && standing.some(n => n.niche === 'ingestor' && sapientTraits(n.traits))) break;
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population, 0) / Math.max(1, standing.length);
     const candidates = [...standing];
     for (const p of standing) {
       for (let daughter = 0; daughter < 3; daughter++) {
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
-        const key = keys[Math.floor(r() * keys.length)]; if (!key) continue;
-        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24)) };
+        // Which trait varies is underdetermined by physics; for motile lines the telos weights it.
+        let key = keys[Math.floor(r() * keys.length)], drift = 0;
+        if (p.traits.ingestion >= p.traits.harvest && r() < 0.5) {
+          let x = r() * telosTotal; key = TELOS_KEYS.find(k => (x -= telos[k]) <= 0) ?? 'sensing'; drift = 0.04 * telos[key];
+        }
+        if (!key) continue;
+        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24 + drift)) };
         // The first trophic forks are alternative uptake investments of the same chassis.
         const niche = traits.harvest * (1 + traits.branching) >= traits.ingestion * (1 + traits.mobility)
           ? 'harvester' : traits.mobility > 0.12 ? 'ingestor' : 'recycler';
@@ -67,7 +87,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     }
   }
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
-  const sapients = standing.filter(n => n.niche === 'ingestor' && n.traits.sensing > 0.35 && n.traits.memory > 0.35 && n.traits.manipulation > 0.35 && n.traits.cohesion > 0.25);
+  const sapients = standing.filter(n => n.niche === 'ingestor' && sapientTraits(n.traits));
   sapientId = sapients.sort((a, b) => b.fitness - a.fitness)[0]?.id;
   for (const n of nodes.filter(n => n.niche !== 'virus')) records.push({ id: n.id, parents: n.parents, step: n.generation, domain: 'ecology', process: `${n.niche} variation and local selection`,
     parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0 },
