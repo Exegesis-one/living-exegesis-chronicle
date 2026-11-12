@@ -139,7 +139,8 @@ export const WITNESSES: Record<WitnessId, Witness> = {
 };
 
 export function termOf(word: string): string | undefined {
-  return ALIASES[word.toLowerCase().replace(/[^a-z']/g, '')];
+  const w = word.toLowerCase().replace(/[^a-z']/g, '').replace(/^'+|'+$/g, '');
+  return ALIASES[w] ?? ALIASES[w.replace(/'s$/, '')];
 }
 
 export function ask(w: WitnessId, term: string): string {
