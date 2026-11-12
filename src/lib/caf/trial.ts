@@ -130,7 +130,7 @@ function rowFor(caf: CafId, w: WorldReading, b: PositedBody): Omit<CafRow, 'caf'
   return { forced, warnings, open };
 }
 
-function checkNeed(need: Need, w: WorldReading, b: PositedBody, free: Filled[]): NeedCheck {
+export function checkNeed(need: Need, w: WorldReading, b: PositedBody, free: Filled[]): NeedCheck {
   switch (need) {
     case 'regular-cycle': return w.cycle.value === 'regular' ? { need, status: 'met', why: w.cycle.why }
       : { need, status: 'unmet', why: w.cycle.why, revise: 'time it by the body\'s own cycle (a rearing, a clutch, a generation) or by an event, not by the year' };
@@ -147,6 +147,7 @@ function checkNeed(need: Need, w: WorldReading, b: PositedBody, free: Filled[]):
       : { need, status: 'unmet', why: w.persistence.why, revise: 'a way that must be walked to exist: its keeping becomes a duty' };
     case 'open-fire': return w.fire.value ? { need, status: 'met', why: w.fire.why } : { need, status: 'unmet', why: w.fire.why, revise: 'replace the fire with something else kept alive and passed on (a culture, a current, a living thing)' };
     case 'seen-signal': return b.channels.includes('sign') ? { need, status: 'met', why: 'sightBy' in b ? String(b.sightBy) : w.carrying.why.sight } : { need, status: 'unmet', why: w.carrying.sight ? 'this body has no seen signal' : w.carrying.why.sight, revise: 'make it a signal that is felt' };
+    case 'paired-kin': case 'clone-line': return { need, status: 'open', why: 'settled by the biology (does exchange take hold?), which the narrative grammar reads; the trial sheet does not run it' };
     case 'heard-signal': return b.channels.includes('voice') || b.channels.includes('click') ? { need, status: 'met', why: w.carrying.why.sound }
       : { need, status: 'unmet', why: w.carrying.sound ? 'this body has no voice or click' : w.carrying.why.sound, revise: w.carrying.sound ? 'make it struck or drummed, if tool-made signals are allowed' : 'make it a signal that is felt or seen' };
   }

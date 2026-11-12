@@ -7,7 +7,7 @@
 // trial.ts's `checkNeed` in the same change. The three points below are starters, not canon.
 import type { CafId } from './registry';
 
-export type Need = 'regular-cycle' | 'egg-laying' | 'ordinal-count' | 'shared-building' | 'lasting-marks' | 'open-fire' | 'seen-signal' | 'heard-signal' | 'lasting-route';
+export type Need = 'regular-cycle' | 'egg-laying' | 'ordinal-count' | 'shared-building' | 'lasting-marks' | 'open-fire' | 'seen-signal' | 'heard-signal' | 'lasting-route' | 'paired-kin' | 'clone-line';
 export interface TelosPoint { id: string; statement: string; needs: readonly Need[]; cafs: readonly CafId[] }
 
 export const TELOS_POINTS: readonly TelosPoint[] = [
