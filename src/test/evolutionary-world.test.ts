@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyAmnesiac } from '@/lib/amnesiac';
+import { emptyAmnesiac, type AmnesiacState } from '@/lib/amnesiac';
 import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
 import { globCascade } from '@/lib/glob-cascade';
 import { planetaryAffordanceOf } from '@/lib/planetary-affordance';
@@ -59,8 +59,9 @@ describe('executed bottom-up descent', () => {
     expect(signatures.size).toBeGreaterThan(1);
   });
   it('accumulates actual resident receipts and retains ancestry through saving', () => {
-    const steps = beginSteps(rng(11), 32, true); let s = state;
+    const steps = beginSteps(rng(11), 32); let s: AmnesiacState = state;
     for (;;) { const n = steps.next(); if (n.done) { s = n.value; break; } }
+    s = growResidentDescent({ ...s, descent: buildEvolutionaryWorld(state) });
     expect(s.characters.some(c => c.descent)).toBe(true);
     for (let tick = 36; tick <= 160; tick += 4) if (s.world) s = growResidentDescent({ ...s, world: { ...s.world, ticks: tick } });
     const resident = s.characters.find(c => (c.descent?.receipts.length ?? 0) > 0);
