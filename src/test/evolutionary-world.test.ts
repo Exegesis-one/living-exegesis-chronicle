@@ -4,6 +4,10 @@ import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
 import { globCascade } from '@/lib/glob-cascade';
 import { planetaryAffordanceOf } from '@/lib/planetary-affordance';
 import { synthesize } from '@/lib/abiogenesis';
+import { beginSteps } from '@/lib/amnesiac';
+import { rng } from '@/lib/library';
+import { growResidentDescent, descentTopics } from '@/lib/resident-descent';
+import { encodeBook, decodeBook } from '@/lib/book-save';
 
 describe('executed bottom-up descent', () => {
   const state = { ...emptyAmnesiac(), worldSeed: 11 };
@@ -44,4 +48,27 @@ describe('executed bottom-up descent', () => {
     expect(q.protocell).toBeUndefined();
     expect(q.records).toEqual([]);
   });
+  it('diverges across physical substrates and reports actual stalled transitions', () => {
+    const signatures = new Set<string>();
+    for (const seed of [11, 23, 42, 777, 2026]) {
+      const w = buildEvolutionaryWorld({ ...state, worldSeed: seed });
+      signatures.add(JSON.stringify(w.origin.ancestor?.boundary));
+      expect(w.body !== undefined || w.faults.length > 0).toBe(true);
+      console.log('EXECUTED SEED', seed, 'sapient', w.radiation.sapientId, 'faults', w.faults);
+    }
+    expect(signatures.size).toBeGreaterThan(1);
+  });
+  it('accumulates actual resident receipts and retains ancestry through saving', () => {
+    const steps = beginSteps(rng(11), 32, true); let s = state;
+    for (;;) { const n = steps.next(); if (n.done) { s = n.value; break; } }
+    expect(s.characters.some(c => c.descent)).toBe(true);
+    for (let tick = 36; tick <= 160; tick += 4) if (s.world) s = growResidentDescent({ ...s, world: { ...s.world, ticks: tick } });
+    const resident = s.characters.find(c => (c.descent?.receipts.length ?? 0) > 0);
+    expect(resident).toBeDefined();
+    if (!resident) throw new Error('No actual learner');
+    for (const receipt of resident.descent?.receipts ?? []) expect(s.characters.some(c => c.id === receipt.fromId)).toBe(true);
+    expect(descentTopics(s, resident).length).toBeGreaterThan(0);
+    expect(decodeBook(encodeBook(s)).characters.find(c => c.id === resident.id)?.descent).toEqual(resident.descent);
+    console.log('ACTUAL NPC', resident.id, JSON.stringify(descentTopics(s, resident).slice(0, 2)));
+  }, 60000);
 });

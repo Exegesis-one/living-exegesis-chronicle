@@ -53,7 +53,7 @@ function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) 
   </svg>;
 }
 
-const duration = (f: GenesisFrame) => f.gap ? 4500 : f.epoch === 'Physical descent' ? 1400 : f.epoch === 'Biological inheritance' ? 70 : f.epoch === 'Signals and distinctions' ? 180 : 450;
+const duration = (f: GenesisFrame) => f.gap ? 4500 : f.epoch === 'Physical descent' ? 1400 : f.epoch === 'Ecological radiation' || f.epoch === 'Biological inheritance' ? 70 : f.epoch === 'Signals and distinctions' ? 180 : 450;
 export function GenesisCinema({ history, records, progress, ready, onEnter }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void }) {
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(1), [ancestry, setAncestry] = useState(false);
   const frames = [...(history?.frames ?? []), ...records], frame = frames[index];

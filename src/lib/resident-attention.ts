@@ -4,6 +4,7 @@ import { ledgerOf, type WorldEvent } from './events';
 import { kinAge } from './kinship';
 import { FOODS, moodOf, type LifeEvent, type Material } from './livelihood';
 import { beginAttention, horizonIn, speechParts, stepAttention, type AttentionGraph, type AttentionNode, type EncounterState } from './alden-encounter';
+import { descentTopics } from './resident-descent';
 
 export interface ResidentSource { kind: 'ledger' | 'kinship' | 'livelihood' | 'receipt'; id: string; text: string; contact: 'direct' | 'inherited' }
 export interface ResidentNode extends AttentionNode { sources: readonly ResidentSource[]; basin: string; externalId?: string; tension?: boolean }
@@ -194,6 +195,10 @@ export function compileResident(s: AmnesiacState, c: CharacterCard): ResidentGra
     add(`receipt-${i}`,'Words kept',`I received these words${teller?` from ${nameOf(teller)}`:''}: “${clean(r.words)}”. Keeping them does not mean I witnessed their origin.`, 'kin',[source('receipt',r.id,r.words,'inherited')],false,teller?.diedAt===undefined&&teller?.communityId?teller.id:undefined);
   }
   if(kin.length||receipts.length) add('kin','People and words',`I keep returning to ${kin.map(p=>`[${nameOf(p)}|kin-${p.id}]`).join(', ') || '[words I received|receipt-0]'}.${kin.length&&receipts.length?' I also keep [words received|receipt-0].':''}`,'kin',kin.map(p=>source('kinship',`${c.id}:${p.id}`,nameOf(p))));
+  for (const [i, topic] of descentTopics(s, c).entries()) {
+    const id = `native-${i}`;
+    add(id, topic.label, topic.words, 'work', [source('receipt', topic.id, topic.source, 'inherited')]);
+  }
   for(const a of basins) {
     const root=nodes.find(n=>n.id===a.id);
     if(root) {

@@ -14,6 +14,23 @@ import { composePrimitives, type Composition } from './genesis-primitives';
 export interface GenesisFrame { id: string; epoch: string; label: string; detail: string; sourceIds: string[]; compositions: Composition[]; focus: number; gap?: boolean }
 export interface GenesisHistory { seed: number; frames: GenesisFrame[] }
 export function genesisHistory(s: AmnesiacState): GenesisHistory {
+  if (s.descent) {
+    const d = s.descent, c = globCascade(d.seed, d.pav);
+    const frames: GenesisFrame[] = c.rounds.map((globs, round) => ({ id: `physical:${round}`, epoch: 'Physical descent', label: round ? `Division ${round}` : 'The first substrate', detail: `${d.pav.fluidMedium} · ${d.pav.mineralPrecipitation}`, sourceIds: globs.map(g => g.id), focus: 0,
+      compositions: globs.map(g => composePrimitives(g.id, g.id, g.parent ? [g.parent] : [], 0, g.density)) }));
+    for (const n of d.records) {
+      const density = n.values['flexibility'] ?? n.values['retention'] ?? 0.5;
+      const composed = composePrimitives(n.id, n.process, n.parents, n.parts.length, density, (n.values['branching'] ?? 0) > 0.4);
+      // Only render primitives actually afforded by this recorded state.
+      const marks = composed.marks.filter(m => n.parts.includes(m.kind));
+      frames.push({ id: n.id, epoch: n.domain === 'chemistry' ? 'Origin of life' : n.domain === 'cell' ? 'Common ancestry' : n.domain === 'ecology' ? 'Ecological radiation' : n.domain === 'body' ? 'Body and sensorium' : n.domain === 'tool' ? 'Tools and material work' : n.domain === 'mind' ? 'Public thought and self-report' : 'Working language',
+        label: n.process, detail: `${n.reason} ${Object.entries(n.values).map(([key, value]) => `${key}: ${value.toFixed(3)}`).join(' · ')}`, sourceIds: [n.id, ...n.parents], focus: 0, compositions: [{ ...composed, marks }] });
+    }
+    for (const fault of d.faults) frames.push({ id: `fault:${frames.length}`, epoch: 'Unresolved transition', label: 'A transition did not occur', detail: fault, gap: true, sourceIds: [], focus: 0, compositions: [] });
+    // The ordinary town's legacy institutions remain separate until their actual generation is replaced.
+    frames.push({ id: 'settlement-gap', epoch: 'Settlement history', label: 'Existing settlement systems', detail: 'Residents inherit the new biological lineage and learn native forms through recorded encounters. Existing town trades, buildings and belief generation still use the earlier rules.', gap: true, sourceIds: [], compositions: [], focus: 0 });
+    return { seed: d.seed, frames };
+  }
   const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s), cascade = globCascade(seed, pav);
   const bio = biology(seed, cascade), body = positSapientBody(seed, carryingOf(pav));
   const signals = phonemeLineage(seed, body, pav, body.channels);
