@@ -61,9 +61,11 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         // The first trophic forks are alternative uptake investments of the same chassis.
         // Standing producer biomass (food) makes eating a real alternative. When no eater stands yet the
         // commitment of a mixed-uptake daughter is underdetermined, and the hidden telos settles it.
-        const eat = traits.ingestion * (1 + traits.mobility) * (noEater ? Math.max(1, food) * (0.6 + telos.ingestion) : 1);
+        // An eater's daughters inherit its committed uptake (phylogenetic inertia), so they also eat.
+        const open = noEater || p.niche === 'ingestor';
+        const eat = traits.ingestion * (1 + traits.mobility) * (open ? Math.max(1, food) * (0.6 + telos.ingestion) : 1);
         const niche = traits.harvest * (1 + traits.branching) >= eat
-          ? 'harvester' : traits.mobility > (noEater ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
+          ? 'harvester' : traits.mobility > (open ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
         const fit = quality(traits, niche, food);
         candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit)));
       }
