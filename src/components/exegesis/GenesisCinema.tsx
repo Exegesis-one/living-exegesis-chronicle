@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, FastForward, RotateCcw, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
 import type { PrimitiveMark } from '@/lib/genesis-primitives';
 import { frameDuration, playbackDecision } from '@/lib/genesis-playback';
+import { PrimordialFlow } from './PrimordialFlow';
 
 function Mark({ mark }: { mark: PrimitiveMark }) {
   const { kind, x, y, size: r, angle } = mark;
@@ -58,8 +59,10 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(1), [ancestry, setAncestry] = useState(false);
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
+  // The opening division sequence plays before the recorded descent frames begin.
+  const [prologue, setPrologue] = useState(true), endPrologue = useCallback(() => setPrologue(false), []);
   useEffect(() => {
-    if (!frame || paused) return;
+    if (!frame || paused || prologue) return;
     const timer = setTimeout(() => {
       completed.current.add(frame.id);
       const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
@@ -71,14 +74,14 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
     }, frameDuration(frame) / speed);
     return () => clearTimeout(timer);
-  }, [paused, speed, index, frame, frames, ready, blocked, onEnter]);
+  }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue]);
   const parentIds = new Set(frame?.compositions.flatMap(c => c.parentIds) ?? []);
   const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
-    <div className="genesis-title"><div><p className="genesis-eyebrow">{frame?.epoch ?? 'Genesis'}</p><h2>{frame?.label ?? 'The first pattern'}</h2></div><span className="genesis-seed">{index + 1} / {Math.max(1, frames.length)}</span></div>
+    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'Primordial matter' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? 'One body divides' : frame?.label ?? 'The first pattern'}</h2></div><span className="genesis-seed">{index + 1} / {Math.max(1, frames.length)}</span></div>
     <div className="genesis-split">
-      <section className="genesis-scene">{frame ? <DescentPlate frame={frame} index={index} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
+      <section className="genesis-scene">{prologue ? <PrimordialFlow seed={history?.seed ?? 0} paused={paused} speed={speed} onDone={endPrologue} /> : frame ? <DescentPlate frame={frame} index={index} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
         <div className="genesis-scene-caption"><span>{frame?.compositions.length ?? 0} recorded forms</span><span>{frame?.gap ? 'Unconnected model boundary' : 'Descent record'}</span></div>
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
@@ -91,7 +94,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     <footer className="genesis-footer"><div className="genesis-controls">
       <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>
       <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 1 ? 4 : v === 4 ? 16 : 1)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
-      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
+      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); setPrologue(true); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
     </div><div className="genesis-progress"><span>{ready ? 'World recorded' : 'World developing'} · {Math.round(progress * 100)}%</span><progress value={progress} max={1} aria-label="World preparation" /></div>
     </footer>
   </main>;

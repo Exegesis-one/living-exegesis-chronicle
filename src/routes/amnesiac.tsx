@@ -40,7 +40,8 @@ function Page() {
       if (!active) return;
       if (saved && canEnterNativeWorld(saved)) { setWorld(saved); return; }
       const seed = saved?.descent.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
-      let st = saved ?? foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
+      // A saved world from an older engine that stalled is regrown from its same seed.
+      let st = saved && !saved.descent.faults.length && saved.people.length ? saved : foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
       setHistory(nativeGenesisHistory(st)); setProgress(0.35);
       await tick();
       // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
