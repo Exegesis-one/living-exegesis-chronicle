@@ -59,9 +59,8 @@ describe('executed bottom-up descent', () => {
     expect(signatures.size).toBeGreaterThan(1);
   });
   it('accumulates actual resident receipts and retains ancestry through saving', () => {
-    const steps = beginSteps(rng(11), 32); let s: AmnesiacState = state;
+    const steps = beginSteps(rng(11), 32, true, 11); let s: AmnesiacState = state;
     for (;;) { const n = steps.next(); if (n.done) { s = n.value; break; } }
-    s = growResidentDescent({ ...s, descent: buildEvolutionaryWorld(state) });
     expect(s.characters.some(c => c.descent)).toBe(true);
     for (let tick = 36; tick <= 160; tick += 4) if (s.world) s = growResidentDescent({ ...s, world: { ...s.world, ticks: tick } });
     const resident = s.characters.find(c => (c.descent?.receipts.length ?? 0) > 0);
@@ -69,6 +68,8 @@ describe('executed bottom-up descent', () => {
     if (!resident) throw new Error('No actual learner');
     for (const receipt of resident.descent?.receipts ?? []) expect(s.characters.some(c => c.id === receipt.fromId)).toBe(true);
     expect(descentTopics(s, resident).length).toBeGreaterThan(0);
+    const sameTick = growResidentDescent(s);
+    expect(sameTick.characters.find(c => c.id === resident.id)?.descent?.receipts).toEqual(resident.descent?.receipts);
     expect(decodeBook(encodeBook(s)).characters.find(c => c.id === resident.id)?.descent).toEqual(resident.descent);
     console.log('ACTUAL NPC', resident.id, JSON.stringify(descentTopics(s, resident).slice(0, 2)));
   }, 60000);
