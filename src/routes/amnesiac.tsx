@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CharacterRegister } from "@/components/exegesis/CharacterRegister";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
-import { beginSteps, type AmnesiacState } from "@/lib/amnesiac";
+import { beginSteps, PREHISTORY_TICKS, type AmnesiacState } from "@/lib/amnesiac";
 import { schoolingOf } from "@/lib/education";
 import { colloquyOf } from "@/lib/colloquy";
 import { loadLocalBook, saveLocalBook } from "@/lib/book-storage";
@@ -42,7 +42,7 @@ function Page() {
       if (hasBook(saved)) { setWorld(saved); return; }
       await loadLexicon(p => active && setProgress(p * 0.05));
       if (!active) return;
-      const steps = beginSteps();
+      const steps = beginSteps(undefined, PREHISTORY_TICKS, true);
       let st: AmnesiacState;
       for (;;) {
         if (!active) return;

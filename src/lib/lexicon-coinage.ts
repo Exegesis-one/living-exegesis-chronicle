@@ -15,6 +15,7 @@ export interface LexiconNodeLike { referent: string; phonemes: string[]; channel
 interface People { body: PositedBody; base: Repertoire; dense: boolean }
 const PEOPLE = new Map<string, People | null>();
 function peopleOf(s: AmnesiacState): People | null {
+  if (s.descent) return s.descent.body && s.descent.signals ? { body: s.descent.body, base: s.descent.signals.best, dense: s.descent.pav.fluidDensity !== 'thin-gaseous' } : null;
   const key = String(worldSeedOf(s)); const hit = PEOPLE.get(key); if (hit !== undefined) return hit;
   const pav = planetaryAffordanceOf(s), body = positSapientBody(key, carryingOf(pav));
   const made = body.channels.length ? { body, base: phonemeLineage(key, body, pav, body.channels).best, dense: pav.fluidDensity !== 'thin-gaseous' } : null;

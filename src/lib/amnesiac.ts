@@ -38,6 +38,8 @@ import { growLivelihoods, type Belief, type Livelihood } from './livelihood';
 import { foundationalMemory, hearMemory, MYTH_THRESHOLD } from './memory';
 import { askOwnQuestion, FRONTIER_TRADES, grievance, settleAmongNeighbours, type Recollection, type Ruling } from './dispute';
 import { composedTradeCitation } from './composed-trades';
+import { buildEvolutionaryWorld } from './evolutionary-world';
+import { growResidentDescent } from './resident-descent';
 
 export const AMNESIAC_SAVE_KEY = 'exegesis.amnesiac.v1';
 export type Phase = 'development' | 'exploration' | 'resolution';
@@ -70,6 +72,8 @@ export interface DeckCard { id: string; kind: 'quest' | 'revelation'; title: str
 /** `tick` marks world events written by the living atlas; the Chronicle dates them by it. */
 export interface JournalEntry { chapter: number; phase: Phase; heading: string; text: string; citation: Citation | null; tick?: number }
 export interface AmnesiacState {
+  /** Forward accumulated genesis; absent on legacy books, never synthesized during loading. */
+  descent?: import('./descent-types').DescentWorld;
   /** Scholar testimony and leads, never objective ledger evidence. */
   residentNotebook?: import('./resident-attention').ResidentNotebook;
   worldSeed?: number; playerCommunityId?: string;
@@ -218,7 +222,7 @@ export function beginAmnesiac(r: () => number = Math.random, prehistory = PREHIS
   for (;;) { const n = steps.next(); if (n.done) return n.value; }
 }
 /** The same world start as `beginAmnesiac`, yielding progress (0–1) so a loading screen can breathe. */
-export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS): Generator<{ stage: 'books' | 'history'; progress: number; state: AmnesiacState }, AmnesiacState> {
+export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTORY_TICKS, evolutionary = false): Generator<{ stage: 'books' | 'history'; progress: number; state: AmnesiacState }, AmnesiacState> {
   let s = emptyAmnesiac();
   for (let i = 0; i < 3; i++) {
     s = applyRoll(s, rollDice(r));
@@ -226,6 +230,7 @@ export function* beginSteps(r: () => number = Math.random, prehistory = PREHISTO
     const sg = suggestEntry(text, 'place', { kind: 'region', placeIndex: i });
     s = chartPlace(s, sg.title || `Survey ${i + 1}`, 'region', sg.note);
   }
+  if (evolutionary) s = { ...s, worldSeed: worldSeedOf(s), descent: buildEvolutionaryWorld(s) };
   yield { stage: 'books', progress: 1, state: s };
   for (let i = 0; i < prehistory; i++) { s = growLivingAtlas(s); if (i % 8 === 7) yield { stage: 'history', progress: (i + 1) / prehistory, state: s }; }
   return finishBegin(s, r);
@@ -365,7 +370,7 @@ export function growLivingAtlas(s: AmnesiacState): AmnesiacState {
   next = integrateApparatus(next);
   next = growApparatusEpoch(next);
   next = growCounterforms(next);
-  return runCrystallizationPass(growSettlementNames(next));
+  return growResidentDescent(runCrystallizationPass(growSettlementNames(next)));
 }
 
 /** Ecological succession: untended ground grows scrub then woodland; ground near buildings and homes is kept cut back. */
