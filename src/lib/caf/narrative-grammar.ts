@@ -117,12 +117,12 @@ function endOf(arc: Arc, o: Opposition, g: Pole, r: () => number): Held {
 
 function tell(h: History, o: Opposition, g: Pole, helper: { o: Opposition; pole: Pole } | undefined, end: Held): { statement: string; story: Story; needs: Need[] } {
   const c: Pole = g === 'a' ? 'b' : 'a', G = o[g].label, C = o[c].label;
-  const aid = helper ? `; ${helper.o[helper.pole].label} comes to their aid` : '';
+  const aid = helper ? `; with ${helper.o[helper.pole].label} to aid them` : '';
   const close = end.arc === 'restoration' ? `In the end they hold ${G} again.`
     : end.arc === 'mediation' ? `In the end they hold ${end.label}, which is wholly neither ${G} nor ${C}.`
     : end.arc === 'reversal' ? `In the end they hold ${C}, and ${G} is gone from their keeping.`
     : `In the end they hold neither ${G} nor ${C}.`;
-  const statement = `Because ${o.fact(h)}, the people begin holding ${G}. ${C[0]!.toUpperCase()}${C.slice(1)} comes against it${aid}. ${close}`;
+  const statement = `Because ${o.fact(h)}, the people begin holding ${G}. Set against it is ${C}${aid}. ${close}`;
   const needs = uniq([...(o[g].need ? [o[g].need!] : []), ...end.needs, ...(helper?.o[helper.pole].need ? [helper.o[helper.pole].need!] : [])]);
   const story: Story = {
     actants: { subject: 'the people', object: end.label, sender: o.fact(h), receiver: 'the people', ...(helper ? { helper: helper.o[helper.pole].label } : {}), opponent: C },

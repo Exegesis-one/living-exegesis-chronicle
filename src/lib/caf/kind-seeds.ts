@@ -61,7 +61,7 @@ export function generateKindScenario(worldSeed: number, index: number): KindScen
 }
 
 export interface Provenance { value: string; source: 'history' | 'seed' | 'seed-revised' | 'drawn'; refused: { value: string; why: string }[] }
-export interface JoinedKind { id: string; label: string; body: PositedBody; mouth: Provenance; rearing: Provenance; birth: Provenance; cover: Provenance; reproduction: Provenance }
+export interface JoinedKind { id: string; /** As posited. */ label: string; /** Named only by the claims that survived the history. */ name: string; body: PositedBody; mouth: Provenance; rearing: Provenance; birth: Provenance; cover: Provenance; reproduction: Provenance }
 export interface Join {
   worldSeed: number; scenario: KindScenario; shape: string;
   biology: { reproduction: Reproduction; why: string };
@@ -109,7 +109,12 @@ export function joinKinds(h: History, sc: KindScenario): Join {
     for (const [name, p] of [['mouth', mouth], ['rearing', rearing], ['birth', birthP], ['cover', coverP], ['reproduction', reproduction]] as const)
       for (const x of p.refused) revisions.push(`${k.label}: ${name} ${x.value} became ${p.value}, because ${x.why}`);
     if (repro === 'clonal') accommodations.push(`${k.label}: each is the daughter of one parent, so whatever is said of two parents or two sexes is read as descent along a clone line`);
-    return { id: k.id, label: k.label, body, mouth, rearing, birth: birthP, cover: coverP, reproduction };
+    const kept: BodySketch = {};
+    if (mouth.source === 'seed') kept.mouth = body.mouth; if (rearing.source === 'seed') kept.rearing = body.rearing;
+    if (birthP.source === 'seed') kept.birth = birthP.value as 'egg-clutch' | 'live-litter'; if (coverP.source === 'seed' && !cued) kept.cover = coverP.value as 'shell' | 'none';
+    if (sk.reproduction === repro) kept.reproduction = repro;
+    const name = ADJ(kept) ? `the ${ADJ(kept)} people` : `the ${k.id} people`;
+    return { id: k.id, label: k.label, name, body, mouth, rearing, birth: birthP, cover: coverP, reproduction };
   });
   const first = kinds[0]!;
   let relation: Join['relation'];
@@ -118,8 +123,8 @@ export function joinKinds(h: History, sc: KindScenario): Join {
     : { value: 'beside', status: 'revised', why: `${first.label} have no hard cover, so a home on their backs cannot stand` };
   else relation = { value: 'beside', status: 'held', why: 'nothing in the history needs them to be joined' };
   if (relation.status === 'revised') revisions.push(`relation "carries" became "beside": ${relation.why}`);
-  const parts = kinds.map(k => `${k.label} (${k.mouth.value}-mouthed, young ${k.rearing.value}, ${k.birth.value}, ${k.cover.value === 'none' ? 'no hard cover' : `${k.cover.value}-backed`}, ${k.reproduction.value})`);
-  const statement = `${relation.value === 'carries' ? `${first.label} carry ${kinds[1]!.label}, who make their homes on them` : `${first.label} and ${kinds[1]!.label} live side by side`}: ${parts.join('; ')}.`;
+  const parts = kinds.map(k => `${k.name} (${k.mouth.value}-mouthed, young ${k.rearing.value}, ${k.birth.value}, ${k.cover.value === 'none' ? 'no hard cover' : `${k.cover.value}-backed`}, ${k.reproduction.value})`);
+  const statement = `${relation.value === 'carries' ? `${first.name} carry ${kinds[1]!.name}, who make their homes on them` : `${first.name} and ${kinds[1]!.name} live side by side`}: ${parts.join('; ')}.`;
   return { worldSeed, scenario: sc, shape: `${sc.opposition}/${sc.relation}->${relation.value}`, biology: { reproduction: repro, why: reproWhy }, kinds, relation, revisions, accommodations, statement };
 }
 export const joinWorldKinds = (worldSeed: number, index: number, h = historyOf(worldSeed)) => joinKinds(h, generateKindScenario(worldSeed, index));
