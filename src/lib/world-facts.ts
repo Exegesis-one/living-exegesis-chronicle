@@ -103,7 +103,7 @@ const KIND_WORDS: [EventKind, RegExp][] = [
   ['harvest', /\bharvest\w*/], ['omen', /\bomen\w*|\bsign\b/], ['ruling', /\bruling|\bverdict|\bdecided/], ['custom', /\bcustom\w*|\btook up/],
   ['invention', /\binvent\w*|\bdiscover\w*/], ['marriage', /\bmarr(y|ied|iage)/], ['creed', /\bcreed\b/],
 ];
-export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined; follyOperator?: FolkOperator | undefined }
+export interface Explanation { event: WorldEvent; cause: string; reason: string; distance: string; line: string; ground?: string | undefined; cite?: string | undefined; follyOperator?: FolkOperator | 'institutional' | undefined }
 
 // --- Folk etiology: a confident but wrong reason, never a wrong cause ---------------------
 // For the "acausal" natural kinds (blight/flood/wreck/omen/harvest/death/birth) a resident with
