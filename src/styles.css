@@ -368,3 +368,10 @@
   .genesis-account,.genesis-gap { font-size:18px; margin:16px 0; max-height:130px; }.genesis-footer { gap:14px; padding-top:20px; }.genesis-progress { min-width:120px; }
   .genesis-enter { width:100%; }.genesis-scene-caption { padding:12px 4px; font-size:9px; }
 }
+
+/* Primordial flow prologue: nested bodies in the four inks. */
+.flow-blob { fill:var(--paper); stroke:var(--ink); fill-opacity:.55; }
+.flow-depth-1 { fill:var(--indigo); fill-opacity:.12; stroke:var(--indigo); }
+.flow-depth-2 { fill:var(--vermilion); fill-opacity:.16; stroke:var(--vermilion); }
+.flow-depth-3 { fill:var(--ink); fill-opacity:.1; stroke:var(--ink); }
+.flow-depth-4 { fill:var(--indigo); fill-opacity:.22; stroke:var(--vermilion); }

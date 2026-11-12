@@ -47,7 +47,9 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
       reason: 'Contrastive identification descends from held forms and bodily units; no borrowed personal or geographical names.' });
     return word.form.units.join(' ');
   };
-  const occupied = descent.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche === 'harvester').slice(0, 3);
+  // Settled work gathers at standing producers first; where none survive, at recyclers or mats.
+  const standing = descent.radiation.nodes.filter(n => n.extinctAt === undefined);
+  const occupied = (['harvester', 'recycler', 'microbe'] as const).flatMap(k => standing.filter(n => n.niche === k)).slice(0, 3);
   if (!occupied.length || !descent.body) return w;
   for (const [i, ecology] of occupied.entries()) {
     const id = `site:${i}`, nameId = `name:${id}`;
