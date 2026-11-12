@@ -15,7 +15,7 @@ export function radiationTelos(seedId: string) {
 }
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
-export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 900): Radiation {
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600): Radiation {
   const telos = radiationTelos(c.bioSeed.id), telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
@@ -40,7 +40,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
-    const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal
+    const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
     return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
