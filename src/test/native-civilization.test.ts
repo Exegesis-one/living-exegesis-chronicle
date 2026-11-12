@@ -80,4 +80,23 @@ describe('native civilization entry and historical webs', () => {
     expect(nativeReadiness(other).ready).toBe(true);
     expect(other.people.map(p => p.name)).not.toEqual(w.people.map(p => p.name));
   });
+  it('holds entry until every inhabitant has grounded beliefs about others, heard stories and invented explanations', () => {
+    for (const p of w.people) {
+      expect((p.posits ?? []).filter(x => x.aboutId !== p.id).length).toBeGreaterThanOrEqual(2);
+      expect(p.stories.some(s => s.kind === 'received')).toBe(true);
+      expect((p.etiologies ?? []).length).toBeGreaterThanOrEqual(1);
+      for (const x of p.posits ?? []) for (const g of x.grounds) expect(w.episodes.some(e => e.id === g) || w.descent.episodes.some(e => e.id === g) || w.practices.some(g2 => g2.id === g)).toBe(true);
+    }
+    expect(w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))).toBe(true);
+    const causes = new Map<string, Set<string>>();
+    for (const p of w.people) for (const x of p.etiologies ?? []) causes.set(x.practiceId, (causes.get(x.practiceId) ?? new Set()).add(x.causeKind + x.causeId));
+    expect([...causes.values()].some(c => c.size > 1)).toBe(true);
+    const mindless = { ...w, people: w.people.map((p, i) => i ? p : { ...p, posits: [] }) };
+    expect(nativeReadiness(mindless).ready).toBe(false);
+  });
+  it('makes accounts clickable beyond names, linking beliefs and explanations to their grounds', () => {
+    const linked = w.people.flatMap(p => p.stories.map(s => nativeAccount(w, p, s))).flatMap(a => a?.segments.filter(x => x.target) ?? []);
+    expect(linked.some(x => x.target?.startsWith('posit:'))).toBe(true);
+    expect(linked.some(x => x.target?.startsWith('etiology:'))).toBe(true);
+  });
 });
