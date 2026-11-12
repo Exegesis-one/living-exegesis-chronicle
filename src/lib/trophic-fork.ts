@@ -1,0 +1,75 @@
+// Engine posit: ecological strategy is a quantitative trade-off, not a finished-species catalogue.
+// Mutation/selection and niche construction are inspired by Darwin (1859) and Odling-Smee et al.
+// (2003). These dimensionless fitness functions are hypotheses, not calibrated biological laws.
+import { hash, rng } from './library';
+import type { Cascade } from './glob-cascade';
+import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
+
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160): Radiation {
+  const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
+  const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
+    branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
+  const keys = Object.keys(root) as (keyof OrganismTraits)[];
+  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number) => {
+    const id = `life:${nodes.length}`;
+    const parts: EcologicalNode['parts'] = ['template', 'envelope', 'catalyst', 'compartment'];
+    if (traits.cohesion > 0.25) parts.push('matrix', 'module');
+    if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
+    if (traits.ingestion > 0.2) parts.push('aperture');
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts };
+    nodes.push(n); return n;
+  };
+  const initial = add([cell.id], 0, 'microbe', root, 0, 1);
+  let standing = [initial]; let sapientId: string | undefined;
+  const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
+    const upkeep = 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
+    const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
+    const ingestion = t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
+    const repair = t.cohesion * s.fidelity * 0.12;
+    // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
+    const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
+    return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep;
+  };
+  for (let gen = 1; gen <= generations; gen++) {
+    const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population, 0) / Math.max(1, standing.length);
+    const candidates = [...standing];
+    for (const p of standing) {
+      for (let daughter = 0; daughter < 3; daughter++) {
+        const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
+        const key = keys[Math.floor(r() * keys.length)]; if (!key) continue;
+        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.38) * 0.24)) };
+        // The first trophic forks are alternative uptake investments of the same chassis.
+        const niche = traits.harvest * (1 + traits.branching) >= traits.ingestion * (1 + traits.mobility)
+          ? 'harvester' : traits.mobility > 0.12 ? 'ingestor' : 'recycler';
+        const fit = quality(traits, niche, food);
+        candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit)));
+      }
+    }
+    const keep: EcologicalNode[] = [];
+    // Distinct resource strategies compete locally, so a single global optimum cannot erase ecology.
+    for (const niche of ['harvester', 'ingestor', 'recycler', 'microbe'] as const) keep.push(...candidates.filter(n => n.niche === niche)
+      .sort((a, b) => quality(b.traits, niche, food) - quality(a.traits, niche, food) || a.generation - b.generation).slice(0, 3));
+    const kept = new Set(keep.map(n => n.id));
+    for (const p of standing) if (!kept.has(p.id) && p.extinctAt === undefined) p.extinctAt = gen;
+    for (const n of candidates.filter(n => n.generation === gen)) if (!kept.has(n.id)) n.extinctAt = gen;
+    standing = keep;
+    // Viral escape AND reductive origins are separate events from actual hosts (Koonin et al. 2006,
+    // multiple-origin hypotheses). No viruses precede a copying host.
+    if (gen % 32 === 0) {
+      const host = standing.find(n => n.niche === 'ingestor') ?? standing[0];
+      if (host) {
+        const v = add([host.id], gen, 'virus', { ...host.traits, size: 0.02, harvest: 0, mobility: 0, cohesion: 0 }, 0.1, 0.2);
+        records.push({ id: v.id, parents: v.parents, step: gen, domain: 'ecology', process: gen % 64 === 0 ? 'reductive host-dependent copying' : 'template escape into host-dependent copying', parts: ['template', 'envelope', 'tether'], values: { hostDependence: 1 }, reason: 'A copying host exists first; the daughter loses autonomous metabolism and uses host turnover.' });
+        // Microbial/viral pressure has a real selective cost on host abundance.
+        host.population *= Math.max(0.5, 1 - s.cooling * 0.2);
+      }
+    }
+  }
+  // Sapience is a functional conjunction, not an animal name or a forced generation switch.
+  const sapients = standing.filter(n => n.niche === 'ingestor' && n.traits.sensing > 0.35 && n.traits.memory > 0.35 && n.traits.manipulation > 0.35 && n.traits.cohesion > 0.25);
+  sapientId = sapients.sort((a, b) => b.fitness - a.fitness)[0]?.id;
+  for (const n of nodes.filter(n => n.niche !== 'virus')) records.push({ id: n.id, parents: n.parents, step: n.generation, domain: 'ecology', process: `${n.niche} variation and local selection`,
+    parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0 },
+    reason: 'Uptake pays for movement, sensing, retention and manipulation; inherited modules compete inside their resource strategy.' });
+  return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : ['No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };
+}

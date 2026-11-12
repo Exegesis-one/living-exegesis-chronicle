@@ -1,0 +1,35 @@
+// Authoritative bounded generative run. This is a simulation with explicit engine hypotheses,
+// not a claim to reproduce all real physics or all possible biological/cultural evolution.
+import type { AmnesiacState } from './amnesiac';
+import { worldSeedOf } from './community-text';
+import { planetaryAffordanceOf } from './planetary-affordance';
+import { globCascade } from './glob-cascade';
+import { deriveLECA } from './leca';
+import { radiateClades } from './trophic-fork';
+import { carryingOf, viableChannels } from './signal-channels';
+import { phonemeLineage } from './phoneme-lineage';
+import { evolveCulture } from './evolved-culture';
+import type { DescentWorld } from './descent-types';
+
+export function buildEvolutionaryWorld(s: AmnesiacState): DescentWorld {
+  const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s), cascade = globCascade(seed, pav), origin = deriveLECA(cascade);
+  const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
+  let world: DescentWorld = { version: 1, seed, pav, origin, radiation, tools: [], lexicon: [], episodes: [], games: [], records: [...origin.chemistry.records, ...origin.records, ...radiation.records], faults: [...origin.faults, ...radiation.faults] };
+  const descendant = radiation.nodes.find(n => n.id === radiation.sapientId);
+  if (!descendant) return world;
+  const t = descendant.traits, carrying = carryingOf(pav);
+  // Anatomy is now an inherited quantitative constraint, not an unrelated FAUNA_SLOTS draw.
+  // These anatomical thresholds are our own broad functional posits, not Earth research.
+  const apparatus = { jaw: t.ingestion > 0.2, lips: t.flexibility > 0.45, tongueTip: t.manipulation > 0.5,
+    tongueBody: t.ingestion > 0.35, softPalate: t.flexibility > 0.55 };
+  const mouth = apparatus.lips ? 'teeth' as const : apparatus.tongueTip ? 'beak' as const : 'mandible' as const;
+  const rearing = t.cohesion > 0.5 ? 'provisioned' as const : 'self-feeding' as const;
+  const anatomy = { mouth, rearing, apparatus, hands: t.manipulation > 0.35, darkSight: !carrying.sight && t.sensing > 0.35 };
+  const channels = viableChannels(anatomy, carrying);
+  const body = { ...anatomy, ancestorId: descendant.id, rejected: [], settled: channels.length > 0, channels,
+    sightBy: carrying.sight ? carrying.why.sight : 'Selected gradient-sensitive receptors track nearby thermal and contact differences.' };
+  world = { ...world, body, records: [...world.records, { id: 'body:derived', parents: [descendant.id], step: 161, domain: 'body', process: 'inherited coordinated sensorimotor body', parts: descendant.parts, values: { ...t }, reason: 'Uptake, flexibility, sensing, retention and manipulators are inherited from the selected ingestor; no independent body is posited.' }] };
+  if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };
+  const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels);
+  return evolveCulture({ ...world, signals });
+}
