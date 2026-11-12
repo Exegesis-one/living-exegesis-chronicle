@@ -1,22 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { CharacterRegister } from "@/components/exegesis/CharacterRegister";
+import { useCallback, useEffect, useState } from "react";
+import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
-import { beginSteps, PREHISTORY_TICKS, type AmnesiacState } from "@/lib/amnesiac";
-import { schoolingOf } from "@/lib/education";
-import { colloquyOf } from "@/lib/colloquy";
-import { loadLocalBook, saveLocalBook } from "@/lib/book-storage";
-import { loadLexicon } from "@/lib/lexicon";
-import { trainCivic } from "@/lib/civic-learning";
-import { genesisHistory, recordedGenesisFrames, type GenesisHistory, type GenesisFrame } from "@/lib/genesis-history";
+import { buildEvolutionaryWorld } from "@/lib/evolutionary-world";
+import { emptyAmnesiac } from "@/lib/amnesiac";
+import { canEnterNativeWorld, foundNativeCivilization, nativeReadiness, stepNativeCivilization, type NativeCivilization } from "@/lib/native-civilization";
+import { loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
+import { nativeGenesisHistory, nativeEncounterFrames } from "@/lib/native-genesis";
+import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
 
 export const Route = createFileRoute("/amnesiac")({
   head: () => ({
     meta: [
-      { title: "Exegesis Amnesiac — The World-Building RPG of Textual Interpretation" },
-      { name: "description", content: "Follow unresolved accounts, question living communities, and trace their competing explanations through six public-domain books in an offline literary RPG." },
-      { property: "og:title", content: "Exegesis Amnesiac — build a world by interpreting books" },
-      { property: "og:description", content: "Find the next interesting question in a living world of literary mysteries, personal memories and competing explanations." },
+      { title: "EXEGESIS — Evolution and Living Accounts" },
+      { name: "description", content: "Follow physical descent into living organisms, native signals and individual remembered encounters in an offline world." },
+      { property: "og:title", content: "EXEGESIS — Evolution and Living Accounts" },
+      { property: "og:description", content: "Trace a world's inherited forms, native language games and the memories its inhabitants actually acquired." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -25,50 +24,50 @@ export const Route = createFileRoute("/amnesiac")({
 });
 
 const tick = () => new Promise(r => setTimeout(r, 0));
-const hasBook = (s: AmnesiacState | null): s is AmnesiacState => !!s && (s.rolls > 0 || s.characters.length > 0);
 
 function Page() {
   const [history, setHistory] = useState<GenesisHistory | null>(null);
   const [records, setRecords] = useState<GenesisFrame[]>([]);
   const [progress, setProgress] = useState(0);
-  const [prepared, setPrepared] = useState<AmnesiacState | null>(null);
-  const [world, setWorld] = useState<AmnesiacState | null>(null);
+  const [prepared, setPrepared] = useState<NativeCivilization | null>(null);
+  const [world, setWorld] = useState<NativeCivilization | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     (async () => {
-      const saved = await loadLocalBook().catch(() => null);
+      const saved = await loadNativeWorld();
       if (!active) return;
-      if (hasBook(saved)) { setWorld(saved); return; }
-      await loadLexicon(p => active && setProgress(p * 0.05));
-      if (!active) return;
-      const steps = beginSteps(undefined, PREHISTORY_TICKS, true);
-      let st: AmnesiacState;
-      for (;;) {
-        if (!active) return;
-        const r = steps.next();
-        if (r.done) { st = r.value; break; }
-        if (r.value.stage === 'books') setHistory(genesisHistory(r.value.state));
-        if (active) setProgress(0.05 + r.value.progress * 0.65);
-        await tick();
-      }
-      for (const [i, pupil] of st.characters.entries()) { if (!active) return; schoolingOf(st, pupil); if (i % 6 === 5) { setProgress(0.7 + (i / st.characters.length) * 0.12); await tick(); } }
+      if (saved && canEnterNativeWorld(saved)) { setWorld(saved); return; }
+      const seed = saved?.descent.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+      let st = saved ?? foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
+      setHistory(nativeGenesisHistory(st)); setProgress(0.35);
       await tick();
-      for (const c of st.world?.communities ?? []) { colloquyOf(st, c.id); await tick(); }
-      const training = trainCivic(st);
-      for (;;) {
+      // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
+      if (st.descent.faults.length) { await saveNativeWorld(st); setBlocked(true); setProgress(1); return; }
+      for (let i = 0; i < 2048 && !nativeReadiness(st).ready; i++) {
         if (!active) return;
-        const r = training.next();
-        if (r.done) { st = r.value; break; }
-        if (active) setProgress(0.9 + r.value.completed / Math.max(1, r.value.total) * 0.1);
-        await tick();
+        st = stepNativeCivilization(st);
+        if (i % 16 === 15) { setProgress(0.35 + Math.min(0.6, i / 2048 * 0.6)); await tick(); }
       }
-      await saveLocalBook(st);
-      if (active) { setRecords(recordedGenesisFrames(st)); setProgress(1); setPrepared(st); }
+      if (!active) return;
+      await saveNativeWorld(st);
+      setRecords(nativeEncounterFrames(st)); setProgress(1);
+      if (nativeReadiness(st).ready) setPrepared(st); else {
+        setBlocked(true);
+        setRecords([...nativeEncounterFrames(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
+          detail: nativeReadiness(st).reasons.join(' '), sourceIds: [], compositions: [], focus: 0, gap: true }]);
+      }
     })().catch(() => active && setError("The world could not be opened."));
     return () => { active = false; };
   }, []);
+  const enter = useCallback(() => {
+    if (!prepared) return;
+    const next = { ...prepared, replayComplete: true };
+    if (!canEnterNativeWorld(next)) return;
+    saveNativeWorld(next).then(() => setWorld(next)).catch(() => setError('The recorded world could not be saved.'));
+  }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
-  if (world) return <CharacterRegister initial={world} />;
-  return <GenesisCinema history={history} records={records} progress={progress} ready={!!prepared} onEnter={() => { if (prepared) setWorld(prepared); }} />;
+  if (world) return <NativeWorld initial={world} />;
+  return <GenesisCinema history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
 }

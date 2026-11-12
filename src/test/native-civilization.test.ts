@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { emptyAmnesiac } from '@/lib/amnesiac';
+import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
+import { canEnterNativeWorld, foundNativeCivilization, nativeAccount, nativeReadiness, stepNativeCivilization } from '@/lib/native-civilization';
+import { nativeGenesisHistory, nativeEncounterFrames } from '@/lib/native-genesis';
+import { playbackDecision } from '@/lib/genesis-playback';
+import { loadNativeWorld, saveNativeWorld } from '@/lib/native-storage';
+import 'fake-indexeddb/auto';
+
+function execute(seed: number) {
+  let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
+  for (let i = 0; i < 2048 && !nativeReadiness(w).ready; i++) w = stepNativeCivilization(w);
+  return w;
+}
+
+describe('native civilization entry and historical webs', () => {
+  const w = execute(11);
+  it('requires every NPC to have individual contacted stories and at least two practiced games', () => {
+    console.log('EXECUTED NATIVE WORLD', JSON.stringify({ seed: w.descent.seed, people: w.people.map(p => ({ name: p.name, stories: p.stories.length, games: p.games.length })), episodes: w.episodes.length, readiness: nativeReadiness(w) }));
+    expect(nativeReadiness(w).ready).toBe(true);
+    expect(w.people).toHaveLength(8);
+    for (const p of w.people) {
+      expect(p.stories.length).toBeGreaterThanOrEqual(3);
+      expect(p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2)).length).toBeGreaterThanOrEqual(2);
+    }
+    const impoverished = { ...w, people: w.people.map((p, i) => i ? p : { ...p, stories: [] }) };
+    expect(nativeReadiness(impoverished).ready).toBe(false);
+    expect(nativeReadiness(impoverished).unready).toContain(w.people[0]?.id);
+  });
+  it('never enters before full replay and never enters a stalled world', () => {
+    expect(canEnterNativeWorld(w)).toBe(false);
+    expect(canEnterNativeWorld({ ...w, replayComplete: true })).toBe(true);
+    expect(canEnterNativeWorld({ ...execute(42), replayComplete: true })).toBe(false);
+    expect(playbackDecision(0, 3, false, true, false)).toBe('advance');
+    expect(playbackDecision(2, 3, false, true, false)).toBe('enter');
+    expect(playbackDecision(2, 3, false, true, true)).toBe('wait');
+    expect(playbackDecision(2, 3, true, true, false)).toBe('wait');
+    expect(playbackDecision(2, 3, false, true, false, new Set(['last']), ['first', 'middle', 'last'])).toBe('wait');
+    expect(playbackDecision(2, 3, false, true, false, new Set(['first', 'middle', 'last']), ['first', 'middle', 'last'])).toBe('enter');
+  });
+  it('uses only seeded IAS addresses and identifies people through descended signal units', () => {
+    expect(Object.values(w.descent.pav.citation).every(c => c.cite.startsWith('ias:11:'))).toBe(true);
+    expect(new Set([...w.people.map(p => p.name), ...w.sites.map(s => s.name)]).size).toBe(w.people.length + w.sites.length);
+    for (const p of w.people) {
+      expect(w.descent.episodes.some(e => e.id === p.originEpisodeId && (e.actor === p.id || e.listener === p.id))).toBe(true);
+      expect(w.descent.lexicon.find(l => l.referent === `name:${p.id}`)?.form.units.join(' ')).toBe(p.name);
+    }
+  });
+  it('keeps contacts local, preserves exact fallible receipts and retains independent personal webs', () => {
+    for (const e of w.episodes) {
+      expect(w.people.find(p => p.id === e.actor)?.siteId).toBe(w.people.find(p => p.id === e.listener)?.siteId);
+      expect(e.actor).not.toBe(e.listener);
+    }
+    expect(w.episodes.some(e => e.form.join('|') !== e.received.join('|'))).toBe(true);
+    expect(new Set(w.people.map(p => p.stories.map(s => s.id).join('|'))).size).toBe(8);
+    for (const p of w.people) for (const s of p.stories) {
+      const e = w.episodes.find(e => e.id === s.episodeId);
+      expect(e).toBeDefined();
+      if (s.kind === 'witnessed') expect([e?.actor, e?.listener]).toContain(p.id);
+      else expect(w.people.some(p => p.stories.some(parent => s.parentIds.includes(parent.id)))).toBe(true);
+      expect(nativeAccount(w, p, s)?.episode.id).toBe(s.episodeId);
+    }
+  });
+  it('retains every evolutionary record and every contact in visible replay', () => {
+    const frames = nativeGenesisHistory(w).frames, ids = new Set(frames.flatMap(f => f.sourceIds));
+    for (const r of w.descent.records) expect(ids.has(r.id), r.id).toBe(true);
+    expect(nativeEncounterFrames(w).map(f => f.id)).toEqual(w.episodes.map(e => e.id));
+    const generations = frames.filter(f => f.epoch === 'Ecological radiation').map(f => Number(f.id.split(':').at(-1)));
+    expect(generations[0]).toBe(0);
+    expect(generations).toEqual([...generations].sort((a, b) => a - b));
+  });
+  it('saves native testimony separately and restores the exact world', async () => {
+    const saved = { ...w, replayComplete: true, notebook: [{ personId: w.people[0]?.id ?? '', storyId: w.people[0]?.stories[0]?.id ?? '' }] };
+    await saveNativeWorld(saved);
+    expect(await loadNativeWorld()).toEqual(saved);
+  });
+  it('is deterministic and different physical histories produce different native communities', () => {
+    expect(execute(11)).toEqual(w);
+    const other = execute(23);
+    expect(nativeReadiness(other).ready).toBe(true);
+    expect(other.people.map(p => p.name)).not.toEqual(w.people.map(p => p.name));
+  });
+});

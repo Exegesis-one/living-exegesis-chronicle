@@ -21,7 +21,7 @@ export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord
 export interface OrganismTraits { harvest: number; ingestion: number; mobility: number; branching: number; cohesion: number; sensing: number; memory: number; manipulation: number; flexibility: number; size: number }
 export interface EcologicalNode { id: string; parents: string[]; generation: number; niche: 'harvester' | 'ingestor' | 'recycler' | 'microbe' | 'virus'; traits: OrganismTraits; fitness: number; population: number; parts: Primitive[]; extinctAt?: number }
 export interface Radiation { nodes: EcologicalNode[]; records: DescentRecord[]; sapientId?: string; faults: string[] }
-export interface CultureEpisode { id: string; parents: string[]; step: number; actor: string; listener: string; referent: string; form: string[]; channel: string; success: boolean; cost: number; learnedFrom?: string }
+export interface CultureEpisode { id: string; parents: string[]; step: number; actor: string; listener: string; referent: string; form: string[]; received?: string[]; channel: string; success: boolean; cost: number; learnedFrom?: string }
 export interface EvolvedGame { id: string; parents: string[]; referent: string; sequence: string[]; repetitions: number; firstCost: number; currentCost: number; usages: string[]; interpretation: 'practical' | 'uncertain'; }
 export interface DescentWorld {
   version: 1; seed: number; pav: PlanetaryAffordanceVector; origin: CellOrigin; radiation: Radiation;
