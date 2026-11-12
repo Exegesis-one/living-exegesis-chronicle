@@ -160,7 +160,7 @@ export function cafTrial(worldSeed: number, telosId?: string): TrialSheet {
   const ias = Object.fromEntries(PAV_FIELDS.map(f => [f, pav[f]])) as Record<PAVField, string>;
   const english = body.channels.includes('voice') ? 'spoken aloud'
     : `this body has no voice, so English would be held in its own channel (${body.channels.join(', ')}) -- UNDECIDED: the alternative is to allow only bodies that can voice English`;
-  const free = fillFree(worldSeed, telosId, { world, body });
+  const free = fillFree(worldSeed, telosId, { world, body }, {}, ['birth']);
   const rows = CAFS.map(c => ({ caf: c.id, label: c.label, ...rowFor(c.id, world, body) }));
   const warned = new Set(rows.filter(r => r.warnings.length).map(r => r.caf));
   const globs: GlobRow[] = GLOBS.map(g => ({ glob: g.id, label: g.label, madeOf: [...g.madeOf], strained: g.madeOf.filter(c => warned.has(c)), feedsBack: [...g.feedsBack],

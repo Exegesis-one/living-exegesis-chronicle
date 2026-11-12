@@ -14,9 +14,10 @@ import { hash, rng } from './library';
 import { telosOf, type TelosPoint } from './caf/telos';
 import type { WorldReading } from './caf/world-reading';
 import type { PositedBody } from './sapient-body';
+import type { PlanetaryAffordanceVector } from './planetary-affordance';
 
 /** What is already established when an attribute is filled. */
-export interface History { world: WorldReading; body: PositedBody }
+export interface History { world: WorldReading; body: PositedBody; pav?: Pick<PlanetaryAffordanceVector, 'fluidMedium' | 'mineralPrecipitation'> }
 export interface FreeAttribute<V extends string> {
   id: string; values: readonly V[]; why: string;
   suggest: (t: TelosPoint) => V | undefined;
@@ -50,15 +51,24 @@ export const BIRTH: FreeAttribute<Birth> = {
     return undefined;
   },
 };
-export const FREE_ATTRIBUTES: readonly FreeAttribute<string>[] = [BIRTH as FreeAttribute<string>];
+export type Cover = 'shell' | 'hide' | 'none';
+/** What covers the back. A shell is a hard mineral cover; a hide is a thick one without mineral. */
+export const COVER: FreeAttribute<Cover> = {
+  id: 'cover', values: ['shell', 'hide', 'none'],
+  why: 'what covers the body: a shell of precipitated mineral, a thick hide, or nothing hard',
+  suggest: () => undefined,
+  contradicts: (v, h) => v === 'shell' && h.pav && h.pav.mineralPrecipitation === 'evaporite-brine' && h.pav.fluidMedium === 'aqueous-rapid'
+    ? 'a shell is made of mineral that comes out of solution, and here what comes out of solution is salt in a fast solvent, which dissolves again: nothing that hard would last (this engine\'s own posit)' : undefined,
+};
+export const FREE_ATTRIBUTES: readonly FreeAttribute<string>[] = [BIRTH as FreeAttribute<string>, COVER as FreeAttribute<string>];
 
 /** Fill every free attribute for this world: a telos suggestion if the history allows it, else a
  *  seeded draw among the values the history does not rule out. */
-export function fillFree(worldSeed: string | number, telosId: string | undefined, h: History): Filled[] {
+export function fillFree(worldSeed: string | number, telosId: string | undefined, h: History, suggestions: Record<string, string> = {}, only?: readonly string[]): Filled[] {
   const t = telosId ? telosOf(telosId) : undefined;
-  return FREE_ATTRIBUTES.map(a => {
+  return FREE_ATTRIBUTES.filter(a => !only || only.includes(a.id)).map(a => {
     const considered: Considered[] = [];
-    const sug = t ? a.suggest(t) : undefined;
+    const sug = suggestions[a.id] ?? (t ? a.suggest(t) : undefined);
     if (sug !== undefined) {
       const why = a.contradicts(sug, h);
       considered.push({ value: sug, by: 'telos', ...(why ? { rejected: why } : {}) });

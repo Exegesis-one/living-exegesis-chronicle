@@ -98,15 +98,17 @@ const draw = <T,>(key: string, from: readonly T[]): T => from[Math.floor(rng(has
 
 /** Posit a body for this world, check it, and revise only the part that failed until it holds.
  *  Deterministic: same world seed, same body, same record of rejected posits. */
-export function positSapientBody(worldSeed: string | number, world: Carrying = OPEN_WORLD): PositedBody {
+export function positSapientBody(worldSeed: string | number, world: Carrying = OPEN_WORLD, start: { mouth?: Mouth; rearing?: Rearing } = {}): PositedBody {
   // A people that grew up where there is no light to see by sees by what the world does give (heat,
   // the glow of living things): the world sets this, it is not drawn. (Tony: dark is fine if the
   // people are equipped for it.) The engine's own posit.
   const darkSight = !world.sight;
   const sightBy = darkSight ? `${world.why.sight}; a people grown up here sees by what is left (heat, the glow of living things)` : world.why.sight;
   const made = (m: Mouth, r: Rearing) => bodyOf(m, r, darkSight);
-  let mouth = draw(`${worldSeed}:sapient-body:mouth:0`, FAUNA_SLOTS.mouth);
-  let rearing = draw(`${worldSeed}:sapient-body:rearing:0`, REARINGS);
+  // A telos seed may name where the posit starts; the same check-and-revise then runs on it, so a start
+  // the world refuses is revised on the part that failed and kept as a rejected posit.
+  let mouth = start.mouth ?? draw(`${worldSeed}:sapient-body:mouth:0`, FAUNA_SLOTS.mouth);
+  let rearing = start.rearing ?? draw(`${worldSeed}:sapient-body:rearing:0`, REARINGS);
   const rejected: PositedBody['rejected'] = [];
   for (let round = 1; round <= REVISION_BUDGET; round++) {
     const failed = failedCondition(made(mouth, rearing), world);
