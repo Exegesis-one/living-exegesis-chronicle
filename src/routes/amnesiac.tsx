@@ -4,7 +4,7 @@ import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { buildEvolutionaryWorld } from "@/lib/evolutionary-world";
 import { emptyAmnesiac } from "@/lib/amnesiac";
-import { canEnterNativeWorld, foundNativeCivilization, nativeReadiness, stepNativeCivilization, type NativeCivilization } from "@/lib/native-civilization";
+import { canEnterNativeWorld, foundNativeCivilization, growNativeCivilization, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
 import { nativeGenesisHistory, nativeEncounterFrames } from "@/lib/native-genesis";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
@@ -35,6 +35,7 @@ function Page() {
   const [error, setError] = useState("");
   const [run, setRun] = useState(0);
   const [replay, setReplay] = useState(false);
+  const [growing, setGrowing] = useState<NativeCivilization | null>(null);
   useEffect(() => {
     let active = true;
     (async () => {
@@ -43,23 +44,30 @@ function Page() {
       if (saved && canEnterNativeWorld(saved)) {
         if (!replay) { setWorld(saved); return; }
         // Replay: show the recorded descent again from the saved world itself.
-        setHistory(nativeGenesisHistory(saved)); setRecords(nativeEncounterFrames(saved)); setProgress(1); setPrepared(saved); return;
+        setHistory(nativeGenesisHistory(saved)); setGrowing(saved); setRecords(nativeEncounterFrames(saved)); setProgress(1); setPrepared(saved); return;
       }
       const seed = saved?.descent.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
       // A saved world from an older engine that stalled is regrown from its same seed.
       let st = saved && !saved.descent.faults.length && saved.people.length ? saved : foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
-      setHistory(nativeGenesisHistory(st)); setProgress(0.35);
+      setHistory(nativeGenesisHistory(st)); setGrowing(st); setProgress(0.35);
       await tick();
       // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
       if (st.descent.faults.length) { await saveNativeWorld(st); setBlocked(true); setProgress(1); return; }
-      for (let i = 0; i < 2048 && !nativeReadiness(st).ready; i++) {
+      // Contacts continue, two at a time between animation frames, until every inhabitant holds a
+      // web of hundreds of things they can tell of. The cap only guards against a world that cannot.
+      const MAX = 24000;
+      for (let i = 0; i < MAX; i += 2) {
         if (!active) return;
-        st = stepNativeCivilization(st);
-        if (i % 16 === 15) { setProgress(0.35 + Math.min(0.6, i / 2048 * 0.6)); await tick(); }
+        if (i % 64 === 0) {
+          if (nativeReadiness(st).ready) break;
+          setGrowing(st); setProgress(0.35 + Math.min(0.6, (i / 2400) * 0.6));
+        }
+        st = growNativeCivilization(st, 2);
+        await tick();
       }
       if (!active) return;
       await saveNativeWorld(st);
-      setRecords(nativeEncounterFrames(st)); setProgress(1);
+      setGrowing(st); setRecords(nativeEncounterFrames(st)); setProgress(1);
       if (nativeReadiness(st).ready) setPrepared(st); else {
         setBlocked(true);
         setRecords([...nativeEncounterFrames(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
@@ -70,7 +78,7 @@ function Page() {
   }, [run, replay]);
   const restart = (fresh: boolean) => {
     (fresh ? clearNativeWorld() : Promise.resolve()).then(() => {
-      setWorld(null); setPrepared(null); setHistory(null); setRecords([]); setProgress(0); setBlocked(false);
+      setWorld(null); setPrepared(null); setHistory(null); setGrowing(null); setRecords([]); setProgress(0); setBlocked(false);
       setReplay(!fresh); setRun(r => r + 1);
     });
   };
@@ -82,5 +90,5 @@ function Page() {
   }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
   if (world) return <NativeWorld key={run} initial={world} onReplay={() => restart(false)} onNewWorld={() => restart(true)} />;
-  return <GenesisCinema key={run} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} />;
+  return <GenesisCinema key={run} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} world={growing} />;
 }
