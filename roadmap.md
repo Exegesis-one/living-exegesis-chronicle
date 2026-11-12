@@ -359,4 +359,4 @@
 
 - [x] Material residue loop (exhaust taints ground; old ruins become sole source of clean material)
 - [x] Semantic partition loop (repeated grievance names coin a slur that becomes a boundary precedent)
-- [ ] Residents infer and tell stories about co-witnesses instead of deflecting (in progress)
+- [ ] Residents infer and tell stories about co-witnesses instead of deflecting (done)
