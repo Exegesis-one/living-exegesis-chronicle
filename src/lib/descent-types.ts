@@ -29,4 +29,4 @@ export interface DescentWorld {
   tools: DescentRecord[]; lexicon: Lexeme[]; episodes: CultureEpisode[]; games: EvolvedGame[];
   records: DescentRecord[]; faults: string[];
 }
-export interface ResidentDescent { ancestorId: string; parentIds: string[]; bornTick: number; receipts: { id: string; fromId: string; referent: string; form: string[]; episodeId: string; tick: number; success: boolean }[] }
+export interface ResidentDescent { ancestorId: string; parentIds: string[]; bornTick: number; morphology?: OrganismTraits; receipts: { id: string; fromId: string; referent: string; form: string[]; episodeId: string; tick: number; success: boolean }[] }

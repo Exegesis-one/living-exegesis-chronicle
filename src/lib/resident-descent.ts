@@ -13,7 +13,8 @@ export function growResidentDescent(s: AmnesiacState): AmnesiacState {
     if (c.descent) return c;
     const parents = (c.kin?.parents ?? []).filter(id => byId.get(id)?.descent);
     const source = parents.map(id => byId.get(id)?.descent).find(d => !!d);
-    const inherited: ResidentDescent = { ancestorId: source?.ancestorId ?? body.ancestorId, parentIds: parents, bornTick: world.ticks, receipts: [] };
+    const morphology = source?.morphology ?? descent.radiation.nodes.find(n => n.id === body.ancestorId)?.traits;
+    const inherited: ResidentDescent = { ancestorId: source?.ancestorId ?? body.ancestorId, parentIds: parents, bornTick: world.ticks, ...(morphology ? { morphology: { ...morphology } } : {}), receipts: [] };
     return { ...c, descent: inherited };
   });
   if (world.ticks % 4 !== 0) return { ...s, characters };

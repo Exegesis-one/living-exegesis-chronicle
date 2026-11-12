@@ -31,5 +31,8 @@ export function buildEvolutionaryWorld(s: AmnesiacState): DescentWorld {
   world = { ...world, body, records: [...world.records, { id: 'body:derived', parents: [descendant.id], step: 161, domain: 'body', process: 'inherited coordinated sensorimotor body', parts: descendant.parts, values: { ...t }, reason: 'Uptake, flexibility, sensing, retention and manipulators are inherited from the selected ingestor; no independent body is posited.' }] };
   if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };
   const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels);
-  return evolveCulture({ ...world, signals });
+  const signalRecords: DescentWorld['records'] = signals.lineage.nodes.map(n => ({ id: `signal:${n.id}`, parents: [n.parent ? `signal:${n.parent}` : 'body:derived'],
+    step: n.generation, domain: 'usage', process: n.change, parts: ['template', 'tether'], values: { fitness: n.fitness.score },
+    reason: 'Inherited sensorimotor contrasts vary, retain distinct functions and pay carrying and effort costs; rejected variants remain in the lineage.' }));
+  return evolveCulture({ ...world, signals, records: [...world.records, ...signalRecords] });
 }
