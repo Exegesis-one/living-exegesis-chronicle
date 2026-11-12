@@ -13,6 +13,7 @@ import { planetaryAffordanceOf, type PAVField, type PlanetaryAffordanceVector } 
 import { positSapientBody, type PositedBody } from '../sapient-body';
 import { channelUnits } from '../signal-channels';
 import { CAFS, GLOBS, type CafId, type Feedback, type GlobId } from './registry';
+import { fillFree, type Filled } from '../free-attributes';
 import { telosOf, type Need, type TelosPoint } from './telos';
 import { readWorld, type WorldReading } from './world-reading';
 
@@ -29,6 +30,8 @@ export interface TrialSheet {
   body: PositedBody;
   /** How this people would hold English, which reached them whole twenty years ago. */
   english: string;
+  /** Attributes the history leaves open, filled by a telos suggestion where the history allows it, else drawn. */
+  free: Filled[];
   rows: CafRow[];
   globs: GlobRow[];
   telos?: { point: TelosPoint; checks: NeedCheck[]; reachable: NeedStatus };
@@ -127,11 +130,15 @@ function rowFor(caf: CafId, w: WorldReading, b: PositedBody): Omit<CafRow, 'caf'
   return { forced, warnings, open };
 }
 
-function checkNeed(need: Need, w: WorldReading, b: PositedBody): NeedCheck {
+function checkNeed(need: Need, w: WorldReading, b: PositedBody, free: Filled[]): NeedCheck {
   switch (need) {
     case 'regular-cycle': return w.cycle.value === 'regular' ? { need, status: 'met', why: w.cycle.why }
       : { need, status: 'unmet', why: w.cycle.why, revise: 'time it by the body\'s own cycle (a rearing, a clutch, a generation) or by an event, not by the year' };
-    case 'egg-laying': return { need, status: 'open', why: b.rearing === 'suckled' ? 'the body suckles its young; nothing yet says how they are born' : `young that are ${b.rearing} fit egg-laying, but nothing yet says how they are born` };
+    case 'egg-laying': {
+      const f = free.find(x => x.id === 'birth');
+      return f?.source === 'telos' ? { need, status: 'met', why: `the point suggests eggs and nothing established rules them out (young ${b.rearing}; ${w.persistence.value === 'lasting' ? 'things left alone last' : 'things left alone weather'}; ${w.bearing.value})` }
+        : { need, status: 'unmet', why: f?.telosRefused ?? 'no birth value was filled', revise: 'make the point about live young (a litter or one at a time), or about a clutch somebody guards' };
+    }
     case 'ordinal-count': return { need, status: 'open', why: 'no count is modelled yet; first, second, third has to be posited' };
     case 'shared-building': return { need, status: 'open', why: 'depends on the settlement, not the world: is anything built by all and owned by none?' };
     case 'lasting-marks': return w.persistence.value === 'lasting' ? { need, status: 'met', why: w.persistence.why }
@@ -153,15 +160,16 @@ export function cafTrial(worldSeed: number, telosId?: string): TrialSheet {
   const ias = Object.fromEntries(PAV_FIELDS.map(f => [f, pav[f]])) as Record<PAVField, string>;
   const english = body.channels.includes('voice') ? 'spoken aloud'
     : `this body has no voice, so English would be held in its own channel (${body.channels.join(', ')}) -- UNDECIDED: the alternative is to allow only bodies that can voice English`;
+  const free = fillFree(worldSeed, telosId, { world, body });
   const rows = CAFS.map(c => ({ caf: c.id, label: c.label, ...rowFor(c.id, world, body) }));
   const warned = new Set(rows.filter(r => r.warnings.length).map(r => r.caf));
   const globs: GlobRow[] = GLOBS.map(g => ({ glob: g.id, label: g.label, madeOf: [...g.madeOf], strained: g.madeOf.filter(c => warned.has(c)), feedsBack: [...g.feedsBack],
     open: [`does this people have ${g.label.toLowerCase()} yet, and what caused it?`, 'once it existed, what did it change in each CAF it acts back on?'] }));
   const point = telosId ? telosOf(telosId) : undefined;
-  if (!point) return { worldSeed, ias, world, body, english, rows, globs };
-  const checks = point.needs.map(n => checkNeed(n, world, body));
+  if (!point) return { worldSeed, ias, world, body, english, free, rows, globs };
+  const checks = point.needs.map(n => checkNeed(n, world, body, free));
   const reachable: NeedStatus = checks.some(c => c.status === 'unmet') ? 'unmet' : checks.some(c => c.status === 'open') ? 'open' : 'met';
-  return { worldSeed, ias, world, body, english, rows, globs, telos: { point, checks, reachable } };
+  return { worldSeed, ias, world, body, english, free, rows, globs, telos: { point, checks, reachable } };
 }
 /** The same sheet for a live book. */
 export const cafTrialOf = (s: AmnesiacState, telosId?: string): TrialSheet => cafTrial(worldSeedOf(s), telosId);
@@ -180,7 +188,13 @@ export function renderTrial(t: TrialSheet): string {
     `  what is left alone: ${t.world.persistence.value} -- ${t.world.persistence.why}`,
     '', 'THE BODY', `  ${t.body.mouth} mouth, young ${t.body.rearing}, channels that carry: ${t.body.channels.join(', ')}`);
   for (const r of t.body.rejected) lines.push(`  rejected ${r.mouth}/${r.rearing}: ${r.why}`);
-  lines.push(`  English: ${t.english}`, '');
+  lines.push(`  English: ${t.english}`, '', 'FREE ATTRIBUTES (the history leaves these open; a telos point may suggest a value only if nothing established rules it out)');
+  for (const f of t.free) {
+    lines.push(`  ${f.id}: ${f.value ?? 'NO VALUE'} (${f.source})`);
+    for (const c of f.considered) if (c.rejected) lines.push(`    ruled out ${c.value}${c.by === 'telos' ? ' (the point asked for it)' : ''}: ${c.rejected}`);
+    if (f.fault) lines.push(`    FAULT: ${f.fault}`);
+  }
+  lines.push('');
   for (const r of t.rows) {
     lines.push(r.label.toUpperCase());
     for (const x of r.forced) lines.push(`  forced:  ${x}`);

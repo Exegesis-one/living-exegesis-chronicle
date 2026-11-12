@@ -43,9 +43,13 @@ export function envOf(c: Cascade): Env {
   // How hard the driver swings from one generation to the next: stress comes in pulses (this engine's own posit).
   const pulse = Array.from({ length: 24 }, (_, i) => S.inject(i, rng(hash(`pulse:${i}`))));
   const avg = pulse.reduce((a, b) => a + b, 0) / pulse.length;
-  // Damage per locus per division: energy (heat) and wear (drag, weathering) are what damage a pattern.
-  const baseDamage = 0.01 + 0.08 * optimum[0]! + 0.05 * optimum[4]! + 0.1 * S.cooling;
-  return { optimum, names: FEATURES, pulse: pulse.map(p => p / avg), baseDamage, why: 'damage per locus per division = 0.01 + 0.08 heat + 0.05 drag + 0.1 weathering, swung by the driver\'s pulses' };
+  // Damage per locus per division comes only from agents the IAS FIXES (so a calm world stays calm and
+  // the posited start of the first glob cannot leak in): how much energy the driver feeds in, how fast
+  // what is unmaintained weathers (cooling), and how hard the medium shears (drag). This engine's own
+  // posit; the 0.25 and the 0.1 floor are the two numbers in it.
+  const feed = avg;
+  const baseDamage = 0.25 * feed * (0.1 + S.cooling) * (1 + 2 * S.drag);
+  return { optimum, names: FEATURES, pulse: pulse.map(p => p / avg), baseDamage, why: 'damage per locus per division = 0.25 x the driver\'s mean feed x (0.1 + weathering) x (1 + 2 shear), swung by the driver\'s pulses' };
 }
 
 // Posited rates and costs (all this engine's own; see the header).
