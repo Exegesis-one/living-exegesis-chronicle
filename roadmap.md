@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## IAS-to-culture system — current request
+- [ ] Accumulate substrate chemistry, generalized common ancestry, divergent ecology and sapient descent with explicit causal records.
+- [ ] Derive tools, native signals, learned language games and cultural transmission from those records; connect new-book residents without rewriting legacy history.
+- [ ] Replay the accumulated ladder in genesis and expose real resident testimony with traceable causes.
+- [ ] Run deterministic multi-world, ancestry, learning and save tests, then verify a real new-book resident in the browser.
 ## Causal genesis cinema — current request
 - [ ] Replace shuffled sprites with an unhurried pan/zoom replay of real IAS, substrate, biological and signal descent, composed from shared primitives.
 - [ ] Show recorded settlement interactions and attributed cultural usages alongside the illustrations; preserve ancestry gaps rather than fabricate links.
