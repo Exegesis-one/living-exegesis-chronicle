@@ -13,7 +13,7 @@ import type { DescentWorld } from './descent-types';
 
 export function buildEvolutionaryWorld(s: AmnesiacState, native = false): DescentWorld {
   const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s, native), cascade = globCascade(seed, pav), origin = deriveLECA(cascade);
-  const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
+  const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade, 160, 1600, pav) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
   let world: DescentWorld = { version: 1, seed, pav, origin, radiation, tools: [], lexicon: [], episodes: [], games: [], records: [...origin.chemistry.records, ...origin.records, ...radiation.records], faults: [...origin.faults, ...radiation.faults] };
   const descendant = radiation.nodes.find(n => n.id === radiation.sapientId);
   if (!descendant) return world;
