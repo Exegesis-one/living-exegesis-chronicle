@@ -121,6 +121,9 @@ set yet. The lab finds it by trial and error:
   needs to say WHICH assumption and what replaces it before it is useful.
 - The `feedsBack` lists are a first map written without trials behind them. Expect to correct them.
 
+- About one world in five (55 of 300 sampled) has touch as its only carrying channel, so nothing the people make can cross a distance. Either that is right for those worlds, or the dark/soundless readings in `world-reading.ts` are too strong.
+- `phoneme-lineage.ts` (see `../AGENTS.md`) is the first domain grown by descent. Run it from a trial: `phonemeLineage(seed, body, pav, body.channels, telosId)`.
+
 ## First job
 
 There is no page for the lab yet. Build one at `/caf-lab` (a new file in `src/routes/`, following
