@@ -69,7 +69,7 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
   for (const e of descent.episodes) {
     const actor = w.people.find(p => p.id === e.actor), listener = w.people.find(p => p.id === e.listener);
     if (actor) actor.known[e.referent] = { form: [...e.form], receiptId: e.id };
-    if (listener) listener.known[e.referent] = { form: [...e.form], receiptId: e.id };
+    if (listener) listener.known[e.referent] = { form: [...(e.received ?? e.form)], receiptId: e.id };
   }
   w.descent = { ...descent, lexicon };
   return w;
@@ -137,6 +137,8 @@ export function nativeReadiness(w: NativeCivilization) {
   if (w.descent.faults.length) reasons.push(...w.descent.faults);
   if (!w.descent.body?.settled || !w.descent.signals) reasons.push('A descended body with working signals is required.');
   if (!w.people.length || !w.sites.length) reasons.push('No inhabited resource sites formed.');
+  const names = [...w.people.map(p => p.name), ...w.sites.map(s => s.name)];
+  if (new Set(names).size !== names.length) reasons.push('Identifying forms have not differentiated.');
   const ids = new Set(w.episodes.map(e => e.id));
   const unready = w.people.filter(p => p.stories.filter(s => ids.has(s.episodeId)).length < 3 || p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2 && g.usages.some(e => w.episodes.some(x => x.id === e && (x.actor === p.id || x.listener === p.id))))).length < 2);
   if (unready.length) reasons.push(`${unready.length} inhabitants are still acquiring individual accounts and practiced games.`);

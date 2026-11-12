@@ -51,6 +51,8 @@ export function evolveCulture(world: DescentWorld, rounds = 96): DescentWorld {
     // Public repair teaches a form, but imperfect reception can mutate a unit. It never changes facts.
     const received = [...form], pool = channelUnits(world.body, word.form.channel);
     if (r() < 0.12 && pool.length > 1) { const i = Math.floor(r() * received.length); received[i] = pool[Math.floor(r() * pool.length)] ?? received[i] ?? ''; }
+    const episode = episodes.at(-1);
+    if (episode) episode.received = [...received];
     own?.set(ref.id, [...form]); other?.set(ref.id, received);
     if (game) { game.usages.push(id); if (success) game.repetitions++; game.currentCost = cost; }
     else games.push({ id: `game:${games.length}`, parents: [ref.id, id], referent: ref.id, sequence: [...form], repetitions: success ? 1 : 0, firstCost: 1, currentCost: cost, usages: [id], interpretation: 'practical' });

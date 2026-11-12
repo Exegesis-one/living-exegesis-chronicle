@@ -57,7 +57,6 @@ function Page() {
     })().catch(() => active && setError("The world could not be opened."));
     return () => { active = false; };
   }, []);
-  if (error) return <p className="p-8 text-vermilion">{error}</p>;
   const enter = useCallback(() => {
     if (!prepared) return;
     const next = { ...prepared, replayComplete: true };
