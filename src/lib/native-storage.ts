@@ -17,4 +17,8 @@ export async function saveNativeWorld(w: NativeCivilization): Promise<void> {
   const db = await open();
   try { await new Promise<void>((resolve, reject) => { const t = db.transaction('world', 'readwrite'); t.objectStore('world').put(w, 'current'); t.oncomplete = () => resolve(); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error); }); }
   finally { db.close(); }
+}export async function clearNativeWorld(): Promise<void> {
+  const db = await open();
+  try { await new Promise<void>((resolve, reject) => { const t = db.transaction('world', 'readwrite'); t.objectStore('world').delete('current'); t.oncomplete = () => resolve(); t.onerror = () => reject(t.error); }); }
+  finally { db.close(); }
 }
