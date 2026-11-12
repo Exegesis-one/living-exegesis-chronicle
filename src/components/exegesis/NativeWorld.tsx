@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, BookOpen, GitBranch, Save, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
-import { nativeAccount } from '@/lib/native-civilization';
+import { etiologyPhrase, nativeAccount, positPhrase } from '@/lib/native-civilization';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { glossText as g_, glossForm } from '@/lib/native-gloss';
 
@@ -24,13 +24,9 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     try { await saveNativeWorld(next); setWorld(next); setSaveError(''); } catch { setSaveError('The account could not be saved. Please try again.'); } finally { setSaving(false); }
   };
   const nameOf = (id: string) => world.people.find(p => p.id === id)?.name ?? world.descent.lexicon.find(l => l.referent === id)?.form.units.join(' ') ?? id;
-  // Gloss words navigate only through this person's actual account. No dictionary or book router.
-  const wordLinks = new Map<string, string>();
-  if (account) {
-    for (const p of [account.actor, account.listener]) if (p) wordLinks.set(g_(p.name), p.id);
-    if (account.referent) wordLinks.set(glossForm(account.referent.form.units), account.episode.referent);
-    if (story?.retainedForm.length) { const w = glossForm(story.retainedForm); if (!wordLinks.has(w)) wordLinks.set(w, account.episode.id); }
-  }
+  const positHit = world.people.flatMap(h => (h.posits ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
+  const etioHit = world.people.flatMap(h => (h.etiologies ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
+  const goPerson = (id: string) => { setPersonId(id); setStoryId(''); setRecordId(''); };
   return <main className="genesis-page native-world" aria-label="Native living world">
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
       <div className="flex gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
@@ -55,11 +51,16 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
           <div className="flex flex-wrap gap-2 native-games">{person.games.map(id => { const g = world.practices.find(g => g.id === id); return g ? <Button key={id} variant="outline" onClick={() => { const s = person.stories.find(s => g.usages.includes(s.episodeId)); if (s) inspectStory(s); }}><GitBranch size={13} /> {glossForm(g.sequence)} · {g.criterion === 'repetition' ? 'repeating' : 'working'}</Button> : null; })}</div>
           {recordId ? <div className="native-evidence"><Button variant="ghost" onClick={() => setRecordId('')}><ArrowLeft size={15} /> Account</Button>
             <h3>{g_(nameOf(recordId))}</h3>
-            {world.people.some(p => p.id === recordId) ? <><p>{g_(world.people.find(p => p.id === recordId)?.name ?? '')}</p><Button variant="outline" onClick={() => { setPersonId(recordId); setStoryId(''); setRecordId(''); }}>Listen</Button></>
+            {positHit ? <><p>{g_(positHit.h.name)} believes: {g_(positPhrase(world, positHit.h, positHit.x))}</p><p>What was seen, not what was felt:</p>
+              {positHit.x.grounds.map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(nameOf(id))}</Button>)}
+              {world.people.filter(o => o.id !== positHit.h.id).flatMap(o => (o.posits ?? []).filter(x => x.aboutId === positHit.x.aboutId).slice(-1).map(x => <p key={x.id}><Button variant="link" onClick={() => goPerson(o.id)}>{g_(o.name)}</Button> holds: {g_(positPhrase(world, o, x))}</p>))}</>
+            : etioHit ? <><p>{g_(etioHit.h.name)} keeps the form {g_(etiologyPhrase(world, etioHit.x))}. The first reason was never received, so this cause is their own.</p>
+              {world.people.filter(o => o.id !== etioHit.h.id).flatMap(o => (o.etiologies ?? []).filter(x => x.practiceId === etioHit.x.practiceId).map(x => <p key={x.id}><Button variant="link" onClick={() => goPerson(o.id)}>{g_(o.name)}</Button>: {g_(etiologyPhrase(world, x))}</p>))}</>
+            : world.people.some(p => p.id === recordId) ? <><p>{g_(world.people.find(p => p.id === recordId)?.name ?? '')}</p><Button variant="outline" onClick={() => { setPersonId(recordId); setStoryId(''); setRecordId(''); }}>Listen</Button></>
             : episode ? <><p>{episode.response} · {episode.success ? 'matched' : 'unmatched'} · {glossForm(episode.form)}</p>{remembered.map(s => <Button key={s.id} variant="link" onClick={() => inspectStory(s)}>Remembered contact {episode.tick}</Button>)}</>
             : record ? <><p>{record.process}</p><p>{record.reason}</p></> : <p>No further recorded cause is held here.</p>}
-            <div className="flex flex-wrap gap-2">{(record?.parents ?? episode?.parentIds ?? []).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(nameOf(id))}</Button>)}</div>
-          </div> : account && <><p className="native-speech">{g_(account.text).split(/(\s+)/).map((piece, i) => { const clean = piece.replace(/[.,;!?]/g, ''), target = wordLinks.get(clean); return target ? <Button key={i} variant="link" className="native-word" onClick={() => setRecordId(target)}>{piece}</Button> : <span key={i}>{piece}</span>; })}</p>
+            <div className="flex flex-wrap gap-2">{(record?.parents ?? episode?.parentIds ?? etioHit?.x.grounds ?? []).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(nameOf(id))}</Button>)}</div>
+          </div> : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Button key={i} variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setRecordId(t); }}>{g_(seg.text)}</Button> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
             <Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
           <div className="native-story-list" aria-label="Remembered contacts">{person.stories.filter(s => s.kind === 'witnessed').slice(-8).reverse().map(s => <Button key={s.id} variant="ghost" onClick={() => inspectStory(s)}>{glossForm(s.retainedForm)} <span className="genesis-seed">{s.episodeId}</span></Button>)}</div>
