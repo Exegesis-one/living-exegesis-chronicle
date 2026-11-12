@@ -1,5 +1,7 @@
 # EXEGESIS non-AI update
 ## Causal civilization and automatic entry — current request
+- [x] Hidden telos steers underdetermined biological choices so most worlds reach sapience (57/60 surveyed; remaining stalls are early chemistry).
+- [x] Opening prologue: one body divides into a contained body, then four varied parts that morph, divide and encapsulate while the camera tracks the busiest area.
 - [x] Replace the /amnesiac new-game book-derived town path with a separately saved bounded native civilization accumulated from evolutionary descent; legacy saves remain untouched.
 - [x] Accumulate individual contact, story and practiced-game webs; gate entry on every living resident and complete replay, with no Awaken control. These are operational contact webs, not yet rich autobiographical lives.
 - [x] Replay all recorded generations and interactions; verify native naming, evidence traversal, reload and mobile layout. Seed 11 entered automatically through 594 frames; eight participants, 50 local contacts, exact Notebook reload, no browser errors or mobile overflow; 46 targeted tests passed.
