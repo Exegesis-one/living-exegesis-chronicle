@@ -8,7 +8,7 @@ import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, Descen
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
 // which inherited trait varies next and which of near-equal variants is kept. It never adds a
 // trait the lineage lacks, never overrides metabolic cost and is never shown in the replay.
-const TELOS_KEYS = ['sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
+const TELOS_KEYS = ['ingestion', 'sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
 export function radiationTelos(seedId: string) {
   const r = rng(hash(`${seedId}:telos:biology`));
   return Object.fromEntries(TELOS_KEYS.map(k => [k, 0.4 + r() * 0.6])) as Record<(typeof TELOS_KEYS)[number], number>;
@@ -53,7 +53,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
         // Which trait varies is underdetermined by physics; for motile lines the telos weights it.
         let key = keys[Math.floor(r() * keys.length)], drift = 0;
-        if (p.traits.ingestion >= p.traits.harvest && r() < 0.5) {
+        if ((p.niche === 'microbe' || p.niche === 'ingestor') && r() < 0.5) {
           let x = r() * telosTotal; key = TELOS_KEYS.find(k => (x -= telos[k]) <= 0) ?? 'sensing'; drift = 0.04 * telos[key];
         }
         if (!key) continue;
