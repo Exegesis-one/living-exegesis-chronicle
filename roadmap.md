@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Causal genesis cinema — current request
+- [ ] Replace shuffled sprites with an unhurried pan/zoom replay of real IAS, substrate, biological and signal descent, composed from shared primitives.
+- [ ] Show recorded settlement interactions and attributed cultural usages alongside the illustrations; preserve ancestry gaps rather than fabricate links.
+- [ ] Verify deterministic provenance, the new-book loading flow and mobile rendering.
+- [ ] Complete biological-to-settlement integration and exhaustive evolved language games; missing causal bridges remain explicit, not simulated by cinema.
 ## Historical physics prototype — current request
 - [x] Build opt-in offline verification physics: explicit laboratory pressure inputs, general claims, capability-gated protocols, adversarial discovery, repair and differential persistence.
 - [x] Build derived historicity profiles and blind structural homology; no Scholar UI or new gameplay history.

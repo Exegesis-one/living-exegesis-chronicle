@@ -54,7 +54,7 @@ describe('phoneme lineage', () => {
     let touchOnly = 0;
     for (const s of SEEDS) {
       const { body, out } = run(s);
-      if (body.channels.some(c => c !== 'touch')) expect(out.best.forms.call!.channel).not.toBe('touch');
+      if (body.channels.some(c => c !== 'touch')) expect(out.best.forms['call']?.channel).not.toBe('touch');
       else { touchOnly++; expect(out.unmet.map(u => u.need)).toContain('call'); } // contact cannot reach across a distance
     }
     expect(touchOnly).toBeGreaterThanOrEqual(0);
@@ -82,10 +82,10 @@ describe('phoneme lineage joins the first-words rule', () => {
       const root = out.lineage.nodes[0]!.traits;
       if (body.rearing === 'self-feeding') { expect(out.needs.some(n => n.id === 'feed')).toBe(false); expect(out.needs.some(n => n.id === 'follow')).toBe(true); continue; }
       if (!body.channels.includes('voice')) continue;
-      const f = root.forms.feed!; seen.add(body.rearing);
+      const f = root.forms['feed']; if (!f) throw new Error('Missing feeding form'); seen.add(body.rearing);
       expect(f.channel).toBe('voice'); expect(f.units.length).toBe(2); expect(f.units[0]).toBe(f.units[1]);
       if (body.rearing === 'suckled') expect(f.units[0]).toMatch(/^[mn]/);
-      expect(out.best.forms.feed!.channel).toBe('voice'); // the infant's call stays in the only channel free while feeding
+      expect(out.best.forms['feed']?.channel).toBe('voice'); // the infant's call stays in the only channel free while feeding
     }
     expect(seen.size).toBe(2);
   });

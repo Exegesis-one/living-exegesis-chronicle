@@ -300,3 +300,53 @@
   .weir-budget { margin-left:0; }.weir-tools { margin-left:auto; }.weir-canvas { min-height:320px; }
   .weir-footer>.weir-small { display:none; }.weir-footer { justify-content:center; min-height:72px; }.weir-question { font-size:20px; }
 }
+
+/* Genesis: one evolving field of shared marks, with an attributed marginal record. */
+.genesis-page { min-height:100svh; padding:0 36px 24px; background:var(--paper); letter-spacing:0; }
+.genesis-header { display:flex; justify-content:space-between; align-items:center; min-height:112px; border-bottom:2px solid var(--ink); gap:20px; }
+.genesis-header h1 { font-size:32px; line-height:1.2; margin-top:6px; }
+.genesis-eyebrow,.genesis-seed { font-family:var(--font-mono); font-size:11px; color:var(--indigo); }
+.genesis-eyebrow { text-transform:uppercase; }
+.genesis-title { min-height:124px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.genesis-title h2 { font-size:30px; margin-top:8px; overflow-wrap:anywhere; }
+.genesis-split { display:grid; grid-template-columns:minmax(0,1fr) 320px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.genesis-scene { min-width:0; position:relative; overflow:hidden; }
+.genesis-plate,.genesis-waiting { display:block; width:100%; height:min(62svh,700px); min-height:380px; }
+.genesis-mark { fill:none; stroke:var(--ink); stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+.genesis-envelope { fill:var(--paper-deep); stroke-width:1.8; }
+.genesis-template,.genesis-matrix { stroke:var(--indigo); }
+.genesis-compartment { stroke:var(--indigo); fill:var(--paper); }
+.genesis-catalyst { fill:var(--vermilion); stroke:var(--vermilion); }
+.genesis-aperture { stroke:var(--vermilion); }
+.genesis-specimen-id { fill:var(--indigo); font-family:var(--font-mono); font-size:6px; }
+.genesis-hatching { stroke:var(--indigo); stroke-width:.3; opacity:.13; }
+.genesis-missing-edge { stroke:var(--vermilion); stroke-width:2; fill:none; }
+.genesis-scene-caption { display:flex; justify-content:space-between; gap:20px; padding:16px 20px; font-family:var(--font-mono); font-size:10px; color:var(--indigo); }
+.genesis-codex { border-left:1px solid var(--border); padding:24px; min-width:0; max-height:780px; overflow:auto; }
+.genesis-codex-heading { display:flex; justify-content:space-between; gap:14px; align-items:center; border-bottom:1px solid var(--border); padding-bottom:18px; }
+.genesis-codex h3 { font-size:23px; }
+.genesis-account,.genesis-gap { margin:24px 0; font-size:20px; line-height:1.65; overflow-wrap:anywhere; max-height:280px; overflow:auto; }
+.genesis-gap { color:var(--vermilion); }
+.genesis-sources h4 { font-family:var(--font-mono); font-size:10px; text-transform:uppercase; margin-bottom:12px; }
+.genesis-sources>div { display:flex; flex-wrap:wrap; gap:8px 12px; max-height:140px; overflow:auto; }
+.genesis-sources span { font-family:var(--font-mono); font-size:10px; overflow-wrap:anywhere; color:var(--indigo); }
+.genesis-ancestry-toggle { margin-top:20px; }
+.genesis-parent-records { display:flex; flex-direction:column; align-items:flex-start; margin-top:8px; font-size:15px; }
+.genesis-parent-records button { white-space:normal; height:auto; text-align:left; }
+.genesis-footer { display:flex; flex-wrap:wrap; align-items:center; gap:24px; min-height:100px; }
+.genesis-controls { display:flex; align-items:center; gap:8px; }
+.genesis-progress { margin-left:auto; min-width:180px; max-width:300px; flex:1; font-family:var(--font-mono); font-size:10px; color:var(--indigo); }
+.genesis-progress progress { display:block; appearance:none; width:100%; height:3px; margin-top:12px; }
+.genesis-progress progress::-webkit-progress-bar { background:var(--paper-deep); }
+.genesis-progress progress::-webkit-progress-value { background:var(--vermilion); }
+.genesis-progress progress::-moz-progress-bar { background:var(--vermilion); }
+.genesis-waiting { display:grid; place-items:center; }
+.genesis-initial-mark { width:50px; height:50px; border:2px solid var(--ink); border-radius:50%; }
+@media(max-width:760px) {
+  .genesis-page { padding:0 18px 20px; }.genesis-header { min-height:90px; }.genesis-header h1 { font-size:26px; }
+  .genesis-title { min-height:116px; }.genesis-title h2 { font-size:25px; }.genesis-title>.genesis-seed { flex-shrink:0; }
+  .genesis-split { grid-template-columns:minmax(0,1fr); }.genesis-plate,.genesis-waiting { height:40svh; min-height:280px; }
+  .genesis-codex { border-left:0; border-top:1px solid var(--border); padding:20px 4px; max-height:380px; }
+  .genesis-account,.genesis-gap { font-size:18px; margin:16px 0; max-height:130px; }.genesis-footer { gap:14px; padding-top:20px; }.genesis-progress { min-width:120px; }
+  .genesis-enter { width:100%; }.genesis-scene-caption { padding:12px 4px; font-size:9px; }
+}
