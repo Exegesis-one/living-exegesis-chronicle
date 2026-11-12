@@ -92,7 +92,7 @@ export function substrateOf(p: PAV): Substrate {
 const radius = (g: Pick<Glob, 'mass' | 'density'>) => Math.cbrt(g.mass / g.density);
 const inertia = (g: Pick<Glob, 'mass' | 'density'>) => g.mass * radius(g) ** 2;
 const kin = (g: Glob) => 0.5 * g.mass * (g.vx * g.vx + g.vy * g.vy);
-const rot = (g: Glob) => (g.spin * g.spin) / (2 * inertia(g));
+export const rot = (g: Glob) => (g.spin * g.spin) / (2 * inertia(g));
 export const energyOf = (g: Glob) => kin(g) + rot(g) + g.heat;
 const copy = (g: Glob): Glob => ({ ...g, heatSeries: [...g.heatSeries] });
 
