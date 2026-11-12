@@ -47,7 +47,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   for (let gen = 1; gen <= maxGenerations; gen++) {
     if (gen > generations && standing.some(n => n.niche === 'ingestor' && sapientTraits(n.traits))) break;
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population, 0) / Math.max(1, standing.length);
-    const candidates = [...standing];
+    const candidates = [...standing], noEater = !standing.some(n => n.niche === 'ingestor');
     for (const p of standing) {
       for (let daughter = 0; daughter < 3; daughter++) {
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
@@ -59,8 +59,11 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         if (!key) continue;
         const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24 + drift)) };
         // The first trophic forks are alternative uptake investments of the same chassis.
-        const niche = traits.harvest * (1 + traits.branching) >= traits.ingestion * (1 + traits.mobility)
-          ? 'harvester' : traits.mobility > 0.12 ? 'ingestor' : 'recycler';
+        // Standing producer biomass (food) makes eating a real alternative. When no eater stands yet the
+        // commitment of a mixed-uptake daughter is underdetermined, and the hidden telos settles it.
+        const eat = traits.ingestion * (1 + traits.mobility) * (noEater ? Math.max(1, food) * (0.6 + telos.ingestion) : 1);
+        const niche = traits.harvest * (1 + traits.branching) >= eat
+          ? 'harvester' : traits.mobility > (noEater ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
         const fit = quality(traits, niche, food);
         candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit)));
       }
