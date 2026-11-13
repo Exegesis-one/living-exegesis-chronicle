@@ -36,7 +36,7 @@ describe('tensions', () => {
     let x = w; for (let k = 0; k < 4; k++) x = injectArtifact(x, maker.id, tool);
     const t = Object.fromEntries(settlementTensions(x, maker.siteId).map(t => [t.kind, t.level]));
     expect(t.ecological).toBeGreaterThan(0);
-    if (rite) { const y = injectArtifact(injectArtifact(x, maker.id, rite), maker.id, rite); const u = Object.fromEntries(settlementTensions(y, maker.siteId).map(t => [t.kind, t.level]));
-      expect(u.hollowing).toBeLessThan(t.hollowing! || 1e-9 + 1); expect(u.schism).toBe(0); }
+    if (rite) { let y = x; for (let k = 0; k < 4; k++) y = injectArtifact(y, maker.id, rite); const u = Object.fromEntries(settlementTensions(y, maker.siteId).map(t => [t.kind, t.level]));
+      expect(t.hollowing).toBeGreaterThan(0); expect(u.hollowing).toBe(0); expect(u.schism).toBe(0); }
   });
 });
