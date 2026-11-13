@@ -3,8 +3,12 @@ import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useMemo, useState } from 'react';
+import { NativeDiorama } from './NativeDiorama';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } from '@/lib/native-gloss';
+
+const TIER: Record<number, string> = { 100: 'Tier 100 · Planetary substrate', 80: 'Tier 80 · Biological ground', 60: 'Tier 60 · Social practice', 30: 'Tier 30 · Folk account' };
+const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' : raw.includes('@') ? 'Gesture sequence' : 'Voiced sequence';
 
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
@@ -39,22 +43,23 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const token = semanticNode ? glossToken(world.descent, semanticNode, graph, profile) : null;
   const chains = graph.edges.filter(e => e.personId === person?.id && e.conceptId === recordId);
   const storiesOn = (p: typeof person, id: string) => p ? p.stories.filter(s => (s.referent ?? world.episodes.find(e => e.id === s.episodeId)?.referent) === id) : [];
+  // Where this person actually met the thing: their earliest recorded story on it, never a fixed phrase.
+  const livedContext = (p: NonNullable<typeof person>, id: string) => {
+    const first = storiesOn(p, id)[0], e = first && world.episodes.find(x => x.id === first.episodeId);
+    const form = glossForm(p.known[id]?.form ?? []);
+    if (!first || !e) return `${p.name} holds it as ${form}.`;
+    const site = world.sites.find(x => x.id === (e.visitSiteId ?? world.people.find(q => q.id === e.actor)?.siteId))?.name;
+    const at = site ? ` at ${site}` : '', game = world.practices.find(g => g.id === e.gameId);
+    if (first.kind === 'received') return `${p.name} holds it as ${form}, received from ${world.people.find(q => q.id === first.fromId)?.name ?? 'another'}${at}.`;
+    const partner = world.people.find(q => q.id === (e.actor === p.id ? e.listener : e.actor))?.name;
+    return `${p.name} holds it as ${form}, known from working ${game ? glossForm(game.sequence) : 'it'}${partner ? ` beside ${partner}` : ''}${at}.`;
+  };
   const shown = held.filter(id => !conceptFilter || concepts.get(id)?.kind === conceptFilter);
   return <main className="genesis-page native-world" aria-label="Native living world">
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
       <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <div className="native-layout">
-      <section aria-label="Inhabited atlas" className="native-atlas"><svg viewBox="0 0 1000 700" role="img" aria-label="Native settlements and inherited organisms">
-        <path d="M180 140 L820 140 L500 570 Z" className="genesis-hatching" fill="none" />
-        {world.sites.map(site => <g key={site.id} transform={`translate(${site.x} ${site.y})`}>
-          <ellipse rx="65" ry="28" className="genesis-mark genesis-envelope" />
-          <path d="M-42 0 Q0 -90 42 0 M-30 -15 L30 -15 M0 -60 L0 20" className="genesis-mark genesis-matrix" />
-          <text y="55" textAnchor="middle" className="native-map-label">{g_(site.name)}</text>
-          {peopleAt(site.id).map((p, i) => <g key={p.id} transform={`translate(${(i - (peopleAt(site.id).length - 1) / 2) * 35} 95)`}>
-            <ellipse rx="9" ry="18" className="genesis-mark genesis-envelope" /><path d="M-15 12 L0 -15 L15 12 M-16 2 L16 2" className="genesis-mark" />
-          </g>)}
-        </g>)}
-      </svg><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div></section>
+      <section aria-label="Inhabited atlas" className="native-atlas"><NativeDiorama world={world} personId={personId} concepts={concepts} label={g_} onPerson={id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} onRecord={id => { setRecordId(id); setNotebook(false); }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div></section>
       <section className="native-conversation" aria-label="Resident accounts">
         {notebook ? <><h2>Notebook</h2>{world.notebook.map(n => { const p = world.people.find(p => p.id === n.personId), s = p?.stories.find(s => s.id === n.storyId); return p && s ? <div className="native-notebook-entry" key={`${n.personId}:${n.storyId}`}><Button variant="link" onClick={() => { setPersonId(p.id); inspectStory(s); }}>{g_(p.name)}</Button><p>{g_(nativeAccount(world, p, s)?.text ?? '')}</p><span className="genesis-seed">{s.episodeId}</span></div> : null; })}</>
         : person && <><div className="native-person-heading"><h2>{g_(person.name)}</h2><svg viewBox="-60 -60 120 150" role="img" aria-label="Inherited resident body">
@@ -64,11 +69,11 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
           <div className="flex flex-wrap gap-2 native-games">{[...person.games].sort((a, b) => (world.practices.find(g => g.id === b)?.successes ?? 0) - (world.practices.find(g => g.id === a)?.successes ?? 0)).slice(0, 10).map(id => { const g = world.practices.find(g => g.id === id); return g ? <Button key={id} variant="outline" onClick={() => { const s = person.stories.find(s => g.usages.includes(s.episodeId)); if (s) inspectStory(s); }}><GitBranch size={13} /> {glossForm(g.sequence)} · {g.criterion === 'repetition' ? 'repeating' : 'working'}</Button> : null; })}</div>
           {recordId ? <div className="native-evidence"><Button variant="ghost" onClick={() => setRecordId('')}><ArrowLeft size={15} /> Account</Button>
             <h3>{g_(nameOf(recordId))}</h3>
-            {token && <div><p>{token.glossMeaning} · grounding {token.rigidity}</p>{token.rawChannelForm && <p>Native form: {token.rawChannelForm} · {token.surfaceForm}</p>}
+            {token && <div><p className="native-subtitle">{g_(token.glossMeaning)}</p><div className="flex flex-wrap gap-2"><span className="native-pill">{TIER[token.rigidity] ?? `Tier ${token.rigidity}`}</span>{token.rawChannelForm && <span className="native-pill">{channelName(token.rawChannelForm)} · {token.rawChannelForm}</span>}</div>
               {chains.map(edge => <div key={edge.id}>{([edge.calibration, edge.adultVerification, edge.folkEtiology] as const).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(graph.nodes[id]?.label ?? id)}</Button>)}</div>)}
               {token.divergenceId && <Button variant="link" onClick={() => setRecordId(token.divergenceId ?? '')}>How the reason was lost</Button>}</div>}
-            {conceptHit && person ? <><p>{g_(conceptHit.describe)}.</p>
-              {person.known[conceptHit.id] ? <p>{g_(person.name)} holds it as {glossForm(person.known[conceptHit.id]?.form ?? [])}{person.known[conceptHit.id]?.heard ? ', from hearsay' : ', from handling it'}.</p> : <p>{g_(person.name)} has never met or heard of this.</p>}
+            {conceptHit && person ? <>{!token && <p className="native-subtitle">{g_(conceptHit.describe)}.</p>}
+              {person.known[conceptHit.id] ? <p>{g_(livedContext(person, conceptHit.id))}</p> : <p>{g_(person.name)} has never met or heard of this.</p>}
               <h4 className="genesis-eyebrow">Their accounts of it</h4>
               {storiesOn(person, conceptHit.id).slice(-12).reverse().map(s => <Button key={s.id} variant="link" onClick={() => inspectStory(s)}>{s.kind === 'received' ? `Told by ${g_(world.people.find(p => p.id === s.fromId)?.name ?? '')}` : 'Remembered contact'} · {s.episodeId}</Button>)}
               <h4 className="genesis-eyebrow">Others hold it differently</h4>
