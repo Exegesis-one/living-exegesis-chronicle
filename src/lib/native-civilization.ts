@@ -39,6 +39,8 @@ export interface NativePerson {
   sex?: Sex; mutations?: number;
   /** Set for anyone born after the founding (native-kinship.ts): the contact tick, their parents, and for a clone the founder of its line. Founders need no entry. */
   bornAt?: number; parentIds?: string[]; lineId?: string;
+  /** How the days have gone for them (native-kinship.ts): -1..1 mood, 0..1 health, a store of what they have gathered, and when they last had a child. */
+  mood?: number; health?: number; store?: number; lastBirth?: number;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -57,8 +59,8 @@ export interface NativeCivilization {
   glossProfile?: NativeGlossProfile;
   /** Things the player shaped and showed at a site (crafting-engine.ts). */
   artifacts?: import('./crafting-engine').NativeArtifact[];
-  /** Bonds by choice and the meetings that led to them (native-kinship.ts). */
-  bonds?: import('./native-kinship').Bond[]; meetings?: Record<string, number>;
+  /** Bonds by choice (kept even after they lapse) and the warmth each person keeps toward each other (native-kinship.ts). */
+  bonds?: import('./native-kinship').Bond[]; affinity?: Record<string, number>;
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -203,7 +205,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: [...(input.bonds ?? [])], meetings: { ...(input.meetings ?? {}) } };
+    bonds: [...(input.bonds ?? [])], affinity: { ...(input.affinity ?? {}) } };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
@@ -302,7 +304,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     }
   }
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
-  kinStep(w, ctx, actor.id, listener.id, r);
+  kinStep(w, ctx, actor.id, listener.id, e, r);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
     parts: tool?.parts ?? ['template', 'matrix'], values: { success: e.success ? 1 : 0, effort, outcome }, reason: 'Two recorded co-present participants act on a descended material or organism; each learns and remembers their own contact.' });
 }
