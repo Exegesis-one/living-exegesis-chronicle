@@ -4,6 +4,7 @@ import type { NativeCivilization, NativeStory } from '@/lib/native-civilization'
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useMemo, useState } from 'react';
 import { NativeDiorama } from './NativeDiorama';
+import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } from '@/lib/native-gloss';
 
@@ -38,6 +39,9 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const concepts = useMemo(() => nativeConcepts(world), [world]);
   const held = useMemo(() => person ? personConcepts(world, person) : [], [world, person]);
   const [conceptFilter, setConceptFilter] = useState('');
+  const [picked, setPicked] = useState<string[]>([]), [crafted, setCrafted] = useState('');
+  const craftable = person ? [...concepts.values()].filter(c => ['organism', 'remains', 'ground', 'tool'].includes(c.kind) && c.siteIds.includes(person.siteId)).slice(0, 18) : [];
+  const combo = picked.length >= 2 ? combineMaterials(world, picked) : null;
   const conceptHit = concepts.get(recordId);
   const semanticNode = graph.nodes[recordId];
   const token = semanticNode ? glossToken(world.descent, semanticNode, graph, profile) : null;
@@ -59,7 +63,14 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
       <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <div className="native-layout">
-      <section aria-label="Inhabited atlas" className="native-atlas"><NativeDiorama world={world} personId={personId} concepts={concepts} label={g_} onPerson={id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} onRecord={id => { setRecordId(id); setNotebook(false); }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div></section>
+      <section aria-label="Inhabited atlas" className="native-atlas"><NativeDiorama world={world} personId={personId} concepts={concepts} label={g_} onPerson={id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} onRecord={id => { setRecordId(id); setNotebook(false); }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
+        {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
+          <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>
+          <div className="flex flex-wrap gap-2">{craftable.map(c => <Button key={c.id} size="sm" variant={picked.includes(c.id) ? 'default' : 'outline'} onClick={() => { setCrafted(''); setPicked(p => p.includes(c.id) ? p.filter(x => x !== c.id) : p.length < 3 ? [...p, c.id] : p); }}>{g_(nameOf(c.id))}</Button>)}</div>
+          {combo && (combo.candidates.length ? <div className="flex flex-col gap-2 mt-2">{combo.candidates.map(c => <Button key={c.role} variant="secondary" className="h-auto whitespace-normal text-left justify-start" onClick={() => { const next = injectArtifact(world, person.id, c); setWorld(next); setPicked([]); setCrafted(`Shaped ${g_(c.describe)}. Neighbours now call it ${glossForm(next.descent.lexicon.at(-1)?.form.units ?? [])}.`); }}>Shape into {g_(c.describe)} — {c.why}</Button>)}</div>
+            : <p>{g_(combo.failure?.describe ?? '')}.</p>)}
+          {crafted && <p className="native-subtitle">{crafted}</p>}</div>}
+      </section>
       <section className="native-conversation" aria-label="Resident accounts">
         {notebook ? <><h2>Notebook</h2>{world.notebook.map(n => { const p = world.people.find(p => p.id === n.personId), s = p?.stories.find(s => s.id === n.storyId); return p && s ? <div className="native-notebook-entry" key={`${n.personId}:${n.storyId}`}><Button variant="link" onClick={() => { setPersonId(p.id); inspectStory(s); }}>{g_(p.name)}</Button><p>{g_(nativeAccount(world, p, s)?.text ?? '')}</p><span className="genesis-seed">{s.episodeId}</span></div> : null; })}</>
         : person && <><div className="native-person-heading"><h2>{g_(person.name)}</h2><svg viewBox="-60 -60 120 150" role="img" aria-label="Inherited resident body">
