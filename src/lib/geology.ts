@@ -1,5 +1,5 @@
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
-import type { Terrain, TerrainCell } from './world-canvas';
+import { withSubstrate, type Terrain, type TerrainCell } from './world-canvas';
 import { hash } from './library';
 
 /**
@@ -59,5 +59,5 @@ export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
   for (const c of cells) c.moist = Math.min(1, Math.log1p(c.acc) / Math.log1p(maxAcc) + (c.sink ? 0.35 : 0) + (c.sea ? 0.3 : 0));
   const all = cells.filter(c => c.down >= 0 && !c.sea).map(c => ({ from: c.id, to: c.down, acc: c.acc })).sort((a, b) => b.acc - a.acc || a.from - b.from);
   const edges = all.slice(0, Math.ceil(all.length * plan.riverKeep)).sort((a, b) => a.acc - b.acc || a.from - b.from);
-  return { cells, edges, cx: base.cx, cy: base.cy, radius: base.radius };
+  return withSubstrate({ cells, edges, cx: base.cx, cy: base.cy, radius: base.radius });
 }

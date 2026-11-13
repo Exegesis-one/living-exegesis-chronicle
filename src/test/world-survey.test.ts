@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { batchChecks, gini, schoolSiteIds, surveyConditions } from '@/lib/caf/world-survey';
+import { batchChecks, gini, schoolSiteIds, substrateSpread, surveyConditions } from '@/lib/caf/world-survey';
+import { substrateOf, type TerrainCell } from '@/lib/world-canvas';
 import { recurringFaults } from '@/lib/caf/trial-log';
 
 describe('world survey', { timeout: 300000 }, () => {
@@ -17,9 +18,18 @@ describe('world survey', { timeout: 300000 }, () => {
     expect(r.checks.C5?.passed).toBe(true);
     expect(Number(r.metrics['ticksToReadiness'])).toBeLessThan(7040);
   });
+  it('derives ground from relief, crust and water alone: peaks harden, rifts fracture, sea saturates', () => {
+    const cell = (elev: number, extra: Partial<TerrainCell> = {}): TerrainCell => ({ id: 0, x: 0, y: 0, r: 1, elev, down: -1, acc: 1, sink: false, moist: 0.5, near: [], ...extra });
+    const low = substrateOf(cell(0), 0, 1), peak = substrateOf(cell(1), 0, 1);
+    expect(peak.hardness).toBeCloseTo(0.7); expect(low.hardness).toBeCloseTo(0.15);
+    expect(peak.porosity).toBeLessThan(low.porosity);
+    expect(substrateOf(cell(0.3, { rock: 'rift' }), 0, 1).hardness).toBeLessThan(substrateOf(cell(0.3), 0, 1).hardness);
+    expect(substrateOf(cell(0, { sea: true }), 0, 1).saturation).toBe(1);
+    expect(substrateSpread([low, peak]).hardness).toBeCloseTo(0.55);
+  });
   it('flags flat resource skew across a batch and counts survey faults as recurring', () => {
     const reports = [777, 11].map(s => surveyConditions(s, 'fast'));
-    expect(reports.every(r => r.faults.includes('C2_NO_GROUND_PROPERTIES'))).toBe(true);
+    expect(reports.every(r => r.checks.C2?.passed && Number(r.metrics['groundSpread']) >= 0.25)).toBe(true);
     expect(batchChecks(reports).C3_batch.passed).toBe(false);
     expect(recurringFaults().find(f => f.fault === 'ground has no hardness, porosity or saturation')?.worlds).toBe(6);
   });

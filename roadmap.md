@@ -402,3 +402,6 @@
 - [x] Material residue loop (exhaust taints ground; old ruins become sole source of clean material)
 - [x] Semantic partition loop (repeated grievance names coin a slur that becomes a boundary precedent)
 - [ ] Residents infer and tell stories about co-witnesses instead of deflecting (done)
+
+- [x] Micro-slice 2: derived ground (hardness/porosity/saturation) with no random draw; C2 40/40, slow worlds unchanged.
+- [ ] Next C6 blocker: founding settlements all land on adjacent wettest cells of one basin (placement, not ground formula).
