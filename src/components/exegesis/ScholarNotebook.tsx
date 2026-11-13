@@ -4,6 +4,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { detectAnomalies } from '@/lib/anomaly-archive';
 import { siteGround } from '@/lib/caf/world-survey';
 import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
+import { contestedCauses, readingsOf } from '@/lib/contested-causes';
 
 // Read-only folio over the anomaly archive: claim, contradicting receipt, ground, related cases, open questions.
 // Nothing here concludes; every line points at an existing record.
@@ -16,6 +17,8 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
   const ground = useMemo(() => { try { return siteGround(world, world.descent.seed); } catch { return new Map(); } }, [world]);
   const all = useMemo(() => detectAnomalies(world, ground), [world, ground]);
   const [kind, setKind] = useState<AnomalyKind | ''>(''), [id, setId] = useState('');
+  const [view, setView] = useState<'entries' | 'causes'>('entries'), [causeId, setCauseId] = useState('');
+  const causes = useMemo(() => contestedCauses(all, world.people), [all, world.people]);
   const list = all.filter(a => !kind || a.kind === kind);
   const a = all.find(x => x.id === id) ?? list[0];
   const site = (s: string) => world.sites.find(x => x.id === s)?.name ?? s;
@@ -34,6 +37,11 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
   return <div className="space-y-4">
     <h2>Scholar's Notebook · {all.length} contradictions</h2>
     <p className="text-sm text-muted-foreground">Each entry sets a belief a resident held against something that later happened to that same resident. The notebook records the tension; it does not settle it.</p>
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant={view === 'entries' ? 'default' : 'outline'} onClick={() => setView('entries')}>Entries</Button>
+      <Button size="sm" variant={view === 'causes' ? 'default' : 'outline'} onClick={() => setView('causes')}>Contested causes · {causes.length}</Button>
+    </div>
+    {view === 'causes' ? <ContestedFolio /> : <>
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant={kind ? 'outline' : 'default'} onClick={() => setKind('')}>All · {all.length}</Button>
       {(Object.keys(KIND) as AnomalyKind[]).map(k => <Button key={k} size="sm" variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>{KIND[k]} · {counts(k)}</Button>)}
@@ -66,5 +74,43 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
         </section>
       </article>
     </div>}
+    </>}
   </div>;
+
+  function ContestedFolio() {
+    const c = causes.find(x => x.causeId === causeId) ?? causes[0];
+    if (!c) return <p>No cause has yet been contradicted.</p>;
+    const first = c.anomalies[0]!, formedEp = (() => { const h = world.people.find(p => p.id === first.holderId); return ep(h?.etiologies?.find(x => x.id === first.etiologyId)?.grounds[0]); })();
+    const kinds = (Object.keys(c.kinds) as AnomalyKind[]).map(k => `${KIND[k]} ${c.kinds[k]}`).join(' · ');
+    return <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+      <div className="flex max-h-[40rem] flex-col gap-1 overflow-y-auto border-r border-border pr-2">
+        {causes.map(x => <Button key={x.causeId} size="sm" variant={x.causeId === c.causeId ? 'default' : 'ghost'} className="h-auto justify-start whitespace-normal text-left" onClick={() => setCauseId(x.causeId)}>
+          {g_(nameOf(x.causeId))} · {x.anomalies.length} contradictions · {x.livingHolders.length} living</Button>)}
+      </div>
+      <article className="space-y-4">
+        <header><h3>{g_(nameOf(c.causeId))}</h3>
+          <p className="text-sm text-muted-foreground">{c.causeKind === 'teller' ? 'A teller' : `A ${c.causeKind}`} · {c.anomalies.length} contradictions · {c.livingHolders.length} of {c.holders.length} holders living · {c.sites.length} places · {kinds}</p></header>
+        <div className="grid gap-4 border-y border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+          <section className="text-sm"><h4 className="font-semibold">Ground notes</h4>
+            {c.sites.map(s => { const g = ground.get(s); return <p key={s}>{site(s)}: {g ? `hardness ${g.hardness.toFixed(2)}, porosity ${g.porosity.toFixed(2)}, saturation ${g.saturation.toFixed(2)}` : 'no reading'}</p>; })}
+          </section>
+          <section><h4 className="font-semibold">Witness ledger</h4>
+            <p><Button variant="link" className="h-auto p-0" onClick={() => onOpen(first.etiologyId, first.holderId)}>{g_(nameOf(first.holderId))}</Button> credits {g_(nameOf(first.practiceKey))} to {g_(nameOf(c.causeId))}{formedEp ? <>, from a {formedEp.success ? 'success' : 'failure'} at tick {formedEp.tick} <Button variant="link" className="h-auto p-0" onClick={() => onOpen(formedEp.id)}>[{formedEp.id}]</Button></> : null}.</p>
+            <p>At tick {first.contradiction.tick}, at {site(first.contradiction.observedSiteId)}, the working {first.contradiction.success ? 'succeeded without it' : 'failed with it present'}. <Button variant="link" className="h-auto p-0" onClick={() => onOpen(first.contradiction.receiptId)}>[{first.contradiction.receiptId}]</Button></p>
+          </section>
+          <section className="text-sm"><h4 className="font-semibold">Counter-witnesses</h4>
+            <p>Living defenders: {c.livingHolders.length ? c.livingHolders.map(h => g_(nameOf(h))).join(', ') : 'none'}</p>
+            <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">{c.anomalies.slice(1).map(x => <Button key={x.id} size="sm" variant="ghost" className="h-auto justify-start whitespace-normal text-left" onClick={() => { setView('entries'); setKind(''); setId(x.id); }}>{g_(nameOf(x.holderId))} · tick {x.contradiction.tick} · {site(x.contradiction.observedSiteId)}</Button>)}</div>
+          </section>
+        </div>
+        <section><h4 className="font-semibold">Readings the record supports</h4>
+          <p className="text-sm text-muted-foreground">Each reading cites only what is above. None is a verdict.</p>
+          <ul className="mt-2 space-y-1 text-sm">{readingsOf(c, s => ground.get(s)).map(r => <li key={r.stance} className={r.available ? '' : 'text-muted-foreground'}><strong>{r.stance}:</strong> {r.available ? r.observations.join('; ') : 'the record holds nothing for this reading yet'}</li>)}</ul>
+        </section>
+        <section><h4 className="font-semibold">Commentary record</h4>
+          <p className="text-sm text-muted-foreground">No council has yet sat on this controversy. Rulings will be added here beside the dissent they set aside; nothing above is ever removed.</p>
+        </section>
+      </article>
+    </div>;
+  }
 }
