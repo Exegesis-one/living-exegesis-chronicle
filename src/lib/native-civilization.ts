@@ -7,6 +7,9 @@ import { channelUnits } from './signal-channels';
 import { hash, rng } from './library';
 import { globCascade } from './glob-cascade';
 import type { EcologicalNode } from './descent-types';
+import type { SemanticOntologyGraph } from './ontology-types';
+import { ontologyFaults, projectNativeOntology, scaffoldCalibration } from './teleology-relaxer';
+import { deriveGlossProfile, type NativeGlossProfile } from './native-gloss';
 
 export interface NativeReceipt {
   id: string; tick: number; actor: string; listener: string; referent: string; gameId: string;
@@ -42,6 +45,9 @@ export interface NativeCivilization {
   version: 1; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
   ticks: number; replayComplete: boolean; notebook: { personId: string; storyId: string }[];
+  /** Additive projection of recorded descent/contact; never a source of replacement history. */
+  ontology?: SemanticOntologyGraph;
+  glossProfile?: NativeGlossProfile;
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -87,6 +93,8 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
     if (listener) listener.known[e.referent] = { form: [...(e.received ?? e.form)], receiptId: e.id };
   }
   w.descent = { ...descent, lexicon };
+  w.glossProfile = deriveGlossProfile(w.descent);
+  w.ontology = projectNativeOntology(w, nativeConcepts(w));
   return w;
 }
 
@@ -111,9 +119,10 @@ export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept
   if (!w.sites.length) return map;
   const add = (c: NativeConcept) => { const old = map.get(c.id); if (old) old.siteIds = [...new Set([...old.siteIds, ...c.siteIds])]; else map.set(c.id, c); };
   const byId = new Map(d.radiation.nodes.map(n => [n.id, n]));
-  const dwell = (id: string) => w.sites.find(s => s.ecologyId === id) ?? w.sites[hash(`${d.seed}:dwell:${id}`) % w.sites.length]!;
+  const dwell = (id: string) => w.sites.find(s => s.ecologyId === id) ?? w.sites[hash(`${d.seed}:dwell:${id}`) % w.sites.length];
   for (const n of d.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche !== 'virus')) {
     const site = dwell(n.id), word = traitWord(n);
+    if (!site) continue;
     add({ id: n.id, kind: 'organism', features: [...n.parts.map(p => `part:${p}`), `niche:${n.niche}`, `trait:${word}`], parents: n.parents, siteIds: [site.id], describe: `the ${word} ${NICHE_WORD[n.niche]}` });
     const seen = new Set<string>();
     for (let a = byId.get(n.parents[0] ?? ''); a && !seen.has(a.id); a = byId.get(a.parents[0] ?? '')) {
@@ -127,7 +136,8 @@ export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept
   const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
   const dm = med(last.map(g => g.density)), vm = med(last.map(g => g.viscosity));
   for (const g of last) {
-    const heavy = g.density >= dm, slow = g.viscosity >= vm, site = w.sites[hash(`${d.seed}:ground:${g.id}`) % w.sites.length]!;
+    const heavy = g.density >= dm, slow = g.viscosity >= vm, site = w.sites[hash(`${d.seed}:ground:${g.id}`) % w.sites.length];
+    if (!site) continue;
     add({ id: `ground:${g.id}`, kind: 'ground', features: [`ground:${heavy ? 'heavy' : 'light'}`, `ground:${slow ? 'slow' : 'running'}`, 'ground'], parents: [g.id, ...(g.parent ? [g.parent] : [])], siteIds: [site.id],
       describe: `${heavy ? 'heavy' : 'light'}, ${slow ? 'slow-settling' : 'running'} ground` });
   }
@@ -146,8 +156,10 @@ export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept
 }
 const siteCache = new WeakMap<Map<string, NativeConcept>, Map<string, string[]>>();
 const conceptsAt = (concepts: Map<string, NativeConcept>, siteId: string) => {
-  const per = siteCache.get(concepts) ?? siteCache.set(concepts, new Map()).get(concepts)!;
-  return per.get(siteId) ?? per.set(siteId, [...concepts.values()].filter(c => c.siteIds.includes(siteId)).map(c => c.id)).get(siteId)!;
+  let per = siteCache.get(concepts);
+  if (!per) { per = new Map(); siteCache.set(concepts, per); }
+  const hit = per.get(siteId); if (hit) return hit;
+  const ids = [...concepts.values()].filter(c => c.siteIds.includes(siteId)).map(c => c.id); per.set(siteId, ids); return ids;
 };
 const storyReferent = (w: NativeCivilization, s: NativeStory, index?: Map<string, NativeReceipt>) => s.referent ?? (index?.get(s.episodeId) ?? w.episodes.find(e => e.id === s.episodeId))?.referent;
 
@@ -171,6 +183,10 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
   for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts);
+  w.glossProfile ??= deriveGlossProfile(w.descent);
+  // The live generator grows two contacts per paint. Project only at readiness checkpoints,
+  // keeping the complete source receipts rather than rebuilding thousands of nodes per paint.
+  if (Math.floor(w.ticks / 64) !== Math.floor(input.ticks / 64)) w.ontology = projectNativeOntology(w, concepts);
   return w;
 }
 
@@ -199,8 +215,13 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // What is physically here to be shown. Teaching what the actor already holds, finding something
   // neither has named, or working again on familiar things -- all limited to what is present.
   const env = conceptsAt(concepts, site.id).length ? conceptsAt(concepts, site.id) : [site.ecologyId, ...w.descent.tools.map(t => t.id)];
+  const soft = scaffoldCalibration(w.descent).soft;
   const teach = env.filter(k => actor.known[k] && !listener.known[k]), novel = env.filter(k => !actor.known[k]), roll = r();
-  const referent = (roll < 0.4 && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(env)) ?? site.ecologyId;
+  // Telos guides only a tied choice among already-present concepts, never spawning a tool or
+  // institution. Every selected thing is still encountered, learned and tested forward.
+  const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
+  const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
+  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(referentPool)) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
@@ -223,7 +244,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const prior = w.practices.filter(g => g.referent === referent && actor.games.includes(g.id));
   // A copying slip is sometimes retained for repeatability after participants can already work
   // together. The new criterion descends from an actual failed/changed form, not a game catalogue.
-  const playful = prior.some(g => g.successes >= 2) && (received.join('|') !== form.join('|') || prior.some(g => g.criterion === 'repetition'));
+  const playful = prior.some(g => g.successes >= 2) && (received.join('|') !== form.join('|') || prior.some(g => g.criterion === 'repetition') || (soft.repetitionAttention > 0.5 && r() < soft.repetitionAttention - 0.5));
   const criterion = playful ? 'repetition' as const : 'outcome' as const;
   let practice = prior.find(g => g.criterion === criterion);
   if (!practice) {
@@ -324,10 +345,22 @@ export function nativeReadiness(w: NativeCivilization) {
   for (const p of w.people) for (const x of p.etiologies ?? []) (causes.get(x.practiceId) ?? causes.set(x.practiceId, new Set()).get(x.practiceId))?.add(`${x.causeKind}:${x.causeId}`);
   if (w.people.length && ![...causes.values()].some(c => c.size > 1)) reasons.push('No two inhabitants yet disagree about why an inherited form is kept.');
   if (w.people.length && !w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))) reasons.push('No inhabitant has yet learned to say of themselves what they say of others.');
+  const graph = nativeOntology(w);
+  reasons.push(...ontologyFaults(graph));
+  const unanchored = w.people.filter(p => !graph.edges.some(e => e.personId === p.id));
+  if (unanchored.length) reasons.push(`${unanchored.length} inhabitants lack a complete grounded learning, verification and explanation chain.`);
+  for (const p of unanchored) if (!unready.includes(p)) unready.push(p);
   return { ready: reasons.length === 0, reasons, unready: unready.map(p => p.id) };
 }
 
 export function canEnterNativeWorld(w: NativeCivilization) { return w.replayComplete && nativeReadiness(w).ready; }
+
+const ontologyCache = new WeakMap<NativeCivilization, SemanticOntologyGraph>();
+export function nativeOntology(w: NativeCivilization) {
+  if (w.ontology?.tick === w.ticks) return w.ontology;
+  const hit = ontologyCache.get(w); if (hit) return hit;
+  const graph = projectNativeOntology(w, nativeConcepts(w)); ontologyCache.set(w, graph); return graph;
+}
 
 export interface AccountSegment { text: string; target?: string }
 const STATE: Record<PositState, string> = {
@@ -336,7 +369,7 @@ const STATE: Record<PositState, string> = {
   delights: 'cared more for the repeating itself than for any result' };
 export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: NativePosit, pronoun = false) => p.aboutId === holder.id
   ? `I ${p.state === 'kept-other-way' ? 'was holding to the form I first learned' : 'was not attending'}; I say of myself what I learned to say of others.`
-  : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
+  : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${pronoun ? STATE[p.state].replace(/^was /, 'were ') : STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
 export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
   : x.causeKind === 'organism' ? `because the ${w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? 'living'} growth at our site will not yield otherwise`
@@ -347,7 +380,7 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   const actor = w.people.find(p => p.id === e.actor), listener = w.people.find(p => p.id === e.listener);
   const game = w.practices.find(g => g.id === e.gameId), referent = w.descent.lexicon.find(l => l.referent === e.referent);
   const name = referent?.form.units.join(' ') ?? e.referent;
-  const site = w.sites.find(s => s.id === actor?.siteId), where = site?.name ?? '';
+  const site = w.sites.find(s => s.id === (e.visitSiteId ?? actor?.siteId)), where = site?.name ?? '';
   const teller = w.people.find(p => p.id === story.fromId), speaker = teller?.name ?? story.fromId;
   const partnerP = person.id === e.actor ? listener : actor;
   const seg: AccountSegment[] = [];
@@ -356,8 +389,9 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); add(where, site?.ecologyId); add('. We used '); add(story.retainedForm.join(' '), e.id); add(' for '); add(name, e.referent);
   const concept = nativeConcepts(w).get(e.referent);
   add(concept ? `, ${concept.describe}. ` : '. ');
-  const first = person.known[e.referent], firstFrom = first && first.receiptId !== e.id ? teacherOf(w, first.receiptId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
-  if (firstP) { add(first?.heard ? 'I first heard of it from ' : 'I first had it from '); add(firstP.name, firstP.id); add('. '); }
+  const firstStory = person.stories.find(s => (s.referent ?? w.episodes.find(e => e.id === s.episodeId)?.referent) === e.referent);
+  const firstFrom = firstStory?.kind === 'received' ? firstStory.fromId : firstStory ? teacherOf(w, firstStory.episodeId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
+  if (firstP) { add(firstStory?.kind === 'received' ? 'I first heard of it from ' : 'I first worked on it with '); add(firstP.name, firstP.id); add('. '); }
   add(e.response === 'repeat' ? 'We kept repeating the changed form; the repetition mattered, not a material result.'
     : e.success ? 'Our forms matched and the work held. It took less effort after earlier attempts.' : 'The response did not match. We stopped and demonstrated the form again.');
   const posit = (person.posits ?? []).find(p => p.episodeId === e.id);
