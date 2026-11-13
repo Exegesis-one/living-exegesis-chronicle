@@ -309,7 +309,7 @@
 .genesis-eyebrow { text-transform:uppercase; }
 .genesis-title { min-height:124px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .genesis-title h2 { font-size:30px; margin-top:8px; overflow-wrap:anywhere; }
-.genesis-split { display:grid; grid-template-columns:minmax(0,1fr) 320px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.genesis-split { display:grid; grid-template-columns:minmax(0,1fr) 400px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
 .genesis-scene { min-width:0; position:relative; overflow:hidden; }
 .genesis-plate,.genesis-waiting { display:block; width:100%; height:min(62svh,700px); min-height:380px; }
 .genesis-mark { fill:none; stroke:var(--ink); stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
@@ -461,3 +461,11 @@
 .first-cell-scene .fc-gene.fresh { stroke: oklch(0.3 0 0); stroke-width: 2; }
 .first-cell-scene .fc-label { font: 600 15px ui-sans-serif, system-ui; fill: oklch(0.35 0.03 250); }
 .first-cell-scene .fc-legend text { font: 12px ui-sans-serif, system-ui; fill: oklch(0.4 0.02 250); }
+.flow-shadow { fill: oklch(0.3 0.02 250 / 0.22); stroke: none; }
+.flow-glint { fill: oklch(1 0 0 / 0.38); stroke: none; }
+.genesis-bio { border-left: 1px solid var(--border); min-width: 0; height: 100%; max-height: 780px; overflow: hidden; background: oklch(0.97 0.01 90); display: flex; }
+.genesis-bio-cells { width: 100%; display: flex; align-items: center; } .genesis-bio-cells svg { width: 100%; height: auto; }
+.genesis-bio-grid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 10px; overflow-y: auto; width: 100%; }
+.genesis-bio-plate { flex: none; transition: width .5s, height .5s, opacity .5s; opacity: .92; } .genesis-bio-plate svg { width: 100%; height: 100%; display: block; }
+.genesis-bio-plate.fresh { filter: drop-shadow(0 0 6px oklch(0.75 0.15 70)); opacity: 1; } .genesis-bio-plate.gone { opacity: .25; filter: grayscale(1); }
+@media (max-width: 900px) { .genesis-bio { border-left: 0; border-top: 1px solid var(--border); max-height: 300px; } }

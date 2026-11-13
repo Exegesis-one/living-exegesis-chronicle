@@ -11,7 +11,7 @@ const blob = (x: number, y: number, r: number, seed: number) => {
 };
 
 /** The first cells, drawn from the model's own gene events (first-cell-scene.ts). Calls onDone when the last event has been shown. */
-export function FirstCellScene({ cells, speed, paused, onDone, onCaption, from = 0 }: { from?: number; cells: FirstCells; speed: number; paused: boolean; onDone: () => void; onCaption: (c: string) => void }) {
+export function FirstCellScene({ cells, speed, paused, onDone, onCaption, from = 0, bare = false }: { from?: number; bare?: boolean; cells: FirstCells; speed: number; paused: boolean; onDone: () => void; onCaption?: (c: string) => void }) {
   const [scene, setScene] = useState<Scene>(() => sceneAt(cells, from)), t = useRef(from), done = useRef(false), last = useRef('');
   useEffect(() => {
     let raf = 0, prev: number | undefined;
@@ -21,20 +21,20 @@ export function FirstCellScene({ cells, speed, paused, onDone, onCaption, from =
       if (!paused) t.current += dt * speed * (reduced ? 4 : 1);
       const s = sceneAt(cells, t.current); setScene(s);
       const label = `${s.heading === 'between' ? '' : s.heading + ' · '}${s.caption.replace(/^(LUCA|LECA): /, '')}`;
-      if (label !== last.current) { last.current = label; onCaption(label); }
+      if (label !== last.current) { last.current = label; onCaption?.(label); }
       if (t.current >= end && !done.current) { done.current = true; onDone(); return; }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, [cells, speed, paused, onDone, onCaption]);
   const legend = (Object.keys(HUE) as Fn[]);
-  return <svg className="first-cell-scene" viewBox="0 0 1000 660" role="img" aria-label={`${scene.heading}: the first cells, drawn from the model's gene events`}>
+  return <svg className="first-cell-scene" viewBox={bare ? '190 90 620 480' : '0 0 1000 660'} role="img" aria-label={`${scene.heading}: the first cells, drawn from the model's gene events`} preserveAspectRatio="xMidYMid meet">
     {scene.cells.map((c, i) => <g key={c.role}>
       <path d={blob(c.x, c.y, c.r, i + 1)} className={`fc-cell fc-${c.role}`} />
       {Array.from({ length: c.inner }, (_, k) => <ellipse key={k} className="fc-inner" cx={c.x + Math.cos(k * 2.1) * c.r * 0.5} cy={c.y + Math.sin(k * 2.1) * c.r * 0.45} rx={c.r * 0.2} ry={c.r * 0.15} />)}
       {c.genes.map(g => <circle key={g.key} cx={g.x} cy={g.y} r={g.fresh ? 7 : 4.2} fill={colour(g.fn)} className={g.fresh ? 'fc-gene fresh' : 'fc-gene'} />)}
-      <text x={c.x} y={c.role === 'organelle' ? c.y - c.r - 8 : c.y + c.r + 22} fontSize={c.role === 'organelle' ? 12 : undefined} textAnchor="middle" className="fc-label">{c.role === 'host' ? (scene.heading === 'LECA' ? 'LECA · host' : 'LUCA') : c.role === 'partner' ? 'specialist partner' : 'organelle'} · {c.genes.length} genes</text>
+      {!bare && <text x={c.x} y={c.role === 'organelle' ? c.y - c.r - 8 : c.y + c.r + 22} fontSize={c.role === 'organelle' ? 12 : undefined} textAnchor="middle" className="fc-label">{c.role === 'host' ? (scene.heading === 'LECA' ? 'LECA · host' : 'LUCA') : c.role === 'partner' ? 'specialist partner' : 'organelle'} · {c.genes.length} genes</text>}
     </g>)}
-    <g transform="translate(24 640)" className="fc-legend">{legend.map((f, i) => <g key={f} transform={`translate(${i * 118} 0)`}><circle r="5" fill={colour(f)} /><text x="10" y="4">{f}</text></g>)}</g>
+    {!bare && <g transform="translate(24 640)" className="fc-legend">{legend.map((f, i) => <g key={f} transform={`translate(${i * 118} 0)`}><circle r="5" fill={colour(f)} /><text x="10" y="4">{f}</text></g>)}</g>}
   </svg>;
 }
