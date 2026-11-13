@@ -45,8 +45,15 @@ export function glossForm(units: readonly string[], profile?: NativeGlossProfile
 }
 /** Replace every run of consecutive native units in text with one readable word. */
 export function glossText(text: string, profile?: NativeGlossProfile): string {
-  return text.replace(/(?:[a-z]+@[a-z]+|[ʘǀǃǁ])(?:[ |](?:[a-z]+@[a-z]+|[ʘǀǃǁ]))*/gi, run => glossForm(run.split(/[ |]/), profile));
+  const out = text.replace(/(?:[a-z]+@[a-z]+|[ʘǀǃǁ])(?:[ |](?:[a-z]+@[a-z]+|[ʘǀǃǁ]))*/gi, run => glossForm(run.split(/[ |]/), profile));
+  // Voiced worlds save bare syllables ("gu de gu de"). Join runs of two or more held voice units;
+  // single tokens and common English words are left alone so prose is never mangled.
+  const voice = profile ? Object.keys(profile.units).filter(u => /^[a-z]{2,3}$/.test(u) && !ENGLISH.has(u)) : [];
+  if (!voice.length) return out;
+  const alt = voice.sort((a, b) => b.length - a.length).join('|');
+  return out.replace(new RegExp(`\\b(?:${alt})(?:[ |](?:${alt}))+\\b`, 'g'), run => glossForm(run.split(/[ |]/), profile));
 }
+const ENGLISH = new Set(['a', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'if', 'in', 'is', 'it', 'me', 'my', 'no', 'of', 'on', 'or', 'so', 'to', 'up', 'us', 'we', 'the', 'and', 'but', 'for', 'not', 'our', 'was', 'saw', 'had', 'has', 'him', 'her', 'its', 'one', 'two', 'new', 'old', 'own', 'see', 'too', 'who', 'way', 'did', 'got', 'let', 'say', 'set', 'all', 'any', 'are', 'can', 'out', 'now', 'how', 'yet']);
 /** Roots follow the SAVED lexical parent, not the physical ancestry mistaken for word ancestry.
  * Parent morphemes are shown separately: never replace the current form with a fake compound. */
 export function glossToken(d: DescentWorld, node: CulturalNode, graph?: SemanticOntologyGraph, profile = deriveGlossProfile(d)): GlossedToken {

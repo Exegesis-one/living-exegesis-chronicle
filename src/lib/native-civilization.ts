@@ -48,6 +48,8 @@ export interface NativeCivilization {
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
   ontology?: SemanticOntologyGraph;
   glossProfile?: NativeGlossProfile;
+  /** Things the player shaped and showed at a site (crafting-engine.ts). */
+  artifacts?: import('./crafting-engine').NativeArtifact[];
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -112,7 +114,16 @@ const traitWord = (n: EcologicalNode) => {
   return pairs.sort((a, b) => b[0] - a[0])[0]?.[1] ?? 'plain';
 };
 const conceptCache = new WeakMap<object, Map<string, NativeConcept>>();
+const artifactCache = new WeakMap<object, Map<string, NativeConcept>>();
 export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept> {
+  const base = baseConcepts(w);
+  if (!w.artifacts?.length) return base;
+  const hit = artifactCache.get(w.artifacts); if (hit) return hit;
+  const map = new Map(base);
+  for (const a of w.artifacts) map.set(a.id, { id: a.id, kind: 'tool', features: [`craft:${a.role}`, 'tool'], parents: a.materialIds, siteIds: [a.siteId], describe: a.describe });
+  artifactCache.set(w.artifacts, map); return map;
+}
+function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
   const key = w.descent.radiation, hit = conceptCache.get(key);
   if (hit && hit.size) return hit;
   const map = new Map<string, NativeConcept>(), d = w.descent;
