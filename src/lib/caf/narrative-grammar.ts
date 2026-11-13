@@ -180,3 +180,20 @@ export function renderSeed(s: GeneratedSeed): string {
   if (s.firstStatement) L.push(`  first posited: ${s.firstStatement}`);
   return L.join('\n');
 }
+
+/** A seed posited BEFORE any history exists, for the hidden telos that steers a descent: the same
+ *  grammar with nothing grounding it (the opening pole is drawn, not given by the world), so what it
+ *  asks for does not depend on the IAS and the world can bend it afterwards. Nothing is checked here;
+ *  that is the descent's job. `key` is any string (the descent passes its seed id). */
+export interface PostedGoal { statement: string; needs: Need[]; shape: string }
+export function postGoal(key: string, index: number): PostedGoal {
+  const r = rng(hash(`${key}:posted-goal:${index}`));
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
+  const o = pick(OPPOSITIONS), g: Pole = r() < 0.5 ? 'a' : 'b', c: Pole = g === 'a' ? 'b' : 'a';
+  const helperO = pick(OPPOSITIONS.filter(x => x.id !== o.id)), hp: Pole = r() < 0.5 ? 'a' : 'b', withHelper = r() < 0.7;
+  const arc = pick(['restoration', 'mediation', 'reversal', 'dissolution'] as const);
+  const end = endOf(arc, o, g, r);
+  const close = arc === 'restoration' ? `hold ${o[g].label} again` : arc === 'mediation' ? `hold ${end.label}, wholly neither ${o[g].label} nor ${o[c].label}` : arc === 'reversal' ? `hold ${o[c].label}, ${o[g].label} gone from their keeping` : `hold neither ${o[g].label} nor ${o[c].label}`;
+  const needs = uniq<Need>([...(o[g].need ? [o[g].need!] : []), ...end.needs, ...(withHelper && helperO[hp].need ? [helperO[hp].need!] : [])]);
+  return { statement: `A people holding ${o[g].label}, with ${o[c].label} set against it${withHelper ? ` and ${helperO[hp].label} to aid them`: ''}, come to ${close}.`, needs, shape: `${o.id}/${arc}/${withHelper ? helperO.id : '-'}` };
+}

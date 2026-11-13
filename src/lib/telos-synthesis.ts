@@ -6,21 +6,24 @@
 // only as weights over which trait varies next -- the underdetermined choice -- never as traits.
 import { hash, rng } from './library';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
+import { postGoal } from './caf/narrative-grammar';
+import type { Need } from './caf/telos';
 
 export const TELOS_KEYS = ['ingestion', 'sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
 export type TelosKey = (typeof TELOS_KEYS)[number];
 export type TelosWeights = Record<TelosKey, number>;
 
-/** Cultural end-functions, stated as functions not Earth institutions; carriers stay open. */
-export const END_FUNCTIONS: Record<string, Partial<Record<TelosKey, number>>> = {
-  'keeping count of owed things': { memory: 1, manipulation: 0.6, cohesion: 0.4 },
-  'settling who wronged whom': { memory: 0.9, cohesion: 0.9, sensing: 0.3 },
-  'moving together at a shared moment': { cohesion: 1, sensing: 0.7 },
-  'shaping matter into kept tools': { manipulation: 1, sensing: 0.5, memory: 0.3 },
-  'finding the way back to stores': { mobility: 0.8, memory: 0.8, sensing: 0.4 },
-  'raising young who learn by watching': { cohesion: 0.7, memory: 0.6, sensing: 0.6 },
+/** What each testable need asks of a body, as demands on the six trait keys. Engine posits (nothing
+ *  from the literature); a need a body cannot serve is not forced, it only weights which trait varies. */
+export const NEED_DEMAND: Record<Need, Partial<Record<TelosKey, number>>> = {
+  'regular-cycle': { memory: 0.8, cohesion: 0.4 }, 'egg-laying': { cohesion: 0.6 }, 'ordinal-count': { memory: 1, manipulation: 0.5 },
+  'shared-building': { manipulation: 1, cohesion: 0.8 }, 'lasting-marks': { manipulation: 0.8, memory: 0.5 }, 'open-fire': { manipulation: 0.9, sensing: 0.4 },
+  'seen-signal': { sensing: 1 }, 'heard-signal': { sensing: 0.8, cohesion: 0.5 }, 'lasting-route': { mobility: 0.8, memory: 0.6 },
+  'paired-kin': { cohesion: 0.8 }, 'clone-line': { cohesion: 0.4, mobility: 0.3 },
 };
-
+/** The cultural end-functions of a playthrough are GENERATED, not listed: the narrative grammar
+ *  (caf/narrative-grammar.ts: Greimas, Lévi-Strauss, Propp, Todorov, Bremond) posits a few small
+ *  stories before any history exists, and each story's needs become demands on the body. */
 export interface TelosPlan { goals: string[]; backward: TelosWeights; forward: TelosWeights; weights: TelosWeights; bends: string[] }
 
 function forwardWeights(seedId: string): TelosWeights {
@@ -32,10 +35,10 @@ export function synthesizeTelos(seedId: string, pav?: PlanetaryAffordanceVector)
   const forward = forwardWeights(seedId);
   if (!pav) return { goals: [], backward: forward, forward, weights: forward, bends: [] };
   const r = rng(hash(`${seedId}:telos:backward`));
-  const pool = Object.keys(END_FUNCTIONS), goals: string[] = [];
-  while (goals.length < 3) { const g = pool[Math.floor(r() * pool.length)]!; if (!goals.includes(g)) goals.push(g); }
+  const posted = [0, 1, 2].map(i => postGoal(seedId, i)), goals = posted.map(p => p.statement);
+  void r;
   const demand = Object.fromEntries(TELOS_KEYS.map(k => [k, 0])) as TelosWeights;
-  for (const g of goals) for (const [k, v] of Object.entries(END_FUNCTIONS[g]!)) demand[k as TelosKey] += v!;
+  for (const p of posted) for (const n of p.needs) for (const [k, v] of Object.entries(NEED_DEMAND[n])) demand[k as TelosKey] += v;
   const bends: string[] = [];
   const bend = (k: TelosKey, f: number, why: string) => { demand[k] *= f; bends.push(`${k} ×${f}: ${why}`); };
   if (pav.dissipationRate === 'glass-static' || pav.dissipationRate === 'mineralizing-preservation') bend('memory', 0.75, 'the world keeps marks, so bodies need hold less');

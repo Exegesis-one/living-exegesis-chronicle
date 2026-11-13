@@ -12,7 +12,7 @@ export const Route = createFileRoute('/caf-lab')({
 function CafLab() {
   const [seed, setSeed] = useState(11);
   const [telos, setTelos] = useState<string>('');
-  const [open, setOpen] = useState<Record<string, boolean>>({ trial: true, whole: true });
+  const [open, setOpen] = useState<Record<string, boolean>>({ native: true, whole: true });
   const sections = useMemo(() => { try { return { ok: labReport(seed, telos || undefined) } as const; } catch (e) { return { err: String(e) } as const; } }, [seed, telos]);
   const survey = useMemo(() => surveyWorlds(seed, 12), [seed]);
   const all = 'ok' in sections ? sections.ok.map(s => `=== ${s.title} ===\n${s.text}`).join('\n\n') : '';
