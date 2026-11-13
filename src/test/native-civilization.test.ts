@@ -12,11 +12,11 @@ function execute(seed: number) {
 }
 
 describe('native civilization entry and historical webs', { timeout: 240000 }, () => {
-  const w = execute(11), founders = w.people.filter(p => p.bornAt === undefined); // children born during growth are still learning
+  const w = execute(11), founders = w.people.filter(p => p.bornAt === undefined && p.diedAt === undefined); // children born during growth are still learning
   it('requires every NPC to have individual contacted stories and at least two practiced games', () => {
     console.log('EXECUTED NATIVE WORLD', JSON.stringify({ seed: w.descent.seed, people: w.people.map(p => ({ name: p.name, stories: p.stories.length, games: p.games.length })), episodes: w.episodes.length, readiness: nativeReadiness(w) }));
     expect(nativeReadiness(w).ready).toBe(true);
-    expect(founders).toHaveLength(8);
+    expect(w.people.filter(p => p.bornAt === undefined)).toHaveLength(8);
     for (const p of founders) {
       expect(p.stories.length).toBeGreaterThanOrEqual(3);
       expect(p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2)).length).toBeGreaterThanOrEqual(2);
@@ -55,7 +55,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
       expect(e.actor).not.toBe(e.listener);
     }
     expect(w.episodes.some(e => e.form.join('|') !== e.received.join('|'))).toBe(true);
-    expect(new Set(founders.map(p => p.stories.map(s => s.id).join('|'))).size).toBe(8);
+    expect(new Set(founders.map(p => p.stories.map(s => s.id).join('|'))).size).toBe(founders.length);
     for (const p of founders) for (const s of p.stories) {
       const e = w.episodes.find(e => e.id === s.episodeId);
       expect(e).toBeDefined();

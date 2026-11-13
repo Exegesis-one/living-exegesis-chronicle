@@ -8,7 +8,7 @@
 // female and male who are both well, in good humour and not lately a parent; a CLONE BUDS when a
 // clone is well-stocked, healthy and in good humour. A hurt person does neither. Clones are identical
 // to the parent at first and differ only by a mutation (like plants).
-// How each reacts is set by their DISPOSITIONS (native-temperament.ts): a genome shaped by the sapient lineage and by a life of injury, scarcity and warmth. The land feeds a limited number
+// How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
@@ -16,10 +16,10 @@ import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
 import { hash } from './library';
-import { disposition, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
+import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 
 export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number }
-export const SAFETY_CEILING = 30, CLONE_MUTATION = 0.35, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
+export const SAFETY_CEILING = 30, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
 /** Weather at a site on a given day, -1 (hard) .. 1 (fair): smooth over spells of ~4 days, world-wide harshness. */
@@ -51,30 +51,30 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
   const a = stateOf(w, A), b = stateOf(w, B), day = dayOf(w), liv = living(w), here = (id: string) => liv.filter(x => x.siteId === id).length;
   for (const p of [a, b]) {
-    const wx = weatherOf(w, p.siteId, day), soc = disposition(p, 'sociability'), res = disposition(p, 'resilience'), vig = disposition(p, 'vigor'), app = disposition(p, 'appetite'), vol = disposition(p, 'volatility'), bold = disposition(p, 'boldness');
+    const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + bold * 0.8)) { p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'resilience', -0.04); lean(w, p, 'volatility', 0.02); }
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8)) { p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + 0.01 + 0.03 * res, 0, 1);
-    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.8 + 0.5 * bold) / crowd;
-    p.store = Math.max(0, p.store * 0.995 - 0.002 + gain);
-    if (p.store <= 0.02) { p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'boldness', 0.002); lean(w, p, 'appetite', 0.002); }
-    if (gain > 0) lean(w, p, 'vigor', 0.001);
+    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) / crowd;
+    p.store = Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) + gain);
+    if (p.store <= 0.02) { p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
+    if (gain > 0) lean(w, p, 'manipulation', 0.001);
     relax(p);
     // Death: wounds or hunger that a body could not mend.
-    if (p.health <= 0 && r() < 0.4 + 0.2 * (1 - vig)) {
+    if (p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
       p.diedAt = w.ticks; p.cause = p.store <= 0.02 ? 'hunger' : 'wounds';
       for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }
   }
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
-  const socA = disposition(a, 'sociability'), socB = disposition(b, 'sociability');
+  const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
   const aff = (w.affinity ??= {}), ab = `${a.id}>${b.id}`, ba = `${b.id}>${a.id}`;
-  aff[ab] = (aff[ab] ?? 0) * 0.95 + 0.3 * went * (0.6 + 0.8 * socA) * (a.health < 0.3 ? 0.3 : 1);
-  aff[ba] = (aff[ba] ?? 0) * 0.95 + 0.3 * went * (0.6 + 0.8 * socB) * (b.health < 0.3 ? 0.3 : 1);
-  if (went > 0.3) { lean(w, a, 'sociability', 0.002); lean(w, b, 'sociability', 0.002); } else if (went < -0.3) { lean(w, a, 'sociability', -0.002); lean(w, b, 'sociability', -0.002); }
+  aff[ab] = (aff[ab] ?? 0) * (0.9 + 0.09 * memA) + 0.3 * went * (0.6 + 0.8 * socA) * (a.health < 0.3 ? 0.3 : 1);
+  aff[ba] = (aff[ba] ?? 0) * (0.9 + 0.09 * memB) + 0.3 * went * (0.6 + 0.8 * socB) * (b.health < 0.3 ? 0.3 : 1);
+  if (went > 0.3) { lean(w, a, 'cohesion', 0.002); lean(w, b, 'cohesion', 0.002); } else if (went < -0.3) { lean(w, a, 'cohesion', -0.002); lean(w, b, 'cohesion', -0.002); }
   const bonds = (w.bonds ??= []), key = [a.id, b.id].sort().join('>');
   const open = bonds.find(x => !x.endedAt && [x.a, x.b].sort().join('>') === key);
   const well = (p: typeof a) => p.health > 0.5 && p.mood > 0.1;
@@ -100,16 +100,17 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (w.people.some(p => p.id === id)) return;
     const word = coinWord(ctx, { id: nameId, features: [`participant:kin:${from.id}`, 'part:tether', `site:${site.id}`], frequency: 0.25 }, w.descent.lexicon, 40);
     w.descent.lexicon.push(word);
-    const genes = inheritGenome(w, parents, id, extra.mutations !== undefined && extra.mutations > (from.mutations ?? 0));
+    const { genes, changed } = inheritGenome(w, parents, id);
+    if (extra.mutations !== undefined) extra = { ...extra, mutations: (from.mutations ?? 0) + changed };
     const rec: DescentRecord = { id: nameId, parents: [...parents.map(p => p.id), word.parent.startsWith('need:') ? 'body:derived' : word.parent], step: w.ticks, domain: 'usage', process: 'locally coined identifying form', parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: "A child is named from the parent's held forms, varied until contrastive." };
     w.records.push(rec, { id, parents: parents.map(p => p.id), step: w.ticks, domain: 'body', process: extra.mutations !== undefined ? 'a clone budded from one parent' : 'a child born of two bonded parents', parts: ['template'], values: { mutations: extra.mutations ?? 0, mood: from.mood, store: from.store }, reason: "Reproduction by the world's recorded mode, when the parents were well and in good humour; the genome is recombined from two, or copied from one with a rare mutation." });
     w.people.push({ id, name: word.form.units.join(' '), nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
       known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
-  const vigA = disposition(a, 'vigor'), vigB = disposition(b, 'vigor');
+  const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
   if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4)) { bear([a, b], r() < 0.5 ? 'female' : 'male', {}); return; }
-  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= BUDDING_STORE && idle(c) && r() < 0.05 * (0.6 + disposition(c, 'vigor'))) {
-    bear([c], 'clone', { mutations: (c.mutations ?? 0) + (r() < CLONE_MUTATION ? 1 : 0), lineId: c.lineId ?? c.id }); return;
+  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= BUDDING_STORE && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching'))) {
+    bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
 }

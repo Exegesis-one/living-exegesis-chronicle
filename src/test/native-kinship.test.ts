@@ -43,15 +43,16 @@ describe('signs', () => {
 });
 
 describe('dispositions are inherited and bent by life', () => {
-  it('copies a clone parent\'s genome except where a mutation was recorded; recombines two parents\' loci', async () => {
+  it('copies a clone parent\'s genome except where a copy error was recorded; takes each locus from one of two parents within one copy-error step', async () => {
     const w = grown(11);
     for (const c of w.people.filter(p => p.bornAt !== undefined)) {
       const ps = (c.parentIds ?? []).map(id => w.people.find(p => p.id === id)!);
-      expect(c.genes?.length).toBe(6);
+      expect(c.genes?.length).toBe(10);
       if (c.sex === 'clone') {
         const diff = (c.genes ?? []).filter((g, i) => Math.abs(g - (ps[0]?.genes?.[i] ?? g)) > 1e-9).length;
-        expect(diff).toBe((c.mutations ?? 0) > (ps[0]?.mutations ?? 0) ? 1 : 0);
-      } else (c.genes ?? []).forEach((g, i) => expect(ps.some(p => Math.abs((p.genes?.[i] ?? 9) - g) <= 0.041)).toBe(true));
+        expect(diff).toBeLessThanOrEqual((c.mutations ?? 0) - (ps[0]?.mutations ?? 0));
+        if ((c.mutations ?? 0) === (ps[0]?.mutations ?? 0)) expect(diff).toBe(0);
+      } else (c.genes ?? []).forEach((g, i) => expect(ps.some(p => Math.abs((p.genes?.[i] ?? 9) - g) <= 0.1201)).toBe(true));
     }
   }, 120000);
   it('the dead take no further part', () => {
