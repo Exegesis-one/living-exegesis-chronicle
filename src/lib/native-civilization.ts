@@ -30,7 +30,7 @@ export interface NativeStory {
 }
 import { sexOfPerson, type Sex } from './reproduction';
 import { kinStep } from './native-kinship';
-import { nativePhilosophy } from './native-philosophy';
+import { nativePhilosophy, theoriesOf } from './native-philosophy';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
@@ -220,9 +220,9 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
 }
 
 /** Grow in chunks until every inhabitant is ready or `maxTicks` contacts have happened. */
-export function growUntilReady(input: NativeCivilization, maxTicks: number, chunk = 64) {
+export function growUntilReady(input: NativeCivilization, maxTicks: number, chunk = 64, opts: { theories?: boolean } = {}) {
   let w = input;
-  for (let done = 0; done < maxTicks && !nativeReadiness(w).ready; done += chunk) {
+  for (let done = 0; done < maxTicks && !nativeReadiness(w, opts).ready; done += chunk) {
     const next = growNativeCivilization(w, Math.min(chunk, maxTicks - done));
     if (next === w) break; w = next;
   }
@@ -355,7 +355,9 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
   }
 }
 
-export function nativeReadiness(w: NativeCivilization) {
+/** Ticks a world is given to produce competing theories before it is admitted without them (engine posit, a little over what the slowest measured world needed). */
+export const THEORY_PATIENCE = 7000;
+export function nativeReadiness(w: NativeCivilization, opts: { theories?: boolean } = {}) {
   const reasons: string[] = [];
   if (w.descent.faults.length) reasons.push(...w.descent.faults);
   if (!w.descent.body?.settled || !w.descent.signals) reasons.push('A descended body with working signals is required.');
@@ -385,6 +387,9 @@ export function nativeReadiness(w: NativeCivilization) {
   // Philosophy has begun: someone examines the reach and the grounds of their own concepts.
   const phil = nativePhilosophy(w);
   if (w.people.length && !phil.begun) reasons.push('No inhabitant has yet put their own concepts in question: questioned the reach of a word they use and weighed a reason they were told, while able to speak of themselves.');
+  // Terminal telos: competing theories (measured over 60 worlds: the first school stands about 2000 ticks after philosophy begins, never before).
+  // A world that has not produced one within the patience below is let in anyway and the lab report says so: history wins.
+  if (opts.theories !== false && w.people.length && phil.begun && w.ticks < THEORY_PATIENCE && !theoriesOf(w, phil.inquiries).length) reasons.push('No practice is yet divided between rival theories, each held by several and argued between.');
   // Reproduction is real in this world: a child has been born by its recorded mode.
   const rp = w.descent.reproduction;
   if (rp && w.people.length && !w.people.some(p => p.bornAt !== undefined)) reasons.push(rp.mode === 'clonal' ? 'No clone has yet budded from another.' : 'No family has yet formed: no two have chosen to live among one another and had a child.');

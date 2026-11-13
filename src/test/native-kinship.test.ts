@@ -4,12 +4,12 @@ import { buildEvolutionaryWorld } from '../lib/evolutionary-world';
 import { foundNativeCivilization, growUntilReady, nativeReadiness } from '../lib/native-civilization';
 import { nativePhilosophy } from '../lib/native-philosophy';
 
-const grown = (seed: number) => growUntilReady(foundNativeCivilization(buildEvolutionaryWorld({ worldSeed: seed } as never, true)), 24000);
+const grown = (seed: number) => growUntilReady(foundNativeCivilization(buildEvolutionaryWorld({ worldSeed: seed } as never, true)), 24000, 64, { theories: false });
 
 describe('births, bonds and philosophy in the native civilization', () => {
   it('is not ready until someone is born and philosophy has begun, then is', () => {
     const w = grown(11);
-    expect(nativeReadiness(w).ready).toBe(true);
+    expect(nativeReadiness(w, { theories: false }).ready).toBe(true);
     expect(w.people.some(p => p.bornAt !== undefined)).toBe(true);
     expect(nativePhilosophy(w).begun).toBe(true);
     const founders = w.people.filter(p => p.bornAt === undefined);
