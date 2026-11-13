@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
 import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
-import { bodyBubbles, bodyParts, type BodyBubble } from '@/lib/body-parts';
+import { bodyBubbles, bodyParts } from '@/lib/body-parts';
+import { growCells, type BodyCell } from '@/lib/body-cells';
 import { layStrata, type Rock } from '@/lib/geo-strata';
 import { moundBubbles, type MoundBubble } from '@/lib/mounds';
 import { hash } from '@/lib/library';
@@ -17,8 +18,8 @@ const STEP = 0.025;
 // Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
 const ROCK: Record<Rock | 'water', string> = { basement: 'oklch(0.52 0.02 60)', carbonate: 'oklch(0.86 0.03 85)', silica: 'oklch(0.78 0.04 230)', iron: 'oklch(0.55 0.13 40)', evaporite: 'oklch(0.92 0.03 20)', ash: 'oklch(0.34 0.01 60)', sediment: 'oklch(0.7 0.07 75)', water: 'var(--wwater)' };
 /** Each lineage's body, drawn once from its part ledger (body-parts.ts) and referenced by every individual of it, so a thousand plants cost a thousand <use>s. */
-const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string; bubbles: BodyBubble[] }[] }) {
-  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.bubbles.map((x, i) => <g key={i}><circle cx={x.x} cy={x.y} r={x.r} fill={x.fill} stroke={x.stroke} strokeWidth={x.inner ? 0.6 : 1} fillOpacity={x.kind === 'envelope' ? 0.5 : x.inner ? 1 : 0.85} />{!x.inner && x.r > 2.5 && <circle cx={x.x - x.r * 0.3} cy={x.y - x.r * 0.33} r={x.r * 0.26} fill="#fff" fillOpacity={0.5} />}</g>)}</g>)}</defs>;
+const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string; cells: BodyCell[] }[] }) {
+  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <circle key={i} cx={x.x} cy={x.y} r={x.r} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.14)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>)}</defs>;
 });
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 /** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
@@ -189,8 +190,14 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
   const strata = useMemo(() => terrain && geo ? layStrata(terrain, world?.descent.pav, seed, geo.plan.vigor) : null, [terrain, geo, world?.descent.pav, seed]);
   const mounds = useMemo(() => view && strata ? moundBubbles(view, strata, Math.round(smoothT.current * 60) / 60, seed) : [], [view, strata, seed]);
-  const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), out = radiation.nodes.filter(n => n.niche !== 'virus').map(n => ({ id: n.id, bubbles: bodyBubbles(n, bodyParts(n, byId)) })), sap = radiation.sapientId ? byId.get(radiation.sapientId) : undefined;
-    if (sap) out.push({ id: 'person', bubbles: bodyBubbles(sap, bodyParts(sap, byId), true) }); return out; }, [radiation]);
+  // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
+  const bodyCache = useRef(new Map<string, { id: string; cells: BodyCell[] }>());
+  const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), cache = bodyCache.current;
+    const want = radiation.nodes.filter(n => n.niche !== 'virus' && n.generation <= (state.stage === 'land' ? -1 : g)).map(n => n.id);
+    for (const id of want) if (!cache.has(id)) { const n = byId.get(id)!, ps = bodyParts(n, byId); cache.set(id, { id, cells: growCells(bodyBubbles(n, ps), ps, 36) }); }
+    const sap = radiation.sapientId ? byId.get(radiation.sapientId) : undefined;
+    if (sap && !cache.has('person') && state.stage === 'people') { const ps = bodyParts(sap, byId); cache.set('person', { id: 'person', cells: growCells(bodyBubbles(sap, ps, true), ps, 60) }); }
+    return want.map(id => cache.get(id)!).concat(cache.has('person') ? [cache.get('person')!] : []); }, [radiation, state.stage, g]);
   const revealed = view ? view.edges.slice(0, Math.floor(land * view.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = clock.current;

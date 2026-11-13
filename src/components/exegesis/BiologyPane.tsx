@@ -29,7 +29,7 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [made.length]);
   if (culture) return <aside className="genesis-bio genesis-bio-culture" aria-label="Emerging culture">
     <div className="genesis-bio-grid">
-      {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate node={sapient} nodes={lineages} upright className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
+      {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate node={sapient} nodes={lineages} upright animate budget={170} ms={5000} className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
       {made.slice(-48).map((f, i, a) => <div key={f.id} className={`genesis-bio-plate culture${i === a.length - 1 ? ' fresh' : ''}`} style={{ width: 64, height: 64 }}><CulturePlate frame={f} /></div>)}
       <div ref={end} />
     </div>
@@ -38,7 +38,7 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
     {!cellsDone && cells ? <div className="genesis-bio-cells"><FirstCellScene cells={cells} speed={speed} paused={paused} bare onDone={() => setCellsDone(true)} /></div>
       : <div className="genesis-bio-grid">
         {rows.map(t => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
-          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate node={t.node} nodes={lineages} /></div>; })}
+          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
         <div ref={end} />
       </div>}
   </aside>;
