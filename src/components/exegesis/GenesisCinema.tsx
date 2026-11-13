@@ -38,7 +38,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
         {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
                 <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : `${frame?.compositions.length ?? 0} recorded forms`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
-      <BiologyPane cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} />
+      <BiologyPane cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} />
     </div>
     <footer className="genesis-footer"><div className="genesis-controls">
       <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>

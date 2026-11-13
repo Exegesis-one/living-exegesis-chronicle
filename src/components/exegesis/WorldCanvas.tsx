@@ -62,9 +62,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     if (!terrain) return [];
     const R = terrain.radius, hi = [...terrain.cells].sort((a, b) => b.elev - a.elev)[0], sink = [...terrain.cells].filter(c => c.sink).sort((a, b) => b.acc - a.acc)[0], wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0];
     const pts: Cam[] = [{ x: terrain.cx, y: terrain.cy, width: R * 2.6 }];
-    for (const c of [hi, sink, wet]) if (c) pts.push({ x: c.x, y: c.y, width: R * 0.7 }, { x: c.x, y: c.y, width: R * 0.3 });
+    for (const c of [hi, sink, wet]) if (c) pts.push({ x: c.x, y: c.y, width: R * 0.7 }, { x: c.x, y: c.y, width: R * 0.5 });
     if (placed) for (const p of [...placed.values()].filter(q => q.node.generation > 0).sort((a, b) => b.node.generation - a.node.generation).slice(0, 4)) pts.push({ x: p.x, y: p.y, width: R * 0.32 });
-    if (settled) for (const p of sitePos.values()) pts.push({ x: p.x, y: p.y, width: R * 0.3 });
+    if (settled) for (const p of sitePos.values()) pts.push({ x: p.x, y: p.y, width: R * 0.5 });
     return pts;
   }, [terrain, placed, settled, sitePos]);
   const interestRef = useRef(interest); interestRef.current = interest;
@@ -75,14 +75,14 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     if (paused) return;
     let last: number | undefined, req = 0;
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now;
+      const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now; const cdt = dt / Math.max(1, speed) * Math.min(speed, 2);
       const f = flow.current;
       if (!done.current && replay) {
         replayT.current += dt;
         const fr = frameAt(replay, replayT.current); replayFrame.current = fr; lastBubbles.current = fr;
         // The camera never rests: it fits the whole cluster, then goes in on the hottest or newest bubble, then out again.
-        const slot = Math.floor(replayT.current / 2.4), pick = fr.blobs.length ? [...fr.blobs].sort((a, b) => (b.energy + b.flash) - (a.energy + a.flash))[slot % Math.min(5, fr.blobs.length)] : undefined;
-        const want: Cam = slot % 2 === 1 && pick && !fr.done ? { x: pick.x, y: pick.y, width: Math.max(40, pick.r * 7) } : fr.cam, k = Math.min(1, dt * 1.6);
+        const slot = Math.floor(replayT.current / 10), pick = fr.blobs.length ? [...fr.blobs].sort((a, b) => (b.energy + b.flash) - (a.energy + a.flash))[slot % Math.min(5, fr.blobs.length)] : undefined;
+        const want: Cam = slot % 2 === 1 && pick && !fr.done ? { x: pick.x, y: pick.y, width: Math.max(40, pick.r * 9) } : fr.cam, k = Math.min(1, cdt * 0.3);
         cam.current = replayT.current < 0.1 ? fr.cam : { x: cam.current.x + (want.x - cam.current.x) * k, y: cam.current.y + (want.y - cam.current.y) * k, width: cam.current.width + (want.width - cam.current.width) * k };
         if (fr.caption !== lastCaption.current) { lastCaption.current = fr.caption; onCaption?.(fr.caption); }
         if (fr.done) {
@@ -106,9 +106,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const tg = targetGen.current; smoothG.current += (tg - smoothG.current) * Math.min(1, dt * 1.6) + Math.sign(tg - smoothG.current) * Math.min(Math.abs(tg - smoothG.current), dt * 0.4);
         let t = targetRef.current; const pts = interestRef.current;
         // Wide shots alternate with the most interesting places (ridges, sinks, newest lineages), and the lens breathes in and out.
-        if (t && terrainR.current && t.width >= terrainR.current * 2 && pts.length) t = pts[Math.floor(clock.current / 6) % pts.length]!;
-        if (t) t = { ...t, width: t.width * (1 + 0.16 * Math.sin(clock.current * 0.22)) };
-        if (t) { const k = Math.min(1, dt * 0.6); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
+        if (t && terrainR.current && t.width >= terrainR.current * 2 && pts.length) t = pts[Math.floor(clock.current / 18) % pts.length]!;
+        if (t) t = { ...t, width: t.width * (1 + 0.07 * Math.sin(clock.current * 0.07)) };
+        if (t) { const k = Math.min(1, cdt * 0.15); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
       }
       setTick(n => n + 1);
       req = requestAnimationFrame(loop);
