@@ -100,6 +100,8 @@ export function slowChecks(seed: number, w: NativeCivilization, elapsedMs: numbe
   const spanning = schools.filter(s => schoolSiteIds(s, siteOf).length >= 2), ground = siteGround(w, seed);
   const divergence = spanning.map(s => { const sp = substrateSpread(schoolSiteIds(s, siteOf).flatMap(id => ground.get(id) ?? [])); return Math.max(sp.hardness, sp.porosity, sp.saturation); });
   const grounded = divergence.filter(v => v >= PASS.siteSpread).length, best = divergence.length ? Math.max(...divergence) : 0;
+  const anomalies = detectAnomalies(w, ground), kinds: Record<string, number> = {};
+  for (const a of anomalies) kinds[a.kind] = (kinds[a.kind] ?? 0) + 1;
   return {
     C1: check('C1', ready && w.ticks <= PASS.maxTicks, w.ticks, `ready within ${PASS.maxTicks} ticks`, 'C1_TIMEOUT_OR_TICKS', `${Math.round(elapsedMs / 1000)}s`),
     C5: check('C5', schools.length >= 1, schools.length, '>= 1 school, 2 camps of 2+', frag.singletonOnly === frag.practices ? 'C5_SINGLETON_CAMPS' : 'C5_NO_RIVAL_SCHOOLS',
