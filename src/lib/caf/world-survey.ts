@@ -6,7 +6,9 @@ import { buildEvolutionaryWorld } from '../evolutionary-world';
 import { foundNativeCivilization, growUntilReady, nativeReadiness, type NativeCivilization } from '../native-civilization';
 import { nativePhilosophy, theoriesOf } from '../native-philosophy';
 import { startFlow, stepFlow, PROLOGUE_SECONDS } from '../primordial-flow';
-import { settleTerrain } from '../world-canvas';
+import { placeLineages, settleTerrain, type Terrain } from '../world-canvas';
+import { planGeology, terrainAt } from '../geology';
+import type { SubstrateProperties } from '../world-thread-types';
 import type { DescentWorld } from '../descent-types';
 import type { School } from '../native-philosophy';
 
@@ -34,17 +36,34 @@ const check = (id: ConditionId, passed: boolean, value: number | string, thresho
 /** Fast tier: ground, resource skew and chemistry, without growing a people. */
 export function fastChecks(seed: number, d: DescentWorld = buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)) {
   let f = startFlow(seed); while (f.time < PROLOGUE_SECONDS) f = stepFlow(f, 1 / 30);
-  const cells = settleTerrain(f).cells;
+  const base = settleTerrain(f), cells = base.cells;
   const res = cells.filter(c => !c.sea).map(c => c.moist * Math.log1p(c.acc)), g = gini(res);
-  // C2: the settled ground carries no hardness/porosity/saturation fields yet; only moisture and flow exist.
-  const props = ['hardness', 'porosity', 'saturation'].filter(k => k in (cells[0] ?? {}));
+  // C2 reads the present ground the player sees (after geology), over land cells only.
+  const ground = presentGround(base, d, seed), land = ground.cells.filter(c => !c.sea && c.substrate).map(c => c.substrate!);
+  const spread = substrateSpread(land), widest = Math.max(spread.hardness, spread.porosity, spread.saturation);
   const chem = d.origin.chemistry.records, stages = new Set(chem.map(r => r.process)).size;
   return {
-    C2: check('C2', false, props.length, `site property spread >= ${PASS.siteSpread}`, props.length ? 'C2_UNIFORM_GROUND' : 'C2_NO_GROUND_PROPERTIES', 'ground cells hold only elevation, flow and moisture'),
+    C2: check('C2', land.length > 0 && widest >= PASS.siteSpread, +widest.toFixed(3), `site property spread >= ${PASS.siteSpread}`, land.length ? 'C2_UNIFORM_GROUND' : 'C2_NO_GROUND_PROPERTIES',
+      `land ${land.length}: hardness ${spread.hardness.toFixed(2)}, porosity ${spread.porosity.toFixed(2)}, saturation ${spread.saturation.toFixed(2)}`),
     C3: check('C3', g >= PASS.giniLo && g <= PASS.giniHi, +g.toFixed(3), `${PASS.giniLo}-${PASS.giniHi}`, 'C3_GINI_OUT_OF_BAND'),
     C4: check('C4', stages >= PASS.chemStages, stages, `>= ${PASS.chemStages} distinct stages`, 'C4_CHEMISTRY_STAGE_FLAT', `${chem.length} records`),
-    metrics: { resourceGini: +g.toFixed(3), distinctChemistryStages: stages, chemistryRecords: chem.length },
+    metrics: { resourceGini: +g.toFixed(3), groundSpread: +widest.toFixed(3), distinctChemistryStages: stages, chemistryRecords: chem.length },
   };
+}
+
+/** The ground after its full geologic history, as the World canvas shows it. */
+export function presentGround(base: Terrain, d: DescentWorld, seed: number) { return terrainAt(base, planGeology(base, d.pav, seed), 1); }
+export function substrateSpread(xs: readonly SubstrateProperties[]) {
+  const r = (k: keyof SubstrateProperties) => xs.length ? Math.max(...xs.map(x => x[k])) - Math.min(...xs.map(x => x[k])) : 0;
+  return { hardness: r('hardness'), porosity: r('porosity'), saturation: r('saturation') };
+}
+/** Each settlement stands where its founding lineage was placed on the present ground (same placement the canvas uses). */
+export function siteGround(w: NativeCivilization, seed: number) {
+  let f = startFlow(seed); while (f.time < PROLOGUE_SECONDS) f = stepFlow(f, 1 / 30);
+  const t = presentGround(settleTerrain(f), w.descent, seed), placed = placeLineages(t, w.descent.radiation.nodes.filter(n => n.niche !== 'virus'), seed);
+  const out = new Map<string, SubstrateProperties>();
+  for (const s of w.sites) { const at = placed.get(s.ecologyId), sub = at ? t.cells[at.cell]?.substrate : undefined; if (sub) out.set(s.id, sub); }
+  return out;
 }
 
 /** Why camps fail: per practice with 2+ explanations, how many distinct exact causes and cause kinds, and the largest camp. */
@@ -76,16 +95,19 @@ export function slowChecks(seed: number, w: NativeCivilization, elapsedMs: numbe
   const ph = nativePhilosophy(w), schools = theoriesOf(w, ph.inquiries), frag = campFragmentation(w);
   const ready = nativeReadiness(w).ready;
   const siteOf = new Map(w.people.map(p => [p.id, p.siteId]));
-  const grounded = schools.filter(s => schoolSiteIds(s, siteOf).length >= 2).length;
+  const spanning = schools.filter(s => schoolSiteIds(s, siteOf).length >= 2), ground = siteGround(w, seed);
+  const divergence = spanning.map(s => { const sp = substrateSpread(schoolSiteIds(s, siteOf).flatMap(id => ground.get(id) ?? [])); return Math.max(sp.hardness, sp.porosity, sp.saturation); });
+  const grounded = divergence.filter(v => v >= PASS.siteSpread).length, best = divergence.length ? Math.max(...divergence) : 0;
   return {
     C1: check('C1', ready && w.ticks <= PASS.maxTicks, w.ticks, `ready within ${PASS.maxTicks} ticks`, 'C1_TIMEOUT_OR_TICKS', `${Math.round(elapsedMs / 1000)}s`),
     C5: check('C5', schools.length >= 1, schools.length, '>= 1 school, 2 camps of 2+', frag.singletonOnly === frag.practices ? 'C5_SINGLETON_CAMPS' : 'C5_NO_RIVAL_SCHOOLS',
       `${frag.practices} contested practices, ${frag.singletonOnly} only singleton/one camp, ${frag.kindSplit} split by cause kind, largest camp ${frag.largestCamp}`),
-    // C6 is a placeholder until C2 ground properties exist: only schools whose camps live at different sites count.
-    C6: check('C6', grounded >= 1, grounded, '>= 1 school across sites', 'C6_CAMPS_UNGROUNDED', 'social span only; physical ground divergence not yet measured'),
+    // C6: a school counts only if its holders' settlements stand on ground differing by at least the C2 spread.
+    C6: check('C6', grounded >= 1, grounded, `>= 1 school across sites with ground spread >= ${PASS.siteSpread}`, 'C6_CAMPS_UNGROUNDED',
+      `${spanning.length} schools span sites; widest ground difference ${best.toFixed(2)}`),
     // C7: no anomaly records exist yet without player crafting; counted as zero until a real source is identified.
     C7: check('C7', false, 0, `>= ${PASS.anomalies}`, 'C7_INSUFFICIENT_ANOMALIES', `${w.episodes.filter(e => !e.success).length} failed exchanges, not yet tied to causes`),
-    metrics: { ticksToReadiness: w.ticks, elapsedMs, rivalSchoolCount: schools.length, groundedSchoolCount: grounded, disputes: ph.inquiries.filter(i => i.kind === 'dispute').length, ...frag },
+    metrics: { ticksToReadiness: w.ticks, elapsedMs, rivalSchoolCount: schools.length, groundedSchoolCount: grounded, spanningSchoolCount: spanning.length, siteGroundDivergence: +best.toFixed(3), disputes: ph.inquiries.filter(i => i.kind === 'dispute').length, ...frag },
   };
 }
 
