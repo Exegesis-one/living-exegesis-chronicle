@@ -17,7 +17,7 @@ const GOLD = 2.39996;
 
 export function growCells(bubbles: readonly BodyBubble[], parts: readonly Part[], budget = 110): BodyCell[] {
   if (!bubbles.length) return [];
-  const rank = new Map(parts.map((p, i) => [p.id, { gen: p.originGeneration, i, key: chunkKey(p), copied: p.inherited }])), area = bubbles.filter(b => !b.inner).reduce((a, b) => a + Math.PI * b.r * b.r, 0);
+  const rank = new Map(parts.map((p, i) => [p.id, { gen: p.originGeneration, i, key: chunkKey(p), copied: p.inherited || !!p.copyOf }])), area = bubbles.filter(b => !b.inner).reduce((a, b) => a + Math.PI * b.r * b.r, 0);
   const need = Math.sqrt((area * 0.8) / (Math.max(1, budget) * Math.PI)), rc = LEVELS.find(l => l >= need) ?? need;
   const raw: Omit<BodyCell, 'born' | 'px' | 'py' | 'order' | 'win' | 'copied'>[] = [], seen = new Map<string, number>();
   for (const b of bubbles) {
