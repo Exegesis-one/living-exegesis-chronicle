@@ -48,7 +48,7 @@ export function fastChecks(seed: number, d: DescentWorld = buildEvolutionaryWorl
 
 /** Why camps fail: per practice with 2+ explanations, how many distinct exact causes and cause kinds, and the largest camp. */
 export function campFragmentation(w: NativeCivilization) {
-  const living = w.people.filter(p => p.diedAt === undefined && p.bornAt === undefined);
+  const living = w.people.filter(p => p.diedAt === undefined);
   let practices = 0, singletonOnly = 0, kindSplit = 0; const largest: number[] = [];
   for (const g of w.practices) {
     const ex = living.flatMap(p => (p.etiologies ?? []).filter(x => x.practiceId === g.id));

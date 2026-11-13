@@ -22,7 +22,7 @@ export function nativePhilosophy(w: NativeCivilization): Philosophy {
   const told = new Map<string, Map<string, string>>(); // "teller>hearer" -> referent -> story id
   for (const p of w.people) for (const s of p.stories) if (s.kind === 'received' && s.referent) (told.get(`${s.fromId}>${p.id}`) ?? told.set(`${s.fromId}>${p.id}`, new Map()).get(`${s.fromId}>${p.id}`))?.set(s.referent, s.id);
   for (const p of w.people) {
-    if (p.bornAt !== undefined) continue;
+    if (p.diedAt !== undefined) continue; // survey round R1: residents born during growth reason too; founders alone fall to ~6 by entry
     const groups = new Map<string, string[]>();
     for (const k of Object.keys(p.known)) { const f = form(p, k); if (f) (groups.get(f) ?? groups.set(f, []).get(f))?.push(k); }
     for (const q of w.people) {
@@ -58,7 +58,7 @@ export interface School { referent: string; camps: Camp[] }
  * Nothing here is assigned: the camps are whatever the people's own etiologies came to, and a world with none reports none.
  */
 export function theoriesOf(w: NativeCivilization, inquiries: readonly Inquiry[] = nativePhilosophy(w).inquiries): School[] {
-  const out: School[] = [], living = w.people.filter(p => p.diedAt === undefined && p.bornAt === undefined);
+  const out: School[] = [], living = w.people.filter(p => p.diedAt === undefined);
   for (const g of w.practices) {
     const camps = new Map<string, string[]>();
     for (const p of living) { const e = (p.etiologies ?? []).find(x => x.practiceId === g.id); if (e) { const k = `${e.causeKind}:${e.causeId}`; (camps.get(k) ?? camps.set(k, []).get(k))?.push(p.id); } }
