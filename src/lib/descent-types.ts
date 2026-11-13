@@ -5,6 +5,7 @@ import type { PhonemeLineage } from './phoneme-lineage';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import type { Lexeme } from './word-lineage';
 import type { Reproduction } from './reproduction';
+import type { CellGene, FirstCells } from './first-cell';
 
 export interface DescentRecord {
   id: string; parents: string[]; step: number; domain: 'chemistry' | 'cell' | 'ecology' | 'body' | 'tool' | 'usage' | 'game' | 'mind';
@@ -17,8 +18,9 @@ export interface GeneralizedCell {
   boundary: { retention: number; permeability: number; flexibility: number };
   metabolism: { throughput: number; harvest: number; ingestion: number };
   organization: { compartments: number; coupling: number }; parts: Primitive[];
+  /** The ancestor's gene set (first-cell.ts): host genes plus the organelle's. */ genes?: CellGene[];
 }
-export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; faults: string[] }
+export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; cells?: FirstCells; faults: string[] }
 export interface OrganismTraits { harvest: number; ingestion: number; mobility: number; branching: number; cohesion: number; sensing: number; memory: number; manipulation: number; flexibility: number; size: number }
 export interface Gene { id: string; family: keyof OrganismTraits; w: number; origin: string }
 export interface GenomeEvent { kind: 'tune' | 'duplicate' | 'loss' | 'transfer' | 'capture'; family: keyof OrganismTraits; gen: number; delta: number; from?: string; note: string }

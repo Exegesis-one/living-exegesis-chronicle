@@ -32,7 +32,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}) };
     nodes.push(n); return n;
   };
-  const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root));
+  const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes));
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
   let standing = [initial]; let sapientId: string | undefined;

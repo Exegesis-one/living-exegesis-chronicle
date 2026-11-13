@@ -19,7 +19,11 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 
 export const express = (genes: readonly Gene[], keys: readonly Family[]): OrganismTraits =>
   Object.fromEntries(keys.map(k => [k, clamp(genes.filter(g => g.family === k).reduce((a, g) => a + g.w, 0))])) as unknown as OrganismTraits;
-export const ancestralGenome = (root: OrganismTraits): Gene[] => (Object.keys(root) as Family[]).map(k => ({ id: `g:${k}:0`, family: k, w: root[k], origin: 'ancestral' }));
+/** One gene per trait family, or, where the first compartmentalized cell carried genes of that family, those genes sharing the trait's weight. */
+export const ancestralGenome = (root: OrganismTraits, from: readonly { id: string; family?: Family }[] = []): Gene[] => (Object.keys(root) as Family[]).flatMap(k => {
+  const kin = from.filter(g => g.family === k);
+  return kin.length ? kin.map((g, i) => ({ id: `g:${k}:${i}`, family: k, w: root[k] / kin.length, origin: `cell:${g.id}` })) : [{ id: `g:${k}:0`, family: k, w: root[k], origin: 'ancestral' }];
+});
 export const familyOf = (genes: readonly Gene[], f: Family) => genes.filter(g => g.family === f);
 
 export interface Mutation { genes: Gene[]; event: GenomeEvent }

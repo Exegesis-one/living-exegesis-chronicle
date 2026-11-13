@@ -8,6 +8,7 @@ import { WorldCanvas } from './WorldCanvas';
 import { glossText } from '@/lib/native-gloss';
 import type { TrackRow } from '@/lib/world-canvas';
 import { OrganismPlate } from './OrganismPlate';
+import { FirstCellScene } from './FirstCellScene';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 function Mark({ mark }: { mark: PrimitiveMark }) {
@@ -64,9 +65,12 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
   // The opening division sequence plays before the recorded descent frames begin.
-  const [prologue, setPrologue] = useState(true), endPrologue = useCallback(() => setPrologue(false), []), [resetKey, setResetKey] = useState(0);
+  const [prologue, setPrologue] = useState(true), [cellStage, setCellStage] = useState(false), [resetKey, setResetKey] = useState(0);
+  const firstCells = world?.descent.origin.cells;
+  // After the division sequence, the first cells (LUCA, then LECA) are drawn from the model's gene events before the recorded descent starts.
+  const endPrologue = useCallback(() => { setPrologue(false); setCellStage(!!firstCells); }, [firstCells]), endCells = useCallback(() => setCellStage(false), []);
   useEffect(() => {
-    if (!frame || paused || prologue) return;
+    if (!frame || paused || prologue || cellStage) return;
     const timer = setTimeout(() => {
       completed.current.add(frame.id);
       const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
@@ -78,17 +82,17 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
     }, frameDuration(frame) / speed);
     return () => clearTimeout(timer);
-  }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue]);
+  }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue, cellStage]);
   const parentIds = new Set(frame?.compositions.flatMap(c => c.parentIds) ?? []);
   const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
-    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2></div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
+    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : cellStage ? 'The first cells, from this world\'s chemistry' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : cellStage ? (caption || 'An enclosed replicator') : glossText(frame?.label ?? 'The first pattern')}</h2></div><span className="genesis-seed">{prologue || cellStage ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
     <div className="genesis-split">
-      <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
+      <section className="genesis-scene">{cellStage && firstCells ? <FirstCellScene cells={firstCells} speed={speed} paused={paused} onDone={endCells} onCaption={setCaption} /> : history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
         {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
-        {!prologue && frame && frame.compositions.length > 0 && <div className="genesis-inset"><span className="genesis-inset-label">Magnified · {frame.epoch}</span><DescentPlate frame={frame} index={index} /></div>}
-        <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : `${frame?.compositions.length ?? 0} recorded forms magnified`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
+        {!prologue && !cellStage && frame && frame.compositions.length > 0 && <div className="genesis-inset"><span className="genesis-inset-label">Magnified · {frame.epoch}</span><DescentPlate frame={frame} index={index} /></div>}
+        <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : cellStage ? 'Every dot is a gene the model holds' : `${frame?.compositions.length ?? 0} recorded forms magnified`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
         <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{glossText(frame?.detail ?? 'Preparing the recorded descent.')}</p>
@@ -111,7 +115,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     <footer className="genesis-footer"><div className="genesis-controls">
       <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>
       <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 4 ? 16 : v === 16 ? 1 : 4)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
-      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); setPrologue(true); setResetKey(k => k + 1); completed.current.clear(); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
+      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); setCellStage(false); setPrologue(true); setResetKey(k => k + 1); completed.current.clear(); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
     </div><div className="genesis-progress"><span>{ready ? 'World recorded' : 'World developing'} · {Math.round(progress * 100)}%</span><progress value={progress} max={1} aria-label="World preparation" /></div>
     </footer>
   </main>;

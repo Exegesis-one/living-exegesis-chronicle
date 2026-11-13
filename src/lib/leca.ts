@@ -4,6 +4,7 @@
 import { synthesize } from './abiogenesis';
 import type { Cascade } from './glob-cascade';
 import type { CellOrigin, DescentRecord, GeneralizedCell } from './descent-types';
+import { firstCells } from './first-cell';
 
 export function deriveLECA(c: Cascade): CellOrigin {
   const chemistry = synthesize(c), records: DescentRecord[] = [], faults: string[] = [];
@@ -17,11 +18,12 @@ export function deriveLECA(c: Cascade): CellOrigin {
   const partner = 'cell:energetic-partner';
   records.push({ id: partner, parents: [microbialId], step: 194, domain: 'cell', process: 'retained catalytic specialist', parts: ['template', 'catalyst', 'envelope'],
     values: { coupling: s.coupling, throughput: norm(q.catalysts + q.templates) }, reason: 'A retained specialist concentrates catalytic turnover; compatibility is the existing solvent coupling.' });
-  let integration = 0, parent = microbialId;
+  let integration = 0, parent = microbialId, iterations = 0;
   // Weakly coupled worlds integrate slowly but are given geological time rather than discarded;
   // past the first 64 rounds only every 32nd round (and the last) is recorded, to keep the replay legible.
   for (let i = 0; i < 1024; i++) {
     integration += (1 - integration) * s.coupling * norm(q.catalysts) * 0.12;
+    iterations = i + 1;
     if (i >= 64 && integration >= 0.1) break;
     if (i >= 64 && i % 32 !== 0) continue;
     const id = `cell:integration:${i}`;
@@ -30,13 +32,16 @@ export function deriveLECA(c: Cascade): CellOrigin {
     parent = id;
   }
   if (integration < 0.1) return { chemistry, records, faults: ['Host–partner integration did not support a compartmentalized ancestor.'] };
+  const compartments = 2 + Math.floor(integration * 4), cells = firstCells(c, q, integration, iterations, compartments);
   const ancestor: GeneralizedCell = { id: 'cell:gca', parents: [parent],
     core: { fidelity: s.fidelity, redundancy: norm(q.templates) },
     boundary: { retention: norm(q.boundaries), permeability: s.coupling, flexibility: 1 - s.stick },
     metabolism: { throughput: integration, harvest: norm(q.catalysts), ingestion: s.coupling * (1 - s.stick) },
-    organization: { compartments: 2 + Math.floor(integration * 4), coupling: integration * s.coupling },
+    organization: { compartments, coupling: integration * s.coupling }, genes: [...cells.host, ...cells.organelle],
     parts: ['template', 'envelope', 'catalyst', 'compartment', 'tether', 'axis'] };
   records.push({ id: ancestor.id, parents: ancestor.parents, step: 259, domain: 'cell', process: 'generalized compartmentalized common ancestor', parts: ancestor.parts,
     values: { throughput: integration, harvest: ancestor.metabolism.harvest, ingestion: ancestor.metabolism.ingestion, flexibility: ancestor.boundary.flexibility }, reason: 'One inherited chassis retains both external-energy harvesting and flexible uptake potentials; plant-like and animal-like are later ecological strategies.' });
-  return { chemistry, records, ancestor, faults };
+  records.push({ id: 'genome:luca', parents: [microbialId], step: 193, domain: 'cell', process: 'first genome', parts: ['template', 'catalyst', 'envelope'], values: { genes: cells.sizes.luca, limit: cells.limit }, reason: cells.events[0]?.note ?? '' },
+    { id: 'genome:leca', parents: [ancestor.id], step: 259, domain: 'cell', process: 'first compartmentalized genome', parts: ['template', 'compartment'], values: { host: cells.sizes.host, organelle: cells.sizes.organelle, moved: cells.events.filter(e => e.kind === 'relocate').length }, reason: cells.events.filter(e => e.kind === 'engulf' || e.kind === 'compartments').map(e => e.note).join('; ') });
+  return { chemistry, records, ancestor, cells, faults };
 }
