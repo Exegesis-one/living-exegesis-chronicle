@@ -16,7 +16,7 @@ describe('executed teleological ontology', { timeout: 240000 }, () => {
     for (const e of graph.edges) {
       expect(graph.nodes[e.embodiedRoot]?.rigidity).toBeGreaterThanOrEqual(80);
       expect(graph.nodes[e.calibration]?.rigidity).toBe(60);
-      expect(graph.nodes[e.adultVerification]?.values.success).toBe(true);
+      expect(graph.nodes[e.adultVerification]?.values['success']).toBe(true);
       expect(graph.nodes[e.folkEtiology]?.status).toBe('conjecture');
     }
     console.log('MEASURED ONTOLOGY', JSON.stringify({ seed: w.descent.seed, ticks: w.ticks, archetype: graph.archetype, nodes: Object.keys(graph.nodes).length, chains: graph.edges.length, divergences: graph.divergences.length, pending: graph.pending.length }));
@@ -35,7 +35,7 @@ describe('executed teleological ontology', { timeout: 240000 }, () => {
     const node: CulturalNode = { id: 'test', rigidity: 100, domain: 'physical', label: 'constraint', parentIds: [], sourceIds: [], features: [], sourceTick: 0, status: 'observed', values: { viable: true } };
     for (const tier of [80, 60, 30] as const) {
       const candidate = { ...node, id: `proposal:${tier}`, rigidity: tier, status: 'proposal' as const, values: { viable: false } };
-      expect(resolveRigidityConflict(node, candidate, 'viable', true).node.values.viable).toBe(true);
+      expect(resolveRigidityConflict(node, candidate, 'viable', true).node.values['viable']).toBe(true);
       expect(candidate.values.viable).toBe(false);
       expect(resolveRigidityConflict(node, { ...candidate, status: 'received' }, 'viable', true).decision.accepted).toBe(false);
     }
@@ -60,7 +60,8 @@ describe('executed teleological ontology', { timeout: 240000 }, () => {
   });
   it('roundtrips the graph as plain saved data and reproduces it deterministically', () => {
     expect(JSON.parse(JSON.stringify(graph))).toEqual(graph);
-    expect(nativeOntology({ ...w, ontology: undefined })).toEqual(graph);
+    const { ontology: _ontology, ...withoutGraph } = w;
+    expect(nativeOntology(withoutGraph)).toEqual(graph);
   });
   it('romanizes real carrying units with inspectable grounding and stable lexical parent roots', () => {
     const profile = deriveGlossProfile(w.descent);

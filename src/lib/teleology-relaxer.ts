@@ -125,7 +125,7 @@ export function projectNativeOntology(w: NativeCivilization, concepts: Map<strin
       currentCustom: e.gameId, sourceIds: [parent.id, s.id, e.id, receivedAt.id], conflictingMemories: [{ personId: s.fromId, heldExplanation: parent.id, sourceIds: [parent.id, e.id], isTraditionalist: false }, ...explanations] });
   }
   for (const edge of graph.edges) {
-    const rival = graph.edges.find(x => x.personId !== edge.personId && x.conceptId === edge.conceptId && graph.nodes[x.folkEtiology]?.values.causeId !== graph.nodes[edge.folkEtiology]?.values.causeId);
+    const rival = graph.edges.find(x => x.personId !== edge.personId && x.conceptId === edge.conceptId && graph.nodes[x.folkEtiology]?.values['causeId'] !== graph.nodes[edge.folkEtiology]?.values['causeId']);
     if (rival) graph.relations.push({ id: `rival:${edge.id}`, from: edge.folkEtiology, to: rival.folkEtiology, kind: 'disagrees-with', sourceIds: [...edge.sourceIds, ...rival.sourceIds] });
   }
   return graph;
