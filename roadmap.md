@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Playable-world survey loop — current request
+- [x] Survey harness (`src/lib/caf/world-survey.ts`, runner in `scripts/survey`) and round 0 baseline across 40 + 6 worlds.
+- [x] Round 1, rival schools: 0/6 → 5/6 worlds.
+- [ ] Round 2, camps tied to ground (C6 fails in 6 of 6 worlds).
+- [ ] Round 3, ground properties (C2); round 4, anomalies (C7); round 5, flat skew and chemistry (C3, C4); round 6, entry time; round 7, councils (C8).
 ## Causal ink-bloom cradle — current request
 - [ ] Build deterministic local ecology replay with chemistry-derived pigment, competition, seasonal dieback, sediment feedback and grazing traces.
 - [ ] Add gradual cradle zoom, change-led stop-motion holds and smooth ink diffusion; advance the wider world without off-camera animation.
