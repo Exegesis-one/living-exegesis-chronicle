@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { detectAnomalies } from '@/lib/anomaly-archive';
-import { siteGround } from '@/lib/world-canvas';
+import { siteGround } from '@/lib/caf/world-survey';
 import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
 
 // Read-only folio over the anomaly archive: claim, contradicting receipt, ground, related cases, open questions.
