@@ -9,7 +9,9 @@ import { hash } from './library';
 import type { Flow } from './primordial-flow';
 import type { EcologicalNode } from './descent-types';
 
-export interface TerrainCell { id: number; x: number; y: number; r: number; elev: number; down: number; acc: number; sink: boolean; moist: number; near: number[] }
+export interface TerrainCell { id: number; x: number; y: number; r: number; elev: number; down: number; acc: number; sink: boolean; moist: number; near: number[];
+  /** From geology.ts: where the cell began (before drift), its plate, whether it stands under liquid, and what the crust is doing there. */
+  ox?: number; oy?: number; plate?: number; sea?: boolean; rock?: 'orogen' | 'rift' | 'volcano' }
 export interface Terrain { cells: TerrainCell[]; edges: { from: number; to: number; acc: number }[]; cx: number; cy: number; radius: number }
 
 export function settleTerrain(flow: Flow): Terrain {

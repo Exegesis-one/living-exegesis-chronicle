@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
+import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
 import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { NativeCivilization } from '@/lib/native-civilization';
@@ -19,13 +20,15 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   settled?: boolean;
   interact?: { personId: string; onPerson: (id: string) => void; onRecord: (id: string) => void; groundOf: (siteId: string) => string | undefined; label: (text: string) => string };
 }) {
-  const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrain] = useState<Terrain | null>(null);
+  const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrainRaw] = useState<Terrain | null>(null), [geo, setGeo] = useState<{ base: Terrain; plan: GeoPlan } | null>(null), smoothT = useRef(0);
+  // The settled cells become ground; its geologic history (one landmass, then plates drifting or a hotspot lid, seas and rivers) is planned from the world's affordances and replayed over the land stage.
+  const setTerrain = (base: Terrain | null) => { if (!base) { setGeo(null); setTerrainRaw(null); return; } const plan = planGeology(base, world?.descent.pav, seed); setGeo({ base, plan }); setTerrainRaw(terrainAt(base, plan, 1)); };
   const cam = useRef<Cam>({ x: 0, y: 0, width: 220 }), clock = useRef(0), carry = useRef(0), done = useRef(false);
   const frozen = useRef<string[]>([]), smoothG = useRef(-1), replayT = useRef(0), replayFrame = useRef<Frame | null>(null), lastCaption = useRef(''), lastBubbles = useRef<Frame | null>(null), doneAt = useRef(0), focusRef = useRef<Cam | null>(null);
   // The opening is the real glob cascade for this world's IAS (cascade-replay.ts); a toy flow only if no IAS is at hand.
   const replay = useMemo(() => world?.descent.pav ? replayOf(globCascade(seed, world.descent.pav), seed) : null, [seed, world?.descent.pav]);
   const [, setTick] = useState(0);
-  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; replayT.current = 0; replayFrame.current = null; lastBubbles.current = null; doneAt.current = 0; cam.current = { x: 0, y: 0, width: 220 };
+  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); smoothT.current = settled ? 1 : 0; done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; replayT.current = 0; replayFrame.current = null; lastBubbles.current = null; doneAt.current = 0; cam.current = { x: 0, y: 0, width: 220 };
     if (settled && replay) { done.current = true; flow.current = replay.final; frozen.current = replay.final.blobs.slice(1).map(b => blobPath(b, 0)); smoothG.current = 1e6; setTerrain(settleTerrain(replay.final)); } }, [seed, resetKey, settled, replay]);
   const base = canvasState(frames, prologue ? -1 : index), state = settled ? { ...base, stage: 'people' as const, land: 1, generation: Number.MAX_SAFE_INTEGER, lifeBegun: true } : base;
   const radiation = world?.descent.radiation;
@@ -70,6 +73,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const interestRef = useRef(interest); interestRef.current = interest;
   const terrainR = useRef<number | null>(null); terrainR.current = terrain?.radius ?? null;
   const maxGen = useMemo(() => Math.max(0, ...(radiation?.nodes ?? []).map(n => n.generation)) + 1, [radiation]);
+  const landRef = useRef(1); landRef.current = state.land;
   const targetGen = useRef(-1); targetGen.current = state.stage === 'land' ? -1 : state.stage === 'life' ? state.generation : maxGen;
   useEffect(() => {
     if (paused) return;
@@ -102,6 +106,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         }
       } else {
         clock.current += dt;
+        smoothT.current += (landRef.current - smoothT.current) * Math.min(1, cdt * 0.5);
         // Life is let to grow between recorded generations rather than jump: the shown generation eases toward the recorded one.
         const tg = targetGen.current; smoothG.current += (tg - smoothG.current) * Math.min(1, dt * 1.6) + Math.sign(tg - smoothG.current) * Math.min(Math.abs(tg - smoothG.current), dt * 0.4);
         let t = targetRef.current; const pts = interestRef.current;
@@ -165,13 +170,14 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const f = flow.current, c = cam.current, vc = project(c.x, c.y), vw = c.width * 1.3, vh = vw * 0.66;
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
-  const revealed = terrain ? terrain.edges.slice(0, Math.floor(land * terrain.edges.length)) : [];
+  const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
+  const revealed = view ? view.edges.slice(0, Math.floor(land * view.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = clock.current;
-  const bubbleFrame = replayFrame.current ?? (terrain && lastBubbles.current && clock.current - doneAt.current < 3 ? lastBubbles.current : null), bubbleFade = replayFrame.current ? 1 : Math.max(0, 1 - (clock.current - doneAt.current) / 3);
+  const bubbleFrame = replayFrame.current ?? (view && lastBubbles.current && clock.current - doneAt.current < 3 ? lastBubbles.current : null), bubbleFade = replayFrame.current ? 1 : Math.max(0, 1 - (clock.current - doneAt.current) / 3);
   const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark } as React.CSSProperties;
   return <svg style={wvars} className="genesis-plate world-canvas" viewBox={`${vc.sx - vw / 2} ${vc.sy - vh / 2} ${vw} ${vh}`} role="img"
-    aria-label={terrain ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
+    aria-label={view ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
     {bubbleFrame && [...bubbleFrame.blobs].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.z - b.z).map((b, i) => {
       const p = project(b.x, b.y, b.z), g0 = project(b.x, b.y, 0), sb = { ...b, x: p.sx, y: p.sy }, inner = b.r / c.width > 0.012 ? cellInterior(sb) : undefined;
       return <g key={`rp${b.gid}:${i}`} style={{ opacity: bubbleFade }}>
@@ -182,31 +188,33 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {b.bio && <circle cx={p.sx} cy={p.sy} r={b.r * 1.5} className="flow-bio" />}</g>;
     })}
     <g transform={ISO_MATRIX}>
-    {(terrain || !replayFrame.current) && f.blobs.map((b, i) => {
+    {(view || !replayFrame.current) && f.blobs.map((b, i) => {
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
-      if (!terrain || b.id === 0) {
+      if (!view || b.id === 0) {
         const inner = b.id > 0 && b.r / c.width > 0.012 ? cellInterior(b) : undefined;
         return <g key={b.id}><path d={blobPath(b, f.time)} className={`flow-blob flow-depth-${b.id === 0 ? 0 : 1 + (b.depth % 4)}`} style={{ strokeWidth: sw * (1 + b.flash * 2) }} />
           {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
           {inner?.bodies.map((o, k) => <circle key={`o${k}`} cx={o.x} cy={o.y} r={o.r} className="flow-organelle" />)}</g>;
       }
       // After the opening, the same cells become ground: membrane fades as height and water show.
-      const cell = terrain.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
+      const cell = view.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
       const inner = b.r / c.width > 0.012 && land < 0.6 ? cellInterior(b) : undefined;
-      return <g key={b.id}>
+      return <g key={b.id} {...(cell?.ox !== undefined ? { transform: `translate(${(cell.x - cell.ox).toFixed(2)} ${(cell.y - (cell.oy ?? cell.y)).toFixed(2)})` } : {})}>
         <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: 1 - land * 0.75 }} />
         <path d={frozen.current[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: land }} />
+        {cell?.sea && <path d={frozen.current[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
       </g>;
     })}
-    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * terrain.radius / 1500 * (0.7 + 1.8 * wear) }} /> : null; })}
+    {view && revealed.map(e => { const a = view.cells[e.from]!, b = view.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * view.radius / 1500 * (0.7 + 1.8 * wear) }} /> : null; })}
     {/* Physical features that grow and wear with the descent: ridges rise with the land then lower, valleys deepen where water gathers, sediment fans build at the sinks, mineral flecks show where it is dry. */}
-    {terrain && land > 0.3 && terrain.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
-    {terrain && wear > 0.02 && terrain.cells.filter(x => !x.sink && x.acc > 6 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`vl${x.id}`} cx={x.x} cy={x.y} rx={x.r * (0.25 + 0.5 * wear) * Math.min(1, Math.sqrt(x.acc) / 5)} ry={x.r * 0.14 * (0.4 + wear)} className="world-valley" style={{ opacity: Math.min(0.55, wear * 0.9) }} />)}
-    {terrain && wear > 0.02 && terrain.cells.filter(x => x.sink && x.acc > 2 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`fn${x.id}`} cx={x.x} cy={x.y + x.r * 0.15} rx={x.r * (0.3 + 0.9 * wear)} ry={x.r * 0.25 * (0.4 + wear)} className="world-fan" />)}
-    {terrain && land > 0.7 && terrain.cells.filter(x => x.moist < 0.25 && visible(x.x, x.y, x.r * 2)).flatMap(x => [0, 1, 2].map(k => { const hh = (x.id * 31 + k * 17) % 100; return <circle key={`mf${x.id}:${k}`} cx={x.x + ((hh % 10) - 5) * x.r * 0.07} cy={x.y + (((hh >> 2) % 10) - 5) * x.r * 0.07} r={x.r * 0.04} className="world-fleck" />; }))}
-    {terrain && land > 0.5 && terrain.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
-    {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
+    {view && land > 0.3 && view.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
+    {view && land > 0.3 && view.cells.filter(x => x.rock === 'volcano' && visible(x.x, x.y, x.r * 2)).map(x => <g key={`vc${x.id}`} transform={upright(x.x, x.y)}><path d={`M ${(x.x - x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${(x.x - x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} Z`} className="world-volcano" /><circle cx={x.x} cy={x.y - x.r * 0.9} r={x.r * 0.14} className="world-vent" /></g>)}
+    {view && wear > 0.02 && view.cells.filter(x => !x.sink && x.acc > 6 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`vl${x.id}`} cx={x.x} cy={x.y} rx={x.r * (0.25 + 0.5 * wear) * Math.min(1, Math.sqrt(x.acc) / 5)} ry={x.r * 0.14 * (0.4 + wear)} className="world-valley" style={{ opacity: Math.min(0.55, wear * 0.9) }} />)}
+    {view && wear > 0.02 && view.cells.filter(x => x.sink && x.acc > 2 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`fn${x.id}`} cx={x.x} cy={x.y + x.r * 0.15} rx={x.r * (0.3 + 0.9 * wear)} ry={x.r * 0.25 * (0.4 + wear)} className="world-fan" />)}
+    {view && land > 0.7 && view.cells.filter(x => x.moist < 0.25 && visible(x.x, x.y, x.r * 2)).flatMap(x => [0, 1, 2].map(k => { const hh = (x.id * 31 + k * 17) % 100; return <circle key={`mf${x.id}:${k}`} cx={x.x + ((hh % 10) - 5) * x.r * 0.07} cy={x.y + (((hh >> 2) % 10) - 5) * x.r * 0.07} r={x.r * 0.04} className="world-fleck" />; }))}
+    {view && land > 0.5 && view.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
+    {view && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...view.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
     {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <circle key={`sl${p.id}:${i}`} cx={p.x} cy={p.y} r={p.r * 0.7 * Math.min(1, p.growth + 0.2)} fill={p.color} style={{ opacity: 0.1 }} /> : null)}
     {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} style={{ stroke: p.color }} {...(p.upright ? { transform: upright(p.x, p.y) } : {})} /> : null)}
@@ -220,8 +228,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       return visible(x, y, 20) ? <path key={`a${p.node.id}:${ti}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" style={{ stroke: lineageColor(p.node).stroke }} transform={upright(x, y)} /> : null;
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
-      const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
-      const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
+      const pos = sitePos.get(s.id); if (!pos || !view) return null;
+      const R = view.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
       return <g key={s.id}>
         <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
         {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}

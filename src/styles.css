@@ -455,3 +455,5 @@
 .world-person-halo { fill: none; stroke: var(--vermilion); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .world-person-on { stroke: var(--vermilion); }
 .native-atlas>svg.world-canvas { height: min(62svh, 620px); }
+
+.world-sea { fill: var(--wwater); stroke: none; pointer-events: none; } .world-volcano { fill: oklch(0.38 0.03 40); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; } .world-vent { fill: var(--vermilion); opacity: .85; }
