@@ -151,3 +151,25 @@ export function withSubstrate(t: Terrain): Terrain {
   for (const c of t.cells) c.substrate = substrateOf(c, lo, hi);
   return t;
 }
+
+/**
+ * Where each settlement stands: the first keeps its founding lineage's cell (the cradle); each later one takes the
+ * unclaimed cell within two hops of its own lineage's cell whose ground differs most from every settled cell
+ * (maximin of the largest property gap), dry ground before sea, ties by cell id. Reads settled ground only, no draw.
+ * Engine posit (stated, uncalibrated): settlers spread to the nearest contrasting ground their lineage reaches.
+ */
+export function foundSiteCells(t: Terrain, lineageCells: readonly (number | undefined)[]): (number | undefined)[] {
+  const claimed: number[] = [], out: (number | undefined)[] = [];
+  const gap = (a: TerrainCell, b: TerrainCell) => !a.substrate || !b.substrate ? 0 : Math.max(Math.abs(a.substrate.hardness - b.substrate.hardness), Math.abs(a.substrate.porosity - b.substrate.porosity), Math.abs(a.substrate.saturation - b.substrate.saturation));
+  for (const [i, start] of lineageCells.entries()) {
+    const home = start === undefined ? undefined : t.cells[start];
+    if (!home) { out.push(undefined); continue; }
+    if (i === 0 || !claimed.length) { claimed.push(home.id); out.push(home.id); continue; }
+    const reach = new Set([home.id, ...home.near]); for (const n of home.near) for (const m of t.cells[n]?.near ?? []) reach.add(m);
+    const score = (c: TerrainCell) => Math.round(Math.min(...claimed.map(k => gap(c, t.cells[k]!))) / 1e-6) * 1e-6;
+    const best = [...reach].map(k => t.cells[k]!).filter(c => c && !claimed.includes(c.id))
+      .sort((a, b) => Number(!!a.sea) - Number(!!b.sea) || score(b) - score(a) || a.id - b.id)[0];
+    const id = best?.id ?? home.id; claimed.push(id); out.push(id);
+  }
+  return out;
+}
