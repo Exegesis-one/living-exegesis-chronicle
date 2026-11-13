@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
 import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
+import { layStrata, type Rock } from '@/lib/strata';
+import { moundBubbles, type MoundBubble } from '@/lib/mounds';
+import { hash } from '@/lib/library';
 import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { NativeCivilization } from '@/lib/native-civilization';
@@ -10,6 +13,13 @@ import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
 import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
 
 const STEP = 0.025;
+// Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
+const ROCK: Record<Rock | 'water', string> = { basement: 'oklch(0.52 0.02 60)', carbonate: 'oklch(0.86 0.03 85)', silica: 'oklch(0.78 0.04 230)', iron: 'oklch(0.55 0.13 40)', evaporite: 'oklch(0.92 0.03 20)', ash: 'oklch(0.34 0.01 60)', sediment: 'oklch(0.7 0.07 75)', water: 'var(--wwater)' };
+/** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
+const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] }) {
+  return <g>{bubbles.map((b, i) => { const p = project(b.x, b.y, b.z);
+    return <g key={i} className={b.kind === 'water' ? 'mound-water' : 'mound'}><circle cx={p.sx} cy={p.sy} r={b.r} style={{ fill: ROCK[b.kind] }} className="mound-bubble" /><circle cx={p.sx - b.r * 0.3} cy={p.sy - b.r * 0.33} r={b.r * 0.28} className="flow-glint" /></g>; })}</g>;
+});
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
@@ -171,6 +181,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
+  const strata = useMemo(() => terrain && geo ? layStrata(terrain, world?.descent.pav, seed, geo.plan.vigor) : null, [terrain, geo, world?.descent.pav, seed]);
+  const mounds = useMemo(() => view && strata ? moundBubbles(view, strata, Math.round(smoothT.current * 60) / 60, seed) : [], [view, strata, seed]);
   const revealed = view ? view.edges.slice(0, Math.floor(land * view.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = clock.current;
@@ -187,6 +199,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
         {b.bio && <circle cx={p.sx} cy={p.sy} r={b.r * 1.5} className="flow-bio" />}</g>;
     })}
+    {view && mounds.length > 0 && <g style={{ opacity: 1 - bubbleFade }}><Mounds bubbles={mounds} /></g>}
     <g transform={ISO_MATRIX}>
     {(view || !replayFrame.current) && f.blobs.map((b, i) => {
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
@@ -200,15 +213,15 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const cell = view.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
       const inner = b.r / c.width > 0.012 && land < 0.6 ? cellInterior(b) : undefined;
       return <g key={b.id} {...(cell?.ox !== undefined ? { transform: `translate(${(cell.x - cell.ox).toFixed(2)} ${(cell.y - (cell.oy ?? cell.y)).toFixed(2)})` } : {})}>
-        <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: 1 - land * 0.75 }} />
-        <path d={frozen.current[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: land }} />
-        {cell?.sea && <path d={frozen.current[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
+        <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: (1 - land * 0.75) * (mounds.length ? 0.35 : 1) }} />
+        <path d={frozen.current[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: mounds.length ? 0 : land }} />
+        {cell?.sea && !mounds.length && <path d={frozen.current[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
       </g>;
     })}
     {view && revealed.map(e => { const a = view.cells[e.from]!, b = view.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * view.radius / 1500 * (0.7 + 1.8 * wear) }} /> : null; })}
     {/* Physical features that grow and wear with the descent: ridges rise with the land then lower, valleys deepen where water gathers, sediment fans build at the sinks, mineral flecks show where it is dry. */}
-    {view && land > 0.3 && view.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
+    {view && !mounds.length && land > 0.3 && view.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
     {view && land > 0.3 && view.cells.filter(x => x.rock === 'volcano' && visible(x.x, x.y, x.r * 2)).map(x => <g key={`vc${x.id}`} transform={upright(x.x, x.y)}><path d={`M ${(x.x - x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${(x.x - x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} Z`} className="world-volcano" /><circle cx={x.x} cy={x.y - x.r * 0.9} r={x.r * 0.14} className="world-vent" /></g>)}
     {view && wear > 0.02 && view.cells.filter(x => !x.sink && x.acc > 6 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`vl${x.id}`} cx={x.x} cy={x.y} rx={x.r * (0.25 + 0.5 * wear) * Math.min(1, Math.sqrt(x.acc) / 5)} ry={x.r * 0.14 * (0.4 + wear)} className="world-valley" style={{ opacity: Math.min(0.55, wear * 0.9) }} />)}
     {view && wear > 0.02 && view.cells.filter(x => x.sink && x.acc > 2 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`fn${x.id}`} cx={x.x} cy={x.y + x.r * 0.15} rx={x.r * (0.3 + 0.9 * wear)} ry={x.r * 0.25 * (0.4 + wear)} className="world-fan" />)}
@@ -244,5 +257,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       return a && b ? <path d={`M ${a.x} ${a.y} Q ${(a.x + b.x) / 2} ${Math.min(a.y, b.y) - 20} ${b.x} ${b.y}`} className={`world-contact${ep.success ? '' : ' world-contact-repair'}`} /> : null;
     })()}
     </g>
+    {/* Gas leaving the ground: small bubbles rising from vents and rifts, as many and as pale as the world's emission and how little its liquid holds. */}
+    {view && strata && land > 0.25 && strata.atmosphere.emission > 0.02 && strata.vents.slice(0, 16).flatMap(id => { const v = view.cells[id]; if (!v) return []; return [0, 1, 2].map(k => {
+      const h = hash(`${seed}:gas:${id}:${k}`), f = ((time * 0.12 + (h % 100) / 100) % 1), p = project(v.x + ((h >>> 8) % 9 - 4) * v.r * 0.05 + f * v.r * 0.6, v.y, v.r * (0.9 + f * 5));
+      return <circle key={`gs${id}:${k}`} cx={p.sx} cy={p.sy} r={v.r * (0.05 + 0.1 * f) * (0.7 + strata.atmosphere.free)} className={`gas gas-${strata.atmosphere.vented}`} style={{ opacity: 0.55 * (1 - f) * land }} />; }); })}
   </svg>;
 }
