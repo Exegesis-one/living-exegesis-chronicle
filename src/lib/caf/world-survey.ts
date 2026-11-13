@@ -8,6 +8,7 @@ import { nativePhilosophy, theoriesOf } from '../native-philosophy';
 import { startFlow, stepFlow, PROLOGUE_SECONDS } from '../primordial-flow';
 import { settleTerrain } from '../world-canvas';
 import type { DescentWorld } from '../descent-types';
+import type { School } from '../native-philosophy';
 
 export type ConditionId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8';
 export type FaultCode = 'C1_TIMEOUT_OR_TICKS' | 'C2_UNIFORM_GROUND' | 'C2_NO_GROUND_PROPERTIES' | 'C3_GINI_OUT_OF_BAND' | 'C3_BATCH_SPREAD_FLAT'
@@ -63,17 +64,25 @@ export function campFragmentation(w: NativeCivilization) {
   return { practices, singletonOnly, kindSplit, largestCamp: largest.length ? Math.max(...largest) : 0 };
 }
 
+/** Full social span, not physical divergence: substrate evidence is still deferred to C2. */
+export function schoolSiteIds(school: School, siteOf: ReadonlyMap<string, string>) {
+  return [...new Set(school.camps.flatMap(c => c.holders.flatMap(h => {
+    const site = siteOf.get(h);
+    return site ? [site] : [];
+  })))];
+}
+
 export function slowChecks(seed: number, w: NativeCivilization, elapsedMs: number) {
   const ph = nativePhilosophy(w), schools = theoriesOf(w, ph.inquiries), frag = campFragmentation(w);
   const ready = nativeReadiness(w).ready;
   const siteOf = new Map(w.people.map(p => [p.id, p.siteId]));
-  const grounded = schools.filter(s => new Set(s.camps.map(c => siteOf.get(c.holders[0] ?? ''))).size >= 2).length;
+  const grounded = schools.filter(s => schoolSiteIds(s, siteOf).length >= 2).length;
   return {
     C1: check('C1', ready && w.ticks <= PASS.maxTicks, w.ticks, `ready within ${PASS.maxTicks} ticks`, 'C1_TIMEOUT_OR_TICKS', `${Math.round(elapsedMs / 1000)}s`),
     C5: check('C5', schools.length >= 1, schools.length, '>= 1 school, 2 camps of 2+', frag.singletonOnly === frag.practices ? 'C5_SINGLETON_CAMPS' : 'C5_NO_RIVAL_SCHOOLS',
       `${frag.practices} contested practices, ${frag.singletonOnly} only singleton/one camp, ${frag.kindSplit} split by cause kind, largest camp ${frag.largestCamp}`),
     // C6 is a placeholder until C2 ground properties exist: only schools whose camps live at different sites count.
-    C6: check('C6', grounded >= 1, grounded, '>= 1 school across sites', 'C6_CAMPS_UNGROUNDED'),
+    C6: check('C6', grounded >= 1, grounded, '>= 1 school across sites', 'C6_CAMPS_UNGROUNDED', 'social span only; physical ground divergence not yet measured'),
     // C7: no anomaly records exist yet without player crafting; counted as zero until a real source is identified.
     C7: check('C7', false, 0, `>= ${PASS.anomalies}`, 'C7_INSUFFICIENT_ANOMALIES', `${w.episodes.filter(e => !e.success).length} failed exchanges, not yet tied to causes`),
     metrics: { ticksToReadiness: w.ticks, elapsedMs, rivalSchoolCount: schools.length, groundedSchoolCount: grounded, disputes: ph.inquiries.filter(i => i.kind === 'dispute').length, ...frag },
