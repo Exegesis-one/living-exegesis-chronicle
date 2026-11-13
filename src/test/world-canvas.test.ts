@@ -35,3 +35,15 @@ describe('unbroken genesis canvas', () => {
     expect(canvasState(frames, 4).stage).toBe('people');
   });
 });
+
+import { foundSiteCells as _foundSiteCells } from '@/lib/world-canvas';
+describe('settlement founding on contrasting ground', () => {
+  const cell = (id: number, near: number[], sat: number, sea = false) => ({ id, x: 0, y: 0, r: 1, elev: 0, down: -1, acc: 1, sink: false, moist: sat, near, sea, substrate: { hardness: 0.2, porosity: 0.7, saturation: sat } });
+  const t = { cells: [cell(0, [1, 2], 1, true), cell(1, [0, 2], 1, true), cell(2, [0, 1], 0.27)], edges: [], cx: 0, cy: 0, radius: 1 };
+  it('keeps the cradle, never shares a cell, prefers dry contrasting ground', () => {
+    const out = _foundSiteCells(t, [0, 1, 1]);
+    expect(out[0]).toBe(0);
+    expect(out[1]).toBe(2);
+    expect(new Set(out).size).toBe(3);
+  });
+});
