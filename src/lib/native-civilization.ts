@@ -345,11 +345,13 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
     if (list.some(x => x.practiceId === game.id)) continue;
     const teller = orphan && orphan.fromId !== p.id ? orphan.fromId : undefined;
     const options: NativeEtiology['causeKind'][] = [...(teller ? ['teller' as const] : []), 'organism', ...(w.descent.tools.some(t => t.id === game.referent) ? ['material' as const] : [])];
-    // Milestone telos (philosophy): the choice of folk reason is underdetermined, so it leans toward a reason others do not hold, which is
-    // what lets a dispute, and then the weighing of reasons, begin. Six times in ten when such a reason exists; history still decides who hears whom.
-    const held = new Set(w.people.filter(q => q.id !== p.id).flatMap(q => (q.etiologies ?? []).filter(x => x.practiceId === game.id).map(x => x.causeKind)));
-    const unlike = options.filter(o => !held.has(o)), h0 = hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`);
-    const kind = (held.size && unlike.length && h0 % 10 < 6 ? unlike[h0 % unlike.length] : options[h0 % options.length]) ?? 'organism';
+    // Telos (competing theories): the choice of folk reason is underdetermined, so it leans toward making rival camps that are each held
+    // by at least two. A founder of a rival kind is needed first; then a second holder of any kind that has only one. Six times in ten
+    // where such a choice exists; otherwise the hash decides, and history still decides who hears whom.
+    const heldBy = new Map<string, number>(); for (const q of w.people) if (q.id !== p.id) for (const x of q.etiologies ?? []) if (x.practiceId === game.id) heldBy.set(x.causeKind, (heldBy.get(x.causeKind) ?? 0) + 1);
+    const h0 = hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`), lonely = options.filter(o => heldBy.get(o) === 1), none = options.filter(o => !heldBy.has(o));
+    const lean = heldBy.size ? (lonely.length ? lonely : none) : [];
+    const kind = (lean.length && h0 % 10 < 6 ? lean[h0 % lean.length] : options[h0 % options.length]) ?? 'organism';
     list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? ecologyId : game.referent,
       grounds: [...new Set([e.id, ...(orphan ? [orphan.episodeId] : []), ...game.usages.slice(0, 3)])] });
   }

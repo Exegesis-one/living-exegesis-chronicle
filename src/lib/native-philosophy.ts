@@ -47,3 +47,26 @@ export function nativePhilosophy(w: NativeCivilization): Philosophy {
   const philosophers = w.people.filter(p => (p.posits ?? []).some(x => x.aboutId === p.id) && ['extension', 'dispute'].every(k => inquiries.some(i => i.personId === p.id && i.kind === k))).map(p => p.id);
   return { begun: philosophers.length > 0, philosophers, inquiries };
 }
+
+/** A rival theory about one practice: a kind of cause and who holds it. */
+export interface Camp { cause: string; holders: string[] }
+/** One practice about which the people are divided into standing rival theories. */
+export interface School { referent: string; camps: Camp[] }
+/**
+ * Competing theories, as measured at the end of a world: for some practice, at least two different causes are held, each by at least
+ * two living adults, and someone in one camp has been told the other's reason and kept their own (a recorded dispute between camps).
+ * Nothing here is assigned: the camps are whatever the people's own etiologies came to, and a world with none reports none.
+ */
+export function theoriesOf(w: NativeCivilization, inquiries: readonly Inquiry[] = nativePhilosophy(w).inquiries): School[] {
+  const out: School[] = [], living = w.people.filter(p => p.diedAt === undefined && p.bornAt === undefined);
+  for (const g of w.practices) {
+    const camps = new Map<string, string[]>();
+    for (const p of living) { const e = (p.etiologies ?? []).find(x => x.practiceId === g.id); if (e) { const k = `${e.causeKind}:${e.causeId}`; (camps.get(k) ?? camps.set(k, []).get(k))?.push(p.id); } }
+    const held = [...camps].filter(([, h]) => h.length >= 2).map(([cause, holders]) => ({ cause, holders }));
+    if (held.length < 2) continue;
+    const owner = new Map(held.flatMap(c => c.holders.map(h => [h, c.cause] as const)));
+    const disputed = inquiries.some(i => i.kind === 'dispute' && i.subject.includes(g.referent) && owner.has(i.personId) && owner.has(i.otherId) && owner.get(i.personId) !== owner.get(i.otherId));
+    if (disputed) out.push({ referent: g.referent, camps: held });
+  }
+  return out;
+}
