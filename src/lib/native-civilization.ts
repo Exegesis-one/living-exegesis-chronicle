@@ -41,6 +41,8 @@ export interface NativePerson {
   bornAt?: number; parentIds?: string[]; lineId?: string;
   /** How the days have gone for them (native-kinship.ts): -1..1 mood, 0..1 health, a store of what they have gathered, and when they last had a child. */
   mood?: number; health?: number; store?: number; lastBirth?: number;
+  /** Genome (native-temperament.ts loci), how a life has bent its expression, and a death if one came. */
+  genes?: number[]; plastic?: number[]; diedAt?: number; cause?: string;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -203,7 +205,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
+    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: [...(input.bonds ?? [])], affinity: { ...(input.affinity ?? {}) } };
   const index = new Map(w.episodes.map(e => [e.id, e]));
@@ -232,12 +234,13 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   // Rotate initiators. A partner is co-present: at home, or where the actor has walked to.
-  const actor = w.people[(w.ticks - 1) % w.people.length];
+  const alive = w.people.filter(p => p.diedAt === undefined);
+  const actor = alive[(w.ticks - 1) % alive.length];
   if (!actor) return;
   const away = w.sites.length > 1 && r() < 0.12 ? pick(w.sites.filter(s => s.id !== actor.siteId)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
-  const listener = pick(w.people.filter(p => p.id !== actor.id && p.siteId === site.id));
+  const listener = pick(alive.filter(p => p.id !== actor.id && p.siteId === site.id));
   if (!listener) return;
   // What is physically here to be shown. Teaching what the actor already holds, finding something
   // neither has named, or working again on familiar things -- all limited to what is present.
@@ -357,7 +360,7 @@ export function nativeReadiness(w: NativeCivilization) {
   if (new Set(names).size !== names.length) reasons.push('Identifying forms have not differentiated.');
   const ids = new Set(w.episodes.map(e => e.id));
   // Children born during the growth are still learning; the founders carry the readiness tests.
-  const adults = w.people.filter(p => p.bornAt === undefined);
+  const adults = w.people.filter(p => p.bornAt === undefined && p.diedAt === undefined);
   const unready = adults.filter(p => p.stories.filter(s => ids.has(s.episodeId)).length < 3 || p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2 && g.usages.some(e => w.episodes.some(x => x.id === e && (x.actor === p.id || x.listener === p.id))))).length < 2);
   const minds = adults.filter(p => !unready.includes(p) && (
     (p.posits ?? []).filter(x => x.aboutId !== p.id).length < 2 || !p.stories.some(s => s.kind === 'received') || !(p.etiologies ?? []).length));

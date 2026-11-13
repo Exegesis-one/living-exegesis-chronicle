@@ -41,3 +41,23 @@ describe('signs', () => {
     expect(typeof b).toBe('string');
   });
 });
+
+describe('dispositions are inherited and bent by life', () => {
+  it('copies a clone parent\'s genome except where a mutation was recorded; recombines two parents\' loci', async () => {
+    const w = grown(11);
+    for (const c of w.people.filter(p => p.bornAt !== undefined)) {
+      const ps = (c.parentIds ?? []).map(id => w.people.find(p => p.id === id)!);
+      expect(c.genes?.length).toBe(6);
+      if (c.sex === 'clone') {
+        const diff = (c.genes ?? []).filter((g, i) => Math.abs(g - (ps[0]?.genes?.[i] ?? g)) > 1e-9).length;
+        expect(diff).toBe((c.mutations ?? 0) > (ps[0]?.mutations ?? 0) ? 1 : 0);
+      } else (c.genes ?? []).forEach((g, i) => expect(ps.some(p => Math.abs((p.genes?.[i] ?? 9) - g) <= 0.041)).toBe(true));
+    }
+  }, 120000);
+  it('the dead take no further part', () => {
+    const w = grown(3);
+    const dead = w.people.filter(p => p.diedAt !== undefined);
+    for (const d of dead) expect(w.episodes.some(e => e.tick > (d.diedAt ?? 0) && (e.actor === d.id || e.listener === d.id))).toBe(false);
+    for (const b of w.bonds ?? []) if (dead.some(d => d.id === b.a || d.id === b.b)) expect(b.endedAt).toBeDefined();
+  }, 120000);
+});

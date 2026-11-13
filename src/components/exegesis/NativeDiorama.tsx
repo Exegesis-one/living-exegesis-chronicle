@@ -46,7 +46,7 @@ export function NativeDiorama({ world, personId, concepts, label, onPerson, onRe
     </g> };
   });
   layout.sites.forEach(({ s, gx, gy }) => {
-    const z = layout.zAt(gx, gy), c = iso(gx + 0.5, gy + 0.5, z), gr = ground(s.id), people = world.people.filter(p => p.siteId === s.id);
+    const z = layout.zAt(gx, gy), c = iso(gx + 0.5, gy + 0.5, z), gr = ground(s.id), people = world.people.filter(p => p.diedAt === undefined && p.siteId === s.id);
     items.push({ depth: gx + gy + 1.01, key: s.id, el: <g key={s.id}>
       <g role="button" tabIndex={0} aria-label={`Ground at ${label(s.name)}`} className="dio-click" onClick={() => gr && onRecord(gr.id)} onKeyDown={e => e.key === 'Enter' && gr && onRecord(gr.id)}>
         <ellipse cx={c.x} cy={c.y + 12} rx={34} ry={12} className="dio-hearth" /><ellipse cx={c.x} cy={c.y + 14} rx={18} ry={5} className="dio-hearth-core" />

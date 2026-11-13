@@ -160,7 +160,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
-      const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id);
+      const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
       return <g key={s.id}>
         <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" />
         {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;

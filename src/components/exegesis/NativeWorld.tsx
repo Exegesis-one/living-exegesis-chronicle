@@ -25,7 +25,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const episode = world.episodes.find(e => e.id === recordId);
   const remembered = person?.stories.filter(s => s.episodeId === recordId) ?? [];
   const organism = world.descent.radiation.nodes.find(n => n.id === person?.ancestorId);
-  const peopleAt = (id: string) => world.people.filter(p => p.siteId === id);
+  const peopleAt = (id: string) => world.people.filter(p => p.siteId === id && p.diedAt === undefined);
   const inspectStory = (s: NativeStory) => { setStoryId(s.id); setRecordId(''); setNotebook(false); };
   const remember = async () => {
     if (!person || !story || saving) return;
