@@ -1,6 +1,7 @@
 // Interface pronunciation, not a theory of native acoustics. Saved units never change.
 // Dense/back and thin/front envelopes are explicit engine hypotheses requested by Tony;
 // these romanized sounds are for the player, never extra articulators granted to a body.
+import './sapient-body'; // load order: signal-channels -> vocal-frame -> ... -> sapient-body is circular; entering it from sapient-body first is the order that initialises.
 import type { DescentWorld } from './descent-types';
 import type { CulturalNode, RigidityTier, SemanticOntologyGraph } from './ontology-types';
 import { channelUnits } from './signal-channels';
