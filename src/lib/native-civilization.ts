@@ -436,7 +436,7 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   const subj = posit && w.people.find(p => p.id === posit.aboutId);
   if (posit && posit.aboutId === person.id) { add(' '); add(positPhrase(w, person, posit), posit.id); }
   else if (posit && subj) {
-    add(heard ? ' From the telling, I took it that ' : ' Watching closely, I saw that '); add(subj.name, subj.id); add(' '); add((CONTRAST[posit.state] ?? STATE[posit.state]).replace(/^were /, 'was ').replace(/our signs/, heard ? 'the signs' : 'our signs'), posit.id);
+    add(heard ? ' From their telling, I gathered that ' : ' Watching closely, I saw that '); add(subj.name, subj.id); add(' '); add((CONTRAST[posit.state] ?? STATE[posit.state]).replace(/^were /, 'was ').replace(/our signs/, heard ? 'the signs' : 'our signs'), posit.id);
     if (other && about) { add(other.state === posit.state ? ', and so was ' : ', while '); add(about.name, about.id); add(other.state === posit.state ? '' : ` ${(CONTRAST[other.state] ?? STATE[other.state]).replace(/^were /, 'was ')}`, other.id); }
     add('.');
   } else if (other && about) { add(' As for '); add(about.name, about.id); add(', I believe they '); add(CONTRAST[other.state] ?? STATE[other.state], other.id); add('.'); }
