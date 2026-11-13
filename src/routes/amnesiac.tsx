@@ -21,7 +21,7 @@ export const Route = createFileRoute("/amnesiac")({
     ],
   }),
   validateSearch: (search: Record<string, unknown>): { seed?: number } => {
-    const n = Number(search.seed);
+    const n = Number(search['seed']);
     return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? { seed: n } : {};
   },
   component: Page,
