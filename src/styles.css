@@ -85,6 +85,13 @@
   --fog: oklch(0.93 0.028 82 / 0.7);
   --vellum-fiber: color-mix(in oklch, var(--ink) 55%, var(--paper-deep));
   --vellum-age: color-mix(in oklch, var(--ink) 16%, var(--paper-deep));
+  /* Landscape pigment roles: selected by trophic chemistry, never season. */
+  --bloom-light-harvest: oklch(0.48 0.105 145);
+  --bloom-thermal-mineral: color-mix(in oklch, var(--vermilion) 65%, var(--ink));
+  --bloom-solvent-carbon: var(--indigo);
+  --bloom-silica-matrix: oklch(0.67 0.045 230);
+  --bloom-detrital: color-mix(in oklch, var(--ink) 70%, var(--indigo));
+  --bloom-sediment: color-mix(in oklch, var(--ink) 75%, var(--paper-deep));
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -388,6 +395,22 @@
 .world-pool { fill:var(--wwater, var(--indigo)); fill-opacity:.45; stroke:var(--wwater, var(--indigo)); stroke-width:.4; vector-effect:non-scaling-stroke; }
 .world-life { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; stroke-width:1.3; }
 .world-harvester { stroke:var(--ink); }
+.ink-ecology { pointer-events:none; }
+.ink-sediment { fill:var(--bloom-sediment); mix-blend-mode:multiply; transition:opacity 800ms ease; }
+.bloom-light-harvest { color:var(--bloom-light-harvest); }
+.bloom-thermal-mineral { color:var(--bloom-thermal-mineral); }
+.bloom-solvent-carbon { color:var(--bloom-solvent-carbon); }
+.bloom-silica-matrix { color:var(--bloom-silica-matrix); }
+.bloom-detrital { color:var(--bloom-detrital); }
+.ink-colony { fill:currentColor; mix-blend-mode:multiply; }
+.ink-wash ellipse { transition:rx 850ms ease, ry 850ms ease, opacity 850ms ease; }
+.ink-wash { animation:ink-take-hold 900ms ease-out both; }
+.ink-capillary { fill:none; stroke:currentColor; stroke-linecap:round; }
+.ink-pooling-edge { fill:none; stroke:currentColor; stroke-width:.55; }
+.ink-track { fill:none; stroke:var(--paper); stroke-linecap:round; mix-blend-mode:screen; }
+.world-canvas:has(.ink-ecology) .world-trail { stroke:var(--bloom-sediment); stroke-dasharray:none; opacity:.12; }
+@keyframes ink-take-hold { from { opacity:.12; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .ink-wash { animation:none; }.ink-wash ellipse,.ink-sediment { transition:none; } }
 .world-microbe { stroke:var(--indigo); fill:none; vector-effect:non-scaling-stroke; stroke-width:.9; opacity:.8; }
 .world-recycler { stroke:var(--vermilion); opacity:.8; }
 .world-ingestor { stroke:var(--vermilion); stroke-width:1.4; }

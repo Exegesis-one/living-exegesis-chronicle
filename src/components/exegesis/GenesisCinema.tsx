@@ -21,7 +21,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     const timer = setTimeout(() => {
       completed.current.add(frame.id);
       const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
-      if (decision === 'advance') { const { next, skipped } = nextFrame(frames, index); skipped.forEach(k => completed.current.add(frames[k]!.id)); setIndex(next); }
+      if (decision === 'advance') { const { next, skipped } = nextFrame(frames, index); skipped.forEach(k => { const skippedFrame = frames[k]; if (skippedFrame) completed.current.add(skippedFrame.id); }); setIndex(next); }
       else if (decision === 'wait' && ready && !blocked && !frames.some(f => f.gap)) {
         const missing = frames.findIndex(f => !completed.current.has(f.id));
         if (missing >= 0) setIndex(missing);
