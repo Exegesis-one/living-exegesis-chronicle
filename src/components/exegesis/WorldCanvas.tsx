@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
 import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
 import { bodyBubbles, bodyParts, type BodyBubble } from '@/lib/body-parts';
-import { layStrata, type Rock } from '@/lib/strata';
+import { layStrata, type Rock } from '@/lib/geo-strata';
 import { moundBubbles, type MoundBubble } from '@/lib/mounds';
 import { hash } from '@/lib/library';
 import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';

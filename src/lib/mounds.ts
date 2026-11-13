@@ -1,5 +1,5 @@
 import type { Terrain } from './world-canvas';
-import type { Rock, Strata } from './strata';
+import type { Rock, Strata } from './geo-strata';
 import { hash } from './library';
 
 /**

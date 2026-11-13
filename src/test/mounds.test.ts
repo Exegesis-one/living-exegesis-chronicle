@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moundBubbles } from '@/lib/mounds';
-import type { Strata } from '@/lib/strata';
+import type { Strata } from '@/lib/geo-strata';
 import type { Terrain } from '@/lib/world-canvas';
 
 const cell = (id: number, sea = false) => ({ id, x: id * 30, y: 0, r: 10, elev: 0.5, down: -1, acc: 1, sink: false, moist: 0.2, near: [], sea });

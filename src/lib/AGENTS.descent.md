@@ -36,7 +36,7 @@
 
 ## Geology, strata, gas, bubble ground and bubble bodies
 - `geology.ts`: the settled bubble cluster is one landmass; `energyFlux` sets vigor → plates that drift (ranges at convergence, rifts and volcanoes) or a stagnant lid with plumes; `fluidMedium`/`fluidDensity` set sea fraction and river extent. `terrainAt(base, plan, T)` replays it over the land stage.
-- `strata.ts`: vents (volcanoes/rifts) emit a gas set by `mineralPrecipitation`; the solvent dissolves part of it (acidity → weathering, with `dissipationRate`); weathered stuff is carried down the rivers and laid as sediment; seas lay what the chemistry precipitates, dry basins evaporite, volcanoes ash. Strata are a record by epoch (`at`), shown up to T.
+- `geo-strata.ts`: vents (volcanoes/rifts) emit a gas set by `mineralPrecipitation`; the solvent dissolves part of it (acidity → weathering, with `dissipationRate`); weathered stuff is carried down the rivers and laid as sediment; seas lay what the chemistry precipitates, dry basins evaporite, volcanoes ash. Strata are a record by epoch (`at`), shown up to T.
 - `mounds.ts`: illustration only. Each cell is a heap of bubbles of mixed size, courses coloured by the strata at that height; height comes from geology/strata, not from the bubbles.
 - `body-parts.ts`: every lineage's body parts as a ledger (`bodyParts`) with the ancestor each first appeared in; `bodyBubbles` draws only what is in the ledger. Used for plates, in-world plants/animals/people (one `<g id>` per lineage, `<use>` per individual) and the culture-panel humanoid.
 - All rates and mappings are posits; none calibrated.
