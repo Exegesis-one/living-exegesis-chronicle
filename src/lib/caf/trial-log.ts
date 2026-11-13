@@ -41,6 +41,12 @@ export const TRIAL_LOG: TrialRecord[] = [
       { caf: 'premise', kind: 'telos-unreachable', fault: 'rival camps live at the same settlement, not on differing ground', resolution: 'open' },
       { caf: 'premise', kind: 'missing-check', fault: 'no anomaly records exist without player crafting', resolution: 'open' },
     ] })),
+  ...[777, 11, 23, 2746, 3328, 3522].map((worldSeed): TrialRecord => ({ id: `survey-r2b-${worldSeed}`, date: '2026-11-13', worldSeed, by: 'world survey round 2b, with two ablations',
+    summary: 'Full-holder measurement finds 2/6 social spans already present. Combined visitor changes: schools 5/6 → 2/6; home ecology alone 4/6; telling alone 2/6. Both reverted; no physical divergence claimed.',
+    faults: [
+      { caf: 'premise', kind: 'telos-unreachable', fault: 'rival camps live at the same settlement, not on differing ground', resolution: 'open',
+        note: [23, 3328].includes(worldSeed) ? 'All holders span two sites at baseline, but physical ground properties remain absent. The previous first-holder measurement missed this social span.' : 'No school spans sites at baseline; the tested changes did not preserve all previously passing worlds.' },
+    ] })),
 ];
 
 export interface RecurringFault { caf: TrialFault['caf']; fault: string; worlds: number; trials: string[]; unresolved: boolean }

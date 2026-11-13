@@ -299,12 +299,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     const hearer = p === actor ? listener : actor;
     const older = p.stories.filter(s => s.episodeId !== id && s.kind === 'witnessed');
     const unheard = older.filter(s => { const k = storyReferent(w, s, index); return k && !hearer.known[k]; });
-    // Round 2b probe: prioritise witnessed work shared by the visitor and host, without copying reasons.
-    const shared = away ? older.filter(s => {
-      const k = storyReferent(w, s, index);
-      return k && w.practices.some(g => g.referent === k && p.games.includes(g.id) && hearer.games.includes(g.id));
-    }) : [];
-    const story = pick(shared.length ? shared : unheard.length && r() < 0.7 ? unheard : older);
+    const story = pick(unheard.length && r() < 0.7 ? unheard : older);
     if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) {
       const k = storyReferent(w, story, index);
       hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id, kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25, ...(k ? { referent: k } : {}) });

@@ -146,3 +146,4 @@ as a short table. Read-only. It must not touch any saved book.
 ## World survey
 `world-survey.ts` measures the playable-world conditions C1–C8 with fixed fault codes; batch checks live only in `batchChecks`. Run rounds with `bunx vitest run -c scripts/survey/vitest.survey.config.ts` (`SURVEY_TIER`, `SURVEY_SEEDS`, `SURVEY_OUT`); run slow seeds in parallel processes. Keep a fix only if its condition's pass count rises with no regressions, and ablate it against the batch.
 - Measure every known holder's home for social span; do not call it physical ground divergence before substrate evidence exists, because correcting an observer must not be mistaken for changing a world.
+- `../world-thread-types.ts` is an additive type-only boundary for substrate, camps, anomalies and council proposals; no caller may treat its optional groundShift as a direct speech-driven physics mutation, because conserved work must remain the causal intermediary.

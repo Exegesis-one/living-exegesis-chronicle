@@ -1,7 +1,8 @@
 # EXEGESIS non-AI update
 ## Playable-world survey loop — current request
 - [x] Step A: additive substrate → camp → anomaly → council contracts; no new simulation behavior.
-- [ ] Micro-slice 1 / Round 2b: home ecology and visitor shared-practice telling; compare all six seeds against an unchanged-behavior baseline using full holder spans, retain only with no regressions.
+- [x] Round 2b trial: contract and full-holder measurement retained (baseline 2/6 social spans); combined changes 2/6 schools, ecology-only 4/6, telling-only 2/6; both behavioral changes reverted, trial logged in `.lovable/world-survey-round-2b.md`.
+- [ ] Micro-slice 1 replacement: probe story receipt eligibility and seeded-draw displacement before proposing another visitor rule; no successful behavioral fix yet.
 - [ ] Subsequent micro-slices: real substrate → conserved work/anomalies → headless councils, one behavioral layer per batch; English countdown and visual/player wiring remain separate.
 - [x] Survey harness (`src/lib/caf/world-survey.ts`, runner in `scripts/survey`) and round 0 baseline across 40 + 6 worlds.
 - [x] Round 1, rival schools: 0/6 → 5/6 worlds.
