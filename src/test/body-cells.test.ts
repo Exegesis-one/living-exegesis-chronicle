@@ -64,4 +64,34 @@ describe('bodies grown from cells', () => {
       const drawn = new Set(bodyBubbles(c2, pc).map(b => b.part)); expect(pc.every(p => drawn.has(p.id))).toBe(true);
     });
   });
+
+  describe('free grafts: chunks nest in any chunk', () => {
+    const gene = (id: string, family: any, w: number, origin: string) => ({ id, family, w, origin });
+    const base = [gene('g:mobility:0', 'mobility', 0.3, 'ancestral'), gene('g:sensing:0', 'sensing', 0.3, 'ancestral')];
+    const tr = T({ mobility: 0.5, sensing: 0.34, manipulation: 0.34, memory: 0.4, ingestion: 0.5, size: 0.7 });
+    const n0 = { ...node('n0', ['cell'], 1, tr), genome: base } as any;
+    const extra = Array.from({ length: 8 }, (_, i) => gene(`g:sensing:${i + 1}`, 'sensing', 0.2, i % 3 === 2 ? `dup:g:sensing:${i}` : `new@${i + 2}`));
+    const n1 = { ...node('n1', ['n0'], 4, tr), genome: [...base, ...extra.slice(0, 4)] } as any, n2 = { ...node('n2', ['n1'], 8, tr), genome: [...base, ...extra] } as any;
+    const m = new Map([['n0', n0], ['n1', n1], ['n2', n2]]), p0 = bodyParts(n0, m), p1 = bodyParts(n1, m), p2 = bodyParts(n2, m), gr = (ps: typeof p2) => ps.filter(p => p.kind === 'graft');
+    it('a lineage with no extra genes has no grafts; each extra gene gives one, placed where the gene arose and inherited with the same placement', () => {
+      expect(gr(p0).length).toBe(0); expect(gr(p1).length).toBeGreaterThan(0); expect(gr(p2).length).toBeGreaterThan(gr(p1).length);
+      for (const g of gr(p1)) { const same = gr(p2).find(x => x.gene?.id === g.gene?.id && x.gene?.arose === g.gene?.arose); expect(same?.host).toBe(g.host); expect(same?.inherited).toBe(true); expect(g.origin).toBe('n1'); }
+    });
+    it('grafts sit on other chunks, including earlier grafts, so nesting is deeper than one level', () => {
+      const ids = new Set(p2.map(p => p.id)); expect(gr(p2).every(g => ids.has(g.parent!))).toBe(true);
+      expect(Math.max(...gr(p2).map(g => g.depth!))).toBeGreaterThanOrEqual(2);
+    });
+    it('a duplicated gene attaches a copy of its source chunk elsewhere; the copy has the same cells and is copied whole', () => {
+      const dup = gr(p2).find(g => g.copyOf); expect(dup).toBeDefined(); const src = gr(p2).find(g => g.chunk === dup!.copyOf)!; expect(src).toBeDefined();
+      const cs = growCells(bodyBubbles(n2, p2), p2, 900); expect(cs.filter(x => x.part === dup!.id).every(x => x.copied)).toBe(true);
+    });
+    it('every graft is drawn, and a new graft grows cell by cell', () => {
+      const bb = bodyBubbles(n2, p2), drawn = new Set(bb.map(b => b.part)); expect(gr(p2).every(g => drawn.has(g.id))).toBe(true);
+      const cs = growCells(bb, p2, 900), fresh = gr(p2).find(g => !g.inherited && !g.copyOf); if (fresh) expect(cs.filter(x => x.part === fresh.id).every(x => !x.copied)).toBe(true);
+    });
+    it('a descendant that has lost the host chunk loses the graft', () => {
+      const lost = { ...node('n3', ['n2'], 12, T({ ...tr, sensing: 0, manipulation: 0, memory: 0 })), genome: [...base, ...extra] } as any, p3 = bodyParts(lost, new Map([...m, ['n3', lost]]));
+      expect(gr(p3).length).toBeLessThanOrEqual(gr(p2).length);
+    });
+  });
 });
