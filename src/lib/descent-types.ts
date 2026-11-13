@@ -4,6 +4,7 @@ import type { PositedBody } from './sapient-body';
 import type { PhonemeLineage } from './phoneme-lineage';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import type { Lexeme } from './word-lineage';
+import type { Reproduction } from './reproduction';
 
 export interface DescentRecord {
   id: string; parents: string[]; step: number; domain: 'chemistry' | 'cell' | 'ecology' | 'body' | 'tool' | 'usage' | 'game' | 'mind';
@@ -26,6 +27,8 @@ export interface EvolvedGame { id: string; parents: string[]; referent: string; 
 export interface DescentWorld {
   version: 1; seed: number; pav: PlanetaryAffordanceVector; origin: CellOrigin; radiation: Radiation;
   body?: PositedBody & { ancestorId: string }; signals?: PhonemeLineage;
+  /** How this world's living things reproduce, derived from the origin of exchange on its own substrate (reproduction.ts). */
+  reproduction?: Reproduction;
   tools: DescentRecord[]; lexicon: Lexeme[]; episodes: CultureEpisode[]; games: EvolvedGame[];
   records: DescentRecord[]; faults: string[];
 }

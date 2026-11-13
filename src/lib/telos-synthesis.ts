@@ -24,7 +24,7 @@ export const NEED_DEMAND: Record<Need, Partial<Record<TelosKey, number>>> = {
 /** The cultural end-functions of a playthrough are GENERATED, not listed: the narrative grammar
  *  (caf/narrative-grammar.ts: Greimas, Lévi-Strauss, Propp, Todorov, Bremond) posits a few small
  *  stories before any history exists, and each story's needs become demands on the body. */
-export interface TelosPlan { goals: string[]; backward: TelosWeights; forward: TelosWeights; weights: TelosWeights; bends: string[] }
+export interface TelosPlan { goals: string[]; /** Every need the goals rest on. */ needs: Need[]; backward: TelosWeights; forward: TelosWeights; weights: TelosWeights; bends: string[] }
 
 function forwardWeights(seedId: string): TelosWeights {
   const r = rng(hash(`${seedId}:telos:biology`));
@@ -33,7 +33,7 @@ function forwardWeights(seedId: string): TelosWeights {
 
 export function synthesizeTelos(seedId: string, pav?: PlanetaryAffordanceVector): TelosPlan {
   const forward = forwardWeights(seedId);
-  if (!pav) return { goals: [], backward: forward, forward, weights: forward, bends: [] };
+  if (!pav) return { goals: [], needs: [], backward: forward, forward, weights: forward, bends: [] };
   const r = rng(hash(`${seedId}:telos:backward`));
   const posted = [0, 1, 2].map(i => postGoal(seedId, i)), goals = posted.map(p => p.statement);
   void r;
@@ -51,5 +51,5 @@ export function synthesizeTelos(seedId: string, pav?: PlanetaryAffordanceVector)
   // Ingestion is never a cultural demand but remains a metabolic floor.
   const backward = Object.fromEntries(TELOS_KEYS.map(k => [k, 0.3 + 0.7 * (k === 'ingestion' ? 0.5 : demand[k] / max)])) as TelosWeights;
   const weights = Object.fromEntries(TELOS_KEYS.map(k => [k, Math.min(1, 0.5 * forward[k] + 0.5 * backward[k])])) as TelosWeights;
-  return { goals, backward, forward, weights, bends };
+  return { goals, needs: [...new Set(posted.flatMap(p => p.needs))], backward, forward, weights, bends };
 }

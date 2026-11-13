@@ -8,6 +8,8 @@ import { deriveLECA } from './leca';
 import { radiateClades } from './trophic-fork';
 import { carryingOf, viableChannels } from './signal-channels';
 import { phonemeLineage } from './phoneme-lineage';
+import { reproductionOf } from './reproduction';
+import { synthesizeTelos } from './telos-synthesis';
 import { evolveCulture } from './evolved-culture';
 import type { DescentWorld } from './descent-types';
 
@@ -29,6 +31,9 @@ export function buildEvolutionaryWorld(s: AmnesiacState, native = false): Descen
   const body = { ...anatomy, ancestorId: descendant.id, rejected: [], settled: channels.length > 0, channels,
     sightBy: carrying.sight ? carrying.why.sight : 'Selected gradient-sensitive receptors track nearby thermal and contact differences.' };
   world = { ...world, body, records: [...world.records, { id: 'body:derived', parents: [descendant.id], step: 161, domain: 'body', process: 'inherited coordinated sensorimotor body', parts: descendant.parts, values: { ...t }, reason: 'Uptake, flexibility, sensing, retention and manipulators are inherited from the selected ingestor; no independent body is posited.' }] };
+  // How the living things reproduce comes from the origin of exchange on this world's own substrate; the hidden goals only cue what the history leaves open.
+  const repro = reproductionOf(world, cascade, synthesizeTelos(cascade.bioSeed.id, pav).needs);
+  world = { ...world, reproduction: repro, records: [...world.records, repro.record] };
   if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };
   const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels);
   const signalRecords: DescentWorld['records'] = signals.lineage.nodes.map(n => ({ id: `signal:${n.id}`, parents: [n.parent ? `signal:${n.parent}` : 'body:derived'],

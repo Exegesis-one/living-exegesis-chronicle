@@ -38,6 +38,7 @@ export function labReport(worldSeed: number, telosId?: string, nSeeds = 6): Sect
     `origin: ${native.origin.ancestor ? `a common ancestor cell (${native.origin.ancestor.id})` : 'NO common ancestor'}; chemistry records ${native.origin.chemistry.records.length}`,
     `radiation: ${native.radiation.nodes.length} lineages, ${native.radiation.records.length} records; sapient lineage: ${native.radiation.sapientId ?? 'NONE'}`,
     nb ? `body (from the descendant's traits): ${nb.mouth} mouth, young ${nb.rearing}, hands ${nb.hands ? 'yes' : 'no'}, channels that carry: ${nb.channels.join(', ') || 'none'}; sees by: ${nb.sightBy}` : 'no body',
+    native.reproduction ? `reproduction (from the origin of exchange on this world's own substrate): ${native.reproduction.why}; sexes: ${native.reproduction.sexes.join(', ')}; birth/cover left open by the history: ${native.reproduction.free.map(x => `${x.id}=${x.value}`).join(', ') || 'none'}${native.reproduction.accommodations.map(a => `\n  accommodation: ${a}`).join('')}` : 'no reproduction record',
     native.signals ? `signals: ${Object.entries(native.signals.best.forms).map(([id, fm]) => `${id}=${fm.channel}:${fm.units.join('')}`).join('; ')}` : '',
     `culture so far: ${native.lexicon.length} coined words, ${native.tools.length} tool records, ${native.games.length} language games, ${native.episodes.length} episodes`,
     ...native.faults.map(x => `FAULT: ${x}`),
