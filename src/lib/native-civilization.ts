@@ -394,7 +394,7 @@ export function embodiedReferentPhrase(w: NativeCivilization, personId: string, 
     return edge ? `the ${mineral} ${shape} my hands learned in the ground, ${decay} remains of growers kin to those living now` : `a ${decay} ${shape}, what is left in the ground of an older growth`;
   }
   if (c.kind === 'organism') return edge ? `${c.describe}, which I have felt give and resist in the ${MEDIUM_WORD[pav.fluidMedium] ?? 'medium'}` : c.describe;
-  if (c.kind === 'ground') return `${feature(c, 'ground:') === 'heavy' ? 'heavy' : 'light'} ${mineral} ground that ${c.features.includes('ground:slow') ? 'settles slowly' : 'runs underfoot'}`;
+  if (c.kind === 'ground') return `${feature(c, 'ground:') === 'heavy' ? 'heavy' : 'light'}, ${mineral} ground${c.features.includes('ground:slow') ? ' that settles slowly' : ''}`;
   if (c.kind === 'tool') return `${c.describe}, made by hands like ours`;
   return c.describe;
 }
@@ -428,7 +428,7 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   const firstStory = person.stories.find(s => (s.referent ?? w.episodes.find(x => x.id === s.episodeId)?.referent) === e.referent);
   const firstFrom = firstStory?.kind === 'received' ? firstStory.fromId : firstStory ? teacherOf(w, firstStory.episodeId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
   if (firstP && firstP.id !== partnerP?.id) { add(firstStory?.kind === 'received' ? ' I had first heard of it from ' : ' I had first tried it with '); add(firstP.name, firstP.id); add('.'); }
-  else if (firstP) add(firstStory?.kind === 'received' ? ' They were the first to tell me of it.' : ' They were the first I tried it with.');
+  else if (firstP) { add(' '); add(firstP.name, firstP.id); add(firstStory?.kind === 'received' ? ' was the first to tell me of it.' : ' was the first I tried it with.'); }
   add(heard ? coordinationTexture(w, e, where, ground).replace(/^ Our /, ' Their ').replace(/our /g, 'their ').replace(/ we /g, ' they ').replace(/my first/g, 'their first').replace(/; we /, '; they ') : coordinationTexture(w, e, where, ground));
   const posit = (person.posits ?? []).find(p => p.episodeId === e.id);
   const about = w.people.find(p => p.id !== person.id && p.id !== posit?.aboutId && (person.posits ?? []).some(x => x.aboutId === p.id && x.episodeId !== e.id));
