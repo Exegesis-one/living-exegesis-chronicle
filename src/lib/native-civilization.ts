@@ -28,10 +28,13 @@ export interface NativeStory {
   /** The thing the contact was about (saved from this engine version on; older stories resolve through the episode). */
   referent?: string;
 }
+import { sexOfPerson, type Sex } from './reproduction';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
   stories: NativeStory[]; games: string[];
+  /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
+  sex?: Sex; mutations?: number;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -86,7 +89,8 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
     const parentIds = [origin.id, descent.body.ancestorId], nameId = `name:${id}`;
     w.people.push({ id, siteId: site.id, ancestorId: descent.body.ancestorId, originEpisodeId: origin.id,
       name: nameFor(nameId, [`participant:${origin.referent}`, `part:tether`, `site:${site.id}`], parentIds), nameParents: [nameId, ...parentIds],
-      known: {}, stories: [], games: [] });
+      known: {}, stories: [], games: [],
+      ...(descent.reproduction ? sexOfPerson(descent.reproduction, id) : {}) });
   }
   // Replay earlier contacts for their actual participants, preserving each received repair.
   for (const e of descent.episodes) {
@@ -160,6 +164,9 @@ function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
     add({ id: 'body:mouth', kind: 'body', features: ['body', `mouth:${b.mouth}`], parents: anc, siteIds: all, describe: `our ${b.mouth === 'teeth' ? 'toothed mouth' : b.mouth}` });
     add({ id: 'body:rearing', kind: 'body', features: ['body', `rearing:${b.rearing}`], parents: anc, siteIds: all, describe: `how our young are fed (${b.rearing})` });
     if (b.hands) add({ id: 'body:hands', kind: 'body', features: ['body', 'part:tether', 'hands'], parents: anc, siteIds: all, describe: 'our hands' });
+    const rp = d.reproduction;
+    if (rp) add({ id: 'body:reproduction', kind: 'body', features: ['body', `reproduction:${rp.mode}`], parents: anc, siteIds: all,
+      describe: rp.mode === 'clonal' ? 'how we come to be: each of us is a copy of one, and differs only where a copy slipped' : rp.mode === 'sexual' ? 'how we come to be: two sexes, each of us born of both' : 'how we come to be: some of us born of two sexes, some copies of one, a third kind' });
     for (const c of b.channels) add({ id: `body:channel:${c}`, kind: 'body', features: ['body', `channel:${c}`], parents: anc, siteIds: all, describe: `making signs by ${c}` });
   }
   conceptCache.set(key, map);

@@ -30,3 +30,21 @@ describe('reproduction', () => {
     expect(s.size).toBe(3);
   });
 });
+
+describe('native civilization carries reproduction', () => {
+  it('gives each founding person a sex consistent with the mode', async () => {
+    const { buildEvolutionaryWorld } = await import('../lib/evolutionary-world');
+    const { foundNativeCivilization } = await import('../lib/native-civilization');
+    let seen = 0;
+    for (let i = 1; i <= 8; i++) {
+      const w = foundNativeCivilization(buildEvolutionaryWorld({ worldSeed: i } as never, true));
+      const r = w.descent.reproduction;
+      for (const p of w.people) {
+        if (!r) continue; seen++;
+        expect(r.sexes).toContain(p.sex);
+        expect(p.sex === 'clone').toBe(p.mutations !== undefined);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});
