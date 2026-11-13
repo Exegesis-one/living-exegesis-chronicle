@@ -6,12 +6,15 @@ import { lineageColor } from './world-palette';
  * Every body part of every lineage, accounted for in its descent. A part is named by its kind and place (`limb:2`) and exists in a
  * lineage when that lineage's traits give at least that many of the kind. Its origin is the oldest ancestor in the unbroken line of
  * parents that already had it (the innovation); if the line is unbroken to the founding lineage, the founder is the origin and the part
- * is `ancestral`. The gene that carries it is the one of its trait family it is hung on, with how that gene arose. A part with no
+ * is `ancestral`. A part is a CHUNK: built once where it arose (a mutation) and copied whole by every descendant that inherited the ability, so
+ * its cells are the same in all of them (body-cells.ts); a chunk exists only where a mutation made it. The gene that carries it is read at that lineage, with how it arose. A part with no
  * ancestor that had it is new in this lineage. Each part is drawn as bubbles (bodyBubbles); nothing is drawn that is not in the ledger.
  * Engine posits (stated): the trait-to-count rules below, the same as the lineage drawings used.
  */
 export type PartKind = 'stalk' | 'branch' | 'leaf' | 'crown' | 'root' | 'module' | 'trunk' | 'head' | 'limb' | 'eye' | 'arm' | 'mouth' | 'filament' | 'spore' | 'envelope' | 'nucleus' | 'bead';
 export interface Part { id: string; kind: PartKind; index: number; origin: string; originGeneration: number; ancestral: boolean; inherited: boolean; gene?: { id: string; arose: string } }
+/** The chunk a part is an instance of: the same in the lineage that first built it and in every descendant that inherited it. */
+export const chunkKey = (p: Part) => `${p.origin}/${p.kind}:${p.index}`;
 
 const FAMILY: Record<PartKind, keyof EcologicalNode['traits']> = { stalk: 'size', branch: 'branching', leaf: 'harvest', crown: 'harvest', root: 'cohesion', module: 'harvest', trunk: 'cohesion', head: 'memory', limb: 'mobility', eye: 'sensing', arm: 'manipulation', mouth: 'ingestion', filament: 'size', spore: 'size', envelope: 'flexibility', nucleus: 'cohesion', bead: 'memory' };
 export const countOf = (n: EcologicalNode, kind: PartKind): number => {
@@ -30,7 +33,8 @@ export function bodyParts(n: EcologicalNode, byId: ReadonlyMap<string, Ecologica
   for (const kind of KINDS) for (let i = 0; i < countOf(n, kind); i++) {
     let at = n, ancestral = false;
     for (;;) { const p = at.parents.map(id => byId.get(id)).find((q): q is EcologicalNode => !!q && countOf(q, kind) > i); if (!p) { ancestral = !at.parents.some(id => byId.has(id)); break; } at = p; }
-    const fam = (n.genome ?? []).filter((g: Gene) => g.family === FAMILY[kind]), g = fam.length ? fam[(i + hash(`${n.id}:${kind}`)) % fam.length] : undefined;
+    // The gene is read at the lineage where the chunk arose: that is the mutation (new, duplicated, transferred or captured) that made it.
+    const fam = (at.genome ?? []).filter((g: Gene) => g.family === FAMILY[kind]), g = fam.length ? fam[(i + hash(`${at.id}:${kind}`)) % fam.length] : undefined;
     parts.push({ id: `${n.id}/${kind}:${i}`, kind, index: i, origin: at.id, originGeneration: at.generation, ancestral, inherited: at.id !== n.id, ...(g ? { gene: { id: g.id, arose: g.origin } } : {}) });
   }
   return parts;

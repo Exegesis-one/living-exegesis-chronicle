@@ -17,7 +17,7 @@ describe('bodies grown from cells', () => {
   it('every cell buds from a cell that is already there, and starts from one', () => {
     expect(cells[0]!.born).toBe(0);
     for (const x of cells) if (x.order > 0) expect(cells.some(y => y.order < x.order && y.x === x.px && y.y === x.py)).toBe(true);
-    expect(cellsAt(cells, 0.001).length).toBeLessThan(5); expect(cellsAt(cells, 1).length).toBe(cells.length);
+    expect(new Set(cellsAt(cells, 0.001).map(x => x.cell.part)).size).toBe(1); expect(cellsAt(cells, 1).length).toBe(cells.length);
   });
   it('ancestral parts form before the parts new to this lineage', () => {
     const born = (id: string) => Math.min(...cells.filter(x => x.part === id).map(x => x.born)), old = parts.find(p => p.kind === 'limb' && p.index === 0)!, fresh = parts.find(p => p.kind === 'limb' && p.index === 4)!;
@@ -25,6 +25,15 @@ describe('bodies grown from cells', () => {
   });
   it('is deterministic and the cells grow in size as they bud', () => {
     expect(JSON.stringify(growCells(bodyBubbles(c, parts), parts))).toBe(JSON.stringify(cells));
-    const early = cellsAt(cells, cells[5]!.born + 0.03).find(x => x.cell.order === 5)!; expect(early.r).toBeLessThan(cells[5]!.r);
+    const fresh = cells.find(x => !x.copied)!, early = cellsAt(cells, fresh.born + fresh.win / 2).find(x => x.cell.order === fresh.order)!; expect(early.r).toBeLessThan(fresh.r);
+  });
+  it('an inherited chunk is the same cells in the lineage that built it and in its descendant, copied whole; only new chunks grow cell by cell', () => {
+    const pa = bodyParts(a, byId), ca = growCells(bodyBubbles(a, pa), pa, 600), cc = growCells(bodyBubbles(c, parts), parts, 600);
+    const of = (cs: typeof ca, ps: typeof pa, key: string) => cs.filter(x => { const p = ps.find(q => q.id === x.part)!; return `${p.origin}/${p.kind}:${p.index}` === key; });
+    const inA = of(ca, pa, 'a/limb:0'), inC = of(cc, parts, 'a/limb:0');
+    expect(inA.length).toBeGreaterThan(0); const rs = (l: typeof inA) => l.map(x => x.r.toFixed(3)).sort(); expect(rs(inC)).toEqual(rs(inA));
+    expect(inC.every(x => x.copied)).toBe(true);
+    expect(cc.filter(x => !x.copied).every(x => parts.find(p => p.id === x.part)!.origin === 'c')).toBe(true);
+    expect(Math.max(...cc.filter(x => x.copied).map(x => x.win))).toBeLessThan(Math.min(...cc.filter(x => !x.copied).map(x => x.win)));
   });
 });
