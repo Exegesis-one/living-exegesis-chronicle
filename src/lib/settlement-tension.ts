@@ -3,7 +3,7 @@
 import type { NativeCivilization } from './native-civilization';
 
 export type TensionKind = 'ecological' | 'schism' | 'hollowing';
-export interface Tension { kind: TensionKind; level: number; voice?: { personId: string; text: string } }
+export interface Tension { kind: TensionKind; level: number; voice?: { personId: string; text: string } | undefined }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const RATE: Record<string, number> = { 'rapid-weathering': 0.5, 'glass-static': 1.3 };
 

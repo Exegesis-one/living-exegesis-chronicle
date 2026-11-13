@@ -31,12 +31,12 @@ describe('tensions', () => {
   it.skipIf(!existsSync(path))('tools raise strain; a counterform reconciles and restores meaning', () => {
     const w = JSON.parse(readFileSync(path, 'utf8')), maker = w.people[0];
     const mats = [...nativeConcepts(w).values()].filter(c => ['organism', 'remains', 'ground', 'tool'].includes(c.kind) && c.siteIds.includes(maker.siteId)).map(c => c.id);
-    const find = (role: string) => { for (let i = 0; i < mats.length; i++) for (let j = i + 1; j < mats.length; j++) { const c = combineMaterials(w, [mats[i]!, mats[j]!]).candidates.find(c => c.role === role); if (c) return c; } };
+    const find = (role: string) => { for (let i = 0; i < mats.length; i++) for (let j = i + 1; j < mats.length; j++) { const c = combineMaterials(w, [mats[i]!, mats[j]!]).candidates.find(c => c.role === role); if (c) return c; } return undefined; };
     const tool = find('tool')!, rite = find('counterform');
     let x = w; for (let k = 0; k < 4; k++) x = injectArtifact(x, maker.id, tool);
     const t = Object.fromEntries(settlementTensions(x, maker.siteId).map(t => [t.kind, t.level]));
-    expect(t.ecological).toBeGreaterThan(0);
+    expect(t['ecological']).toBeGreaterThan(0);
     if (rite) { let y = x; for (let k = 0; k < 4; k++) y = injectArtifact(y, maker.id, rite); const u = Object.fromEntries(settlementTensions(y, maker.siteId).map(t => [t.kind, t.level]));
-      expect(t.hollowing).toBeGreaterThan(0); expect(u.hollowing).toBe(0); expect(u.schism).toBe(0); }
+      expect(t['hollowing']).toBeGreaterThan(0); expect(u['hollowing']).toBe(0); expect(u['schism']).toBe(0); }
   });
 });
