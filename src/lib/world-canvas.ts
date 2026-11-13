@@ -8,10 +8,13 @@
 import { hash } from './library';
 import type { Flow } from './primordial-flow';
 import type { EcologicalNode } from './descent-types';
+import type { SubstrateProperties } from './world-thread-types';
 
 export interface TerrainCell { id: number; x: number; y: number; r: number; elev: number; down: number; acc: number; sink: boolean; moist: number; near: number[];
   /** From geology.ts: where the cell began (before drift), its plate, whether it stands under liquid, and what the crust is doing there. */
-  ox?: number; oy?: number; plate?: number; sea?: boolean; rock?: 'orogen' | 'rift' | 'volcano' }
+  ox?: number; oy?: number; plate?: number; sea?: boolean; rock?: 'orogen' | 'rift' | 'volcano';
+  /** Derived from this terrain's own relief, crust activity and moisture; never drawn, never saved. */
+  substrate?: SubstrateProperties }
 export interface Terrain { cells: TerrainCell[]; edges: { from: number; to: number; acc: number }[]; cx: number; cy: number; radius: number }
 
 export function settleTerrain(flow: Flow): Terrain {
@@ -33,7 +36,7 @@ export function settleTerrain(flow: Flow): Terrain {
   for (const c of cells) c.moist = Math.min(1, Math.log1p(c.acc) / Math.log1p(maxAcc) + (c.sink ? 0.35 : 0));
   // Revealed tributaries first, trunk last: the network is carved from its headwaters down.
   const edges = cells.filter(c => c.down >= 0).map(c => ({ from: c.id, to: c.down, acc: c.acc })).sort((a, b) => a.acc - b.acc || a.from - b.from);
-  return { cells, edges, cx, cy, radius };
+  return withSubstrate({ cells, edges, cx, cy, radius });
 }
 
 export interface PlacedLineage { node: EcologicalNode; cell: number; x: number; y: number }
@@ -127,4 +130,24 @@ export function signOf(n: EcologicalNode): string {
   let d = base;
   for (let k = 0; k < ticks; k++) { const x = -0.7 + (1.4 * (k + 0.5)) / ticks, up = ((h >>> (4 + k)) & 1) ? -1 : 1; d += ` M ${x.toFixed(2)} ${(0.95 * up).toFixed(2)} L ${x.toFixed(2)} ${(0.7 * up).toFixed(2)}`; }
   return d;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const ROCK_HARDNESS = { orogen: 0.12, volcano: 0.18, rift: -0.12 } as const;
+/**
+ * Ground properties as a pure reading of the settled terrain: no random draw, so no simulation stream moves.
+ * Engine posits (stated, uncalibrated): height relative to this terrain's own range compacts ground; ranges and
+ * volcanoes harden it and rifts fracture it; harder ground holds fewer pores; moisture fills what pores exist; sea is saturated.
+ */
+export function substrateOf(c: TerrainCell, elevLo: number, elevHi: number): SubstrateProperties {
+  const e = (c.elev - elevLo) / Math.max(1e-9, elevHi - elevLo);
+  const hardness = clamp(0.15 + 0.55 * e + (c.rock ? ROCK_HARDNESS[c.rock] : 0), 0.05, 0.95);
+  const porosity = clamp(0.85 - 0.6 * hardness + (c.rock === 'rift' ? 0.1 : 0), 0.05, 0.95);
+  const saturation = c.sea ? 1 : clamp(c.moist * (0.5 + porosity), 0, 1);
+  return { hardness: +hardness.toFixed(4), porosity: +porosity.toFixed(4), saturation: +saturation.toFixed(4) };
+}
+export function withSubstrate(t: Terrain): Terrain {
+  const el = t.cells.map(c => c.elev), lo = Math.min(...el), hi = Math.max(...el);
+  for (const c of t.cells) c.substrate = substrateOf(c, lo, hi);
+  return t;
 }
