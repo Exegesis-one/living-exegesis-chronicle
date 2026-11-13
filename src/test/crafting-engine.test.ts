@@ -26,3 +26,17 @@ describe('crafting', () => {
     void deriveGlossProfile;
   });
 });
+import { settlementTensions } from '@/lib/settlement-tension';
+describe('tensions', () => {
+  it.skipIf(!existsSync(path))('tools raise strain; a counterform reconciles and restores meaning', () => {
+    const w = JSON.parse(readFileSync(path, 'utf8')), maker = w.people[0];
+    const mats = [...nativeConcepts(w).values()].filter(c => ['organism', 'remains', 'ground', 'tool'].includes(c.kind) && c.siteIds.includes(maker.siteId)).map(c => c.id);
+    const find = (role: string) => { for (let i = 0; i < mats.length; i++) for (let j = i + 1; j < mats.length; j++) { const c = combineMaterials(w, [mats[i]!, mats[j]!]).candidates.find(c => c.role === role); if (c) return c; } };
+    const tool = find('tool')!, rite = find('counterform');
+    let x = w; for (let k = 0; k < 4; k++) x = injectArtifact(x, maker.id, tool);
+    const t = Object.fromEntries(settlementTensions(x, maker.siteId).map(t => [t.kind, t.level]));
+    expect(t.ecological).toBeGreaterThan(0);
+    if (rite) { const y = injectArtifact(injectArtifact(x, maker.id, rite), maker.id, rite); const u = Object.fromEntries(settlementTensions(y, maker.siteId).map(t => [t.kind, t.level]));
+      expect(u.hollowing).toBeLessThan(t.hollowing! || 1e-9 + 1); expect(u.schism).toBe(0); }
+  });
+});

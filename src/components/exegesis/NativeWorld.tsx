@@ -5,6 +5,7 @@ import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personCo
 import { useMemo, useState } from 'react';
 import { NativeDiorama } from './NativeDiorama';
 import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
+import { settlementTensions, tensionWord } from '@/lib/settlement-tension';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } from '@/lib/native-gloss';
 
@@ -69,7 +70,8 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
           <div className="flex flex-wrap gap-2">{craftable.map(c => <Button key={c.id} size="sm" variant={picked.includes(c.id) ? 'default' : 'outline'} onClick={() => { setCrafted(''); setPicked(p => p.includes(c.id) ? p.filter(x => x !== c.id) : p.length < 3 ? [...p, c.id] : p); }}>{g_(nameOf(c.id))}</Button>)}</div>
           {combo && (combo.candidates.length ? <div className="flex flex-col gap-2 mt-2">{combo.candidates.map(c => <Button key={c.role} variant="secondary" className="h-auto whitespace-normal text-left justify-start" onClick={() => { const next = injectArtifact(world, person.id, c); setWorld(next); setPicked([]); setCrafted(`Shaped ${g_(c.describe)}. Neighbours now call it ${glossForm(next.descent.lexicon.at(-1)?.form.units ?? [])}.`); }}>Shape into {g_(c.describe)} — {c.why}</Button>)}</div>
             : <p>{g_(combo.failure?.describe ?? '')}.</p>)}
-          {crafted && <p className="native-subtitle">{crafted}</p>}</div>}
+          {crafted && <p className="native-subtitle">{crafted}</p>}
+          {(() => { const ts = settlementTensions(world, person.siteId); const L = { ecological: 'Ground', schism: 'Accord', hollowing: 'Meaning' } as const; return <div className="mt-3" aria-label="Settlement tensions"><div className="flex flex-wrap gap-2">{ts.map(t => <span key={t.kind} className="native-pill">{L[t.kind]} · {tensionWord(t.level)}</span>)}</div>{ts.filter(t => t.voice).map(t => <p key={t.kind} className="native-subtitle"><Button variant="link" className="h-auto p-0" onClick={() => goPerson(t.voice!.personId)}>{g_(nameOf(t.voice!.personId))}</Button>: “{g_(t.voice!.text)}”</p>)}</div>; })()}</div>}
       </section>
       <section className="native-conversation" aria-label="Resident accounts">
         {notebook ? <><h2>Notebook</h2>{world.notebook.map(n => { const p = world.people.find(p => p.id === n.personId), s = p?.stories.find(s => s.id === n.storyId); return p && s ? <div className="native-notebook-entry" key={`${n.personId}:${n.storyId}`}><Button variant="link" onClick={() => { setPersonId(p.id); inspectStory(s); }}>{g_(p.name)}</Button><p>{g_(nativeAccount(world, p, s)?.text ?? '')}</p><span className="genesis-seed">{s.episodeId}</span></div> : null; })}</>

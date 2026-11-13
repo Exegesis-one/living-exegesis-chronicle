@@ -71,7 +71,7 @@ export function injectArtifact(w: NativeCivilization, makerId: string, cand: Cra
   const practiceId = `practice:${id}`;
   for (const p of peopleNext.filter(p => p.siteId === maker.siteId)) {
     const isMaker = p.id === makerId, eid = `ep:craft:${id}:${p.id}`;
-    const traditional = !isMaker && w.practices.filter(g => p.games.includes(g.id) && g.criterion === 'repetition').length > w.practices.filter(g => p.games.includes(g.id) && g.criterion === 'outcome').length;
+    const traditional = !isMaker && cand.role !== 'counterform' && w.practices.filter(g => p.games.includes(g.id) && g.criterion === 'repetition').length > w.practices.filter(g => p.games.includes(g.id) && g.criterion === 'outcome').length;
     episodes.push({ id: eid, tick, actor: makerId, listener: p.id, referent: id, gameId: practiceId, parentIds: [id, ...cand.materialIds], form, received: form, success: !traditional, effort: 1, response: traditional ? 'repair' : 'coordinate', outcome: traditional ? 0 : 1 });
     p.known[id] = { form, receiptId: eid };
     const story: NativeStory = { id: `story:${eid}`, episodeId: eid, fromId: makerId, parentIds: [eid], kind: 'witnessed', retainedForm: form, explanationHeld: !traditional, referent: id };
