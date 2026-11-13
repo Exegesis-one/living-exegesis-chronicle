@@ -299,7 +299,13 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     const hearer = p === actor ? listener : actor;
     const older = p.stories.filter(s => s.episodeId !== id && s.kind === 'witnessed');
     const unheard = older.filter(s => { const k = storyReferent(w, s, index); return k && !hearer.known[k]; });
-    const story = pick(unheard.length && r() < 0.7 ? unheard : older);
+    // Round 2b engine hypothesis: a visitor compares work both participants already practise.
+    // Only an actual witnessed contact can be told; no reason is copied or invented here.
+    const shared = away ? older.filter(s => {
+      const k = storyReferent(w, s, index);
+      return k && w.practices.some(g => g.referent === k && p.games.includes(g.id) && hearer.games.includes(g.id));
+    }) : [];
+    const story = pick(shared.length ? shared : unheard.length && r() < 0.7 ? unheard : older);
     if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) {
       const k = storyReferent(w, story, index);
       hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id, kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25, ...(k ? { referent: k } : {}) });
@@ -350,7 +356,8 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
     const held = new Set(w.people.filter(q => q.id !== p.id).flatMap(q => (q.etiologies ?? []).filter(x => x.practiceId === game.id).map(x => x.causeKind)));
     const unlike = options.filter(o => !held.has(o)), h0 = hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`);
     const kind = (held.size && unlike.length && h0 % 10 < 6 ? unlike[h0 % unlike.length] : options[h0 % options.length]) ?? 'organism';
-    list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? ecologyId : game.referent,
+    const homeSite = w.sites.find(s => s.id === p.siteId);
+    list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? homeSite?.ecologyId ?? ecologyId : game.referent,
       grounds: [...new Set([e.id, ...(orphan ? [orphan.episodeId] : []), ...game.usages.slice(0, 3)])] });
   }
 }
