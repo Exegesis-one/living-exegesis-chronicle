@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { enrichedMoisture, fertileCradle, growthSuitability, inkFrameAt, replayInkEcology, trophicChemistry } from '@/lib/ink-ecology';
 import type { EcologicalNode } from '@/lib/descent-types';
 import type { Terrain } from '@/lib/world-canvas';
-import type { PlanetaryAffordanceVector as PAV } from '@/lib/planetary-affordance';
+import { planetaryAffordanceOf, type PlanetaryAffordanceVector as PAV } from '@/lib/planetary-affordance';
+import { emptyAmnesiac } from '@/lib/amnesiac';
 
-const pav = { energyFlux: 'high-periodic', fluidMedium: 'aqueous-rapid', mineralPrecipitation: 'carbon-neutral', fluidDensity: 'shallow-marine', inheritanceChannel: 'nucleic-templating', dissipationRate: 'rapid-weathering' } as PAV;
+const pav: PAV = { ...planetaryAffordanceOf({ ...emptyAmnesiac(), worldSeed: 777 }, true), energyFlux: 'high-periodic', fluidMedium: 'aqueous-rapid', mineralPrecipitation: 'carbon-neutral', fluidDensity: 'shallow-marine', inheritanceChannel: 'molecular-nucleic', dissipationRate: 'rapid-weathering' };
 const terrain: Terrain = { cx: 0, cy: 0, radius: 20, edges: [{ from: 0, to: 1, acc: 2 }], cells: [
   { id: 0, x: 0, y: 0, r: 5, elev: 0.5, down: 1, acc: 2, sink: false, moist: 0.55, near: [1] },
   { id: 1, x: 8, y: 0, r: 5, elev: 0.1, down: -1, acc: 4, sink: true, moist: 0.85, near: [0, 2], rock: 'rift' },
