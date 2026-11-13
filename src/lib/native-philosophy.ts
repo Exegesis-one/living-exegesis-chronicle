@@ -70,3 +70,18 @@ export function theoriesOf(w: NativeCivilization, inquiries: readonly Inquiry[] 
   }
   return out;
 }
+
+/** Where a world sits on the way to competing theories, step by step; each count is measured, none assigned. */
+export interface TheoryFunnel { holders: number; sharedReferents: number; rivalReferents: number; disputedReferents: number; schools: number; causeKinds: number; referents: number }
+export function theoryFunnel(w: NativeCivilization, inquiries: readonly Inquiry[] = nativePhilosophy(w).inquiries): TheoryFunnel {
+  const byRef = new Map<string, Map<string, Set<string>>>(), kinds = new Set<string>();
+  for (const p of w.people) { if (p.diedAt !== undefined) continue; for (const e of p.etiologies ?? []) { const g = w.practices.find(x => x.id === e.practiceId); if (!g) continue; kinds.add(e.causeKind);
+    const m = byRef.get(g.referent) ?? byRef.set(g.referent, new Map()).get(g.referent)!, k = `${e.causeKind}:${e.causeId}`; (m.get(k) ?? m.set(k, new Set()).get(k))?.add(p.id); } }
+  const holders = new Set(w.people.filter(p => p.diedAt === undefined && (p.etiologies ?? []).length).map(p => p.id)).size, disputed = new Set(inquiries.filter(i => i.kind === 'dispute').flatMap(i => i.subject));
+  const rows = [...byRef];
+  return { holders, referents: rows.length, causeKinds: kinds.size,
+    sharedReferents: rows.filter(([, m]) => new Set([...m.values()].flatMap(s => [...s])).size >= 2).length,
+    rivalReferents: rows.filter(([, m]) => m.size >= 2).length,
+    disputedReferents: rows.filter(([r, m]) => m.size >= 2 && disputed.has(r)).length,
+    schools: rows.filter(([, m]) => [...m.values()].filter(s => s.size >= 2).length >= 2).length };
+}

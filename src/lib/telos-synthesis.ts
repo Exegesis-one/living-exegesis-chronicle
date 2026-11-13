@@ -9,11 +9,6 @@ import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { postGoal } from './caf/narrative-grammar';
 import type { Need } from './caf/telos';
 
-/** The terminal telos of every playthrough: a world in which competing theories arise (rival causes for one practice, each held by several, argued between).
- *  What that asks of a body, read off the mechanism in native-philosophy.ts: telling rival reasons needs contact (cohesion) and retained forms (memory);
- *  noticing that one's word does not divide as another's does needs fine sensing and distinct forms made (manipulation); meeting others needs some travel.
- *  These are engine posits; they weight which trait varies, they never add a trait. */
-export const THEORY_DEMAND: Partial<Record<TelosKey, number>> = { cohesion: 1, memory: 1, sensing: 0.9, manipulation: 0.9, mobility: 0.4 };
 export const TELOS_KEYS = ['ingestion', 'sensing', 'memory', 'manipulation', 'cohesion', 'mobility'] as const;
 export type TelosKey = (typeof TELOS_KEYS)[number];
 export type TelosWeights = Record<TelosKey, number>;
@@ -40,11 +35,9 @@ export function synthesizeTelos(seedId: string, pav?: PlanetaryAffordanceVector)
   const forward = forwardWeights(seedId);
   if (!pav) return { goals: [], needs: [], backward: forward, forward, weights: forward, bends: [] };
   const r = rng(hash(`${seedId}:telos:backward`));
-  const posted = [0, 1, 2].map(i => postGoal(seedId, i)), goals = ['A people among whom rival accounts of one practice are each held by several and argued between.', ...posted.map(p => p.statement)];
+  const posted = [0, 1, 2].map(i => postGoal(seedId, i)), goals = posted.map(p => p.statement);
   void r;
   const demand = Object.fromEntries(TELOS_KEYS.map(k => [k, 0])) as TelosWeights;
-  // The terminal goal dominates the narrative-grammar stories: it is weighted so that it is about two thirds of the total demand.
-  for (const [k, v] of Object.entries(THEORY_DEMAND)) demand[k as TelosKey] += v * 6;
   for (const p of posted) for (const n of p.needs) for (const [k, v] of Object.entries(NEED_DEMAND[n])) demand[k as TelosKey] += v;
   const bends: string[] = [];
   const bend = (k: TelosKey, f: number, why: string) => { demand[k] *= f; bends.push(`${k} ×${f}: ${why}`); };

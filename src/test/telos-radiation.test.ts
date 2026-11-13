@@ -24,7 +24,7 @@ describe('two-way telos synthesis', () => {
   const pav = planetaryAffordanceOf({ ...emptyAmnesiac(), worldSeed: 777 }, true);
   test('backward cultural goals change the forward weights', () => {
     const p = synthesizeTelos('x', pav);
-    expect(p.goals).toHaveLength(4); // the terminal goal (competing theories) plus three posted stories
+    expect(p.goals).toHaveLength(3);
     expect(p.weights).not.toEqual(p.forward);
   });
   test('physics bends the backward demand', () => {
