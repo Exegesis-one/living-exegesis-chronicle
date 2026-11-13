@@ -47,6 +47,13 @@ export const TRIAL_LOG: TrialRecord[] = [
       { caf: 'premise', kind: 'telos-unreachable', fault: 'rival camps live at the same settlement, not on differing ground', resolution: 'open',
         note: [23, 3328].includes(worldSeed) ? 'All holders span two sites at baseline, but physical ground properties remain absent. The previous first-holder measurement missed this social span.' : 'No school spans sites at baseline; the tested changes did not preserve all previously passing worlds.' },
     ] })),
+  ...[777, 11, 23, 2746, 3328, 3522].map((worldSeed): TrialRecord => ({ id: `survey-ms2-${worldSeed}`, date: '2026-11-13', worldSeed, by: 'world survey micro-slice 2 (derived ground)',
+    summary: 'Ground hardness/porosity/saturation derived from relief, crust and moisture with no random draw. C2 40/40 fast worlds (widest land spread >= 0.74); slow readiness ticks and schools unchanged (5/6). C6 0/6: spanning schools live on near-identical ground.',
+    faults: [
+      { caf: 'premise', kind: 'missing-check', fault: 'ground has no hardness, porosity or saturation', resolution: 'checked', note: 'world-canvas.ts substrateOf/withSubstrate, attached in settleTerrain and geology.ts terrainAt; read by world-survey.ts C2' },
+      { caf: 'premise', kind: 'telos-unreachable', fault: 'settlements are founded on neighbouring wet cells of one basin', resolution: 'open',
+        note: 'placeLineages ranks the wettest cells first, so the three founding producers sit on adjacent submerged cells (seed 23: two sites share one cell; seed 3328 widest difference 0.07). Only seed 11 has distinct ground, but its school does not span sites.' },
+    ] })),
 ];
 
 export interface RecurringFault { caf: TrialFault['caf']; fault: string; worlds: number; trials: string[]; unresolved: boolean }
