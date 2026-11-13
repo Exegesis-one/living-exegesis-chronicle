@@ -420,16 +420,16 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   const seg: AccountSegment[] = [];
   const add = (text: string, target?: string) => seg.push(target ? { text, target } : { text });
   const form = story.retainedForm.join(' ');
-  if (story.kind === 'received') { add(speaker, teller?.id); add(' told me how '); add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' worked '); }
-  else { add(person.id === e.actor ? 'I worked beside ' : 'I learned by watching '); add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' work '); }
-  add(form, e.id); add(' at '); add(where, site?.ecologyId); add('. ');
+  const heard = story.kind === 'received';
+  if (heard) { add(speaker, teller?.id); add(' told me of working '); add(form, e.id); add(partnerP && partnerP.id !== teller?.id ? ' beside ' : ''); if (partnerP && partnerP.id !== teller?.id) add(partnerP.name, partnerP.id); add(' at '); }
+  else { add(person.id === e.actor ? 'I worked ' : 'I learned to work '); add(form, e.id); add(person.id === e.actor ? ' beside ' : ' by watching '); add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); } add(where, site?.ecologyId); add('. ');
   const formDiffers = referent && referent.form.units.join(' ') !== form;
   add('By '); add(form, e.referent); add(formDiffers ? ` (now said ${referent?.form.units.join(' ')})` : ''); add(' we mean '); add(embodiedReferentPhrase(w, person.id, e.referent, concept)); add('.');
   const firstStory = person.stories.find(s => (s.referent ?? w.episodes.find(x => x.id === s.episodeId)?.referent) === e.referent);
   const firstFrom = firstStory?.kind === 'received' ? firstStory.fromId : firstStory ? teacherOf(w, firstStory.episodeId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
   if (firstP && firstP.id !== partnerP?.id) { add(firstStory?.kind === 'received' ? ' I had first heard of it from ' : ' I had first tried it with '); add(firstP.name, firstP.id); add('.'); }
   else if (firstP) add(firstStory?.kind === 'received' ? ' They were the first to tell me of it.' : ' They were the first I tried it with.');
-  add(coordinationTexture(w, e, where, ground));
+  add(heard ? coordinationTexture(w, e, where, ground).replace(/^ Our /, ' Their ').replace(/our /g, 'their ').replace(/ we /g, ' they ').replace(/my first/g, 'their first').replace(/; we /, '; they ') : coordinationTexture(w, e, where, ground));
   const posit = (person.posits ?? []).find(p => p.episodeId === e.id);
   const about = w.people.find(p => p.id !== person.id && p.id !== posit?.aboutId && (person.posits ?? []).some(x => x.aboutId === p.id && x.episodeId !== e.id));
   const other = about && (person.posits ?? []).filter(x => x.aboutId === about.id && x.episodeId !== e.id).at(-1);
@@ -437,7 +437,7 @@ export function nativeAccount(w: NativeCivilization, person: NativePerson, story
   if (posit && posit.aboutId === person.id) { add(' '); add(positPhrase(w, person, posit), posit.id); }
   else if (posit && subj) {
     add(' Watching closely, I saw that '); add(subj.name, subj.id); add(' '); add((CONTRAST[posit.state] ?? STATE[posit.state]).replace(/^were /, 'was '), posit.id);
-    if (other && about) { add(other.state === posit.state ? ', and so did ' : ', while '); add(about.name, about.id); add(other.state === posit.state ? '' : ` ${(CONTRAST[other.state] ?? STATE[other.state]).replace(/^were /, 'was ')}`, other.id); }
+    if (other && about) { add(other.state === posit.state ? ', and so was ' : ', while '); add(about.name, about.id); add(other.state === posit.state ? '' : ` ${(CONTRAST[other.state] ?? STATE[other.state]).replace(/^were /, 'was ')}`, other.id); }
     add('.');
   } else if (other && about) { add(' As for '); add(about.name, about.id); add(', I believe they '); add(CONTRAST[other.state] ?? STATE[other.state], other.id); add('.'); }
   const why = (person.etiologies ?? []).find(x => x.practiceId === e.gameId);
