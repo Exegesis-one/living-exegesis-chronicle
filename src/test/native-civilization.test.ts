@@ -45,9 +45,9 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     }
   });
   it('keeps contacts local, preserves exact fallible receipts and retains independent personal webs', () => {
-    // People can later move to live among one another (a bond), so homes are only checked before the first move.
-    const firstMove = Math.min(Infinity, ...(w.bonds ?? []).filter(b => b.moved).map(b => b.tick));
-    for (const e of w.episodes.filter(x => x.tick < firstMove)) {
+    // People can later move to live among one another (a bond), so homes are only checked for those who never moved.
+    const movers = new Set((w.bonds ?? []).flatMap(b => b.moved ? [b.moved] : []));
+    for (const e of w.episodes.filter(x => !movers.has(x.actor) && !movers.has(x.listener))) {
       // Co-present: at the actor's home, or at a site the actor explicitly walked to.
       const actor = w.people.find(p => p.id === e.actor);
       expect(e.visitSiteId ?? actor?.siteId).toBe(w.people.find(p => p.id === e.listener)?.siteId);
