@@ -237,7 +237,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const alive = w.people.filter(p => p.diedAt === undefined);
   const actor = alive[(w.ticks - 1) % alive.length];
   if (!actor) return;
-  const away = w.sites.length > 1 && r() < 0.12 ? pick(w.sites.filter(s => s.id !== actor.siteId)) : undefined;
+  const away = w.sites.length > 1 && r() < 0.25 ? pick(w.sites.filter(s => s.id !== actor.siteId)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
   const listener = pick(alive.filter(p => p.id !== actor.id && p.siteId === site.id));
