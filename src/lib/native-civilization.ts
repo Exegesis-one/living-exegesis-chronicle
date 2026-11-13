@@ -349,6 +349,12 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
     // what lets a dispute, and then the weighing of reasons, begin. Six times in ten when such a reason exists; history still decides who hears whom.
     const held = new Set(w.people.filter(q => q.id !== p.id).flatMap(q => (q.etiologies ?? []).filter(x => x.practiceId === game.id).map(x => x.causeKind)));
     const unlike = options.filter(o => !held.has(o)), h0 = hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`);
+    // Reasons travel with the work (survey round R1): if the partner in this very exchange already keeps the practice for a reason,
+    // half the time that reason is taken over whole. Without this every reason had a single holder and no camp could form
+    // (world survey round 0: 0 schools in 6/6 worlds, every contested practice split into singleton camps).
+    const partner = p === actor ? listener : actor, theirs = (partner.etiologies ?? []).find(x => x.practiceId === game.id);
+    if (theirs && (h0 >>> 4) % 10 < 5) { list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: theirs.causeKind, causeId: theirs.causeId,
+      grounds: [...new Set([e.id, theirs.id, ...(orphan ? [orphan.episodeId] : [])])] }); continue; }
     const kind = (held.size && unlike.length && h0 % 10 < 6 ? unlike[h0 % unlike.length] : options[h0 % options.length]) ?? 'organism';
     list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? ecologyId : game.referent,
       grounds: [...new Set([e.id, ...(orphan ? [orphan.episodeId] : []), ...game.usages.slice(0, 3)])] });
