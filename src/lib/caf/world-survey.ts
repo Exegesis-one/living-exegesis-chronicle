@@ -96,7 +96,7 @@ export function surveyConditions(seed: number, tier: 'fast' | 'slow'): WorldSurv
 
 /** Batch-level checks stay out of the per-seed survey so single runs remain stateless. */
 export function batchChecks(reports: readonly WorldSurveyReport[]) {
-  const g = reports.map(r => Number(r.metrics.resourceGini));
+  const g = reports.map(r => Number(r.metrics['resourceGini']));
   const spread = g.length ? Math.max(...g) - Math.min(...g) : 0;
   return { C3_batch: check('C3', spread >= PASS.batchSpread, +spread.toFixed(3), `>= ${PASS.batchSpread} across worlds`, 'C3_BATCH_SPREAD_FLAT') };
 }

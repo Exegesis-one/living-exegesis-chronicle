@@ -10,7 +10,7 @@ describe('world survey', { timeout: 300000 }, () => {
   it('round 1: residents born during growth reason, so seed 23 forms a rival school and enters early', () => {
     const r = surveyConditions(23, 'slow');
     expect(r.checks.C5?.passed).toBe(true);
-    expect(Number(r.metrics.ticksToReadiness)).toBeLessThan(7040);
+    expect(Number(r.metrics['ticksToReadiness'])).toBeLessThan(7040);
   });
   it('flags flat resource skew across a batch and counts survey faults as recurring', () => {
     const reports = [777, 11].map(s => surveyConditions(s, 'fast'));
