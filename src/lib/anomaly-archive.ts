@@ -19,11 +19,11 @@ export function detectAnomalies(w: NativeCivilization, ground: ReadonlyMap<strin
   for (const p of w.people) for (const x of p.etiologies ?? []) {
     const formed = tickOf.get(x.grounds[0] ?? '') ?? 0;
     const later = (byGame.get(x.practiceId) ?? []).filter(e => e.tick > formed && e.actor === p.id);
-    const mk = (kind: UnforcedAnomaly['kind'], e: (typeof later)[number], site: string, counter?: string): UnforcedAnomaly => ({
+    const mk = (kind: UnforcedAnomaly['kind'], e: (typeof later)[number], site: string, counter?: string, snap = ground.get(site)): UnforcedAnomaly => ({
       id: `anomaly:${kind}:${x.id}:${e.id}`, kind, etiologyId: x.id, holderId: p.id, practiceKey: x.practiceId,
       expectation: { causeKind: x.causeKind, causeId: x.causeId },
       contradiction: { receiptId: e.id, observedSiteId: site, tick: e.tick, success: e.success, outcome: e.outcome },
-      ...(counter ? { counterReceiptId: counter } : {}), ...(ground.get(site) ? { groundSnapshot: ground.get(site) } : {}) });
+      ...(counter ? { counterReceiptId: counter } : {}), ...(snap ? { groundSnapshot: snap } : {}) });
     const seen = new Map<string, (typeof later)[number]>(); // first result per site, for scope comparison
     for (const e of later) {
       const site = e.visitSiteId ?? p.siteId, present = ecology.get(site) === x.causeId;
