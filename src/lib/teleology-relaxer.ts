@@ -57,6 +57,15 @@ export function bootstrapOntologyGraph(d: DescentWorld, concepts: Map<string, Na
   const fallback = `ias:${d.seed}:mineralPrecipitation`;
   graph.decisions.push({ id: `fallback:${d.seed}`, nodeId: fallback, constraintId: `ias:${d.seed}:fluidMedium`, accepted: true,
     before: {}, after: { carrier: fallback }, reason: 'If no known organism or tool supplies a carrier, use the recorded planetary material category; do not synthesize a biological niche.' });
+  const bodyGround = graph.nodes['body:mouth'] ?? graph.nodes[fallback];
+  if (bodyGround) {
+    const proposal: CulturalNode = { id: 'scaffold:attention', rigidity: 30, domain: 'interpretation', label: 'hidden cultural attention proposal',
+      parentIds: [bodyGround.id], features: [], sourceTick: 0, sourceIds: [bodyGround.id], status: 'proposal',
+      values: { materialAttention: calibration.soft.materialAttention, retentionAttention: calibration.soft.retentionAttention, repetitionAttention: calibration.soft.repetitionAttention } };
+    // No tools means no possible tool-directed contact. Lower the proposal, never conjure a tool.
+    const resolution = resolveRigidityConflict(bodyGround, proposal, 'materialAttention', d.tools.length ? calibration.soft.materialAttention : 0.5);
+    graph.nodes[proposal.id] = resolution.node; graph.decisions.push(resolution.decision);
+  }
   return { graph, ...calibration };
 }
 

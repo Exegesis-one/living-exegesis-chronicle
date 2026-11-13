@@ -5,7 +5,7 @@ import type { DescentWorld } from './descent-types';
 import type { CulturalNode, RigidityTier, SemanticOntologyGraph } from './ontology-types';
 import { channelUnits } from './signal-channels';
 export interface NativeGlossProfile { version: 1; seed: number; envelope: 'CV-CVC' | 'CVC-CV'; units: Record<string, string>; sourceIds: string[] }
-export interface GlossedToken { surfaceForm: string; rawChannelForm: string; nodeId: string; rigidity: RigidityTier; glossMeaning: string; divergenceId?: string }
+export interface GlossedToken { surfaceForm: string; rawChannelForm: string; nodeId: string; rigidity: RigidityTier; glossMeaning: string; inheritedRoot?: string; divergenceId?: string }
 const C = ['k', 'l', 's', 't', 'm', 'n', 'r', 'v', 'd', 'h', 'b', 'z'];
 const V = ['a', 'i', 'o', 'e', 'u', 'ai', 'ou'];
 function h(s: string): number { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
@@ -48,17 +48,13 @@ export function glossText(text: string, profile?: NativeGlossProfile): string {
   return text.replace(/(?:[a-z]+@[a-z]+|[ʘǀǃǁ])(?:[ |](?:[a-z]+@[a-z]+|[ʘǀǃǁ]))*/gi, run => glossForm(run.split(/[ |]/), profile));
 }
 /** Roots follow the SAVED lexical parent, not the physical ancestry mistaken for word ancestry.
- * A derived gloss keeps the parent's initial morpheme; raw forms remain inspectable. */
+ * Parent morphemes are shown separately: never replace the current form with a fake compound. */
 export function glossToken(d: DescentWorld, node: CulturalNode, graph?: SemanticOntologyGraph, profile = deriveGlossProfile(d)): GlossedToken {
   const lexeme = d.lexicon.find(l => l.referent === node.id || l.referent === `name:${node.id}`);
   const raw = lexeme?.form.units ?? [];
-  let surfaceForm = raw.length ? glossForm(raw, profile) : glossText(node.label, profile);
+  const surfaceForm = raw.length ? glossForm(raw, profile) : glossText(node.label, profile);
   const parent = lexeme && d.lexicon.find(l => l.referent === lexeme.parent);
-  if (parent && raw.length) {
-    const root = glossForm(parent.form.units.slice(0, 2), profile);
-    const suffix = glossForm(raw.slice(-2), profile).toLowerCase();
-    surfaceForm = `${root}-${suffix}`;
-  }
+  const inheritedRoot = parent ? glossForm(parent.form.units.slice(0, 2), profile) : undefined;
   const divergence = graph?.divergences.find(x => x.ancestralConstraintId === node.id || x.practiceId === node.id);
-  return { surfaceForm, rawChannelForm: raw.join(' '), nodeId: node.id, rigidity: node.rigidity, glossMeaning: glossText(node.label, profile), ...(divergence ? { divergenceId: divergence.id } : {}) };
+  return { surfaceForm, rawChannelForm: raw.join(' '), nodeId: node.id, rigidity: node.rigidity, glossMeaning: glossText(node.label, profile), ...(inheritedRoot ? { inheritedRoot } : {}), ...(divergence ? { divergenceId: divergence.id } : {}) };
 }

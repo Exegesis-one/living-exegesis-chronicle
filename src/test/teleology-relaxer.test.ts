@@ -43,7 +43,7 @@ describe('executed teleological ontology', { timeout: 240000 }, () => {
   });
   it('fallback uses existing planetary material and never manufactures a niche or childhood', () => {
     const result = bootstrapOntologyGraph(w.descent, new Map());
-    expect(Object.keys(result.graph.nodes)).toHaveLength(6);
+    expect(Object.values(result.graph.nodes).filter(n => n.domain === 'physical')).toHaveLength(6);
     expect(result.graph.nodes[result.graph.decisions[0]?.nodeId ?? '']?.rigidity).toBe(100);
     expect(graph.edges.every(e => e.calibrationStage === 'recorded-learning')).toBe(true);
   });
@@ -74,5 +74,11 @@ describe('executed teleological ontology', { timeout: 240000 }, () => {
     expect(token.surfaceForm).not.toMatch(/[ǁǃǀʘ@]/);
     expect(glossToken(w.descent, node, graph, profile)).toEqual(token);
     expect(nativeConcepts(w).size).toBeGreaterThanOrEqual(200);
+  });
+  it('uses distinct concrete dense and thin click glosses without adding channels', () => {
+    const thin = deriveGlossProfile({ ...w.descent, pav: { ...w.descent.pav, fluidDensity: 'thin-gaseous', fluidMedium: 'vapor-sparse' }, body: w.descent.body ? { ...w.descent.body, channels: ['click'] } : undefined } as typeof w.descent);
+    const dense = deriveGlossProfile({ ...w.descent, pav: { ...w.descent.pav, fluidDensity: 'dense-supercritical' }, body: w.descent.body ? { ...w.descent.body, channels: ['click'] } : undefined } as typeof w.descent);
+    expect(thin.units['ǃ']).toBe("k'e"); expect(dense.units['ǃ']).toBe('go');
+    expect(thin.envelope).toBe('CVC-CV'); expect(dense.envelope).toBe('CV-CVC');
   });
 });
