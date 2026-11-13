@@ -56,13 +56,13 @@ function Page() {
       // Contacts continue, two at a time between animation frames, until every inhabitant holds a
       // web of hundreds of things they can tell of. The cap only guards against a world that cannot.
       const MAX = 24000;
-      for (let i = 0; i < MAX; i += 2) {
+      // Time-sliced: as many contacts as fit in a frame's budget, so the world is ready in seconds, not minutes.
+      for (let i = 0; i < MAX;) {
         if (!active) return;
-        if (i % 64 === 0) {
-          if (nativeReadiness(st).ready) break;
-          setGrowing(st); setProgress(0.35 + Math.min(0.6, (i / 2400) * 0.6));
-        }
-        st = growNativeCivilization(st, 2);
+        if (nativeReadiness(st).ready) break;
+        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 2600) * 0.6));
+        const t0 = performance.now();
+        do { st = growNativeCivilization(st, 8); i += 8; } while (performance.now() - t0 < 30 && i < MAX);
         await tick();
       }
       if (!active) return;

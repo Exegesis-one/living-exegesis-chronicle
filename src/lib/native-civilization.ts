@@ -29,12 +29,16 @@ export interface NativeStory {
   referent?: string;
 }
 import { sexOfPerson, type Sex } from './reproduction';
+import { kinStep } from './native-kinship';
+import { nativePhilosophy } from './native-philosophy';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
   stories: NativeStory[]; games: string[];
   /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
   sex?: Sex; mutations?: number;
+  /** Set for anyone born after the founding (native-kinship.ts): the contact tick, their parents, and for a clone the founder of its line. Founders need no entry. */
+  bornAt?: number; parentIds?: string[]; lineId?: string;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -53,6 +57,8 @@ export interface NativeCivilization {
   glossProfile?: NativeGlossProfile;
   /** Things the player shaped and showed at a site (crafting-engine.ts). */
   artifacts?: import('./crafting-engine').NativeArtifact[];
+  /** Bonds by choice and the meetings that led to them (native-kinship.ts). */
+  bonds?: import('./native-kinship').Bond[]; meetings?: Record<string, number>;
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -196,7 +202,8 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
-    episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records] };
+    episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
+    bonds: [...(input.bonds ?? [])], meetings: { ...(input.meetings ?? {}) } };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
@@ -295,6 +302,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     }
   }
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
+  kinStep(w, ctx, actor.id, listener.id, r);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
     parts: tool?.parts ?? ['template', 'matrix'], values: { success: e.success ? 1 : 0, effort, outcome }, reason: 'Two recorded co-present participants act on a descended material or organism; each learns and remembers their own contact.' });
 }
@@ -346,8 +354,10 @@ export function nativeReadiness(w: NativeCivilization) {
   const names = [...w.people.map(p => p.name), ...w.sites.map(s => s.name)];
   if (new Set(names).size !== names.length) reasons.push('Identifying forms have not differentiated.');
   const ids = new Set(w.episodes.map(e => e.id));
-  const unready = w.people.filter(p => p.stories.filter(s => ids.has(s.episodeId)).length < 3 || p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2 && g.usages.some(e => w.episodes.some(x => x.id === e && (x.actor === p.id || x.listener === p.id))))).length < 2);
-  const minds = w.people.filter(p => !unready.includes(p) && (
+  // Children born during the growth are still learning; the founders carry the readiness tests.
+  const adults = w.people.filter(p => p.bornAt === undefined);
+  const unready = adults.filter(p => p.stories.filter(s => ids.has(s.episodeId)).length < 3 || p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2 && g.usages.some(e => w.episodes.some(x => x.id === e && (x.actor === p.id || x.listener === p.id))))).length < 2);
+  const minds = adults.filter(p => !unready.includes(p) && (
     (p.posits ?? []).filter(x => x.aboutId !== p.id).length < 2 || !p.stories.some(s => s.kind === 'received') || !(p.etiologies ?? []).length));
   if (unready.length) reasons.push(`${unready.length} inhabitants are still acquiring individual accounts and practiced games.`);
   if (minds.length) reasons.push(`${minds.length} inhabitants have not yet formed beliefs about others, heard stories and explanations for inherited forms.`);
@@ -356,16 +366,22 @@ export function nativeReadiness(w: NativeCivilization) {
   const offered = nativeConcepts(w).size;
   if (w.people.length && offered < NATIVE_CONCEPT_FLOOR) reasons.push(`This world offers only ${offered} things to be shown and named.`);
   const index = new Map(w.episodes.map(e => [e.id, e]));
-  const thin = w.people.filter(p => !unready.includes(p) && (() => { const told = new Set(p.stories.map(s => storyReferent(w, s, index))); return Object.keys(p.known).filter(k => told.has(k)).length < NATIVE_CONCEPT_FLOOR; })());
+  const thin = adults.filter(p => !unready.includes(p) && (() => { const told = new Set(p.stories.map(s => storyReferent(w, s, index))); return Object.keys(p.known).filter(k => told.has(k)).length < NATIVE_CONCEPT_FLOOR; })());
   if (thin.length) reasons.push(`${thin.length} inhabitants can still tell of fewer than ${NATIVE_CONCEPT_FLOOR} things.`);
   unready.push(...thin);
   const causes = new Map<string, Set<string>>();
   for (const p of w.people) for (const x of p.etiologies ?? []) (causes.get(x.practiceId) ?? causes.set(x.practiceId, new Set()).get(x.practiceId))?.add(`${x.causeKind}:${x.causeId}`);
   if (w.people.length && ![...causes.values()].some(c => c.size > 1)) reasons.push('No two inhabitants yet disagree about why an inherited form is kept.');
   if (w.people.length && !w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))) reasons.push('No inhabitant has yet learned to say of themselves what they say of others.');
+  // Philosophy has begun: someone examines the reach and the grounds of their own concepts.
+  const phil = nativePhilosophy(w);
+  if (w.people.length && !phil.begun) reasons.push('No inhabitant has yet put their own concepts in question: questioned the reach of a word they use and weighed a reason they were told, while able to speak of themselves.');
+  // Reproduction is real in this world: a child has been born by its recorded mode.
+  const rp = w.descent.reproduction;
+  if (rp && w.people.length && !w.people.some(p => p.bornAt !== undefined)) reasons.push(rp.mode === 'clonal' ? 'No clone has yet budded from another.' : 'No family has yet formed: no two have chosen to live among one another and had a child.');
   const graph = nativeOntology(w);
   reasons.push(...ontologyFaults(graph));
-  const unanchored = w.people.filter(p => !graph.edges.some(e => e.personId === p.id));
+  const unanchored = adults.filter(p => !graph.edges.some(e => e.personId === p.id));
   if (unanchored.length) reasons.push(`${unanchored.length} inhabitants lack a complete grounded learning, verification and explanation chain.`);
   for (const p of unanchored) if (!unready.includes(p)) unready.push(p);
   return { ready: reasons.length === 0, reasons, unready: unready.map(p => p.id) };

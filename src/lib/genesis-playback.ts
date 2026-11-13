@@ -5,9 +5,9 @@ export function playbackDecision(index: number, count: number, paused: boolean, 
   return ready && !blocked && (!frameIds || frameIds.every(id => completed.has(id))) ? 'enter' : 'wait';
 }
 export function frameDuration(f: GenesisFrame) {
-  if (f.gap) return 4500;
-  if (f.epoch === 'Physical descent') return 1400;
-  if (f.epoch === 'Ecological radiation' || f.epoch === 'Signals and distinctions') return 700;
-  if (f.epoch === 'Living accounts') return 450;
-  return 850;
+  if (f.gap) return 2000;
+  if (f.epoch === 'Physical descent') return 600;
+  if (f.epoch === 'Ecological radiation' || f.epoch === 'Signals and distinctions') return 300;
+  if (f.epoch === 'Living accounts') return 160;
+  return 350;
 }

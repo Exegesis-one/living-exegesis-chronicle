@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
-import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, type Terrain } from '@/lib/world-canvas';
+import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
@@ -8,15 +8,15 @@ const STEP = 0.025;
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
-  prologue: boolean; onPrologueDone: () => void; resetKey: number;
+  prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void;
 }) {
   const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrain] = useState<Terrain | null>(null);
   const cam = useRef<Cam>({ x: 0, y: 0, width: 220 }), clock = useRef(0), carry = useRef(0), done = useRef(false);
-  const frozen = useRef<string[]>([]);
+  const frozen = useRef<string[]>([]), smoothG = useRef(-1);
   const [, setTick] = useState(0);
-  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
+  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
   const state = canvasState(frames, prologue ? -1 : index);
   const radiation = world?.descent.radiation;
   const placed = useMemo(() => terrain && radiation ? placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, radiation, seed]);
@@ -46,6 +46,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     return index % 8 === 7 || !s ? wide : { x: s.x, y: s.y, width: R * 0.4 };
   }, [terrain, state.stage, state.land, state.generation, index, placed, world, frames, sitePos]);
   const targetRef = useRef(target); targetRef.current = target;
+  const maxGen = useMemo(() => Math.max(0, ...(radiation?.nodes ?? []).map(n => n.generation)) + 1, [radiation]);
+  const targetGen = useRef(-1); targetGen.current = state.stage === 'land' ? -1 : state.stage === 'life' ? state.generation : maxGen;
   useEffect(() => {
     if (paused) return;
     let last: number | undefined, req = 0;
@@ -64,6 +66,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         }
       } else {
         clock.current += dt;
+        // Life is let to grow between recorded generations rather than jump: the shown generation eases toward the recorded one.
+        const tg = targetGen.current; smoothG.current += (tg - smoothG.current) * Math.min(1, dt * 1.6) + Math.sign(tg - smoothG.current) * Math.min(Math.abs(tg - smoothG.current), dt * 0.4);
         const t = targetRef.current;
         if (t) { const k = Math.min(1, dt * 0.6); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
       }
@@ -74,7 +78,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     return () => cancelAnimationFrame(req);
   }, [paused, speed, onPrologueDone]);
 
-  const g = state.generation;
+  const g = state.stage === 'land' ? -1 : Math.round(Math.min(smoothG.current, maxGen) * 4) / 4; // quarter generations: growth is seen between records
   const life = useMemo(() => {
     if (!placed || !terrain || state.stage === 'land') return null;
     const alive = [...placed.values()].filter(p => aliveAt(p.node, g));
@@ -89,7 +93,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const maxPop = Math.max(1, ...growers.map(p => p.node.population));
     // A thriving lineage spreads over its own cell and the cells beside it: colonisation is visible.
     const plants = growers.flatMap(p => {
-      const n = p.node, home = terrain.cells[p.cell]!, dead = !aliveAt(n, g), growth = Math.min(1, (g - n.generation + 1) / 4);
+      const n = p.node, home = terrain.cells[p.cell]!, dead = !aliveAt(n, g), growth = Math.max(0.05, Math.min(1, (g - n.generation + 0.5) / 4));
       const spread = dead ? 1 : 1 + Math.round(5 * Math.sqrt(n.population / maxPop) * growth);
       const cells = [home, ...home.near.map(i => terrain.cells[i]!).sort((a, b) => b.moist - a.moist)].slice(0, spread);
       return cells.map((cell, k) => {
@@ -99,11 +103,21 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(x, y, s, -Math.PI / 2 - 0.5 + (h % 10) / 10, 1 + Math.round(n.traits.branching * 1.6), growth)
           : n.niche === 'recycler' ? `M ${(x - s * 0.15).toFixed(1)} ${y.toFixed(1)} a ${(s * 0.15).toFixed(1)} ${(s * 0.15).toFixed(1)} 0 1 0 ${(s * 0.3).toFixed(1)} 0 a ${(s * 0.09).toFixed(1)} ${(s * 0.09).toFixed(1)} 0 1 0 ${(-s * 0.18).toFixed(1)} 0`
           : matPath(x, y, s * (n.niche === 'microbe' ? 0.5 : 0.65), 10 + Math.round(n.traits.cohesion * 22 * growth), h);
-        return { id: `${n.id}:${cell.id}`, d, cls, x, y };
+        return { id: `${n.id}:${cell.id}`, nid: n.id, d, cls, x, y };
       });
     });
-    return { plants, trails };
+    // Every lineage that has appeared is tracked: its sign, when it came, and how many cells of the world it holds now.
+    const held = new Map<string, number>();
+    for (const q of plants) held.set(q.nid, (held.get(q.nid) ?? 0) + 1);
+    for (const t of trails) held.set(t.p.node.id, t.route.length);
+    const rows: TrackRow[] = [...placed.values()].filter(p => p.node.generation <= g).map(p => {
+      const gone = !aliveAt(p.node, g);
+      return { id: p.node.id, niche: p.node.niche, generation: p.node.generation, cells: gone ? 0 : held.get(p.node.id) ?? 1, total: terrain.cells.length, fresh: g - p.node.generation < 3, gone, sign: signOf(p.node) };
+    }).sort((a, b) => b.generation - a.generation);
+    return { plants, trails, rows };
   }, [placed, terrain, g, state.stage]);
+  const lifeRows = life?.rows;
+  useEffect(() => { if (lifeRows && onTrack) onTrack(lifeRows); }, [lifeRows, onTrack]);
 
   const f = flow.current, c = cam.current, h = c.width * 0.66, half = c.width * 0.65;
   const visible = (x: number, y: number, r = 0) => Math.abs(x - c.x) < half + r && Math.abs(y - c.y) < h + r;
@@ -135,6 +149,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
     {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} /> : null)}
+    {life && placed && [...placed.values()].filter(p => aliveAt(p.node, g) && g - p.node.generation < 8 && visible(p.x, p.y, 40)).slice(0, 40).map(p => {
+      const sz = Math.max(2.2, c.width / 70), fresh = g - p.node.generation < 2;
+      return <g key={`sg${p.node.id}`} transform={`translate(${p.x.toFixed(1)} ${(p.y - sz * 1.9).toFixed(1)}) scale(${sz})`} className={`world-sign${fresh ? ' world-sign-fresh' : ''}`}><path d={signOf(p.node)} /></g>;
+    })}
     {life?.trails.map(({ p, route }, ti) => {
       const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
       const a = route[i % loop]!, b = route[(i + 1) % loop]!, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;

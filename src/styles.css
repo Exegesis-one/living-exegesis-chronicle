@@ -431,3 +431,13 @@
 .native-atlas>svg .dio-on { fill:var(--vermilion); }
 .native-atlas>svg .dio-click { cursor:pointer; }
 .native-atlas>svg .dio-click:focus-visible { outline:2px solid var(--vermilion); }
+
+.world-sign path { fill:none; stroke:var(--ink); stroke-width:.14; stroke-linecap:round; opacity:.8; }
+.world-sign-fresh path { stroke:var(--vermilion); stroke-width:.22; opacity:1; }
+.genesis-tracker { margin-top:18px; border-top:1px solid var(--border); padding-top:12px; }
+.genesis-tracker h4 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+.genesis-tracker ul { list-style:none; margin:0; padding:0; max-height:260px; overflow:auto; }
+.genesis-tracker li { display:grid; grid-template-columns:22px 1fr 70px; gap:8px; align-items:center; padding:3px 0; font-size:12px; }
+.genesis-tracker li svg { width:20px; height:20px; } .genesis-tracker li svg path { fill:none; stroke:var(--ink); stroke-width:.2; stroke-linecap:round; }
+.genesis-tracker li.fresh svg path { stroke:var(--vermilion); } .genesis-tracker li.gone { opacity:.4; text-decoration:line-through; }
+.genesis-tracker-bar { height:5px; background:var(--border); display:block; } .genesis-tracker-bar i { display:block; height:100%; background:var(--ink); transition:width .4s; }

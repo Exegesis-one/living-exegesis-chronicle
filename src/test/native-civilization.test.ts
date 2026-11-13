@@ -12,12 +12,12 @@ function execute(seed: number) {
 }
 
 describe('native civilization entry and historical webs', { timeout: 240000 }, () => {
-  const w = execute(11);
+  const w = execute(11), founders = w.people.filter(p => p.bornAt === undefined); // children born during growth are still learning
   it('requires every NPC to have individual contacted stories and at least two practiced games', () => {
     console.log('EXECUTED NATIVE WORLD', JSON.stringify({ seed: w.descent.seed, people: w.people.map(p => ({ name: p.name, stories: p.stories.length, games: p.games.length })), episodes: w.episodes.length, readiness: nativeReadiness(w) }));
     expect(nativeReadiness(w).ready).toBe(true);
-    expect(w.people).toHaveLength(8);
-    for (const p of w.people) {
+    expect(founders).toHaveLength(8);
+    for (const p of founders) {
       expect(p.stories.length).toBeGreaterThanOrEqual(3);
       expect(p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2)).length).toBeGreaterThanOrEqual(2);
     }
@@ -39,7 +39,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
   it('uses only seeded IAS addresses and identifies people through descended signal units', () => {
     expect(Object.values(w.descent.pav.citation).every(c => c.cite.startsWith('ias:11:'))).toBe(true);
     expect(new Set([...w.people.map(p => p.name), ...w.sites.map(s => s.name)]).size).toBe(w.people.length + w.sites.length);
-    for (const p of w.people) {
+    for (const p of founders) {
       expect(w.descent.episodes.some(e => e.id === p.originEpisodeId && (e.actor === p.id || e.listener === p.id))).toBe(true);
       expect(w.descent.lexicon.find(l => l.referent === `name:${p.id}`)?.form.units.join(' ')).toBe(p.name);
     }
@@ -53,8 +53,8 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
       expect(e.actor).not.toBe(e.listener);
     }
     expect(w.episodes.some(e => e.form.join('|') !== e.received.join('|'))).toBe(true);
-    expect(new Set(w.people.map(p => p.stories.map(s => s.id).join('|'))).size).toBe(8);
-    for (const p of w.people) for (const s of p.stories) {
+    expect(new Set(founders.map(p => p.stories.map(s => s.id).join('|'))).size).toBe(8);
+    for (const p of founders) for (const s of p.stories) {
       const e = w.episodes.find(e => e.id === s.episodeId);
       expect(e).toBeDefined();
       if (s.kind === 'witnessed') expect([e?.actor, e?.listener]).toContain(p.id);
@@ -87,7 +87,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     expect(other.people.map(p => p.name)).not.toEqual(w.people.map(p => p.name));
   });
   it('holds entry until every inhabitant has grounded beliefs about others, heard stories and invented explanations', () => {
-    for (const p of w.people) {
+    for (const p of founders) {
       expect((p.posits ?? []).filter(x => x.aboutId !== p.id).length).toBeGreaterThanOrEqual(2);
       expect(p.stories.some(s => s.kind === 'received')).toBe(true);
       expect((p.etiologies ?? []).length).toBeGreaterThanOrEqual(1);
@@ -95,7 +95,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     }
     expect(w.people.some(p => (p.posits ?? []).some(x => x.aboutId === p.id))).toBe(true);
     const causes = new Map<string, Set<string>>();
-    for (const p of w.people) for (const x of p.etiologies ?? []) causes.set(x.practiceId, (causes.get(x.practiceId) ?? new Set()).add(x.causeKind + x.causeId));
+    for (const p of founders) for (const x of p.etiologies ?? []) causes.set(x.practiceId, (causes.get(x.practiceId) ?? new Set()).add(x.causeKind + x.causeId));
     expect([...causes.values()].some(c => c.size > 1)).toBe(true);
     const mindless = { ...w, people: w.people.map((p, i) => i ? p : { ...p, posits: [] }) };
     expect(nativeReadiness(mindless).ready).toBe(false);
@@ -113,7 +113,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
       expect(n?.extinctAt).toBeDefined();
       expect(n?.parts.some(p => p === 'matrix' || p === 'axis')).toBe(true);
     }
-    for (const p of w.people) {
+    for (const p of founders) {
       const held = personConcepts(w, p);
       expect(held.length).toBeGreaterThanOrEqual(NATIVE_CONCEPT_FLOOR);
       for (const id of held) {
