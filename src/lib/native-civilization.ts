@@ -220,8 +220,8 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // Telos guides only a tied choice among already-present concepts, never spawning a tool or
   // institution. Every selected thing is still encountered, learned and tested forward.
   const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
-  const pool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
-  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(pool)) ?? site.ecologyId;
+  const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
+  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(referentPool)) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
