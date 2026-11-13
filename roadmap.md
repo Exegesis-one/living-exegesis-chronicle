@@ -409,3 +409,8 @@
 - [x] Micro-slice 2b: settlements founded on distinct contrasting ground (C6 2/6, no drift).
 - [ ] Micro-slice 3: unforced anomalies (C7).
 - [ ] Round 5: immutable body chunk cache (relative offsets, frozen arrays) for entry time.
+
+- [x] Micro-slice 3: C7 anomaly archive (anomaly-archive.ts); C7 6/6, seeds 23 and 3328 playable.
+- [ ] Seed 23 council dry run on real anomalies, then C8 resolution engine (Syncretic as higher-order counterform).
+- [ ] Scholar notebook shows first anomaly with its origin.
+- [ ] C6 multi-site schools for 11, 2746, 3522; 777 still lacks schools.
