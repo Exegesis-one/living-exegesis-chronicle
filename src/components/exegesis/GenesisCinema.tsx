@@ -60,7 +60,7 @@ function DescentPlate({ frame, index }: { frame: GenesisFrame; index: number }) 
 }
 
 export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false, world = null }: { history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean; world?: NativeCivilization | null }) {
-  const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked, setTracked] = useState<TrackRow[]>([]), [ancestry, setAncestry] = useState(false);
+  const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked, setTracked] = useState<TrackRow[]>([]), [caption, setCaption] = useState(''), [ancestry, setAncestry] = useState(false);
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
   // The opening division sequence plays before the recorded descent frames begin.
@@ -83,12 +83,12 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   const parents = frames.filter(f => f.compositions.some(c => parentIds.has(c.id)));
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
-    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'Primordial matter' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? 'One body divides' : glossText(frame?.label ?? 'The first pattern')}</h2></div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
+    <div className="genesis-title"><div><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2></div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
     <div className="genesis-split">
-      <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
+      <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
         {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
         {!prologue && frame && frame.compositions.length > 0 && <div className="genesis-inset"><span className="genesis-inset-label">Magnified · {frame.epoch}</span><DescentPlate frame={frame} index={index} /></div>}
-        <div className="genesis-scene-caption"><span>{prologue ? 'Seeded primordial flow' : `${frame?.compositions.length ?? 0} recorded forms magnified`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
+        <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : `${frame?.compositions.length ?? 0} recorded forms magnified`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
         <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{glossText(frame?.detail ?? 'Preparing the recorded descent.')}</p>

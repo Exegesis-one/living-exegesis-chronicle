@@ -4,20 +4,24 @@ import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, se
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { lineageColor, paletteOf } from '@/lib/world-palette';
+import { globCascade } from '@/lib/glob-cascade';
+import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
 
 const STEP = 0.025;
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
-  prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void;
+  prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void; onCaption?: (text: string) => void;
 }) {
   const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrain] = useState<Terrain | null>(null);
   const cam = useRef<Cam>({ x: 0, y: 0, width: 220 }), clock = useRef(0), carry = useRef(0), done = useRef(false);
-  const frozen = useRef<string[]>([]), smoothG = useRef(-1);
+  const frozen = useRef<string[]>([]), smoothG = useRef(-1), replayT = useRef(0), replayFrame = useRef<Frame | null>(null), lastCaption = useRef('');
+  // The opening is the real glob cascade for this world's IAS (cascade-replay.ts); a toy flow only if no IAS is at hand.
+  const replay = useMemo(() => world?.descent.pav ? replayOf(globCascade(seed, world.descent.pav), seed) : null, [seed, world?.descent.pav]);
   const [, setTick] = useState(0);
-  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
+  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; replayT.current = 0; replayFrame.current = null; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
   const state = canvasState(frames, prologue ? -1 : index);
   const radiation = world?.descent.radiation;
   const placed = useMemo(() => terrain && radiation ? placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, radiation, seed]);
@@ -55,7 +59,16 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now;
       const f = flow.current;
-      if (!done.current) {
+      if (!done.current && replay) {
+        replayT.current += dt;
+        const fr = frameAt(replay, replayT.current); replayFrame.current = fr; cam.current = fr.cam;
+        if (fr.caption !== lastCaption.current) { lastCaption.current = fr.caption; onCaption?.(fr.caption); }
+        if (fr.done) {
+          done.current = true; flow.current = replay.final; replayFrame.current = null;
+          frozen.current = replay.final.blobs.slice(1).map(b => blobPath(b, 0));
+          setTerrain(settleTerrain(replay.final)); onPrologueDone();
+        }
+      } else if (!done.current) {
         // Fixed steps make the opening, and so the land it becomes, the same for a given world.
         carry.current += dt;
         while (carry.current >= STEP && f.time < PROLOGUE_SECONDS) { stepFlow(f, STEP); carry.current -= STEP; }
@@ -77,7 +90,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     };
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
-  }, [paused, speed, onPrologueDone]);
+  }, [paused, speed, onPrologueDone, replay, onCaption]);
 
   const g = state.stage === 'land' ? -1 : Math.round(Math.min(smoothG.current, maxGen) * 4) / 4; // quarter generations: growth is seen between records
   const life = useMemo(() => {
@@ -133,7 +146,13 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark } as React.CSSProperties;
   return <svg style={wvars} className="genesis-plate world-canvas" viewBox={`${c.x - c.width / 2} ${c.y - h / 2} ${c.width} ${h}`} role="img"
     aria-label={terrain ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
-    {f.blobs.map((b, i) => {
+    {!terrain && replayFrame.current && replayFrame.current.blobs.map((b, i) => {
+      const inner = b.r / c.width > 0.012 ? cellInterior(b) : undefined;
+      return <g key={`rp${b.gid}:${i}`}><path d={blobPath(b, replayT.current)} className="flow-blob" style={{ fill: b.color, fillOpacity: 0.7, strokeWidth: sw * (1 + b.flash * 2) * (b.bio ? 2.5 : 1) }} />
+        {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
+        {b.bio && <circle cx={b.x} cy={b.y} r={b.r * 1.5} className="flow-bio" />}</g>;
+    })}
+    {(terrain || !replayFrame.current) && f.blobs.map((b, i) => {
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
       if (!terrain || b.id === 0) {
         const inner = b.id > 0 && b.r / c.width > 0.012 ? cellInterior(b) : undefined;

@@ -451,3 +451,5 @@
 .genesis-tracker-card p { margin:0; font-size:12px; line-height:1.35; }
 .genesis-tracker-card strong { display:block; font-size:13px; }
 .genesis-tracker li svg.art { width:26px; height:26px; }
+
+.flow-bio { fill:none; stroke:var(--vermilion); stroke-width:1.6; stroke-dasharray:3 3; vector-effect:non-scaling-stroke; }
