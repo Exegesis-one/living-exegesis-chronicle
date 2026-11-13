@@ -14,7 +14,7 @@ import { globCascade } from '@/lib/glob-cascade';
 import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
 import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
 
-import { inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
+import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
 
 const STEP = 0.025;
@@ -33,9 +33,10 @@ const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] 
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, settled = false, interact }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, onLocalFrames, settled = false, interact }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
   prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void; onCaption?: (text: string) => void;
+  onLocalFrames?: (signatures: string[]) => void;
   /** In the game itself the opening is already over: the same ground (settled from the same cascade) and its life, with the people on it. */
   settled?: boolean;
   interact?: { personId: string; onPerson: (id: string) => void; onRecord: (id: string) => void; groundOf: (siteId: string) => string | undefined; label: (text: string) => string };
@@ -66,6 +67,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     return m;
   }, [terrain, world, placed]);
   const ecology = useMemo(() => terrain && radiation ? replayInkEcology(terrain, radiation.nodes, seed, world?.descent.pav) : null, [terrain, radiation, seed, world?.descent.pav]);
+  useEffect(() => { if (ecology && terrain) onLocalFrames?.(cradleSignatures(ecology, terrain)); }, [ecology, terrain, onLocalFrames]);
   // One stable cradle: the lens approaches its wet/mineral margin, never jumps to a random new lineage.
   const target = useMemo((): Cam | null => {
     if (!terrain) return null;
@@ -75,7 +77,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     if (!cradle) return wide;
     const progress = state.stage === 'land' ? state.land * 0.7 : 0.7 + 0.3 * Math.min(1, state.generation / 24);
     const eased = progress * progress * (3 - 2 * progress);
-    return { x: wide.x + (cradle.x - wide.x) * eased, y: wide.y + (cradle.y - wide.y) * eased, width: wide.width + (Math.max(cradle.r * 7, terrain.radius * 0.5) - wide.width) * eased };
+    return { x: wide.x + (cradle.x - wide.x) * eased, y: wide.y + (cradle.y - wide.y) * eased, width: wide.width + (Math.max(cradle.r * 4, terrain.radius * 0.32) - wide.width) * eased };
   }, [terrain, ecology, state.stage, state.land, state.generation, settled]);
   const targetRef = useRef(target); targetRef.current = target;
   const maxGen = useMemo(() => Math.max(0, ...(radiation?.nodes ?? []).map(n => n.generation)) + 1, [radiation]);
@@ -152,7 +154,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const pal = useMemo(() => paletteOf(world?.descent.pav), [world?.descent.pav]);
   // How far the ground has worn: nothing at first, then the whole descent's worth, faster where the IAS lets things weather.
   const wear = (state.stage === 'land' ? 0 : Math.max(0, Math.min(1, (g + 1) / Math.max(1, maxGen)))) * pal.erosion;
-  const f = flow.current, c = cam.current, vc = project(c.x, c.y), vw = c.width * 1.3, vh = vw * 0.66;
+  // The cutaway rises above the ground plane; centre the lens on its actual substrate height.
+  const focusCell = terrain?.cells.reduce<import('@/lib/world-canvas').TerrainCell | undefined>((best, cell) => !best || Math.hypot(cell.x - cam.current.x, cell.y - cam.current.y) < Math.hypot(best.x - cam.current.x, best.y - cam.current.y) ? cell : best, undefined);
+  const f = flow.current, c = cam.current, vc = project(c.x, c.y, terrain && done.current ? (0.6 + (focusCell?.elev ?? 0) * 0.4) * 5 : 0), vw = c.width * 1.3, vh = vw * 0.66;
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);

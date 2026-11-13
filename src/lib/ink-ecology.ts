@@ -10,7 +10,7 @@ export type TrophicChemistry = 'light-harvest' | 'thermal-mineral' | 'solvent-ca
 export function trophicChemistry(n: EcologicalNode, pav?: PAV): TrophicChemistry {
   if (n.niche === 'recycler') return 'detrital';
   if (pav?.fluidMedium === 'viscous-hydrocarbon') return 'solvent-carbon';
-  if (pav?.energyFlux === 'low-geothermal' || pav?.energyFlux === 'steady-thermal') return 'thermal-mineral';
+  if (pav?.energyFlux === 'low-geothermal') return 'thermal-mineral';
   if (pav?.mineralPrecipitation === 'silica-heavy' && n.traits.cohesion > n.traits.harvest) return 'silica-matrix';
   return 'light-harvest';
 }
@@ -97,4 +97,10 @@ export function replayInkEcology(t: Terrain, nodes: EcologicalNode[], seed: numb
 }
 export function inkFrameAt(replay: InkReplay, generation: number): InkSnapshot | undefined {
   return replay.frames[Math.max(0, Math.min(replay.frames.length - 1, Math.floor(generation)))];
+}
+/** Quantise only visible pigment/sediment/track changes at the cradle, not prose labels. */
+export function cradleSignatures(replay: InkReplay, t: Terrain): string[] {
+  const cradle = replay.cradle === undefined ? undefined : t.cells[replay.cradle];
+  const cells = new Set(t.cells.filter(c => !cradle || Math.hypot(c.x - cradle.x, c.y - cradle.y) < Math.max(cradle.r * 5, t.radius * 0.35)).map(c => c.id));
+  return replay.frames.map(f => f.patches.filter(p => cells.has(p.cell) && p.cover >= 0.008).map(p => `${p.id}:${Math.round(p.cover * 12)}`).join('|') + ':' + f.sediment.filter((_, i) => cells.has(i)).map(s => Math.floor(s * 8)).join(',') + ':' + f.tracks.filter(t => cells.has(t.from)).map(t => `${t.from}:${t.to}:${Math.floor(t.wear * 8)}`).join('|'));
 }
