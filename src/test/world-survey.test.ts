@@ -34,3 +34,15 @@ describe('world survey', { timeout: 300000 }, () => {
     expect(recurringFaults().find(f => f.fault === 'ground has no hardness, porosity or saturation')?.worlds).toBe(6);
   });
 });
+
+import { siteGround as _siteGround, substrateSpread as _spread } from '@/lib/caf/world-survey';
+import { foundNativeCivilization as _found } from '@/lib/native-civilization';
+import { buildEvolutionaryWorld as _build } from '@/lib/evolutionary-world';
+import { emptyAmnesiac as _empty } from '@/lib/amnesiac';
+describe('micro-slice 2b: seed 23 settlements stand on differing ground', () => {
+  it('site ground spread clears the C6 bar (0.25)', () => {
+    const w = _found(_build({ ..._empty(), worldSeed: 23 }, true)), g = [..._siteGround(w, 23).values()], sp = _spread(g);
+    expect(g.length).toBe(3);
+    expect(Math.max(sp.hardness, sp.porosity, sp.saturation)).toBeGreaterThanOrEqual(0.25);
+  }, 120000);
+});

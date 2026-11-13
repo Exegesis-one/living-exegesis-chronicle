@@ -6,7 +6,7 @@ import { buildEvolutionaryWorld } from '../evolutionary-world';
 import { foundNativeCivilization, growUntilReady, nativeReadiness, type NativeCivilization } from '../native-civilization';
 import { nativePhilosophy, theoriesOf } from '../native-philosophy';
 import { startFlow, stepFlow, PROLOGUE_SECONDS } from '../primordial-flow';
-import { placeLineages, settleTerrain, type Terrain } from '../world-canvas';
+import { foundSiteCells, placeLineages, settleTerrain, type Terrain } from '../world-canvas';
 import { planGeology, terrainAt } from '../geology';
 import type { SubstrateProperties } from '../world-thread-types';
 import type { DescentWorld } from '../descent-types';
@@ -57,12 +57,13 @@ export function substrateSpread(xs: readonly SubstrateProperties[]) {
   const r = (k: keyof SubstrateProperties) => xs.length ? Math.max(...xs.map(x => x[k])) - Math.min(...xs.map(x => x[k])) : 0;
   return { hardness: r('hardness'), porosity: r('porosity'), saturation: r('saturation') };
 }
-/** Each settlement stands where its founding lineage was placed on the present ground (same placement the canvas uses). */
+/** Each settlement's ground: its founding lineage's placed cell, spread to distinct contrasting ground by foundSiteCells. */
 export function siteGround(w: NativeCivilization, seed: number) {
   let f = startFlow(seed); while (f.time < PROLOGUE_SECONDS) f = stepFlow(f, 1 / 30);
   const t = presentGround(settleTerrain(f), w.descent, seed), placed = placeLineages(t, w.descent.radiation.nodes.filter(n => n.niche !== 'virus'), seed);
   const out = new Map<string, SubstrateProperties>();
-  for (const s of w.sites) { const at = placed.get(s.ecologyId), sub = at ? t.cells[at.cell]?.substrate : undefined; if (sub) out.set(s.id, sub); }
+  const cells = foundSiteCells(t, w.sites.map(s => placed.get(s.ecologyId)?.cell));
+  for (const [i, s] of w.sites.entries()) { const k = cells[i], sub = k === undefined ? undefined : t.cells[k]?.substrate; if (sub) out.set(s.id, sub); }
   return out;
 }
 

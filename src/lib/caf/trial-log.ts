@@ -54,6 +54,11 @@ export const TRIAL_LOG: TrialRecord[] = [
       { caf: 'premise', kind: 'telos-unreachable', fault: 'settlements are founded on neighbouring wet cells of one basin', resolution: 'open',
         note: 'placeLineages ranks the wettest cells first, so the three founding producers sit on adjacent submerged cells (seed 23: two sites share one cell; seed 3328 widest difference 0.07). Only seed 11 has distinct ground, but its school does not span sites.' },
     ] })),
+  ...[777, 11, 23, 2746, 3328, 3522].map((worldSeed): TrialRecord => ({ id: `survey-ms2b-${worldSeed}`, date: '2026-11-13', worldSeed, by: 'world survey micro-slice 2b (settlement founding)',
+    summary: 'Settlements after the cradle take the unclaimed cell within two hops of their lineage with the most contrasting ground (dry first, no draw). Ticks and schools identical to baseline; C6 0/6 -> 2/6 (seed 23 0.31, seed 3328 0.71).',
+    faults: [
+      { caf: 'premise', kind: 'telos-unreachable', fault: 'settlements are founded on neighbouring wet cells of one basin', resolution: 'checked', note: 'world-canvas.ts foundSiteCells, read by world-survey.ts siteGround' },
+    ] })),
 ];
 
 export interface RecurringFault { caf: TrialFault['caf']; fault: string; worlds: number; trials: string[]; unresolved: boolean }

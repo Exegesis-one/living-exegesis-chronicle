@@ -405,3 +405,7 @@
 
 - [x] Micro-slice 2: derived ground (hardness/porosity/saturation) with no random draw; C2 40/40, slow worlds unchanged.
 - [ ] Next C6 blocker: founding settlements all land on adjacent wettest cells of one basin (placement, not ground formula).
+
+- [x] Micro-slice 2b: settlements founded on distinct contrasting ground (C6 2/6, no drift).
+- [ ] Micro-slice 3: unforced anomalies (C7).
+- [ ] Round 5: immutable body chunk cache (relative offsets, frozen arrays) for entry time.
