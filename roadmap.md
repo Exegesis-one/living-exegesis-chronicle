@@ -1,10 +1,11 @@
 # EXEGESIS non-AI update
 ## Grounded teleological scaffold and glosses — current request
-- [ ] Build serializable four-tier ontology, deterministic bounded relaxation and recorded fallback/revision decisions without rewriting established IAS or history.
-- [ ] Connect cultural goals to underdetermined contact choices; project actual learning, verification, rival beliefs and lost-reason transmission into semantic chains.
-- [ ] Derive channel-aware pronounceable glosses and clickable grounding from the world's recorded forms.
-- [ ] Test generated graphs, rigidity boundaries, determinism and storage; verify populated accounts and grounding in the browser.
+- [x] Build serializable four-tier ontology, deterministic bounded relaxation and recorded fallback/revision decisions without rewriting established IAS or history.
+- [x] Connect cultural goals to underdetermined contact choices; project actual learning, verification, rival beliefs and lost-reason transmission into semantic chains.
+- [x] Derive channel-aware pronounceable glosses and clickable grounding from the world's recorded forms; show lexical-parent roots separately without inventing compounds or cohort sound shifts.
+- [x] Thirty affected tests pass. Measured seed 777: 4,650 nodes, 56 complete chains, 54 lost-reason divergences, 2,227 pending chains. Browser verified generated inhabitant → concept → learning → recorded contact, Notebook save/reload, no errors or mobile overflow; preview build OK.
 - Scope boundary: recorded founders have no childhoods or born cohorts; no invented births, hearth splits, climate shifts or archaeology from the previous hypothetical examples.
+- Remaining separate work: pre-descent soft planetary calibration, real birth/cohort transmission and material-change events, evolved semantic compounding/cohort sound drift, and elaborate narrative rendering. This graph foundation does not claim those systems exist.
 ## Unbroken genesis and deep concept webs — current request
 - [x] One persistent canvas: opening cells settle into ground, drainage channels and pools; moss-like mats and fronds colonise wet ground by lineage; eaters roam with trails and grazing; dwellings and contacts appear on the same land. Records show only in a magnified inset.
 - [x] Inhabitants learn hundreds of world-grounded things (living lineages, ancestor remains, ground, tools, body) by demonstration or telling; entry waits until each can tell of 200+. Seeds 11/23/777/2026: 203–377 each.
