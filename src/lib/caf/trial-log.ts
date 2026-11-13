@@ -31,6 +31,16 @@ export const TRIAL_LOG: TrialRecord[] = [
       { caf: 'phonesemes', kind: 'missing-channel', fault: 'sound carries but the body has no voice; tool-made signals are not a channel', resolution: 'open' },
       { caf: 'premise', kind: 'premise-conflict', fault: 'a voiceless people cannot speak English aloud', resolution: 'needs-decision', note: 'default shown on the sheet: English held in the body\'s own channel. Tony has not confirmed' },
     ] },
+  // World survey round 0 (world-survey.ts), slow tier. Fault wording is fixed so recurrence counts across worlds.
+  ...[777, 11, 23, 2746, 3328, 3522].map((worldSeed): TrialRecord => ({ id: `survey-r0-${worldSeed}`, date: '2026-11-13', worldSeed, by: 'world survey round 0',
+    summary: 'Batch survey of the conditions for a playable world before any fix.',
+    faults: [
+      { caf: 'premise', kind: 'missing-check', fault: 'ground has no hardness, porosity or saturation', resolution: 'open' },
+      { caf: 'premise', kind: 'telos-unreachable', fault: 'no rival schools: every contested practice has singleton camps', resolution: [11, 23, 2746, 3328, 3522].includes(worldSeed) ? 'checked' : 'open',
+        note: 'round 1: residents born during growth now reason in nativePhilosophy/theoriesOf; founders alone fell to ~6 by entry. 5 of 6 worlds pass after, 777 still fails. Passing reasons between exchange partners was tried and reverted: it cut passes to 3 of 6' },
+      { caf: 'premise', kind: 'telos-unreachable', fault: 'rival camps live at the same settlement, not on differing ground', resolution: 'open' },
+      { caf: 'premise', kind: 'missing-check', fault: 'no anomaly records exist without player crafting', resolution: 'open' },
+    ] })),
 ];
 
 export interface RecurringFault { caf: TrialFault['caf']; fault: string; worlds: number; trials: string[]; unresolved: boolean }
