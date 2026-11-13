@@ -49,10 +49,10 @@ export function NativeDiorama({ world, personId, concepts, label, onPerson, onRe
     const z = layout.zAt(gx, gy), c = iso(gx + 0.5, gy + 0.5, z), gr = ground(s.id), people = world.people.filter(p => p.siteId === s.id);
     items.push({ depth: gx + gy + 1.01, key: s.id, el: <g key={s.id}>
       <g role="button" tabIndex={0} aria-label={`Ground at ${label(s.name)}`} className="dio-click" onClick={() => gr && onRecord(gr.id)} onKeyDown={e => e.key === 'Enter' && gr && onRecord(gr.id)}>
-        <ellipse cx={c.x} cy={c.y} rx={34} ry={14} className="dio-hearth" /><ellipse cx={c.x} cy={c.y + 2} rx={18} ry={6} className="dio-hearth-core" />
+        <ellipse cx={c.x} cy={c.y + 12} rx={34} ry={12} className="dio-hearth" /><ellipse cx={c.x} cy={c.y + 14} rx={18} ry={5} className="dio-hearth-core" />
       </g>
       <text x={c.x} y={c.y - 70} textAnchor="middle" className="native-map-label">{label(s.name)}</text>
-      {people.map((p, i) => { const q = { x: c.x + (i - (people.length - 1) / 2) * 22, y: c.y - 6 + (i % 2) * 8 }, on = p.id === personId;
+      {people.map((p, i) => { const q = { x: c.x + (i - (people.length - 1) / 2) * 22, y: c.y - 8 - (i % 2) * 6 }, on = p.id === personId;
         return <g key={p.id} role="button" tabIndex={0} aria-label={label(p.name)} className="dio-click" onClick={() => onPerson(p.id)} onKeyDown={e => e.key === 'Enter' && onPerson(p.id)}>
           <title>{label(p.name)}</title>
           <ellipse cx={q.x} cy={q.y} rx={7} ry={3} className="dio-shadow" />
