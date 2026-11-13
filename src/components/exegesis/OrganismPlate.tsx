@@ -1,11 +1,17 @@
-import { organismArt } from '@/lib/organism-art';
+import { useMemo } from 'react';
+import { bodyBubbles, bodyParts } from '@/lib/body-parts';
 import type { EcologicalNode } from '@/lib/descent-types';
 
-/** A drawing of one lineage, from its traits and genes (organism-art.ts). */
-export function OrganismPlate({ node, className }: { node: EcologicalNode; className?: string }) {
+/**
+ * One lineage drawn as bubbles, one group of bubbles per body part in its ledger (body-parts.ts). Hovering a bubble names the part and the
+ * ancestor it first appeared in. `nodes` is the lineage's world, so a part's origin can be found; without it the lineage stands alone.
+ */
+export function OrganismPlate({ node, nodes, upright = false, className }: { node: EcologicalNode; nodes?: readonly EcologicalNode[] | undefined; upright?: boolean; className?: string }) {
+  const bubbles = useMemo(() => { const byId = new Map((nodes ?? [node]).map(n => [n.id, n])); const parts = bodyParts(node, byId), why = new Map(parts.map(p => [p.id, p])); return bodyBubbles(node, parts, upright).map(b => ({ b, p: why.get(b.part) })); }, [node, nodes, upright]);
   return <svg viewBox="-50 -50 100 100" className={className} role="img" aria-label={`${node.niche} lineage ${node.id}`}>
-    {organismArt(node).map((s, i) => s.t === 'path'
-      ? <path key={i} d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke ?? 'none'} strokeWidth={s.w ?? 1} strokeLinecap="round" strokeLinejoin="round" />
-      : <circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill={s.fill ?? 'none'} stroke={s.stroke ?? 'none'} strokeWidth={s.w ?? 1} />)}
+    {bubbles.map(({ b, p }, i) => <g key={i}>
+      <circle cx={b.x} cy={b.y} r={b.r} fill={b.fill} stroke={b.stroke} strokeWidth={b.inner ? 0.6 : 1} fillOpacity={b.kind === 'envelope' ? 0.5 : b.inner ? 1 : 0.85}>{p && <title>{`${p.kind} ${p.index + 1} · from ${p.inherited ? p.origin : 'this lineage'}${p.gene ? ` · gene ${p.gene.id} (${p.gene.arose})` : ''}`}</title>}</circle>
+      {!b.inner && b.r > 2.5 && <circle cx={b.x - b.r * 0.3} cy={b.y - b.r * 0.33} r={b.r * 0.26} fill="#fff" fillOpacity={0.55} />}
+    </g>)}
   </svg>;
 }

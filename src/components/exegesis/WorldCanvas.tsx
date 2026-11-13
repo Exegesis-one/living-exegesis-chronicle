@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
 import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
+import { bodyBubbles, bodyParts, type BodyBubble } from '@/lib/body-parts';
 import { layStrata, type Rock } from '@/lib/strata';
 import { moundBubbles, type MoundBubble } from '@/lib/mounds';
 import { hash } from '@/lib/library';
@@ -15,6 +16,11 @@ import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
 const STEP = 0.025;
 // Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
 const ROCK: Record<Rock | 'water', string> = { basement: 'oklch(0.52 0.02 60)', carbonate: 'oklch(0.86 0.03 85)', silica: 'oklch(0.78 0.04 230)', iron: 'oklch(0.55 0.13 40)', evaporite: 'oklch(0.92 0.03 20)', ash: 'oklch(0.34 0.01 60)', sediment: 'oklch(0.7 0.07 75)', water: 'var(--wwater)' };
+/** Each lineage's body, drawn once from its part ledger (body-parts.ts) and referenced by every individual of it, so a thousand plants cost a thousand <use>s. */
+const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string; bubbles: BodyBubble[] }[] }) {
+  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.bubbles.map((x, i) => <g key={i}><circle cx={x.x} cy={x.y} r={x.r} fill={x.fill} stroke={x.stroke} strokeWidth={x.inner ? 0.6 : 1} fillOpacity={x.kind === 'envelope' ? 0.5 : x.inner ? 1 : 0.85} />{!x.inner && x.r > 2.5 && <circle cx={x.x - x.r * 0.3} cy={x.y - x.r * 0.33} r={x.r * 0.26} fill="#fff" fillOpacity={0.5} />}</g>)}</g>)}</defs>;
+});
+const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 /** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
 const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] }) {
   return <g>{bubbles.map((b, i) => { const p = project(b.x, b.y, b.z);
@@ -157,7 +163,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(x, y, s, -Math.PI / 2 - 0.5 + (h % 10) / 10, 1 + Math.round(n.traits.branching * 1.6), growth)
           : n.niche === 'recycler' ? `M ${(x - s * 0.15).toFixed(1)} ${y.toFixed(1)} a ${(s * 0.15).toFixed(1)} ${(s * 0.15).toFixed(1)} 0 1 0 ${(s * 0.3).toFixed(1)} 0 a ${(s * 0.09).toFixed(1)} ${(s * 0.09).toFixed(1)} 0 1 0 ${(-s * 0.18).toFixed(1)} 0`
           : matPath(x, y, s * (n.niche === 'microbe' ? 0.5 : 0.65), 10 + Math.round(n.traits.cohesion * 22 * growth), h);
-        return { id: `${n.id}:${cell.id}`, nid: n.id, d, cls, upright: n.niche === 'harvester' && n.traits.branching >= 0.45, x, y, color: lineageColor(n).stroke, r: cell.r, growth };
+        return { id: `${n.id}:${cell.id}`, nid: n.id, niche: n.niche as string, s, d, cls, upright: n.niche === 'harvester' && n.traits.branching >= 0.45, x, y, color: lineageColor(n).stroke, r: cell.r, growth };
       });
     });
     // Every lineage that has appeared is tracked: its sign, when it came, and how many cells of the world it holds now.
@@ -183,6 +189,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
   const strata = useMemo(() => terrain && geo ? layStrata(terrain, world?.descent.pav, seed, geo.plan.vigor) : null, [terrain, geo, world?.descent.pav, seed]);
   const mounds = useMemo(() => view && strata ? moundBubbles(view, strata, Math.round(smoothT.current * 60) / 60, seed) : [], [view, strata, seed]);
+  const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), out = radiation.nodes.filter(n => n.niche !== 'virus').map(n => ({ id: n.id, bubbles: bodyBubbles(n, bodyParts(n, byId)) })), sap = radiation.sapientId ? byId.get(radiation.sapientId) : undefined;
+    if (sap) out.push({ id: 'person', bubbles: bodyBubbles(sap, bodyParts(sap, byId), true) }); return out; }, [radiation]);
   const revealed = view ? view.edges.slice(0, Math.floor(land * view.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = clock.current;
@@ -199,6 +207,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8 }} />)}
         {b.bio && <circle cx={p.sx} cy={p.sy} r={b.r * 1.5} className="flow-bio" />}</g>;
     })}
+    {bodies.length > 0 && <BodyDefs bodies={bodies} />}
     {view && mounds.length > 0 && <g style={{ opacity: 1 - bubbleFade }}><Mounds bubbles={mounds} /></g>}
     <g transform={ISO_MATRIX}>
     {(view || !replayFrame.current) && f.blobs.map((b, i) => {
@@ -230,7 +239,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {view && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...view.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
     {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <circle key={`sl${p.id}:${i}`} cx={p.x} cy={p.y} r={p.r * 0.7 * Math.min(1, p.growth + 0.2)} fill={p.color} style={{ opacity: 0.1 }} /> : null)}
-    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} style={{ stroke: p.color }} {...(p.upright ? { transform: upright(p.x, p.y) } : {})} /> : null)}
+    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <use key={`${p.id}:${i}`} href={`#bb-${p.nid}`} style={{ opacity: (p.cls.includes('withered') ? 0.35 : 0.95) * Math.min(1, p.growth + 0.25) }} transform={`${upright(p.x, p.y)} translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(p.s / 46).toFixed(3)}) translate(0 ${-(BASE[p.niche] ?? 0)})`} /> : null)}
     {life && placed && [...placed.values()].filter(p => aliveAt(p.node, g) && g - p.node.generation < 8 && visible(p.x, p.y, 40)).slice(0, 40).map(p => {
       const sz = Math.max(2.2, c.width / 70), fresh = g - p.node.generation < 2;
       return <g key={`sg${p.node.id}`} transform={`${upright(p.x, p.y)} translate(${p.x.toFixed(1)} ${(p.y - sz * 1.9).toFixed(1)}) scale(${sz})`} className={`world-sign${fresh ? ' world-sign-fresh' : ''}`}><path d={signOf(p.node)} /></g>;
@@ -238,7 +247,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {life?.trails.map(({ p, route }, ti) => {
       const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
       const a = route[i % loop]!, b = route[(i + 1) % loop]!, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
-      return visible(x, y, 20) ? <path key={`a${p.node.id}:${ti}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" style={{ stroke: lineageColor(p.node).stroke }} transform={upright(x, y)} /> : null;
+      return visible(x, y, 20) ? <use key={`a${p.node.id}:${ti}`} href={`#bb-${p.node.id}`} transform={`${upright(x, y)} translate(${x.toFixed(1)} ${(y - Math.abs(Math.sin(time * 3 + ti)) * a.r * 0.04).toFixed(1)}) scale(${((a.r * (0.12 + p.node.traits.size * 0.2)) / 7).toFixed(3)}) translate(0 -24)`} /> : null;
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !view) return null;
@@ -248,7 +257,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}
         {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;
           return <g key={p.id} transform={upright(x, y)} {...(interact ? { style: { cursor: 'pointer' }, role: 'button', 'aria-label': interact.label(p.name), onClick: () => interact.onPerson(p.id) } : {})}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
-            <path d={`M ${x} ${y - R * 0.5} l 0 ${R * 0.7} M ${x - R * 0.3} ${y - R * 0.1} l ${R * 0.6} 0`} className={interact?.personId === p.id ? 'world-person world-person-on' : 'world-person'} />{interact?.personId === p.id && <circle cx={x} cy={y - R * 0.2} r={R * 1.1} className="world-person-halo" />}</g>; })}
+            <use href="#bb-person" className={interact?.personId === p.id ? 'world-person-on' : ''} transform={`translate(${x.toFixed(1)} ${(y + R * 0.5).toFixed(1)}) scale(${(R / 26).toFixed(3)}) translate(0 -40)`} />{interact?.personId === p.id && <circle cx={x} cy={y - R * 0.2} r={R * 1.1} className="world-person-halo" />}</g>; })}
       </g>;
     })}
     {ep && world && (() => {

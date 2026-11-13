@@ -6,6 +6,7 @@ import { OrganismPlate } from './OrganismPlate';
 import { CulturePlate, Humanoid, isCulture, strandOf } from './CulturePlate';
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { PositedBody } from '@/lib/sapient-body';
+import type { EcologicalNode } from '@/lib/descent-types';
 
 /** How elaborate a lineage is: how much its traits add up to and how many genes it carries (drives how large it is drawn). */
 const complexity = (n: TrackRow['node']) => Math.min(1, (Object.values(n.traits).reduce((a, v) => a + v, 0) / 6 + (n.genome?.length ?? 10) / 60) / 1.6);
@@ -14,7 +15,7 @@ const complexity = (n: TrackRow['node']) => Math.min(1, (Object.values(n.traits)
  * The split screen, with no words: first the first cells (LUCA, then the host that takes a partner in, LECA), straight from the model's gene events;
  * then every lineage that has stood, in the order it appeared, drawn from its own traits and genes and larger as it gets more elaborate.
  */
-export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body }: { cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined }) {
+export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body, lineages, sapient }: { cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined; lineages?: readonly EcologicalNode[] | undefined; sapient?: EcologicalNode | undefined }) {
   const [cellsDone, setCellsDone] = useState(!cells), end = useRef<HTMLDivElement>(null);
   useEffect(() => setCellsDone(!cells), [cells, resetKey]);
   // Lineages still standing (and the freshly gone) in the order they appeared; once many have come, the long-extinct drop out.
@@ -28,7 +29,7 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [made.length]);
   if (culture) return <aside className="genesis-bio genesis-bio-culture" aria-label="Emerging culture">
     <div className="genesis-bio-grid">
-      {body && <div className="culture-body"><Humanoid body={body} /></div>}
+      {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate node={sapient} nodes={lineages} upright className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
       {made.slice(-48).map((f, i, a) => <div key={f.id} className={`genesis-bio-plate culture${i === a.length - 1 ? ' fresh' : ''}`} style={{ width: 64, height: 64 }}><CulturePlate frame={f} /></div>)}
       <div ref={end} />
     </div>
@@ -37,7 +38,7 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
     {!cellsDone && cells ? <div className="genesis-bio-cells"><FirstCellScene cells={cells} speed={speed} paused={paused} bare onDone={() => setCellsDone(true)} /></div>
       : <div className="genesis-bio-grid">
         {rows.map(t => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
-          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate node={t.node} /></div>; })}
+          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate node={t.node} nodes={lineages} /></div>; })}
         <div ref={end} />
       </div>}
   </aside>;
