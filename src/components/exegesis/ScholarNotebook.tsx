@@ -1,0 +1,70 @@
+import { useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import type { NativeCivilization } from '@/lib/native-civilization';
+import { detectAnomalies } from '@/lib/anomaly-archive';
+import { siteGround } from '@/lib/caf/world-survey';
+import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
+
+// Read-only folio over the anomaly archive: claim, contradicting receipt, ground, related cases, open questions.
+// Nothing here concludes; every line points at an existing record.
+const KIND: Record<AnomalyKind, string> = {
+  YIELD_FAILURE: 'Cause present, work failed', AUTHORITY_BREAKDOWN: 'Teller honoured, work failed',
+  BOUNDARY_TRANSGRESSION: 'Cause absent, work succeeded', GROUND_DIVERGENCE: 'Same work, other ground, other result',
+};
+
+export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCivilization; nameOf: (id: string) => string; g_: (t: string) => string; onOpen: (recordId: string, personId?: string) => void }) {
+  const ground = useMemo(() => { try { return siteGround(world, world.descent.seed); } catch { return new Map(); } }, [world]);
+  const all = useMemo(() => detectAnomalies(world, ground), [world, ground]);
+  const [kind, setKind] = useState<AnomalyKind | ''>(''), [id, setId] = useState('');
+  const list = all.filter(a => !kind || a.kind === kind);
+  const a = all.find(x => x.id === id) ?? list[0];
+  const site = (s: string) => world.sites.find(x => x.id === s)?.name ?? s;
+  const ep = (e?: string) => world.episodes.find(x => x.id === e);
+  const holder = a && world.people.find(p => p.id === a.holderId);
+  const etio = holder?.etiologies?.find(x => x.id === a?.etiologyId);
+  const formed = ep(etio?.grounds[0]);
+  const receipt = ep(a?.contradiction.receiptId), counter = ep(a?.counterReceiptId);
+  const sameClaim = a ? all.filter(x => x.etiologyId === a.etiologyId && x.id !== a.id) : [];
+  const sameCause = a ? all.filter(x => x.expectation.causeId === a.expectation.causeId && x.holderId !== a.holderId) : [];
+  const otherHolders = a ? world.people.filter(p => p.id !== a.holderId && p.etiologies?.some(x => x.practiceId === a.practiceKey && x.causeId !== a.expectation.causeId)) : [];
+  const counts = (k: AnomalyKind) => all.filter(x => x.kind === k).length;
+  const row = (x: UnforcedAnomaly) => <Button key={x.id} size="sm" variant={x.id === a?.id ? 'default' : 'ghost'} className="h-auto justify-start whitespace-normal text-left" onClick={() => setId(x.id)}>
+    {g_(nameOf(x.holderId))} · {KIND[x.kind]} · tick {x.contradiction.tick}</Button>;
+
+  return <div className="space-y-4">
+    <h2>Scholar's Notebook · {all.length} contradictions</h2>
+    <p className="text-sm text-muted-foreground">Each entry sets a belief a resident held against something that later happened to that same resident. The notebook records the tension; it does not settle it.</p>
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant={kind ? 'outline' : 'default'} onClick={() => setKind('')}>All · {all.length}</Button>
+      {(Object.keys(KIND) as AnomalyKind[]).map(k => <Button key={k} size="sm" variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>{KIND[k]} · {counts(k)}</Button>)}
+    </div>
+    {!a ? <p>No recorded belief has yet met a contradicting outcome.</p> : <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+      <div className="flex max-h-[32rem] flex-col gap-1 overflow-y-auto border-r border-border pr-2">{list.map(row)}</div>
+      <article className="space-y-4">
+        <section><h3>I. The claim</h3>
+          <p><Button variant="link" className="h-auto p-0" onClick={() => onOpen(a.etiologyId, a.holderId)}>{g_(nameOf(a.holderId))}</Button> attributes the working of {g_(nameOf(a.practiceKey))} to {a.expectation.causeKind === 'teller' ? 'the one who taught it' : `the ${a.expectation.causeKind}`} {g_(nameOf(a.expectation.causeId))}.</p>
+          {formed && <p className="text-sm text-muted-foreground">Formed at tick {formed.tick}, at {site(formed.visitSiteId ?? holder?.siteId ?? '')}, after a {formed.success ? 'successful' : 'failed'} working. <Button variant="link" className="h-auto p-0" onClick={() => onOpen(formed.id)}>[{formed.id}]</Button></p>}
+        </section>
+        <section><h3>II. The receipt</h3>
+          <p>At tick {a.contradiction.tick}, at {site(a.contradiction.observedSiteId)}, the same resident's working {a.contradiction.success ? 'succeeded' : 'failed'}{receipt?.listener ? <> beside {g_(nameOf(receipt.listener))}</> : null}. <Button variant="link" className="h-auto p-0" onClick={() => onOpen(a.contradiction.receiptId)}>[{a.contradiction.receiptId}]</Button></p>
+          {counter && <p className="text-sm">Set against an earlier {counter.success ? 'success' : 'failure'} at {site(counter.visitSiteId ?? holder?.siteId ?? '')}, tick {counter.tick}. <Button variant="link" className="h-auto p-0" onClick={() => onOpen(counter.id)}>[{counter.id}]</Button></p>}
+        </section>
+        <section><h3>III. The ground</h3>
+          {a.groundSnapshot ? <p className="text-sm">Hardness {a.groundSnapshot.hardness.toFixed(2)} · porosity {a.groundSnapshot.porosity.toFixed(2)} · saturation {a.groundSnapshot.saturation.toFixed(2)} at {site(a.contradiction.observedSiteId)}.</p> : <p className="text-sm text-muted-foreground">No ground reading recorded for this place.</p>}
+        </section>
+        <section><h3>IV. Related entries</h3>
+          <p className="text-sm">{sameClaim.length} more against this same belief; {sameCause.length} held by others about the same cause.</p>
+          <div className="flex flex-col gap-1">{[...sameClaim, ...sameCause].slice(0, 6).map(row)}</div>
+        </section>
+        <section><h3>V. Open questions</h3>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            <li>Why did {g_(nameOf(a.holderId))} form this belief{formed ? ` from a ${formed.success ? 'success' : 'failure'}` : ''}?</li>
+            <li>{sameClaim.length ? `This belief has met ${sameClaim.length + 1} contradictions. Why is it still held?` : 'Is this contradiction unique, or simply the first recorded?'}</li>
+            <li>{sameCause.length ? `Do the ${sameCause.length} other cases about ${g_(nameOf(a.expectation.causeId))} share a place?` : 'Are similar receipts recorded elsewhere?'}</li>
+            <li>{otherHolders.length ? <>Does {otherHolders.slice(0, 3).map(p => g_(p.name)).join(', ')}, who credit{otherHolders.length === 1 ? 's' : ''} this work to something else, disagree for good reason?</> : 'Does anyone credit this work to something else?'}</li>
+          </ul>
+        </section>
+      </article>
+    </div>}
+  </div>;
+}
