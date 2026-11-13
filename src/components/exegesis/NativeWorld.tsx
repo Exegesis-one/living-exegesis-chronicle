@@ -42,7 +42,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const shown = held.filter(id => !conceptFilter || concepts.get(id)?.kind === conceptFilter);
   return <main className="genesis-page native-world" aria-label="Native living world">
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
-      <div className="flex gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
+      <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <div className="native-layout">
       <section aria-label="Inhabited atlas" className="native-atlas"><svg viewBox="0 0 1000 700" role="img" aria-label="Native settlements and inherited organisms">
         <path d="M180 140 L820 140 L500 570 Z" className="genesis-hatching" fill="none" />

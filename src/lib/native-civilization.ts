@@ -244,7 +244,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const prior = w.practices.filter(g => g.referent === referent && actor.games.includes(g.id));
   // A copying slip is sometimes retained for repeatability after participants can already work
   // together. The new criterion descends from an actual failed/changed form, not a game catalogue.
-  const playful = prior.some(g => g.successes >= 2) && (received.join('|') !== form.join('|') || prior.some(g => g.criterion === 'repetition'));
+  const playful = prior.some(g => g.successes >= 2) && (received.join('|') !== form.join('|') || prior.some(g => g.criterion === 'repetition') || (soft.repetitionAttention > 0.5 && r() < soft.repetitionAttention - 0.5));
   const criterion = playful ? 'repetition' as const : 'outcome' as const;
   let practice = prior.find(g => g.criterion === criterion);
   if (!practice) {
