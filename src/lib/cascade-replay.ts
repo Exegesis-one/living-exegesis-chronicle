@@ -10,8 +10,10 @@ import type { Blob, Flow } from './primordial-flow';
 import { rng } from './library';
 
 export interface RBlob { id: string; parent?: string; round: number; x: number; y: number; r: number; density: number; viscosity: number; heat: number; spin: number; sibling: number }
-export interface Replay { rounds: RBlob[][]; bioId: string; final: Flow; steps: Cascade['steps']; heat: { lo: number; hi: number } }
+export interface Replay { rounds: RBlob[][]; bioId: string; final: Flow; steps: Cascade['steps']; heat: { lo: number; hi: number }; /** Seconds each division round takes, longer where the cascade did more than divide (pushes, expansions, ambient heat). */ durations: number[] }
 export const ROUND_SECONDS = 3.2;
+/** Round k (1-based) takes longer while few pieces make each division easy to follow and while the substrate acts on them, and goes quickly once the crowd is large and only dividing. */
+export const roundSeconds = (steps: Cascade['steps'], k: number) => Math.min(4.2, Math.max(1.2, 3.6 - 0.4 * k + 0.5 * Math.min(4, steps.filter(s => s.round === k && s.kind !== 'divide').length)));
 
 export function replayOf(c: Cascade, seed: number): Replay {
   const last = c.rounds[c.rounds.length - 1] ?? [], areaOf = (g: Glob) => Math.sqrt(g.mass / Math.max(1e-6, g.density));
@@ -47,15 +49,16 @@ export function replayOf(c: Cascade, seed: number): Replay {
   const blobs: Blob[] = [mk(0, { x: cx, y: cy, r: radius })];
   fin.forEach((b, i) => blobs.push(mk(i + 1, { x: b.x, y: b.y, r: b.r, depth: b.round, density: norm(b.density, dlo, dhi, 0.82, 1.18), viscosity: norm(b.viscosity, vlo, vhi, 0.4, 2), spin: Math.max(-2.5, Math.min(2.5, b.spin)), phase: (hash(`${seed}:ph:${b.id}`) % 628) / 100, axis: (hash(`${seed}:ax:${b.id}`) % 314) / 100, organelles: 2 })));
   const final: Flow = { seed, time: 0, blobs, next: blobs.length, stage: 2, random: rng(hash(`${seed}:replay`)), focus: { x: cx, y: cy, width: radius * 2.6 }, divisions: fin.length };
-  return { rounds, bioId: c.bioSeed.id, final, steps: c.steps, heat: { lo, hi } };
+  return { rounds, bioId: c.bioSeed.id, final, steps: c.steps, heat: { lo, hi }, durations: rounds.slice(1).map((_, i) => roundSeconds(c.steps, i + 1)) };
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 export interface Frame { blobs: (Blob & { color: string; gid: string; bio: boolean })[]; cam: { x: number; y: number; width: number }; round: number; caption: string; done: boolean }
 /** The state of the replay at time t (seconds): each round furrows, then the daughters part and grow into their places. */
 export function frameAt(rp: Replay, t: number): Frame {
-  const total = (rp.rounds.length - 1) * ROUND_SECONDS, tail = 2.2;
-  const k = Math.min(rp.rounds.length - 1, Math.max(1, Math.floor(t / ROUND_SECONDS) + 1)), f = Math.min(1, (t - (k - 1) * ROUND_SECONDS) / ROUND_SECONDS);
+  const total = rp.durations.reduce((a, b) => a + b, 0), tail = 2.2;
+  let k = 1, from = 0; while (k < rp.rounds.length - 1 && t >= from + (rp.durations[k - 1] ?? ROUND_SECONDS)) { from += rp.durations[k - 1] ?? ROUND_SECONDS; k++; }
+  const f = Math.min(1, Math.max(0, (t - from) / (rp.durations[k - 1] ?? ROUND_SECONDS)));
   const finished = t >= total, parents = rp.rounds[k - 1] ?? [], kids = rp.rounds[k] ?? [];
   const heatColor = (h: number) => { const u = Math.max(0, Math.min(1, (h - rp.heat.lo) / Math.max(1e-6, rp.heat.hi - rp.heat.lo))); return `oklch(${(0.8 - u * 0.12).toFixed(3)} ${(0.04 + u * 0.12).toFixed(3)} ${Math.round(250 - u * 215)})`; };
   const make = (b: RBlob, over: Partial<Blob>, bio = false) => ({ id: 0, parent: -1, depth: b.round, x: b.x, y: b.y, vx: 0, vy: 0, r: b.r, spin: b.spin, phase: (hash(`ph:${b.id}`) % 628) / 100, viscosity: Math.min(2, Math.max(0.4, b.viscosity)), density: b.density, energy: b.heat, born: 0,

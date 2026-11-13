@@ -6,13 +6,19 @@ import type { CellGene, Fn, FirstCells, FirstCellEvent } from './first-cell';
 export interface SceneGene { key: string; fn: Fn; x: number; y: number; fresh: boolean }
 export interface SceneCell { role: 'host' | 'partner' | 'organelle'; x: number; y: number; r: number; genes: SceneGene[]; inner: number }
 export interface Scene { cells: SceneCell[]; caption: string; heading: 'LUCA' | 'LECA' | 'between'; done: boolean; counts: { host: number; partner: number; organelle: number } }
-const hold = (e: FirstCellEvent) => e.kind === 'enclose' ? 3 : e.kind === 'specialise' ? 2.4 : e.kind === 'engulf' ? 3 : e.kind === 'compartments' ? 3.2 : e.kind === 'relocate' ? 0.05 : 0.25;
-export const sceneLength = (fc: FirstCells) => fc.events.reduce((a, e) => a + hold(e), 0) + 1;
+const MAJOR = new Set(['enclose', 'specialise', 'engulf', 'compartments']);
+/** Held longest where something decisive happens; the minor gene changes that follow one another are shown a few at a time and then run past quickly. */
+export const holdOf = (events: readonly FirstCellEvent[], i: number): number => {
+  const e = events[i]!; if (MAJOR.has(e.kind)) return e.kind === 'specialise' ? 2.4 : e.kind === 'compartments' ? 3.2 : 3;
+  let run = 0; for (let j = i - 1; j >= 0 && !MAJOR.has(events[j]!.kind); j--) run++;
+  return e.kind === 'relocate' ? 0.04 : run < 3 ? 0.3 : 0.06;
+};
+export const sceneLength = (fc: FirstCells) => fc.events.reduce((a, _, i) => a + holdOf(fc.events, i), 0) + 1;
 const ease = (t: number) => t * t * (3 - 2 * t), lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 
 export function sceneAt(fc: FirstCells, t: number): Scene {
   let at = 0, idx = 0, p = 0;
-  for (let i = 0; i < fc.events.length; i++) { const h = hold(fc.events[i]!); if (t < at + h || i === fc.events.length - 1) { idx = i; p = Math.min(1, Math.max(0, (t - at) / h)); break; } at += h; }
+  for (let i = 0; i < fc.events.length; i++) { const h = holdOf(fc.events, i); if (t < at + h || i === fc.events.length - 1) { idx = i; p = Math.min(1, Math.max(0, (t - at) / h)); break; } at += h; }
   const done = t >= sceneLength(fc), ev = fc.events[idx]!, upto = (kind: FirstCellEvent['kind']) => fc.events.slice(0, idx + 1).some(e => e.kind === kind);
   const host: CellGene[] = fc.luca.map(g => ({ ...g })), ever: string[] = host.map(g => g.id), partner: CellGene[] = fc.partnerStart.map(g => ({ ...g })), org: CellGene[] = [];
   let engulfed = false, fresh = '';

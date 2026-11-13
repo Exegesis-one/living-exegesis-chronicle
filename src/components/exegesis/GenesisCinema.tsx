@@ -3,7 +3,7 @@ import { Pause, Play, FastForward, RotateCcw, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
 import type { PrimitiveMark } from '@/lib/genesis-primitives';
-import { frameDuration, playbackDecision } from '@/lib/genesis-playback';
+import { frameDuration, nextFrame, playbackDecision } from '@/lib/genesis-playback';
 import { WorldCanvas } from './WorldCanvas';
 import { glossText } from '@/lib/native-gloss';
 import type { TrackRow } from '@/lib/world-canvas';
@@ -74,13 +74,13 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     const timer = setTimeout(() => {
       completed.current.add(frame.id);
       const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
-      if (decision === 'advance') setIndex(i => i + 1);
+      if (decision === 'advance') { const { next, skipped } = nextFrame(frames, index); skipped.forEach(k => completed.current.add(frames[k]!.id)); setIndex(next); }
       else if (decision === 'wait' && ready && !blocked && !frames.some(f => f.gap)) {
         const missing = frames.findIndex(f => !completed.current.has(f.id));
         if (missing >= 0) setIndex(missing);
       }
       else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
-    }, frameDuration(frame) / speed);
+    }, frameDuration(frame, frames, index) / speed);
     return () => clearTimeout(timer);
   }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue, cellStage]);
   const parentIds = new Set(frame?.compositions.flatMap(c => c.parentIds) ?? []);

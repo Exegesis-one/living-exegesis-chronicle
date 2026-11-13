@@ -131,3 +131,19 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     expect(nativeReadiness(shallow).unready).toContain(w.people[0]?.id);
   });
 });
+
+import { frameActivity, frameDuration, nextFrame } from '@/lib/genesis-playback';
+import type { GenesisFrame } from '@/lib/genesis-history';
+describe('adaptive pacing', () => {
+  const fr = (id: string, epoch: string, label: string): GenesisFrame => ({ id, epoch, label, detail: '', sourceIds: [id], compositions: [], focus: 0 });
+  const frames = [fr('a', 'E', 'new'), ...['b', 'c', 'd', 'e', 'f', 'g'].map(i => fr(i, 'E', 'same')), fr('h', 'F', 'other'), fr('i', 'F', 'last')];
+  it('is slow for the new and quick for the repeated', () => {
+    expect(frameActivity(frames, 1)).toBeGreaterThan(frameActivity(frames, 2));
+    expect(frameActivity(frames, 7)).toBe(2);
+    expect(frameDuration(frames[2]!, frames, 2)).toBeLessThan(frameDuration(frames[7]!, frames, 7));
+  });
+  it('skips repetition a few frames at a time and never the last frame', () => {
+    const r = nextFrame(frames, 1); expect(r.skipped.length).toBeGreaterThan(0); expect(r.skipped.length).toBeLessThanOrEqual(4);
+    expect(nextFrame(frames, frames.length - 2).next).toBe(frames.length - 1);
+  });
+});
