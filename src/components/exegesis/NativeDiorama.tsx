@@ -73,7 +73,7 @@ export function NativeDiorama({ world, personId, concepts, label, onPerson, onRe
   const sorted = items.sort((a, b) => a.depth - b.depth);
   return <svg viewBox="80 60 840 640" role="img" aria-label="Isometric diorama of the inhabited land" data-mineral={pav.mineralPrecipitation} data-energy={pav.energyFlux}>
     {band(150, 'dio-mantle', 'mantle')}{band(90, 'dio-bedrock', 'bed')}{band(40, 'dio-soil', 'soil')}
-    {pav.energyFlux === 'mantle-heat' || pav.energyFlux === 'flare' ? [0.2, 0.5, 0.8].map(f => <path key={f} d={`M${L.x + (F.x - L.x) * f} ${L.y + (F.y - L.y) * f + 140} l6 -40 l-8 -30 l5 -25`} className="dio-vent" />) : null}
+    {pav.energyFlux === 'low-geothermal' || pav.energyFlux === 'chaotic-flaring' ? [0.2, 0.5, 0.8].map(f => <path key={f} d={`M${L.x + (F.x - L.x) * f} ${L.y + (F.y - L.y) * f + 140} l6 -40 l-8 -30 l5 -25`} className="dio-vent" />) : null}
     {sorted.filter(i => i.key.startsWith('t')).map(i => i.el)}
     {paths}
     {sorted.filter(i => !i.key.startsWith('t')).map(i => i.el)}

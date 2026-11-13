@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useMemo, useState } from 'react';
+import { NativeDiorama } from './NativeDiorama';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } from '@/lib/native-gloss';
 
@@ -58,17 +59,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
       <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <div className="native-layout">
-      <section aria-label="Inhabited atlas" className="native-atlas"><svg viewBox="0 0 1000 700" role="img" aria-label="Native settlements and inherited organisms">
-        <path d="M180 140 L820 140 L500 570 Z" className="genesis-hatching" fill="none" />
-        {world.sites.map(site => <g key={site.id} transform={`translate(${site.x} ${site.y})`}>
-          <ellipse rx="65" ry="28" className="genesis-mark genesis-envelope" />
-          <path d="M-42 0 Q0 -90 42 0 M-30 -15 L30 -15 M0 -60 L0 20" className="genesis-mark genesis-matrix" />
-          <text y="55" textAnchor="middle" className="native-map-label">{g_(site.name)}</text>
-          {peopleAt(site.id).map((p, i) => <g key={p.id} transform={`translate(${(i - (peopleAt(site.id).length - 1) / 2) * 35} 95)`}>
-            <ellipse rx="9" ry="18" className="genesis-mark genesis-envelope" /><path d="M-15 12 L0 -15 L15 12 M-16 2 L16 2" className="genesis-mark" />
-          </g>)}
-        </g>)}
-      </svg><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div></section>
+      <section aria-label="Inhabited atlas" className="native-atlas"><NativeDiorama world={world} personId={personId} concepts={concepts} label={g_} onPerson={id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} onRecord={id => { setRecordId(id); setNotebook(false); }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div></section>
       <section className="native-conversation" aria-label="Resident accounts">
         {notebook ? <><h2>Notebook</h2>{world.notebook.map(n => { const p = world.people.find(p => p.id === n.personId), s = p?.stories.find(s => s.id === n.storyId); return p && s ? <div className="native-notebook-entry" key={`${n.personId}:${n.storyId}`}><Button variant="link" onClick={() => { setPersonId(p.id); inspectStory(s); }}>{g_(p.name)}</Button><p>{g_(nativeAccount(world, p, s)?.text ?? '')}</p><span className="genesis-seed">{s.episodeId}</span></div> : null; })}</>
         : person && <><div className="native-person-heading"><h2>{g_(person.name)}</h2><svg viewBox="-60 -60 120 150" role="img" aria-label="Inherited resident body">
