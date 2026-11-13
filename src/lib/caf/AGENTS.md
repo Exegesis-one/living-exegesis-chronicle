@@ -142,3 +142,6 @@ as a short table. Read-only. It must not touch any saved book.
 - Decisions Tony has given for kinship (not built yet): clones are identical at first with differences by mutation (like plants); family bonds form by choice when members live among one another; two sexes; in worlds that have both, clones act as a third sex.
 
 **Lab order.** The first section of `/caf-lab` is now the NATIVE world (what a new game generates: descent, body, signals, hidden telos). The sections after it are the lab's own posits (a drawn-and-checked body, a standalone biology, kinds and seeds); the native section says whether the lab's body matches. As of this change they differ in 39 of 40 worlds, so the lab's body, kinds and biology are NOT what ships until they are joined to the native descent (next work: reproduction in the descent).
+
+## World survey
+`world-survey.ts` measures the playable-world conditions C1–C8 with fixed fault codes; batch checks live only in `batchChecks`. Run rounds with `bunx vitest run -c scripts/survey/vitest.survey.config.ts` (`SURVEY_TIER`, `SURVEY_SEEDS`, `SURVEY_OUT`); run slow seeds in parallel processes. Keep a fix only if its condition's pass count rises with no regressions, and ablate it against the batch.
