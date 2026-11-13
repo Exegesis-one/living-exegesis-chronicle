@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useMemo, useState } from 'react';
-import { NativeDiorama } from './NativeDiorama';
+import { WorldCanvas } from './WorldCanvas';
 import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
 import { settlementTensions, tensionWord } from '@/lib/settlement-tension';
 import { saveNativeWorld } from '@/lib/native-storage';
@@ -64,7 +64,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
       <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <div className="native-layout">
-      <section aria-label="Inhabited atlas" className="native-atlas"><NativeDiorama world={world} personId={personId} concepts={concepts} label={g_} onPerson={id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} onRecord={id => { setRecordId(id); setNotebook(false); }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
+      <section aria-label="Inhabited atlas" className="native-atlas"><WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }, onRecord: id => { setRecordId(id); setNotebook(false); }, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
         {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
           <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>
           <div className="flex flex-wrap gap-2">{craftable.map(c => <Button key={c.id} size="sm" variant={picked.includes(c.id) ? 'default' : 'outline'} onClick={() => { setCrafted(''); setPicked(p => p.includes(c.id) ? p.filter(x => x !== c.id) : p.length < 3 ? [...p, c.id] : p); }}>{g_(nameOf(c.id))}</Button>)}</div>

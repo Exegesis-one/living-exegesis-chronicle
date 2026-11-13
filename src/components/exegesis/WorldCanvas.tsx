@@ -12,9 +12,12 @@ const STEP = 0.025;
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, settled = false, interact }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
   prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void; onCaption?: (text: string) => void;
+  /** In the game itself the opening is already over: the same ground (settled from the same cascade) and its life, with the people on it. */
+  settled?: boolean;
+  interact?: { personId: string; onPerson: (id: string) => void; onRecord: (id: string) => void; groundOf: (siteId: string) => string | undefined; label: (text: string) => string };
 }) {
   const flow = useRef<Flow>(startFlow(seed)), [terrain, setTerrain] = useState<Terrain | null>(null);
   const cam = useRef<Cam>({ x: 0, y: 0, width: 220 }), clock = useRef(0), carry = useRef(0), done = useRef(false);
@@ -22,8 +25,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // The opening is the real glob cascade for this world's IAS (cascade-replay.ts); a toy flow only if no IAS is at hand.
   const replay = useMemo(() => world?.descent.pav ? replayOf(globCascade(seed, world.descent.pav), seed) : null, [seed, world?.descent.pav]);
   const [, setTick] = useState(0);
-  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; replayT.current = 0; replayFrame.current = null; lastBubbles.current = null; doneAt.current = 0; cam.current = { x: 0, y: 0, width: 220 }; }, [seed, resetKey]);
-  const state = canvasState(frames, prologue ? -1 : index);
+  useEffect(() => { flow.current = startFlow(seed); setTerrain(null); done.current = false; clock.current = 0; carry.current = 0; smoothG.current = -1; replayT.current = 0; replayFrame.current = null; lastBubbles.current = null; doneAt.current = 0; cam.current = { x: 0, y: 0, width: 220 };
+    if (settled && replay) { done.current = true; flow.current = replay.final; frozen.current = replay.final.blobs.slice(1).map(b => blobPath(b, 0)); smoothG.current = 1e6; setTerrain(settleTerrain(replay.final)); } }, [seed, resetKey, settled, replay]);
+  const base = canvasState(frames, prologue ? -1 : index), state = settled ? { ...base, stage: 'people' as const, land: 1, generation: Number.MAX_SAFE_INTEGER, lifeBegun: true } : base;
   const radiation = world?.descent.radiation;
   const placed = useMemo(() => terrain && radiation ? placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, radiation, seed]);
   const sitePos = useMemo(() => {
@@ -39,6 +43,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const target = useMemo((): Cam | null => {
     if (!terrain) return null;
     const R = terrain.radius, wide = { x: terrain.cx, y: terrain.cy, width: R * 2.5 };
+    if (settled) return wide;
     if (state.stage === 'land') {
       const k = Math.floor(state.land * terrain.edges.length), e = terrain.edges[Math.max(0, k - 1)], c = e ? terrain.cells[e.from] : undefined;
       return index % 6 === 5 || !c ? wide : { x: c.x, y: c.y, width: R * 0.9 };
@@ -50,7 +55,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const ep = world?.episodes.find(e => e.id === frames[index]?.id), actor = world?.people.find(p => p.id === ep?.actor);
     const s = sitePos.get(ep?.visitSiteId ?? actor?.siteId ?? world?.sites[0]?.id ?? '');
     return index % 8 === 7 || !s ? wide : { x: s.x, y: s.y, width: R * 0.4 };
-  }, [terrain, state.stage, state.land, state.generation, index, placed, world, frames, sitePos]);
+  }, [terrain, state.stage, state.land, state.generation, index, placed, world, frames, sitePos, settled]);
   const targetRef = useRef(target); targetRef.current = target;
   // Interesting places to linger on: the highest ground, where water gathers most, where the newest living lineages are.
   const interest = useMemo((): Cam[] => {
@@ -59,8 +64,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const pts: Cam[] = [{ x: terrain.cx, y: terrain.cy, width: R * 2.6 }];
     for (const c of [hi, sink, wet]) if (c) pts.push({ x: c.x, y: c.y, width: R * 0.7 }, { x: c.x, y: c.y, width: R * 0.3 });
     if (placed) for (const p of [...placed.values()].filter(q => q.node.generation > 0).sort((a, b) => b.node.generation - a.node.generation).slice(0, 4)) pts.push({ x: p.x, y: p.y, width: R * 0.32 });
+    if (settled) for (const p of sitePos.values()) pts.push({ x: p.x, y: p.y, width: R * 0.3 });
     return pts;
-  }, [terrain, placed]);
+  }, [terrain, placed, settled, sitePos]);
   const interestRef = useRef(interest); interestRef.current = interest;
   const terrainR = useRef<number | null>(null); terrainR.current = terrain?.radius ?? null;
   const maxGen = useMemo(() => Math.max(0, ...(radiation?.nodes ?? []).map(n => n.generation)) + 1, [radiation]);
@@ -217,10 +223,11 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const pos = sitePos.get(s.id); if (!pos || !terrain) return null;
       const R = terrain.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
       return <g key={s.id}>
-        <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" />
+        <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
+        {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}
         {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;
-          return <g key={p.id} transform={upright(x, y)}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
-            <path d={`M ${x} ${y - R * 0.5} l 0 ${R * 0.7} M ${x - R * 0.3} ${y - R * 0.1} l ${R * 0.6} 0`} className="world-person" /></g>; })}
+          return <g key={p.id} transform={upright(x, y)} {...(interact ? { style: { cursor: 'pointer' }, role: 'button', 'aria-label': interact.label(p.name), onClick: () => interact.onPerson(p.id) } : {})}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
+            <path d={`M ${x} ${y - R * 0.5} l 0 ${R * 0.7} M ${x - R * 0.3} ${y - R * 0.1} l ${R * 0.6} 0`} className={interact?.personId === p.id ? 'world-person world-person-on' : 'world-person'} />{interact?.personId === p.id && <circle cx={x} cy={y - R * 0.2} r={R * 1.1} className="world-person-halo" />}</g>; })}
       </g>;
     })}
     {ep && world && (() => {
