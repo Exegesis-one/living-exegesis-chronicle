@@ -9,6 +9,7 @@ import { radiateClades } from './trophic-fork';
 import { carryingOf, viableChannels } from './signal-channels';
 import { phonemeLineage } from './phoneme-lineage';
 import { reproductionOf } from './reproduction';
+import { readMilestones } from './milestones';
 import { synthesizeTelos } from './telos-synthesis';
 import { evolveCulture } from './evolved-culture';
 import type { DescentWorld } from './descent-types';
@@ -32,6 +33,10 @@ export function buildEvolutionaryWorld(s: AmnesiacState, native = false): Descen
     sightBy: carrying.sight ? carrying.why.sight : 'Selected gradient-sensitive receptors track nearby thermal and contact differences.' };
   world = { ...world, body, records: [...world.records, { id: 'body:derived', parents: [descendant.id], step: 161, domain: 'body', process: 'inherited coordinated sensorimotor body', parts: descendant.parts, values: { ...t }, reason: 'Uptake, flexibility, sensing, retention and manipulators are inherited from the selected ingestor; no independent body is posited.' }] };
   // How the living things reproduce comes from the origin of exchange on this world's own substrate; the hidden goals only cue what the history leaves open.
+  // The milestone telos, read from what actually descended (milestones.ts): recorded so the replay and the lab can show where the world got to.
+  const ms = readMilestones(world, cascade);
+  world = { ...world, records: [...world.records, { id: 'telos:milestones', parents: [world.origin.ancestor?.id ?? 'cell:gca'], step: 163, domain: 'ecology', process: 'milestone telos read from the descent', parts: ['template'],
+    values: Object.fromEntries(ms.map(m => [m.id, m.progress])), reason: ms.map(m => `${m.id}: ${m.met ? 'reached' : 'NOT reached'} (${m.detail})`).join('; ') }] };
   const repro = reproductionOf(world, cascade, synthesizeTelos(cascade.bioSeed.id, pav).needs);
   world = { ...world, reproduction: repro, records: [...world.records, repro.record] };
   if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };

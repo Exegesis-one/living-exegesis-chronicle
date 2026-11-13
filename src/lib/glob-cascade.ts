@@ -27,6 +27,7 @@
 //
 // Pure, read-time, nothing saved, wired into nothing.
 import { telosOf, type Need } from './caf/telos';
+import { groundVaried, landscapeOf } from './milestones';
 import { hash, rng } from './library';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 
@@ -298,6 +299,9 @@ export function globCascade(worldSeed: string | number, pav: PAV, telosId?: stri
       const hits = finals.filter(g => f.test(g, ROUNDS)), hit = hits.length >= Math.max(1, Math.ceil((f.share ?? 0) * finals.length)) ? hits[0] : undefined;
       return { need, feature: f.id, why: f.why, met: !!hit, ...(hit ? { by: hit.id } : {}) };
     });
+    // Milestone telos: the hidden telos always wants varied ground (different places for different lives). A posit that settles flat is revised like any failed guess.
+    const land = landscapeOf(run), varied = groundVaried(run);
+    guesses.push({ need: 'varied-ground', feature: 'ground classes', why: `${land.classes} of 4 density x viscosity classes occupied, density spread ${land.spread.toFixed(2)} (needs 3 classes and 0.15)`, met: varied });
     const failed = guesses.filter(g => !g.met).map(g => g.need);
     const score = guesses.filter(g => g.met).length;
     if (!best || score > best.guesses.filter(g => g.met).length) best = { run, posit, guesses };

@@ -19,7 +19,7 @@ export const NEED_DEMAND: Record<Need, Partial<Record<TelosKey, number>>> = {
   'regular-cycle': { memory: 0.8, cohesion: 0.4 }, 'egg-laying': { cohesion: 0.6 }, 'ordinal-count': { memory: 1, manipulation: 0.5 },
   'shared-building': { manipulation: 1, cohesion: 0.8 }, 'lasting-marks': { manipulation: 0.8, memory: 0.5 }, 'open-fire': { manipulation: 0.9, sensing: 0.4 },
   'seen-signal': { sensing: 1 }, 'heard-signal': { sensing: 0.8, cohesion: 0.5 }, 'lasting-route': { mobility: 0.8, memory: 0.6 },
-  'paired-kin': { cohesion: 0.8 }, 'clone-line': { cohesion: 0.4, mobility: 0.3 },
+  'paired-kin': { cohesion: 0.8 }, 'clone-line': { cohesion: 0.4, mobility: 0.3 }, 'varied-ground': {},
 };
 /** The cultural end-functions of a playthrough are GENERATED, not listed: the narrative grammar
  *  (caf/narrative-grammar.ts: Greimas, Lévi-Strauss, Propp, Todorov, Bremond) posits a few small

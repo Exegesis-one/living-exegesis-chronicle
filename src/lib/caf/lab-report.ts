@@ -7,6 +7,8 @@ import { globCascade } from '../glob-cascade';
 import { foundNativeCivilization, growNativeCivilization } from '../native-civilization';
 import { temperamentText } from '../native-temperament';
 import { living } from '../native-kinship';
+import { readMilestones } from '../milestones';
+import { nativePhilosophy } from '../native-philosophy';
 import { biology } from '../organism-lineage';
 import { positSapientBody } from '../sapient-body';
 import { phonemeLineage } from '../phoneme-lineage';
@@ -43,6 +45,8 @@ export function labReport(worldSeed: number, telosId?: string, nSeeds = 6): Sect
     nb ? `body (from the descendant's traits): ${nb.mouth} mouth, young ${nb.rearing}, hands ${nb.hands ? 'yes' : 'no'}, channels that carry: ${nb.channels.join(', ') || 'none'}; sees by: ${nb.sightBy}` : 'no body',
     native.reproduction ? `reproduction (from the origin of exchange on this world's own substrate): ${native.reproduction.why}; sexes: ${native.reproduction.sexes.join(', ')}; birth/cover left open by the history: ${native.reproduction.free.map(x => `${x.id}=${x.value}`).join(', ') || 'none'}${native.reproduction.accommodations.map(a => `\n  accommodation: ${a}`).join('')}` : 'no reproduction record',
     native.signals ? `signals: ${Object.entries(native.signals.best.forms).map(([id, fm]) => `${id}=${fm.channel}:${fm.units.join('')}`).join('; ')}` : '',
+    ...(() => { const g = growNativeCivilization(foundNativeCivilization(native), 600), ph = nativePhilosophy(g);
+      return ['', 'MILESTONE TELOS (measured from the descent, never declared; unmet ones are history winning):', ...readMilestones(native, globCascade(worldSeed, nat), { begun: ph.begun, count: ph.philosophers.length, people: living(g).length }).map(m => `  ${m.met ? '[x]' : '[ ]'} ${m.id} ${(m.progress * 100).toFixed(0)}%: ${m.detail}`), '  (philosophy is read after only 600 contacts here; the game waits for it before entry)', '']; })(),
     ...(() => { const g = growNativeCivilization(foundNativeCivilization(native), 600); return [`after 600 contacts: ${living(g).length} living, ${g.people.filter(p => p.diedAt !== undefined).length} dead, ${(g.bonds ?? []).length} bonds (${(g.bonds ?? []).filter(b => b.endedAt).length} lapsed); dispositions are genome + what life has done to it:`, ...g.people.slice(0, 6).map(p => `  ${p.name} (${p.sex ?? '?'}${p.bornAt !== undefined ? `, born ${p.bornAt}` : ''}${p.diedAt !== undefined ? `, died of ${p.cause}` : ''}): ${temperamentText(p)}`)]; })(),
     `culture so far: ${native.lexicon.length} coined words, ${native.tools.length} tool records, ${native.games.length} language games, ${native.episodes.length} episodes`,
     ...native.faults.map(x => `FAULT: ${x}`),

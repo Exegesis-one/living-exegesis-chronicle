@@ -68,7 +68,7 @@ describe('the cascade', () => {
     let revised = 0;
     for (const s of SEEDS) {
       const c = globCascade(s, pavOf(s), 'cycle-fire');
-      expect(c.guesses.map(g => g.need)).toEqual(['regular-cycle', 'open-fire', 'heard-signal', 'ordinal-count']);
+      expect(c.guesses.map(g => g.need)).toEqual(['regular-cycle', 'open-fire', 'heard-signal', 'ordinal-count', 'varied-ground']); // the milestone telos always also guesses varied ground
       expect(c.guesses.find(g => g.need === 'heard-signal')!.why).toMatch(/no substrate feature is mapped/);
       for (const rj of c.rejected) expect(rj.failed.length).toBeGreaterThan(0);
       if (c.settled) expect(c.guesses.every(g => g.met)).toBe(true);

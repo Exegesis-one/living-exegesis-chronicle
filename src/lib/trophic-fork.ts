@@ -12,6 +12,8 @@ import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, Descen
 // trait the lineage lacks, never overrides metabolic cost and is never shown in the replay.
 // Weights come from the two-way synthesis in telos-synthesis.ts (backward cultural demand × forward drift).
 export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) { return { ...synthesizeTelos(seedId, pav).weights }; }
+/** Smallest trait distance at which two lineages of one niche count as different kinds (engine posit). */
+const MIN_APART = 0.09;
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector): Radiation {
@@ -31,6 +33,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   };
   const initial = add([cell.id], 0, 'microbe', root, 0, 1);
   let standing = [initial]; let sapientId: string | undefined;
+  const pushes: Record<string, number> = {};
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
     const upkeep = 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
@@ -47,6 +50,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (gen > generations && standing.some(n => n.niche === 'ingestor' && sapientTraits(n.traits))) break;
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population, 0) / Math.max(1, standing.length);
     const candidates = [...standing], noEater = !standing.some(n => n.niche === 'ingestor');
+    const makers = standing.filter(n => n.niche === 'harvester').length, eaters = standing.filter(n => n.niche === 'ingestor').length;
     for (const p of standing) {
       for (let daughter = 0; daughter < 3; daughter++) {
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
@@ -54,6 +58,12 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         let key = keys[Math.floor(r() * keys.length)], drift = 0;
         if (p.niche !== 'virus' && r() < (p.niche === 'harvester' ? 0.25 : 0.5)) {
           let x = r() * telosTotal; key = TELOS_KEYS.find(k => (x -= telos[k]) <= 0) ?? 'sensing'; drift = 0.04 * telos[key];
+        }
+        // Milestone telos (milestones.ts): once the descent is well under way, a missing kind of life is pulled for.
+        // Fewer than two makers pulls non-eaters toward making; fewer than two eaters pulls eaters toward eating. Only underdetermined variation is chosen, never a trait set.
+        if (gen > 30 && p.niche !== 'virus') {
+          const want = makers < 2 && p.niche !== 'ingestor' ? 'harvest' : eaters < 2 && (p.niche === 'ingestor' || noEater) ? 'ingestion' : undefined;
+          if (want && r() < 0.35) { key = want; drift = 0.05; pushes[want] = (pushes[want] ?? 0) + 1; }
         }
         if (!key) continue;
         const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24 + drift)) };
@@ -71,8 +81,15 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     }
     const keep: EcologicalNode[] = [];
     // Distinct resource strategies compete locally, so a single global optimum cannot erase ecology.
-    for (const niche of ['harvester', 'ingestor', 'recycler', 'microbe'] as const) keep.push(...candidates.filter(n => n.niche === niche)
-      .sort((a, b) => quality(b.traits, niche, food) - quality(a.traits, niche, food) || a.generation - b.generation).slice(0, 3));
+    // Limiting similarity (MacArthur & Levins 1967): within a niche the best stays, then each next place goes to the best that is
+    // not a near-copy of those already kept; if none differs, the best remaining. The milestone telos wants kinds, not clones.
+    const apart = (a: OrganismTraits, b: OrganismTraits) => Math.sqrt(keys.reduce((q, k) => q + (a[k] - b[k]) ** 2, 0));
+    for (const niche of ['harvester', 'ingestor', 'recycler', 'microbe'] as const) {
+      const ranked = candidates.filter(n => n.niche === niche).sort((a, b) => quality(b.traits, niche, food) - quality(a.traits, niche, food) || a.generation - b.generation), chosen: EcologicalNode[] = [];
+      for (const n of ranked) if (chosen.length < 3 && chosen.every(o => apart(o.traits, n.traits) >= MIN_APART)) chosen.push(n);
+      for (const n of ranked) if (chosen.length < 3 && !chosen.includes(n)) chosen.push(n);
+      keep.push(...chosen);
+    }
     const kept = new Set(keep.map(n => n.id));
     for (const p of standing) if (!kept.has(p.id) && p.extinctAt === undefined) p.extinctAt = gen;
     for (const n of candidates.filter(n => n.generation === gen)) if (!kept.has(n.id)) n.extinctAt = gen;
@@ -106,5 +123,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   for (const n of nodes.filter(n => n.niche !== 'virus')) records.push({ id: n.id, parents: n.parents, step: n.generation, domain: 'ecology', process: `${n.niche} variation and local selection`,
     parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0 },
     reason: 'Uptake pays for movement, sensing, retention and manipulation; inherited modules compete inside their resource strategy.' });
+  if (Object.keys(pushes).length) records.push({ id: 'telos:milestone-pushes', parents: [initial.id], step: maxGenerations, domain: 'ecology', process: 'milestone telos pulled variation toward a missing kind of life', parts: ['template'], values: pushes,
+    reason: 'Hidden telos wants makers and eaters both to persist (kingdom diversity): where one ran short, underdetermined variation was tilted toward it; selection still decided what stayed.' });
   return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : ['No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };
 }
