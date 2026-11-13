@@ -60,7 +60,7 @@ function Page() {
       for (let i = 0; i < MAX;) {
         if (!active) return;
         if (nativeReadiness(st).ready) break;
-        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 2600) * 0.6));
+        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 5500) * 0.6));
         const t0 = performance.now();
         do { st = growNativeCivilization(st, 8); i += 8; } while (performance.now() - t0 < 30 && i < MAX);
         await tick();
