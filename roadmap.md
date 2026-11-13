@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Causal ink-bloom cradle — current request
+- [ ] Build deterministic local ecology replay with chemistry-derived pigment, competition, seasonal dieback, sediment feedback and grazing traces.
+- [ ] Add gradual cradle zoom, change-led stop-motion holds and smooth ink diffusion; advance the wider world without off-camera animation.
+- [ ] Verify causal rules, replay controls, fresh-world opening and desktop/mobile rendering.
 ## Grounded teleological scaffold and glosses — current request
 - [x] Build serializable four-tier ontology, deterministic bounded relaxation and recorded fallback/revision decisions without rewriting established IAS or history.
 - [x] Connect cultural goals to underdetermined contact choices; project actual learning, verification, rival beliefs and lost-reason transmission into semantic chains.
