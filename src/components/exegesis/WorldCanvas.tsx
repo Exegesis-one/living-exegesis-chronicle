@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROLOGUE_SECONDS, blobPath, cellInterior, startFlow, stepFlow, type Flow } from '@/lib/primordial-flow';
 import { aliveAt, animalPath, canvasState, frondPath, matPath, placeLineages, settleTerrain, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';
 import type { GenesisFrame } from '@/lib/genesis-history';
 import type { NativeCivilization } from '@/lib/native-civilization';
+import { lineageColor, paletteOf } from '@/lib/world-palette';
 
 const STEP = 0.025;
 type Cam = { x: number; y: number; width: number };
@@ -103,29 +104,34 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const d = n.niche === 'harvester' && n.traits.branching >= 0.45 ? frondPath(x, y, s, -Math.PI / 2 - 0.5 + (h % 10) / 10, 1 + Math.round(n.traits.branching * 1.6), growth)
           : n.niche === 'recycler' ? `M ${(x - s * 0.15).toFixed(1)} ${y.toFixed(1)} a ${(s * 0.15).toFixed(1)} ${(s * 0.15).toFixed(1)} 0 1 0 ${(s * 0.3).toFixed(1)} 0 a ${(s * 0.09).toFixed(1)} ${(s * 0.09).toFixed(1)} 0 1 0 ${(-s * 0.18).toFixed(1)} 0`
           : matPath(x, y, s * (n.niche === 'microbe' ? 0.5 : 0.65), 10 + Math.round(n.traits.cohesion * 22 * growth), h);
-        return { id: `${n.id}:${cell.id}`, nid: n.id, d, cls, x, y };
+        return { id: `${n.id}:${cell.id}`, nid: n.id, d, cls, x, y, color: lineageColor(n).stroke, r: cell.r, growth };
       });
     });
     // Every lineage that has appeared is tracked: its sign, when it came, and how many cells of the world it holds now.
     const held = new Map<string, number>();
     for (const q of plants) held.set(q.nid, (held.get(q.nid) ?? 0) + 1);
     for (const t of trails) held.set(t.p.node.id, t.route.length);
-    const rows: TrackRow[] = [...placed.values()].filter(p => p.node.generation <= g).map(p => {
+    // Only lineages that stood at least a generation are tracked: most daughters are lost the moment they appear.
+    const rows: TrackRow[] = [...placed.values()].filter(p => p.node.generation <= g && (p.node.extinctAt === undefined || p.node.extinctAt > p.node.generation)).map(p => {
       const gone = !aliveAt(p.node, g);
-      return { id: p.node.id, niche: p.node.niche, generation: p.node.generation, cells: gone ? 0 : held.get(p.node.id) ?? 1, total: terrain.cells.length, fresh: g - p.node.generation < 3, gone, sign: signOf(p.node) };
+      return { node: p.node, id: p.node.id, niche: p.node.niche, generation: p.node.generation, cells: gone ? 0 : held.get(p.node.id) ?? 1, total: terrain.cells.length, fresh: g - p.node.generation < 3, gone, sign: signOf(p.node) };
     }).sort((a, b) => b.generation - a.generation);
     return { plants, trails, rows };
   }, [placed, terrain, g, state.stage]);
   const lifeRows = life?.rows;
   useEffect(() => { if (lifeRows && onTrack) onTrack(lifeRows); }, [lifeRows, onTrack]);
 
+  const pal = useMemo(() => paletteOf(world?.descent.pav), [world?.descent.pav]);
+  // How far the ground has worn: nothing at first, then the whole descent's worth, faster where the IAS lets things weather.
+  const wear = (state.stage === 'land' ? 0 : Math.max(0, Math.min(1, (g + 1) / Math.max(1, maxGen)))) * pal.erosion;
   const f = flow.current, c = cam.current, h = c.width * 0.66, half = c.width * 0.65;
   const visible = (x: number, y: number, r = 0) => Math.abs(x - c.x) < half + r && Math.abs(y - c.y) < h + r;
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
   const revealed = terrain ? terrain.edges.slice(0, Math.floor(land * terrain.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = clock.current;
-  return <svg className="genesis-plate world-canvas" viewBox={`${c.x - c.width / 2} ${c.y - h / 2} ${c.width} ${h}`} role="img"
+  const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark } as React.CSSProperties;
+  return <svg style={wvars} className="genesis-plate world-canvas" viewBox={`${c.x - c.width / 2} ${c.y - h / 2} ${c.width} ${h}`} role="img"
     aria-label={terrain ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
     {f.blobs.map((b, i) => {
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
@@ -144,11 +150,17 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
       </g>;
     })}
-    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * terrain.radius / 1500 }} /> : null; })}
+    {terrain && revealed.map(e => { const a = terrain.cells[e.from]!, b = terrain.cells[e.to]!; return visible(a.x, a.y, a.r * 3) ? <path key={`e${e.from}`} d={`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x + b.x) / 2 + (b.y - a.y) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${((a.y + b.y) / 2 - (b.x - a.x) * 0.18 * (e.from % 2 ? 1 : -1)).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} className="world-channel" style={{ strokeWidth: (0.5 + Math.sqrt(e.acc)) * terrain.radius / 1500 * (0.7 + 1.8 * wear) }} /> : null; })}
+    {/* Physical features that grow and wear with the descent: ridges rise with the land then lower, valleys deepen where water gathers, sediment fans build at the sinks, mineral flecks show where it is dry. */}
+    {terrain && land > 0.3 && terrain.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" />; })}
+    {terrain && wear > 0.02 && terrain.cells.filter(x => !x.sink && x.acc > 6 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`vl${x.id}`} cx={x.x} cy={x.y} rx={x.r * (0.25 + 0.5 * wear) * Math.min(1, Math.sqrt(x.acc) / 5)} ry={x.r * 0.14 * (0.4 + wear)} className="world-valley" style={{ opacity: Math.min(0.55, wear * 0.9) }} />)}
+    {terrain && wear > 0.02 && terrain.cells.filter(x => x.sink && x.acc > 2 && visible(x.x, x.y, x.r * 2)).map(x => <ellipse key={`fn${x.id}`} cx={x.x} cy={x.y + x.r * 0.15} rx={x.r * (0.3 + 0.9 * wear)} ry={x.r * 0.25 * (0.4 + wear)} className="world-fan" />)}
+    {terrain && land > 0.7 && terrain.cells.filter(x => x.moist < 0.25 && visible(x.x, x.y, x.r * 2)).flatMap(x => [0, 1, 2].map(k => { const hh = (x.id * 31 + k * 17) % 100; return <circle key={`mf${x.id}:${k}`} cx={x.x + ((hh % 10) - 5) * x.r * 0.07} cy={x.y + (((hh >> 2) % 10) - 5) * x.r * 0.07} r={x.r * 0.04} className="world-fleck" />; }))}
     {terrain && land > 0.5 && terrain.cells.filter(x => x.sink && x.acc > 3).map(x => <ellipse key={`p${x.id}`} cx={x.x} cy={x.y} rx={x.r * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} ry={x.r * 0.6 * Math.min(1, 0.3 + Math.sqrt(x.acc) / 12) * (land - 0.5) * 2} className="world-pool" />)}
     {terrain && state.lifeBegun && state.stage === 'land' && (() => { const wet = [...terrain.cells].sort((a, b) => b.moist - a.moist)[0]; return wet ? <path d={matPath(wet.x, wet.y, wet.r * 0.5, 4 + Math.round(land * 10), seed)} className="world-microbe" /> : null; })()}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
-    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} /> : null)}
+    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <circle key={`sl${p.id}:${i}`} cx={p.x} cy={p.y} r={p.r * 0.7 * Math.min(1, p.growth + 0.2)} fill={p.color} style={{ opacity: 0.1 }} /> : null)}
+    {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <path key={`${p.id}:${i}`} d={p.d} className={`world-life ${p.cls}`} style={{ stroke: p.color }} /> : null)}
     {life && placed && [...placed.values()].filter(p => aliveAt(p.node, g) && g - p.node.generation < 8 && visible(p.x, p.y, 40)).slice(0, 40).map(p => {
       const sz = Math.max(2.2, c.width / 70), fresh = g - p.node.generation < 2;
       return <g key={`sg${p.node.id}`} transform={`translate(${p.x.toFixed(1)} ${(p.y - sz * 1.9).toFixed(1)}) scale(${sz})`} className={`world-sign${fresh ? ' world-sign-fresh' : ''}`}><path d={signOf(p.node)} /></g>;
@@ -156,7 +168,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {life?.trails.map(({ p, route }, ti) => {
       const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
       const a = route[i % loop]!, b = route[(i + 1) % loop]!, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
-      return visible(x, y, 20) ? <path key={`a${p.node.id}:${ti}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" /> : null;
+      return visible(x, y, 20) ? <path key={`a${p.node.id}:${ti}`} d={animalPath(x, y, a.r * (0.12 + p.node.traits.size * 0.2), p.node, time * 6)} className="world-life world-ingestor" style={{ stroke: lineageColor(p.node).stroke }} /> : null;
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !terrain) return null;

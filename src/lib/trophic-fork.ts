@@ -5,6 +5,7 @@ import { hash, rng } from './library';
 import type { Cascade } from './glob-cascade';
 import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
+import { ancestralGenome, capture, express as expressGenes, mutateGenome } from './genome-lineage';
 import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
 
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
@@ -22,16 +23,18 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
   const keys = Object.keys(root) as (keyof OrganismTraits)[];
-  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number) => {
+  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number, genome?: EcologicalNode['genome'], event?: EcologicalNode['event']) => {
     const id = `life:${nodes.length}`;
     const parts: EcologicalNode['parts'] = ['template', 'envelope', 'catalyst', 'compartment'];
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
-    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts };
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}) };
     nodes.push(n); return n;
   };
-  const initial = add([cell.id], 0, 'microbe', root, 0, 1);
+  const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root));
+  // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
+  const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
   let standing = [initial]; let sapientId: string | undefined;
   const pushes: Record<string, number> = {};
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
@@ -66,7 +69,10 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
           if (want && r() < 0.35) { key = want; drift = 0.05; pushes[want] = (pushes[want] ?? 0) + 1; }
         }
         if (!key) continue;
-        const traits = { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + (r() - 0.5) * 0.24 + drift)) };
+        // The same requested change as before, now realised as an event on genes (genome-lineage.ts) from a dedicated stream, so the main draws are untouched.
+        const delta = (r() - 0.5) * 0.24 + drift, gr = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}:genome`));
+        const mutation = capture(p, gen, standing, gr, cell.organization.coupling) ?? mutateGenome(p, key, delta, gen, gr, standing, rates);
+        const traits = p.genome ? { ...p.traits, ...expressGenes(mutation.genes, keys) } : { ...p.traits, [key]: Math.min(1, Math.max(0, p.traits[key] + delta)) };
         // The first trophic forks are alternative uptake investments of the same chassis.
         // Standing producer biomass (food) makes eating a real alternative. When no eater stands yet the
         // commitment of a mixed-uptake daughter is underdetermined, and the hidden telos settles it.
@@ -76,7 +82,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         const niche = traits.harvest * (1 + traits.branching) >= eat
           ? 'harvester' : traits.mobility > (open ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
         const fit = quality(traits, niche, food);
-        candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit)));
+        candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit), mutation.genes, mutation.event));
       }
     }
     const keep: EcologicalNode[] = [];
@@ -110,19 +116,25 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (viralDraw() < (1 - s.fidelity + s.cooling * 0.1)) {
       const host = standing.find(n => n.niche === 'ingestor') ?? standing[0];
       if (host) {
-        const v = add([host.id], gen, 'virus', { ...host.traits, size: 0.02, harvest: 0, mobility: 0, cohesion: 0 }, 0.1, 0.2);
+        const v = add([host.id], gen, 'virus', { ...host.traits, size: 0.02, harvest: 0, mobility: 0, cohesion: 0 }, 0.1, 0.2, (host.genome ?? []).filter(g => g.family !== 'harvest' && g.family !== 'mobility' && g.family !== 'cohesion').map(g => ({ ...g })));
         records.push({ id: v.id, parents: v.parents, step: gen, domain: 'ecology', process: viralDraw() < 0.5 ? 'reductive host-dependent copying' : 'template escape into host-dependent copying', parts: ['template', 'envelope', 'tether'], values: { hostDependence: 1 }, reason: 'A copying host exists first; copy error and weathering gate host-dependent variants, never a scheduled origin.' });
         // Microbial/viral pressure has a real selective cost on host abundance.
         host.population *= Math.max(0.5, 1 - s.cooling * 0.2);
       }
     }
   }
+  // Genomes are kept only for lineages still standing and the ancestors that lead to them; dead branches keep their traits and their one event.
+  const byId = new Map(nodes.map(n => [n.id, n])), lineage = new Set<string>();
+  for (const n of standing) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
+  for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
   const sapients = standing.filter(n => n.niche === 'ingestor' && sapientTraits(n.traits));
   sapientId = sapients.sort((a, b) => b.fitness - a.fitness)[0]?.id;
   for (const n of nodes.filter(n => n.niche !== 'virus')) records.push({ id: n.id, parents: n.parents, step: n.generation, domain: 'ecology', process: `${n.niche} variation and local selection`,
-    parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0 },
+    parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0, genes: n.genome?.length ?? 0 },
     reason: 'Uptake pays for movement, sensing, retention and manipulation; inherited modules compete inside their resource strategy.' });
+  for (const n of nodes) if (n.event && n.event.kind !== 'tune') records.push({ id: `gene-event:${n.id}`, parents: [n.id, ...(n.event.from ? [n.event.from] : [])], step: n.generation, domain: 'ecology', process: `gene ${n.event.kind}${n.event.kind === 'capture' ? ' (endosymbiosis)' : n.event.kind === 'transfer' ? ' (horizontal)' : ''}`, parts: ['template'],
+    values: { delta: n.event.delta }, reason: n.event.note });
   if (Object.keys(pushes).length) records.push({ id: 'telos:milestone-pushes', parents: [initial.id], step: maxGenerations, domain: 'ecology', process: 'milestone telos pulled variation toward a missing kind of life', parts: ['template'], values: pushes,
     reason: 'Hidden telos wants makers and eaters both to persist (kingdom diversity): where one ran short, underdetermined variation was tilted toward it; selection still decided what stayed.' });
   return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : ['No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };

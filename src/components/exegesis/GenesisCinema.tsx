@@ -7,6 +7,7 @@ import { frameDuration, playbackDecision } from '@/lib/genesis-playback';
 import { WorldCanvas } from './WorldCanvas';
 import { glossText } from '@/lib/native-gloss';
 import type { TrackRow } from '@/lib/world-canvas';
+import { OrganismPlate } from './OrganismPlate';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 function Mark({ mark }: { mark: PrimitiveMark }) {
@@ -92,11 +93,17 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       <aside className="genesis-codex" aria-label="Genesis record"><div className="genesis-codex-heading"><h3>{frame?.epoch === 'Dictionary usages' ? 'Dictionary' : 'Book of origins'}</h3><GitBranch size={18} /></div>
         <p className={frame?.gap ? 'genesis-gap' : 'genesis-account'}>{glossText(frame?.detail ?? 'Preparing the recorded descent.')}</p>
         <div className="genesis-sources"><h4>Record addresses</h4><div>{frame?.sourceIds.slice(0, 24).map((id, i) => <span key={`${id}:${i}`}>{id}</span>)}{(frame?.sourceIds.length ?? 0) > 24 && <span>+ {(frame?.sourceIds.length ?? 0) - 24} in this frame</span>}</div></div>
-        {tracked.length > 0 && <div className="genesis-tracker"><h4>Lineages · {tracked.filter(t => !t.gone).length} living of {tracked.length} that have appeared</h4>
-          <ul>{tracked.slice(0, 60).map(t => <li key={t.id} className={`${t.fresh ? 'fresh' : ''}${t.gone ? ' gone' : ''}`}>
-            <svg viewBox="-1.2 -1.2 2.4 2.4" aria-hidden="true"><path d={t.sign} /></svg>
-            <span className="genesis-tracker-name">{t.niche} · gen {t.generation}</span>
-            <span className="genesis-tracker-bar" title={`${t.cells} of ${t.total} places`}><i style={{ width: `${Math.min(100, Math.max(t.gone ? 0 : 3, (t.cells / Math.max(1, t.total)) * 100 * 4))}%` }} /></span></li>)}</ul></div>}
+        {tracked.length > 0 && (() => {
+          const newest = tracked[0]!, ev = newest.node.event;
+          return <div className="genesis-tracker"><h4>Lineages · {tracked.filter(t => !t.gone).length} living of {tracked.length} that have appeared</h4>
+            <div className="genesis-tracker-card"><OrganismPlate node={newest.node} />
+              <p><strong>Newest: {newest.niche === 'harvester' ? 'a maker' : newest.niche === 'ingestor' ? 'an eater' : newest.niche === 'recycler' ? 'a recycler' : 'a cell'} · generation {newest.generation}</strong>
+                {newest.node.genome ? `${newest.node.genome.length} genes. ` : ''}{ev ? `${ev.kind === 'capture' ? 'Took in a partner\'s maker module' : ev.kind === 'transfer' ? 'Took a gene from another lineage' : ev.kind === 'duplicate' ? 'A gene was copied' : ev.kind === 'loss' ? 'A gene was lost' : 'A gene shifted'} (${ev.family}).` : 'The founding cell.'}</p></div>
+            <ul>{tracked.slice(0, 60).map(t => <li key={t.id} className={`${t.fresh ? 'fresh' : ''}${t.gone ? ' gone' : ''}`}>
+              <OrganismPlate node={t.node} className="art" />
+              <span className="genesis-tracker-name"><svg viewBox="-1.2 -1.2 2.4 2.4" className="sign" aria-hidden="true" style={{ width: 12, height: 12, verticalAlign: '-2px', marginRight: 4 }}><path d={t.sign} /></svg>{t.niche} · gen {t.generation}{t.node.event && t.node.event.kind !== 'tune' ? ` · ${t.node.event.kind}` : ''}</span>
+              <span className="genesis-tracker-bar" title={`${t.cells} of ${t.total} places`}><i style={{ width: `${Math.min(100, Math.max(t.gone ? 0 : 3, (t.cells / Math.max(1, t.total)) * 100 * 4))}%` }} /></span></li>)}</ul></div>;
+        })()}
         <Button variant="ghost" className="genesis-ancestry-toggle" onClick={() => setAncestry(v => !v)} aria-expanded={ancestry}><GitBranch size={15} /> Parent records</Button>
         {ancestry && <div className="genesis-parent-records">{parents.length ? parents.map(p => <Button key={p.id} variant="link" onClick={() => { setPaused(true); setIndex(frames.indexOf(p)); }}>{p.label}</Button>) : <p>No recorded parent edge in this model.</p>}</div>}
       </aside>

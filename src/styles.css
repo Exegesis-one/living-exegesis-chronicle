@@ -380,12 +380,12 @@
 
 /* Unbroken genesis canvas: the dividing cells become ground, water, growth and dwelling. */
 .world-ground { stroke:none; }
-.world-ground-0 { fill:var(--indigo); fill-opacity:.16; }
-.world-ground-1 { fill:var(--paper-deep); fill-opacity:.7; }
-.world-ground-2 { fill:var(--paper-deep); fill-opacity:.95; }
-.world-ground-3 { fill:var(--ink); fill-opacity:.14; }
-.world-channel { stroke:var(--indigo); stroke-linecap:round; opacity:.5; fill:none; }
-.world-pool { fill:var(--indigo); fill-opacity:.28; stroke:var(--indigo); stroke-width:.4; vector-effect:non-scaling-stroke; }
+.world-ground-0 { fill:var(--wg0, var(--indigo)); fill-opacity:.4; }
+.world-ground-1 { fill:var(--wg1, var(--paper-deep)); fill-opacity:.8; }
+.world-ground-2 { fill:var(--wg2, var(--paper-deep)); fill-opacity:.9; }
+.world-ground-3 { fill:var(--wg3, var(--ink)); fill-opacity:.7; }
+.world-channel { stroke:var(--wwater, var(--indigo)); stroke-linecap:round; opacity:.5; fill:none; }
+.world-pool { fill:var(--wwater, var(--indigo)); fill-opacity:.45; stroke:var(--wwater, var(--indigo)); stroke-width:.4; vector-effect:non-scaling-stroke; }
 .world-life { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; stroke-width:1.3; }
 .world-harvester { stroke:var(--ink); }
 .world-microbe { stroke:var(--indigo); fill:none; vector-effect:non-scaling-stroke; stroke-width:.9; opacity:.8; }
@@ -437,7 +437,17 @@
 .genesis-tracker { margin-top:18px; border-top:1px solid var(--border); padding-top:12px; }
 .genesis-tracker h4 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
 .genesis-tracker ul { list-style:none; margin:0; padding:0; max-height:260px; overflow:auto; }
-.genesis-tracker li { display:grid; grid-template-columns:22px 1fr 70px; gap:8px; align-items:center; padding:3px 0; font-size:12px; }
-.genesis-tracker li svg { width:20px; height:20px; } .genesis-tracker li svg path { fill:none; stroke:var(--ink); stroke-width:.2; stroke-linecap:round; }
-.genesis-tracker li.fresh svg path { stroke:var(--vermilion); } .genesis-tracker li.gone { opacity:.4; text-decoration:line-through; }
+.genesis-tracker li { display:grid; grid-template-columns:30px 1fr 70px; gap:8px; align-items:center; padding:3px 0; font-size:12px; }
+.genesis-tracker li svg.sign path { fill:none; stroke:var(--ink); stroke-width:.25; stroke-linecap:round; }
+.genesis-tracker li.fresh svg.sign path { stroke:var(--vermilion); } .genesis-tracker li.gone { opacity:.4; text-decoration:line-through; }
 .genesis-tracker-bar { height:5px; background:var(--border); display:block; } .genesis-tracker-bar i { display:block; height:100%; background:var(--ink); transition:width .4s; }
+
+.world-ridge { fill:none; stroke:var(--wmineral-dark, var(--ink)); stroke-width:1.1; stroke-linejoin:round; stroke-linecap:round; opacity:.7; vector-effect:non-scaling-stroke; }
+.world-valley { fill:var(--wmineral-dark, var(--ink)); }
+.world-fan { fill:var(--wmineral, var(--paper-deep)); fill-opacity:.55; stroke:var(--wmineral-dark, var(--ink)); stroke-width:.3; stroke-opacity:.4; vector-effect:non-scaling-stroke; }
+.world-fleck { fill:var(--wmineral, var(--paper-deep)); fill-opacity:.9; }
+.genesis-tracker-card { display:grid; grid-template-columns:64px 1fr; gap:10px; align-items:center; border:1px solid var(--border); padding:8px; margin-bottom:10px; background:var(--card); }
+.genesis-tracker-card svg { width:64px; height:64px; }
+.genesis-tracker-card p { margin:0; font-size:12px; line-height:1.35; }
+.genesis-tracker-card strong { display:block; font-size:13px; }
+.genesis-tracker li svg.art { width:26px; height:26px; }

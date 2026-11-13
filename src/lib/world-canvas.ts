@@ -116,7 +116,7 @@ export function canvasState(frames: { id: string; epoch: string }[], index: numb
 // ---- Signs: each lineage that appears is given a small mark, drawn from its niche and its own id ----
 // Engine posit (visual only): a base glyph per niche plus 1-4 tick marks from the id's hash, so
 // siblings read as kin but are told apart. Unit box -1..1.
-export interface TrackRow { id: string; niche: EcologicalNode['niche']; generation: number; cells: number; total: number; fresh: boolean; gone: boolean; sign: string }
+export interface TrackRow { node: EcologicalNode; id: string; niche: EcologicalNode['niche']; generation: number; cells: number; total: number; fresh: boolean; gone: boolean; sign: string }
 export function signOf(n: EcologicalNode): string {
   const h = hash(`sign:${n.id}`), ticks = 1 + (h % 4), base = n.niche === 'harvester' ? 'M 0 0.8 L 0 -0.5 M 0 -0.1 L -0.45 -0.45 M 0 -0.1 L 0.45 -0.45'
     : n.niche === 'recycler' ? 'M -0.5 0.2 A 0.5 0.5 0 1 1 0.5 0.2 M -0.5 0.2 L 0.5 0.2'

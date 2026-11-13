@@ -20,7 +20,9 @@ export interface GeneralizedCell {
 }
 export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; faults: string[] }
 export interface OrganismTraits { harvest: number; ingestion: number; mobility: number; branching: number; cohesion: number; sensing: number; memory: number; manipulation: number; flexibility: number; size: number }
-export interface EcologicalNode { id: string; parents: string[]; generation: number; niche: 'harvester' | 'ingestor' | 'recycler' | 'microbe' | 'virus'; traits: OrganismTraits; fitness: number; population: number; parts: Primitive[]; extinctAt?: number }
+export interface Gene { id: string; family: keyof OrganismTraits; w: number; origin: string }
+export interface GenomeEvent { kind: 'tune' | 'duplicate' | 'loss' | 'transfer' | 'capture'; family: keyof OrganismTraits; gen: number; delta: number; from?: string; note: string }
+export interface EcologicalNode { id: string; parents: string[]; generation: number; niche: 'harvester' | 'ingestor' | 'recycler' | 'microbe' | 'virus'; traits: OrganismTraits; fitness: number; population: number; parts: Primitive[]; extinctAt?: number; /** The genes this lineage carries (genome-lineage.ts); its traits are their sum. */ genome?: Gene[]; /** The genome event that made this lineage. */ event?: GenomeEvent }
 export interface Radiation { nodes: EcologicalNode[]; records: DescentRecord[]; sapientId?: string; faults: string[] }
 export interface CultureEpisode { id: string; parents: string[]; step: number; actor: string; listener: string; referent: string; form: string[]; received?: string[]; channel: string; success: boolean; cost: number; learnedFrom?: string }
 export interface EvolvedGame { id: string; parents: string[]; referent: string; sequence: string[]; repetitions: number; firstCost: number; currentCost: number; usages: string[]; interpretation: 'practical' | 'uncertain'; }
