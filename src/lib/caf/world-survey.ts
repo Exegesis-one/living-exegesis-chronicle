@@ -11,6 +11,7 @@ import { planGeology, terrainAt } from '../geology';
 import type { SubstrateProperties } from '../world-thread-types';
 import type { DescentWorld } from '../descent-types';
 import type { School } from '../native-philosophy';
+import { detectAnomalies } from '../anomaly-archive';
 
 export type ConditionId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8';
 export type FaultCode = 'C1_TIMEOUT_OR_TICKS' | 'C2_UNIFORM_GROUND' | 'C2_NO_GROUND_PROPERTIES' | 'C3_GINI_OUT_OF_BAND' | 'C3_BATCH_SPREAD_FLAT'
@@ -106,9 +107,10 @@ export function slowChecks(seed: number, w: NativeCivilization, elapsedMs: numbe
     // C6: a school counts only if its holders' settlements stand on ground differing by at least the C2 spread.
     C6: check('C6', grounded >= 1, grounded, `>= 1 school across sites with ground spread >= ${PASS.siteSpread}`, 'C6_CAMPS_UNGROUNDED',
       `${spanning.length} schools span sites; widest ground difference ${best.toFixed(2)}`),
-    // C7: no anomaly records exist yet without player crafting; counted as zero until a real source is identified.
-    C7: check('C7', false, 0, `>= ${PASS.anomalies}`, 'C7_INSUFFICIENT_ANOMALIES', `${w.episodes.filter(e => !e.success).length} failed exchanges, not yet tied to causes`),
-    metrics: { ticksToReadiness: w.ticks, elapsedMs, rivalSchoolCount: schools.length, groundedSchoolCount: grounded, spanningSchoolCount: spanning.length, siteGroundDivergence: +best.toFixed(3), disputes: ph.inquiries.filter(i => i.kind === 'dispute').length, ...frag },
+    // C7: indexed comparisons between held etiologies and later receipts (anomaly-archive.ts); nothing generated.
+    C7: check('C7', anomalies.length >= PASS.anomalies, anomalies.length, `>= ${PASS.anomalies}`, 'C7_INSUFFICIENT_ANOMALIES',
+      Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'),
+    metrics: { ticksToReadiness: w.ticks, elapsedMs, rivalSchoolCount: schools.length, groundedSchoolCount: grounded, spanningSchoolCount: spanning.length, siteGroundDivergence: +best.toFixed(3), anomalies: anomalies.length, disputes: ph.inquiries.filter(i => i.kind === 'dispute').length, ...frag },
   };
 }
 
