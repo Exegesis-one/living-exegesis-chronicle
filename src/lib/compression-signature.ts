@@ -23,7 +23,7 @@ export interface CompressionSignature {
   strategies: CompressionMeasure[]; contradictions: number; groundDivergences: number;
   storyCounts: { witnessed: number; received: number; lostReason: number };
   positCounts: CompressionMeasure[]; traces: LifeTrace[];
-  disposition: { attachment?: number; ressentiment?: number; willShift?: number; scars?: number; trials?: number; craft?: number };
+  disposition: { attachment: number | undefined; ressentiment: number | undefined; willShift: number | undefined; scars: number | undefined; trials: number | undefined; craft: number | undefined };
   gaps: string[];
 }
 
