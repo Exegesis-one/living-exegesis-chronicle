@@ -64,30 +64,41 @@ export function nativePower(w: NativeCivilization): PowerSummary {
 }
 
 /**
- * Craft: what hardship teaches, carried from person to person and down to children.
- * A person who works successfully while under recent trial (wounds, hunger, harsh days) learns a little more than one at ease; what they know passes to
- * those they work beside who know less, and to their children in part. Craft lifts what a day's work yields and lowers the chance a harsh day wounds.
- * Many small gains compound; a group that was never tried learns little (but also lost less). Engine posits, stated, uncalibrated.
+ * Craft: skill at the group's work, learned only by watching and copying those one works beside (cumulative culture; after Henrich 2004).
+ * Nothing says how much a group knows. A learner who works successfully beside someone more skilled copies that model with imperfect inference: the copy
+ * is on average worse than the model (bias ALPHA, softened by the learner's own memory) with a spread BETA that sometimes lands better. A learner keeps whatever
+ * they already know if the copy is worse. The best skill a group holds is then the best of many draws (it grows with how many people learn from each other),
+ * and it falls when its best holders die before the young catch them up: group size and contact set the outcome, not a rule for it.
+ * Children are born knowing nothing of it. The only guided numbers are the size of the copy error (ALPHA, BETA); the error's softening is the lineage's own memory trait.
  */
-export const TRIAL_MEMORY = 0.998, TRIAL_HALF = 12, CRAFT_RATE = 0.012, CRAFT_LEARN = 0.0015, CRAFT_YIELD = 0.8, CRAFT_SHELTER = 0.4, CRAFT_INHERIT = 0.5;
+export const TRIAL_MEMORY = 0.998;
+export const ALPHA = 0.08, BETA = 0.02, CRAFT_YIELD = 0.8, CRAFT_SHELTER = 0.4;
 export const craftOf = (p: NativePerson) => p.craft ?? 0;
 /** Record a hardship the person met (severity ~0.1 harsh day .. 1 serious wound). */
 export function meetTrial(p: NativePerson, severity: number) { p.trials = (p.trials ?? 0) + severity; if (severity >= 0.3) p.scars = Math.min(SCAR_MAX, (p.scars ?? 0) + SCAR_PER_SEVERITY * severity); }
-/** Hardship does not only teach. Heavy, unrelenting trial overwhelms learning (OVERLOAD_AT), and serious wounds leave scars that cap health for life
- *  and pass in part to children (SCAR_INHERIT). Whether a hard climate sharpens or wears a group down is left to how its days actually go. */
-export const OVERLOAD_AT = 12, SCAR_PER_SEVERITY = 0.03, SCAR_MAX = 0.5, SCAR_INHERIT = 0.3;
+/** Serious wounds scar: they cap health for life and pass in part to children (SCAR_INHERIT). */
+export const SCAR_PER_SEVERITY = 0.03, SCAR_MAX = 0.5, SCAR_INHERIT = 0.3;
 export const healthCeiling = (p: NativePerson) => 1 - (p.scars ?? 0);
 export const inheritScars = (parents: NativePerson[]) => parents.length ? SCAR_INHERIT * parents.reduce((s, p) => s + (p.scars ?? 0), 0) / parents.length : 0;
 export function fadeTrial(p: NativePerson) { if (p.trials) p.trials *= TRIAL_MEMORY; }
-/** After a contact: success under pressure teaches; the one who knows less learns from the one who knows more. */
-export function learnCraft(a: NativePerson, b: NativePerson, success: boolean) {
-  for (const p of [a, b]) if (success) { const t = p.trials ?? 0; p.craft = Math.min(1, craftOf(p) + CRAFT_RATE * (t / (t + TRIAL_HALF)) * Math.max(0, 1 - Math.max(0, t - OVERLOAD_AT) / OVERLOAD_AT) * (1 - craftOf(p))); }
-  const hi = craftOf(a) >= craftOf(b) ? a : b, lo = hi === a ? b : a;
-  lo.craft = Math.min(1, craftOf(lo) + CRAFT_LEARN * (craftOf(hi) - craftOf(lo)));
+/** A person is still learning for LEARNING_PERIOD ticks after birth (the one guided span). Founders, with no recorded birth, are grown. */
+export const LEARNING_PERIOD = 500;
+const learning = (p: NativePerson, now: number) => p.bornAt !== undefined && now - p.bornAt < LEARNING_PERIOD;
+/** After a contact that worked, a young learner takes on the other's skill as a copy with error (keeping the best copy so far, so each follows the most skilled model they meet, as in Henrich's best-model assumption).
+ *  Grown people keep what they learned. `u` is a deterministic uniform in (0,1); `memory` is 0..1 for the learner. */
+export function learnCraft(a: NativePerson, b: NativePerson, success: boolean, u: number, memory: (p: NativePerson) => number, now: number) {
+  if (!success) return;
+  const once = [[a, b, u], [b, a, (u * 7919) % 1]] as const;
+  for (const [learner, model, uu] of once) {
+    if (!learning(learner, now) || learner.copied?.includes(model.id)) continue;
+    (learner.copied ??= []).push(model.id); // one copy per model: skill gain comes from meeting more models, not re-drawing the same one
+    const g = -Math.log(-Math.log(Math.min(1 - 1e-9, Math.max(1e-9, uu || 0.5))));
+    // Young learners hold on to the best model they have copied so far: they follow the most skilled one they meet.
+    learner.craft = Math.min(1, Math.max(craftOf(learner), craftOf(model) - ALPHA * (1 - memory(learner)) + BETA * g));
+  }
 }
 export const craftYield = (p: NativePerson) => 1 + CRAFT_YIELD * craftOf(p);
 export const craftShelter = (p: NativePerson) => 1 - CRAFT_SHELTER * craftOf(p);
-export const inheritCraft = (parents: NativePerson[]) => parents.length ? CRAFT_INHERIT * parents.reduce((s, p) => s + craftOf(p), 0) / parents.length : 0;
 /** Per site: living people, mean craft, mean recent trial. */
 export function craftBySite(w: NativeCivilization) {
   return Object.fromEntries(w.sites.map(s => { const here = w.people.filter(p => alive(p) && p.siteId === s.id); const m = (f: (p: NativePerson) => number) => here.length ? here.reduce((x, p) => x + f(p), 0) / here.length : 0;

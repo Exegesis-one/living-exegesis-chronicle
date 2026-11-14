@@ -43,22 +43,33 @@ describe('native power', () => {
   });
 });
 
-import { learnCraft, meetTrial, craftOf, craftYield, craftShelter, inheritCraft, craftBySite } from '@/lib/native-power';
-describe('craft from hardship', () => {
-  it('success under trial teaches more than success at ease', () => {
-    const tried = [person('a', 'A'), person('b', 'A')] as any[], easy = [person('c', 'B'), person('d', 'B')] as any[];
-    for (const p of tried) meetTrial(p, 20);
-    for (let i = 0; i < 50; i++) { learnCraft(tried[0], tried[1], true); learnCraft(easy[0], easy[1], true); }
-    expect(craftOf(tried[0])).toBeGreaterThan(craftOf(easy[0])); expect(craftOf(easy[0])).toBe(0);
+import { learnCraft, meetTrial, craftOf, craftYield, craftShelter, craftBySite } from '@/lib/native-power';
+describe('craft from copying with error', () => {
+  const mem = (m: number) => () => m;
+  const young = (id: string, craft = 0) => person(id, 'A', { craft, bornAt: 900 }) as any, grown = (id: string, craft = 0) => person(id, 'A', { craft }) as any;
+  it('only the young learn, and only from a contact that worked', () => {
+    const m = grown('m', 0.6), g = grown('g', 0.1), y = young('y');
+    learnCraft(m, g, true, 0.9, mem(0), 1000); expect(craftOf(g)).toBe(0.1);
+    learnCraft(m, y, false, 0.9, mem(0), 1000); expect(craftOf(y)).toBe(0);
+    learnCraft(m, y, true, 0.9, mem(0), 1000); expect(craftOf(y)).toBeGreaterThan(0.5);
+    const old = person('o', 'A', { craft: 0, bornAt: 0 }) as any; learnCraft(m, old, true, 0.9, mem(0), 1000); expect(craftOf(old)).toBe(0);
   });
-  it('failure teaches nothing; the less skilled learn from the more skilled', () => {
-    const a = person('a', 'A', { craft: 0.6 }) as any, b = person('b', 'A') as any;
-    learnCraft(a, b, false); expect(craftOf(a)).toBe(0.6); expect(craftOf(b)).toBeGreaterThan(0);
+  it('a copy is usually worse than its model; better memory softens it', () => {
+    const run = (m: number) => { const y = young('y'); learnCraft(grown('m', 0.6), y, true, 0.3, mem(m), 1000); return craftOf(y); };
+    expect(run(0)).toBeLessThan(0.6); expect(run(1)).toBeGreaterThan(run(0));
   });
-  it('craft raises yield, lowers hazard, and passes in part to children', () => {
-    const a = person('a', 'A', { craft: 0.8 }) as any, b = person('b', 'A', { craft: 0.4 }) as any;
-    expect(craftYield(a)).toBeGreaterThan(1); expect(craftShelter(a)).toBeLessThan(1); expect(inheritCraft([a, b])).toBeCloseTo(0.3, 6); expect(inheritCraft([])).toBe(0);
-    expect(craftBySite(world([a, b]))['A']!.craft).toBeCloseTo(0.6, 6);
+  it('a larger group keeps a higher skill than a small one over generations, with no rule for size', () => {
+    const run = (n: number) => { let k = 11; const u = () => { k = (k * 48271) % 2147483647; return k / 2147483647; };
+      const g = Array.from({ length: n }, (_, i) => person('p' + i, 'A', { craft: 0.5 })) as any[]; let now = 1000;
+      for (let t = 0; t < 12000; t++) { now++; const i = Math.floor(u() * n), j = Math.floor(u() * n);
+        if (t % 15 === 0) { const d = Math.floor(u() * n); g[d] = person('n' + t, 'A', { craft: 0, bornAt: now }); }
+        if (i !== j) learnCraft(g[i], g[j], true, u(), mem(0.5), now); }
+      return g.reduce((s, p) => s + craftOf(p), 0) / n; };
+    expect(run(40)).toBeGreaterThan(run(2) + 0.2);
+  });
+  it('craft raises yield and lowers hazard', () => {
+    const a = person('a', 'A', { craft: 0.8 }) as any; expect(craftYield(a)).toBeGreaterThan(1); expect(craftShelter(a)).toBeLessThan(1);
+    expect(craftBySite(world([a, person('b', 'A', { craft: 0.4 }) as any]))['A']!.craft).toBeCloseTo(0.6, 6);
   });
 });
 
@@ -67,10 +78,5 @@ describe('hardship can also wear a group down', () => {
   it('serious wounds scar: they cap health and pass in part to children; harsh days alone do not scar', () => {
     const p = person('a', 'A') as any; meetTrial(p, 0.02); expect(healthCeiling(p)).toBe(1);
     meetTrial(p, 0.4); expect(healthCeiling(p)).toBeLessThan(1); expect(inheritScars([p, person('b', 'A') as any])).toBeCloseTo(0.3 * p.scars / 2, 9);
-  });
-  it('unrelenting trial overwhelms learning', () => {
-    const calm = [person('a', 'A', { trials: 6 }), person('b', 'A', { trials: 6 })] as any[], crushed = [person('c', 'A', { trials: 30 }), person('d', 'A', { trials: 30 })] as any[];
-    for (let i = 0; i < 40; i++) { learnCraft(calm[0], calm[1], true); learnCraft(crushed[0], crushed[1], true); }
-    expect(craftOf(calm[0])).toBeGreaterThan(0); expect(craftOf(crushed[0])).toBe(0);
   });
 });

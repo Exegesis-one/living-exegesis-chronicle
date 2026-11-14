@@ -11,7 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
-import { shareFactor, contest, HUNGRY_BELOW, meetTrial, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter, inheritCraft } from './native-power';
+import { shareFactor, contest, HUNGRY_BELOW, meetTrial, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
@@ -74,7 +74,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   }
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
-  learnCraft(a, b, e.success);
+  learnCraft(a, b, e.success, r(), q => express(w, q, 'memory'), w.ticks);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
   if (e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
@@ -113,7 +113,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const rec: DescentRecord = { id: nameId, parents: [...parents.map(p => p.id), word.parent.startsWith('need:') ? 'body:derived' : word.parent], step: w.ticks, domain: 'usage', process: 'locally coined identifying form', parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: "A child is named from the parent's held forms, varied until contrastive." };
     w.records.push(rec, { id, parents: parents.map(p => p.id), step: w.ticks, domain: 'body', process: extra.mutations !== undefined ? 'a clone budded from one parent' : 'a child born of two bonded parents', parts: ['template'], values: { mutations: extra.mutations ?? 0, mood: from.mood, store: from.store }, reason: "Reproduction by the world's recorded mode, when the parents were well and in good humour; the genome is recombined from two, or copied from one with a rare mutation." });
     w.people.push({ id, name: word.form.units.join(' '), nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
-      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, craft: inheritCraft(parents), scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
+      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
