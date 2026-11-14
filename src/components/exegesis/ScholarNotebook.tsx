@@ -23,7 +23,7 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
   const ground = useMemo(() => { try { return siteGround(world, world.descent.seed); } catch { return new Map(); } }, [world]);
   const all = useMemo(() => detectAnomalies(world, ground), [world, ground]);
   const [kind, setKind] = useState<AnomalyKind | ''>(''), [id, setId] = useState('');
-  const [view, setView] = useState<'entries' | 'causes'>('entries'), [causeId, setCauseId] = useState('');
+  const [view, setView] = useState<'entries' | 'causes' | 'network'>('entries'), [causeId, setCauseId] = useState('');
   const causes = useMemo(() => contestedCauses(all, world.people), [all, world.people]);
   const memberIdx = useMemo(() => memberIndex(causes, world.people), [causes, world.people]);
   const list = all.filter(a => !kind || a.kind === kind);
