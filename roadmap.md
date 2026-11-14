@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Interpretive operator lifecycle — current request
+- [ ] Build a pure, cited chronological trace with availability, lubrication, reinforcement, friction and explicitly modelled transitions; no testimony, UI or gameplay changes.
+- [ ] Test chronology, personal access, scoped feedback, uncertainty and nonmutation; audit Seeds 23 and 42 at 12,000 ticks in separate processes with held-out predictions and baselines.
+- [ ] Record findings, including unsupported operators and any failure to reproduce the proposed trajectories.
 ## Analytical inhabitant lens — current request
 - [x] Project personal access, recorded interpretations and compression signatures without changing history or testimony; no invented motives, chance category or strategy labels.
 - [x] Add cited signatures and paginated chronological event readings to Network dossiers, including sparse lives and dead sources; story citations resolve to their receipts.
