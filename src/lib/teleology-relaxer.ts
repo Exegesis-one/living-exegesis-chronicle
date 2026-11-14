@@ -77,6 +77,8 @@ export function projectNativeOntology(w: NativeCivilization, concepts: Map<strin
   const episodes = new Map(w.episodes.map(e => [e.id, e]));
   const practices = new Map(w.practices.map(g => [g.id, g]));
   const people = new Map(w.people.map(p => [p.id, p]));
+  const storyIndex = new Map(w.people.map(p => [p.id, new Map(p.stories.map(s => [s.id, s]))]));
+  const divergenceIds = new Set<string>();
   const addEpisode = (id: string) => {
     const e = episodes.get(id); if (!e || graph.nodes[id]) return;
     graph.nodes[id] = { id, rigidity: 60, domain: 'experience', label: e.response === 'coordinate' ? 'working together after learning the form' : e.response === 'repeat' ? 'keeping a changed form in repetition' : 'stopping to show the form again',
@@ -122,13 +124,15 @@ export function projectNativeOntology(w: NativeCivilization, concepts: Map<strin
   // Actual missing-reason transmission, not an invented earthquake or cohort schism.
   for (const p of w.people) for (const s of p.stories) {
     if (s.kind !== 'received' || s.explanationHeld) continue;
-    const e = episodes.get(s.episodeId), parent = people.get(s.fromId)?.stories.find(t => s.parentIds.includes(t.id));
+    const source = storyIndex.get(s.fromId);
+    const e = episodes.get(s.episodeId), parent = s.parentIds.map(id => source?.get(id)).find(Boolean);
     if (!e || !parent?.explanationHeld) continue;
-    const id = `divergence:${e.gameId}`; if (graph.divergences.some(x => x.id === id)) continue;
+    const id = `divergence:${e.gameId}`; if (divergenceIds.has(id)) continue;
     const receivedAt = s.parentIds.map(x => episodes.get(x)).find(Boolean);
     if (!receivedAt) continue;
     const explanations = w.people.flatMap(h => (h.etiologies ?? []).filter(x => x.practiceId === e.gameId).map(x => ({ personId: h.id, heldExplanation: x.id, sourceIds: [...x.grounds], isTraditionalist: true })));
     if (!explanations.length) continue;
+    divergenceIds.add(id);
     graph.divergences.push({ id, kind: 'reason-not-transmitted', practiceId: e.gameId, ancestralConstraintId: e.referent,
       originalReason: e.response === 'repeat' ? 'The changed form was retained for repetition, not a material yield.' : 'The original contact coordinated a material attempt.', relaxedAtTick: receivedAt.tick,
       currentCustom: e.gameId, sourceIds: [parent.id, s.id, e.id, receivedAt.id], conflictingMemories: [{ personId: s.fromId, heldExplanation: parent.id, sourceIds: [parent.id, e.id], isTraditionalist: false }, ...explanations] });

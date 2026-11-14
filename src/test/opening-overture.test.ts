@@ -31,7 +31,7 @@ describe('source-preserving opening overture', { timeout: 120000 }, () => {
     expect(JSON.stringify(initial)).toBe(before);
   });
   it('historical beats cite only existing records and remain chronological', () => {
-    const world = growNativeCivilization(initial, 12000), frames = historicalOverture(world);
+    const world = growNativeCivilization(initial, 12000, false), frames = historicalOverture(world);
     const ids = new Set([...world.episodes.map(e => e.id), ...world.people.map(p => p.id), ...world.people.flatMap(p => (p.etiologies ?? []).map(e => e.id))]);
     expect(frames.length).toBeGreaterThanOrEqual(4);
     for (const f of frames) for (const id of f.sourceIds) expect(ids.has(id), id).toBe(true);

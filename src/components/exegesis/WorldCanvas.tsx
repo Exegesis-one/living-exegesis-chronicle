@@ -123,9 +123,11 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const t = targetRef.current;
         if (t) { const k = reducedMotion ? 1 : 1 - Math.exp(-cdt * 0.32); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
       }
-      setTick(n => n + 1);
+      // Stop-motion matter needs only a gentle camera refresh, not a full SVG reconciliation at 60 Hz.
+      if (now - lastPaint >= 66) { lastPaint = now; setTick(n => n + 1); }
       req = requestAnimationFrame(loop);
     };
+    let lastPaint = 0;
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
   }, [paused, speed, onPrologueDone, replay, onCaption, reducedMotion, quickPrologue]);
