@@ -7,7 +7,7 @@ describe('contested causes', () => {
     expect(c!.anomalies.length).toBe(3); expect(c!.holders).toEqual(['p1', 'p2']); expect(c!.livingHolders).toEqual(['p1']); expect(c!.sites).toEqual(['s0', 's1']);
   });
   it('ranks a contradicted cause with living defenders above one with none', () => {
-    const r = contestedCauses([an('a', 'dead', 'd'), an('b', 'dead', 'd'), an('c', 'live', 'l')], [{ id: 'd', diedAt: 1 }, { id: 'l' }]);
+    const r = contestedCauses([an('a', 'dead', 'd'), an('b', 'dead', 'd'), an('c', 'live', 'l'), an('e', 'live', 'l')], [{ id: 'd', diedAt: 1 }, { id: 'l' }]);
     expect(r[0]!.causeId).toBe('live');
   });
 });
