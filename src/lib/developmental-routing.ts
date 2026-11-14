@@ -8,7 +8,7 @@ import { rng } from './library';
 
 export interface DevLineage { id: string; parent?: string; founder: string; born: number; died?: number; logits: Record<string, number>; path: string[]; fitness: number }
 export interface DevRun { pav: PAV; lineages: DevLineage[]; generations: number }
-export const DEV_RATES = { mutation: 0.35, entrenchment: 0.15, entrenchCap: 3, capacity: 60, founders: 12 };
+export const DEV_RATES = { mutation: 0.35, entrenchment: 0.15, entrenchCap: 3, capacity: 60, founders: 12, crowding: 0 };
 
 export function traverse(logits: Record<string, number>, pav: PAV, r: () => number): { path: string[]; fitness: number } {
   const path: string[] = []; let fitness = 0;
@@ -31,8 +31,8 @@ export function traverse(logits: Record<string, number>, pav: PAV, r: () => numb
   return { path, fitness };
 }
 
-export function runDevelopment(pav: PAV, seed: number, generations = 400): DevRun {
-  const r = rng(seed); const R = DEV_RATES; const all: DevLineage[] = []; let alive: DevLineage[] = []; let n = 0;
+export function runDevelopment(pav: PAV, seed: number, generations = 400, rates: Partial<typeof DEV_RATES> = {}): DevRun {
+  const r = rng(seed); const R = { ...DEV_RATES, ...rates }; const all: DevLineage[] = []; let alive: DevLineage[] = []; let n = 0;
   const birth = (logits: Record<string, number>, gen: number, parent?: DevLineage) => {
     const { path, fitness } = traverse(logits, pav, r);
     const L: DevLineage = { id: `d${n++}`, parent: parent?.id, founder: parent?.founder ?? `f${n}`, born: gen, logits, path, fitness };
@@ -45,9 +45,14 @@ export function runDevelopment(pav: PAV, seed: number, generations = 400): DevRu
   }
   for (let g = 1; g <= generations; g++) {
     // reproduction weighted by fitness; death when over capacity (lowest fitness, with noise)
+    // limiting similarity (MacArthur & Levins 1967): crowding in one body-plan basin lowers effective
+    // fitness, so a basin is held by traffic but cannot absorb everything. Off when crowding = 0.
+    const occ = new Map<string, number>(); const bk = (l: DevLineage) => l.path.slice(0, 3).join('|');
+    for (const l of alive) occ.set(bk(l), (occ.get(bk(l)) ?? 0) + 1);
+    const eff = (l: DevLineage) => l.fitness - R.crowding * Math.log1p(occ.get(bk(l))!);
     const parents = [...alive];
     for (const p of parents) {
-      const odds = 0.25 + 0.08 * p.fitness;
+      const odds = 0.25 + 0.08 * eff(p);
       if (r() < odds) {
         const lg: Record<string, number> = {};
         for (const k in p.logits) lg[k] = p.logits[k] + (r() - 0.5) * 2 * R.mutation;
@@ -56,7 +61,7 @@ export function runDevelopment(pav: PAV, seed: number, generations = 400): DevRu
       }
     }
     if (alive.length > R.capacity) {
-      const ranked = alive.map(l => ({ l, k: l.fitness + (r() - 0.5) * 3 })).sort((a, b) => b.k - a.k);
+      const ranked = alive.map(l => ({ l, k: eff(l) + (r() - 0.5) * 3 })).sort((a, b) => b.k - a.k);
       ranked.slice(R.capacity).forEach(x => { x.l.died = g; });
       alive = ranked.slice(0, R.capacity).map(x => x.l);
     }
