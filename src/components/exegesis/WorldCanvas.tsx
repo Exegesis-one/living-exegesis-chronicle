@@ -33,12 +33,13 @@ const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] 
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, onLocalFrames, settled = false, interact }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, onLocalFrames, settled = false, quickPrologue = false, interact }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
   prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void; onCaption?: (text: string) => void;
   onLocalFrames?: (signatures: string[]) => void;
   /** In the game itself the opening is already over: the same ground (settled from the same cascade) and its life, with the people on it. */
   settled?: boolean;
+  quickPrologue?: boolean;
   interact?: { personId: string; onPerson: (id: string) => void; onRecord: (id: string) => void; groundOf: (siteId: string) => string | undefined; label: (text: string) => string };
 }) {
   const bloomId = useId().replace(/:/g, '');
@@ -90,7 +91,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now; const cdt = dt / Math.max(1, speed) * Math.min(speed, 2);
       const f = flow.current;
       if (!done.current && replay) {
-        replayT.current += dt;
+        // Compress only the replay clock; the same divisions and final ground are retained.
+        const duration = replay.durations.reduce((a, b) => a + b, 0) + 2.2;
+        replayT.current += dt * (quickPrologue ? Math.max(1, duration / 8) : 1);
         const fr = frameAt(replay, replayT.current); replayFrame.current = fr; lastBubbles.current = fr;
         // The camera never rests: it fits the whole cluster, then goes in on the hottest or newest bubble, then out again.
         const slot = Math.floor(replayT.current / 10), pick = fr.blobs.length ? [...fr.blobs].sort((a, b) => (b.energy + b.flash) - (a.energy + a.flash))[slot % Math.min(5, fr.blobs.length)] : undefined;
@@ -120,12 +123,14 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
         const t = targetRef.current;
         if (t) { const k = reducedMotion ? 1 : 1 - Math.exp(-cdt * 0.32); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
       }
-      setTick(n => n + 1);
+      // Stop-motion matter needs only a gentle camera refresh, not a full SVG reconciliation at 60 Hz.
+      if (now - lastPaint >= 66) { lastPaint = now; setTick(n => n + 1); }
       req = requestAnimationFrame(loop);
     };
+    let lastPaint = 0;
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
-  }, [paused, speed, onPrologueDone, replay, onCaption, reducedMotion]);
+  }, [paused, speed, onPrologueDone, replay, onCaption, reducedMotion, quickPrologue]);
 
   const g = state.stage === 'land' ? -1 : Math.min(state.generation, maxGen);
   const ink = useMemo(() => ecology && g >= 0 ? inkFrameAt(ecology, g) : undefined, [ecology, g]);
@@ -165,11 +170,12 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
   const bodyCache = useRef(new Map<string, { id: string; cells: BodyCell[] }>());
   const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), cache = bodyCache.current;
-    const want = radiation.nodes.filter(n => n.niche !== 'virus' && n.generation <= (state.stage === 'land' ? -1 : g)).map(n => n.id);
+    // Draw instantiated bodies only; retaining ancestry does not require thousands of hidden SVG definitions.
+    const want = [...new Set([...(life?.plants ?? []).map(p => p.nid), ...(life?.trails ?? []).map(t => t.p.node.id)])];
     for (const id of want) if (!cache.has(id)) { const n = byId.get(id); if (!n) continue; const ps = bodyParts(n, byId); cache.set(id, { id, cells: growCells(bodyBubbles(n, ps), ps, 36) }); }
     const sap = radiation.sapientId ? byId.get(radiation.sapientId) : undefined;
     if (sap && !cache.has('person') && state.stage === 'people') { const ps = bodyParts(sap, byId); cache.set('person', { id: 'person', cells: growCells(bodyBubbles(sap, ps, true), ps, 60) }); }
-    return want.flatMap(id => { const body = cache.get(id); return body ? [body] : []; }).concat(cache.get('person') ? [cache.get('person')].filter((b): b is { id: string; cells: BodyCell[] } => b !== undefined) : []); }, [radiation, state.stage, g]);
+    return want.flatMap(id => { const body = cache.get(id); return body ? [body] : []; }).concat(cache.get('person') ? [cache.get('person')].filter((b): b is { id: string; cells: BodyCell[] } => b !== undefined) : []); }, [radiation, state.stage, life]);
   const revealed = view ? view.edges.slice(0, Math.floor(land * view.edges.length)) : [];
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = settled ? clock.current : Math.max(0, g);

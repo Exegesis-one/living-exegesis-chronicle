@@ -201,7 +201,7 @@ export function personConcepts(w: NativeCivilization, p: NativePerson) {
 export function stepNativeCivilization(input: NativeCivilization): NativeCivilization { return growNativeCivilization(input, 1); }
 
 /** Advance `ticks` contacts on one working copy (the input is never mutated). */
-export function growNativeCivilization(input: NativeCivilization, ticks: number): NativeCivilization {
+export function growNativeCivilization(input: NativeCivilization, ticks: number, project = true): NativeCivilization {
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
@@ -215,7 +215,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number)
   w.glossProfile ??= deriveGlossProfile(w.descent);
   // The live generator grows two contacts per paint. Project only at readiness checkpoints,
   // keeping the complete source receipts rather than rebuilding thousands of nodes per paint.
-  if (Math.floor(w.ticks / 64) !== Math.floor(input.ticks / 64)) w.ontology = projectNativeOntology(w, concepts);
+  if (project && Math.floor(w.ticks / 64) !== Math.floor(input.ticks / 64)) w.ontology = projectNativeOntology(w, concepts);
   return w;
 }
 

@@ -25,10 +25,11 @@ export function frameActivity(frames: readonly GenesisFrame[], i: number): numbe
 }
 /** Playing time of frame i: slow where much happens, quick where the same thing repeats. */
 export function frameDuration(f: GenesisFrame, frames?: readonly GenesisFrame[], i?: number) {
+  if (f.epoch === 'History of interpretation') return 3200;
   // Recorded physical/ecological beats have time to wick into paper at the default 4x.
   // Repeated labels still pass quickly; no changes are added to the simulation by pacing.
   if (frames && i !== undefined && (f.epoch === 'Physical descent' || f.epoch === 'Ecological radiation')) {
-    return frameActivity(frames, i) <= 0.1 ? 320 : f.epoch === 'Physical descent' ? 3600 : 4400;
+    return frameActivity(frames, i) <= 0.1 ? 320 : f.epoch === 'Physical descent' ? 800 : 1800;
   }
   if (!frames || i === undefined) return baseDuration(f);
   return baseDuration(f) * Math.min(2.2, Math.max(0.3, 0.25 + frameActivity(frames, i) * 0.8));
