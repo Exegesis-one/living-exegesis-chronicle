@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Analytical inhabitant lens — current request
+- [ ] Project personal access, recorded interpretations and compression signatures without changing history or testimony.
+- [ ] Add cited signatures and chronological event readings to Network dossiers, including sparse lives and dead sources.
+- [ ] Test provenance and knowledge boundaries; verify a populated dossier and evidence links in the browser.
 ## Faster evolutionary and historical overture — current request
 - [x] Batch civilization growth in a browser worker; regression checks preserve seeded contacts, lives and explanations.
 - [x] Curate major biological changes, preserve all source addresses, then replay real interpretive milestones.
