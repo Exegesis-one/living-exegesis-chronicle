@@ -10,6 +10,7 @@ import type { EcologicalNode } from './descent-types';
 import type { SemanticOntologyGraph } from './ontology-types';
 import { ontologyFaults, projectNativeOntology, scaffoldCalibration } from './teleology-relaxer';
 import { deriveGlossProfile, type NativeGlossProfile } from './native-gloss';
+import { ConsultationIndex } from './consultation-routing';
 
 export interface NativeReceipt {
   id: string; tick: number; actor: string; listener: string; referent: string; gameId: string;
@@ -19,6 +20,8 @@ export interface NativeReceipt {
   visitSiteId?: string;
   /** Site at the executed contact, independent of subsequent moves. */
   siteId?: string;
+  /** Pre-contact selection evidence, not a retrospective explanation. */
+  routing?: { trust: number; competence: number; kinship: number; attractiveness: number; exploration: boolean };
 }
 export interface NativePractice {
   id: string; referent: string; parentIds: string[]; sequence: string[];
@@ -80,7 +83,7 @@ const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signal
   ? { worldSeed: d.seed, body: d.body, channels: d.body.channels, dense: d.pav.fluidDensity !== 'thin-gaseous', base: d.signals.best } : null;
 
 export function foundNativeCivilization(descent: DescentWorld): NativeCivilization {
-  const w: NativeCivilization = { version: 1, descent, sites: [], people: [], episodes: [], practices: [], records: [], ticks: 0, replayComplete: false, notebook: [] };
+  const w: NativeCivilization = { version: 1, descent, sites: [], people: [], episodes: [], practices: [], records: [], ticks: 0, replayComplete: false, notebook: [], routingMode: 'index' };
   const ctx = contextOf(descent);
   if (!ctx || descent.faults.length) return w;
   const lexicon = [...descent.lexicon];
@@ -218,11 +221,12 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: [...(input.bonds ?? [])], affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])] };
+    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])] };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
-  for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts);
+  const routing = w.routingMode === 'index' ? new ConsultationIndex(w.episodes) : undefined;
+  for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts, routing);
   w.glossProfile ??= deriveGlossProfile(w.descent);
   // The live generator grows two contacts per paint. Project only at readiness checkpoints,
   // keeping the complete source receipts rather than rebuilding thousands of nodes per paint.
@@ -240,7 +244,7 @@ export function growUntilReady(input: NativeCivilization, maxTicks: number, chun
   return w;
 }
 
-function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>) {
+function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>, routing?: ConsultationIndex) {
   w.ticks++;
   const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
@@ -253,7 +257,10 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const away = w.sites.length > 1 && r() < Math.max(0.12, drive.chance) ? (drive.to && drive.chance > 0 ? w.sites.find(s => s.id === drive.to) : pick(others)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
-  const listener = pick(alive.filter(p => p.id !== actor.id && p.siteId === site.id));
+  const candidates = alive.filter(p => p.id !== actor.id && p.siteId === site.id);
+  // One draw in either mode preserves the old stream's draw count; exploration never turns off.
+  const draw = r(), choice = routing?.choose(w, actor, candidates, draw);
+  const listener = routing ? choice?.person : candidates[Math.floor(draw * candidates.length)];
   if (!listener) return;
   // What is physically here to be shown. Teaching what the actor already holds, finding something
   // neither has named, or working again on familiar things -- all limited to what is present.
@@ -299,8 +306,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful ? (tool?.values['yield'] ?? 0.3) : 0;
   const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
   const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
-    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(away ? { visitSiteId: away.id } : {}) };
+    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id } : {}) };
   w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
+  routing?.observe(e);
   const taught = playful ? practice.sequence : form;
   actor.known[referent] = { form: [...taught], receiptId: id };
   listener.known[referent] = { form: [...(playful ? taught : received)], receiptId: id };
