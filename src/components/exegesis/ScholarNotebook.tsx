@@ -5,6 +5,7 @@ import { detectAnomalies } from '@/lib/anomaly-archive';
 import { siteGround } from '@/lib/caf/world-survey';
 import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
 import { contestedCauses, readingsOf } from '@/lib/contested-causes';
+import { controversyMembers } from '@/lib/controversy-membership';
 import { commentaryOf, type CommentaryKind } from '@/lib/commentary-record';
 
 const MOVE: Record<CommentaryKind, string> = { receipt: 'Receipt', formation: 'Attribution', ritualization: 'Outlives its holder', contradiction: 'Contradiction', school_split: 'Schools divide', qualification: 'Qualification', normative_ruling: 'Ruling', preserved_dissent: 'Dissent kept', minority_revival: 'Revival' };
@@ -110,6 +111,16 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
         <section><h4 className="font-semibold">Readings the record supports</h4>
           <p className="text-sm text-muted-foreground">Each reading cites only what is above. None is a verdict.</p>
           <ul className="mt-2 space-y-1 text-sm">{readingsOf(c, s => ground.get(s)).map(r => <li key={r.stance} className={r.available ? '' : 'text-muted-foreground'}><strong>{r.stance}:</strong> {r.available ? r.observations.join('; ') : 'the record holds nothing for this reading yet'}</li>)}</ul>
+        </section>
+        <section><h4 className="font-semibold">Who holds which reading</h4>
+          <p className="text-sm text-muted-foreground">Living people, placed only by what they themselves hold and what has happened to them.</p>
+          {(() => { const ms = controversyMembers(c, world.people); if (!ms.length) return <p className="text-sm">No living person holds any reading of this work.</p>;
+            return <div className="mt-2 grid gap-3 md:grid-cols-2">{(['Founder reading', 'Ground reading', 'Teller reading', 'Skeptical reading'] as const).map(st => { const g = ms.filter(m => m.stance === st); return <div key={st} className="border border-border p-2 text-sm"><h5 className="font-semibold">{st} · {g.length}</h5>
+              {g.length ? <ul className="mt-1 space-y-2">{g.map(m => <li key={m.personId}>
+                <Button variant="link" className="h-auto p-0" onClick={() => onOpen(m.citedIds[0]!, m.personId)}>{g_(nameOf(m.personId))}</Button>: {g_(m.reason)}{m.rivalCauseId ? <> ({g_(nameOf(m.rivalCauseId))})</> : null}.
+                <div className="text-muted-foreground">{m.deadParentHolders.length ? <>Their dead parent {m.deadParentHolders.map(x => g_(nameOf(x))).join(', ')} held it. </> : m.parentIds.length ? <>Child of {m.parentIds.map(x => g_(nameOf(x))).join(', ')}. </> : 'A founder. '}
+                  {m.teacherIds.length ? <>Learned the work from {m.teacherIds.map(x => g_(nameOf(x))).join(', ')}. </> : null}{m.practisesIt ? 'Still does the work.' : 'Holds it without doing it.'}
+                  {' '}{m.citedIds.slice(1, 3).map(r => <Button key={r} variant="link" className="h-auto p-0" onClick={() => onOpen(r)}>[{r}]</Button>)}</div></li>)}</ul> : <p className="mt-1 text-muted-foreground">No one.</p>}</div>; })}</div>; })()}
         </section>
         <section><h4 className="font-semibold">Commentary record</h4>
           <p className="text-sm text-muted-foreground">Each move as the records show it, oldest first. Nothing here is ever removed; later rulings are added beside the dissent they set aside.</p>
