@@ -121,3 +121,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `controversy-membership.ts` places living people in a controversy's readings only from their own etiologies, contradictions, parent and teacher edges; schools are read off records, never assigned or saved.
 - `intellectual-genealogy.ts` reads parent, teller-credit and own-turn edges off saved etiologies/parentIds at read time; never saved.
 - `braid-prototype.ts` is instrumentation only: it projects a grown NativeCivilization into worldline segments and knots for reconstruction audits; never saved, never read by gameplay.
+- `ecological-strategy.ts`/`civilization-affordance.ts` are instrumentation only (wired into no game system): civilization reads the whole five-dimension sapience vector and its apex/bottleneck signature, never developmental tiers or a scalar culture score; successor-prosthetic search stays a scored search, never a fixed taxonomy.
