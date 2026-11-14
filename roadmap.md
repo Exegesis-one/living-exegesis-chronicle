@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Telemetry-first history-aware consultation
+- [x] Build receipt-derived routing metrics and capture unchanged Seed 23 / 5,000-tick Brownian baseline; post-change Brownian report matches exactly.
+- [x] Wire minimal 0.5 trust / 0.3 competence / 0.2 kinship routing with 15% uniform exploration into native growth; missing save modes preserve Brownian history.
+- [x] Run paired 5,000-tick comparison and targeted regressions; add Consultation inspection/export and deliberate 100-tick worker growth with durable save. Fresh world → advance → export → reload checked on desktop/mobile without page errors.
+- Findings: Gini 0.280 → 0.251; deaths 7 → 3; copy-edge density 0.198 → 0.126. Structural divergence observed, stronger institutions not established. See `.lovable/consultation-comparison.md`; no lenses or ideology built.
 ## Interpretive operator lifecycle — current request
 - [x] Build a pure, cited chronological trace with availability, lubrication, reinforcement, friction and explicitly modelled transitions; no testimony, UI or gameplay changes.
 - [x] Test chronology, personal access, scoped feedback, uncertainty and nonmutation; audit Seeds 23 and 42 at 12,000 ticks in separate processes with held-out predictions and baselines. Fifteen targeted tests passed.
