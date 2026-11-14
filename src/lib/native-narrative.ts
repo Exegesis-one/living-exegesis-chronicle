@@ -11,12 +11,14 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
  */
 export const SUSPECT_WINDOW = 400, SUSPECT_RISE = 2;
 export type Threat = 'hunger' | 'wounds';
-export type Value = 'share-what-is-gathered' | 'keep-watch-together';
+export type Value = 'share-what-is-gathered' | 'keep-watch-together' | 'guard-the-store';
 export interface Tale {
   id: string; kind: 'warning' | 'rejoinder' | 'defence'; siteId: string; tick: number; threat: Threat;
   villain: { kind: 'tribe' | 'ground'; id: string }; value: Value;
   /** Living at the site when it was first told. */
   holders: string[]; deathId?: string; answers?: string;
+  /** Why this villain: strangers took from the dead one or their site just before (recorded takings), or a surge of their visits. */
+  evidence?: 'taking' | 'surge';
 }
 export interface Narratives { tales: Tale[]; byStage: { warnings: number; tribeVillains: number; rejoinders: number; defences: number }; standing: Record<string, number>;
   /** Of the tales that blame a tribe: how many blame the stronger (more living people) vs the weaker. */
@@ -37,14 +39,17 @@ export function nativeNarratives(w: NativeCivilization): Narratives {
     if (!holders.length) continue;
     const near = new Map<string, number>(); for (const e of visits) if (e.visitSiteId === d.siteId && e.tick <= t && e.tick >= t - SUSPECT_WINDOW) { const s = siteOf.get(e.actor)!; near.set(s, (near.get(s) ?? 0) + 1); }
     const usual = (s: string) => visits.filter(e => e.visitSiteId === d.siteId && siteOf.get(e.actor) === s && e.tick <= t).length / Math.max(t, SUSPECT_WINDOW) * SUSPECT_WINDOW;
-    const suspect = [...near.entries()].filter(([s, n]) => n >= 2 && n > SUSPECT_RISE * usual(s)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
-    const warning: Tale = { id: `tale:${d.id}`, kind: 'warning', siteId: d.siteId, tick: t, threat, value: VALUE[threat], holders, deathId: d.id, villain: suspect ? { kind: 'tribe', id: suspect } : { kind: 'ground', id: w.sites.find(s => s.id === d.siteId)?.ecologyId ?? d.siteId } };
+    // Recorded takings are the strongest ground: strangers who took from the dead one, or from their site, in the window before the death.
+    const took = new Map<string, number>(); for (const k of w.takings ?? []) if (k.tick <= t && k.tick >= t - SUSPECT_WINDOW && (k.hostId === d.id || k.atSite === d.siteId)) took.set(k.fromSite, (took.get(k.fromSite) ?? 0) + k.amount);
+    const taker = threat === 'hunger' ? [...took.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] : undefined;
+    const suspect = taker ?? [...near.entries()].filter(([s, n]) => n >= 2 && n > SUSPECT_RISE * usual(s)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+    const warning: Tale = { id: `tale:${d.id}`, kind: 'warning', siteId: d.siteId, tick: t, threat, value: taker ? 'guard-the-store' : VALUE[threat], ...(suspect ? { evidence: taker ? 'taking' as const : 'surge' as const } : {}), holders, deathId: d.id, villain: suspect ? { kind: 'tribe', id: suspect } : { kind: 'ground', id: w.sites.find(s => s.id === d.siteId)?.ecologyId ?? d.siteId } };
     tales.push(warning);
     if (warning.villain.kind !== 'tribe') continue;
     const rival = warning.villain.id, heard = firstContactAfter(d.siteId, rival, t);
     const rivalHolders = w.people.filter(p => p.siteId === rival && p.id !== d.id && heard !== undefined && aliveAt(p, heard)).map(p => p.id);
     if (heard === undefined || !rivalHolders.length) continue;
-    const rejoinder: Tale = { id: `rejoinder:${warning.id}`, kind: 'rejoinder', siteId: rival, tick: heard, threat, value: VALUE[threat], holders: rivalHolders, answers: warning.id, villain: { kind: 'tribe', id: d.siteId } };
+    const rejoinder: Tale = { id: `rejoinder:${warning.id}`, kind: 'rejoinder', siteId: rival, tick: heard, threat, value: warning.value === 'guard-the-store' ? 'share-what-is-gathered' : VALUE[threat], holders: rivalHolders, answers: warning.id, villain: { kind: 'tribe', id: d.siteId } };
     tales.push(rejoinder);
     const back = firstContactAfter(rival, d.siteId, heard);
     if (back !== undefined) { const h = w.people.filter(p => p.siteId === d.siteId && aliveAt(p, back)).map(p => p.id); if (h.length) tales.push({ id: `defence:${warning.id}`, kind: 'defence', siteId: d.siteId, tick: back, threat, value: warning.value, holders: h, answers: rejoinder.id, villain: warning.villain }); }

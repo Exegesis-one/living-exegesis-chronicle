@@ -11,6 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
+import { shareFactor, contest, HUNGRY_BELOW } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
@@ -55,8 +56,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8)) { p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
-    else p.health = clamp(p.health + 0.01 + 0.03 * res, 0, 1);
-    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) / crowd;
+    else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
+    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * shareFactor(w, p, crowd) / crowd;
     p.store = Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) + gain);
     if (p.store <= 0.02) { p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
@@ -69,6 +70,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   }
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
+  // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
+  if (e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
   const aff = (w.affinity ??= {}), ab = `${a.id}>${b.id}`, ba = `${b.id}>${a.id}`;

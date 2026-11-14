@@ -29,7 +29,8 @@ export interface NativeStory {
   referent?: string;
 }
 import { sexOfPerson, type Sex } from './reproduction';
-import { kinStep } from './native-kinship';
+import { kinStep, capacityOf, dayOf } from './native-kinship';
+import { hungerDrive } from './native-power';
 import { nativePhilosophy, theoriesOf } from './native-philosophy';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
@@ -63,6 +64,8 @@ export interface NativeCivilization {
   artifacts?: import('./crafting-engine').NativeArtifact[];
   /** Bonds by choice (kept even after they lapse) and the warmth each person keeps toward each other (native-kinship.ts). */
   bonds?: import('./native-kinship').Bond[]; affinity?: Record<string, number>;
+  /** Times a poorer visitor took from a host's store (native-power.ts). */
+  takings?: import('./native-power').Taking[];
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -207,7 +210,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: [...(input.bonds ?? [])], affinity: { ...(input.affinity ?? {}) } };
+    bonds: [...(input.bonds ?? [])], affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])] };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
@@ -237,7 +240,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const alive = w.people.filter(p => p.diedAt === undefined);
   const actor = alive[(w.ticks - 1) % alive.length];
   if (!actor) return;
-  const away = w.sites.length > 1 && r() < 0.12 ? pick(w.sites.filter(s => s.id !== actor.siteId)) : undefined;
+  // A hungry actor, for whom another site has more room per head, goes there far more often (native-power.ts); otherwise as before.
+  const drive = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), others = w.sites.filter(s => s.id !== actor.siteId);
+  const away = w.sites.length > 1 && r() < Math.max(0.12, drive.chance) ? (drive.to && drive.chance > 0 ? w.sites.find(s => s.id === drive.to) : pick(others)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
   const listener = pick(alive.filter(p => p.id !== actor.id && p.siteId === site.id));
