@@ -1,8 +1,8 @@
 // Ecological Strategy -> Civilization Affordance (middle layer, instrumentation only; wired into no game
 // system). Civilization queries this, never developmental tiers. The sapience vector is kept whole and is
 // never collapsed into a scalar: civilization type follows its shape, not its magnitude.
-// Frozen (Tony, chat audits): vector, signature, contact relief, prosthetic phases, atrophy hierarchy, shock
-// classes. Experimental: successor-prosthetic search is a scored search over surviving capacity, not a table.
+// Frozen contracts/equations: docs/README.md and docs/ontology/equations.md.
+// Numerical mappings, atrophy rates and contact cutoffs remain engine posits; successor search is provisional.
 // All numbers are engine posits unless a source is named.
 import type { PlanetaryAffordanceVector as PAV } from './planetary-affordance';
 import { ecologicalStrategyOf, pathParts, type EcologicalStrategy } from './ecological-strategy';
@@ -35,7 +35,8 @@ export function sapienceVectorOf(path: readonly string[], pav: PAV): SapienceVec
   return [clamp(m), clamp(pr), clamp(c), clamp(s), clamp(gross - cost)];
 }
 
-/** Basin centroids measured by the 15,000-traversal chat audit (k=6). Labels are descriptive, not templates. */
+/** Retained basin labels/centroids; the cited chat clustering is not independently reproduced here.
+ * Labels are descriptive, not creature templates; centroid calibration remains an engine posit. */
 export const BASINS = {
   'memory-keeper': [0.33, 0.68, 0.81, 0.67, 0.22],
   'swarm-constructor': [0.71, 0.31, 0.77, 0.85, 0.11],
@@ -72,7 +73,10 @@ export function signatureOf(path: readonly string[], pav: PAV): CivilizationSign
 export type ContactRegime = 'symbiosis' | 'cargo-cult-client' | 'cargo-cult-patron' | 'mirror-indifference';
 export interface ContactAffordance { reliefReceived: number; reliefOffered: number; complementarity: number; regime: ContactRegime }
 /** What `self` lacks that `other` has, weighted by how deep the lack is. Trade is bottleneck relief, not goods. */
-export const relief = (self: SapienceVector, other: SapienceVector) => self.reduce((a, x, i) => a + Math.max(0, other[i]! - x) * (1 - x), 0);
+export const relief = (self: SapienceVector, other: SapienceVector) => self.reduce((a, x, i) => {
+  const offered = other[i];
+  return offered === undefined ? a : a + Math.max(0, offered - x) * (1 - x);
+}, 0);
 // Thresholds are provisional; Tony asked to discover them empirically later.
 export function evaluateContact(a: SapienceVector, b: SapienceVector): ContactAffordance {
   const reliefReceived = relief(a, b), reliefOffered = relief(b, a), complementarity = reliefReceived + reliefOffered;
