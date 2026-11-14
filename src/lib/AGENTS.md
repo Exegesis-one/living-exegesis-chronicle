@@ -117,3 +117,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `anomaly-archive.ts` indexes anomalies at read time as comparisons between a held etiology and a later receipt by its holder (never earlier receipts, never generated or saved), so C7 and future councils cite only real ledger pairs.
 
 - `contested-causes.ts` groups archived anomalies by contradicted cause with living defenders; readings cite only those records and carry no verdict, and future council rulings append to a commentary record beside preserved dissent, never deleting it.
+- `commentary-record.ts` projects a controversy's chronology from existing etiologies, deaths and anomalies (earliest interpretive moves first, councils only as later appended records); it saves nothing and never invents an entry.
