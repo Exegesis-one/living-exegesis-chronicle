@@ -4,7 +4,7 @@ import { nativeNarratives } from '@/lib/native-narrative';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 const person = (id: string, siteId: string, extra = {}) => ({ id, name: id, nameParents: [], siteId, ancestorId: 'a', originEpisodeId: 'e', known: {}, stories: [], games: [], health: 1, store: 0, ...extra });
-const world = (people: any[], extra: any = {}): NativeCivilization => ({ version: 1, descent: {} as any, sites: [{ id: 'A', ecologyId: 'eco:A' }, { id: 'B', ecologyId: 'eco:B' }] as any,
+const world = (people: any[], extra: any = {}): NativeCivilization => ({ version: 1, descent: { radiation: { nodes: [], sapientId: 'x' } } as any, sites: [{ id: 'A', ecologyId: 'eco:A' }, { id: 'B', ecologyId: 'eco:B' }] as any,
   people, episodes: [], practices: [], records: [], ticks: 500, replayComplete: true, notebook: [], ...extra });
 
 describe('native power', () => {

@@ -1,3 +1,4 @@
+import { resentOf } from './native-psyche';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 
 /**
@@ -17,6 +18,8 @@ export interface Tale {
   villain: { kind: 'tribe' | 'ground'; id: string }; value: Value;
   /** Living at the site when it was first told. */
   holders: string[]; deathId?: string; answers?: string;
+  /** 'grievance' when those who hold the tale carry ressentiment (mean over 0.15), otherwise 'caution' (native-psyche.ts). */
+  tone?: 'caution' | 'grievance';
   /** Why this villain: strangers took from the dead one or their site just before (recorded takings), or a surge of their visits. */
   evidence?: 'taking' | 'surge';
 }
@@ -26,6 +29,7 @@ export interface Narratives { tales: Tale[]; byStage: { warnings: number; tribeV
 
 const VALUE: Record<Threat, Value> = { hunger: 'share-what-is-gathered', wounds: 'keep-watch-together' };
 
+const toneOf = (w: NativeCivilization, ids: string[]): 'caution' | 'grievance' => { const ps = w.people.filter(p => ids.includes(p.id)); return ps.length && ps.reduce((s, p) => s + resentOf(p), 0) / ps.length > 0.15 ? 'grievance' : 'caution'; };
 export function nativeNarratives(w: NativeCivilization): Narratives {
   const siteOf = new Map<string, string>(w.people.map(p => [p.id, p.siteId]));
   const aliveAt = (p: NativePerson, t: number) => (p.bornAt ?? 0) <= t && (p.diedAt === undefined || p.diedAt > t);
@@ -43,7 +47,7 @@ export function nativeNarratives(w: NativeCivilization): Narratives {
     const took = new Map<string, number>(); for (const k of w.takings ?? []) if (k.tick <= t && k.tick >= t - SUSPECT_WINDOW && (k.hostId === d.id || k.atSite === d.siteId)) took.set(k.fromSite, (took.get(k.fromSite) ?? 0) + k.amount);
     const taker = threat === 'hunger' ? [...took.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] : undefined;
     const suspect = taker ?? [...near.entries()].filter(([s, n]) => n >= 2 && n > SUSPECT_RISE * usual(s)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
-    const warning: Tale = { id: `tale:${d.id}`, kind: 'warning', siteId: d.siteId, tick: t, threat, value: taker ? 'guard-the-store' : VALUE[threat], ...(suspect ? { evidence: taker ? 'taking' as const : 'surge' as const } : {}), holders, deathId: d.id, villain: suspect ? { kind: 'tribe', id: suspect } : { kind: 'ground', id: w.sites.find(s => s.id === d.siteId)?.ecologyId ?? d.siteId } };
+    const warning: Tale = { id: `tale:${d.id}`, kind: 'warning', siteId: d.siteId, tick: t, threat, value: taker ? 'guard-the-store' : VALUE[threat], ...(suspect ? { evidence: taker ? 'taking' as const : 'surge' as const } : {}), holders, tone: toneOf(w, holders), deathId: d.id, villain: suspect ? { kind: 'tribe', id: suspect } : { kind: 'ground', id: w.sites.find(s => s.id === d.siteId)?.ecologyId ?? d.siteId } };
     tales.push(warning);
     if (warning.villain.kind !== 'tribe') continue;
     const rival = warning.villain.id, heard = firstContactAfter(d.siteId, rival, t);

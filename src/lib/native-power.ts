@@ -1,4 +1,5 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
+import { attemptScore, willOf, markTaking, ATTEMPT_AT } from './native-psyche';
 
 /**
  * Scarcity and power, from what the world already records (nothing is assigned a rank or a ruler).
@@ -38,9 +39,10 @@ export function hungerDrive(w: NativeCivilization, p: NativePerson, room: (siteI
 /** A visitor poorer than the host takes a share of the host's store, scaled by how the two stand. Returns the Taking, or undefined. */
 export function contest(w: NativeCivilization, visitor: NativePerson, host: NativePerson, atSite: string, work: number): Taking | undefined {
   const vs = visitor.store ?? 0, hs = host.store ?? 0; if (visitor.siteId === atSite || host.siteId !== atSite || work <= 0 || hs <= vs) return;
-  const a = standingOf(w, visitor), b = standingOf(w, host), pull = 2 * a / Math.max(1e-6, a + b);
+  if (attemptScore(w, visitor, hs) < ATTEMPT_AT) return; // a character thing: only those driven enough try
+  const a = standingOf(w, visitor) * (0.6 + 0.8 * willOf(w, visitor)), b = standingOf(w, host) * (0.6 + 0.8 * willOf(w, host)), pull = 2 * a / Math.max(1e-6, a + b);
   const amount = Math.min(hs * TAKE_FRACTION * pull, hs - vs); if (amount < TAKE_MIN) return;
-  host.store = hs - amount; visitor.store = vs + amount;
+  host.store = hs - amount; visitor.store = vs + amount; markTaking(visitor, host, amount, hs, standingOf(w, host));
   const t: Taking = { id: `taking:${w.ticks}:${visitor.id}`, tick: w.ticks, takerId: visitor.id, hostId: host.id, fromSite: visitor.siteId, atSite, amount };
   (w.takings ??= []).push(t);
   w.records.push({ id: t.id, parents: [visitor.id, host.id], step: w.ticks, domain: 'usage', process: 'a poorer visitor took from a host\'s store', parts: ['tether'], values: { amount, visitor: a, host: b },

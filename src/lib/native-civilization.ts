@@ -46,6 +46,8 @@ export interface NativePerson {
   genes?: number[]; plastic?: number[]; diedAt?: number; cause?: string;
   /** What hardship has taught (native-power.ts): recent trial met, and craft 0..1 learned under it and from others. */
   trials?: number; craft?: number; scars?: number; copied?: string[];
+  /** Character formed by what happened (native-psyche.ts): attachment security, ressentiment, and a shift in will to power. */
+  attach?: number; resent?: number; willShift?: number;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
