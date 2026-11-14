@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Faster evolutionary and historical overture — current request
+- [ ] Batch civilization growth without changing seeded contacts or histories.
+- [ ] Curate major biological changes, preserve all source addresses, then replay real interpretive milestones.
+- [ ] Verify fresh-world opening, replay controls, saved entry and desktop/mobile presentation.
 ## Playable-world survey loop — current request
 - [x] Step A: additive substrate → camp → anomaly → council contracts; no new simulation behavior.
 - [x] Round 2b trial: contract and full-holder measurement retained (baseline 2/6 social spans); combined changes 2/6 schools, ecology-only 4/6, telling-only 2/6; both behavioral changes reverted, trial logged in `.lovable/world-survey-round-2b.md`.

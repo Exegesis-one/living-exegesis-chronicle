@@ -7,8 +7,8 @@ describe('change-led ink playback', () => {
     expect(nextFrame(frames, 0, ['bare', 'bare', 'bare', 'bloom', 'bloom'])).toEqual({ next: 3, skipped: [1, 2] });
     expect(nextFrame(frames, 3, ['bare', 'bare', 'bare', 'bloom', 'bloom'])).toEqual({ next: 4, skipped: [] });
   });
-  it('holds new ecological changes for 1.1 seconds at the default fourfold speed', () => {
+  it('holds curated ecological changes for 450 milliseconds at the default fourfold speed', () => {
     const f = frames[0]; if (!f) throw new Error('missing frame');
-    expect(frameDuration(f, frames, 0) / 4).toBe(1100);
+    expect(frameDuration(f, frames, 0) / 4).toBe(450);
   });
 });

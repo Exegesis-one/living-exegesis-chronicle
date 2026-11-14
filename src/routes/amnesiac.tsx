@@ -7,6 +7,7 @@ import { emptyAmnesiac } from "@/lib/amnesiac";
 import { canEnterNativeWorld, foundNativeCivilization, growNativeCivilization, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
 import { nativeGenesisHistory, nativeEncounterFrames } from "@/lib/native-genesis";
+import { evolutionaryOverture, historicalOverture } from "@/lib/opening-overture";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
 
 export const Route = createFileRoute("/amnesiac")({
@@ -57,12 +58,12 @@ function Page() {
         const saved = keep;
         if (!replay) { setWorld(saved); return; }
         // Replay: show the recorded descent again from the saved world itself.
-        setHistory(nativeGenesisHistory(saved)); setGrowing(saved); setRecords(nativeEncounterFrames(saved)); setProgress(1); setPrepared(saved); return;
+        setHistory(evolutionaryOverture(saved)); setGrowing(saved); setRecords(historicalOverture(saved)); setProgress(1); setPrepared(saved); return;
       }
       const seed = wanted;
       // A saved world from an older engine that stalled is regrown from its same seed.
       let st = keep && !keep.descent.faults.length && keep.people.length ? keep : foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
-      setHistory(nativeGenesisHistory(st)); setGrowing(st); setProgress(0.35);
+      setHistory(evolutionaryOverture(st)); setGrowing(st); setProgress(0.35);
       await tick();
       // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
       if (st.descent.faults.length) { await saveNativeWorld(st); setBlocked(true); setProgress(1); return; }
@@ -72,15 +73,16 @@ function Page() {
       // Time-sliced: as many contacts as fit in a frame's budget, so the world is ready in seconds, not minutes.
       for (let i = 0; i < MAX;) {
         if (!active) return;
-        if (nativeReadiness(st).ready) break;
-        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 5500) * 0.6));
-        const t0 = performance.now();
-        do { st = growNativeCivilization(st, 8); i += 8; } while (performance.now() - t0 < 30 && i < MAX);
+        if (st.ticks >= 12000 && nativeReadiness(st).ready) break;
+        // One indexed working copy per substantial batch, then yield for animation and controls.
+        const count = Math.min(512, MAX - i);
+        st = growNativeCivilization(st, count); i += count;
+        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 12000) * 0.6));
         await tick();
       }
       if (!active) return;
       await saveNativeWorld(st);
-      setGrowing(st); setRecords(nativeEncounterFrames(st)); setProgress(1);
+      setGrowing(st); setRecords(historicalOverture(st)); setProgress(1);
       if (nativeReadiness(st).ready) setPrepared(st); else {
         setBlocked(true);
         setRecords([...nativeEncounterFrames(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
