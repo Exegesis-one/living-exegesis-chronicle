@@ -25,7 +25,7 @@ export function contestedCauses(all: readonly UnforcedAnomaly[], people: readonl
   return [...by.values()].sort((a, b) => b.anomalies.length * (1 + b.livingHolders.length) - a.anomalies.length * (1 + a.livingHolders.length) || a.causeId.localeCompare(b.causeId));
 }
 
-export type Reading = { stance: 'Keeper of the claim' | 'Ground reading' | 'Partner reading' | 'Doubter'; observations: string[]; available: boolean };
+export type Reading = { stance: 'Founder reading' | 'Ground reading' | 'Teller reading' | 'Skeptical reading'; observations: string[]; available: boolean };
 /** Four readings, each restricted to records already in the folio. A reading is unavailable when its records are absent. */
 export function readingsOf(c: ContestedCause, ground: (siteId: string) => SubstrateProperties | undefined): Reading[] {
   const fails = c.anomalies.filter(a => !a.contradiction.success).length, succ = c.anomalies.length - fails;
@@ -33,9 +33,9 @@ export function readingsOf(c: ContestedCause, ground: (siteId: string) => Substr
   const span = (k: keyof SubstrateProperties) => g.length ? Math.max(...g.map(x => x[k])) - Math.min(...g.map(x => x[k])) : 0;
   const widest = (['hardness', 'porosity', 'saturation'] as const).map(k => [k, span(k)] as const).sort((a, b) => b[1] - a[1])[0]!;
   return [
-    { stance: 'Keeper of the claim', available: c.livingHolders.length > 0, observations: [`${c.livingHolders.length} of ${c.holders.length} holders still live and still hold it`] },
+    { stance: 'Founder reading', available: c.livingHolders.length > 0, observations: [`${c.livingHolders.length} of ${c.holders.length} holders still live and still hold it`] },
     { stance: 'Ground reading', available: c.sites.length > 1 && widest[1] > 0.05, observations: [`contradictions fall on ${c.sites.length} places`, `their ground differs most in ${widest[0]} (spread ${widest[1].toFixed(2)})`] },
-    { stance: 'Partner reading', available: c.causeKind === 'teller', observations: [`${c.kinds.AUTHORITY_BREAKDOWN ?? 0} workings failed while the teller was honoured`] },
-    { stance: 'Doubter', available: c.anomalies.length > 1, observations: [`${fails} failures with the cause present`, ...(succ ? [`${succ} successes without it`] : [])] },
+    { stance: 'Teller reading', available: c.causeKind === 'teller', observations: [`${c.kinds.AUTHORITY_BREAKDOWN ?? 0} workings failed while the teller was honoured`] },
+    { stance: 'Skeptical reading', available: c.anomalies.length > 1, observations: [`${fails} failures with the cause present`, ...(succ ? [`${succ} successes without it`] : [])] },
   ];
 }
