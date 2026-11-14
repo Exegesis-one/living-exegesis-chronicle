@@ -2,11 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
-import { buildEvolutionaryWorld } from "@/lib/evolutionary-world";
-import { emptyAmnesiac } from "@/lib/amnesiac";
-import { canEnterNativeWorld, foundNativeCivilization, growNativeCivilization, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
+import { canEnterNativeWorld, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
-import { nativeGenesisHistory, nativeEncounterFrames } from "@/lib/native-genesis";
 import { evolutionaryOverture, historicalOverture } from "@/lib/opening-overture";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
 
@@ -31,8 +28,6 @@ export const Route = createFileRoute("/amnesiac")({
 /** The onboarding world: proven to reach settlements, schools and recorded contradictions. */
 export const CANONICAL_SEED = 23;
 
-const tick = () => new Promise(r => setTimeout(r, 0));
-
 function Page() {
   const { seed: urlSeed } = Route.useSearch();
   const navigate = useNavigate({ from: "/amnesiac" });
@@ -48,6 +43,7 @@ function Page() {
   const [growing, setGrowing] = useState<NativeCivilization | null>(null);
   useEffect(() => {
     let active = true;
+    let worker: Worker | undefined;
     (async () => {
       const saved = await loadNativeWorld();
       if (!active) return;
@@ -62,34 +58,29 @@ function Page() {
       }
       const seed = wanted;
       // A saved world from an older engine that stalled is regrown from its same seed.
-      let st = keep && !keep.descent.faults.length && keep.people.length ? keep : foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
-      setHistory(evolutionaryOverture(st)); setGrowing(st); setProgress(0.35);
-      await tick();
-      // No reroll or forced sapience: unresolved physical/biological transitions remain visible.
-      if (st.descent.faults.length) { await saveNativeWorld(st); setBlocked(true); setProgress(1); return; }
-      // Contacts continue, two at a time between animation frames, until every inhabitant holds a
-      // web of hundreds of things they can tell of. The cap only guards against a world that cannot.
-      const MAX = 24000;
-      // Time-sliced: as many contacts as fit in a frame's budget, so the world is ready in seconds, not minutes.
-      for (let i = 0; i < MAX;) {
-        if (!active) return;
-        if (st.ticks >= 12000 && nativeReadiness(st).ready) break;
-        // One indexed working copy per substantial batch, then yield for animation and controls.
-        const count = Math.min(512, MAX - i);
-        st = growNativeCivilization(st, count); i += count;
-        setGrowing(st); setProgress(0.35 + Math.min(0.6, (st.ticks / 12000) * 0.6));
-        await tick();
-      }
+      const st = await new Promise<NativeCivilization>((resolve, reject) => {
+        worker = new Worker(new URL('../lib/opening-worker.ts', import.meta.url), { type: 'module' });
+        worker.onerror = () => reject(new Error('Opening preparation failed'));
+        worker.onmessage = (event: MessageEvent<{ kind: string; world?: NativeCivilization; progress?: number }>) => {
+          if (!active) return;
+          const data = event.data;
+          if (data.kind === 'progress') setProgress(data.progress ?? 0.35);
+          if (data.kind === 'initial' && data.world) { setHistory(evolutionaryOverture(data.world)); setGrowing(data.world); setProgress(0.35); }
+          if (data.kind === 'complete' && data.world) { worker?.terminate(); resolve(data.world); }
+          if (data.kind === 'error') reject(new Error('Opening preparation failed'));
+        };
+        worker.postMessage({ seed, existing: keep && !keep.descent.faults.length && keep.people.length ? keep : null });
+      });
       if (!active) return;
       await saveNativeWorld(st);
       setGrowing(st); setRecords(historicalOverture(st)); setProgress(1);
       if (nativeReadiness(st).ready) setPrepared(st); else {
         setBlocked(true);
-        setRecords([...nativeEncounterFrames(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
+        setRecords([...historicalOverture(st), { id: 'culture-unresolved', epoch: 'Unresolved transition', label: 'Individual cultural webs are still incomplete',
           detail: nativeReadiness(st).reasons.join(' '), sourceIds: [], compositions: [], focus: 0, gap: true }]);
       }
     })().catch(() => active && setError("The world could not be opened."));
-    return () => { active = false; };
+    return () => { active = false; worker?.terminate(); };
   }, [run, replay, urlSeed]);
   const restart = (fresh: boolean) => {
     (fresh ? clearNativeWorld() : Promise.resolve()).then(() => {
