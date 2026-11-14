@@ -1,8 +1,9 @@
 # EXEGESIS non-AI update
 ## Frozen ontology and experimental frontier — current request
-- [ ] Document frozen contracts and canonical equations separately from provisional mechanisms and contradicted claims.
-- [ ] Add explicit historical state contracts and passive/primed pressure partition without changing gameplay or existing audit parameters.
-- [ ] Verify state provenance, the pressure identity, boundary and directional relief with targeted regressions.
+- [x] Document frozen contracts and canonical equations separately from provisional mechanisms and contradicted claims in `docs/`; expose unretained decay evidence and the baseline two-temperature implementation gap.
+- [x] Add explicit evidence-bearing historical state contracts and passive/primed pressure partition without changing gameplay or existing audit parameters.
+- [x] Forty-one targeted tests passed for state provenance, the exact pressure identity, 0.04 boundary, directional relief and existing development/activation/geography behavior; documentation links valid and preview build OK.
+- Boundary: frozen means project contract, not scientific validation. No live integration, decay engine, new modules or invented history; architecture rule added under `src/lib/AGENTS.md` because root protected rules exceed its budget.
 ## PhasePressure geography and trade ignition — current request
 - [x] Spatial telemetry (accessibility, cascade reach, clustering, gradients) with tests.
 - [x] Seed 23 ignition test: no contact, one trade artery, full one-hop connectivity.
