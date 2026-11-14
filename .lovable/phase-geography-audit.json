@@ -1,0 +1,104 @@
+{
+  "seed": 23,
+  "posits": {
+    "HOP": 15,
+    "HALF_WIDTH": 8,
+    "GENERATIONS": 30,
+    "latentLowerCutoff": 0.02,
+    "surplusLandscape": "base + 0.025(hum-0.5) - 0.02(h-0.36)"
+  },
+  "telemetry": {
+    "hop": 15,
+    "byPhase": {
+      "active": {
+        "count": 138,
+        "meanGradient": 0.011720009945508394,
+        "medianBoundaryDistance": 27.723158102538914
+      },
+      "latent": {
+        "count": 132,
+        "meanGradient": 0.007159840725452613,
+        "medianBoundaryDistance": 24.138583676342158
+      },
+      "sub-sapient": {
+        "count": 730,
+        "meanGradient": 0.003190013603406408,
+        "medianBoundaryDistance": 22.864677305796327
+      }
+    },
+    "latentClarkEvansR": 1.05301776984072,
+    "latentWithinOneHop": 116,
+    "hairTriggerWithinOneHop": 3,
+    "potential": {
+      "phasePressure": 39.02022443921102,
+      "activationAccessibility": 0.7191573511230727,
+      "cascadePotential": 0.9999999999999997
+    }
+  },
+  "deficitHistogram": {
+    "ΔS<=0.01 (ignitable by +0.01)": 19,
+    "ΔS>0.01": 113
+  },
+  "corridor": {
+    "latentsInCorridor": 23,
+    "ignitableInCorridor": 8
+  },
+  "scenarios": [
+    {
+      "name": "no-contact",
+      "contacts": 0,
+      "activations": 0,
+      "secondaryActivations": 0,
+      "activationsByGeneration": {},
+      "meanDistanceFromSource": 0,
+      "pressureStart": 39.02022443921102,
+      "pressureEnd": 39.02022443921102,
+      "latentEnd": 132,
+      "assumptions": {
+        "installationGenerations": 2,
+        "retainedPreservationSavings": 0.01,
+        "sourceEnergyTransfer": 0,
+        "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+      }
+    },
+    {
+      "name": "trade-artery",
+      "contacts": 136,
+      "activations": 0,
+      "secondaryActivations": 0,
+      "activationsByGeneration": {},
+      "meanDistanceFromSource": 0,
+      "pressureStart": 39.02022443921102,
+      "pressureEnd": 44.32944341949954,
+      "latentEnd": 132,
+      "assumptions": {
+        "installationGenerations": 2,
+        "retainedPreservationSavings": 0.01,
+        "sourceEnergyTransfer": 0,
+        "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+      }
+    },
+    {
+      "name": "full-hop-connectivity",
+      "contacts": 1396,
+      "activations": 19,
+      "secondaryActivations": 16,
+      "activationsByGeneration": {
+        "2": 3,
+        "4": 5,
+        "6": 7,
+        "8": 4
+      },
+      "meanDistanceFromSource": 11.643232406612228,
+      "pressureStart": 39.02022443921102,
+      "pressureEnd": 69.61846797562805,
+      "latentEnd": 113,
+      "assumptions": {
+        "installationGenerations": 2,
+        "retainedPreservationSavings": 0.01,
+        "sourceEnergyTransfer": 0,
+        "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+      }
+    }
+  ]
+}

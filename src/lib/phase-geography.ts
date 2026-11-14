@@ -6,7 +6,7 @@ import { phasePressureOf, DEFAULT_PHASE_SENSITIVITY, type CivilizationalPhase } 
 
 export interface LocatedPopulation { readonly id: string; readonly x: number; readonly y: number; readonly phase: CivilizationalPhase; readonly surplus: number }
 export interface BoundaryPoint { readonly x: number; readonly y: number }
-export interface PhaseGroupStats { count: number; meanGradient: number; medianBoundaryDistance: number; meanElevationProxy?: never }
+export interface PhaseGroupStats { count: number; meanGradient: number; medianBoundaryDistance: number }
 export interface WorldHistoricalPotential {
   /** Latent-only sum of exp(-k ΔS) (phase-pressure.ts). */
   phasePressure: number;
