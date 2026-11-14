@@ -17,6 +17,8 @@ export interface NativeReceipt {
   response: 'repair' | 'coordinate' | 'repeat'; outcome: number;
   /** Where the contact happened, when the actor had walked to another site. */
   visitSiteId?: string;
+  /** Site at the executed contact, independent of subsequent moves. */
+  siteId?: string;
 }
 export interface NativePractice {
   id: string; referent: string; parentIds: string[]; sequence: string[];
@@ -70,6 +72,8 @@ export interface NativeCivilization {
   bonds?: import('./native-kinship').Bond[]; affinity?: Record<string, number>;
   /** Times a poorer visitor took from a host's store (native-power.ts). */
   takings?: import('./native-power').Taking[];
+  /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
+  routingMode?: 'brownian' | 'index';
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals
@@ -295,7 +299,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful ? (tool?.values['yield'] ?? 0.3) : 0;
   const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
   const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
-    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, ...(away ? { visitSiteId: away.id } : {}) };
+    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(away ? { visitSiteId: away.id } : {}) };
   w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
   const taught = playful ? practice.sequence : form;
   actor.known[referent] = { form: [...taught], receiptId: id };
