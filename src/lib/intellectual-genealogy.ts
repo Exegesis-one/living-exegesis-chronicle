@@ -15,7 +15,7 @@ export interface Genealogy {
   creditedBy: { id: string; count: number }[];
   stances: { causeId: string; stance: Reading['stance'] }[];
   /** In this controversy: holds the cause on one practice and a rival on another, the rival's id. */
-  turnedFrom?: { etiologyId: string; rivalCauseId: string };
+  turnedFrom?: { etiologyId: string; rivalCauseId: string } | undefined;
 }
 
 export function memberIndex(causes: readonly ContestedCause[], people: readonly NativePerson[]) {
