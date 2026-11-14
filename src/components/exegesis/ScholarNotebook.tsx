@@ -5,6 +5,9 @@ import { detectAnomalies } from '@/lib/anomaly-archive';
 import { siteGround } from '@/lib/caf/world-survey';
 import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
 import { contestedCauses, readingsOf } from '@/lib/contested-causes';
+import { commentaryOf, type CommentaryKind } from '@/lib/commentary-record';
+
+const MOVE: Record<CommentaryKind, string> = { receipt: 'Receipt', formation: 'Attribution', ritualization: 'Outlives its holder', contradiction: 'Contradiction', school_split: 'Schools divide', qualification: 'Qualification', normative_ruling: 'Ruling', preserved_dissent: 'Dissent kept', minority_revival: 'Revival' };
 
 // Read-only folio over the anomaly archive: claim, contradicting receipt, ground, related cases, open questions.
 // Nothing here concludes; every line points at an existing record.
@@ -108,7 +111,9 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
           <ul className="mt-2 space-y-1 text-sm">{readingsOf(c, s => ground.get(s)).map(r => <li key={r.stance} className={r.available ? '' : 'text-muted-foreground'}><strong>{r.stance}:</strong> {r.available ? r.observations.join('; ') : 'the record holds nothing for this reading yet'}</li>)}</ul>
         </section>
         <section><h4 className="font-semibold">Commentary record</h4>
-          <p className="text-sm text-muted-foreground">No council has yet sat on this controversy. Rulings will be added here beside the dissent they set aside; nothing above is ever removed.</p>
+          <p className="text-sm text-muted-foreground">Each move as the records show it, oldest first. Nothing here is ever removed; later rulings are added beside the dissent they set aside.</p>
+          <ol className="mt-2 space-y-1 border-l border-border pl-3 text-sm">{commentaryOf(c, world.people, id => ep(id)?.tick, nameOf).map(m => <li key={m.id}><span className="text-muted-foreground">Tick {m.tick} · {MOVE[m.kind]}:</span> {g_(m.gloss)} {m.citedEntryIds.slice(0, 1).map(r => <Button key={r} variant="link" className="h-auto p-0" onClick={() => onOpen(r)}>[{r}]</Button>)}</li>)}
+            <li className="text-muted-foreground">No council has yet sat on this controversy.</li></ol>
         </section>
       </article>
     </div>;
