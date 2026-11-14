@@ -12,7 +12,7 @@
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
 import { shapeAttachment, fadeCharacter, attachOf } from './native-psyche';
-import { LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
+import { LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, noteLife, craftOf, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
@@ -60,7 +60,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p)) { meetTrial(p, 0.4); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p)) { meetTrial(p, 0.4); noteLife(w, 'wound', p, 0.4); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
     const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
     p.store = Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) + gain);
@@ -76,12 +76,12 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   }
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
-  learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks);
+  for (const { learner, model } of learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks)) noteLife(w, 'craft', learner, craftOf(learner), model.id);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
   if (e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
-  for (const c of [a, b]) shapeAttachment(c, went, c.bornAt !== undefined && w.ticks - c.bornAt < LEARNING_PERIOD);
+  for (const c of [a, b]) if (shapeAttachment(c, went, c.bornAt !== undefined && w.ticks - c.bornAt < LEARNING_PERIOD)) noteLife(w, 'imprint', c, attachOf(c));
   const aff = (w.affinity ??= {}), ab = `${a.id}>${b.id}`, ba = `${b.id}>${a.id}`;
   aff[ab] = (aff[ab] ?? 0) * (0.9 + 0.09 * memA) + 0.3 * went * (0.6 + 0.8 * socA) * (a.health < 0.3 ? 0.3 : 1);
   aff[ba] = (aff[ba] ?? 0) * (0.9 + 0.09 * memB) + 0.3 * went * (0.6 + 0.8 * socB) * (b.health < 0.3 ? 0.3 : 1);

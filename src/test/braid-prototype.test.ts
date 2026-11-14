@@ -14,6 +14,14 @@ describe('sparse braid prototype (Seed 23, 1000 ticks)', () => {
     for (const t of w.takings ?? []) expect(ids.has(t.id)).toBe(true);
     for (const p of w.people) if (p.diedAt !== undefined) expect(ids.has(`death:${p.id}`)).toBe(true);
   });
+  it('keeps every wound, adopted craft and imprint as a knot', () => {
+    const ids = new Set(b.knots.map(k => k.id)); expect((w.lifeEvents ?? []).length).toBeGreaterThan(0);
+    for (const l of w.lifeEvents ?? []) expect(ids.has(l.id)).toBe(true);
+    expect(new Set((w.lifeEvents ?? []).map(l => l.kind)).size).toBeGreaterThan(1);
+  });
+  it('is markedly smaller than the contact ledger', () => {
+    expect(JSON.stringify(b).length).toBeLessThan(0.6 * JSON.stringify(w.episodes).length);
+  });
   it('recalls every ledger life event for every person', () => {
     for (const p of w.people) expect(auditLife(w, b, p.id).missing).toEqual([]);
   });

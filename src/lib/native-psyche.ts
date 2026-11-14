@@ -17,7 +17,12 @@ export const resentOf = (p: NativePerson) => p.resent ?? 0;
 export const willOf = (w: NativeCivilization, p: NativePerson) => clamp(0.5 * express(w, p, 'branching') + 0.5 * express(w, p, 'size') + (p.willShift ?? 0));
 
 /** In the learning years, contact warmth (`went`, -1..1) pulls attachment toward how warm it was. `young` says whether youth is still on. */
-export function shapeAttachment(p: NativePerson, went: number, young: boolean) { if (young) p.attach = attachOf(p) + ATTACH_RATE * ((0.5 + 0.5 * went) - attachOf(p)); }
+/** Returns true once, when youth ends for a person who has had one: the moment attachment is frozen (an imprint). */
+export function shapeAttachment(p: NativePerson, went: number, young: boolean): boolean {
+  if (young) { p.attach = attachOf(p) + ATTACH_RATE * ((0.5 + 0.5 * went) - attachOf(p)); return false; }
+  if (p.bornAt !== undefined && !p.imprinted) { p.imprinted = true; return true; }
+  return false;
+}
 export function fadeCharacter(p: NativePerson) { if (p.resent) p.resent *= RESENT_FADE; if (p.willShift) p.willShift *= WILL_FADE; }
 /** Would this visitor try to take from this host? A drive built of will, distrust and need. */
 export function attemptScore(w: NativeCivilization, visitor: NativePerson, hostStore: number): number {

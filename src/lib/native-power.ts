@@ -88,16 +88,19 @@ export const LEARNING_PERIOD = 500;
 const learning = (p: NativePerson, now: number) => p.bornAt !== undefined && now - p.bornAt < LEARNING_PERIOD;
 /** After a contact that worked, a young learner takes on the other's skill as a copy with error (keeping the best copy so far, so each follows the most skilled model they meet, as in Henrich's best-model assumption).
  *  Grown people keep what they learned. `u` is a deterministic uniform in (0,1); `memory` is 0..1 for the learner. */
-export function learnCraft(a: NativePerson, b: NativePerson, success: boolean, u: number, memory: (p: NativePerson) => number, now: number) {
-  if (!success) return;
+export function learnCraft(a: NativePerson, b: NativePerson, success: boolean, u: number, memory: (p: NativePerson) => number, now: number): { learner: NativePerson; model: NativePerson }[] {
+  const adopted: { learner: NativePerson; model: NativePerson }[] = [];
+  if (!success) return adopted;
   const once = [[a, b, u], [b, a, (u * 7919) % 1]] as const;
   for (const [learner, model, uu] of once) {
     if (!learning(learner, now) || learner.copied?.includes(model.id)) continue;
     (learner.copied ??= []).push(model.id); // one copy per model: skill gain comes from meeting more models, not re-drawing the same one
     const g = -Math.log(-Math.log(Math.min(1 - 1e-9, Math.max(1e-9, uu || 0.5))));
     // Young learners hold on to the best model they have copied so far: they follow the most skilled one they meet.
-    learner.craft = Math.min(1, Math.max(craftOf(learner), craftOf(model) - ALPHA * (1 - memory(learner)) + BETA * g));
+    const before = craftOf(learner); learner.craft = Math.min(1, Math.max(before, craftOf(model) - ALPHA * (1 - memory(learner)) + BETA * g));
+    if (learner.craft > before) adopted.push({ learner, model });
   }
+  return adopted;
 }
 export const craftYield = (p: NativePerson) => 1 + CRAFT_YIELD * craftOf(p);
 export const craftShelter = (p: NativePerson) => 1 - CRAFT_SHELTER * craftOf(p);
@@ -105,4 +108,10 @@ export const craftShelter = (p: NativePerson) => 1 - CRAFT_SHELTER * craftOf(p);
 export function craftBySite(w: NativeCivilization) {
   return Object.fromEntries(w.sites.map(s => { const here = w.people.filter(p => alive(p) && p.siteId === s.id); const m = (f: (p: NativePerson) => number) => here.length ? here.reduce((x, p) => x + f(p), 0) / here.length : 0;
     return [s.id, { n: here.length, craft: m(craftOf), trials: m(p => p.trials ?? 0), scars: m(p => p.scars ?? 0) }]; }));
+}
+
+/** A state-changing event in one life. Kept sparse on purpose: these are the only things that alter a person's traits, so they are what a braid must remember. */
+export interface LifeEvent { id: string; tick: number; kind: 'wound' | 'craft' | 'imprint'; personId: string; siteId: string; other?: string; value: number }
+export function noteLife(w: NativeCivilization, kind: LifeEvent['kind'], p: NativePerson, value: number, other?: string) {
+  (w.lifeEvents ??= []).push({ id: `${kind}:${w.ticks}:${p.id}`, tick: w.ticks, kind, personId: p.id, siteId: p.siteId, ...(other ? { other } : {}), value: Math.round(value * 1000) / 1000 });
 }

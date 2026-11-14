@@ -2,7 +2,7 @@
 // It PROJECTS an already-grown NativeCivilization into two stores and nothing else, then audits
 // whether a life, a contested contact and a material can be reconstructed from them alone.
 // Engine posits (ours, not research): a contact is a knot only when someone first meets a referent
-// or the received form differed from the shown one; births, deaths, bonds and takings are always
+// or the received form differed from the shown one (strict: the world's first sign about it); wounds, adopted craft and the end-of-youth imprint (w.lifeEvents) are always knots; births, deaths, bonds and takings are always
 // knots. Everything else is folded into worldline segments.
 import type { NativeCivilization, NativeReceipt } from './native-civilization';
 import { nativeConcepts } from './native-civilization';
@@ -46,8 +46,8 @@ export function projectBraid(w: NativeCivilization): Braid {
   };
   for (const e of w.episodes) {
     const loc = e.visitSiteId ?? home.get(e.actor) ?? 'unknown';
-    const first = [e.actor, e.listener].filter(p => !met.has(`${p}|${e.referent}`));
-    first.forEach(p => met.add(`${p}|${e.referent}`));
+    // Strict first meeting: the first time anyone in the world signs about a referent. A person's later firsts are folded into their segments.
+    const first = met.has(e.referent) ? [] : [e.actor, e.listener]; met.add(e.referent);
     const garbled = e.received.join() !== e.form.join();
     if (first.length || garbled) knots.push({ id: e.id, tick: e.tick, participants: [e.actor, e.listener, e.referent], location: loc,
       physicalOutcome: [first.length ? `first-meeting:${first.join('+')}` : '', garbled ? 'received-differs' : '', e.success ? 'success' : 'failure'].filter(Boolean).join(';') });
@@ -59,6 +59,7 @@ export function projectBraid(w: NativeCivilization): Braid {
     if (p.diedAt !== undefined) knots.push({ id: `death:${p.id}`, tick: p.diedAt, participants: [p.id], physicalOutcome: `death:${p.cause ?? 'unrecorded'}`, location: p.siteId });
   }
   for (const b of w.bonds ?? []) knots.push({ id: `bond:${b.a}:${b.b}:${b.tick}`, tick: b.tick, participants: [b.a, b.b], physicalOutcome: b.moved ? `bond;moved:${b.moved}` : 'bond', location: b.siteId });
+  for (const l of w.lifeEvents ?? []) knots.push({ id: l.id, tick: l.tick, participants: [l.personId, ...(l.other ? [l.other] : [])], physicalOutcome: `${l.kind}:${l.value}`, location: l.siteId });
   for (const t of w.takings ?? []) knots.push({ id: t.id, tick: t.tick, participants: [t.takerId, t.hostId], physicalOutcome: `taking:${t.amount.toFixed(2)}`, location: t.atSite });
   knots.sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id));
   return { worldlines, knots };
