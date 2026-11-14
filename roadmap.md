@@ -1,4 +1,7 @@
 # EXEGESIS non-AI update
+## PhasePressure geography and trade ignition — current request
+- [x] Spatial telemetry (accessibility, cascade reach, clustering, gradients) with tests.
+- [x] Seed 23 ignition test: no contact, one trade artery, full one-hop connectivity.
 ## World PhasePressure and activation cascade — current request
 - [x] Formalize latent-only exponential pressure, preserving the 0.04 boundary and explicit population identities; provisional k=100 remains caller-adjustable, with count and mean reported separately.
 - [x] Run the specified ten-generation pair and no-contact control plus a twenty-generation chain: pair activates at generation 2; eight near populations activate at generations 2–16; three deep populations remain latent.
