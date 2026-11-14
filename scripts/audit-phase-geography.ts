@@ -54,10 +54,11 @@ const scenario = (name: string, contacts: PreservationContact[]) => {
     pressureStart: run.timeline[0]!.pressure.worldPhasePressure, pressureEnd: run.timeline.at(-1)!.pressure.worldPhasePressure,
     latentEnd: run.timeline.at(-1)!.pressure.latentCount, assumptions: run.assumptions };
 };
+const corridorActives = act.filter(p => offAxis(p) <= HALF_WIDTH).length;
 const corridorLatents = lat.filter(p => offAxis(p) <= HALF_WIDTH);
 const out = { seed: 23, posits: { HOP, HALF_WIDTH, GENERATIONS, latentLowerCutoff: 0.02, surplusLandscape: 'base + 0.025(hum-0.5) - 0.02(h-0.36)' },
   telemetry, deficitHistogram: { 'ΔS<=0.01 (ignitable by +0.01)': lat.filter(p => SURVIVAL_FLOOR - p.surplus <= 0.01).length, 'ΔS>0.01': lat.filter(p => SURVIVAL_FLOOR - p.surplus > 0.01).length },
-  corridor: { latentsInCorridor: corridorLatents.length, ignitableInCorridor: corridorLatents.filter(p => SURVIVAL_FLOOR - p.surplus <= 0.01).length },
+  corridor: { activesInCorridor: corridorActives, latentsInCorridor: corridorLatents.length, ignitableInCorridor: corridorLatents.filter(p => SURVIVAL_FLOOR - p.surplus <= 0.01).length },
   scenarios: [scenario('no-contact', []), scenario('trade-artery', edges(p => offAxis(p) <= HALF_WIDTH)), scenario('full-hop-connectivity', edges(() => true))] };
 writeFileSync('.lovable/phase-geography-audit.json', JSON.stringify(out, null, 2));
 console.log(JSON.stringify({ ...out, scenarios: out.scenarios.map(({ assumptions, ...s }) => s) }, null, 2));
