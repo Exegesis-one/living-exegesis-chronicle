@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Frozen ontology and experimental frontier — current request
+- [ ] Document frozen contracts and canonical equations separately from provisional mechanisms and contradicted claims.
+- [ ] Add explicit historical state contracts and passive/primed pressure partition without changing gameplay or existing audit parameters.
+- [ ] Verify state provenance, the pressure identity, boundary and directional relief with targeted regressions.
 ## PhasePressure geography and trade ignition — current request
 - [x] Spatial telemetry (accessibility, cascade reach, clustering, gradients) with tests.
 - [x] Seed 23 ignition test: no contact, one trade artery, full one-hop connectivity.
