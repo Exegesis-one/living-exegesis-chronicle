@@ -1,0 +1,6051 @@
+{
+  "kind": "controlled-synthetic-audit",
+  "pair": {
+    "assumptions": {
+      "installationGenerations": 2,
+      "retainedPreservationSavings": 0.01,
+      "sourceEnergyTransfer": 0,
+      "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+    },
+    "births": [
+      {
+        "generation": 2,
+        "populationId": "deepcraft-hermit",
+        "sourceId": "memory-keeper",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      }
+    ],
+    "timeline": [
+      {
+        "generation": 0,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 1,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 2,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 3,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 4,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 5,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 6,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 7,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 8,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 9,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      },
+      {
+        "generation": 10,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0,
+          "meanActivationPotential": 0,
+          "latentCount": 0,
+          "contributions": []
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          }
+        ]
+      }
+    ]
+  },
+  "noContact": {
+    "assumptions": {
+      "installationGenerations": 2,
+      "retainedPreservationSavings": 0.01,
+      "sourceEnergyTransfer": 0,
+      "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+    },
+    "births": [],
+    "timeline": [
+      {
+        "generation": 0,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 1,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 2,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 3,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 4,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 5,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 6,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 7,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 8,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 9,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 10,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6065306597126335,
+          "meanActivationPotential": 0.6065306597126335,
+          "latentCount": 1,
+          "contributions": [
+            {
+              "id": "deepcraft-hermit",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deepcraft-hermit",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      }
+    ]
+  },
+  "cascade": {
+    "assumptions": {
+      "installationGenerations": 2,
+      "retainedPreservationSavings": 0.01,
+      "sourceEnergyTransfer": 0,
+      "limitation": "Assumed preservation savings and contact availability; no material costs, demographic change, or institutional formation simulated."
+    },
+    "births": [
+      {
+        "generation": 2,
+        "populationId": "near:0",
+        "sourceId": "memory-keeper",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 4,
+        "populationId": "near:1",
+        "sourceId": "near:0",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 6,
+        "populationId": "near:2",
+        "sourceId": "near:1",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 8,
+        "populationId": "near:3",
+        "sourceId": "near:2",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 10,
+        "populationId": "near:4",
+        "sourceId": "near:3",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 12,
+        "populationId": "near:5",
+        "sourceId": "near:4",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 14,
+        "populationId": "near:6",
+        "sourceId": "near:5",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      },
+      {
+        "generation": 16,
+        "populationId": "near:7",
+        "sourceId": "near:6",
+        "origin": "activation",
+        "surplusBefore": 0.035,
+        "surplusAfter": 0.045000000000000005
+      }
+    ],
+    "timeline": [
+      {
+        "generation": 0,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 4.852615507113329,
+          "meanActivationPotential": 0.4411468642830299,
+          "latentCount": 11,
+          "contributions": [
+            {
+              "id": "near:0",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:1",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 1,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 4.852615507113329,
+          "meanActivationPotential": 0.4411468642830299,
+          "latentCount": 11,
+          "contributions": [
+            {
+              "id": "near:0",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:1",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 2,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 4.246084847400696,
+          "meanActivationPotential": 0.4246084847400696,
+          "latentCount": 10,
+          "contributions": [
+            {
+              "id": "near:1",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 3,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 4.246084847400696,
+          "meanActivationPotential": 0.4246084847400696,
+          "latentCount": 10,
+          "contributions": [
+            {
+              "id": "near:1",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 4,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 3.639554187688061,
+          "meanActivationPotential": 0.40439490974311787,
+          "latentCount": 9,
+          "contributions": [
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 5,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 3.639554187688061,
+          "meanActivationPotential": 0.40439490974311787,
+          "latentCount": 9,
+          "contributions": [
+            {
+              "id": "near:2",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 6,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 3.0330235279754274,
+          "meanActivationPotential": 0.3791279409969284,
+          "latentCount": 8,
+          "contributions": [
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 7,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 3.0330235279754274,
+          "meanActivationPotential": 0.3791279409969284,
+          "latentCount": 8,
+          "contributions": [
+            {
+              "id": "near:3",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 8,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 2.4264928682627938,
+          "meanActivationPotential": 0.34664183832325624,
+          "latentCount": 7,
+          "contributions": [
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 9,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 2.4264928682627938,
+          "meanActivationPotential": 0.34664183832325624,
+          "latentCount": 7,
+          "contributions": [
+            {
+              "id": "near:4",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 10,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 1.8199622085501608,
+          "meanActivationPotential": 0.30332703475836015,
+          "latentCount": 6,
+          "contributions": [
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 11,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 1.8199622085501608,
+          "meanActivationPotential": 0.30332703475836015,
+          "latentCount": 6,
+          "contributions": [
+            {
+              "id": "near:5",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 12,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 1.2134315488375274,
+          "meanActivationPotential": 0.24268630976750546,
+          "latentCount": 5,
+          "contributions": [
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 13,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 1.2134315488375274,
+          "meanActivationPotential": 0.24268630976750546,
+          "latentCount": 5,
+          "contributions": [
+            {
+              "id": "near:6",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 14,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6069008891248935,
+          "meanActivationPotential": 0.15172522228122337,
+          "latentCount": 4,
+          "contributions": [
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 15,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.6069008891248935,
+          "meanActivationPotential": 0.15172522228122337,
+          "latentCount": 4,
+          "contributions": [
+            {
+              "id": "near:7",
+              "surplus": 0.035,
+              "deficit": 0.0049999999999999975,
+              "potential": 0.6065306597126335
+            },
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.035
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 1,
+            "commissioned": false
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 16,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.0003702294122600387,
+          "meanActivationPotential": 0.00012340980408667956,
+          "latentCount": 3,
+          "contributions": [
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 17,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.0003702294122600387,
+          "meanActivationPotential": 0.00012340980408667956,
+          "latentCount": 3,
+          "contributions": [
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 18,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.0003702294122600387,
+          "meanActivationPotential": 0.00012340980408667956,
+          "latentCount": 3,
+          "contributions": [
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 19,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.0003702294122600387,
+          "meanActivationPotential": 0.00012340980408667956,
+          "latentCount": 3,
+          "contributions": [
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      },
+      {
+        "generation": 20,
+        "pressure": {
+          "boundary": 0.04,
+          "sensitivity": 100,
+          "worldPhasePressure": 0.0003702294122600387,
+          "meanActivationPotential": 0.00012340980408667956,
+          "latentCount": 3,
+          "contributions": [
+            {
+              "id": "deep:0",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:1",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            },
+            {
+              "id": "deep:2",
+              "surplus": -0.05,
+              "deficit": 0.09,
+              "potential": 0.00012340980408667956
+            }
+          ]
+        },
+        "populations": [
+          {
+            "id": "memory-keeper",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "second-active",
+            "phase": "active",
+            "vector": [
+              0.33,
+              0.68,
+              0.81,
+              0.67,
+              0.25
+            ],
+            "potentialBasin": "memory-keeper",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "near:0",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:1",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:2",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:3",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:4",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:5",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:6",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "near:7",
+            "phase": "active",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              0.045000000000000005
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 2,
+            "commissioned": true
+          },
+          {
+            "id": "deep:0",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:1",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          },
+          {
+            "id": "deep:2",
+            "phase": "latent",
+            "vector": [
+              0.73,
+              0.22,
+              0.74,
+              0.33,
+              -0.05
+            ],
+            "potentialBasin": "deepcraft-hermit",
+            "exposure": 0,
+            "commissioned": false
+          }
+        ]
+      }
+    ]
+  },
+  "calibration": [
+    {
+      "k": 25,
+      "deep100": 10.539922456186442,
+      "near100": 95.12294245007135
+    },
+    {
+      "k": 50,
+      "deep100": 1.1108996538242286,
+      "near100": 90.4837418035958
+    },
+    {
+      "k": 100,
+      "deep100": 0.012340980408667938,
+      "near100": 81.87307530779819
+    },
+    {
+      "k": 200,
+      "deep100": 0.0000015229979744712666,
+      "near100": 67.032004603564
+    }
+  ]
+}
