@@ -1,0 +1,865 @@
+{
+  "worlds": {
+    "thin-gas/silica": [
+      {
+        "seed": 1,
+        "lineages": 4845,
+        "living": 57,
+        "surviving_clades": 2,
+        "basinCount": 8,
+        "basinEntropy": 2.8887081510442463,
+        "basinEntropyNorm": 0.49524474900593574,
+        "escapeRate": 0.8088144009931719,
+        "basinsEverSeen": 119,
+        "persistentBasins": 82,
+        "medianBasinSpan": 311,
+        "convergentAttractors": 3,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.498
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.793
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.334
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.679
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.808
+          },
+          "manipulation": {
+            "module": "manipulation:precision-grasp",
+            "share": 0.583
+          }
+        },
+        "maxTierShare": 0.8076367389060887,
+        "extinctions": 4788
+      },
+      {
+        "seed": 2,
+        "lineages": 5144,
+        "living": 57,
+        "surviving_clades": 2,
+        "basinCount": 11,
+        "basinEntropy": 3.2698336551187936,
+        "basinEntropyNorm": 0.5605855154440157,
+        "escapeRate": 0.8238503507404521,
+        "basinsEverSeen": 125,
+        "persistentBasins": 87,
+        "medianBasinSpan": 315,
+        "convergentAttractors": 3,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.422
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.589
+          },
+          "support": {
+            "module": "support:mineral-composite",
+            "share": 0.503
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.685
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.679
+          },
+          "manipulation": {
+            "module": "manipulation:precision-grasp",
+            "share": 0.382
+          }
+        },
+        "maxTierShare": 0.6846811819595645,
+        "extinctions": 5087
+      },
+      {
+        "seed": 3,
+        "lineages": 5127,
+        "living": 58,
+        "surviving_clades": 1,
+        "basinCount": 11,
+        "basinEntropy": 3.105508450365357,
+        "basinEntropyNorm": 0.5301328995345651,
+        "escapeRate": 0.8717497556207233,
+        "basinsEverSeen": 122,
+        "persistentBasins": 81,
+        "medianBasinSpan": 295,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.371
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.602
+          },
+          "support": {
+            "module": "support:mineral-composite",
+            "share": 0.556
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.459
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.698
+          },
+          "manipulation": {
+            "module": "manipulation:precision-grasp",
+            "share": 0.477
+          }
+        },
+        "maxTierShare": 0.6982640920616345,
+        "extinctions": 5069
+      },
+      {
+        "seed": 23,
+        "lineages": 4567,
+        "living": 57,
+        "surviving_clades": 1,
+        "basinCount": 10,
+        "basinEntropy": 3.0610298080636023,
+        "basinEntropyNorm": 0.524787849698883,
+        "escapeRate": 0.8590559824368825,
+        "basinsEverSeen": 124,
+        "persistentBasins": 93,
+        "medianBasinSpan": 321,
+        "convergentAttractors": 7,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.419
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.543
+          },
+          "support": {
+            "module": "support:mineral-composite",
+            "share": 0.396
+          },
+          "transport": {
+            "module": "transport:pulsing-cavities",
+            "share": 0.621
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.461
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.63
+          }
+        },
+        "maxTierShare": 0.6303919421940004,
+        "extinctions": 4510
+      },
+      {
+        "seed": 99,
+        "lineages": 5187,
+        "living": 58,
+        "surviving_clades": 1,
+        "basinCount": 10,
+        "basinEntropy": 3.188637826584148,
+        "basinEntropyNorm": 0.544323689209017,
+        "escapeRate": 0.837487922705314,
+        "basinsEverSeen": 124,
+        "persistentBasins": 87,
+        "medianBasinSpan": 317,
+        "convergentAttractors": 3,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.347
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.749
+          },
+          "support": {
+            "module": "support:mineral-composite",
+            "share": 0.403
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.629
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.778
+          },
+          "manipulation": {
+            "module": "manipulation:precision-grasp",
+            "share": 0.619
+          }
+        },
+        "maxTierShare": 0.7784846732215154,
+        "extinctions": 5129
+      }
+    ],
+    "thin-gas/silica (seed-JSD mean)": 0.0142,
+    "abyss/ferrous": [
+      {
+        "seed": 1,
+        "lineages": 4851,
+        "living": 55,
+        "surviving_clades": 2,
+        "basinCount": 15,
+        "basinEntropy": 3.5325686350444725,
+        "basinEntropyNorm": 0.611027303279631,
+        "escapeRate": 0.8536887786732796,
+        "basinsEverSeen": 135,
+        "persistentBasins": 92,
+        "medianBasinSpan": 318,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.416
+          },
+          "organization": {
+            "module": "organization:radial",
+            "share": 0.297
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.812
+          },
+          "transport": {
+            "module": "transport:branching-distribution",
+            "share": 0.557
+          },
+          "sensing": {
+            "module": "sensing:distributed",
+            "share": 0.562
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.836
+          }
+        },
+        "maxTierShare": 0.8359101216244074,
+        "extinctions": 4796
+      },
+      {
+        "seed": 2,
+        "lineages": 4476,
+        "living": 57,
+        "surviving_clades": 2,
+        "basinCount": 11,
+        "basinEntropy": 3.311156911640267,
+        "basinEntropyNorm": 0.5676700406829834,
+        "escapeRate": 0.8187724014336918,
+        "basinsEverSeen": 135,
+        "persistentBasins": 81,
+        "medianBasinSpan": 266,
+        "convergentAttractors": 8,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.376
+          },
+          "organization": {
+            "module": "organization:radial",
+            "share": 0.451
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.812
+          },
+          "transport": {
+            "module": "transport:branching-distribution",
+            "share": 0.454
+          },
+          "sensing": {
+            "module": "sensing:pan-surface",
+            "share": 0.485
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.775
+          }
+        },
+        "maxTierShare": 0.8121090259159964,
+        "extinctions": 4419
+      },
+      {
+        "seed": 3,
+        "lineages": 4618,
+        "living": 57,
+        "surviving_clades": 2,
+        "basinCount": 13,
+        "basinEntropy": 3.5172757018337397,
+        "basinEntropyNorm": 0.6030073759821112,
+        "escapeRate": 0.8803734259661311,
+        "basinsEverSeen": 137,
+        "persistentBasins": 91,
+        "medianBasinSpan": 306,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.322
+          },
+          "organization": {
+            "module": "organization:radial",
+            "share": 0.341
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.767
+          },
+          "transport": {
+            "module": "transport:branching-distribution",
+            "share": 0.3
+          },
+          "sensing": {
+            "module": "sensing:distributed",
+            "share": 0.676
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.583
+          }
+        },
+        "maxTierShare": 0.7665656128194023,
+        "extinctions": 4561
+      },
+      {
+        "seed": 23,
+        "lineages": 4723,
+        "living": 58,
+        "surviving_clades": 3,
+        "basinCount": 10,
+        "basinEntropy": 3.170264246002192,
+        "basinEntropyNorm": 0.541187185250189,
+        "escapeRate": 0.8359159414137126,
+        "basinsEverSeen": 140,
+        "persistentBasins": 87,
+        "medianBasinSpan": 276,
+        "convergentAttractors": 3,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.373
+          },
+          "organization": {
+            "module": "organization:radial",
+            "share": 0.289
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.685
+          },
+          "transport": {
+            "module": "transport:pulsing-cavities",
+            "share": 0.366
+          },
+          "sensing": {
+            "module": "sensing:pan-surface",
+            "share": 0.63
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.638
+          }
+        },
+        "maxTierShare": 0.6851577387253864,
+        "extinctions": 4665
+      },
+      {
+        "seed": 99,
+        "lineages": 3969,
+        "living": 60,
+        "surviving_clades": 3,
+        "basinCount": 10,
+        "basinEntropy": 3.1134908044427525,
+        "basinEntropyNorm": 0.5270947132079066,
+        "escapeRate": 0.829921657821582,
+        "basinsEverSeen": 137,
+        "persistentBasins": 65,
+        "medianBasinSpan": 174,
+        "convergentAttractors": 7,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:compartmental-accretion",
+            "share": 0.538
+          },
+          "organization": {
+            "module": "organization:radial",
+            "share": 0.315
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.752
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.359
+          },
+          "sensing": {
+            "module": "sensing:pan-surface",
+            "share": 0.448
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.623
+          }
+        },
+        "maxTierShare": 0.7523305618543713,
+        "extinctions": 3909
+      }
+    ],
+    "abyss/ferrous (seed-JSD mean)": 0.0079,
+    "shallow/carbon": [
+      {
+        "seed": 1,
+        "lineages": 4816,
+        "living": 57,
+        "surviving_clades": 3,
+        "basinCount": 9,
+        "basinEntropy": 3.0358324640342462,
+        "basinEntropyNorm": 0.5204679767082787,
+        "escapeRate": 0.769150707743547,
+        "basinsEverSeen": 134,
+        "persistentBasins": 75,
+        "medianBasinSpan": 255,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.589
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.588
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.494
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.639
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.622
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.392
+          }
+        },
+        "maxTierShare": 0.6391196013289037,
+        "extinctions": 4759
+      },
+      {
+        "seed": 2,
+        "lineages": 5094,
+        "living": 58,
+        "surviving_clades": 2,
+        "basinCount": 9,
+        "basinEntropy": 2.805833416478778,
+        "basinEntropyNorm": 0.47897618971665407,
+        "escapeRate": 0.7882723337268792,
+        "basinsEverSeen": 143,
+        "persistentBasins": 72,
+        "medianBasinSpan": 203,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.49
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.548
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.58
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.454
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.589
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.47
+          }
+        },
+        "maxTierShare": 0.5893207695327837,
+        "extinctions": 5036
+      },
+      {
+        "seed": 3,
+        "lineages": 4662,
+        "living": 57,
+        "surviving_clades": 2,
+        "basinCount": 6,
+        "basinEntropy": 2.483313209750915,
+        "basinEntropyNorm": 0.4257431914060394,
+        "escapeRate": 0.7881720430107527,
+        "basinsEverSeen": 136,
+        "persistentBasins": 73,
+        "medianBasinSpan": 219,
+        "convergentAttractors": 7,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.448
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.675
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.386
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.567
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.6
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.309
+          }
+        },
+        "maxTierShare": 0.6754611754611755,
+        "extinctions": 4605
+      },
+      {
+        "seed": 23,
+        "lineages": 4428,
+        "living": 56,
+        "surviving_clades": 2,
+        "basinCount": 10,
+        "basinEntropy": 2.9256194986078454,
+        "basinEntropyNorm": 0.5037783186792498,
+        "escapeRate": 0.7540760869565217,
+        "basinsEverSeen": 125,
+        "persistentBasins": 82,
+        "medianBasinSpan": 280,
+        "convergentAttractors": 2,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.825
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.577
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.59
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.434
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.493
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.544
+          }
+        },
+        "maxTierShare": 0.8245257452574526,
+        "extinctions": 4372
+      },
+      {
+        "seed": 99,
+        "lineages": 4792,
+        "living": 59,
+        "surviving_clades": 2,
+        "basinCount": 11,
+        "basinEntropy": 3.1533931625534004,
+        "basinEntropyNorm": 0.536050400490556,
+        "escapeRate": 0.7989539748953974,
+        "basinsEverSeen": 136,
+        "persistentBasins": 83,
+        "medianBasinSpan": 278,
+        "convergentAttractors": 9,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.434
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.577
+          },
+          "support": {
+            "module": "support:segmented-shell",
+            "share": 0.639
+          },
+          "transport": {
+            "module": "transport:peristaltic",
+            "share": 0.596
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.705
+          },
+          "manipulation": {
+            "module": "manipulation:jointed-lever",
+            "share": 0.592
+          }
+        },
+        "maxTierShare": 0.7045075125208681,
+        "extinctions": 4733
+      }
+    ],
+    "shallow/carbon (seed-JSD mean)": 0.0056,
+    "supercrit/hydrocarbon": [
+      {
+        "seed": 1,
+        "lineages": 4401,
+        "living": 59,
+        "surviving_clades": 2,
+        "basinCount": 10,
+        "basinEntropy": 3.20113922354097,
+        "basinEntropyNorm": 0.5441668305691665,
+        "escapeRate": 0.8213716108452951,
+        "basinsEverSeen": 120,
+        "persistentBasins": 67,
+        "medianBasinSpan": 236,
+        "convergentAttractors": 8,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:modular-colonial",
+            "share": 0.399
+          },
+          "organization": {
+            "module": "organization:networked",
+            "share": 0.244
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.883
+          },
+          "transport": {
+            "module": "transport:channel-network",
+            "share": 0.535
+          },
+          "sensing": {
+            "module": "sensing:networked",
+            "share": 0.332
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.783
+          }
+        },
+        "maxTierShare": 0.8832083617359692,
+        "extinctions": 4342
+      },
+      {
+        "seed": 2,
+        "lineages": 4875,
+        "living": 56,
+        "surviving_clades": 2,
+        "basinCount": 11,
+        "basinEntropy": 3.3191526905673268,
+        "basinEntropyNorm": 0.5715429373810887,
+        "escapeRate": 0.8095825622044006,
+        "basinsEverSeen": 132,
+        "persistentBasins": 72,
+        "medianBasinSpan": 264,
+        "convergentAttractors": 4,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:modular-colonial",
+            "share": 0.325
+          },
+          "organization": {
+            "module": "organization:colonial",
+            "share": 0.27
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.864
+          },
+          "transport": {
+            "module": "transport:diffusion",
+            "share": 0.449
+          },
+          "sensing": {
+            "module": "sensing:networked",
+            "share": 0.402
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.781
+          }
+        },
+        "maxTierShare": 0.8644102564102565,
+        "extinctions": 4819
+      },
+      {
+        "seed": 3,
+        "lineages": 4684,
+        "living": 59,
+        "surviving_clades": 2,
+        "basinCount": 13,
+        "basinEntropy": 3.5275293307084343,
+        "basinEntropyNorm": 0.5996504124266228,
+        "escapeRate": 0.8544520547945206,
+        "basinsEverSeen": 135,
+        "persistentBasins": 81,
+        "medianBasinSpan": 271,
+        "convergentAttractors": 6,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.419
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.254
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.791
+          },
+          "transport": {
+            "module": "transport:diffusion",
+            "share": 0.641
+          },
+          "sensing": {
+            "module": "sensing:pan-surface",
+            "share": 0.282
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.651
+          }
+        },
+        "maxTierShare": 0.7912040990606319,
+        "extinctions": 4625
+      },
+      {
+        "seed": 23,
+        "lineages": 4573,
+        "living": 59,
+        "surviving_clades": 2,
+        "basinCount": 12,
+        "basinEntropy": 3.4708347888788342,
+        "basinEntropyNorm": 0.590012815626363,
+        "escapeRate": 0.8373163779872835,
+        "basinsEverSeen": 124,
+        "persistentBasins": 72,
+        "medianBasinSpan": 255,
+        "convergentAttractors": 9,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.395
+          },
+          "organization": {
+            "module": "organization:networked",
+            "share": 0.347
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.892
+          },
+          "transport": {
+            "module": "transport:channel-network",
+            "share": 0.572
+          },
+          "sensing": {
+            "module": "sensing:networked",
+            "share": 0.437
+          },
+          "manipulation": {
+            "module": "manipulation:tentacular",
+            "share": 0.735
+          }
+        },
+        "maxTierShare": 0.8919746337196588,
+        "extinctions": 4514
+      },
+      {
+        "seed": 99,
+        "lineages": 4386,
+        "living": 56,
+        "surviving_clades": 1,
+        "basinCount": 11,
+        "basinEntropy": 3.1876574341100308,
+        "basinEntropyNorm": 0.5489000546535585,
+        "escapeRate": 0.9053497942386831,
+        "basinsEverSeen": 142,
+        "persistentBasins": 98,
+        "medianBasinSpan": 300,
+        "convergentAttractors": 10,
+        "dominantPerTier": {
+          "growth": {
+            "module": "growth:iterative",
+            "share": 0.522
+          },
+          "organization": {
+            "module": "organization:bilateral",
+            "share": 0.387
+          },
+          "support": {
+            "module": "support:hydrostatic",
+            "share": 0.569
+          },
+          "transport": {
+            "module": "transport:channel-network",
+            "share": 0.671
+          },
+          "sensing": {
+            "module": "sensing:cephalized",
+            "share": 0.398
+          },
+          "manipulation": {
+            "module": "manipulation:whole-body-coiling",
+            "share": 0.396
+          }
+        },
+        "maxTierShare": 0.6712266301869585,
+        "extinctions": 4330
+      }
+    ],
+    "supercrit/hydrocarbon (seed-JSD mean)": 0.0103
+  },
+  "separation": {
+    "thin-gas/silica vs abyss/ferrous": 0.0556,
+    "thin-gas/silica vs shallow/carbon": 0.0155,
+    "thin-gas/silica vs supercrit/hydrocarbon": 0.0559,
+    "abyss/ferrous vs shallow/carbon": 0.0508,
+    "abyss/ferrous vs supercrit/hydrocarbon": 0.0241,
+    "shallow/carbon vs supercrit/hydrocarbon": 0.0418
+  },
+  "traversals": 94218
+}
