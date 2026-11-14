@@ -48,9 +48,11 @@ const distinct = <T,>(xs: T[]) => [...new Set(xs)];
  * into a single school. Suspicion needs an explicit motive-reading the old archive
  * lacks; being robbed licenses availability, NEVER proves suspicion was deployed.
  * Likewise disagreement with a credited teacher is NOT proof of changing allegiance. */
-export function observedOperatorCandidates(w: NativeCivilization, p: NativePerson, e: NativeReceipt): InterpretiveOperator[] {
+export function observedOperatorCandidates(w: NativeCivilization, p: NativePerson, e: NativeReceipt,
+  index: ReadonlyMap<string, NativeReceipt> = new Map(w.episodes.map(x => [x.id, x])),
+  eventPosits = (p.posits ?? []).filter(x => x.episodeId === e.id)): InterpretiveOperator[] {
   if (e.actor !== p.id && e.listener !== p.id) return [];
-  const posits = (p.posits ?? []).filter(x => x.episodeId === e.id);
+  const posits = eventPosits;
   const out: InterpretiveOperator[] = [];
   if (e.response === 'repair' && posits.some(x => x.aboutId === p.id && x.state === 'unattending')) out.push('Qualification');
   if (posits.some(x => x.state === 'kept-other-way' && x.teacherId)) out.push('Authority Substitution');
@@ -58,7 +60,6 @@ export function observedOperatorCandidates(w: NativeCivilization, p: NativePerso
   if (e.response === 'repeat') out.push('Ritual Preservation');
   // A visible return to the form of a cited earlier contact, following a changed
   // intervening form. Merely having ancestry is not a return to origins.
-  const index = new Map(w.episodes.map(x => [x.id, x]));
   const parents = e.parentIds.flatMap(id => { const r = index.get(id); return r && r.tick < e.tick && r.gameId === e.gameId ? [r] : []; });
   if (parents.some(old => old.form.join('|') === e.form.join('|') && parents.some(recent =>
     recent.tick > old.tick && recent.form.join('|') !== e.form.join('|')))) out.push('Return to Origins');
@@ -75,6 +76,11 @@ export function traceOperatorHistory(w: NativeCivilization, p: NativePerson,
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const counters = new Map<InterpretiveOperator, Counter>(OPERATORS.map(o => [o, { exposure: 0, reinforcement: 0, friction: 0, sources: new Set() }]));
   const posits = new Map<string, NonNullable<NativePerson['posits']>>();
+  const teacherPosits = new Map(w.people.map(q => {
+    const byEvent = new Map<string, NonNullable<NativePerson['posits']>>();
+    for (const x of q.posits ?? []) { const xs = byEvent.get(x.episodeId) ?? []; xs.push(x); byEvent.set(x.episodeId, xs); }
+    return [q.id, byEvent] as const;
+  }));
   for (const x of p.posits ?? []) {
     const list = posits.get(x.episodeId) ?? []; list.push(x); posits.set(x.episodeId, list);
   }
@@ -135,7 +141,7 @@ export function traceOperatorHistory(w: NativeCivilization, p: NativePerson,
     const available = OPERATORS.map(stateOf).filter(a => a.availability && a.status !== 'Exhausted' && a.reachability > 0)
       .sort((a, b) => b.reachability - a.reachability || OPERATORS.indexOf(a.operator) - OPERATORS.indexOf(b.operator));
     const predicted = available[0]?.operator;
-    const observedCandidates = observedOperatorCandidates(w, p, e);
+    const observedCandidates = observedOperatorCandidates(w, p, e, index, posits.get(e.id) ?? []);
     const sourceIds = distinct([e.id, ...(posits.get(e.id) ?? []).map(x => x.id)]);
     const row: OperatorApplication = { tick: e.tick, eventId: e.id, practiceId: e.gameId, predicted, observedCandidates, sourceIds,
       deployed: observedCandidates.length === 1 ? observedCandidates[0] : predicted,
@@ -154,7 +160,7 @@ export function traceOperatorHistory(w: NativeCivilization, p: NativePerson,
     for (const s of told.get(e.id) ?? []) {
       const older = index.get(s.episodeId), teacher = w.people.find(q => q.id === s.fromId);
       if (!older || !teacher) continue;
-      for (const operator of observedOperatorCandidates(w, teacher, older)) expose(operator, [s.id, e.id, older.id]);
+      for (const operator of observedOperatorCandidates(w, teacher, older, index, teacherPosits.get(teacher.id)?.get(older.id) ?? [])) expose(operator, [s.id, e.id, older.id]);
       if (!s.explanationHeld) expose('Ritual Preservation', [s.id, e.id]);
     }
     const xs = posits.get(e.id) ?? [];
