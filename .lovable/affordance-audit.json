@@ -1,0 +1,59 @@
+{
+  "organisms": 10000,
+  "basins": {
+    "collapse": 3817,
+    "balanced-tool-weaver": 1549,
+    "memory-keeper": 1043,
+    "swarm-constructor": 1317,
+    "deepcraft-hermit": 1024,
+    "oceanic-resonator": 657,
+    "colonial-mat": 593
+  },
+  "maxBasinShare": 0.3817,
+  "entropyBits": 2.508887134927617,
+  "humanoidShare": 0.1549,
+  "byDensity": {
+    "dense-supercritical": {
+      "collapse": 950,
+      "balanced-tool-weaver": 453,
+      "memory-keeper": 354,
+      "swarm-constructor": 350,
+      "deepcraft-hermit": 282,
+      "oceanic-resonator": 174,
+      "colonial-mat": 147
+    },
+    "shallow-marine": {
+      "swarm-constructor": 303,
+      "balanced-tool-weaver": 455,
+      "collapse": 842,
+      "oceanic-resonator": 168,
+      "colonial-mat": 148,
+      "memory-keeper": 261,
+      "deepcraft-hermit": 243
+    },
+    "thin-gaseous": {
+      "balanced-tool-weaver": 490,
+      "collapse": 794,
+      "deepcraft-hermit": 243,
+      "memory-keeper": 314,
+      "swarm-constructor": 372,
+      "colonial-mat": 157,
+      "oceanic-resonator": 150
+    },
+    "deep-abyssal": {
+      "collapse": 1231,
+      "balanced-tool-weaver": 151,
+      "deepcraft-hermit": 256,
+      "oceanic-resonator": 165,
+      "colonial-mat": 141,
+      "memory-keeper": 114,
+      "swarm-constructor": 292
+    }
+  },
+  "contactRegimes": {
+    "mirror-indifference": 192,
+    "cargo-cult-patron": 1389,
+    "cargo-cult-client": 1409,
+    "symbiosis": 2010
+  }
+}
