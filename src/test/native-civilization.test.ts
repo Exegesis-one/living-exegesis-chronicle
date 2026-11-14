@@ -21,9 +21,10 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
       expect(p.stories.length).toBeGreaterThanOrEqual(3);
       expect(p.games.filter(id => w.practices.some(g => g.id === id && g.successes >= 2)).length).toBeGreaterThanOrEqual(2);
     }
-    const impoverished = { ...w, people: w.people.map((p, i) => i ? p : { ...p, stories: [] }) };
+    const subject = founders[0]; expect(subject).toBeDefined();
+    const impoverished = { ...w, people: w.people.map(p => p.id !== subject?.id ? p : { ...p, stories: [] }) };
     expect(nativeReadiness(impoverished).ready).toBe(false);
-    expect(nativeReadiness(impoverished).unready).toContain(w.people[0]?.id);
+    expect(nativeReadiness(impoverished).unready).toContain(subject?.id);
   });
   it('never enters before full replay and never enters a stalled world', () => {
     expect(canEnterNativeWorld(w)).toBe(false);
@@ -99,7 +100,8 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     const causes = new Map<string, Set<string>>();
     for (const p of founders) for (const x of p.etiologies ?? []) causes.set(x.practiceId, (causes.get(x.practiceId) ?? new Set()).add(x.causeKind + x.causeId));
     expect([...causes.values()].some(c => c.size > 1)).toBe(true);
-    const mindless = { ...w, people: w.people.map((p, i) => i ? p : { ...p, posits: [] }) };
+    const subject = founders[0]; expect(subject).toBeDefined();
+    const mindless = { ...w, people: w.people.map(p => p.id !== subject?.id ? p : { ...p, posits: [] }) };
     expect(nativeReadiness(mindless).ready).toBe(false);
   });
   it('makes accounts clickable beyond names, linking beliefs and explanations to their grounds', () => {
@@ -126,9 +128,10 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
         if (k.heard) expect(p.stories.some(s => s.kind === 'received' && s.referent === id)).toBe(true);
       }
     }
-    const shallow = { ...w, people: w.people.map((p, i) => i ? p : { ...p, known: Object.fromEntries(Object.entries(p.known).slice(0, 40)) }) };
+    const subject = founders[0]; expect(subject).toBeDefined();
+    const shallow = { ...w, people: w.people.map(p => p.id !== subject?.id ? p : { ...p, known: Object.fromEntries(Object.entries(p.known).slice(0, 40)) }) };
     expect(nativeReadiness(shallow).ready).toBe(false);
-    expect(nativeReadiness(shallow).unready).toContain(w.people[0]?.id);
+    expect(nativeReadiness(shallow).unready).toContain(subject?.id);
   });
 });
 
