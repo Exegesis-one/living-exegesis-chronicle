@@ -2,7 +2,7 @@
 // Tony's scenario: preservation raises net surplus 0.035 -> 0.045 in two generations.
 // Installation delay and retained waste savings below are declared experimental inputs.
 // They are NOT measured trade efficiency, donated calories, or fabricated historical institutions.
-import { basinOf, type SapienceVector } from './civilization-affordance';
+import { basinOf, SURVIVAL_FLOOR, type SapienceVector } from './civilization-affordance';
 import { phasePressureOf, type CivilizationalPhase } from './phase-pressure';
 
 export type CivilizationBirthSource = 'primary-emergence' | 'activation' | 'transformation' | 'revival';
@@ -27,7 +27,7 @@ export function runPreservationAudit(initial: readonly AuditPopulation[], contac
   const births: { generation: number; populationId: string; sourceId: string; origin: CivilizationBirthSource; surplusBefore: number; surplusAfter: number }[] = [];
   const snapshot = (generation: number) => ({ generation,
     pressure: phasePressureOf(populations.map(p => ({ id: p.id, phase: p.phase, surplus: p.vector[4] }))),
-    populations: populations.map(p => ({ id: p.id, phase: p.phase, vector: [...p.vector], potentialBasin: basinOf([p.vector[0], p.vector[1], p.vector[2], p.vector[3], Math.max(0.04, p.vector[4])]), exposure: p.exposure, commissioned: p.commissioned })) });
+    populations: populations.map(p => ({ id: p.id, phase: p.phase, vector: [...p.vector], potentialBasin: basinOf([p.vector[0], p.vector[1], p.vector[2], p.vector[3], Math.max(SURVIVAL_FLOOR, p.vector[4])]), exposure: p.exposure, commissioned: p.commissioned })) });
   const timeline = [snapshot(0)];
   for (let generation = 1; generation <= generations; generation++) {
     const activeSources = new Set(populations.filter(p => p.phase === 'active').map(p => p.id));
@@ -40,7 +40,7 @@ export function runPreservationAudit(initial: readonly AuditPopulation[], contac
       const before = target.vector;
       target.vector = [before[0], before[1], before[2], before[3], before[4] + 0.01];
       target.commissioned = true;
-      if (target.phase === 'latent' && target.vector[4] >= 0.04) {
+      if (target.phase === 'latent' && target.vector[4] >= SURVIVAL_FLOOR) {
         target.phase = 'active';
         births.push({ generation, populationId: target.id, sourceId: edge.sourceId, origin: target.formerlyActive ? 'revival' : 'activation', surplusBefore: before[4], surplusAfter: target.vector[4] });
       }
