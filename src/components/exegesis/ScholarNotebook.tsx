@@ -7,6 +7,7 @@ import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
 import { contestedCauses, readingsOf } from '@/lib/contested-causes';
 import { controversyMembers } from '@/lib/controversy-membership';
 import { genealogyOf, memberIndex } from '@/lib/intellectual-genealogy';
+import { ControversyNetworkView } from './ControversyNetworkView';
 import { commentaryOf, type CommentaryKind } from '@/lib/commentary-record';
 
 const MOVE: Record<CommentaryKind, string> = { receipt: 'Receipt', formation: 'Attribution', ritualization: 'Outlives its holder', contradiction: 'Contradiction', school_split: 'Schools divide', qualification: 'Qualification', normative_ruling: 'Ruling', preserved_dissent: 'Dissent kept', minority_revival: 'Revival' };
@@ -47,8 +48,9 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant={view === 'entries' ? 'default' : 'outline'} onClick={() => setView('entries')}>Entries</Button>
       <Button size="sm" variant={view === 'causes' ? 'default' : 'outline'} onClick={() => setView('causes')}>Contested causes · {causes.length}</Button>
+      <Button size="sm" variant={view === 'network' ? 'default' : 'outline'} onClick={() => setView('network')}>Network</Button>
     </div>
-    {view === 'causes' ? <ContestedFolio /> : <>
+    {view === 'network' ? <ControversyNetworkView world={world} causes={causes} nameOf={nameOf} g_={g_} onOpen={onOpen} /> : view === 'causes' ? <ContestedFolio /> : <>
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant={kind ? 'outline' : 'default'} onClick={() => setKind('')}>All · {all.length}</Button>
       {(Object.keys(KIND) as AnomalyKind[]).map(k => <Button key={k} size="sm" variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>{KIND[k]} · {counts(k)}</Button>)}
