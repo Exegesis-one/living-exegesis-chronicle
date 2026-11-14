@@ -1,6 +1,6 @@
 import { buildEvolutionaryWorld } from './evolutionary-world';
 import { emptyAmnesiac } from './amnesiac';
-import { foundNativeCivilization, growNativeCivilization, nativeReadiness, type NativeCivilization } from './native-civilization';
+import { foundNativeCivilization, growNativeCivilization, nativeReadiness, nativeOntology, type NativeCivilization } from './native-civilization';
 
 // Browser worker only: generation never blocks the persistent illustrated world.
 self.onmessage = (event: MessageEvent<{ seed: number; existing: NativeCivilization | null }>) => {
@@ -17,6 +17,7 @@ self.onmessage = (event: MessageEvent<{ seed: number; existing: NativeCivilizati
         self.postMessage({ kind: 'progress', progress: 0.35 + Math.min(0.6, world.ticks / 12000 * 0.6) });
       }
     }
+    world.ontology = nativeOntology(world);
     self.postMessage({ kind: 'complete', world });
   } catch {
     self.postMessage({ kind: 'error' });

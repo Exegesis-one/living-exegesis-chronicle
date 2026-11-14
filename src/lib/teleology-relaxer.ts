@@ -125,7 +125,7 @@ export function projectNativeOntology(w: NativeCivilization, concepts: Map<strin
   for (const p of w.people) for (const s of p.stories) {
     if (s.kind !== 'received' || s.explanationHeld) continue;
     const source = storyIndex.get(s.fromId);
-    const e = episodes.get(s.episodeId), parent = s.parentIds.map(id => source?.get(id)).find(Boolean);
+    const e = episodes.get(s.episodeId), parent = s.parentIds.map(id => source?.get(id)).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => (people.get(s.fromId)?.stories.indexOf(a) ?? 0) - (people.get(s.fromId)?.stories.indexOf(b) ?? 0))[0];
     if (!e || !parent?.explanationHeld) continue;
     const id = `divergence:${e.gameId}`; if (divergenceIds.has(id)) continue;
     const receivedAt = s.parentIds.map(x => episodes.get(x)).find(Boolean);
