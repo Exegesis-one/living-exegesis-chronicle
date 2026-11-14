@@ -13,10 +13,10 @@ describe('controversy membership', () => {
     p('d', [{ id: 'ed', practiceId: 'P', causeKind: 'organism', causeId: 'C', grounds: [] }], { diedAt: 5 }),
     p('n', []),
   ];
-  const m = Object.fromEntries(controversyMembers(c, people).map(x => [x.personId, x]));
-  it('ground divergence majority reads ground', () => expect(m.a.stance).toBe('Ground reading'));
-  it('holder otherwise keeps the founder reading, with a dead holding parent', () => { expect(m.b.stance).toBe('Founder reading'); expect(m.b.deadParentHolders).toEqual(['d']); });
-  it('rival teller attribution is the teller reading', () => expect(m.t.stance).toBe('Teller reading'));
-  it('rival material attribution is skeptical', () => expect(m.k.stance).toBe('Skeptical reading'));
-  it('the dead and the uninvolved are not members', () => { expect(m.d).toBeUndefined(); expect(m.n).toBeUndefined(); });
+  const m: Record<string, any> = new Proxy(Object.fromEntries(controversyMembers(c, people).map(x => [x.personId, x])), {});
+  it('ground divergence majority reads ground', () => expect(m['a'].stance).toBe('Ground reading'));
+  it('holder otherwise keeps the founder reading, with a dead holding parent', () => { expect(m['b'].stance).toBe('Founder reading'); expect(m['b'].deadParentHolders).toEqual(['d']); });
+  it('rival teller attribution is the teller reading', () => expect(m['t'].stance).toBe('Teller reading'));
+  it('rival material attribution is skeptical', () => expect(m['k'].stance).toBe('Skeptical reading'));
+  it('the dead and the uninvolved are not members', () => { expect(m['d']).toBeUndefined(); expect(m['n']).toBeUndefined(); });
 });
