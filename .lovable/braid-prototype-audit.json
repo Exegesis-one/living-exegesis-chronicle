@@ -1,0 +1,108 @@
+{
+  "seed": 23,
+  "ticks": 1000,
+  "people": 16,
+  "contacts": 1000,
+  "size": {
+    "ledgerBytes": 326902,
+    "braidBytes": 269812,
+    "knots": 998,
+    "contactKnots": 959,
+    "segments": 395
+  },
+  "test1": {
+    "lifeEvents": 75,
+    "recalled": 75,
+    "citations": 32293,
+    "exact": 32103,
+    "inSegment": 170,
+    "lost": 20,
+    "sample": {
+      "personId": "person:born:388",
+      "lifeEvents": 6,
+      "recalled": 6,
+      "missing": [],
+      "knotsTouching": 105,
+      "segments": 20,
+      "citations": 687,
+      "citationsExact": 671,
+      "citationsInSegment": 14,
+      "citationsLost": 2,
+      "nonContactKnots": [
+        "birth:person:born:388 @388 birth",
+        "birth:person:born:528 @528 birth",
+        "bond:person:born:388:proto-agent:1:560 @560 bond",
+        "bond:person:born:528:person:born:388:725 @725 bond",
+        "bond:proto-agent:7:person:born:388:785 @785 bond",
+        "bond:person:born:388:person:born:591:918 @918 bond"
+      ]
+    }
+  },
+  "test2": {
+    "multiPersonKnots": 996,
+    "noDivergence": 8,
+    "byField": {
+      "lastDisposition": 332,
+      "lastLocation": 592,
+      "priorWithOther": 631,
+      "priorKnots": 965
+    },
+    "sampleTaking": {
+      "knotId": "taking:122:proto-agent:3",
+      "outcome": "taking:0.28",
+      "views": [
+        {
+          "id": "proto-agent:3",
+          "priorSegments": 15,
+          "lastDisposition": "struggling",
+          "lastLocation": "site:1",
+          "priorWithOther": 6,
+          "priorKnots": 24
+        },
+        {
+          "id": "proto-agent:1",
+          "priorSegments": 2,
+          "lastDisposition": "struggling",
+          "lastLocation": "site:2",
+          "priorWithOther": 2,
+          "priorKnots": 60
+        }
+      ],
+      "differing": [
+        "lastLocation",
+        "priorWithOther",
+        "priorKnots"
+      ]
+    }
+  },
+  "test3": {
+    "topTool": {
+      "referent": "tool:3",
+      "ledgerContacts": 3,
+      "knots": 3,
+      "firstKnot": "contact:2 @2",
+      "handlersLedger": 6,
+      "handlersRecovered": 6,
+      "sitesLedger": 2,
+      "sitesRecovered": 2,
+      "failuresLedger": 1,
+      "failuresInKnots": 1,
+      "transformations": 0,
+      "transformationNote": "the ledger records signing ABOUT this thing; no extraction, shaping or transfer of it exists to recover"
+    },
+    "topReferent": {
+      "referent": "body:rearing",
+      "ledgerContacts": 9,
+      "knots": 7,
+      "firstKnot": "contact:7 @7",
+      "handlersLedger": 10,
+      "handlersRecovered": 10,
+      "sitesLedger": 3,
+      "sitesRecovered": 3,
+      "failuresLedger": 7,
+      "failuresInKnots": 6,
+      "transformations": 0,
+      "transformationNote": "the ledger records signing ABOUT this thing; no extraction, shaping or transfer of it exists to recover"
+    }
+  }
+}
