@@ -115,3 +115,5 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `crafting-engine.ts` reads material properties from a concept's recorded parts plus PAV (no recipe tables); `combineMaterials` returns up to three distinct role candidates or a physical failure, and only `injectArtifact` (player-chosen) coins a daughter word and writes witnessed site episodes, so artifacts enter history through real contacts.
 - `settlement-tension.ts`: read-time craft strain projection, never saved, voiced via real residents.
 - `anomaly-archive.ts` indexes anomalies at read time as comparisons between a held etiology and a later receipt by its holder (never earlier receipts, never generated or saved), so C7 and future councils cite only real ledger pairs.
+
+- `contested-causes.ts` groups archived anomalies by contradicted cause with living defenders; readings cite only those records and carry no verdict, and future council rulings append to a commentary record beside preserved dissent, never deleting it.
