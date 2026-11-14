@@ -119,3 +119,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `contested-causes.ts` groups archived anomalies by contradicted cause with living defenders; readings cite only those records and carry no verdict, and future council rulings append to a commentary record beside preserved dissent, never deleting it.
 - `commentary-record.ts` projects a controversy's chronology from existing etiologies, deaths and anomalies (earliest interpretive moves first, councils only as later appended records); it saves nothing and never invents an entry.
 - `controversy-membership.ts` places living people in a controversy's readings only from their own etiologies, contradictions, parent and teacher edges; schools are read off records, never assigned or saved.
+- `intellectual-genealogy.ts` reads parent, teller-credit and own-turn edges off saved etiologies/parentIds at read time; never saved.
