@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## World PhasePressure and activation cascade — current request
+- [ ] Formalize latent-only exponential pressure, preserving the 0.04 boundary and explicit population identities.
+- [ ] Run the specified preservation scenario over ten generations plus no-contact and cascade controls; distinguish assumed savings from observed transitions.
+- [ ] Test the formula, phase boundary, unchanged faculties and origin tracking; retain reports without live-world wiring.
 ## Telemetry-first history-aware consultation
 - [x] Build receipt-derived routing metrics and capture unchanged Seed 23 / 5,000-tick Brownian baseline; post-change Brownian report matches exactly.
 - [x] Wire minimal 0.5 trust / 0.3 competence / 0.2 kinship routing with 15% uniform exploration into native growth; missing save modes preserve Brownian history.
