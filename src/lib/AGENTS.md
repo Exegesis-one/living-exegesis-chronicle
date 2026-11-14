@@ -120,3 +120,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `commentary-record.ts` projects a controversy's chronology from existing etiologies, deaths and anomalies (earliest interpretive moves first, councils only as later appended records); it saves nothing and never invents an entry.
 - `controversy-membership.ts` places living people in a controversy's readings only from their own etiologies, contradictions, parent and teacher edges; schools are read off records, never assigned or saved.
 - `intellectual-genealogy.ts` reads parent, teller-credit and own-turn edges off saved etiologies/parentIds at read time; never saved.
+- `braid-prototype.ts` is instrumentation only: it projects a grown NativeCivilization into worldline segments and knots for reconstruction audits; never saved, never read by gameplay.
