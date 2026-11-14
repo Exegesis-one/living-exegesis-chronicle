@@ -72,11 +72,16 @@ export function nativePower(w: NativeCivilization): PowerSummary {
 export const TRIAL_MEMORY = 0.998, TRIAL_HALF = 12, CRAFT_RATE = 0.012, CRAFT_LEARN = 0.0015, CRAFT_YIELD = 0.8, CRAFT_SHELTER = 0.4, CRAFT_INHERIT = 0.5;
 export const craftOf = (p: NativePerson) => p.craft ?? 0;
 /** Record a hardship the person met (severity ~0.1 harsh day .. 1 serious wound). */
-export function meetTrial(p: NativePerson, severity: number) { p.trials = (p.trials ?? 0) + severity; }
+export function meetTrial(p: NativePerson, severity: number) { p.trials = (p.trials ?? 0) + severity; if (severity >= 0.3) p.scars = Math.min(SCAR_MAX, (p.scars ?? 0) + SCAR_PER_SEVERITY * severity); }
+/** Hardship does not only teach. Heavy, unrelenting trial overwhelms learning (OVERLOAD_AT), and serious wounds leave scars that cap health for life
+ *  and pass in part to children (SCAR_INHERIT). Whether a hard climate sharpens or wears a group down is left to how its days actually go. */
+export const OVERLOAD_AT = 12, SCAR_PER_SEVERITY = 0.03, SCAR_MAX = 0.5, SCAR_INHERIT = 0.3;
+export const healthCeiling = (p: NativePerson) => 1 - (p.scars ?? 0);
+export const inheritScars = (parents: NativePerson[]) => parents.length ? SCAR_INHERIT * parents.reduce((s, p) => s + (p.scars ?? 0), 0) / parents.length : 0;
 export function fadeTrial(p: NativePerson) { if (p.trials) p.trials *= TRIAL_MEMORY; }
 /** After a contact: success under pressure teaches; the one who knows less learns from the one who knows more. */
 export function learnCraft(a: NativePerson, b: NativePerson, success: boolean) {
-  for (const p of [a, b]) if (success) { const t = p.trials ?? 0; p.craft = Math.min(1, craftOf(p) + CRAFT_RATE * (t / (t + TRIAL_HALF)) * (1 - craftOf(p))); }
+  for (const p of [a, b]) if (success) { const t = p.trials ?? 0; p.craft = Math.min(1, craftOf(p) + CRAFT_RATE * (t / (t + TRIAL_HALF)) * Math.max(0, 1 - Math.max(0, t - OVERLOAD_AT) / OVERLOAD_AT) * (1 - craftOf(p))); }
   const hi = craftOf(a) >= craftOf(b) ? a : b, lo = hi === a ? b : a;
   lo.craft = Math.min(1, craftOf(lo) + CRAFT_LEARN * (craftOf(hi) - craftOf(lo)));
 }
@@ -86,5 +91,5 @@ export const inheritCraft = (parents: NativePerson[]) => parents.length ? CRAFT_
 /** Per site: living people, mean craft, mean recent trial. */
 export function craftBySite(w: NativeCivilization) {
   return Object.fromEntries(w.sites.map(s => { const here = w.people.filter(p => alive(p) && p.siteId === s.id); const m = (f: (p: NativePerson) => number) => here.length ? here.reduce((x, p) => x + f(p), 0) / here.length : 0;
-    return [s.id, { n: here.length, craft: m(craftOf), trials: m(p => p.trials ?? 0) }]; }));
+    return [s.id, { n: here.length, craft: m(craftOf), trials: m(p => p.trials ?? 0), scars: m(p => p.scars ?? 0) }]; }));
 }

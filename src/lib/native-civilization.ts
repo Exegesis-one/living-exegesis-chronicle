@@ -45,7 +45,7 @@ export interface NativePerson {
   /** Genome (native-temperament.ts loci), how a life has bent its expression, and a death if one came. */
   genes?: number[]; plastic?: number[]; diedAt?: number; cause?: string;
   /** What hardship has taught (native-power.ts): recent trial met, and craft 0..1 learned under it and from others. */
-  trials?: number; craft?: number;
+  trials?: number; craft?: number; scars?: number;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */

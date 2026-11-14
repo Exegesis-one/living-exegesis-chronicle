@@ -61,3 +61,16 @@ describe('craft from hardship', () => {
     expect(craftBySite(world([a, b]))['A']!.craft).toBeCloseTo(0.6, 6);
   });
 });
+
+import { healthCeiling, inheritScars } from '@/lib/native-power';
+describe('hardship can also wear a group down', () => {
+  it('serious wounds scar: they cap health and pass in part to children; harsh days alone do not scar', () => {
+    const p = person('a', 'A') as any; meetTrial(p, 0.02); expect(healthCeiling(p)).toBe(1);
+    meetTrial(p, 0.4); expect(healthCeiling(p)).toBeLessThan(1); expect(inheritScars([p, person('b', 'A') as any])).toBeCloseTo(0.3 * p.scars / 2, 9);
+  });
+  it('unrelenting trial overwhelms learning', () => {
+    const calm = [person('a', 'A', { trials: 6 }), person('b', 'A', { trials: 6 })] as any[], crushed = [person('c', 'A', { trials: 30 }), person('d', 'A', { trials: 30 })] as any[];
+    for (let i = 0; i < 40; i++) { learnCraft(calm[0], calm[1], true); learnCraft(crushed[0], crushed[1], true); }
+    expect(craftOf(calm[0])).toBeGreaterThan(0); expect(craftOf(crushed[0])).toBe(0);
+  });
+});
