@@ -11,7 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
-import { shareFactor, contest, HUNGRY_BELOW } from './native-power';
+import { shareFactor, contest, HUNGRY_BELOW, meetTrial, fadeTrial, learnCraft, craftYield, craftShelter, inheritCraft } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
@@ -28,7 +28,9 @@ export function weatherOf(w: NativeCivilization, siteId: string, day: number): n
   const seed = w.descent.seed, k = Math.floor(day / 4), f = (day % 4) / 4, t = f * f * (3 - 2 * f);
   const at = (i: number) => unit(seed, `weather:${siteId}:${i}`) * 2 - 1;
   const harsh = 0.45 + unit(seed, 'harshness') * 0.4;
-  return (at(k) * (1 - t) + at(k + 1) * t) * harsh;
+  // Each site also has its own climate, a standing lean toward fair or hard days (engine posit): some groups live where hazards are many, some where few.
+  const climate = (unit(seed, `climate:${siteId}`) * 2 - 1) * 0.5;
+  return Math.max(-1, Math.min(1, (at(k) * (1 - t) + at(k + 1) * t) * harsh + climate));
 }
 export const living = (w: NativeCivilization) => w.people.filter(p => p.diedAt === undefined);
 export const dayOf = (w: NativeCivilization) => Math.floor(w.ticks / Math.max(1, living(w).length));
@@ -55,11 +57,13 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8)) { p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
+    if (wx < -0.3) meetTrial(p, 0.02);
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p)) { meetTrial(p, 0.4); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
-    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * shareFactor(w, p, crowd) / crowd;
+    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
     p.store = Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) + gain);
-    if (p.store <= 0.02) { p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
+    fadeTrial(p);
+    if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
     relax(p);
     // Death: wounds or hunger that a body could not mend.
@@ -70,6 +74,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   }
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
+  learnCraft(a, b, e.success);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
   if (e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
@@ -108,7 +113,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const rec: DescentRecord = { id: nameId, parents: [...parents.map(p => p.id), word.parent.startsWith('need:') ? 'body:derived' : word.parent], step: w.ticks, domain: 'usage', process: 'locally coined identifying form', parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: "A child is named from the parent's held forms, varied until contrastive." };
     w.records.push(rec, { id, parents: parents.map(p => p.id), step: w.ticks, domain: 'body', process: extra.mutations !== undefined ? 'a clone budded from one parent' : 'a child born of two bonded parents', parts: ['template'], values: { mutations: extra.mutations ?? 0, mood: from.mood, store: from.store }, reason: "Reproduction by the world's recorded mode, when the parents were well and in good humour; the genome is recombined from two, or copied from one with a rare mutation." });
     w.people.push({ id, name: word.form.units.join(' '), nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
-      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, genes, plastic: inheritPlasticity(parents), ...extra });
+      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, craft: inheritCraft(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');

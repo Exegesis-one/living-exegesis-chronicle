@@ -42,3 +42,22 @@ describe('native power', () => {
     expect(n.tales.find(t => t.kind === 'rejoinder')?.value).toBe('share-what-is-gathered');
   });
 });
+
+import { learnCraft, meetTrial, craftOf, craftYield, craftShelter, inheritCraft, craftBySite } from '@/lib/native-power';
+describe('craft from hardship', () => {
+  it('success under trial teaches more than success at ease', () => {
+    const tried = [person('a', 'A'), person('b', 'A')] as any[], easy = [person('c', 'B'), person('d', 'B')] as any[];
+    for (const p of tried) meetTrial(p, 20);
+    for (let i = 0; i < 50; i++) { learnCraft(tried[0], tried[1], true); learnCraft(easy[0], easy[1], true); }
+    expect(craftOf(tried[0])).toBeGreaterThan(craftOf(easy[0])); expect(craftOf(easy[0])).toBe(0);
+  });
+  it('failure teaches nothing; the less skilled learn from the more skilled', () => {
+    const a = person('a', 'A', { craft: 0.6 }) as any, b = person('b', 'A') as any;
+    learnCraft(a, b, false); expect(craftOf(a)).toBe(0.6); expect(craftOf(b)).toBeGreaterThan(0);
+  });
+  it('craft raises yield, lowers hazard, and passes in part to children', () => {
+    const a = person('a', 'A', { craft: 0.8 }) as any, b = person('b', 'A', { craft: 0.4 }) as any;
+    expect(craftYield(a)).toBeGreaterThan(1); expect(craftShelter(a)).toBeLessThan(1); expect(inheritCraft([a, b])).toBeCloseTo(0.3, 6); expect(inheritCraft([])).toBe(0);
+    expect(craftBySite(world([a, b]))['A']!.craft).toBeCloseTo(0.6, 6);
+  });
+});
