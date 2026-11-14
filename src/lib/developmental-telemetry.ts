@@ -8,7 +8,7 @@ const entropy = (counts: number[]) => { const T = counts.reduce((a, b) => a + b,
 export function moduleTraffic(run: DevRun): Record<string, number> {
   const c: Record<string, number> = {}; let T = 0;
   for (const l of run.lineages) for (const m of l.path) { c[m] = (c[m] ?? 0) + 1; T++; }
-  for (const k in c) c[k] /= T; return c;
+  for (const k in c) c[k] = c[k]! / T; return c;
 }
 export function jsd(a: Record<string, number>, b: Record<string, number>): number {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0;
@@ -36,7 +36,7 @@ export function devTelemetry(run: DevRun) {
   const founders = new Set(final.map(l => l.founder)).size;
   const traffic = moduleTraffic(run);
   const tierTop: Record<string, [string, number]> = {};
-  for (const [m, v] of Object.entries(traffic)) { const t = m.split(':')[0]; if (!tierTop[t] || tierTop[t][1] < v) tierTop[t] = [m, v]; }
+  for (const [m, v] of Object.entries(traffic)) { const t = m.split(':')[0]!; const cur = tierTop[t]; if (!cur || cur[1] < v) tierTop[t] = [m, v]; }
   const maxTierShare = Math.max(...Object.values(tierTop).map(([, v]) => v * 6));
   return {
     lineages: L.length, living: final.length, surviving_clades: founders,

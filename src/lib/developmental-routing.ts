@@ -6,14 +6,14 @@ import type { PlanetaryAffordanceVector as PAV } from './planetary-affordance';
 import { TIERS, moduleId, coherence, pavBias } from './developmental-modules';
 import { rng } from './library';
 
-export interface DevLineage { id: string; parent?: string; founder: string; born: number; died?: number; logits: Record<string, number>; path: string[]; fitness: number }
+export interface DevLineage { id: string; parent?: string | undefined; founder: string; born: number; died?: number | undefined; logits: Record<string, number>; path: string[]; fitness: number }
 export interface DevRun { pav: PAV; lineages: DevLineage[]; generations: number }
 export const DEV_RATES = { mutation: 0.35, entrenchment: 0.15, entrenchCap: 3, capacity: 60, founders: 12, crowding: 0 };
 
 export function traverse(logits: Record<string, number>, pav: PAV, r: () => number): { path: string[]; fitness: number } {
   const path: string[] = []; let fitness = 0;
   for (let t = 0; t < TIERS.length; t++) {
-    const cands = TIERS[t].options.map(o => moduleId(t, o));
+    const cands = TIERS[t]!.options.map(o => moduleId(t, o));
     const score = cands.map(c => {
       let s = (logits[c] ?? 0) + pavBias(pav, c);
       for (const p of path) s += coherence(p, c);
@@ -22,9 +22,9 @@ export function traverse(logits: Record<string, number>, pav: PAV, r: () => numb
     const mx = Math.max(...score.filter(Number.isFinite));
     const w = score.map(s => Number.isFinite(s) ? Math.exp(s - mx) : 0);
     let u = r() * w.reduce((a, b) => a + b, 0), k = 0;
-    while (k < w.length - 1 && (u -= w[k]) > 0) k++;
+    while (k < w.length - 1 && (u -= w[k]!) > 0) k++;
     while (w[k] === 0) k = (k + 1) % w.length;
-    const c = cands[k]; path.push(c);
+    const c = cands[k]!; path.push(c);
     // fitness reads only physics + developmental coherence, never the genome's own preference
     fitness += pavBias(pav, c); for (const p of path.slice(0, -1)) fitness += coherence(p, c);
   }
@@ -55,8 +55,8 @@ export function runDevelopment(pav: PAV, seed: number, generations = 400, rates:
       const odds = 0.25 + 0.08 * eff(p);
       if (r() < odds) {
         const lg: Record<string, number> = {};
-        for (const k in p.logits) lg[k] = p.logits[k] + (r() - 0.5) * 2 * R.mutation;
-        for (const m of p.path) lg[m] = Math.min(R.entrenchCap, lg[m] + R.entrenchment);
+        for (const k in p.logits) lg[k] = p.logits[k]! + (r() - 0.5) * 2 * R.mutation;
+        for (const m of p.path) lg[m] = Math.min(R.entrenchCap, (lg[m] ?? 0) + R.entrenchment);
         birth(lg, g, p);
       }
     }

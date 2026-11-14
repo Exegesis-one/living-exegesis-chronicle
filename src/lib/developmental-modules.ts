@@ -14,7 +14,7 @@ export const TIERS = [
   { id: 'manipulation', options: ['tentacular', 'jointed-lever', 'oral-radular', 'whole-body-coiling', 'precision-grasp'] },
 ] as const;
 export type TierId = typeof TIERS[number]['id'];
-export const moduleId = (tier: number, opt: string) => `${TIERS[tier].id}:${opt}`;
+export const moduleId = (tier: number, opt: string) => `${TIERS[tier]!.id}:${opt}`;
 
 /** Developmental coherence between an earlier chosen module and a later candidate (log-odds).
  *  -Infinity = topologically unreachable. Engine posits, each with its reason. */
