@@ -39,6 +39,21 @@ Source modules are under `src/lib/`. These contracts and audits remain offline i
 | Six basin centroids, 24% latent worlds and chat decay outcomes are independent scientific confirmations | Unsupported as that level of evidence. Labels and contracts can be frozen without treating illustrative percentages or unretained runs as guarantees. |
 | Generation-60 persistence proves permanent autonomy, or retained surplus proves myths/law/infrastructure | Unsupported. A finite energy trace does not establish perpetual maintenance or create historical records. |
 
+## Agent layer (provisional, wired into the live world)
+
+Everything below runs inside `growNativeCivilization` and changes saved worlds. None of it is frozen doctrine. Each module states its source in its header and marks which numbers are engine posits. Rule of thumb: scholarship supplies the *form* of a mechanism or a guided constant; outcomes (who prospers, who takes, who tells what) must emerge from recorded events.
+
+| Mechanism | Module | Scholarly scaffold | Status |
+| --- | --- | --- | --- |
+| Scarcity, standing-weighted shares, hunger-driven movement, recorded takings | `native-power.ts` | Merton (Matthew effect); Boehm on dominance (informal) | Provisional posits: `HUNGRY_BELOW`, `SHARE_LEAN`, `TAKE_FRACTION`. Measured: takings are frequent but near-symmetric, so rivalry is rare (1 of 12 seeds). |
+| Craft by copying with error; only the young learn; one copy per model | `native-power.ts` | Henrich 2004 (cumulative culture; verified against the paper) | Form quoted; `ALPHA`, `BETA`, `LEARNING_PERIOD` guided. Group-size effect confirmed in a toy population; real worlds stay low-craft (small populations). |
+| Scars and per-site climate | `native-power.ts`, `native-kinship.ts` | none (posits) | Provisional. Climate is read from ecology richness and layout. |
+| Attachment, ressentiment, will to power; drive-gated takings | `native-psyche.ts` | Bowlby/Ainsworth; Nietzsche (Genealogy I); Adler. Freud and Jung deliberately not used for mechanism | Provisional posits. Tale `tone` is a label only. |
+| Warning, villain, rejoinder, defence tales | `native-narrative.ts` | none | Provisional. Villains grounded in recorded takings or visit surges. |
+| Reading sites into the sapience vector | `native-sapience.ts` | the contract above | Adapter only. See [agent-layer mapping](ontology/agent-layer-mapping.md). Not wired to PhasePressure or phase states. |
+
+**Contradicted / unsupported (agent layer):** that adversity reliably raises technology (no clear climate-craft link in the latest runs; Henrich's model gives group size, not adversity, the main role); that sapience asymmetry between sites explains takings (not observed, small counts).
+
 ## Evidence discipline
 
 Retained audits live under `.lovable/`; their existence establishes what a declared model executed, not what unsimulated institutions naturally did. The retained geography audit can be reproduced by `bun scripts/audit-phase-geography.ts`. The preservation audit can be reproduced by `bun scripts/audit-phase-pressure.ts`. Run a single generated world per process, following existing cache cautions.
