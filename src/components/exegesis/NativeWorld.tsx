@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, GitBranch, Save, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, GitBranch, Save, Users, Activity, StepForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ConsultationTelemetry } from './ConsultationTelemetry';
 import { WorldCanvas } from './WorldCanvas';
 import { ScholarNotebook } from './ScholarNotebook';
 import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
@@ -15,6 +16,25 @@ const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' :
 
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
+  const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
+  const advanceWorker = useRef<Worker | null>(null);
+  useEffect(() => () => advanceWorker.current?.terminate(), []);
+  const advance = () => {
+    if (advancing || saving) return;
+    setAdvancing(true);
+    const worker = new Worker(new URL('../../lib/consultation-worker.ts', import.meta.url), { type: 'module' });
+    advanceWorker.current = worker;
+    const failed = () => { worker.terminate(); advanceWorker.current = null; setAdvancing(false); setSaveError('The world could not advance. Your previous history is unchanged.'); };
+    worker.onerror = failed;
+    worker.onmessage = async (event: MessageEvent<{ world?: NativeCivilization; error?: boolean }>) => {
+      const next = event.data.world;
+      if (!next || event.data.error) { failed(); return; }
+      worker.terminate(); advanceWorker.current = null;
+      try { await saveNativeWorld(next); setWorld(next); setSaveError(''); } catch { setSaveError('The new history could not be saved. Your previous history is unchanged.'); }
+      finally { setAdvancing(false); }
+    };
+    worker.postMessage(world);
+  };
   const profile = useMemo(() => world.glossProfile ?? deriveGlossProfile(world.descent), [world]);
   const graph = useMemo(() => nativeOntology(world), [world]);
   const g_ = (text: string) => glossText(text, profile);
@@ -29,7 +49,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const peopleAt = (id: string) => world.people.filter(p => p.siteId === id && p.diedAt === undefined);
   const inspectStory = (s: NativeStory) => { setStoryId(s.id); setRecordId(''); setNotebook(false); };
   const remember = async () => {
-    if (!person || !story || saving) return;
+    if (!person || !story || saving || advancing) return;
     const next = { ...world, notebook: world.notebook.some(n => n.personId === person.id && n.storyId === story.id) ? world.notebook : [...world.notebook, { personId: person.id, storyId: story.id }] };
     setSaving(true);
     try { await saveNativeWorld(next); setWorld(next); setSaveError(''); } catch { setSaveError('The account could not be saved. Please try again.'); } finally { setSaving(false); }
@@ -63,13 +83,15 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const shown = held.filter(id => !conceptFilter || concepts.get(id)?.kind === conceptFilter);
   return <main className="genesis-page native-world" aria-label="Native living world">
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
-      <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" onClick={onNewWorld}>New world</Button>}<Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
+      <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" disabled={advancing} onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" disabled={advancing} onClick={onNewWorld}>New world</Button>}<Button variant="outline" disabled={advancing || saving} onClick={advance}><StepForward size={16} /> {advancing ? 'Advancing…' : '100 ticks'}</Button><Button variant="ghost" onClick={() => setTelemetry(true)}><Activity size={16} /> Consultation</Button><Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
+    <ConsultationTelemetry world={world} open={telemetry} onOpenChange={setTelemetry} nameOf={id => g_(nameOf(id))} />
+    {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
     <div className="native-layout">
       <section aria-label="Inhabited atlas" className="native-atlas"><WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }, onRecord: id => { setRecordId(id); setNotebook(false); }, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
         {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
           <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>
-          <div className="flex flex-wrap gap-2">{craftable.map(c => <Button key={c.id} size="sm" variant={picked.includes(c.id) ? 'default' : 'outline'} onClick={() => { setCrafted(''); setPicked(p => p.includes(c.id) ? p.filter(x => x !== c.id) : p.length < 3 ? [...p, c.id] : p); }}>{g_(nameOf(c.id))}</Button>)}</div>
-          {combo && (combo.candidates.length ? <div className="flex flex-col gap-2 mt-2">{combo.candidates.map(c => <Button key={c.role} variant="secondary" className="h-auto whitespace-normal text-left justify-start" onClick={() => { const next = injectArtifact(world, person.id, c); setWorld(next); setPicked([]); setCrafted(`Shaped ${g_(c.describe)}. Neighbours now call it ${glossForm(next.descent.lexicon.at(-1)?.form.units ?? [])}.`); }}>Shape into {g_(c.describe)} — {c.why}</Button>)}</div>
+          <div className="flex flex-wrap gap-2">{craftable.map(c => <Button key={c.id} disabled={advancing} size="sm" variant={picked.includes(c.id) ? 'default' : 'outline'} onClick={() => { setCrafted(''); setPicked(p => p.includes(c.id) ? p.filter(x => x !== c.id) : p.length < 3 ? [...p, c.id] : p); }}>{g_(nameOf(c.id))}</Button>)}</div>
+          {combo && (combo.candidates.length ? <div className="flex flex-col gap-2 mt-2">{combo.candidates.map(c => <Button key={c.role} disabled={advancing} variant="secondary" className="h-auto whitespace-normal text-left justify-start" onClick={() => { const next = injectArtifact(world, person.id, c); setWorld(next); setPicked([]); setCrafted(`Shaped ${g_(c.describe)}. Neighbours now call it ${glossForm(next.descent.lexicon.at(-1)?.form.units ?? [])}.`); }}>Shape into {g_(c.describe)} — {c.why}</Button>)}</div>
             : <p>{g_(combo.failure?.describe ?? '')}.</p>)}
           {crafted && <p className="native-subtitle">{crafted}</p>}
           {(() => { const ts = settlementTensions(world, person.siteId); const L = { ecological: 'Ground', schism: 'Accord', hollowing: 'Meaning' } as const; return <div className="mt-3" aria-label="Settlement tensions"><div className="flex flex-wrap gap-2">{ts.map(t => <span key={t.kind} className="native-pill">{L[t.kind]} · {tensionWord(t.level)}</span>)}</div>{ts.filter(t => t.voice).map(t => <p key={t.kind} className="native-subtitle"><Button variant="link" className="h-auto p-0" onClick={() => goPerson(t.voice!.personId)}>{g_(nameOf(t.voice!.personId))}</Button>: “{g_(t.voice!.text)}”</p>)}</div>; })()}</div>}
