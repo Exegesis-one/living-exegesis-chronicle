@@ -6,6 +6,7 @@ import { siteGround } from '@/lib/caf/world-survey';
 import type { AnomalyKind, UnforcedAnomaly } from '@/lib/world-thread-types';
 import { contestedCauses, readingsOf } from '@/lib/contested-causes';
 import { controversyMembers } from '@/lib/controversy-membership';
+import { genealogyOf, memberIndex } from '@/lib/intellectual-genealogy';
 import { commentaryOf, type CommentaryKind } from '@/lib/commentary-record';
 
 const MOVE: Record<CommentaryKind, string> = { receipt: 'Receipt', formation: 'Attribution', ritualization: 'Outlives its holder', contradiction: 'Contradiction', school_split: 'Schools divide', qualification: 'Qualification', normative_ruling: 'Ruling', preserved_dissent: 'Dissent kept', minority_revival: 'Revival' };
@@ -23,6 +24,7 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
   const [kind, setKind] = useState<AnomalyKind | ''>(''), [id, setId] = useState('');
   const [view, setView] = useState<'entries' | 'causes'>('entries'), [causeId, setCauseId] = useState('');
   const causes = useMemo(() => contestedCauses(all, world.people), [all, world.people]);
+  const memberIdx = useMemo(() => memberIndex(causes, world.people), [causes, world.people]);
   const list = all.filter(a => !kind || a.kind === kind);
   const a = all.find(x => x.id === id) ?? list[0];
   const site = (s: string) => world.sites.find(x => x.id === s)?.name ?? s;
@@ -120,6 +122,12 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
                 <Button variant="link" className="h-auto p-0" onClick={() => onOpen(m.citedIds[0]!, m.personId)}>{g_(nameOf(m.personId))}</Button>: {g_(m.reason)}{m.rivalCauseId ? <> ({g_(nameOf(m.rivalCauseId))})</> : null}.
                 <div className="text-muted-foreground">{m.deadParentHolders.length ? <>Their dead parent {m.deadParentHolders.map(x => g_(nameOf(x))).join(', ')} held it. </> : m.parentIds.length ? <>Child of {m.parentIds.map(x => g_(nameOf(x))).join(', ')}. </> : 'A founder. '}
                   {m.teacherIds.length ? <>Learned the work from {m.teacherIds.map(x => g_(nameOf(x))).join(', ')}. </> : null}{m.practisesIt ? 'Still does the work.' : 'Holds it without doing it.'}
+                  {(() => { const g = genealogyOf(m.personId, c, world.people, memberIdx); const nm = (ids: string[]) => ids.map(x => g_(nameOf(x))).join(', ');
+                    return <span className="block">{g.turnedFrom ? <>Turned from their own reading: credits other work here to {g_(nameOf(g.turnedFrom.rivalCauseId))} <Button variant="link" className="h-auto p-0" onClick={() => onOpen(g.turnedFrom!.etiologyId)}>[{g.turnedFrom.etiologyId}]</Button>. </> : null}
+                      {g.creditsTeachers.length ? <>Credits as teacher: {g.creditsTeachers.slice(0, 3).map(t => `${g_(nameOf(t.id))} (${t.count})`).join(', ')}. </> : null}
+                      {g.creditedBy.length ? <>Credited as teacher by: {g.creditedBy.slice(0, 3).map(t => `${g_(nameOf(t.id))} (${t.count})`).join(', ')}. </> : null}
+                      {g.childIds.length ? <>Parent of {nm(g.childIds)}. </> : null}
+                      {g.stances.length > 1 ? <>Also stands in: {g.stances.filter(x => x.causeId !== c.causeId).map(x => `${g_(nameOf(x.causeId))} (${x.stance})`).join('; ')}.</> : null}</span>; })()}
                   {' '}{m.citedIds.slice(1, 3).map(r => <Button key={r} variant="link" className="h-auto p-0" onClick={() => onOpen(r)}>[{r}]</Button>)}</div></li>)}</ul> : <p className="mt-1 text-muted-foreground">No one.</p>}</div>; })}</div>; })()}
         </section>
         <section><h4 className="font-semibold">Commentary record</h4>
