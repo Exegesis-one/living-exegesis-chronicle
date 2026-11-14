@@ -21,6 +21,7 @@ import { hash } from './library';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 
 export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number }
+export const CLIMATE_LAND = 0.9, CLIMATE_LAT = 0.3;
 export const SAFETY_CEILING = 30, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
@@ -29,8 +30,8 @@ export function weatherOf(w: NativeCivilization, siteId: string, day: number): n
   const seed = w.descent.seed, k = Math.floor(day / 4), f = (day % 4) / 4, t = f * f * (3 - 2 * f);
   const at = (i: number) => unit(seed, `weather:${siteId}:${i}`) * 2 - 1;
   const harsh = 0.45 + unit(seed, 'harshness') * 0.4;
-  // Each site also has its own climate, a standing lean toward fair or hard days (engine posit): some groups live where hazards are many, some where few.
-  const climate = (unit(seed, `climate:${siteId}`) * 2 - 1) * 0.5;
+  // A site's climate lean is read from where and what it is, not drawn: poorer ecologies (richness) mean harder days, and sites placed toward the north edge of the layout are colder (engine posits: CLIMATE_LAND, CLIMATE_LAT).
+  const site = w.sites.find(x => x.id === siteId), climate = site ? Math.max(-0.5, Math.min(0.5, -CLIMATE_LAND * (0.65 - richness(w, siteId)) + CLIMATE_LAT * ((site.y - 355) / 215))) : 0;
   return Math.max(-1, Math.min(1, (at(k) * (1 - t) + at(k + 1) * t) * harsh + climate));
 }
 export const living = (w: NativeCivilization) => w.people.filter(p => p.diedAt === undefined);
