@@ -15,6 +15,8 @@ export type Regime = 'plates' | 'stagnant-lid';
 export interface GeoPlan {
   regime: Regime; vigor: number; plates: { vx: number; vy: number }[]; plate: number[]; ox: number[]; oy: number[];
   seaFraction: number; riverKeep: number; pairs: { a: number; b: number; nx: number; ny: number }[]; plumes: number[];
+  /** Discrete arc volcanoes on the overriding (higher) side of the hardest collisions, spaced apart; never a whole seam. */
+  arcs: number[];
 }
 const VIGOR: Record<PlanetaryAffordanceVector['energyFlux'], number> = { 'high-periodic': 1, 'steady-thermal': 0.8, 'chaotic-flaring': 0.55, 'low-geothermal': 0.3 };
 const SEA: Record<PlanetaryAffordanceVector['fluidMedium'], number> = { 'aqueous-rapid': 0.38, 'viscous-hydrocarbon': 0.18, ammoniacal: 0.28, 'vapor-sparse': 0.03 };
@@ -33,8 +35,19 @@ export function planGeology(base: Terrain, pav: PlanetaryAffordanceVector | unde
   const plates = regime === 'plates' ? raw.map(p => ({ vx: p.vx - mx, vy: p.vy - my })) : raw.map(() => ({ vx: 0, vy: 0 }));
   const pairs: GeoPlan['pairs'] = [];
   for (const a of base.cells) for (const b of a.near) if (a.id < b && plate[a.id] !== plate[b]) { const c = base.cells[b]!, d = Math.hypot(c.x - a.x, c.y - a.y) || 1; pairs.push({ a: a.id, b, nx: (c.x - a.x) / d, ny: (c.y - a.y) / d }); }
+  // Arc volcanism: only fast head-on collisions in vigorous worlds; the overriding (higher) cell erupts, strongest first,
+  // with no two arcs within ARC_GAP cell radii and at most ARC_PER_SEAM per plate pair. Engine posits, stated, uncalibrated.
+  const ARC_GAP = 6, ARC_PER_SEAM = 3, cand: { c: number; s: number; seam: string }[] = [];
+  if (regime === 'plates' && vigor >= 0.8) for (const p of pairs) {
+    const va = plates[plate[p.a]!]!, vb = plates[plate[p.b]!]!, rv = (vb.vx - va.vx) * p.nx + (vb.vy - va.vy) * p.ny, s = Math.min(1, Math.abs(rv));
+    if (rv < 0 && s > 0.5) { const hi = base.cells[p.a]!.elev >= base.cells[p.b]!.elev ? p.a : p.b; cand.push({ c: hi, s, seam: [plate[p.a], plate[p.b]].sort().join(':') }); }
+  }
+  cand.sort((x, y) => y.s - x.s || x.c - y.c);
+  const arcs: number[] = [], perSeam = new Map<string, number>();
+  for (const k of cand) { const c = base.cells[k.c]!; if ((perSeam.get(k.seam) ?? 0) >= ARC_PER_SEAM || arcs.includes(k.c)) continue;
+    if (arcs.some(o => Math.hypot(base.cells[o]!.x - c.x, base.cells[o]!.y - c.y) < ARC_GAP * c.r)) continue; arcs.push(k.c); perSeam.set(k.seam, (perSeam.get(k.seam) ?? 0) + 1); }
   const plumes = regime === 'stagnant-lid' ? [0, 1, 2].map(i => hash(`${seed}:geo:plume:${i}`) % Math.max(1, n)) : [];
-  return { regime, vigor, plates, plate, ox: base.cells.map(c => c.x), oy: base.cells.map(c => c.y), pairs, plumes,
+  return { regime, vigor, plates, plate, ox: base.cells.map(c => c.x), oy: base.cells.map(c => c.y), pairs, plumes, arcs,
     seaFraction: Math.max(0, (pav ? SEA[pav.fluidMedium] + DEPTH[pav.fluidDensity] : 0.3)), riverKeep: pav ? KEEP[pav.fluidMedium] : 0.7 };
 }
 
@@ -44,9 +57,10 @@ export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
   const add = (i: number, v: number) => { lift[i] = (lift[i] ?? 0) + v; };
   for (const p of plan.pairs) {
     const va = plan.plates[plan.plate[p.a]!]!, vb = plan.plates[plan.plate[p.b]!]!, rv = (vb.vx - va.vx) * p.nx + (vb.vy - va.vy) * p.ny, s = Math.min(1, Math.abs(rv));
-    if (rv < 0) { add(p.a, 0.5 * s * plan.vigor * T); add(p.b, 0.5 * s * plan.vigor * T); const low = base.cells[p.a]!.elev < base.cells[p.b]!.elev ? p.a : p.b; rock[p.a] ??= 'orogen'; rock[p.b] ??= 'orogen'; if (plan.vigor >= 0.8 && s > 0.5 && T > 0.4) rock[low] = 'volcano'; }
+    if (rv < 0) { add(p.a, 0.5 * s * plan.vigor * T); add(p.b, 0.5 * s * plan.vigor * T); const low = base.cells[p.a]!.elev < base.cells[p.b]!.elev ? p.a : p.b; rock[p.a] ??= 'orogen'; rock[p.b] ??= 'orogen'; void low; }
     else { add(p.a, -0.45 * s * T); add(p.b, -0.45 * s * T); if (s > 0.3) { rock[p.a] = 'rift'; rock[p.b] = 'rift'; } }
   }
+  if (T > 0.4) for (const c of plan.arcs ?? []) rock[c] = 'volcano';
   for (const c of plan.plumes) { add(c, 0.7 * T); rock[c] = T > 0.3 ? 'volcano' : rock[c]; for (const m of base.cells[c]?.near ?? []) add(m, 0.25 * T); }
   const cells: TerrainCell[] = base.cells.map(c => { const v = plan.plates[plan.plate[c.id]!]!;
     return { ...c, x: plan.ox[c.id]! + v.vx * D, y: plan.oy[c.id]! + v.vy * D, elev: c.elev + (lift[c.id] ?? 0), near: [], down: -1, acc: 1, sink: false, moist: 0, ox: plan.ox[c.id]!, oy: plan.oy[c.id]!, plate: plan.plate[c.id]!, ...(rock[c.id] ? { rock: rock[c.id]! } : {}) }; });
