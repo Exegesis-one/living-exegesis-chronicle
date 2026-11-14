@@ -30,10 +30,10 @@ export interface OperatorTransition {
 }
 export interface OperatorApplication {
   tick: number; eventId: string; practiceId: string;
-  predicted?: InterpretiveOperator;
+  predicted?: InterpretiveOperator | undefined;
   /** Independent archive classification; never filled from the prediction. */
   observedCandidates: InterpretiveOperator[]; sourceIds: string[];
-  deployed?: InterpretiveOperator; basis: 'recorded-proxy' | 'modelled' | 'unresolved';
+  deployed?: InterpretiveOperator | undefined; basis: 'recorded-proxy' | 'modelled' | 'unresolved';
   feedback?: { operator: InterpretiveOperator; result: 'reinforcement' | 'friction'; sourceIds: string[] };
 }
 export interface OperatorTrajectory {

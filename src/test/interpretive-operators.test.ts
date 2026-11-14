@@ -17,7 +17,7 @@ describe('interpretive strategy survival (analytical only)', () => {
     expect(trace.states.find(s => s.operator === 'Qualification')?.availability).toBe(1);
   });
   it('keeps reinforcement and friction separate and scopes feedback to the prior practice', () => {
-    const p = person(), es = [receipt(1), receipt(2, 'coordinate', 'other'), receipt(3, 'coordinate'), receipt(4)]; qualify(p, es[0]);
+    const p = person(), first = receipt(1), es = [first, receipt(2, 'coordinate', 'other'), receipt(3, 'coordinate'), receipt(4)]; qualify(p, first);
     const t = traceOperatorHistory(world(p, es), p);
     const q = t.states.find(s => s.operator === 'Qualification');
     expect(q?.reinforcement).toBe(1); expect(q?.friction).toBe(1);
@@ -51,7 +51,7 @@ describe('interpretive strategy survival (analytical only)', () => {
     expect(t.transitions.every(x => x.basis === 'modelled')).toBe(true);
   });
   it('charges one friction for a receipt even when several anomalies describe it', () => {
-    const p = person(), es = [receipt(1), receipt(2, 'coordinate')]; qualify(p, es[0]);
+    const p = person(), first = receipt(1), es = [first, receipt(2, 'coordinate')]; qualify(p, first);
     const anomalies = ['x', 'y'].map(id => ({ id, holderId: 'a', contradiction: { receiptId: 'e2' } })) as UnforcedAnomaly[];
     expect(traceOperatorHistory(world(p, es), p, { anomalies }).states.find(s => s.operator === 'Qualification')?.friction).toBe(1);
   });
@@ -73,7 +73,9 @@ describe('interpretive strategy survival (analytical only)', () => {
     const p = person(), es = [receipt(1), receipt(9001)]; es.forEach(e => qualify(p, e));
     const t = traceOperatorHistory(world(p, es), p); const audit = evaluateOperatorPredictions(t);
     expect(audit.evaluated).toBe(1); expect(audit.correct).toBe(1); expect(audit.majorityCorrect).toBe(1);
-    t.applications[1].observedCandidates = ['Ritual Preservation'];
+    const heldOut = t.applications[1];
+    if (!heldOut) throw new Error('Missing held-out application');
+    heldOut.observedCandidates = ['Ritual Preservation'];
     expect(evaluateOperatorPredictions(t).correct).toBe(0);
   });
 });
