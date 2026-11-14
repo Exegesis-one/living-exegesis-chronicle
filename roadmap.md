@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Telemetry-first history-aware consultation
+- [ ] Build receipt-derived routing metrics and capture unchanged Seed 23 / 5,000-tick Brownian baseline.
+- [ ] Wire minimal trust/competence/kinship routing with uniform exploration into native growth; preserve legacy histories and Brownian comparison mode.
+- [ ] Run paired 5,000-tick comparison, targeted regressions and live-world verification; report topology and mortality without asserting institutions from proxies.
 ## Interpretive operator lifecycle — current request
 - [x] Build a pure, cited chronological trace with availability, lubrication, reinforcement, friction and explicitly modelled transitions; no testimony, UI or gameplay changes.
 - [x] Test chronology, personal access, scoped feedback, uncertainty and nonmutation; audit Seeds 23 and 42 at 12,000 ticks in separate processes with held-out predictions and baselines. Fifteen targeted tests passed.
