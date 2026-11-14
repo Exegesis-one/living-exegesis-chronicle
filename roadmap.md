@@ -1,8 +1,9 @@
 # EXEGESIS non-AI update
 ## Analytical inhabitant lens — current request
-- [ ] Project personal access, recorded interpretations and compression signatures without changing history or testimony.
-- [ ] Add cited signatures and chronological event readings to Network dossiers, including sparse lives and dead sources.
-- [ ] Test provenance and knowledge boundaries; verify a populated dossier and evidence links in the browser.
+- [x] Project personal access, recorded interpretations and compression signatures without changing history or testimony; no invented motives, chance category or strategy labels.
+- [x] Add cited signatures and paginated chronological event readings to Network dossiers, including sparse lives and dead sources; story citations resolve to their receipts.
+- [x] Twelve targeted tests passed; fresh Seed 23 dossier opened Qlago-go with 2,917 accessible events and 141 archived contradictions, then contact:27 read back through the evidence view. Desktop/mobile inspected, no overflow or browser errors; preview build OK.
+- Boundary: this is an analytical projection, not a new accumulated psychology or literary testimony engine. Aggregate dispositions have no dated emotional record. Root architecture note could not be added because its protected rules already exceed the file budget.
 ## Faster evolutionary and historical overture — current request
 - [x] Batch civilization growth in a browser worker; regression checks preserve seeded contacts, lives and explanations.
 - [x] Curate major biological changes, preserve all source addresses, then replay real interpretive milestones.
