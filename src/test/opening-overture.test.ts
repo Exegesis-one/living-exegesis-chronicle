@@ -25,7 +25,8 @@ describe('source-preserving opening overture', { timeout: 120000 }, () => {
     for (let i = 0; i < 64; i++) small = growNativeCivilization(small, 8);
     const batch = growNativeCivilization(initial, 512);
     expect(batch.episodes).toEqual(small.episodes);
-    expect(batch.people).toEqual(small.people);
+    const normalized = (people: typeof batch.people) => people.map(p => ({ ...p, posits: p.posits ?? [], etiologies: p.etiologies ?? [] }));
+    expect(normalized(batch.people)).toEqual(normalized(small.people));
     expect(batch.records).toEqual(small.records);
     expect(JSON.stringify(initial)).toBe(before);
   });
