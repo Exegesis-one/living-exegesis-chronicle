@@ -25,7 +25,7 @@ describe('sparse braid prototype (Seed 23, 1000 ticks)', () => {
     for (const f of auditDivergence(b, k).differing) expect(['lastDisposition', 'lastLocation', 'priorWithOther', 'priorKnots']).toContain(f);
   });
   it('material trace recovers all handlers', () => {
-    const ref = w.episodes[0].referent, m = auditMaterial(w, b, ref);
+    const ref = w.episodes[0]!.referent, m = auditMaterial(w, b, ref);
     expect(m.handlersRecovered).toBe(m.handlersLedger);
   });
 });
