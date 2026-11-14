@@ -25,7 +25,8 @@ export function ScholarNotebook({ world, nameOf, g_, onOpen }: { world: NativeCi
   const list = all.filter(a => !kind || a.kind === kind);
   const a = all.find(x => x.id === id) ?? list[0];
   const site = (s: string) => world.sites.find(x => x.id === s)?.name ?? s;
-  const ep = (e?: string) => world.episodes.find(x => x.id === e);
+  const epIndex = useMemo(() => new Map(world.episodes.map(x => [x.id, x])), [world.episodes]);
+  const ep = (e?: string) => e ? epIndex.get(e) : undefined;
   const holder = a && world.people.find(p => p.id === a.holderId);
   const etio = holder?.etiologies?.find(x => x.id === a?.etiologyId);
   const formed = ep(etio?.grounds[0]);
