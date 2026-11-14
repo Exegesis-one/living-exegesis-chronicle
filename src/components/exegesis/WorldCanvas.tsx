@@ -33,12 +33,13 @@ const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] 
 type Cam = { x: number; y: number; width: number };
 
 /** One persistent canvas for the whole descent: the camera pans and zooms, the scene never cuts. */
-export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, onLocalFrames, settled = false, interact }: {
+export function WorldCanvas({ seed, frames, index, paused, speed, world, prologue, onPrologueDone, resetKey, onTrack, onCaption, onLocalFrames, settled = false, quickPrologue = false, interact }: {
   seed: number; frames: GenesisFrame[]; index: number; paused: boolean; speed: number; world: NativeCivilization | null;
   prologue: boolean; onPrologueDone: () => void; resetKey: number; onTrack?: (rows: TrackRow[]) => void; onCaption?: (text: string) => void;
   onLocalFrames?: (signatures: string[]) => void;
   /** In the game itself the opening is already over: the same ground (settled from the same cascade) and its life, with the people on it. */
   settled?: boolean;
+  quickPrologue?: boolean;
   interact?: { personId: string; onPerson: (id: string) => void; onRecord: (id: string) => void; groundOf: (siteId: string) => string | undefined; label: (text: string) => string };
 }) {
   const bloomId = useId().replace(/:/g, '');
@@ -90,7 +91,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now; const cdt = dt / Math.max(1, speed) * Math.min(speed, 2);
       const f = flow.current;
       if (!done.current && replay) {
-        replayT.current += dt;
+        // Compress only the replay clock; the same divisions and final ground are retained.
+        const duration = replay.durations.reduce((a, b) => a + b, 0) + 2.2;
+        replayT.current += dt * (quickPrologue ? Math.max(1, duration / 8) : 1);
         const fr = frameAt(replay, replayT.current); replayFrame.current = fr; lastBubbles.current = fr;
         // The camera never rests: it fits the whole cluster, then goes in on the hottest or newest bubble, then out again.
         const slot = Math.floor(replayT.current / 10), pick = fr.blobs.length ? [...fr.blobs].sort((a, b) => (b.energy + b.flash) - (a.energy + a.flash))[slot % Math.min(5, fr.blobs.length)] : undefined;
@@ -125,7 +128,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     };
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
-  }, [paused, speed, onPrologueDone, replay, onCaption, reducedMotion]);
+  }, [paused, speed, onPrologueDone, replay, onCaption, reducedMotion, quickPrologue]);
 
   const g = state.stage === 'land' ? -1 : Math.min(state.generation, maxGen);
   const ink = useMemo(() => ecology && g >= 0 ? inkFrameAt(ecology, g) : undefined, [ecology, g]);
