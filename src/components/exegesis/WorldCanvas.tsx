@@ -12,7 +12,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { lineageColor, paletteOf } from '@/lib/world-palette';
 import { globCascade } from '@/lib/glob-cascade';
 import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
-import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
+import { ISO_K, project as isoProject, viewAt } from '@/lib/iso';
 
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
@@ -31,7 +31,7 @@ const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 /** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
 const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] }) {
-  return <g>{bubbles.map((b, i) => { const p = project(b.x, b.y, b.z);
+  return <g>{bubbles.map((b, i) => { const p = isoProject(b.x, b.y, b.z);
     return <g key={i} className={b.kind === 'water' ? 'mound-water' : 'mound'}><circle cx={p.sx} cy={p.sy} r={b.r} style={{ fill: ROCK[b.kind] }} className="mound-bubble" /><circle cx={p.sx - b.r * 0.3} cy={p.sy - b.r * 0.33} r={b.r * 0.28} className="flow-glint" /></g>; })}</g>;
 });
 type Cam = { x: number; y: number; width: number };
@@ -167,6 +167,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // How far the ground has worn: nothing at first, then the whole descent's worth, faster where the IAS lets things weather.
   const wear = (state.stage === 'land' ? 0 : Math.max(0, Math.min(1, (g + 1) / Math.max(1, maxGen)))) * pal.erosion;
   // The cutaway rises above the ground plane; centre the lens on its actual substrate height.
+  // Plane shift: the opening is seen flat from straight overhead, and tilts into isometric relief as the land forms.
+  const mu = settled ? 1 : !terrain ? 0 : state.stage === 'land' ? Math.min(1, state.land * 1.15) : 1;
+  const { project, upright, matrix: ISO_MATRIX } = viewAt(mu);
+  const voidK = settled ? 0 : !terrain ? Math.max(0, 1 - clock.current / 6) * 0.85 + 0.15 : state.stage === 'land' ? 0.15 * (1 - state.land) : 0;
   const focusCell = terrain?.cells.reduce<import('@/lib/world-canvas').TerrainCell | undefined>((best, cell) => !best || Math.hypot(cell.x - cam.current.x, cell.y - cam.current.y) < Math.hypot(best.x - cam.current.x, best.y - cam.current.y) ? cell : best, undefined);
   const f = flow.current, c = cam.current, vc = project(c.x, c.y, terrain && done.current ? (0.6 + (focusCell?.elev ?? 0) * 0.4) * 5 : 0), vw = c.width * 1.3, vh = vw * 0.66;
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
