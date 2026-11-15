@@ -16,17 +16,17 @@ const ring = (r: number, n = 16): Pt[] => Array.from({ length: n }, (_, i) => ({
 const distSeg = (p: Pt, a: Pt, b: Pt) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
 
 /** Footpaths: every dwelling's door walks to the common centre; flux is how many paths a tile sits on. */
-export function settlementTiles(salt: string, anchors: { x: number; y: number; h: number }[], pav: PlanetaryAffordanceVector | undefined, R = 4, n = 70): PhenoTile[] {
-  const { alpha } = divergenceOf(pav), seeds = fibonacciSeeds(n, R / Math.sqrt(n), alpha, salt, 0.5), polys = voronoi(seeds, ring(R, 20)), o = { x: 0, y: 0 }, w = R * 0.11;
+export function settlementTiles(salt: string, anchors: { x: number; y: number; h: number }[], pav: PlanetaryAffordanceVector | undefined, R = 4, n = 70, boundary?: Pt[]): PhenoTile[] {
+  const { alpha } = divergenceOf(pav), seeds = fibonacciSeeds(n, R / Math.sqrt(n), alpha, salt, 0.5), polys = voronoi(seeds, boundary ?? ring(R, 20)), o = { x: 0, y: 0 }, w = R * 0.11;
   const cents = polys.map(centroid), core = new Map<number, number>();
   // The tile under each door is calcified first; that is the shelter's seed cell.
   anchors.forEach((a, i) => { let k = 0, d = Infinity; cents.forEach((c, j) => { const e = Math.hypot(c.x - a.x, c.y - a.y); if (e < d) { d = e; k = j; } }); core.set(k, i); });
   return polys.map((poly, idx) => { const c = centroid(poly), flux = anchors.reduce((s, a) => s + (distSeg(c, a, o) < w * 1.6 ? 1 : 0), 0) + (Math.hypot(c.x, c.y) < w * 2 ? 2 : 0);
     let best = -1, bd = Infinity; anchors.forEach((a, i) => { const d = Math.hypot(c.x - a.x, c.y - a.y); if (d < bd) { bd = d; best = i; } });
-    if (core.has(idx)) best = core.get(idx)!;
+    best = core.get(idx) ?? best;
     const shelter = core.has(idx) || (flux === 0 && best >= 0 && bd < R * 0.17), quiet = flux === 0 && Math.hypot(c.x, c.y) > R * 0.55;
     const role: Role = shelter ? 'shelter' : flux > 0 ? 'path' : quiet && areaOf(poly) > 0 ? 'plant' : 'ground';
-    return { poly, c, flux, role, height: shelter ? anchors[best]!.h : 0, ...(shelter ? { anchor: best } : {}) }; });
+    return { poly, c, flux, role, height: shelter ? anchors[best]?.h ?? 0 : 0, ...(shelter ? { anchor: best } : {}) }; }).filter(t => t.poly.length > 2 && areaOf(t.poly) > 1e-8);
 }
 
 /** Plant on a quiet tile: Fibonacci leaves, count by tile area (more light-catching surface, more leaves). */
