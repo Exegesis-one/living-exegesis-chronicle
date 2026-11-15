@@ -69,7 +69,7 @@ export function NativeNaturalHistory({ world }: { world: NativeCivilization }) {
           <DialogTitle className="pr-8 font-display text-3xl font-normal leading-tight">{name(open.id)}</DialogTitle>
           <DialogDescription className="font-mono text-xs">{open.id}</DialogDescription>
           <div className="grid min-w-0 gap-7 md:grid-cols-2">
-            <figure className="flex min-w-0 flex-col items-center justify-start border-y border-ink/30 py-4"><WoodblockSpecimen key={open.id} node={open} nodes={nodes} name={name(open.id)} /><figcaption className="label mt-3">Exterior form</figcaption></figure>
+            <figure className="flex min-w-0 flex-col items-center justify-start border-y border-ink/30 py-4"><WoodblockSpecimen key={open.id} node={open} nodes={nodes} name={name(open.id)} seed={world.descent.seed} /><figcaption className="label mt-3">Exterior form</figcaption></figure>
             <div className="min-w-0 space-y-6">
               <div><h3 className="label mb-2 text-indigo">At a glance</h3><p className="text-lg leading-relaxed">{specimenAppearance(open, nodes)}</p></div>
               {open.parents.some(id => names.has(id)) && <div><h3 className="label mb-1 text-indigo">Ancestry</h3><div className="flex flex-wrap gap-2">{open.parents.filter(id => names.has(id)).map(id => <Button key={id} variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => select(id)}><GitBranch size={13} />{name(id)}</Button>)}</div></div>}
