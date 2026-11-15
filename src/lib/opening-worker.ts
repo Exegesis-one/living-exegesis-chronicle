@@ -14,7 +14,7 @@ self.onmessage = (event: MessageEvent<{ seed: number; existing: NativeCivilizati
         const next = growNativeCivilization(world, 512, false);
         if (next === world) break;
         world = next;
-        self.postMessage({ kind: 'progress', progress: 0.35 + Math.min(0.6, world.ticks / 5000 * 0.6) });
+        self.postMessage({ kind: 'progress', progress: 0.35 + Math.min(0.6, Math.sqrt(done / 24000) * 0.6) });
       }
     }
     world.ontology = nativeOntology(world);
