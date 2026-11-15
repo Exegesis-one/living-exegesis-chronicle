@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Causal mating + human speech — current request
+- [x] Plant/animal mating strategies from traits and world physics, feeding lineage fitness and drawn on illustrations.
+- [x] Humanoid courtship channel inherits from its ancestral animal line.
+- [x] Testimony voiced by temperament, kinship, repetition, mismatch, deaths and present mood.
 ## Reproductive morphology and sexual selection — current request
 - [x] Connect carrying courtship channels and brood investment to existing somatic loci: personal attraction changes contact warmth, display consumes stores, and investment/display weight real birth establishment. Bond scores and birth loci are recorded; inheritance/mutation remain unchanged.
 - [x] Project reproductive roles (contact fans, crests/resonance folds, brood/provisioning ridges or bud seams) into both resident portraits and continuous settlement figures, without rewriting ancestors or claiming historical selection that was never recorded.
