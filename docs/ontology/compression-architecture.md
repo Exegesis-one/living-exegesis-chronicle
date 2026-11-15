@@ -48,5 +48,5 @@ Observations:
 ## Open
 
 - Verify what the save payload actually contains before changing anything.
-- Add the missing event fields (response type, expected mismatch) to knots so stories and posits can be regenerated.
+- Done for posits: receipts now carry `expectedId` and `mismatch`; `contactDigest` + `derivePosits` (braid-prototype.ts) regenerate every stored posit state exactly (seed 23, 1000 ticks: 1,834/1,834; seed 7, 2500 ticks: 3,292/3,292, no extras). The digest is 185 KB (401 KB) against a 458 KB (1.13 MB) ledger and 589 KB (1.0 MB) of stored posits. Grounds and teacher ids are not regenerated yet. Stories and etiologies remain to do.
 - Measure regeneration time for the native layer at 5k and 20k ticks.

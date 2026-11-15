@@ -126,3 +126,27 @@ export function auditMaterial(w: NativeCivilization, b: Braid, referent: string)
     failuresLedger: eps.filter(e => !e.success).length, failuresInKnots: ks.filter(k => k.physicalOutcome.includes('failure')).length,
     transformations: 0, transformationNote: 'the ledger records signing ABOUT this thing; no extraction, shaping or transfer of it exists to recover' };
 }
+
+/** The least a contact must keep for its minds to be regenerated: who, about what, how it went, and whether what the listener expected differed.
+ *  Forms, received forms, routing and parent lists are left out (they are the bulk of a receipt). */
+export interface ContactDigest { id: string; tick: number; actor: string; listener: string; referent: string; gameId: string; response: NativeReceipt['response']; success: boolean; mismatch: boolean }
+export const contactDigest = (w: NativeCivilization): ContactDigest[] => w.episodes.map(e => ({ id: e.id, tick: e.tick, actor: e.actor, listener: e.listener, referent: e.referent, gameId: e.gameId, response: e.response, success: e.success, mismatch: !!e.mismatch }));
+export interface DerivedPosit { holder: string; about: string; state: string; episodeId: string }
+/** Regenerates every person's posit states by replaying the digest in order (mirror of addMinds, states only: grounds and teachers are not regenerated). */
+export function derivePosits(digest: readonly ContactDigest[]): DerivedPosit[] {
+  const out: DerivedPosit[] = [], failures = new Map<string, number>();
+  const put = (holder: string, about: string, state: string, episodeId: string) => out.push({ holder, about, state, episodeId });
+  for (const e of digest) {
+    const key = `${e.referent}|${[e.actor, e.listener].sort().join('|')}`, earlier = failures.get(key) ?? 0;
+    if (e.response === 'repair') {
+      put(e.actor, e.listener, e.mismatch ? 'kept-other-way' : 'unattending', e.id);
+      const learned = out.filter(p => p.holder === e.listener && p.about !== e.listener && (p.state === 'unattending' || p.state === 'kept-other-way') && p.episodeId !== e.id);
+      const st = e.mismatch && learned.some(p => p.state === 'kept-other-way') ? 'kept-other-way' : learned.some(p => p.state === 'unattending') ? 'unattending' : undefined;
+      if (st) put(e.listener, e.listener, st, e.id);
+    } else if (e.response === 'coordinate') {
+      if (earlier) { put(e.actor, e.listener, 'came-to-trust', e.id); put(e.listener, e.actor, 'came-to-trust', e.id); } else put(e.listener, e.actor, 'knows-the-work', e.id);
+    } else put(e.listener, e.actor, 'delights', e.id);
+    if (!e.success) failures.set(key, earlier + 1);
+  }
+  return out;
+}

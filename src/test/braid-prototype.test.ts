@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { emptyAmnesiac } from '@/lib/amnesiac';
 import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
 import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
-import { projectBraid, auditLife, auditDivergence, auditMaterial } from '@/lib/braid-prototype';
+import { contactDigest, derivePosits, projectBraid, auditLife, auditDivergence, auditMaterial } from '@/lib/braid-prototype';
 
 const w = growNativeCivilization(foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: 23 }, true)), 1000, false);
 const b = projectBraid(w);
@@ -27,6 +27,14 @@ describe('sparse braid prototype (Seed 23, 1000 ticks)', () => {
   });
   it('stores fewer knots than contacts', () => {
     expect(b.knots.filter(k => k.id.startsWith('contact:')).length).toBeLessThan(w.episodes.length);
+  });
+  it('regenerates every stored posit exactly from the contact digest, and nothing more', () => {
+    const stored = new Set(w.people.flatMap(p => (p.posits ?? []).map(x => `${p.id}|${x.aboutId}|${x.state}|${x.episodeId}`)));
+    const derived = new Set(derivePosits(contactDigest(w)).map(d => `${d.holder}|${d.about}|${d.state}|${d.episodeId}`));
+    expect(stored.size).toBeGreaterThan(0); expect([...stored].filter(x => !derived.has(x))).toEqual([]); expect([...derived].filter(x => !stored.has(x))).toEqual([]);
+  });
+  it('the digest is under half the size of the contact ledger', () => {
+    expect(JSON.stringify(contactDigest(w)).length).toBeLessThan(0.5 * JSON.stringify(w.episodes).length);
   });
   it('divergence only reports stored fields', () => {
     const k = b.knots.find(x => x.id.startsWith('taking'))!;

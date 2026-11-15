@@ -21,6 +21,8 @@ export interface NativeReceipt {
   /** Site at the executed contact, independent of subsequent moves. */
   siteId?: string;
   /** Pre-contact selection evidence, not a retrospective explanation. */
+  /** The listener's prior receipt for this referent, and whether its form differed from the one shown (needed to regenerate posits from a digest). */
+  expectedId?: string; mismatch?: boolean;
   routing?: { trust: number; competence: number; kinship: number; attractiveness: number; exploration: boolean };
 }
 export interface NativePractice {
@@ -306,7 +308,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful ? (tool?.values['yield'] ?? 0.3) : 0;
   const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
   const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
-    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id } : {}) };
+    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(expected ? { expectedId: expected.receiptId, mismatch: expected.form.join('|') !== form.join('|') } : {}), ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id } : {}) };
   w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
   routing?.observe(e);
   const taught = playful ? practice.sequence : form;
