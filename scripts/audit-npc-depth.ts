@@ -3,14 +3,13 @@
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { foundNativeCivilization, growNativeCivilization, type NativeCivilization, type NativePerson } from '../src/lib/native-civilization';
-import { express } from '../src/lib/native-temperament';
+import { express, LOCI } from '../src/lib/native-temperament';
 import { attachOf, resentOf, willOf } from '../src/lib/native-psyche';
 import { craftOf, standingOf } from '../src/lib/native-power';
 
-const LOCI = ['size', 'mobility', 'cohesion', 'memory', 'sensing', 'flexibility', 'branching', 'manipulation', 'resilience', 'fecundity'] as const;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const vector = (w: NativeCivilization, p: NativePerson) => [
-  ...LOCI.map(l => { try { return express(w, p, l as never); } catch { return 0.5; } }),
+  ...LOCI.map(l => express(w, p, l)),
   attachOf(p), clamp(resentOf(p)), willOf(w, p), craftOf(p), 1 - (p.scars ?? 0), clamp((p.trials ?? 0) / 10), clamp(standingOf(w, p)), clamp((p.store ?? 0) / 10), (p.mood + 1) / 2, p.health];
 const NAMES = [...LOCI, 'attach', 'resent', 'will', 'craft', 'unscarred', 'trials', 'standing', 'store', 'mood', 'health'];
 const sd = (xs: number[]) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };

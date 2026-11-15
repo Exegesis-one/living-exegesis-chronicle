@@ -34,9 +34,14 @@ export function lineageGenome(w: NativeCivilization): number[] {
   const rad = w.descent.radiation, t = rad.nodes.find(n => n.id === rad.sapientId)?.traits;
   return LOCI.map(l => t?.[l] ?? 0.5);
 }
-/** Founders: the lineage's vector after standing variation (a number of copy generations of its own errors). */
+/** Copy generations behind a founder: the sapient lineage's own depth in the descent (engine posit: each founder carries that many generations of private copy error, so deeper lineages hold more standing variation). */
+export function founderGenerations(w: NativeCivilization): number {
+  const rad = w.descent.radiation;
+  return Math.max(1, rad.nodes.find(n => n.id === rad.sapientId)?.generation ?? 24);
+}
+/** Founders: the lineage's vector after standing variation (the lineage's depth in copy generations of its own errors). */
 export function ensureGenome(w: NativeCivilization, p: NativePerson) {
-  if (!p.genes) { const err = copyError(w); p.genes = lineageGenome(w).map((g, i) => { let v = g; for (let k = 0; k < 24; k++) v = copyLocus(v, `${w.descent.seed}:founder:${p.id}:${i}:${k}`, err).v; return v; }); }
+  if (!p.genes) { const err = copyError(w), K = founderGenerations(w); p.genes = lineageGenome(w).map((g, i) => { let v = g; for (let k = 0; k < K; k++) v = copyLocus(v, `${w.descent.seed}:founder:${p.id}:${i}:${k}`, err).v; return v; }); }
   p.plastic ??= LOCI.map(() => 0);
   return p as NativePerson & { genes: number[]; plastic: number[] };
 }
