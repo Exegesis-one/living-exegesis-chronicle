@@ -114,7 +114,10 @@ export function canvasState(frames: { id: string; epoch: string }[], index: numb
   const landDone = frames.slice(0, index + 1).filter(f => LAND.has(f.epoch)).length;
   const ecoFrames = frames.slice(0, index + 1).filter(f => f.epoch === 'Ecological radiation');
   const lastEco = ecoFrames.at(-1)?.id.match(/:(\d+)$/)?.[1];
-  const stage: CanvasStage = !frame || LAND.has(frame.epoch) ? 'land' : frame.epoch === 'Ecological radiation' ? 'life' : 'people';
+  // The stage only ever moves forward: an interpretation or belief beat never cuts the lens back to an earlier scene.
+  const rank = (e: string) => LAND.has(e) ? 0 : e === 'Ecological radiation' ? 1 : 2;
+  const reached = frame ? Math.max(...frames.slice(0, index + 1).map(f => rank(f.epoch))) : 0;
+  const stage: CanvasStage = reached === 0 ? 'land' : reached === 1 ? 'life' : 'people';
   return { stage, land: landFrames ? Math.min(1, landDone / landFrames) : 1, generation: lastEco ? Number(lastEco) : stage === 'land' ? -1 : Number.MAX_SAFE_INTEGER, lifeBegun: frames.slice(0, index + 1).some(f => f.epoch === 'Common ancestry') };
 }
 

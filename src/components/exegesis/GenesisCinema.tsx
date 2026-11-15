@@ -27,7 +27,8 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       if (decision === 'advance') { const { next, skipped } = nextFrame(frames, index, localSignatures); skipped.forEach(k => { const skippedFrame = frames[k]; if (skippedFrame) completed.current.add(skippedFrame.id); }); setIndex(next); }
       else if (decision === 'wait' && ready && !blocked && !frames.some(f => f.gap)) {
         const missing = frames.findIndex(f => !completed.current.has(f.id));
-        if (missing >= 0) setIndex(missing);
+        // Never jump back to an unplayed beat (that was a visible cut); count it as passed and keep the shot continuous.
+        if (missing >= 0) frames.forEach(f => completed.current.add(f.id));
       }
       else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
     }, frameDuration(frame, frames, index) / speed);
