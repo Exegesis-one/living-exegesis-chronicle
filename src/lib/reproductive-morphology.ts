@@ -25,8 +25,8 @@ export function reproductiveMorphology(w: NativeCivilization, p: NativePerson) {
     return score(b) + inherited(b) - score(a) - inherited(a);
   })[0];
   const clonal = p.sex === 'clone';
-  const display = clonal || !channel ? 0 : (disposition(p, 'branching') + sensing) / 2 * (0.9 + 0.2 * (heritage?.display ?? 0.5));
-  const investment = (disposition(p, 'cohesion') + disposition(p, 'flexibility')) / 2 * (0.9 + 0.2 * (heritage?.investment ?? 0.5));
+  const display = clonal || !channel ? 0 : (disposition(p, 'branching') + sensing) / 2;
+  const investment = (disposition(p, 'cohesion') + disposition(p, 'flexibility')) / 2;
   const birth = rp.free.find(f => f.id === 'birth')?.value;
   const care = clonal ? 'bud seam' : birth === 'egg-clutch' ? 'clutch cradle' : p.sex === 'female' ? 'brood folds' : body.rearing === 'self-feeding' ? 'carry ridge' : 'provisioning ridge';
   const organ = channel === 'touch' ? 'contact fans' : channel === 'sign' ? 'display crest' : 'resonance folds';
