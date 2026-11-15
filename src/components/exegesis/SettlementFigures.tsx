@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { attireOf, dwellingsOf } from '@/lib/settlement-scene';
 import { settlementTiles, plantOf, bodyFoam, type BodyCell } from '@/lib/extended-phenotype';
 import { polyPath, shrink, type Pt } from '@/lib/unified-substrate';
+import { nativePortraitOf } from '@/lib/native-portrait';
 
 const lift = (q: Pt[], x: number, y: number, R: number, z = 0) => q.map(a => ({ x: x + a.x * R, y: y + a.y * R * 0.58 - z }));
 
@@ -30,7 +31,7 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
   here.forEach((p, i) => { const a = attireOf(p), ang = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.04, px = x + Math.cos(ang) * R * 2.2, py = y + Math.sin(ang) * R * 1.3, s = R * 0.6;
     const g = { 'interlaced-vest': 'settle-vest', 'patterned-mantle': 'settle-mantle', 'torn-wrap': 'settle-wrap', 'plain-tunic': 'settle-tunic' }[a.garment], hx = px + s * 0.3 * a.reach, hy = py - s * 0.75;
     items.push({ depth: (py - y) / (R * 0.58), el: <g key={p.id} {...(onPerson ? { style: { cursor: 'pointer' }, role: 'button', tabIndex: 0, 'aria-label': p.name, onKeyDown: (e: React.KeyboardEvent) => { if(e.key === 'Enter' || e.key === ' ') {e.preventDefault(); onPerson(p.id);} }, onClick: () => onPerson(p.id) } : {})}><title>{a.why.join('; ')}</title>
-      <Foam cells={bodyFoam(p.id, true, a.stature)} x={px} y={py} s={s} garment={g} sw={sw * 0.7} />
+      <g data-reproductive-person={p.id}>{nativePortraitOf(world, p).parts.map(part => <path key={part.name} data-part={part.name} d={polyPath(part.poly.map(q => ({x:px+q.x*s/175,y:py+(q.y-135)*s/175})))} className={part.name === 'garment' ? `settle-garment ${g}` : 'pheno-flesh'} strokeWidth={sw*.7} />)}</g>
       {a.carried === 'probe' && <path d={`M ${hx} ${hy - s * 0.5} L ${hx} ${py + s * 0.05}`} className="settle-tool" style={{ strokeWidth: sw * 1.2 }} />}
       {a.carried === 'edge' && <path d={`M ${hx} ${hy} L ${hx + s * 0.25} ${hy + s * 0.12}`} className="settle-tool settle-edge-tool" style={{ strokeWidth: sw * 1.6 }} />}
       {a.carried === 'container' && <path d={`M${px-s*.34} ${py-s*.68} l${s*.2} 0 ${s*.03} ${s*.26} -${s*.22} 0Z`} className="settle-pouch" strokeWidth={sw*.7} />}

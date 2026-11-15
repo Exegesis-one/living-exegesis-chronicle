@@ -10,7 +10,8 @@ export function HumanoidPlate({ world, person }: { world: NativeCivilization; pe
   const motifs = motifsOf(world.descent.seed), tradition = traditionOf(world.descent.seed);
   const hx = plate.breadth + 22 + 18 * plate.reach;
   return <svg className="humanoid-plate" viewBox="-110 -110 220 310" role="img" aria-label={`Portrait of ${person.name}`} data-person={person.id} data-tradition={tradition.tradition}>
-    <title>{person.name} · {tradition.tradition}. {plate.attire.why.join('; ')}</title>
+    <title>{person.name} · {tradition.tradition}. {plate.attire.why.join('; ')} {plate.reproduction?.why}</title>
+    <desc>{plate.reproduction ? `${plate.reproduction.organ}; ${plate.reproduction.care}. ${plate.reproduction.why}` : 'Reproductive anatomy unrecorded.'}</desc>
     <defs>{Object.values(motifs).map(m=><pattern key={m.system} id={`${id}-${m.system}`} width={m.size*1.6} height={m.size*1.6} patternUnits="userSpaceOnUse" viewBox={`0 0 ${m.base ?? m.size} ${m.base ?? m.size}`}>
       {m.strokes.map((s,i)=><path key={i} d={s.d} fill={s.fill?`var(--${s.ink})`:'none'} stroke={`var(--${s.ink})`} strokeWidth={s.w??.4}/>)}</pattern>)}</defs>
     <path d="M-87 174 L82 174 M-87 178 L20 178" className="portrait-contour"/>
