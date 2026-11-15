@@ -29,7 +29,7 @@ export function traditionOf(seed: number): { tradition: Tradition; why: string }
 }
 
 export interface Stroke { d: string; ink: Ink; fill?: boolean; w?: number }
-export interface Motif { system: StructuralSystem; name: string; size: number; strokes: Stroke[] }
+export interface Motif { system: StructuralSystem; name: string; size: number; base?: number; strokes: Stroke[] }
 
 const poly = (cx: number, cy: number, r: number, n: number, rot = 0) => Array.from({ length: n }, (_, i) => { const a = rot + i * 2 * Math.PI / n; return `${i ? 'L' : 'M'}${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`; }).join(' ') + 'Z';
 const star = (cx: number, cy: number, r1: number, r2: number, n: number) => Array.from({ length: n * 2 }, (_, i) => { const r = i % 2 ? r2 : r1, a = i * Math.PI / n - Math.PI / 2; return `${i ? 'L' : 'M'}${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`; }).join(' ') + 'Z';
@@ -74,6 +74,6 @@ const cache = new Map<number, Record<StructuralSystem, Motif>>();
 export function motifsOf(seed: number): Record<StructuralSystem, Motif> {
   const hit = cache.get(seed); if (hit) return hit;
   const t = traditionOf(seed).tradition, set = MOTIFS[t];
-  const out = Object.fromEntries((['support', 'vascular', 'exchange', 'growth'] as const).map(s => { const m = set[s](); return [s, { ...m, size: m.size * (0.8 + 0.4 * raw(seed, `motif:${s}`)) }]; })) as Record<StructuralSystem, Motif>;
+  const out = Object.fromEntries((['support', 'vascular', 'exchange', 'growth'] as const).map(s => { const m = set[s](); return [s, { ...m, base: m.size, size: m.size * (0.8 + 0.4 * raw(seed, `motif:${s}`)) }]; })) as Record<StructuralSystem, Motif>;
   cache.set(seed, out); return out;
 }
