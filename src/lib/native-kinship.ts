@@ -117,7 +117,10 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (extra.mutations !== undefined) extra = { ...extra, mutations: (from.mutations ?? 0) + changed };
     const rec: DescentRecord = { id: nameId, parents: [...parents.map(p => p.id), word.parent.startsWith('need:') ? 'body:derived' : word.parent], step: w.ticks, domain: 'usage', process: 'locally coined identifying form', parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: "A child is named from the parent's held forms, varied until contrastive." };
     w.records.push(rec, { id, parents: parents.map(p => p.id), step: w.ticks, domain: 'body', process: extra.mutations !== undefined ? 'a clone budded from one parent' : 'a child born of two bonded parents', parts: ['template'], values: { mutations: extra.mutations ?? 0, mood: from.mood, store: from.store, establishment: reproductiveEstablishment(w, parents), ...Object.fromEntries(genes.map((g, i) => [`locus${i}`, g])) }, reason: "Reproduction by the world's recorded mode, when the parents were well and in good humour; establishment is weighted by their expressed brood protection and costly display. The genome is recombined from two, or copied from one with a rare mutation." });
-    w.people.push({ id, name: word.form.units.join(' '), nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
+    const taken = new Set([...w.people.map(p => p.name), ...w.sites.map(s => (s as { name?: string }).name).filter(Boolean)]);
+    let name = word.form.units.join(' ');
+    for (let k = 0; taken.has(name) && k < 64; k++) name = `${name} ${word.form.units[k % word.form.units.length] ?? 'a'}`; // own-syllable epithet until contrastive
+    w.people.push({ id, name, nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
       known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
