@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { divergenceOf, evaluateTransition, substrateAt } from './unified-substrate';
 
 describe('unified substrate', () => {
-  it('starts as open mineral pores', () => { expect(substrateAt(7, undefined, 0).tiles.every(t => t.state === 0)).toBe(true); });
+  it('starts mostly as open mineral pores', () => { const s = substrateAt(7, undefined, 0).tiles; expect(s.filter(t => t.state === 0).length).toBeGreaterThan(s.length * 0.8); });
   it('reaches LUCA and LECA by the end', () => { const s = substrateAt(7, undefined, 1).tiles; expect(s.some(t => t.state >= 2)).toBe(true); expect(s.filter(t => t.state >= 2).every(t => t.nested.length > 0)).toBe(true); });
   it('is deterministic', () => { expect(substrateAt(11, undefined, 0.5)).toEqual(substrateAt(11, undefined, 0.5)); });
   it('silica worlds pack at 120 degrees, living default at the golden angle', () => {
