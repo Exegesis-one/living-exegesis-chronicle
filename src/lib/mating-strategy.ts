@@ -64,8 +64,9 @@ export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav:
 }
 
 /** The nearest ancestor (inclusive) carrying a mating reading; walks real parent edges only. */
+const byCache = new WeakMap<readonly EcologicalNode[], Map<string, EcologicalNode>>();
 export function ancestralMating(id: string | undefined, nodes: readonly EcologicalNode[]): EcologicalNode | undefined {
-  const by = new Map(nodes.map(n => [n.id, n]));
+  let by = byCache.get(nodes); if (!by) { by = new Map(nodes.map(n => [n.id, n])); byCache.set(nodes, by); }
   for (let n = id ? by.get(id) : undefined, guard = 0; n && guard < 4000; n = by.get(n.parents[0] ?? ''), guard++) if (n.mating) return n;
   return undefined;
 }
