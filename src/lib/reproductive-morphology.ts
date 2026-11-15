@@ -5,6 +5,9 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { disposition } from './native-temperament';
 import { carryingOf, type Channel } from './signal-channels';
+import { ancestralMating } from './mating-strategy';
+
+const FROM_ANCESTOR: Record<string, Channel[]> = { sight: ['sign'], sound: ['voice', 'click'], touch: ['touch'], chemical: ['touch'], current: [] };
 
 export function reproductiveMorphology(w: NativeCivilization, p: NativePerson) {
   const rp = w.descent.reproduction, body = w.descent.body;
@@ -13,9 +16,13 @@ export function reproductiveMorphology(w: NativeCivilization, p: NativePerson) {
   // Ambient darkness does not ban existing darkSight; only the body's recorded channels count.
   const channels = body.channels.filter(c => c === 'touch' || (c === 'sign' ? carry.sight || body.darkSight : carry.sound));
   const sensing = disposition(p, 'sensing'), mobility = disposition(p, 'mobility');
+  // Courtship is inherited before it is chosen: the ancestral animal line's own mating channel
+  // (read at that lineage's origin) biases which of the body's carried channels display uses.
+  const ancestor = ancestralMating(body.ancestorId, w.descent.radiation.nodes), heritage = ancestor?.mating;
+  const inherited = (c: Channel) => heritage && FROM_ANCESTOR[heritage.channel]?.includes(c) ? 0.25 : 0;
   const channel: Channel | undefined = [...channels].sort((a, b) => {
     const score = (c: Channel) => c === 'touch' ? disposition(p, 'manipulation') : c === 'sign' ? sensing : (sensing + mobility) / 2;
-    return score(b) - score(a);
+    return score(b) + inherited(b) - score(a) - inherited(a);
   })[0];
   const clonal = p.sex === 'clone';
   const display = clonal || !channel ? 0 : (disposition(p, 'branching') + sensing) / 2;
@@ -27,8 +34,8 @@ export function reproductiveMorphology(w: NativeCivilization, p: NativePerson) {
   const scarcity = flux === 'low-geothermal' ? 1 : flux === 'chaotic-flaring' ? .7 : .35;
   const cost = display * display * (.002 + scarcity * .004);
   return { channel, display, investment, care, organ, cost, clonal, birth,
-    sourceIds: [rp.record.id, body.ancestorId, p.id],
-    why: `${clonal ? 'Copying from one parent' : `Exchange reproduction; ${channel ?? 'no carrying'} courtship channel`}; ${birth ?? 'birth form unrecorded'}; ${body.rearing} young. Shape reads inherited loci and their current expression; no past selection is inferred.` };
+    sourceIds: [rp.record.id, body.ancestorId, ...(ancestor ? [ancestor.mating!.since] : []), p.id], heritage,
+    why: `${clonal ? 'Copying from one parent' : `Exchange reproduction; ${channel ?? 'no carrying'} courtship channel`}; ${birth ?? 'birth form unrecorded'}; ${body.rearing} young. ${heritage ? `Ancestral line: ${heritage.why} (since ${heritage.since}). ` : ''}Shape reads inherited loci and their current expression; no past selection is inferred.` };
 }
 
 /** Personal attraction, not a universal beauty score. A receiver's own capacities determine

@@ -6,6 +6,7 @@ import type { Cascade } from './glob-cascade';
 import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { ancestralGenome, capture, express as expressGenes, mutateGenome } from './genome-lineage';
+import { matingOf } from './mating-strategy';
 import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
 
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
@@ -19,7 +20,7 @@ const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector): Radiation {
   const telos = radiationTelos(c.bioSeed.id, pav); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
-  const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
+  const nodes: EcologicalNode[] = [], byId = new Map<string, EcologicalNode>(), records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
   const keys = Object.keys(root) as (keyof OrganismTraits)[];
@@ -29,14 +30,19 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
-    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}) };
-    nodes.push(n); return n;
+    const parent = byId.get(parents[0] ?? '');
+    const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id) : undefined;
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}) };
+    nodes.push(n); byId.set(id, n); return n;
   };
   const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes));
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
   let standing = [initial]; let sapientId: string | undefined;
   const pushes: Record<string, number> = {};
+  // Reproductive establishment is read once per trait set; ranking sorts call quality repeatedly.
+  const reproMemo = new WeakMap<OrganismTraits, Partial<Record<EcologicalNode['niche'], number>>>();
+  const reproTerm = (t: OrganismTraits, niche: EcologicalNode['niche']) => { const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
     const upkeep = 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
@@ -46,7 +52,8 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
     const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
-    return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
+    const repro = pav ? reproTerm(t, niche) : 0;
+    return repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
@@ -124,7 +131,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     }
   }
   // Genomes are kept only for lineages still standing and the ancestors that lead to them; dead branches keep their traits and their one event.
-  const byId = new Map(nodes.map(n => [n.id, n])), lineage = new Set<string>();
+  const lineage = new Set<string>();
   for (const n of standing) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
   for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
