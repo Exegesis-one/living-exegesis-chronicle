@@ -3,7 +3,7 @@
 // every existing seed's residents.
 //
 // dx_i/dt = σ(Σ_j W_ij x_j + Σ_k B_ik P_k) − γ_i x_i,  solved to equilibrium x* by forward Euler.
-import { hash, rng } from './amnesiac-rng';
+import { hash, rng } from './library';
 
 export const PLANET_FIELDS = ['energyDriver', 'solvent', 'mineralChemistry', 'hydrologicalVolatility', 'tectonicStress', 'circadianStability'] as const;
 export type PlanetField = typeof PLANET_FIELDS[number];
