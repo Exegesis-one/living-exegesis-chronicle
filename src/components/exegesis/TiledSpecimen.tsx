@@ -26,5 +26,6 @@ export function TiledSpecimen({ node, nodes, seed, upright = false, budget = 90,
     </g>)}
     {repro.length > 0 && <g className={animate ? (plant ? 'spec-flutter' : 'spec-breathe') : undefined}>{repro.map((t, i) => <path key={`r${i}`} d={polyPath(t.poly)} fill={`var(--${t.ink})`} fillOpacity={t.ink === 'paper-deep' ? 0.7 : 0.45} stroke="var(--ink)" strokeWidth={0.3} strokeLinejoin="round"><title>{`${t.label} · ${node.mating?.why ?? ''}`}</title></path>)}</g>}
     {tiles.filter(t => t.inner).map((t, i) => <path key={`i${i}`} d={polyPath(t.poly)} fill={t.kind === 'eye' ? 'var(--paper)' : 'var(--ink)'} stroke="var(--ink)" strokeWidth={0.4} />)}</g>
+</g>
   </svg>;
 }

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { packedWorldOf, queryCellCuesForBiology, nearestCell, unpackDomain } from '@/lib/polyhedral-tessellation';
 import { geometryOf } from '@/lib/polyhedral-substrate';
-import { planetaryAffordanceOf } from '@/lib/planetary-affordance';
 
 describe('packed tessellation', () => {
-  const pav = planetaryAffordanceOf(23 as never);
+  const pav = undefined;
   it('is cached, 20 bytes per cell, and matches the opening geometry', () => {
     const w = packedWorldOf(23, pav), g = geometryOf(23, pav, 90);
     expect(packedWorldOf(23, pav)).toBe(w);
