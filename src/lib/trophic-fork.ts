@@ -128,7 +128,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     }
   }
   // Genomes are kept only for lineages still standing and the ancestors that lead to them; dead branches keep their traits and their one event.
-  const byId = new Map(nodes.map(n => [n.id, n])), lineage = new Set<string>();
+  const lineage = new Set<string>();
   for (const n of standing) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
   for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
