@@ -1,0 +1,47 @@
+/** Instrumentation only. How deep are the NPCs? Per world: distinctness, biography, interpretation, embedding, traceability.
+ *  Run: bun scripts/audit-npc-depth.ts [seeds] [ticks]  (default seeds 23,7,11; 2000 ticks). Writes nothing. */
+import { emptyAmnesiac } from '../src/lib/amnesiac';
+import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
+import { foundNativeCivilization, growNativeCivilization, type NativeCivilization, type NativePerson } from '../src/lib/native-civilization';
+import { express } from '../src/lib/native-temperament';
+import { attachOf, resentOf, willOf } from '../src/lib/native-psyche';
+import { craftOf, standingOf } from '../src/lib/native-power';
+
+const LOCI = ['size', 'mobility', 'cohesion', 'memory', 'sensing', 'flexibility', 'branching', 'manipulation', 'resilience', 'fecundity'] as const;
+const clamp = (x: number) => Math.max(0, Math.min(1, x));
+const vector = (w: NativeCivilization, p: NativePerson) => [
+  ...LOCI.map(l => { try { return express(w, p, l as never); } catch { return 0.5; } }),
+  attachOf(p), clamp(resentOf(p)), willOf(w, p), craftOf(p), 1 - (p.scars ?? 0), clamp((p.trials ?? 0) / 10), clamp(standingOf(w, p)), clamp((p.store ?? 0) / 10), (p.mood + 1) / 2, p.health];
+const NAMES = [...LOCI, 'attach', 'resent', 'will', 'craft', 'unscarred', 'trials', 'standing', 'store', 'mood', 'health'];
+const sd = (xs: number[]) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };
+
+function audit(seed: number, ticks: number) {
+  const w = growNativeCivilization(foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)), ticks, false);
+  const alive = w.people.filter(p => p.diedAt === undefined), V = alive.map(p => vector(w, p));
+  const live = NAMES.map((n, i) => ({ n, sd: sd(V.map(v => v[i]!)) })), varying = live.filter(x => x.sd >= 0.05);
+  const dist = (a: number[], b: number[]) => Math.sqrt(a.reduce((s, x, i) => s + (x - b[i]!) ** 2, 0));
+  const nearest = V.map((v, i) => Math.min(...V.filter((_, j) => j !== i).map(u => dist(v, u))));
+  const kinds = (id: string) => new Set((w.lifeEvents ?? []).filter(l => l.personId === id).map(l => l.kind));
+  const posits = (p: NativePerson) => new Set((p.posits ?? []).map(x => `${x.state}:${x.aboutId === p.id ? 'self' : 'other'}`));
+  const partners = (p: NativePerson) => new Set(w.episodes.filter(e => e.actor === p.id || e.listener === p.id).flatMap(e => [e.actor, e.listener]).filter(x => x !== p.id));
+  const evt = (p: NativePerson, k: string) => (w.lifeEvents ?? []).some(l => l.personId === p.id && l.kind === k);
+  // Traceability: a nonzero trait should have at least one recorded event behind it.
+  const trace = { scars: [0, 0], craft: [0, 0], attach: [0, 0], will: [0, 0], resent: [0, 0] } as Record<string, number[]>;
+  for (const p of alive) {
+    const t = (k: string, has: boolean, grounded: boolean) => { if (has) { trace[k]![0]!++; if (grounded) trace[k]![1]!++; } };
+    t('scars', (p.scars ?? 0) > 0, evt(p, 'wound')); t('craft', craftOf(p) > 0, evt(p, 'craft')); t('attach', p.attach !== undefined && p.attach !== 0.5, evt(p, 'imprint') || p.bornAt === undefined);
+    const tk = (w.takings ?? []).some(x => x.takerId === p.id || x.hostId === p.id);
+    t('will', (p.willShift ?? 0) !== 0, tk); t('resent', (p.resent ?? 0) > 0, tk);
+  }
+  const mean = (f: (p: NativePerson) => number) => +(alive.reduce((s, p) => s + f(p), 0) / alive.length).toFixed(2);
+  return { seed, ticks, alive: alive.length, born: alive.filter(p => p.bornAt !== undefined).length,
+    distinctness: { dims: NAMES.length, varyingDims: varying.length, flat: live.filter(x => x.sd < 0.05).map(x => x.n), meanNearestNeighbour: +(nearest.reduce((a, b) => a + b, 0) / nearest.length).toFixed(3), nearTwins: nearest.filter(d => d < 0.15).length },
+    biography: { meanLifeEventKinds: mean(p => kinds(p.id).size), withNoLifeEvent: alive.filter(p => !kinds(p.id).size).length, meanKnownReferents: mean(p => Object.keys(p.known).length) },
+    interpretation: { meanPositKinds: mean(p => posits(p).size), withSelfAscription: alive.filter(p => [...posits(p)].some(x => x.endsWith('self'))).length, withEtiology: alive.filter(p => (p.etiologies ?? []).length).length,
+      receivedStoryShare: +(alive.reduce((s, p) => s + p.stories.filter(x => x.kind === 'received').length, 0) / Math.max(1, alive.reduce((s, p) => s + p.stories.length, 0))).toFixed(2) },
+    embedding: { meanPartners: mean(p => partners(p).size), withBond: alive.filter(p => (w.bonds ?? []).some(b => !b.endedAt && (b.a === p.id || b.b === p.id))).length },
+    traceable: Object.fromEntries(Object.entries(trace).map(([k, [n, g]]) => [k, n ? `${g}/${n}` : 'none'])),
+  };
+}
+const seeds = (process.argv[2] ?? '23,7,11').split(',').map(Number), ticks = Number(process.argv[3] ?? 2000);
+for (const s of seeds) console.log(JSON.stringify(audit(s, ticks)));
