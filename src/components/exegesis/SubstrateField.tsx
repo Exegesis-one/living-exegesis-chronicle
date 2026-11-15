@@ -20,7 +20,7 @@ export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t,
         return <path key={k} d={polyPath([a, b, top[(k + 1) % top.length]!, top[k]!])} className={`poly-side poly-${cl.kind}`} style={{ opacity: lit, strokeWidth: sw * .5 }} />; });
       return <g key={i}>{sides}
         <path d={polyPath(top)} className={`poly-top poly-${cl.kind} poly-s${st}`} fill={cl.kind === 'mineral' ? `url(#${pid}-support)` : undefined} style={{ strokeWidth: sw * (cl.kind === 'mineral' ? 1.1 : .7) }} />
-        {cl.kind === 'bio' && st >= 1 && murrayTree({ x: cl.c.x - h, y: cl.c.y - h }, Math.sqrt(Math.abs(cl.poly.length ? 1 : 0) * 8), g.murray, Math.min(3, st + 1)).map((s, k) => <line key={k} x1={s[0]} y1={s[1]} x2={s[2]} y2={s[3]} className="poly-vessel" style={{ strokeWidth: sw * 1.6 * s[4]! }} />)}
+        {cl.kind === 'bio' && st >= 1 && murrayTree({ x: cl.c.x - h, y: cl.c.y - h }, (cl.poly[0] ? Math.hypot(cl.poly[0].x - cl.c.x, cl.poly[0].y - cl.c.y) * 0.5 : 1), g.murray, Math.min(3, st + 1)).map((s, k) => <line key={k} x1={s[0]} y1={s[1]} x2={s[2]} y2={s[3]} className="poly-vessel" style={{ strokeWidth: sw * 1.6 * s[4]! }} />)}
         {st >= 2 && <path d={polyPath(shrink(top, 0.45))} className="substrate-nucleus" style={{ strokeWidth: sw }} />}
       </g>; })}
     {g.cells.filter(c => c.down >= 0 && c.acc > 1.5).map(c => { const d = g.cells[c.down]!, ha = ph.height[c.id]! * UP, hb = ph.height[d.id]! * UP;

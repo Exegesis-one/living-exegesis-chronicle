@@ -11,11 +11,11 @@ export function ExegesisIntro() {
   const rhombs = useMemo(() => Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, b = a + Math.PI / 5, r = 14; const p = [{ x: 50, y: 50 }, { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) }, { x: 50 + r * (Math.cos(a) + Math.cos(b)), y: 50 + r * (Math.sin(a) + Math.sin(b)) }, { x: 50 + r * Math.cos(b), y: 50 + r * Math.sin(b) }]; return polyPath(p); }), []);
   return <div className="exegesis-intro" role="status" aria-label="Opening the book">
     <svg viewBox="0 0 100 100" className="exegesis-intro-tiles" aria-hidden="true">
-      {tiles.map((t, i) => <path key={i} d={polyPath(t)} style={{ animationDelay: `${4 + (i % 17) * 0.12}s` }} />)}
-      {rhombs.map((d, i) => <path key={`r${i}`} className="rhomb" d={d} style={{ animationDelay: `${5 + i * 0.15}s` }} />)}
+      {tiles.map((t, i) => <path key={i} d={polyPath(t)} style={{ animationDelay: `${7 + (i % 17) * 0.2}s` }} />)}
+      {rhombs.map((d, i) => <path key={`r${i}`} className="rhomb" d={d} style={{ animationDelay: `${9 + i * 0.25}s` }} />)}
     </svg>
     <div className="exegesis-intro-word"><span>EXEGE</span><svg viewBox="0 0 40 40" className="exegesis-intro-x" aria-hidden="true">
-      {['M2 2L20 20L38 2Z', 'M38 2L20 20L38 38Z', 'M38 38L20 20L2 38Z', 'M2 38L20 20L2 2Z'].map((d, i) => <path key={i} d={d} style={{ animationDelay: `${1.5 + i * 0.2}s` }} />)}
+      {['M2 2L20 20L38 2Z', 'M38 2L20 20L38 38Z', 'M38 38L20 20L2 38Z', 'M2 38L20 20L2 2Z'].map((d, i) => <path key={i} d={d} style={{ animationDelay: `${3 + i * 0.4}s` }} />)}
     </svg><span>SIS</span></div>
   </div>;
 }
