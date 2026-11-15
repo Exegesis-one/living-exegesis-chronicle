@@ -20,6 +20,10 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   // The opening division sequence plays before the recorded descent frames begin.
   const [prologue, setPrologue] = useState(true), endPrologue = useCallback(() => setPrologue(false), []), [resetKey, setResetKey] = useState(0);
   const firstCells = world?.descent.origin.cells;
+  // A longer opening buffer: the word holds at least 12 s so the world (and its substrate cache) is ready before playback starts.
+  const [held, setHeld] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setHeld(false), 12000); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (history && world?.descent.pav) void import('@/lib/polyhedral-substrate').then(m => { const g = m.geometryOf(history.seed, world.descent.pav, 90); for (let q = 0; q <= 24; q++) m.phaseOf(g, q / 24); }); }, [history, world]);
   useEffect(() => {
     if (!frame || paused || prologue) return;
     const timer = setTimeout(() => {
@@ -38,7 +42,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
     <div className="genesis-split">
-      <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue /> : <ExegesisIntro />}
+      <section className="genesis-scene">{history && !held ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue /> : <ExegesisIntro />}
       </section>
       <aside className="genesis-margin" aria-label="World observations">
     <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>

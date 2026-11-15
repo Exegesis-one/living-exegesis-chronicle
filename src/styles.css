@@ -561,11 +561,11 @@
 
 /* Opening buffer: word → push into the X → diffuse to black → irregular tiling. */
 .exegesis-intro { position:relative; width:100%; height:min(62svh,700px); min-height:380px; overflow:hidden; background:var(--paper); display:grid; place-items:center; }
-.exegesis-intro-word { display:flex; align-items:center; font-family:var(--font-display); font-size:clamp(2rem,6vw,4.5rem); letter-spacing:.2em; color:var(--ink); animation:intro-push 6s ease-in forwards; transform-origin:57% 50%; z-index:1; }
+.exegesis-intro-word { display:flex; align-items:center; font-family:var(--font-display); font-size:clamp(2rem,6vw,4.5rem); letter-spacing:.2em; color:var(--ink); animation:intro-push 12s ease-in forwards; transform-origin:57% 50%; z-index:1; }
 .exegesis-intro-x { width:1em; height:1em; margin:0 .1em; }
-.exegesis-intro-x path { fill:var(--indigo); stroke:var(--ink); stroke-width:.6; animation:intro-diffuse 3s ease-in forwards; }
+.exegesis-intro-x path { fill:var(--indigo); stroke:var(--ink); stroke-width:.6; animation:intro-diffuse 5s ease-in forwards; }
 .exegesis-intro-tiles { position:absolute; inset:0; width:100%; height:100%; }
-.exegesis-intro-tiles path { fill:var(--ink); stroke:var(--paper-deep); stroke-width:.25; opacity:0; animation:intro-tile 3s ease-out forwards; }
+.exegesis-intro-tiles path { fill:var(--ink); stroke:var(--paper-deep); stroke-width:.25; opacity:0; animation:intro-tile 5s ease-out forwards; }
 .exegesis-intro-tiles path.rhomb { fill:none; stroke:var(--vermilion); stroke-width:.35; }
 @keyframes intro-push { 0%{transform:scale(1);opacity:1} 70%{transform:scale(9);opacity:1} 100%{transform:scale(14);opacity:0} }
 @keyframes intro-diffuse { 0%{fill:var(--indigo);filter:blur(0)} 100%{fill:var(--ink);filter:blur(1.2px)} }
@@ -579,3 +579,13 @@
 .spec-breathe { transform-origin:center; transform-box:fill-box; animation:spec-grow 3s ease-in-out infinite; }
 .spec-gaze { animation:spec-gaze 4s steps(2) infinite; } @keyframes spec-gaze { 50%{transform:translateX(.5px)} }
 @media (prefers-reduced-motion:reduce){ .exegesis-intro *,[class^="spec-"]{animation:none!important} .exegesis-intro-tiles path{opacity:.9} }
+.poly-top { stroke:var(--ink); }
+.poly-top.poly-mineral { fill:var(--paper-deep); }
+.poly-top.poly-water { fill:var(--indigo); fill-opacity:.55; }
+.poly-top.poly-bio { fill:var(--vermilion); fill-opacity:.4; }
+.poly-top.poly-s2, .poly-top.poly-s3 { fill-opacity:.7; }
+.poly-side { stroke:var(--ink); fill:var(--ink); }
+.poly-side.poly-water { fill:var(--indigo); }
+.poly-side.poly-bio { fill:var(--vermilion); }
+.poly-vessel { stroke:var(--ink); stroke-linecap:round; }
+.poly-channel { stroke:var(--indigo); stroke-linecap:round; opacity:.85; }
