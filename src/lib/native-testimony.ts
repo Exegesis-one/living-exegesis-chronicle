@@ -205,7 +205,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const gone = index.people.get(partner)?.diedAt;
   if (gone !== undefined && gone <= w.ticks && partner !== p.id && r() < 0.7) { person(partner); add(pick([' is gone now. ', ' did not live to see much after. ', ' - dead now, and I am the one left telling it. ']), partner); }
   // The present colours a telling; it is marked as now, never projected back into the event.
-  if ((p.mood ?? 0) < -0.3 && r() < 0.5) add(pick(['I am in no good mood to remember it kindly today. ', 'Things are hard just now, and it shows in how I tell it. ']));
+  if (sore) { /* acute affect already speaks for the present */ }
+  else if ((p.mood ?? 0) < -0.3 && r() < 0.5) add(pick(['I am in no good mood to remember it kindly today. ', 'Things are hard just now, and it shows in how I tell it. ']));
   else if ((p.store ?? 1) < 0.5 && r() < 0.4) add('With so little put by these days, I think of it as work more than anything. ');
   else if ((p.mood ?? 0) > 0.4 && r() < 0.4) add('It is a good memory, mostly. ');
   // A consolidated shock about this thing or partner speaks as dry experience.
