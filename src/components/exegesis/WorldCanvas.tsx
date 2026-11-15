@@ -12,7 +12,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { lineageColor, paletteOf } from '@/lib/world-palette';
 import { globCascade } from '@/lib/glob-cascade';
 import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
-import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
+import { ISO_K, project as isoProject, viewAt } from '@/lib/iso';
 
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
@@ -31,7 +31,7 @@ const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 /** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
 const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] }) {
-  return <g>{bubbles.map((b, i) => { const p = project(b.x, b.y, b.z);
+  return <g>{bubbles.map((b, i) => { const p = isoProject(b.x, b.y, b.z);
     return <g key={i} className={b.kind === 'water' ? 'mound-water' : 'mound'}><circle cx={p.sx} cy={p.sy} r={b.r} style={{ fill: ROCK[b.kind] }} className="mound-bubble" /><circle cx={p.sx - b.r * 0.3} cy={p.sy - b.r * 0.33} r={b.r * 0.28} className="flow-glint" /></g>; })}</g>;
 });
 type Cam = { x: number; y: number; width: number };
@@ -167,6 +167,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // How far the ground has worn: nothing at first, then the whole descent's worth, faster where the IAS lets things weather.
   const wear = (state.stage === 'land' ? 0 : Math.max(0, Math.min(1, (g + 1) / Math.max(1, maxGen)))) * pal.erosion;
   // The cutaway rises above the ground plane; centre the lens on its actual substrate height.
+  // Plane shift: the opening is seen flat from straight overhead, and tilts into isometric relief as the land forms.
+  const mu = settled ? 1 : !terrain ? 0 : state.stage === 'land' ? Math.min(1, state.land * 1.15) : 1;
+  const { project, upright, matrix: ISO_MATRIX } = viewAt(mu);
+  const voidK = settled ? 0 : !terrain ? Math.max(0, 1 - clock.current / 6) * 0.85 + 0.15 : state.stage === 'land' ? 0.15 * (1 - state.land) : 0;
   const focusCell = terrain?.cells.reduce<import('@/lib/world-canvas').TerrainCell | undefined>((best, cell) => !best || Math.hypot(cell.x - cam.current.x, cell.y - cam.current.y) < Math.hypot(best.x - cam.current.x, best.y - cam.current.y) ? cell : best, undefined);
   const f = flow.current, c = cam.current, vc = project(c.x, c.y, terrain && done.current ? (0.6 + (focusCell?.elev ?? 0) * 0.4) * 5 : 0), vw = c.width * 1.3, vh = vw * 0.66;
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
@@ -190,9 +194,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = settled ? clock.current : Math.max(0, g);
   const bubbleFrame = replayFrame.current ?? (view && lastBubbles.current && clock.current - doneAt.current < 3 ? lastBubbles.current : null), bubbleFade = replayFrame.current ? 1 : Math.max(0, 1 - (clock.current - doneAt.current) / 3);
-  const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark } as React.CSSProperties;
+  const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark, '--wvoid': pal.void, '--wenergy': pal.energy, '--wflow': pal.flow, '--wstructure': pal.structure } as React.CSSProperties;
   return <svg data-stage={state.stage} data-cradle={ecology?.cradle} data-beat={g} style={wvars} className="genesis-plate world-canvas" viewBox={`${vc.sx - vw / 2} ${vc.sy - vh / 2} ${vw} ${vh}`} role="img"
     aria-label={view ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
+    <rect x={vc.sx - vw} y={vc.sy - vh} width={vw * 2} height={vh * 2} fill="var(--wvoid)" style={{ opacity: voidK }} pointerEvents="none" />
     <defs><filter id={bloomId} x="-35%" y="-35%" width="170%" height="170%" colorInterpolationFilters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed={seed % 997} result="fibres" /><feDisplacementMap in="SourceGraphic" in2="fibres" scale="2.2" xChannelSelector="R" yChannelSelector="G" /><feGaussianBlur stdDeviation="0.28" /></filter></defs>
     {view && bubbleFrame && [...bubbleFrame.blobs].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.z - b.z).map((b, i) => {
       const p = project(b.x, b.y, b.z), g0 = project(b.x, b.y, 0), sb = { ...b, x: p.sx, y: p.sy }, inner = b.r / c.width > 0.012 ? cellInterior(sb) : undefined;
@@ -266,7 +271,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     </g>
     {/* Gas leaving the ground: small bubbles rising from vents and rifts, as many and as pale as the world's emission and how little its liquid holds. */}
     {view && strata && land > 0.25 && strata.atmosphere.emission > 0.02 && strata.vents.slice(0, 16).flatMap(id => { const v = view.cells[id]; if (!v) return []; return [0, 1, 2].map(k => {
-      const h = hash(`${seed}:gas:${id}:${k}`), f = ((time * 0.12 + (h % 100) / 100) % 1), p = project(v.x + ((h >>> 8) % 9 - 4) * v.r * 0.05 + f * v.r * 0.6, v.y, v.r * (0.9 + f * 5));
+      const h = hash(`${seed}:gas:${id}:${k}`), f = ((time * 0.12 + (h % 100) / 100) % 1), p = isoProject(v.x + ((h >>> 8) % 9 - 4) * v.r * 0.05 + f * v.r * 0.6, v.y, v.r * (0.9 + f * 5));
       return <circle key={`gs${id}:${k}`} cx={p.sx} cy={p.sy} r={v.r * (0.05 + 0.1 * f) * (0.7 + strata.atmosphere.free)} className={`gas gas-${strata.atmosphere.vented}`} style={{ opacity: 0.55 * (1 - f) * land }} />; }); })}
   </svg>;
 }

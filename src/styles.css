@@ -510,11 +510,11 @@
 .settle-head { fill: var(--paper); stroke: var(--ink); }
 
 /* Unified substrate: mineral pores, LUCA rings, LECA nests (unified-substrate.ts). */
-.substrate-flux { fill: var(--indigo); opacity: 0.06; }
-.substrate-pore { fill: none; stroke: var(--ink); stroke-linejoin: miter; }
-.substrate-luca { fill: var(--paper); fill-opacity: 0.85; stroke: var(--ink); stroke-linejoin: round; }
+.substrate-flux { fill: var(--wenergy, var(--vermilion)); opacity: 0.14; }
+.substrate-pore { fill: none; stroke: var(--wstructure, var(--ink)); stroke-linejoin: miter; }
+.substrate-luca { fill: var(--wflow, var(--paper)); fill-opacity: 0.75; stroke: var(--wvoid, var(--ink)); stroke-linejoin: round; }
 .substrate-core { opacity: 0.8; }
-.substrate-leca, .substrate-tissue { stroke: var(--ink); fill-opacity: 0.9; }
-.substrate-nucleus { fill: var(--vermilion); fill-opacity: 0.55; stroke: var(--ink); }
-.substrate-organelle { fill: var(--indigo); fill-opacity: 0.25; stroke: var(--indigo); }
+.substrate-leca, .substrate-tissue { fill: var(--wstructure, var(--paper)); stroke: var(--wvoid, var(--ink)); fill-opacity: 0.85; }
+.substrate-nucleus { fill: var(--wenergy, var(--vermilion)); fill-opacity: 0.8; stroke: var(--wvoid, var(--ink)); }
+.substrate-organelle { fill: var(--wflow, var(--indigo)); fill-opacity: 0.6; stroke: var(--wflow, var(--indigo)); }
 .world-prism-wall { stroke: var(--ink); stroke-opacity: 0.5; }
