@@ -7,7 +7,7 @@ import { SYSTEM_OF, type StructuralSystem } from './cellular-patterns';
 export interface SpecimenTile { poly: Pt[]; part: string; kind: PartKind; system: StructuralSystem; inner: boolean }
 const cache = new WeakMap<EcologicalNode, Map<string, { tiles: SpecimenTile[]; box: [number, number, number, number] }>>();
 export function specimenTiles(node: EcologicalNode, nodes: readonly EcologicalNode[], upright = false, budget = 90) {
-  const key = `${upright}:${budget}`, slot = cache.get(node) ?? new Map(); cache.set(node, slot); const hit = slot.get(key); if (hit) return hit;
+  const key = `${upright}:${budget}`, slot = cache.get(node) ?? new Map<string, { tiles: SpecimenTile[]; box: [number, number, number, number] }>(); cache.set(node, slot); const hit = slot.get(key); if (hit) return hit;
   const parts = bodyParts(node, new Map(nodes.map(n => [n.id, n]))), bubbles = bodyBubbles(node, parts, upright), outer = bubbles.filter(b => !b.inner);
   const area = outer.reduce((a, b) => a + b.r * b.r, 0) || 1, seeds: Pt[] = [], owner: (number | -1)[] = [];
   outer.forEach((b, i) => { const n = Math.max(1, Math.min(14, Math.round(budget * b.r * b.r / area))); for (const p of fibonacciSeeds(n, b.r * 0.8 / Math.sqrt(n), 0.25, `${node.id}:${i}`, 0.3)) { seeds.push({ x: b.x + p.x, y: b.y + p.y }); owner.push(i); } });
