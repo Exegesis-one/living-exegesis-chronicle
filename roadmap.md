@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Unified manuscript, incipit and shared-ground settlements — approved bundle
+- [x] Apply global worn vellum, varied leaves and illuminated, lightly weathered lettering without obscuring reading or controls.
+- [x] Replace the X-only buffer with a full-screen hybrid EXEGESIS incipit and seed-specific collapse over the immediately mounted world.
+- [x] Replace mountain triangles/cones with terraces of the actual opening polygons; subdivide settlements inside their founding cells and align roofs/pathways to that ground. Canvas walls now use the same actual faces, not approximate regular polygons.
+- [x] Sixteen focused tests passed, including conserved water and parent-polygon area/containment. Seed 23 entered real play and opened another resident via People; 3 shared-cell settlements, 129 mountain terrace groups, zero legacy mountain icons, no browser errors or phone overflow; latest preview build OK.
+- Boundary: visual projections only, no new geological/settlement history or causal engine mechanisms. Seed 2256171197 showed its inhabited landscape but historical preparation still remained at 95% during the 39-second check; this update does not claim to resolve that separate slowdown.
 ## Continuous polyhedral landscape and water cycle — current request
 - [x] Connect opening cell identities and faces directly to geological terrain and ecology; remove the fixed startup delay and duplicate cascade replay.
 - [x] Replay conserved evaporation, atmospheric transport, condensation/rainfall, infiltration and runoff from world physics; show the cycle on the persistent landscape.

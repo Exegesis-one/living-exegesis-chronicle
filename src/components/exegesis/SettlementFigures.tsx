@@ -12,11 +12,11 @@ function Foam({ cells, x, y, s, garment, sw }: { cells: BodyCell[]; x: number; y
   return <g>{cells.map((c, i) => <path key={i} d={polyPath(c.poly.map(a => ({ x: x + a.x * s, y: y + a.y * s })))} className={c.part === 'garment' ? `settle-garment ${garment}` : c.part === 'head' ? 'settle-head' : 'pheno-flesh'} style={{ strokeWidth: sw }} />)}</g>;
 }
 
-export function SettlementFigures({ world, siteId, x, y, R, time, ground, personId, onPerson }: { world: NativeCivilization; siteId: string; x: number; y: number; R: number; time: number; ground: { moist: number; elev: number; rock?: string }; personId?: string; onPerson?: (id: string) => void }) {
+export function SettlementFigures({ world, siteId, x, y, R, time, ground, personId, onPerson, boundary, groundCellId, pid }: { world: NativeCivilization; siteId: string; x: number; y: number; R: number; time: number; ground: { moist: number; elev: number; rock?: string }; personId?: string; onPerson?: (id: string) => void; boundary?: Pt[]; groundCellId?: number; pid?: string }) {
   const houses = dwellingsOf(world, siteId, ground), here = world.people.filter(p => p.siteId === siteId && p.diedAt === undefined);
   const portraits = useMemo(() => new Map(world.people.map(p => [p.id, nativePortraitOf(world, p)])), [world]);
   // One loop: door anchors -> footpath flux over Fibonacci/Voronoi tiles -> shelters, paths, plants.
-  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4), [siteId, houses.length, world.descent.pav]);
+  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4, 70, boundary), [siteId, houses.length, world.descent.pav, boundary]);
   const sw = R * 0.04, items: { depth: number; el: React.ReactNode }[] = [];
   tiles.forEach((t, i) => {
     const top = lift(shrink(t.poly, 0.94), x, y, R, t.height * R), base = lift(shrink(t.poly, 0.94), x, y, R);
@@ -24,7 +24,8 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
       if (t.role === 'plant') { const leaves = plantOf(t, 1); items.push({ depth: t.c.y, el: <g key={`p${i}`}>{leaves.map((l, k) => <path key={k} d={polyPath([{x:x+l.x*R-R*.04,y:y+l.y*R*.58},{x:x+l.x*R,y:y+l.y*R*.58-R*.1},{x:x+l.x*R+R*.04,y:y+l.y*R*.58},{x:x+l.x*R,y:y+l.y*R*.58+R*.03}])} className="pheno-leaf" />)}</g> }); }
       return; }
     const d = houses[t.anchor ?? 0], walls = base.map((a, k) => { const b = base[(k + 1) % base.length], ta = top[k], tb = top[(k + 1) % top.length]; if (!b || !ta || !tb) return ""; return b.y + a.y > 2 * y + (t.c.y * R * 0.58) * 2 - 1e9 ? `M ${a.x} ${a.y} L ${b.x} ${b.y} L ${tb.x} ${tb.y} L ${ta.x} ${ta.y} Z` : ''; }).join(' ');
-    items.push({ depth: t.c.y, el: <g key={`h${i}`} data-material={d?.material}><path d={walls} className={`settle-wall settle-${d?.material ?? 'clay'}`} style={{ strokeWidth: sw }} /><path d={polyPath(top)} className={`settle-roof${d?.workshop ? ' settle-workshop' : ''}`} style={{ strokeWidth: sw }} /></g> });
+    const roof = d?.roof === 'flat' ? top : lift(shrink(t.poly, d?.roof === 'dome' ? .58 : .4), x, y, R, (t.height + .3) * R);
+    items.push({ depth: t.c.y, el: <g key={`h${i}`} data-material={d?.material}><path d={walls} className={`settle-wall settle-${d?.material ?? 'clay'}`} style={{ strokeWidth: sw }} />{top.map((a,k)=>{ const b=top[(k+1)%top.length], ra=roof[k], rb=roof[(k+1)%roof.length]; return b && ra && rb ? <path key={k} d={polyPath([a,b,rb,ra])} className="settle-roof-facet" opacity={.35+(k%3)*.15} strokeWidth={sw*.6} /> : null; })}<path d={polyPath(roof)} className={`settle-roof${d?.workshop ? ' settle-workshop' : ''}`} style={{ strokeWidth: sw }} />{pid && <path d={polyPath(roof)} fill={`url(#${pid}-support)`} opacity={.45} />}<path d={`M${x+t.c.x*R} ${y+t.c.y*R*.58} v${-t.height*R*.5}`} className="settle-doorway" strokeWidth={sw*3} /></g> });
   });
   const quiet = tiles.filter(t => t.role === 'plant');
   quiet.slice(0, Math.min(3, Math.floor(quiet.length / 5))).forEach((t, i) => { const gx = x + t.c.x * R + Math.sin(time * 0.05 + i) * R * 0.2, gy = y + t.c.y * R * 0.58;
@@ -39,5 +40,5 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
       {a.scarred && <path d={`M ${px - s * 0.1} ${py - s * 0.7} l ${s * 0.15} ${s * 0.08}`} className="settle-scar" style={{ strokeWidth: sw }} />}
       {personId === p.id && <path d={`M${px-s*.6} ${py+.1*s} h${s*1.2}`} className="world-person-halo" />}</g> }); });
   items.sort((a, b) => a.depth - b.depth);
-  return <g className="settlement">{items.map(i => i.el)}</g>;
+  return <g className="settlement" data-settlement-cell={groundCellId}>{items.map(i => i.el)}</g>;
 }
