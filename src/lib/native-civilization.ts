@@ -11,6 +11,7 @@ import type { SemanticOntologyGraph } from './ontology-types';
 import { ontologyFaults, projectNativeOntology, scaffoldCalibration } from './teleology-relaxer';
 import { deriveGlossProfile, type NativeGlossProfile } from './native-gloss';
 import { ConsultationIndex } from './consultation-routing';
+import { renderNativeTestimony } from './native-testimony';
 
 export interface NativeReceipt {
   id: string; tick: number; actor: string; listener: string; referent: string; gameId: string;
@@ -480,43 +481,6 @@ export function coordinationTexture(w: NativeCivilization, e: NativeReceipt, whe
 }
 const CONTRAST: Partial<Record<PositState, string>> = { 'knows-the-work': 'could read the work at a glance', 'came-to-trust': 'had come to trust the work after our failures', delights: 'cared more for the repeating than the result', unattending: 'were looking elsewhere, not at our signs', 'kept-other-way': 'held to a form learned elsewhere' };
 
-export function nativeAccount(w: NativeCivilization, person: NativePerson, story: NativeStory) {
-  const e = w.episodes.find(e => e.id === story.episodeId); if (!e) return null;
-  const actor = w.people.find(p => p.id === e.actor), listener = w.people.find(p => p.id === e.listener);
-  const game = w.practices.find(g => g.id === e.gameId), referent = w.descent.lexicon.find(l => l.referent === e.referent);
-  const site = w.sites.find(s => s.id === (e.visitSiteId ?? actor?.siteId)), where = site?.name ?? '';
-  const teller = w.people.find(p => p.id === story.fromId), speaker = teller?.name ?? story.fromId;
-  const partnerP = person.id === e.actor ? listener : actor;
-  const concepts = nativeConcepts(w), concept = concepts.get(e.referent);
-  const groundC = [...concepts.values()].find(c => c.kind === 'ground' && site && c.siteIds.includes(site.id));
-  const ground = groundC ? embodiedReferentPhrase(w, person.id, groundC.id, groundC) : 'ground';
-  const seg: AccountSegment[] = [];
-  const add = (text: string, target?: string) => seg.push(target ? { text, target } : { text });
-  const form = story.retainedForm.join(' ');
-  const heard = story.kind === 'received';
-  if (heard) { add(speaker, teller?.id); add(' told me of working '); add(form, e.id); add(partnerP && partnerP.id !== teller?.id ? ' beside ' : ''); if (partnerP && partnerP.id !== teller?.id) add(partnerP.name, partnerP.id); add(' at '); }
-  else { add(person.id === e.actor ? 'I worked ' : 'I learned to work '); add(form, e.id); add(person.id === e.actor ? ' beside ' : ' by watching '); add(partnerP?.name ?? speaker, partnerP?.id ?? teller?.id); add(' at '); } add(where, site?.ecologyId); add('. ');
-  const formDiffers = referent && referent.form.units.join(' ') !== form;
-  add('By '); add(form, e.referent); add(formDiffers ? ` (now said ${referent?.form.units.join(' ')})` : ''); add(' we mean '); add(embodiedReferentPhrase(w, person.id, e.referent, concept)); add('.');
-  const firstStory = person.stories.find(s => (s.referent ?? w.episodes.find(x => x.id === s.episodeId)?.referent) === e.referent);
-  const firstFrom = firstStory?.kind === 'received' ? firstStory.fromId : firstStory ? teacherOf(w, firstStory.episodeId, person.id) : undefined, firstP = w.people.find(p => p.id === firstFrom);
-  if (firstP && firstP.id !== partnerP?.id) { add(firstStory?.kind === 'received' ? ' I had first heard of it from ' : ' I had first tried it with '); add(firstP.name, firstP.id); add('.'); }
-  else if (firstP) { add(' '); add(firstP.name, firstP.id); add(firstStory?.kind === 'received' ? ' was the first to tell me of it.' : ' was the first I tried it with.'); }
-  add(heard ? coordinationTexture(w, e, where, ground).replace(/^ Our /, ' Their ').replace(/our /g, 'their ').replace(/ we /g, ' they ').replace(/my first/g, 'their first').replace(/; we /, '; they ') : coordinationTexture(w, e, where, ground));
-  const posit = (person.posits ?? []).find(p => p.episodeId === e.id);
-  const about = w.people.find(p => p.id !== person.id && p.id !== posit?.aboutId && (person.posits ?? []).some(x => x.aboutId === p.id && x.episodeId !== e.id));
-  const other = about && (person.posits ?? []).filter(x => x.aboutId === about.id && x.episodeId !== e.id).at(-1);
-  const subj = posit && w.people.find(p => p.id === posit.aboutId);
-  if (posit && posit.aboutId === person.id) { add(' '); add(positPhrase(w, person, posit), posit.id); }
-  else if (posit && subj) {
-    add(heard ? ' From their telling, I gathered that ' : ' Watching closely, I saw that '); add(subj.name, subj.id); add(' '); add((CONTRAST[posit.state] ?? STATE[posit.state]).replace(/^were /, 'was ').replace(/our signs/, heard ? 'the signs' : 'our signs'), posit.id);
-    if (other && about) { add(other.state === posit.state ? ', and I saw the same in ' : ', while '); add(about.name, about.id); add(other.state === posit.state ? '' : ` ${(CONTRAST[other.state] ?? STATE[other.state]).replace(/^were /, 'was ')}`, other.id); }
-    add('.');
-  } else if (other && about) { add(' As for '); add(about.name, about.id); add(', I believe they '); add(CONTRAST[other.state] ?? STATE[other.state], other.id); add('.'); }
-  const why = (person.etiologies ?? []).find(x => x.practiceId === e.gameId);
-  if (!story.explanationHeld) add(' I have kept the form, but not the reason they first gave.');
-  if (why) { add(' We still do it '); add(etiologyPhrase(w, why), why.id); add('.');
-    const rival = w.people.flatMap(p => (p.etiologies ?? []).map(x => ({ p, x }))).find(({ p, x }) => p.id !== person.id && x.practiceId === why.practiceId && `${x.causeKind}:${x.causeId}` !== `${why.causeKind}:${why.causeId}`);
-    if (rival) { add(' '); add(rival.p.name, rival.p.id); add(' says otherwise: '); add(etiologyPhrase(w, rival.x), rival.x.id); add('.'); } }
-  return { text: seg.map(x => x.text).join('').trim(), segments: seg, episode: e, game, actor, listener, referent, where };
+export function nativeAccount(w: NativeCivilization, person: NativePerson, story: NativeStory, variant = 0) {
+  return renderNativeTestimony(w, person, story, variant);
 }

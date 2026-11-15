@@ -29,9 +29,9 @@ interface WorldIndex {
   episodes: Map<string, NativeReceipt>; people: Map<string, NativePerson>;
   byPerson: Map<string, NativeReceipt[]>; posits: Map<string, NonNullable<NativePerson['posits']>>;
 }
-const indexes = new WeakMap<NativeReceipt[], WorldIndex>();
+const indexes = new WeakMap<NativeCivilization, WorldIndex>();
 function indexOf(w: NativeCivilization): WorldIndex {
-  const hit = indexes.get(w.episodes); if (hit) return hit;
+  const hit = indexes.get(w); if (hit) return hit;
   const out: WorldIndex = { episodes: new Map(), people: new Map(w.people.map(p => [p.id, p])), byPerson: new Map(), posits: new Map() };
   for (const p of w.people) for (const x of p.posits ?? []) {
     const key = `${p.id}|${x.episodeId}`, xs = out.posits.get(key) ?? []; xs.push(x); out.posits.set(key, xs);
@@ -41,7 +41,7 @@ function indexOf(w: NativeCivilization): WorldIndex {
     for (const id of new Set([e.actor, e.listener])) { const xs = out.byPerson.get(id) ?? []; xs.push(e); out.byPerson.set(id, xs); }
   }
   for (const xs of out.byPerson.values()) xs.sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id));
-  indexes.set(w.episodes, out); return out;
+  indexes.set(w, out); return out;
 }
 const lensCache = new WeakMap<NativeCivilization, WeakMap<NativePerson, TestimonyLens>>();
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -203,10 +203,9 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
       add(' seems to insist on its own way. I give it a will in the story; I cannot prove it has one. ');
     }
   }
-  const text = cohereResponse(segments.map(s => s.text).join(''));
-  // Keep linked segment wording and visible text identical after conservative seam cleanup.
-  const clean = segments.map(s => ({ ...s, text: cohereResponse(s.text) + (/\s$/.test(s.text) ? ' ' : '') }));
+  // Preserve boundaries of clickable fragments while using the shared grammar cleanup.
+  const clean = segments.map(s => ({ ...s, text: (/^\s/.test(s.text) ? ' ' : '') + cohereResponse(s.text) + (/\s$/.test(s.text) ? ' ' : '') }));
   return { text: clean.map(s => s.text).join('').trim(), segments: clean, episode: e, game, actor, listener, referent, where,
     reading: { focus, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...deltas.flatMap(d => d.sourceIds)])] },
-    repertoire: p.stories.length, expandedText: text };
+    repertoire: p.stories.length };
 }
