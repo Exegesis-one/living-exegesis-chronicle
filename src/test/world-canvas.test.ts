@@ -47,3 +47,11 @@ describe('settlement founding on contrasting ground', () => {
     expect(new Set(out).size).toBe(3);
   });
 });
+
+import { canvasState as cs } from '@/lib/world-canvas';
+import { it as it2, expect as ex2 } from 'vitest';
+it2('a belief beat never sends the scene back to an earlier stage', () => {
+  const frames = [{ id: 'a', epoch: 'Physical descent' }, { id: 'e:1', epoch: 'Ecological radiation' }, { id: 'b', epoch: 'History of interpretation' }, { id: 'c', epoch: 'Physical descent' }];
+  ex2(cs(frames, 2).stage).toBe('people');
+  ex2(cs(frames, 3).stage).toBe('people');
+});
