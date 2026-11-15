@@ -16,6 +16,7 @@ import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
 
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
+import { SettlementFigures } from './SettlementFigures';
 
 const STEP = 0.025;
 // Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
@@ -75,11 +76,14 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const wide = { x: terrain.cx, y: terrain.cy, width: terrain.radius * 2.5 };
     if (settled) return wide;
     const cradle = ecology?.cradle === undefined ? undefined : terrain.cells[ecology.cradle];
+    // The opening ends at street level in the first settlement: the lens glides from the cradle down onto its dwellings and people.
+    const first = world?.sites[0] && sitePos.get(world.sites[0].id);
+    if (state.stage === 'people' && first) return { x: first.x, y: first.y, width: Math.max(terrain.radius * 0.14, 18) };
     if (!cradle) return wide;
     const progress = state.stage === 'land' ? state.land * 0.7 : 0.7 + 0.3 * Math.min(1, state.generation / 24);
     const eased = progress * progress * (3 - 2 * progress);
     return { x: wide.x + (cradle.x - wide.x) * eased, y: wide.y + (cradle.y - wide.y) * eased, width: wide.width + (Math.max(cradle.r * 4, terrain.radius * 0.32) - wide.width) * eased };
-  }, [terrain, ecology, state.stage, state.land, state.generation, settled]);
+  }, [terrain, ecology, state.stage, state.land, state.generation, settled, world, sitePos]);
   const targetRef = useRef(target); targetRef.current = target;
   const maxGen = useMemo(() => Math.max(0, ...(radiation?.nodes ?? []).map(n => n.generation)) + 1, [radiation]);
   const landRef = useRef(1); landRef.current = state.land;
@@ -237,13 +241,12 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !view) return null;
-      const R = view.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
+      const R = view.radius / 30;
       return <g key={s.id}>
         <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
         {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}
-        {here.map((p, i) => { const a = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.05, x = pos.x + Math.cos(a) * R * 1.6, y = pos.y + Math.sin(a) * R * 1.1;
-          return <g key={p.id} transform={upright(x, y)} {...(interact ? { style: { cursor: 'pointer' }, role: 'button', 'aria-label': interact.label(p.name), onClick: () => interact.onPerson(p.id) } : {})}><path d={`M ${x - R * 0.6} ${y + R * 0.5} Q ${x} ${y - R * 0.9} ${x + R * 0.6} ${y + R * 0.5}`} className="world-shelter" />
-            <use href="#bb-person" className={interact?.personId === p.id ? 'world-person-on' : ''} transform={`translate(${x.toFixed(1)} ${(y + R * 0.5).toFixed(1)}) scale(${(R / 26).toFixed(3)}) translate(0 -40)`} />{interact?.personId === p.id && <circle cx={x} cy={y - R * 0.2} r={R * 1.1} className="world-person-halo" />}</g>; })}
+        {(() => { const near = view.cells.reduce((b, c) => Math.hypot(c.x - pos.x, c.y - pos.y) < Math.hypot(b.x - pos.x, b.y - pos.y) ? c : b, view.cells[0]!);
+          return <g transform={upright(pos.x, pos.y)}><SettlementFigures world={world} siteId={s.id} x={pos.x} y={pos.y} R={R} time={time} ground={{ moist: near.moist, elev: near.elev, ...(near.rock ? { rock: near.rock } : {}) }} {...(interact ? { personId: interact.personId, onPerson: interact.onPerson } : {})} /></g>; })()}
       </g>;
     })}
     {ep && world && (() => {

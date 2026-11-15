@@ -487,3 +487,24 @@
 .genesis-recovery p { margin:0; } .genesis-recovery-plain { font-size:18px; color:var(--ink); }
 .genesis-recovery-note { font-family:var(--font-mono); font-size:11px; color:var(--indigo); }
 .genesis-seed-input { width:120px; border:1px solid var(--ink); background:var(--paper); padding:6px 8px; font-family:var(--font-mono); }
+
+/* Street-level settlement: four inks only. */
+.settle-wall { fill: var(--paper-deep); stroke: var(--ink); }
+.settle-reed { fill: color-mix(in oklab, var(--paper-deep) 70%, var(--indigo)); }
+.settle-stone { fill: color-mix(in oklab, var(--paper) 60%, var(--ink)); }
+.settle-timber { fill: color-mix(in oklab, var(--paper-deep) 75%, var(--vermilion)); }
+.settle-edge, .settle-limb, .settle-scar { stroke: var(--ink); fill: none; stroke-linecap: round; }
+.settle-scar { stroke: var(--vermilion); }
+.settle-roof { fill: var(--ink); stroke: var(--ink); opacity: .85; }
+.settle-workshop { fill: var(--indigo); }
+.settle-door { fill: var(--ink); opacity: .7; }
+.settle-garment { stroke: var(--ink); }
+.settle-tunic { fill: var(--paper-deep); }
+.settle-vest { fill: var(--indigo); }
+.settle-mantle { fill: var(--vermilion); }
+.settle-wrap { fill: var(--paper); stroke-dasharray: 1 0.6; }
+.settle-lace { stroke: var(--paper); fill: none; }
+.settle-tool { stroke: var(--ink); fill: none; stroke-linecap: round; }
+.settle-edge-tool { stroke: var(--indigo); }
+.settle-pouch { fill: var(--paper-deep); stroke: var(--ink); }
+.settle-head { fill: var(--paper); stroke: var(--ink); }
