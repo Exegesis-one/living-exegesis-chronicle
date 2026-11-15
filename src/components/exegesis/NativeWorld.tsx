@@ -4,6 +4,7 @@ import type { NativeCivilization, NativeStory } from '@/lib/native-civilization'
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
+import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { WorldCanvas } from './WorldCanvas';
 import { ScholarNotebook } from './ScholarNotebook';
 import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
@@ -17,6 +18,7 @@ const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' :
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
+  const [naturalHistory, setNaturalHistory] = useState(false);
   const advanceWorker = useRef<Worker | null>(null);
   useEffect(() => () => advanceWorker.current?.terminate(), []);
   const advance = () => {
@@ -83,10 +85,10 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const shown = held.filter(id => !conceptFilter || concepts.get(id)?.kind === conceptFilter);
   return <main className="genesis-page native-world" aria-label="Native living world">
     <header className="genesis-header"><div><span className="genesis-eyebrow">World {world.descent.seed}</span><h1>EXEGESIS</h1></div>
-      <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" disabled={advancing} onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" disabled={advancing} onClick={onNewWorld}>New world</Button>}<Button variant="outline" disabled={advancing || saving} onClick={advance}><StepForward size={16} /> {advancing ? 'Advancing…' : '100 ticks'}</Button><Button variant="ghost" onClick={() => setTelemetry(true)}><Activity size={16} /> Consultation</Button><Button variant="ghost" onClick={() => setNotebook(false)}><Users size={16} /> People</Button><Button variant="ghost" onClick={() => setNotebook(v => !v)}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
+      <div className="flex min-w-0 flex-wrap gap-2">{onReplay && <Button variant="ghost" disabled={advancing} onClick={onReplay}>Replay descent</Button>}{onNewWorld && <Button variant="ghost" disabled={advancing} onClick={onNewWorld}>New world</Button>}<Button variant="outline" disabled={advancing || saving} onClick={advance}><StepForward size={16} /> {advancing ? 'Advancing…' : '100 ticks'}</Button><Button variant="ghost" onClick={() => setTelemetry(true)}><Activity size={16} /> Consultation</Button><Button variant={!naturalHistory && !notebook ? 'secondary' : 'ghost'} onClick={() => { setNotebook(false); setNaturalHistory(false); }}><Users size={16} /> People</Button><Button variant={naturalHistory ? 'secondary' : 'ghost'} onClick={() => setNaturalHistory(true)}><GitBranch size={16} /> Natural History</Button><Button variant={notebook && !naturalHistory ? 'secondary' : 'ghost'} onClick={() => { setNaturalHistory(false); setNotebook(v => !v); }}><BookOpen size={16} /> Notebook · {world.notebook.length}</Button></div></header>
     <ConsultationTelemetry world={world} open={telemetry} onOpenChange={setTelemetry} nameOf={id => g_(nameOf(id))} />
     {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
-    <div className="native-layout">
+    {naturalHistory ? <NativeNaturalHistory world={world} /> : <div className="native-layout">
       <section aria-label="Inhabited atlas" className="native-atlas"><WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: id => { setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }, onRecord: id => { setRecordId(id); setNotebook(false); }, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
         {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
           <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>
@@ -133,6 +135,6 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
           <div className="native-story-list" aria-label="Remembered contacts">{person.stories.filter(s => s.kind === 'witnessed').slice(-8).reverse().map(s => <Button key={s.id} variant="ghost" onClick={() => inspectStory(s)}>{glossForm(s.retainedForm)} <span className="genesis-seed">{s.episodeId}</span></Button>)}</div>
         </>}
       </section>
-    </div>
+    </div>}
   </main>;
 }
