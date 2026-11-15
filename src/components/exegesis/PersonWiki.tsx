@@ -27,6 +27,7 @@ import { culturalAccount } from '@/lib/cultural-apparatus';
 import { scholarQuestion } from '@/lib/scholar-speech';
 import { refugeInPassing, refugeQuestion } from '@/lib/refugia-speech';
 import { conversationOf, followUps } from '@/lib/followups';
+import { tellTale, repertoireSize } from '@/lib/procedural-lore';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -53,6 +54,7 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
   const hero = heroOf(s), isHero = hero?.id === c.id, m = worldModelOf(s, c), h = heritageOf(c), t = termsFor(h.id);
   const mine = hero ? worldModelOf(s, hero) : undefined, web = webOf(s, c);
   const [give, setGive] = useState<string[]>([]), [take, setTake] = useState<string[]>([]), [reply, setReply] = useState('');
+  const [taleN, setTaleN] = useState(0);
   const [spoken, setSpoken] = useState<{ id: string; question: string; memory: ConversationMemory }>();
   const askSaying = (id: string, question: string) => {
     const result = askOwnQuestion(s, c.id, question);
@@ -83,6 +85,13 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
     {!isHero && <Button asChild variant="outline"><Link to="/resident" search={{person:c.id,source:''}}>Hear their account</Link></Button>}
     <header><p className="label">{isHero ? 'Your world-model' : 'Their world-model'} · reads as {h.label} · <Term w={t.strain} /> · <Term w={t.radiance} /></p>
       <p className="text-sm italic">{h.worldview}.</p></header>
+    {!isHero && (() => { const tale = tellTale(s, c, taleN); return tale ? <section aria-label="Hearth tales" className="border-l border-vermilion pl-3 text-sm space-y-2">
+      <p className="label text-vermilion">Told at the fire · {tale.genre} · tale {taleN + 1} of ~{repertoireSize(s, c)} · a telling, not a record</p>
+      <h3 className="font-display text-lg">{tale.title}</h3>
+      {tale.paragraphs.map((t, i) => <p key={i} className="leading-relaxed"><Linked text={t} reg={reg} onPerson={onPerson} /></p>)}
+      <details className="text-xs text-muted-foreground"><summary className="cursor-pointer text-indigo">What it grew from</summary><p>{tale.seed}</p><p>Reshaped by: {tale.operations.join(', ')}</p></details>
+      <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setTaleN(n => n + 1)}>Another tale</Button>{taleN > 0 && <Button size="sm" variant="ghost" onClick={() => setTaleN(n => n - 1)}>Previous</Button>}</div>
+    </section> : null; })()}
     {passing && <section aria-label="In passing" className="border-l border-indigo pl-3 text-sm">
       <p className="label text-indigo">In passing</p>
       <DialogueReply s={s} resident={c} text={passing.body} active={false} onAsk={q => askSaying(passing.id, q)} onState={setS} />

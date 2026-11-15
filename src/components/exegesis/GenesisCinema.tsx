@@ -41,7 +41,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
         {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
                 <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : `${frame?.compositions.length ?? 0} recorded forms`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
-      <BiologyPane cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
+      <BiologyPane seed={history?.seed} cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
     </div>
     {blocked && history && <section className="genesis-recovery" aria-label="Unresolved world">
       <p className="genesis-eyebrow">Unresolved transition · World seed {history.seed}</p>

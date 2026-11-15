@@ -10,11 +10,11 @@ self.onmessage = (event: MessageEvent<{ seed: number; existing: NativeCivilizati
     self.postMessage({ kind: 'initial', world });
     if (!world.descent.faults.length) {
       for (let done = 0; done < 24000; done += 512) {
-        if (world.ticks >= 12000 && nativeReadiness(world).ready) break;
+        if (world.ticks >= 4000 && nativeReadiness(world).ready) break;
         const next = growNativeCivilization(world, 512, false);
         if (next === world) break;
         world = next;
-        self.postMessage({ kind: 'progress', progress: 0.35 + Math.min(0.6, world.ticks / 12000 * 0.6) });
+        self.postMessage({ kind: 'progress', progress: 0.35 + Math.min(0.6, world.ticks / 5000 * 0.6) });
       }
     }
     world.ontology = nativeOntology(world);
