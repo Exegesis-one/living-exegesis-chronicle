@@ -30,6 +30,15 @@ export function fibonacciSeeds(n: number, c: number, alpha: number, salt: string
     const j = jitter * c; return { x: r * Math.cos(a) + (u(`${salt}:jx${i}`) - 0.5) * j, y: r * Math.sin(a) + (u(`${salt}:jy${i}`) - 0.5) * j }; });
 }
 
+/** Crystallographic restriction: a periodic lattice (hexagonal at 120 deg, or 90 deg sequential cracking) inside radius R, faintly jittered. */
+export function latticeSeeds(R: number, step: number, hex: boolean, salt: string): Pt[] {
+  const out: Pt[] = [], dy = hex ? step * Math.sqrt(3) / 2 : step;
+  for (let j = -Math.ceil(R / dy); j <= Math.ceil(R / dy); j++) for (let i = -Math.ceil(R / step); i <= Math.ceil(R / step); i++) {
+    const x = i * step + (hex && j % 2 ? step / 2 : 0), y = j * dy; if (Math.hypot(x, y) > R) continue;
+    out.push({ x: x + (u(`${salt}:lx${i}:${j}`) - 0.5) * step * 0.12, y: y + (u(`${salt}:ly${i}:${j}`) - 0.5) * step * 0.12 }); }
+  return out;
+}
+
 /** Voronoi cell of seed i by half-plane clipping a bounding polygon (O(n^2); n stays in the low hundreds). */
 export function voronoi(seeds: Pt[], bound: Pt[]): Pt[][] {
   return seeds.map((p, i) => { let poly = bound;
@@ -61,7 +70,7 @@ export function evaluateTransition(area: number, perimeter: number, flux: number
 export function substrateAt(seed: number, pav: PlanetaryAffordanceVector | undefined, t: number, R = 60, n = 90): Substrate {
   const { alpha, regime } = divergenceOf(pav), salt = `sub:${seed}`;
   const energy = pav?.energyFlux === 'chaotic-flaring' ? 1.25 : pav?.energyFlux === 'low-geothermal' ? 0.75 : 1;
-  const c = R / Math.sqrt(n), seeds = fibonacciSeeds(n, c, alpha, salt, regime === 'crystal' ? 0.08 : regime === 'fracture' ? 0.2 : 0.45);
+  const c = R / Math.sqrt(n), seeds = regime === 'crystal' || regime === 'fracture' ? latticeSeeds(R, c * 1.8, regime === 'crystal', salt) : fibonacciSeeds(n, c, alpha, salt, regime === 'crystal' ? 0.08 : regime === 'fracture' ? 0.2 : 0.45);
   const vents = [0, 1, 2].map(k => ({ x: (u(`${salt}:v${k}x`) - 0.5) * R * 1.2, y: (u(`${salt}:v${k}y`) - 0.5) * R * 1.2 }));
   const bound = Array.from({ length: 16 }, (_, k) => ({ x: Math.cos(k * Math.PI / 8) * R * 1.1, y: Math.sin(k * Math.PI / 8) * R * 1.1 }));
   const polys = voronoi(seeds, bound);
