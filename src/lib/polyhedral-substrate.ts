@@ -95,3 +95,26 @@ export function cuesOf(g: Geometry) {
   return { mineralDegree: mean(deg('mineral')), mineralDegreeSpread: sd(deg('mineral')), waterDegree: mean(deg('water')), bioDegreeSpread: sd(deg('bio')),
     largestBasin: outlets[0] ?? 0, murray: g.murray, confluence: g.confluence };
 }
+
+/** Tony's packed layout: 20 bytes per cell in contiguous typed arrays plus a 16-entry archetype LUT, for saving or worker transfer. */
+export interface WorldTessellationBuffer { count: number; positions: Float32Array; elevation: Uint16Array; sphericity: Uint8Array; chiralTwist: Uint8Array; downstreamIdx: Uint16Array; archetypeId: Uint8Array; packedFlags: Uint8Array; lut: Float32Array }
+const DOMAIN: Record<Kind, number> = { mineral: 0, water: 1, bio: 2 };
+export function packGeometry(g: Geometry): WorldTessellationBuffer {
+  const n = g.cells.length, maxH = Math.max(1e-6, ...g.cells.map(c => c.base));
+  const b: WorldTessellationBuffer = { count: n, positions: new Float32Array(n * 3), elevation: new Uint16Array(n), sphericity: new Uint8Array(n), chiralTwist: new Uint8Array(n),
+    downstreamIdx: new Uint16Array(n), archetypeId: new Uint8Array(n), packedFlags: new Uint8Array(n), lut: new Float32Array(16 * 3) };
+  // LUT rows: [murray exponent, confluence deg, rigidity]; row = domain*4 + rheology band.
+  const band = Math.min(3, Math.round(g.rheology * 2) - 1);
+  for (let d = 0; d < 3; d++) for (let r = 0; r < 4; r++) { const nn = (r + 1) / 2, row = (d * 4 + r) * 3; b.lut[row] = murrayExponent(nn); b.lut[row + 1] = confluenceAngle(nn); b.lut[row + 2] = d === 0 ? 1 : d === 1 ? 0 : 0.4; }
+  g.cells.forEach((c, i) => { b.positions[i * 3] = c.c.x; b.positions[i * 3 + 1] = c.c.y; b.positions[i * 3 + 2] = c.base;
+    b.elevation[i] = Math.round(c.base / maxH * 65535);
+    // Isoperimetric quotient 4piA/P^2 = 4pi/sv^2 (2D stand-in for 3D sphericity).
+    b.sphericity[i] = Math.round(Math.min(1, 4 * Math.PI / (c.sv * c.sv)) * 255);
+    b.chiralTwist[i] = c.kind === 'bio' ? 1 + (c.id * 137) % 255 : 0;
+    b.downstreamIdx[i] = c.down < 0 ? 65535 : c.down;
+    b.archetypeId[i] = DOMAIN[c.kind] * 4 + Math.max(0, band);
+    b.packedFlags[i] = DOMAIN[c.kind] | (Math.min(15, c.k) << 2) | ((c.acc > 4 ? 1 : 0) << 6); });
+  return b;
+}
+export const domainOf = (b: WorldTessellationBuffer, i: number) => b.packedFlags[i]! & 3;
+export const degreeOf = (b: WorldTessellationBuffer, i: number) => (b.packedFlags[i]! >> 2) & 15;

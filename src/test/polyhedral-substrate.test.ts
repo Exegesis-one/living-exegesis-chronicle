@@ -21,3 +21,12 @@ describe('polyhedral substrate', () => {
     expect(phaseOf(g, 0.5)).toBe(phaseOf(g, 0.51));
   });
 });
+import { packGeometry, domainOf, degreeOf } from '@/lib/polyhedral-substrate';
+describe('packed tessellation buffer', () => {
+  it('round-trips domain, degree and drainage at 20 bytes per cell', () => {
+    const g = geometryOf(9, pav('aqueous-rapid')), b = packGeometry(g);
+    const bytes = b.positions.byteLength + b.elevation.byteLength + b.sphericity.byteLength + b.chiralTwist.byteLength + b.downstreamIdx.byteLength + b.archetypeId.byteLength + b.packedFlags.byteLength;
+    expect(bytes).toBe(b.count * 20);
+    g.cells.forEach((c, i) => { expect(domainOf(b, i)).toBe({ mineral: 0, water: 1, bio: 2 }[c.kind]); expect(degreeOf(b, i)).toBe(Math.min(15, c.k)); expect(b.downstreamIdx[i]).toBe(c.down < 0 ? 65535 : c.down); });
+  });
+});
