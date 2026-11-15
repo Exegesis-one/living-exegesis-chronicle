@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, GitBranch, Save, Users, Activity, StepForward } from 'lucide-react';
+import { ArrowLeft, BookOpen, GitBranch, Save, Users, Activity, StepForward, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
@@ -45,12 +45,13 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const glossForm = (units: readonly string[]) => rawGlossForm(units, profile);
   const [storyId, setStoryId] = useState(''), [recordId, setRecordId] = useState(''), [notebook, setNotebook] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
   const person = world.people.find(p => p.id === personId), story = person?.stories.find(s => s.id === storyId) ?? person?.stories.filter(s => s.kind === 'witnessed').at(-1);
-  const account = person && story ? nativeAccount(world, person, story) : null;
+  const [telling, setTelling] = useState(0), [memoryPage, setMemoryPage] = useState(0);
+  const account = useMemo(() => person && story ? nativeAccount(world, person, story, telling) : null, [world, person, story, telling]);
   const record = world.records.find(n => n.id === recordId) ?? world.descent.records.find(n => n.id === recordId);
   const episode = world.episodes.find(e => e.id === recordId);
   const remembered = person?.stories.filter(s => s.episodeId === recordId) ?? [];
   const peopleAt = (id: string) => world.people.filter(p => p.siteId === id && p.diedAt === undefined);
-  const inspectStory = (s: NativeStory) => { setStoryId(s.id); setRecordId(''); setNotebook(false); };
+  const inspectStory = (s: NativeStory) => { setStoryId(s.id); setRecordId(''); setNotebook(false); setTelling(0); };
   const remember = async () => {
     if (!person || !story || saving || advancing) return;
     const next = { ...world, notebook: world.notebook.some(n => n.personId === person.id && n.storyId === story.id) ? world.notebook : [...world.notebook, { personId: person.id, storyId: story.id }] };
@@ -60,7 +61,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const nameOf = (id: string) => world.people.find(p => p.id === id)?.name ?? world.descent.lexicon.find(l => l.referent === id)?.form.units.join(' ') ?? id;
   const positHit = world.people.flatMap(h => (h.posits ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
   const etioHit = world.people.flatMap(h => (h.etiologies ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
-  const goPerson = (id: string) => { setPersonId(id); setStoryId(''); setRecordId(''); };
+  const goPerson = (id: string) => { setPersonId(id); setStoryId(''); setRecordId(''); setTelling(0); setMemoryPage(0); };
   const concepts = useMemo(() => nativeConcepts(world), [world]);
   const held = useMemo(() => person ? personConcepts(world, person) : [], [world, person]);
   const [conceptFilter, setConceptFilter] = useState('');
@@ -126,11 +127,11 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
             <div className="flex flex-wrap gap-2">{[...new Set(conceptHit?.parents ?? record?.parents ?? episode?.parentIds ?? etioHit?.x.grounds ?? semanticNode?.parentIds ?? [])].filter(id => id !== recordId).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(nameOf(id))}</Button>)}</div>
           </div> : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Button key={i} variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setRecordId(t); }}>{g_(seg.text)}</Button> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
-            <Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
+            <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button><Button variant="ghost" onClick={() => setTelling(n => n + 1)}><RotateCw size={14} /> Tell me another way</Button></div>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
           <div className="native-concepts" aria-label="Things this person can tell of"><div className="flex flex-wrap items-center gap-2"><h3>Things {g_(person.name)} can tell of · {held.length}</h3>
             {(['', 'organism', 'remains', 'ground', 'tool', 'body'] as const).map(k => <Button key={k || 'all'} size="sm" variant={conceptFilter === k ? 'default' : 'ghost'} onClick={() => setConceptFilter(k)}>{k ? { organism: 'living', remains: 'remains', ground: 'ground', tool: 'tools', body: 'body' }[k] : 'all'}</Button>)}</div>
             <div className="native-concept-grid">{shown.slice(0, 240).map(id => <Button key={id} variant="outline" size="sm" onClick={() => setRecordId(id)} title={concepts.get(id)?.describe}>{glossForm(person.known[id]?.form ?? [])}</Button>)}</div></div>
-          <div className="native-story-list" aria-label="Remembered contacts">{person.stories.filter(s => s.kind === 'witnessed').slice(-8).reverse().map(s => <Button key={s.id} variant="ghost" onClick={() => inspectStory(s)}>{glossForm(s.retainedForm)} <span className="genesis-seed">{s.episodeId}</span></Button>)}</div>
+          <div className="native-story-list" aria-label="Remembered contacts"><h3>Memories · {person.stories.length}</h3>{person.stories.slice().reverse().slice(Math.min(memoryPage, Math.max(0, Math.ceil(person.stories.length / 12) - 1)) * 12, (Math.min(memoryPage, Math.max(0, Math.ceil(person.stories.length / 12) - 1)) + 1) * 12).map(s => <Button key={s.id} variant="ghost" className="h-auto whitespace-normal text-left justify-start" onClick={() => inspectStory(s)}>{glossForm(s.retainedForm)} <span className="genesis-seed">{s.kind === 'received' ? `from ${g_(nameOf(s.fromId))}` : 'lived'} · {s.episodeId}</span></Button>)}<div className="flex items-center gap-2"><Button variant="ghost" size="sm" disabled={memoryPage === 0} onClick={() => setMemoryPage(n => Math.max(0, n - 1))}>Newer</Button><Button variant="ghost" size="sm" disabled={(memoryPage + 1) * 12 >= person.stories.length} onClick={() => setMemoryPage(n => n + 1)}>Earlier</Button></div></div>
         </>}
       </section>
     </div>}
