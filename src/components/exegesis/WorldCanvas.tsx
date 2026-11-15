@@ -10,7 +10,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { lineageColor, paletteOf } from '@/lib/world-palette';
 import { globCascade } from '@/lib/glob-cascade';
 import { frameAt, replayOf, type Frame } from '@/lib/cascade-replay';
-import { ISO_K, project as isoProject, viewAt } from '@/lib/iso';
+import { viewAt } from '@/lib/iso';
 
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
@@ -80,7 +80,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const cradle = ecology?.cradle === undefined ? undefined : terrain.cells[ecology.cradle];
     // The opening ends at street level in the first settlement: the lens glides from the cradle down onto its dwellings and people.
     const first = world?.sites[0] && sitePos.get(world.sites[0].id);
-    if ((settled || state.stage === 'people') && first) return { x: first.x, y: first.y, width: Math.max(terrain.radius * 0.14, 18) };
+    if ((settled || state.stage === 'people') && first) return { x: first.x, y: first.y, width: Math.max(terrain.radius * 0.42, 35) };
     if (!cradle) return wide;
     const progress = state.stage === 'land' ? state.land * 0.7 : 0.7 + 0.3 * Math.min(1, state.generation / 24);
     const eased = progress * progress * (3 - 2 * progress);
@@ -195,7 +195,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     <rect x={vc.sx - vw} y={vc.sy - vh} width={vw * 2} height={vh * 2} fill="var(--wvoid)" style={{ opacity: voidK }} pointerEvents="none" />
     <defs><filter id={bloomId} x="-35%" y="-35%" width="170%" height="170%" colorInterpolationFilters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed={seed % 997} result="fibres" /><feDisplacementMap in="SourceGraphic" in2="fibres" scale="2.2" xChannelSelector="R" yChannelSelector="G" /><feGaussianBlur stdDeviation="0.28" /></filter></defs>
     {bodies.length > 0 && <BodyDefs bodies={bodies} />}
-    <defs>{(Object.keys(motifs) as (keyof typeof motifs)[]).map(sys => { const m = motifs[sys]; return <pattern key={sys} id={`${pid}-${sys}`} patternUnits="userSpaceOnUse" width={m.size} height={m.size} viewBox={`0 0 ${m.base ?? m.size} ${m.base ?? m.size}`}>{m.strokes.map((st, i) => <path key={i} d={st.d} fill={st.fill ? `var(--${st.ink})` : 'none'} stroke={`var(--${st.ink})`} strokeWidth={st.w ?? 0.4} strokeOpacity={0.7} />)}</pattern>; })}</defs>
+    <defs>{(Object.keys(motifs) as (keyof typeof motifs)[]).map(sys => { const m = motifs[sys]; return <pattern key={sys} id={`${pid}-${sys}`} patternUnits="userSpaceOnUse" width={m.size*.22} height={m.size*.22} viewBox={`0 0 ${m.base ?? m.size} ${m.base ?? m.size}`}>{m.strokes.map((st, i) => <path key={i} d={st.d} fill={st.fill ? `var(--${st.ink})` : 'none'} stroke={`var(--${st.ink})`} strokeWidth={st.w ?? 0.4} strokeOpacity={0.7} />)}</pattern>; })}</defs>
     <g transform={ISO_MATRIX}>
     {!view && <SubstrateField seed={seed} pav={world?.descent.pav} t={Math.min(1, replay ? replayT.current / (replay.durations.reduce((a,b)=>a+b,0)+2.2) : f.time / PROLOGUE_SECONDS)} cx={0} cy={0} R={90} sw={sw} pid={pid} />}
     {view && view.cells.map((cell, i) => {
@@ -229,7 +229,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const R = view.radius / 30;
       return <g key={s.id}>
         <path d={polyPath([{x:pos.x-R*3,y:pos.y-R},{x:pos.x-R,y:pos.y-R*3},{x:pos.x+R*3,y:pos.y-R},{x:pos.x+R*2,y:pos.y+R*2},{x:pos.x-R*2,y:pos.y+R*3}])} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
-        {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}
+        {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * .45 }}>{interact.label(s.name)}</text>}
         {(() => { const firstCell = view.cells[0]; if (!firstCell) return null; const near = view.cells.reduce((b, c) => Math.hypot(c.x - pos.x, c.y - pos.y) < Math.hypot(b.x - pos.x, b.y - pos.y) ? c : b, firstCell);
           return <g transform={upright(pos.x, pos.y)}><SettlementFigures world={world} siteId={s.id} x={pos.x} y={pos.y} R={R} time={time} ground={{ moist: near.moist, elev: near.elev, ...(near.rock ? { rock: near.rock } : {}) }} {...(interact ? { personId: interact.personId, onPerson: interact.onPerson } : {})} /></g>; })()}
       </g>;
