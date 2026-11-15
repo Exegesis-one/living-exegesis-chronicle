@@ -9,12 +9,16 @@ import { hash } from './library';
 import type { Flow } from './primordial-flow';
 import type { EcologicalNode } from './descent-types';
 import type { SubstrateProperties } from './world-thread-types';
+import type { Geometry } from './polyhedral-substrate';
+import type { Pt } from './unified-substrate';
 
 export interface TerrainCell { id: number; x: number; y: number; r: number; elev: number; down: number; acc: number; sink: boolean; moist: number; near: number[];
   /** From geology.ts: where the cell began (before drift), its plate, whether it stands under liquid, and what the crust is doing there. */
   ox?: number; oy?: number; plate?: number; sea?: boolean; rock?: 'orogen' | 'rift' | 'volcano';
   /** Derived from this terrain's own relief, crust activity and moisture; never drawn, never saved. */
-  substrate?: SubstrateProperties }
+  substrate?: SubstrateProperties;
+  /** Retained opening face and domain: geological drift translates this face, never retessellates it. */
+  poly?: Pt[]; domain?: 'mineral' | 'water' | 'bio'; rain?: number; evaporation?: number; surfaceWater?: number }
 export interface Terrain { cells: TerrainCell[]; edges: { from: number; to: number; acc: number }[]; cx: number; cy: number; radius: number }
 
 export function settleTerrain(flow: Flow): Terrain {
@@ -37,6 +41,18 @@ export function settleTerrain(flow: Flow): Terrain {
   // Revealed tributaries first, trunk last: the network is carved from its headwaters down.
   const edges = cells.filter(c => c.down >= 0).map(c => ({ from: c.id, to: c.down, acc: c.acc })).sort((a, b) => a.acc - b.acc || a.from - b.from);
   return withSubstrate({ cells, edges, cx, cy, radius });
+}
+
+/** The opening tessellation IS the terrain, not a replacement mesh from cascade blobs. */
+export function settlePolyhedral(g: Geometry, radius = 90): Terrain {
+  const byVertex = new Map<string, number[]>();
+  const key = (p: Pt) => `${Math.round(p.x * 4)},${Math.round(p.y * 4)}`;
+  for (const c of g.cells) for (const p of c.poly) { const ids = byVertex.get(key(p)) ?? []; ids.push(c.id); byVertex.set(key(p), ids); }
+  const cells: TerrainCell[] = g.cells.map(c => ({ id: c.id, x: c.c.x, y: c.c.y,
+    r: Math.max(1, Math.sqrt(Math.abs(c.poly.reduce((a, p, i) => { const q = c.poly[(i + 1) % c.poly.length]; return a + (q ? p.x * q.y - q.x * p.y : 0); }, 0)) / (2 * Math.PI))),
+    elev: c.base / 10, down: c.down, acc: c.acc, sink: c.down < 0, moist: Math.min(1, c.vents * 0.35 + Math.log1p(c.acc) / 4),
+    near: [...new Set(c.poly.flatMap(p => byVertex.get(key(p)) ?? []).filter(i => i !== c.id))], poly: c.poly, domain: c.kind }));
+  return withSubstrate({ cells, edges: cells.filter(c => c.down >= 0).map(c => ({ from: c.id, to: c.down, acc: c.acc })), cx: 0, cy: 0, radius });
 }
 
 export interface PlacedLineage { node: EcologicalNode; cell: number; x: number; y: number }
