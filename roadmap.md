@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Reproductive morphology and sexual selection — current request
+- [ ] Connect world-carrying courtship signals and reproductive investment to inherited native morphology and actual bonds/births.
+- [ ] Draw the same reproductive structures in resident portraits and the continuous settlement view; preserve existing ancestry.
+- [ ] Test channel constraints, selection tradeoffs, inheritance and saved-world compatibility; verify a populated world.
+- Boundary: explicit uncalibrated engine hypotheses, not universal biology; waste/disease/taboos are outside this request.
 ## Divergent native testimony — current request
 - [x] Connect live accounts to native inherited expression, personal access, separately counted habitual reinforcement/friction, 5W1H attention and seven interpretive methods with bounded recursive reading deltas.
 - [x] Expand tellings on demand from shared event indexes; all retained memories are paginated, and Record preserves the exact telling outside event history. No fabricated witnesses, rival access or legacy book causes.
