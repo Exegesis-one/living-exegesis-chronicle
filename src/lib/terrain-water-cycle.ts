@@ -26,32 +26,30 @@ export function stepWaterCycle(t: Terrain, w: WaterCycle, pav?: PlanetaryAfforda
   // Evaporation and plant/soil moisture return precede transport; every term pays its source.
   for (const c of t.cells) {
     const i = c.id, e = Math.min(w.surface[i] ?? 0, 0.055 * heat * volatility), s = Math.min(w.soil[i] ?? 0, 0.012 * heat);
-    w.surface[i] -= e; w.soil[i] -= s; w.vapor[i] += e + s; w.evaporated[i] = e + s;
+    w.surface[i] = (w.surface[i] ?? 0) - e; w.soil[i] = (w.soil[i] ?? 0) - s; w.vapor[i] = (w.vapor[i] ?? 0) + e + s; w.evaporated[i] = e + s;
   }
   const transported = new Float64Array(w.vapor.length);
   for (const c of t.cells) {
     // A world-wide prevailing wind; rising air cools on windward uplands.
-    const next = c.near.map(i => t.cells[i]).filter(c => c !== undefined && c.x > (t.cells[c.id]?.x ?? c.x));
-    // Choose from this cell's actual neighbours, not an invented destination.
-    const downwind = c.near.map(i => t.cells[i]).filter(o => o !== undefined && o.x > c.x).sort((a, b) => b.x - a.x || a.id - b.id)[0];
-    void next;
+    let downwind = c;
+    for (const i of c.near) { const o = t.cells[i]; if (o && o.x > downwind.x) downwind = o; }
     const moved = (w.vapor[c.id] ?? 0) * 0.3;
-    transported[c.id] += (w.vapor[c.id] ?? 0) - moved;
-    transported[downwind?.id ?? c.id] += moved;
+    transported[c.id] = (transported[c.id] ?? 0) + (w.vapor[c.id] ?? 0) - moved;
+    transported[downwind.id] = (transported[downwind.id] ?? 0) + moved;
   }
   w.vapor.set(transported);
   for (const c of t.cells) {
     const i = c.id, capacity = Math.max(0.025, 0.13 * heat - Math.max(0, c.elev) * 0.065);
     const rain = Math.max(0, (w.vapor[i] ?? 0) - capacity) * 0.65;
-    w.vapor[i] -= rain; w.surface[i] += rain; w.rain[i] = rain;
-    if (!c.sea) { const soak = Math.min(w.surface[i] ?? 0, Math.max(0, 0.8 - (w.soil[i] ?? 0)) * (c.substrate?.porosity ?? 0.4) * 0.2); w.surface[i] -= soak; w.soil[i] += soak; }
+    w.vapor[i] = (w.vapor[i] ?? 0) - rain; w.surface[i] = (w.surface[i] ?? 0) + rain; w.rain[i] = rain;
+    if (!c.sea) { const soak = Math.min(w.surface[i] ?? 0, Math.max(0, 0.8 - (w.soil[i] ?? 0)) * (c.substrate?.porosity ?? 0.4) * 0.2); w.surface[i] = (w.surface[i] ?? 0) - soak; w.soil[i] = (w.soil[i] ?? 0) + soak; }
   }
   // Strictly descending edges prevent cycles; sinks retain lakes and oceans.
   for (const c of [...t.cells].sort((a, b) => b.elev - a.elev)) {
     const target = t.cells[c.down];
     if (!target || target.elev >= c.elev || c.sea) continue;
     const flow = (w.surface[c.id] ?? 0) * 0.4;
-    w.surface[c.id] -= flow; w.surface[target.id] += flow; w.runoff[c.id] = flow;
+    w.surface[c.id] = (w.surface[c.id] ?? 0) - flow; w.surface[target.id] = (w.surface[target.id] ?? 0) + flow; w.runoff[c.id] = flow;
   }
 }
 export function replayWaterCycle(t: Terrain, pav: PlanetaryAffordanceVector | undefined, steps: number): WaterCycle {
