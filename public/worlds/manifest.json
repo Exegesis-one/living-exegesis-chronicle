@@ -5,14 +5,14 @@
    "seed": 23,
    "ticks": 8704,
    "people": 35,
-   "file": "seed-23.json.gz",
+   "file": "seed-23.world",
    "sizeBytes": 4555424
   },
   {
    "seed": 2256171197,
    "ticks": 9728,
    "people": 36,
-   "file": "seed-2256171197.json.gz",
+   "file": "seed-2256171197.world",
    "sizeBytes": 4686450
   }
  ]

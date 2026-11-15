@@ -1,5 +1,5 @@
 // Offline baker: bun scripts/bake-worlds.ts [--ticks N] seed1 seed2 ...
-// Grows each seed with the same engine the browser worker uses, then writes /public/worlds/seed-N.json.gz and manifest.json.
+// Grows each seed with the browser worker engine, then writes gzipped /public/worlds/seed-N.world and manifest.json.
 // --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
 import { gzipSync } from 'zlib';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
@@ -24,7 +24,7 @@ for (const seed of seeds) {
   }
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true;
-  const gz = gzipSync(Buffer.from(JSON.stringify(w))), file = `seed-${seed}.json.gz`;
+  const gz = gzipSync(Buffer.from(JSON.stringify(w))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);
   manifest.seeds = [...manifest.seeds.filter(s => s.seed !== seed), { seed, ticks: w.ticks, people: w.people.length, file, sizeBytes: gz.length }];
   writeFileSync(mpath, JSON.stringify(manifest, null, 1));
