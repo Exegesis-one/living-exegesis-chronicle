@@ -28,6 +28,7 @@ import { scholarQuestion } from '@/lib/scholar-speech';
 import { refugeInPassing, refugeQuestion } from '@/lib/refugia-speech';
 import { conversationOf, followUps } from '@/lib/followups';
 import { tellTale, repertoireSize } from '@/lib/procedural-lore';
+import { inventionsOf } from '@/lib/material-invention';
 
 /** A word is a resident's model, not an external definition. */
 function Term({ w }: { w: string }) {
@@ -89,8 +90,12 @@ export function PersonWiki({ s, setS, c, onPerson, initialQuestion }: { s: Amnes
       <p className="label text-vermilion">Told at the fire · {tale.genre} · tale {taleN + 1} of ~{repertoireSize(s, c)} · a telling, not a record</p>
       <h3 className="font-display text-lg">{tale.title}</h3>
       {tale.paragraphs.map((t, i) => <p key={i} className="leading-relaxed"><Linked text={t} reg={reg} onPerson={onPerson} /></p>)}
-      <details className="text-xs text-muted-foreground"><summary className="cursor-pointer text-indigo">What it grew from</summary><p>{tale.seed}</p><p>Reshaped by: {tale.operations.join(', ')}</p></details>
+      <details className="text-xs text-muted-foreground"><summary className="cursor-pointer text-indigo">What it grew from</summary><p>{tale.seed}</p><p>Reshaped by: {tale.operations.join(', ')}</p><p>This teller dramatizes {tale.beta < 1.2 ? 'little' : tale.beta < 2.4 ? 'somewhat' : 'heavily'} (β {tale.beta.toFixed(2)}).</p></details>
       <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setTaleN(n => n + 1)}>Another tale</Button>{taleN > 0 && <Button size="sm" variant="ghost" onClick={() => setTaleN(n => n - 1)}>Previous</Button>}</div>
+    </section> : null; })()}
+    {(() => { const inv = inventionsOf(s, c); return inv.length ? <section aria-label="What they made" className="border-l border-ochre pl-3 text-sm space-y-2">
+      <p className="label">What they made, and why</p>
+      {inv.map(i => <div key={i.stress}><p><span className="font-display">{i.name}</span>, worn on the {i.anchor}: it {i.job}.</p><p className="text-xs text-muted-foreground">Made after: “{i.crisis.text}” (tick {i.crisis.tick}). Tried {i.tried} pairings of {i.materials.join(' and ')}.</p></div>)}
     </section> : null; })()}
     {passing && <section aria-label="In passing" className="border-l border-indigo pl-3 text-sm">
       <p className="label text-indigo">In passing</p>

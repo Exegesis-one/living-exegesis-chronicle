@@ -1,5 +1,6 @@
 import { hash, rng } from './library';
 import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { residentRuntime } from './grn';
 
 /**
  * Hearth lore: a resident retells what they actually lived, heard or saw through their own lens, and the retelling is allowed to
@@ -8,7 +9,7 @@ import type { AmnesiacState, CharacterCard } from './amnesiac';
  * evidence, never authority. Different seeds, lenses and recursion depths give each resident hundreds of distinct tellings.
  */
 export type TaleGenre = 'hearth tale' | 'rumour' | 'trade superstition' | 'grievance';
-export interface Tale { id: string; genre: TaleGenre; title: string; paragraphs: string[]; seed: string; operations: string[] }
+export interface Tale { id: string; genre: TaleGenre; title: string; paragraphs: string[]; seed: string; operations: string[]; /** Teller's narrative β (gene network): how far they dramatize. */ beta: number }
 
 interface Seed { text: string; source: string; withName?: string; tick: number }
 const nameOf = (s: AmnesiacState, id?: string) => { const c = id ? s.characters.find(x => x.id === id) : undefined; return c?.entries.find(e => e.field === 'Name')?.value as string | undefined; };
@@ -40,24 +41,26 @@ const clip = (t: string) => t.replace(/\s+/g, ' ').replace(/[.。]+$/, '').slice
 /** Tell tale number `n` (0-based). The same resident and n always tell the same tale; higher n reaches deeper, more recursive retellings. */
 export function tellTale(s: AmnesiacState, c: CharacterCard, n: number): Tale | null {
   const seeds = seedsOf(s, c); if (!seeds.length) return null;
+  // Narrative β from the gene network: low β tells close to what happened, high β fabricates agency and grows the tale.
+  const beta = residentRuntime(s, c).rt.beta, bk = Math.min(1, beta / 4);
   const r = rng(hash(`${c.id}:tale:${n}`)), seed = seeds[Math.floor(r() * seeds.length)]!;
   const lens = LENS[c.life?.drive ?? 'reverence'] ?? LENS['reverence']!, trade = field(c, 'Occupation') ?? 'their work';
-  const genre = pick(r, GENRES), depth = 1 + Math.floor(n / Math.max(1, seeds.length)) + (r() < 0.3 ? 1 : 0);
+  const genre = pick(r, GENRES), depth = 1 + Math.floor(n / Math.max(1, seeds.length)) + (r() < 0.15 + 0.5 * bk ? 1 : 0);
   const others = s.characters.filter(x => x.id !== c.id && x.communityId === c.communityId && !x.diedAt);
   const imported = seed.withName ?? (others.length ? nameOf(s, pick(r, others).id) : undefined);
   const place = s.places.length ? pick(r, s.places).name : 'the old ground';
   const agent = pick(r, lens.agent), ops: string[] = [];
   const p: string[] = [];
   p.push(`${pick(r, lens.open)}, ${clip(seed.text).replace(/^./, x => x.toLowerCase())}.`);
-  if (r() < 0.6) { ops.push('omission'); p.push(`They leave out how it began. "That part doesn't matter," they say, "what matters is what came after."`); }
+  if (r() < 0.3 + 0.5 * bk) { ops.push('omission'); p.push(`They leave out how it began. "That part doesn't matter," they say, "what matters is what came after."`); }
   ops.push('conventionalisation');
   p.push(`They tell it the way a ${trade} would: ${pick(r, ['as a thing that bent before it broke', 'as a measure that came up short', 'as a knot that would not hold', 'as a fire that took too long to catch'])}.`);
-  if (genre !== 'hearth tale' || r() < 0.5) { ops.push('rationalisation'); p.push(`"It was ${agent}," they insist. ${genre === 'rumour' ? 'Others have said so, they claim, though they will not say who.' : genre === 'grievance' ? 'They have not forgiven it, and say so twice.' : 'Everyone at the fire knows it, they say.'}`); }
-  if (imported) { ops.push('importation'); p.push(`${imported} is in it now${seed.withName ? '' : ', though nothing says they were there'}, standing by ${place}${genre === 'trade superstition' ? ', touching the tool before the work, as one must' : ''}.`); }
+  if (r() < 0.2 + 0.8 * bk) { ops.push('rationalisation'); p.push(`"It was ${agent}," they insist. ${genre === 'rumour' ? 'Others have said so, they claim, though they will not say who.' : genre === 'grievance' ? 'They have not forgiven it, and say so twice.' : 'Everyone at the fire knows it, they say.'}`); }
+  if (imported && (seed.withName || r() < 0.2 + 0.8 * bk)) { ops.push('importation'); p.push(`${imported} is in it now${seed.withName ? '' : ', though nothing says they were there'}, standing by ${place}${genre === 'trade superstition' ? ', touching the tool before the work, as one must' : ''}.`); }
   for (let d = 1; d < depth; d++) { ops.push('retelling'); p.push(pick(r, [`Told again, it grows: by now there were ${2 + Math.floor(r() * 5)} of them, and it happened at night.`, `In this telling the sign came first, and the trouble only followed it.`, `They half-remember that someone else told it better, and borrow that ending.`])); }
   p.push(pick(r, lens.moral));
   const title = `${genre[0]!.toUpperCase()}${genre.slice(1)}: ${clip(seed.text).split(' ').slice(0, 6).join(' ')}…`;
-  return { id: `${c.id}:tale:${n}`, genre, title, paragraphs: p, seed: `${clip(seed.text)} (${seed.source})`, operations: [...new Set(ops)] };
+  return { beta, id: `${c.id}:tale:${n}`, genre, title, paragraphs: p, seed: `${clip(seed.text)} (${seed.source})`, operations: [...new Set(ops)] };
 }
 
 /** How many distinct tellings this resident can give: seeds × genres × lens agents, before recursion. */
