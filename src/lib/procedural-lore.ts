@@ -41,7 +41,7 @@ const clip = (t: string) => t.replace(/\s+/g, ' ').replace(/[.。]+$/, '').slice
 export function tellTale(s: AmnesiacState, c: CharacterCard, n: number): Tale | null {
   const seeds = seedsOf(s, c); if (!seeds.length) return null;
   const r = rng(hash(`${c.id}:tale:${n}`)), seed = seeds[Math.floor(r() * seeds.length)]!;
-  const lens = LENS[c.life?.drive ?? 'reverence'] ?? LENS.reverence!, trade = field(c, 'Occupation') ?? 'their work';
+  const lens = LENS[c.life?.drive ?? 'reverence'] ?? LENS['reverence']!, trade = field(c, 'Occupation') ?? 'their work';
   const genre = pick(r, GENRES), depth = 1 + Math.floor(n / Math.max(1, seeds.length)) + (r() < 0.3 ? 1 : 0);
   const others = s.characters.filter(x => x.id !== c.id && x.communityId === c.communityId && !x.diedAt);
   const imported = seed.withName ?? (others.length ? nameOf(s, pick(r, others).id) : undefined);
