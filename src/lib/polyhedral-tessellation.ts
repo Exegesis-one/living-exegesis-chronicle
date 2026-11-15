@@ -74,20 +74,20 @@ export interface Inks { mineral: string; solvent: string; biogenic: string; edge
  * Draw the packed cells as lit prisms. `proj` is the SVG's own projection (so canvas and SVG agree), `vb` the SVG viewBox,
  * `lift` the height factor, `grow` the opening phase (0 flat, 1 full relief). Scratch arrays are module-level: no per-frame garbage.
  */
-export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedWorld, proj: (x: number, y: number, z?: number) => { sx: number; sy: number }, vb: [number, number, number, number], inks: Inks, grow = 1, lift = 1.6) {
+export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedWorld, proj: (x: number, y: number, z?: number) => { sx: number; sy: number }, vb: [number, number, number, number], inks: Inks, grow = 1, lift = 1.6, live?: { xy: Float32Array; h: Float32Array }) {
   const { width, height } = ctx.canvas, kx = width / vb[2], ky = height / vb[3];
   ctx.clearRect(0, 0, width, height);
   let n = 0;
   for (let i = 0; i < w.count && n < MAX_VISIBLE; i++) {
-    const x = w.positions[i * 3]!, y = w.positions[i * 3 + 1]!, p = proj(x, y), r = w.radius[i]! / 4;
+    const x = live ? live.xy[i * 2]! : w.positions[i * 3]!, y = live ? live.xy[i * 2 + 1]! : w.positions[i * 3 + 1]!, p = proj(x, y), r = w.radius[i]! / 4;
     if (p.sx < vb[0] - r * 2 || p.sx > vb[0] + vb[2] + r * 2 || p.sy < vb[1] - r * 2 || p.sy > vb[1] + vb[3] + r * 4) continue;
     vis[n] = i; depth[n] = x + y; n++;
   }
   for (let a = 1; a < n; a++) { const ki = vis[a]!, kd = depth[a]!; let b = a - 1; while (b >= 0 && depth[b]! > kd) { vis[b + 1] = vis[b]!; depth[b + 1] = depth[b]!; b--; } vis[b + 1] = ki; depth[b + 1] = kd; }
   ctx.lineWidth = 0.6; ctx.strokeStyle = inks.edge;
   for (let v = 0; v < n; v++) {
-    const i = vis[v]!, x = w.positions[i * 3]!, y = w.positions[i * 3 + 1]!, f = w.packedFlags[i]!, d = f & 3;
-    const h = (w.elevation[i]! / 65535) * 10 * grow * lift, r = w.radius[i]! / 4 * 0.92, twist = (w.chiralTwist[i]! / 255) * 0.45;
+    const i = vis[v]!, x = live ? live.xy[i * 2]! : w.positions[i * 3]!, y = live ? live.xy[i * 2 + 1]! : w.positions[i * 3 + 1]!, f = w.packedFlags[i]!, d = f & 3;
+    const h = live ? live.h[i]! : (w.elevation[i]! / 65535) * 10 * grow * lift, r = w.radius[i]! / 4 * 0.92, twist = (w.chiralTwist[i]! / 255) * 0.45;
     const sides = d === 2 ? 5 : d === 1 ? Math.max(4, Math.min(7, unpackCoordination(f))) : 6;
     for (let s = 0; s < sides; s++) { const t = s / sides * Math.PI * 2 + twist, p = proj(x + Math.cos(t) * r, y + Math.sin(t) * r, h); capX[s] = (p.sx - vb[0]) * kx; capY[s] = (p.sy - vb[1]) * ky; }
     const base = d === 0 ? inks.mineral : d === 1 ? inks.solvent : inks.biogenic, drop = proj(x, y, 0).sy - proj(x, y, h).sy;
