@@ -89,3 +89,20 @@ export function cognitiveRuntime(x: Expression): CognitiveRuntime {
     beta: BETA_MIN + (BETA_MAX - BETA_MIN) * (1 - x.episodicCompression) * x.recursiveToM,
   };
 }
+
+// ---- Resident bridge: each resident's equilibrium under their own world's planet. Derived, never saved. ----
+import type { AmnesiacState, CharacterCard } from './amnesiac';
+import { planetaryAffordanceOf } from './planetary-affordance';
+import { worldSeedOf } from './community-text';
+
+const runtimeCache = new Map<string, { x: Expression; rt: CognitiveRuntime }>();
+/** A resident's gene expression and cognitive runtime: planet from the world seed, regulation jitter from their own lineage id. */
+export function residentRuntime(s: AmnesiacState, c: CharacterCard): { x: Expression; rt: CognitiveRuntime } {
+  const seed = worldSeedOf(s), lineage = c.kin?.lineage ?? c.id, key = `${seed}|${lineage}`;
+  const hit = runtimeCache.get(key); if (hit) return hit;
+  const x = equilibrium(planetInputs(seed, planetaryAffordanceOf(s)), regulationW(hash(lineage)));
+  const out = { x, rt: cognitiveRuntime(x) };
+  if (runtimeCache.size > 4000) runtimeCache.clear();
+  runtimeCache.set(key, out);
+  return out;
+}
