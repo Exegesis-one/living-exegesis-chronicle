@@ -44,10 +44,15 @@ Slow-tier survey, 10 seeds (777, 11, 23, 1000, 1097, 1194, 1291, 1388, 1485, 158
 | Agent layer with takings | 0 | 1 | 0 | 9 |
 | Agent layer, takings off, founders carry 24 copy generations | 3 | 5 | 3 | 5 |
 | Same, founders carry 60 | 3 | 3 | 3 | 7 |
-| Same, founders carry the sapient lineage's generation depth (110-160) (now) | 2 | 3 | 2 | 7 |
+| Same, founders carry the sapient lineage's generation depth (110-160) | 2 | 3 | 2 | 7 |
+| Same, theory patience 7000 -> 14000 (now) | 6 | 10 | 6 | n/a (worlds open at 6272-11072 ticks) |
 
 Ten seeds is small, and individual seeds flip with tiny perturbations, so read this as a signal about takings, not a precise rate. Every change to the agent layer should be re-run against this survey before merging.
 
 ### Founder genetic spread
 
 Founders used to carry a fixed 24 copy generations of private error, so a high-fidelity lineage gave near-identical founders (mean locus sd 0.02-0.04). They now carry the sapient lineage's own generation depth (`founderGenerations`, an engine posit): the NPC-depth audit's varying dimensions rose on the weakest seed from 9 to 15 of 20. The cost: more founder variation slows readiness (seeds at the cap 5 -> 7 of 10; C5 5 -> 3). Which seeds are playable changes completely with K ({11,23,1485} / {11,1291,1388} / {1291,1388}), so the playable count is within seed noise but the cap and C5 trend is probably real. Chosen for emergence over survey score; revisit if the survey becomes a release gate.
+
+### Waiting longer
+
+Growing the 10 survey worlds past the old gate: rival schools stood in 3/10 at +0 ticks, 9/10 at +3500, 10/10 at +7000; living populations stayed 20-30 and no world collapsed. At +14000 school counts reach 8-94, probably near-duplicate splits, so the wait is capped. `THEORY_PATIENCE` is now 14000 and the survey's C1 limit 14080. Measured chunk size was 500 ticks; batch-size dependence (pre-existing) shifts exact numbers.

@@ -16,7 +16,7 @@ describe('world survey', { timeout: 300000 }, () => {
   it('round 1: residents born during growth reason, so seed 23 forms a rival school and enters early', () => {
     const r = surveyConditions(23, 'slow');
     expect(r.checks.C5?.passed).toBe(true);
-    expect(Number(r.metrics['ticksToReadiness'])).toBeLessThan(7040);
+    expect(Number(r.metrics['ticksToReadiness'])).toBeLessThan(14080);
   });
   it('derives ground from relief, crust and water alone: peaks harden, rifts fracture, sea saturates', () => {
     const cell = (elev: number, extra: Partial<TerrainCell> = {}): TerrainCell => ({ id: 0, x: 0, y: 0, r: 1, elev, down: -1, acc: 1, sink: false, moist: 0.5, near: [], ...extra });

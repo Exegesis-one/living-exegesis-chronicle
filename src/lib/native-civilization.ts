@@ -378,8 +378,8 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
   }
 }
 
-/** Ticks a world is given to produce competing theories before it is admitted without them (engine posit, a little over what the slowest measured world needed). */
-export const THEORY_PATIENCE = 7000;
+/** Ticks a world is given to produce competing theories before it is admitted without them (engine posit). Measured on 10 worlds with the agent layer: rival schools stood in 3/10 at 7000 ticks, 9/10 about 3500 ticks later and 10/10 about 7000 later, so the patience is twice the old one. */
+export const THEORY_PATIENCE = 14000;
 export function nativeReadiness(w: NativeCivilization, opts: { theories?: boolean } = {}) {
   const reasons: string[] = [];
   if (w.descent.faults.length) reasons.push(...w.descent.faults);

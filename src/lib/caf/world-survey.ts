@@ -23,7 +23,7 @@ export interface WorldSurveyReport {
   metrics: Record<string, number | string | number[]>;
 }
 
-export const PASS = { maxTicks: 7040, siteSpread: 0.25, giniLo: 0.45, giniHi: 0.75, batchSpread: 0.15, chemStages: 4, anomalies: 3 } as const;
+export const PASS = { maxTicks: 14080, siteSpread: 0.25, giniLo: 0.45, giniHi: 0.75, batchSpread: 0.15, chemStages: 4, anomalies: 3 } as const;
 
 export function gini(xs: readonly number[]) {
   const s = [...xs].sort((a, b) => a - b), n = s.length, t = s.reduce((a, b) => a + b, 0);
