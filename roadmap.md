@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Divergent native testimony — current request
+- [ ] Connect live accounts to native inherited expression, personal access, habitual interpretive feedback, 5W1H attention and recursive reconstructive memory.
+- [ ] Expand tellings on demand from shared event indexes and compact transformation plans, preserving facts, contact boundaries and source links.
+- [ ] Verify divergence, provenance, determinism, unchanged saves and the populated resident screen.
 ## Continuous irregular world and native portraits — current request
 - [x] Keep captions, beliefs, recovery and inspection beside the persistent world view; Natural History no longer replaces the atlas.
 - [x] Replace residual round substrate, terrain and ecology marks with shared-edge polygon geometry; browser counted zero circles or ellipses in the inhabited canvas.
