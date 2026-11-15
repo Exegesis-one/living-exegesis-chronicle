@@ -27,8 +27,9 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
   const [cellsDone, setCellsDone] = useState(!cells), end = useRef<HTMLDivElement>(null);
   useEffect(() => setCellsDone(!cells), [cells, resetKey]);
   // Everything that has evolved stays in the list, in the order it appeared (the extinct fade but are kept); the list scrolls.
-  // Only the most recent window is mounted: hundreds of simultaneous cellular plates froze the opening.
-  const rows = useMemo(() => [...tracked].reverse().slice(-60), [tracked]);
+  // Every lineage stays in the scrolling list. Only the most recent window is drawn as a full cellular plate (hundreds at once froze the opening); earlier ones keep their place as the cheap sign each lineage already carries.
+  const rows = useMemo(() => [...tracked].reverse(), [tracked]);
+  const FULL = 60;
   // Once the descent reaches a body that can make and mean, culture is added below the life, never in place of it.
   const culture = useMemo(() => frames.slice(0, index + 1).some(isCulture), [frames, index]);
   const made = useMemo(() => culture ? frames.slice(0, index + 1).filter(f => strandOf(f)) : [], [culture, frames, index]);
@@ -39,7 +40,8 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
   return <aside className={`genesis-bio${culture ? ' genesis-bio-culture' : ''}`} aria-label={culture ? 'Emerging life and culture' : 'Emerging life'}>
     {!cellsDone && cells ? <div className="genesis-bio-cells"><FirstCellScene cells={cells} speed={speed} paused={paused} bare onDone={() => setCellsDone(true)} /></div>
       : <div className="genesis-bio-grid" ref={grid} onScroll={onScroll}>
-        {rows.map(t => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
+        {rows.map((t, i) => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
+          if (i < rows.length - FULL && !t.fresh) return <div key={t.id} className={`genesis-bio-plate${t.gone ? ' gone' : ''}`} style={{ width: 28, height: 28 }}><svg viewBox="-1 -1 2 2" aria-hidden><path d={t.sign} fill="none" stroke="currentColor" strokeWidth="0.12" strokeLinecap="round" /></svg></div>;
           return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate seed={seed} cues={cues?.get(t.node.id)} node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
         {culture && <>
           <hr className="genesis-bio-rule" />
