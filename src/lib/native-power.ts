@@ -9,6 +9,9 @@ import { attemptScore, willOf, markTaking, ATTEMPT_AT } from './native-psyche';
  *  - A poor visitor who works beside a better-provisioned host takes part of the host's store, resisted by the host's standing. Each taking is recorded.
  * Engine posits (stated, not calibrated): HUNGRY_BELOW, SHARE_LEAN, TAKE_FRACTION, TAKE_MIN.
  */
+/** Takings are OFF in live worlds. Playable-world survey (slow tier, 10 seeds, readiness cap 7040): baseline 2 playable / 6 with a rival school / 4 at the cap;
+ *  with takings 0 / 1 / 9; without takings (everything else in this module on) 3 / 5 / 5. Re-enable only with a rule that survives that survey. */
+export const TAKINGS_ENABLED = false;
 export const HUNGRY_BELOW = 0.5, SHARE_LEAN = 0.8, TAKE_FRACTION = 0.3, TAKE_MIN = 0.02;
 export interface Taking { id: string; tick: number; takerId: string; hostId: string; fromSite: string; atSite: string; amount: number }
 

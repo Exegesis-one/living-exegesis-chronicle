@@ -37,7 +37,7 @@ describe('sparse braid prototype (Seed 23, 1000 ticks)', () => {
     expect(JSON.stringify(contactDigest(w)).length).toBeLessThan(0.5 * JSON.stringify(w.episodes).length);
   });
   it('divergence only reports stored fields', () => {
-    const k = b.knots.find(x => x.id.startsWith('taking'))!;
+    const k = b.knots.find(x => x.id.startsWith('taking')) ?? b.knots.find(x => x.participants.length >= 2)!;
     for (const f of auditDivergence(b, k).differing) expect(['lastDisposition', 'lastLocation', 'priorWithOther', 'priorKnots']).toContain(f);
   });
   it('material trace recovers all handlers', () => {

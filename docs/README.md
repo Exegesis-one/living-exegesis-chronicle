@@ -45,10 +45,10 @@ Everything below runs inside `growNativeCivilization` and changes saved worlds. 
 
 | Mechanism | Module | Scholarly scaffold | Status |
 | --- | --- | --- | --- |
-| Scarcity, standing-weighted shares, hunger-driven movement, recorded takings | `native-power.ts` | Merton (Matthew effect); Boehm on dominance (informal) | Provisional posits: `HUNGRY_BELOW`, `SHARE_LEAN`, `TAKE_FRACTION`. Measured: takings are frequent but near-symmetric, so rivalry is rare (1 of 12 seeds). |
+| Scarcity, standing-weighted shares, hunger-driven movement, recorded takings | `native-power.ts` | Merton (Matthew effect); Boehm on dominance (informal) | Provisional posits: `HUNGRY_BELOW`, `SHARE_LEAN`, `TAKE_FRACTION`. **Takings are disabled in live worlds (`TAKINGS_ENABLED = false`)**: with them on, the playable-world survey fell from 2/10 playable to 0/10 and rival schools from 6/10 to 1/10; with them off it is 3/10 and 5/10. Hunger-driven movement, standing-weighted shares, craft and scars stay on. |
 | Craft by copying with error; only the young learn; one copy per model | `native-power.ts` | Henrich 2004 (cumulative culture; verified against the paper) | Form quoted; `ALPHA`, `BETA`, `LEARNING_PERIOD` guided. Group-size effect confirmed in a toy population; real worlds stay low-craft (small populations). |
 | Scars and per-site climate | `native-power.ts`, `native-kinship.ts` | none (posits) | Provisional. Climate is read from ecology richness and layout. |
-| Attachment, ressentiment, will to power; drive-gated takings | `native-psyche.ts` | Bowlby/Ainsworth; Nietzsche (Genealogy I); Adler. Freud and Jung deliberately not used for mechanism | Provisional posits. Tale `tone` is a label only. |
+| Attachment, ressentiment, will to power; drive-gated takings | `native-psyche.ts` | Bowlby/Ainsworth; Nietzsche (Genealogy I); Adler. Freud and Jung deliberately not used for mechanism | Provisional posits. Tale `tone` is a label only. Will and ressentiment change only through takings, so they are dormant while takings are off; attachment remains active. |
 | Warning, villain, rejoinder, defence tales | `native-narrative.ts` | none | Provisional. Villains grounded in recorded takings or visit surges. |
 | Reading sites into the sapience vector | `native-sapience.ts` | the contract above | Adapter only. See [agent-layer mapping](ontology/agent-layer-mapping.md). Not wired to PhasePressure or phase states. |
 
