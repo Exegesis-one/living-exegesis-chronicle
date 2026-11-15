@@ -17,6 +17,9 @@ import { ISO_K, ISO_MATRIX, project, upright } from '@/lib/iso';
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
 import { SettlementFigures } from './SettlementFigures';
+import { SubstrateField } from './SubstrateField';
+import { groundPolygons, polyPath } from '@/lib/unified-substrate';
+import { motifsOf } from '@/lib/cellular-patterns';
 
 const STEP = 0.025;
 // Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
@@ -170,7 +173,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
   const strata = useMemo(() => terrain && geo ? layStrata(terrain, world?.descent.pav, seed, geo.plan.vigor) : null, [terrain, geo, world?.descent.pav, seed]);
-  const mounds = useMemo(() => view && strata ? moundBubbles(view, strata, Math.round(smoothT.current * 60) / 60, seed) : [], [view, strata, seed]);
+  // Ground is now Voronoi tiles of the settled cells (unified-substrate.ts), not bubble heaps.
+  const mounds: MoundBubble[] = []; void moundBubbles; void strata;
+  const groundD = useMemo(() => view ? groundPolygons(view.cells).map(polyPath) : [], [view]);
+  const motifs = useMemo(() => motifsOf(seed), [seed]), pid = `ws${bloomId}`;
   // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
   const bodyCache = useRef(new Map<string, { id: string; cells: BodyCell[] }>());
   const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), cache = bodyCache.current;
@@ -188,7 +194,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   return <svg data-stage={state.stage} data-cradle={ecology?.cradle} data-beat={g} style={wvars} className="genesis-plate world-canvas" viewBox={`${vc.sx - vw / 2} ${vc.sy - vh / 2} ${vw} ${vh}`} role="img"
     aria-label={view ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
     <defs><filter id={bloomId} x="-35%" y="-35%" width="170%" height="170%" colorInterpolationFilters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed={seed % 997} result="fibres" /><feDisplacementMap in="SourceGraphic" in2="fibres" scale="2.2" xChannelSelector="R" yChannelSelector="G" /><feGaussianBlur stdDeviation="0.28" /></filter></defs>
-    {bubbleFrame && [...bubbleFrame.blobs].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.z - b.z).map((b, i) => {
+    {view && bubbleFrame && [...bubbleFrame.blobs].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.z - b.z).map((b, i) => {
       const p = project(b.x, b.y, b.z), g0 = project(b.x, b.y, 0), sb = { ...b, x: p.sx, y: p.sy }, inner = b.r / c.width > 0.012 ? cellInterior(sb) : undefined;
       return <g key={`rp${b.gid}:${i}`} style={{ opacity: bubbleFade }}>
         <ellipse cx={g0.sx} cy={g0.sy} rx={b.r * 1.05} ry={b.r * 1.05 * ISO_K} className="flow-shadow" />
@@ -199,8 +205,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     })}
     {bodies.length > 0 && <BodyDefs bodies={bodies} />}
     {view && mounds.length > 0 && <g style={{ opacity: 1 - bubbleFade }}><Mounds bubbles={mounds} /></g>}
+    <defs>{(Object.keys(motifs) as (keyof typeof motifs)[]).map(sys => { const m = motifs[sys]; return <pattern key={sys} id={`${pid}-${sys}`} patternUnits="userSpaceOnUse" width={m.size} height={m.size} viewBox={`0 0 ${m.base ?? m.size} ${m.base ?? m.size}`}>{m.strokes.map((st, i) => <path key={i} d={st.d} fill={st.fill ? `var(--${st.ink})` : 'none'} stroke={`var(--${st.ink})`} strokeWidth={st.w ?? 0.4} strokeOpacity={0.7} />)}</pattern>; })}</defs>
     <g transform={ISO_MATRIX}>
-    {(view || !replayFrame.current) && f.blobs.map((b, i) => {
+    {!view && <SubstrateField seed={seed} pav={world?.descent.pav} t={Math.min(1, clock.current / Math.max(1, PROLOGUE_SECONDS))} cx={c.x} cy={c.y} R={c.width * 0.42} sw={sw} pid={pid} />}
+    {view && f.blobs.map((b, i) => {
       if (b.id > 0 && !visible(b.x, b.y, b.r * 2)) return null;
       if (!view || b.id === 0) {
         const inner = b.id > 0 && b.r / c.width > 0.012 ? cellInterior(b) : undefined;
@@ -212,9 +220,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const cell = view.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
       const inner = b.r / c.width > 0.012 && land < 0.6 ? cellInterior(b) : undefined;
       return <g key={b.id} {...(cell?.ox !== undefined ? { transform: `translate(${(cell.x - cell.ox).toFixed(2)} ${(cell.y - (cell.oy ?? cell.y)).toFixed(2)})` } : {})}>
-        <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: (1 - land * 0.75) * (mounds.length ? 0.35 : 1) }} />
-        <path d={frozen.current[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: mounds.length ? 0 : land }} />
-        {cell?.sea && !mounds.length && <path d={frozen.current[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
+        <path d={groundD[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: (1 - land * 0.75) * (mounds.length ? 0.35 : 1) }} />
+        <path d={groundD[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: land, strokeWidth: sw * 0.6 }} />
+        {cell && land > 0.4 && <path d={groundD[i - 1] ?? ''} fill={`url(#${pid}-${cell.sea ? 'exchange' : cell.rock ? 'support' : cell.acc > 4 ? 'vascular' : 'growth'})`} style={{ opacity: (land - 0.4) * 0.6 }} />}
+        {cell?.sea && <path d={groundD[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
         {inner?.nuclei.map((n, k) => <circle key={`n${k}`} cx={n.x} cy={n.y} r={n.r} className="flow-nucleus" style={{ strokeWidth: sw * 0.8, opacity: 1 - land / 0.6 }} />)}
       </g>;
     })}
