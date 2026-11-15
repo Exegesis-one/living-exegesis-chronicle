@@ -241,7 +241,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !view) return null;
-      const R = view.radius / 30, here = world.people.filter(p => p.siteId === s.id && p.diedAt === undefined);
+      const R = view.radius / 30;
       return <g key={s.id}>
         <circle cx={pos.x} cy={pos.y} r={R * (2.2 + Math.min(1.6, Math.log1p(world.practices.length) / 5))} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
         {interact && <text transform={upright(pos.x, pos.y)} x={pos.x} y={pos.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * 1.5 }}>{interact.label(s.name)}</text>}
