@@ -54,6 +54,8 @@ Everything below runs inside `growNativeCivilization` and changes saved worlds. 
 
 **Contradicted / unsupported (agent layer):** that adversity reliably raises technology (no clear climate-craft link in the latest runs; Henrich's model gives group size, not adversity, the main role); that sapience asymmetry between sites explains takings (not observed, small counts).
 
+See also the [architecture inventory](architecture-inventory.md) for built, unwired and unbuilt items across all layers.
+
 ## Evidence discipline
 
 Retained audits live under `.lovable/`; their existence establishes what a declared model executed, not what unsimulated institutions naturally did. The retained geography audit can be reproduced by `bun scripts/audit-phase-geography.ts`. The preservation audit can be reproduced by `bun scripts/audit-phase-pressure.ts`. Run a single generated world per process, following existing cache cautions.

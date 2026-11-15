@@ -1,0 +1,47 @@
+# Architecture inventory: built, unwired, unbuilt
+
+Frozen here means a project contract, not scientific proof. Experimental dynamics stay marked in `docs/README.md`.
+
+## Layers 0-7 (as inventoried from the repo)
+
+| Layer | Built | Unwired / unbuilt |
+| --- | --- | --- |
+| 0 Planetary affordance | `planetary-affordance.ts` (6-field PAV), `individuation.ts` (two proof cases) | not wired to `materials-science.ts`, `founderGenome` or `capacitiesOf` (would change every seed) |
+| 1 Evo-devo | developmental modules, routing, telemetry (6-tier DAG) | two-temperature depth model exists only as audit posits; graph does not feed `living-natural-history.ts`, `trophic-fork.ts` or fauna |
+| 2 Ecological strategy, sapience | `ecological-strategy.ts`; `SapienceVector` in `civilization-affordance.ts` | domesticability, mount, tool, textile and hazard metrics not derived; species carry no vector |
+| 3 Civilizational basins | six centroid basins; frozen S* = 0.04, contact relief, signatures; `searchSuccessor()` | prosthetic search is a linear ranker; atrophy half-lives and surplus obligations not applied to live lineages |
+| 4 Phase states, pressure | `phase-states.ts`, `phase-pressure.ts`, `phase-geography.ts` | decay and route-severance engine only in scratch scripts; geography is telemetry, not map control |
+| 5 Historical activation | `phase-activation-audit.ts` | trade ignition savings (+0.01) is an injected parameter; `beginAmnesiac` bypasses the activation engine |
+| 6 Replicators, trades | `composed-trades.ts`, lineage branching | universal catalogue trades remain; dialect-coloured titles, ruin salvage, name drift, mirror laws unbuilt |
+| 7 Survey, causal genesis | world-survey harness, consultation routing | rounds 2-7; ink-bloom cradle; genesis cinema |
+
+## Agent layer (between layers 5 and 6; wired into live native worlds)
+
+Not in the original inventory. Details and statuses are in `docs/README.md`.
+
+| Piece | Module | Status |
+| --- | --- | --- |
+| Hunger-driven movement, standing-weighted shares | `native-power.ts` | live, provisional |
+| **Takings (visitor takes from host)** | `native-power.ts` | **disabled** (`TAKINGS_ENABLED = false`): they regressed the playable-world survey |
+| Craft by copying with error (Henrich 2004), scars, per-site climate | `native-power.ts`, `native-kinship.ts` | live, provisional |
+| Attachment, ressentiment, will | `native-psyche.ts` | attachment live; will and ressentiment dormant while takings are off |
+| Warning, villain, rejoinder, defence tales | `native-narrative.ts` | live; villains grounded in takings or visit surges |
+| Life events, braid knots, contact digest, exact posit regeneration | `native-power.ts`, `braid-prototype.ts` | event recording live; braid and digest are projections, not saved |
+| Site to sapience-vector adapter | `native-sapience.ts` | reads agent state into the contract's vector; no feedback to agents; PhasePressure not wired |
+
+## Corrections to earlier readings
+
+- `native-sapience.ts` reads living agents' state (craft, memory, contact success, cohesion, holdings) into the five-part vector. It does not translate affordance signatures into profiles.
+- Round 2 of the survey (host-visitor disputes to break same-site camp clustering) overlaps the takings mechanism. Takings were tried and measured: with them on, survey results got worse (below). A new dispute rule should be measured against that result before it is built.
+
+## Survey result that changed the code
+
+Slow-tier survey, 10 seeds (777, 11, 23, 1000, 1097, 1194, 1291, 1388, 1485, 1582), readiness cap 7040 ticks:
+
+| Build | Playable | Rival school (C5) | Grounded school (C6) | Hit tick cap |
+| --- | --- | --- | --- | --- |
+| Before the agent layer | 2 | 6 | 3 | 4 |
+| Agent layer with takings | 0 | 1 | 0 | 9 |
+| Agent layer, takings off (now) | 3 | 5 | 3 | 5 |
+
+Ten seeds is small, and individual seeds flip with tiny perturbations, so read this as a signal about takings, not a precise rate. Every change to the agent layer should be re-run against this survey before merging.
