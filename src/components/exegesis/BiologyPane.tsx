@@ -15,11 +15,12 @@ const complexity = (n: TrackRow['node']) => Math.min(1, (Object.values(n.traits)
  * The split screen, with no words: first the first cells (LUCA, then the host that takes a partner in, LECA), straight from the model's gene events;
  * then every lineage that has stood, in the order it appeared, drawn from its own traits and genes and larger as it gets more elaborate.
  */
-export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body, lineages, sapient }: { cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined; lineages?: readonly EcologicalNode[] | undefined; sapient?: EcologicalNode | undefined }) {
+export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body, lineages, sapient, seed }: { seed?: number | undefined; cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined; lineages?: readonly EcologicalNode[] | undefined; sapient?: EcologicalNode | undefined }) {
   const [cellsDone, setCellsDone] = useState(!cells), end = useRef<HTMLDivElement>(null);
   useEffect(() => setCellsDone(!cells), [cells, resetKey]);
   // Everything that has evolved stays in the list, in the order it appeared (the extinct fade but are kept); the list scrolls.
-  const rows = useMemo(() => [...tracked].reverse(), [tracked]);
+  // Only the most recent window is mounted: hundreds of simultaneous cellular plates froze the opening.
+  const rows = useMemo(() => [...tracked].reverse().slice(-60), [tracked]);
   // Once the descent reaches a body that can make and mean, culture is added below the life, never in place of it.
   const culture = useMemo(() => frames.slice(0, index + 1).some(isCulture), [frames, index]);
   const made = useMemo(() => culture ? frames.slice(0, index + 1).filter(f => strandOf(f)) : [], [culture, frames, index]);
@@ -31,10 +32,10 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
     {!cellsDone && cells ? <div className="genesis-bio-cells"><FirstCellScene cells={cells} speed={speed} paused={paused} bare onDone={() => setCellsDone(true)} /></div>
       : <div className="genesis-bio-grid" ref={grid} onScroll={onScroll}>
         {rows.map(t => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
-          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
+          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate seed={seed} node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
         {culture && <>
           <hr className="genesis-bio-rule" />
-          {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate node={sapient} nodes={lineages} upright animate budget={170} ms={5000} className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
+          {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate seed={seed} node={sapient} nodes={lineages} upright animate budget={170} ms={5000} className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
           {made.map((f, i, a) => <div key={f.id} className={`genesis-bio-plate culture${i === a.length - 1 ? ' fresh' : ''}`} style={{ width: 64, height: 64 }}><CulturePlate frame={f} /></div>)}
         </>}
         <div ref={end} />
