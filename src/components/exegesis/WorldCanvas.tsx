@@ -14,7 +14,9 @@ import { viewAt } from '@/lib/iso';
 import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/lib/ink-ecology';
 import { InkEcology } from './InkEcology';
 import { SettlementFigures } from './SettlementFigures';
-import { SubstrateField } from './SubstrateField';
+import { SubstrateField, UP } from './SubstrateField';
+import { GroundCanvas } from './GroundCanvas';
+import { packedWorldOf } from '@/lib/polyhedral-tessellation';
 import { polyPath, voronoi } from '@/lib/unified-substrate';
 import { motifsOf } from '@/lib/cellular-patterns';
 
@@ -158,6 +160,12 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const visible = (x: number, y: number, r = 0) => { const p = project(x, y); return Math.abs(p.sx - vc.sx) < vw / 2 + r && Math.abs(p.sy - vc.sy) < vh / 2 + r; };
   const land = terrain ? state.land : 0, sw = Math.max(0.15, c.width / 500);
   const view = useMemo(() => geo ? terrainAt(geo.base, geo.plan, Math.round(smoothT.current * 60) / 60) : null, [geo, Math.round(smoothT.current * 60)]);
+  const packed = useMemo(() => packedWorldOf(seed, world?.descent.pav, 90), [seed, world?.descent.pav]);
+  // Live positions/heights from the drifting terrain, so canvas walls sit under the SVG tops exactly.
+  const live = useMemo(() => { const n = packed.count, xy = new Float32Array(n * 2), h = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const cell = view?.cells[i]; xy[i * 2] = cell?.x ?? packed.positions[i * 3]!; xy[i * 2 + 1] = cell?.y ?? packed.positions[i * 3 + 1]!; h[i] = Math.max(0.25, cell ? cell.elev * 10 : (packed.elevation[i]! / 65535) * 10 * smoothT.current); }
+    return { xy, h }; }, [packed, view]);
+  const groundProj = useMemo(() => (x: number, y: number, z = 0) => project(x - z * UP, y - z * UP), [project]);
   const motifs = useMemo(() => motifsOf(seed), [seed]), pid = `ws${bloomId}`;
   // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
   const bodyCache = useRef(new Map<string, { id: string; cells: BodyCell[] }>());
@@ -177,8 +185,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     <defs><filter id={bloomId} x="-35%" y="-35%" width="170%" height="170%" colorInterpolationFilters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed={seed % 997} result="fibres" /><feDisplacementMap in="SourceGraphic" in2="fibres" scale="2.2" xChannelSelector="R" yChannelSelector="G" /><feGaussianBlur stdDeviation="0.28" /></filter></defs>
     {bodies.length > 0 && <BodyDefs bodies={bodies} />}
     <defs>{(Object.keys(motifs) as (keyof typeof motifs)[]).map(sys => { const m = motifs[sys]; return <pattern key={sys} id={`${pid}-${sys}`} patternUnits="userSpaceOnUse" width={m.size*.22} height={m.size*.22} viewBox={`0 0 ${m.base ?? m.size} ${m.base ?? m.size}`}>{m.strokes.map((st, i) => <path key={i} d={st.d} fill={st.fill ? `var(--${st.ink})` : 'none'} stroke={`var(--${st.ink})`} strokeWidth={st.w ?? 0.4} strokeOpacity={0.7} />)}</pattern>; })}</defs>
+    <GroundCanvas world={packed} vb={[vc.sx - vw / 2, vc.sy - vh / 2, vw, vh]} proj={groundProj} live={live} frame={Math.round(c.x * 10) + Math.round(c.width * 100) * 7919} />
     <g transform={ISO_MATRIX}>
-    <SubstrateField seed={seed} pav={world?.descent.pav} t={smoothT.current} cx={0} cy={0} R={90} sw={sw} pid={pid} terrain={view ?? undefined} visible={visible} />
+    <SubstrateField walls={false} seed={seed} pav={world?.descent.pav} t={smoothT.current} cx={0} cy={0} R={90} sw={sw} pid={pid} terrain={view ?? undefined} visible={visible} />
     {/* Physical features that grow and wear with the descent: ridges rise with the land then lower, valleys deepen where water gathers, sediment fans build at the sinks, mineral flecks show where it is dry. */}
     {view && land > 0.3 && view.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
     {view && land > 0.3 && view.cells.filter(x => x.rock === 'volcano' && visible(x.x, x.y, x.r * 2)).map(x => <g key={`vc${x.id}`} transform={upright(x.x, x.y)}><path d={`M ${(x.x - x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${(x.x - x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} Z`} className="world-volcano" /><path d={polyPath([{x:x.x-x.r*.14,y:x.y-x.r*.8},{x:x.x,y:x.y-x.r},{x:x.x+x.r*.14,y:x.y-x.r*.8}])} className="world-vent" /></g>)}
