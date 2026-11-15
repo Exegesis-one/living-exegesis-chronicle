@@ -1,4 +1,8 @@
 # EXEGESIS non-AI update
+## Continuous polyhedral landscape and water cycle — current request
+- [ ] Connect opening cell identities and faces directly to geological terrain and ecology; remove the fixed startup delay and duplicate cascade replay.
+- [ ] Replay conserved evaporation, atmospheric transport, condensation/rainfall, infiltration and runoff from world physics; show the cycle on the persistent landscape.
+- [ ] Cache geometry and terrain beats, run focused causal tests, and verify fresh opening through inhabited ground.
 ## Causal mating + human speech — current request
 - [x] Plant/animal mating strategies from traits and world physics, feeding lineage fitness and drawn on illustrations.
 - [x] Humanoid courtship channel inherits from its ancestral animal line.
