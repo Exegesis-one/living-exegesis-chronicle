@@ -70,7 +70,7 @@ export function evaluateTransition(area: number, perimeter: number, flux: number
 export function substrateAt(seed: number, pav: PlanetaryAffordanceVector | undefined, t: number, R = 60, n = 90): Substrate {
   const { alpha, regime } = divergenceOf(pav), salt = `sub:${seed}`;
   const energy = pav?.energyFlux === 'chaotic-flaring' ? 1.25 : pav?.energyFlux === 'low-geothermal' ? 0.75 : 1;
-  const c = R / Math.sqrt(n), seeds = regime === 'crystal' || regime === 'fracture' ? latticeSeeds(R, c * 1.8, regime === 'crystal', salt) : fibonacciSeeds(n, c, alpha, salt, regime === 'crystal' ? 0.08 : regime === 'fracture' ? 0.2 : 0.45);
+  const c = R / Math.sqrt(n), seeds = regime === 'crystal' || regime === 'fracture' ? latticeSeeds(R, c * 1.8, regime === 'crystal', salt) : fibonacciSeeds(n, c, alpha, salt, 0.45);
   const vents = [0, 1, 2].map(k => ({ x: (u(`${salt}:v${k}x`) - 0.5) * R * 1.2, y: (u(`${salt}:v${k}y`) - 0.5) * R * 1.2 }));
   const bound = Array.from({ length: 16 }, (_, k) => ({ x: Math.cos(k * Math.PI / 8) * R * 1.1, y: Math.sin(k * Math.PI / 8) * R * 1.1 }));
   const polys = voronoi(seeds, bound);
