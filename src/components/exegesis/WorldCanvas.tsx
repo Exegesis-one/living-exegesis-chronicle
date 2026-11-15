@@ -220,7 +220,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const cell = view.cells[i - 1], band = cell ? Math.max(0, Math.min(3, Math.floor((cell.elev + 0.2) * 2.2))) : 0;
       const inner = b.r / c.width > 0.012 && land < 0.6 ? cellInterior(b) : undefined;
       return <g key={b.id} {...(cell?.ox !== undefined ? { transform: `translate(${(cell.x - cell.ox).toFixed(2)} ${(cell.y - (cell.oy ?? cell.y)).toFixed(2)})` } : {})}>
-        <path d={frozen.current[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: (1 - land * 0.75) * (mounds.length ? 0.35 : 1) }} />
+        <path d={groundD[i - 1] ?? ''} className={`flow-blob flow-depth-${1 + (b.depth % 4)}`} style={{ strokeWidth: sw, opacity: (1 - land * 0.75) * (mounds.length ? 0.35 : 1) }} />
         <path d={groundD[i - 1] ?? ''} className={`world-ground world-ground-${band}`} style={{ opacity: land, strokeWidth: sw * 0.6 }} />
         {cell && land > 0.4 && <path d={groundD[i - 1] ?? ''} fill={`url(#${pid}-${cell.sea ? 'exchange' : cell.rock ? 'support' : cell.acc > 4 ? 'vascular' : 'growth'})`} style={{ opacity: (land - 0.4) * 0.6 }} />}
         {cell?.sea && <path d={groundD[i - 1] ?? ''} className="world-sea" style={{ opacity: land * 0.85 }} />}
