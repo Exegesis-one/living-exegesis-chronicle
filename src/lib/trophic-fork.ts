@@ -20,7 +20,7 @@ const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector): Radiation {
   const telos = radiationTelos(c.bioSeed.id, pav); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
-  const nodes: EcologicalNode[] = [], records: DescentRecord[] = [], s = c.substrate;
+  const nodes: EcologicalNode[] = [], byId = new Map<string, EcologicalNode>(), records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
   const keys = Object.keys(root) as (keyof OrganismTraits)[];
@@ -30,10 +30,10 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
-    const parent = nodes.find(x => x.id === parents[0]);
+    const parent = byId.get(parents[0] ?? '');
     const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id) : undefined;
     const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}) };
-    nodes.push(n); return n;
+    nodes.push(n); byId.set(id, n); return n;
   };
   const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes));
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
