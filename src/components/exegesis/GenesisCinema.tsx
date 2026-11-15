@@ -42,7 +42,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       </section>
       <aside className="genesis-margin" aria-label="World observations">
     <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
-      <BiologyPane seed={history?.seed} cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
+      <BiologyPane seed={history?.seed} pav={world?.descent.pav} cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
     {blocked && history && <section className="genesis-recovery" aria-label="Unresolved world">
       <p className="genesis-eyebrow">Unresolved transition · World seed {history.seed}</p>
       {(world?.descent.faults.length ? world.descent.faults : ['This world has not yet formed the histories its people need.']).map(f => <p key={f}>{f}</p>)}

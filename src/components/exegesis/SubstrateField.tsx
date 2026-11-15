@@ -5,11 +5,11 @@ import type { PlanetaryAffordanceVector } from '@/lib/planetary-affordance';
 import type { Terrain } from '@/lib/world-canvas';
 
 // Ground-plane offset that reads as straight up under the iso matrix (project(): sy = (x+y)HK - zC).
-const UP = Math.cos(Math.atan(Math.SQRT1_2)) / (2 * Math.SQRT1_2 * Math.sin(Math.atan(Math.SQRT1_2)));
+export const UP = Math.cos(Math.atan(Math.SQRT1_2)) / (2 * Math.SQRT1_2 * Math.sin(Math.atan(Math.SQRT1_2)));
 const LIGHT = { x: -0.6, y: 0.8 };
 
 /** The opening's first matter as 3D columns: each cell a polyhedral prism with lit side faces, drawn back to front. */
-export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t, cx, cy, R, sw, pid, terrain, visible }: { seed: number; pav?: PlanetaryAffordanceVector | undefined; t: number; cx: number; cy: number; R: number; sw: number; pid: string; terrain?: Terrain | undefined; visible?: (x: number, y: number, r: number) => boolean }) {
+export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t, cx, cy, R, sw, pid, terrain, visible, walls = true }: { walls?: boolean; seed: number; pav?: PlanetaryAffordanceVector | undefined; t: number; cx: number; cy: number; R: number; sw: number; pid: string; terrain?: Terrain | undefined; visible?: (x: number, y: number, r: number) => boolean }) {
   const g = useMemo(() => geometryOf(seed, pav, R), [seed, pav, R]);
   const energy = pav?.energyFlux === 'chaotic-flaring' ? 1.25 : pav?.energyFlux === 'low-geothermal' ? 0.75 : 1;
   const q = Math.round(t * 60);
@@ -21,7 +21,7 @@ export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t,
       const h = Math.max(0.25, cell ? cell.elev * 10 : ph.height[cl.id] ?? 0) * UP;
       const top = poly.map(p => ({ x: p.x - h, y: p.y - h }));
       const x = cell?.x ?? cl.c.x, y = cell?.y ?? cl.c.y;
-      const sides = poly.flatMap((a, k) => {
+      const sides = !walls ? [] : poly.flatMap((a, k) => {
         const b = poly[(k + 1) % poly.length], ta = top[k], tb = top[(k + 1) % top.length];
         if (!b || !ta || !tb) return [];
         const nx = b.y - a.y, ny = a.x - b.x, len = Math.hypot(nx, ny) || 1;
@@ -32,7 +32,7 @@ export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t,
       return { cl, cell, x, y, h, st, d: polyPath(top), sides,
         vessels: cl.kind === 'bio' && st >= 1 ? murrayTree({ x: x - h, y: y - h }, cell?.r ?? 3, g.murray, 2) : [] };
     }).sort((a, b) => a.x + a.y - b.x - b.y);
-  }, [g, terrain, q, energy]);
+  }, [g, terrain, q, energy, walls]);
   const byId = useMemo(() => new Map(plates.map(p => [p.cl.id, p])), [plates]);
   return <g transform={`translate(${cx.toFixed(2)} ${cy.toFixed(2)})`} className={`substrate substrate-${g.regime}`}>
     {plates.map(p => {
