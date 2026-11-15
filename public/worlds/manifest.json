@@ -1,0 +1,19 @@
+{
+ "canonicalSeed": 23,
+ "seeds": [
+  {
+   "seed": 23,
+   "ticks": 8704,
+   "people": 35,
+   "file": "seed-23.json.gz",
+   "sizeBytes": 4555424
+  },
+  {
+   "seed": 2256171197,
+   "ticks": 9728,
+   "people": 36,
+   "file": "seed-2256171197.json.gz",
+   "sizeBytes": 4686450
+  }
+ ]
+}
