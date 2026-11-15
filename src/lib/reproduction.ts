@@ -33,8 +33,10 @@ export interface Reproduction {
 }
 
 export function reproductionOf(world: DescentWorld, cascade: Cascade, goalNeeds: readonly Need[] = [], bio: Biology = biology(world.seed, cascade)): Reproduction {
-  const competence = bio.final.competence, cloneShare = 1 - competence;
-  const mode: ReproMode = competence >= SEXUAL_AT ? 'sexual' : competence < CLONAL_BELOW ? 'clonal' : 'mixed';
+  // The people are of the sapient lineage: where the radiation recorded that lineage as exchanging (or not), that settles whether its people have sexes; the world's share only says how many of them are clones.
+  const line = world.radiation?.nodes.find(n => n.id === world.radiation.sapientId);
+  const competence = bio.final.competence, cloneShare = line?.exchange === false ? 1 : line?.exchange === true && competence < CLONAL_BELOW ? 0.05 : 1 - competence;
+  const mode: ReproMode = line?.exchange === false ? 'clonal' : line?.exchange === true ? (competence >= SEXUAL_AT ? 'sexual' : 'mixed') : competence >= SEXUAL_AT ? 'sexual' : competence < CLONAL_BELOW ? 'clonal' : 'mixed';
   const sexes: Sex[] = mode === 'clonal' ? ['clone'] : mode === 'sexual' ? ['female', 'male'] : ['female', 'male', 'clone'];
   const o = bio.origin;
   const why = `exchange ${o ? `first appeared in generation ${o.first}${o.established !== undefined ? ` and took hold in generation ${o.established}` : ' but never took hold'}` : 'never appeared'}, under a damage rate of ${bio.env.baseDamage.toFixed(3)} per locus per division; ${(competence * 100).toFixed(0)}% of the population still exchanges at the end, so this world is ${mode}${mode === 'mixed' ? ': two sexes and a third, the clones' : mode === 'sexual' ? ': two sexes' : ': every one is a clone, identical at first and different only by mutation'}`;

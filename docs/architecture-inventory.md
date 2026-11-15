@@ -46,7 +46,8 @@ Slow-tier survey, 10 seeds (777, 11, 23, 1000, 1097, 1194, 1291, 1388, 1485, 158
 | Same, founders carry 60 | 3 | 3 | 3 | 7 |
 | Same, founders carry the sapient lineage's generation depth (110-160) | 2 | 3 | 2 | 7 |
 | Same, theory patience 7000 -> 14000 | 6 | 10 | 6 | n/a (worlds open at 6272-11072 ticks) |
-| After Lovable's village growth + inner episodes, witnesses, warnings (now) | 5 | 10 | 5 | n/a (worlds open at 1600-3648 ticks) |
+| After Lovable's village growth + inner episodes, witnesses, warnings | 5 | 10 | 5 | n/a (worlds open at 1600-3648 ticks) |
+| Same, with the reproduction chain (now) | 5 | 10 | 5 | n/a (worlds open at 2496-4096 ticks) |
 
 Ten seeds is small, and individual seeds flip with tiny perturbations, so read this as a signal about takings, not a precise rate. Every change to the agent layer should be re-run against this survey before merging.
 
@@ -70,3 +71,13 @@ All draws are hashes of seed, tick and person, so no earlier random choice moves
 | Lens facets that vary across people (of 8) | n/a | 7-8 |
 
 Recall is reconstructive: rehearsal protects a story, an unrehearsed one can lose its reason or have two units transposed, and a reasonless story is what invents a folk cause. Witnessed beliefs regenerate exactly from the contact digest (tested). Still open: will-to-power and resentment (no takings), second-order beliefs (what X thinks Y thinks), anticipation that changes choices, rehearsal that changes telling. The coefficients (INNER_*, DRIFT, WITNESS_*, WARN_*, lens normalisations) are engine posits.
+
+### Reproduction as one causal chain (`mating-strategy.ts`, `trophic-fork.ts`, `body-parts.ts`, `reproduction.ts`, `reproductive-morphology.ts`)
+
+1. **The world's own origin of exchange reaches lineages.** `radiateClades` takes the biology run (`organism-lineage.ts`): from the generation exchange first appeared, a lineage takes it up with probability proportional to the share of the population exchanging then (its trace), loses it rarely where it took hold and steeply where it did not. If exchange never established there, no lineage has it (`exchange` on each node). Each uptake is a recorded event.
+2. **Heritable reproductive loci** (`repro`: display, provision, dispersal) are copied with error from a dedicated random stream and selected through the mating term: exchange repairs damage (Muller) but costs finding a mate; display wins mates and costs energy; provisioning pays with diminishing returns and costs energy, so its optimum sits inside the range and moves with scarcity.
+3. **Mode follows.** A lineage that does not exchange has no mates: no courtship, no carrier-borne gametes, no signal. Sessile exchangers cast gametes into a dense medium or lure a carrier, and the carrier route needs mobile eaters standing (a real dependency); makers that provision their young leave more to eat.
+4. **Morphology.** Mode and loci produce real parts in the chunk ledger (`ornament`, `lure`, `store`, `cloud`, `bud`), with origins and drawn as bubbles. The overlay decoration (`reproductiveTiles`) now serves old saves only.
+5. **People.** The sapient lineage's own `exchange` decides whether its people have sexes (a world can be mixed overall yet have a clonal sapient line, as seed 1291 does); its evolved display and provisioning set what a body can carry; which sex bears the signal is fixed where the line's mating arose (engine posit) and the gap widens with the evolved display.
+
+Measured: 150 seeds stall at the same rate as before (1 in 150, same seed). Seed 42 (previously rescued) now stalls: its eaters lose manipulation. Not yet in the chain: body-size dimorphism, mate choice by the choosier sex, parental care that changes survival in the world, plant and animal individuals on sites.

@@ -49,6 +49,7 @@ export function specimenAppearance(n: EcologicalNode, nodes: readonly Ecological
   } else {
     add('envelope', 'enclosing surface', 'enclosing surfaces');
   }
+  add('ornament', 'signal organ', 'signal organs'); add('lure', 'carrier lure', 'carrier lures'); add('store', 'provisioning store', 'provisioning stores'); add('cloud', 'cast gamete', 'cast gametes'); add('bud', 'self-copying bud', 'self-copying buds');
   add('graft', 'additional attached growth', 'additional attached growths');
   return `The visible form has ${details.join(', ') || 'no resolved exterior parts'}. Its proportions are ${n.traits.flexibility > n.traits.cohesion ? 'pliant rather than tightly clustered' : 'compact and clustered'}.`;
 }

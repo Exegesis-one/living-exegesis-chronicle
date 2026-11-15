@@ -15,6 +15,7 @@ export const SYSTEM_OF: Record<PartKind, StructuralSystem> = {
   branch: 'vascular', root: 'vascular', filament: 'vascular', arm: 'vascular', finger: 'vascular', twig: 'vascular',
   leaf: 'exchange', lobe: 'exchange', module: 'exchange', mouth: 'exchange', bead: 'exchange',
   crown: 'growth', head: 'growth', eye: 'growth', spore: 'growth', nucleus: 'growth',
+  ornament: 'exchange', lure: 'exchange', store: 'support', cloud: 'growth', bud: 'growth',
 };
 
 const raw = (seed: number, field: string) => rng(hash(`${seed}:pav:${field}`))();

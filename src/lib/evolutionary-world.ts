@@ -9,14 +9,15 @@ import { radiateClades } from './trophic-fork';
 import { carryingOf, viableChannels } from './signal-channels';
 import { phonemeLineage } from './phoneme-lineage';
 import { reproductionOf } from './reproduction';
+import { biology } from './organism-lineage';
 import { readMilestones } from './milestones';
 import { synthesizeTelos } from './telos-synthesis';
 import { evolveCulture } from './evolved-culture';
 import type { DescentWorld } from './descent-types';
 
 export function buildEvolutionaryWorld(s: AmnesiacState, native = false): DescentWorld {
-  const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s, native), cascade = globCascade(seed, pav), origin = deriveLECA(cascade);
-  const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade, 160, 1600, pav) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
+  const seed = worldSeedOf(s), pav = planetaryAffordanceOf(s, native), cascade = globCascade(seed, pav), origin = deriveLECA(cascade), bio = biology(seed, cascade);
+  const radiation = origin.ancestor ? radiateClades(origin.ancestor, cascade, 160, 1600, pav, bio) : { nodes: [], records: [], faults: ['Ecology cannot begin without an enclosed inherited ancestor.'] };
   let world: DescentWorld = { version: 1, seed, pav, origin, radiation, tools: [], lexicon: [], episodes: [], games: [], records: [...origin.chemistry.records, ...origin.records, ...radiation.records], faults: [...origin.faults, ...radiation.faults] };
   const descendant = radiation.nodes.find(n => n.id === radiation.sapientId);
   if (!descendant) return world;
@@ -37,7 +38,7 @@ export function buildEvolutionaryWorld(s: AmnesiacState, native = false): Descen
   const ms = readMilestones(world, cascade);
   world = { ...world, records: [...world.records, { id: 'telos:milestones', parents: [world.origin.ancestor?.id ?? 'cell:gca'], step: 163, domain: 'ecology', process: 'milestone telos read from the descent', parts: ['template'],
     values: Object.fromEntries(ms.map(m => [m.id, m.progress])), reason: ms.map(m => `${m.id}: ${m.met ? 'reached' : 'NOT reached'} (${m.detail})`).join('; ') }] };
-  const repro = reproductionOf(world, cascade, synthesizeTelos(cascade.bioSeed.id, pav).needs);
+  const repro = reproductionOf(world, cascade, synthesizeTelos(cascade.bioSeed.id, pav).needs, bio);
   world = { ...world, reproduction: repro, records: [...world.records, repro.record] };
   if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };
   const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels);

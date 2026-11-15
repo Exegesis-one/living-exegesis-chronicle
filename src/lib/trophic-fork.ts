@@ -6,8 +6,9 @@ import type { Cascade } from './glob-cascade';
 import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { ancestralGenome, capture, express as expressGenes, mutateGenome } from './genome-lineage';
-import { matingOf } from './mating-strategy';
-import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
+import { matingOf, type MatingContext } from './mating-strategy';
+import type { Biology } from './organism-lineage';
+import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord, Repro } from './descent-types';
 
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
 // which inherited trait varies next and which of near-equal variants is kept. It never adds a
@@ -18,32 +19,36 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 const MIN_APART = 0.09;
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
-export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector): Radiation {
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector, bio?: Biology): Radiation {
   const telos = radiationTelos(c.bioSeed.id, pav); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], byId = new Map<string, EcologicalNode>(), records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
   const keys = Object.keys(root) as (keyof OrganismTraits)[];
-  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number, genome?: EcologicalNode['genome'], event?: EcologicalNode['event']) => {
+  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number, genome?: EcologicalNode['genome'], event?: EcologicalNode['event'], life?: { exchange: boolean; repro: Repro; carriers: boolean }) => {
     const id = `life:${nodes.length}`;
     const parts: EcologicalNode['parts'] = ['template', 'envelope', 'catalyst', 'compartment'];
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
     const parent = byId.get(parents[0] ?? '');
-    const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id) : undefined;
-    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}) };
+    const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id, life ? { ...life, damage: bio?.env.baseDamage } : undefined) : undefined;
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}), ...(life ? { exchange: life.exchange, repro: life.repro } : {}) };
     nodes.push(n); byId.set(id, n); return n;
   };
-  const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes));
+  // The first cell copies itself: it does not exchange, shows nothing, and provisions and sends its copies a little.
+  const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined);
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
   let standing = [initial]; let sapientId: string | undefined;
   const pushes: Record<string, number> = {};
   // Reproductive establishment is read once per trait set; ranking sorts call quality repeatedly.
   const reproMemo = new WeakMap<OrganismTraits, Partial<Record<EcologicalNode['niche'], number>>>();
-  const reproTerm = (t: OrganismTraits, niche: EcologicalNode['niche']) => { const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
-  const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
+  let carriersNow = false, lifeMemo = new WeakMap<Repro, number>();
+  const reproTerm = (t: OrganismTraits, niche: EcologicalNode['niche'], life?: { exchange: boolean; repro: Repro }) => {
+    if (life) { const hit = lifeMemo.get(life.repro); if (hit !== undefined) return hit; const v = matingOf(t, niche, pav!, undefined, '', { ...life, carriers: carriersNow, damage: bio?.env.baseDamage }).term; lifeMemo.set(life.repro, v); return v; }
+    const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
+  const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }) => {
     const upkeep = 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
     const ingestion = t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
@@ -52,13 +57,15 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
     const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
-    const repro = pav ? reproTerm(t, niche) : 0;
+    const repro = pav ? reproTerm(t, niche, life) : 0;
     return repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
     if (gen > generations && standing.some(n => n.niche === 'ingestor' && sapientTraits(n.traits))) break;
-    const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population, 0) / Math.max(1, standing.length);
+    // Mobile eaters standing are what a sessile line's carrier-borne gametes can ride; makers that provision their young leave more to eat.
+    carriersNow = standing.some(n => n.niche === 'ingestor' && n.traits.mobility > 0.2); lifeMemo = new WeakMap();
+    const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population * (1 + 0.5 * (n.repro?.provision ?? 0)), 0) / Math.max(1, standing.length);
     const candidates = [...standing], noEater = !standing.some(n => n.niche === 'ingestor');
     const makers = standing.filter(n => n.niche === 'harvester').length, eaters = standing.filter(n => n.niche === 'ingestor').length;
     for (const p of standing) {
@@ -88,8 +95,20 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         const eat = traits.ingestion * (1 + traits.mobility) * (open ? Math.max(1, food) * (0.6 + telos.ingestion) : 1);
         const niche = traits.harvest * (1 + traits.branching) >= eat
           ? 'harvester' : traits.mobility > (open ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
-        const fit = quality(traits, niche, food);
-        candidates.push(add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit), mutation.genes, mutation.event));
+        // Reproduction: the world's own origin of exchange (organism-lineage.ts) reaches a lineage with the share of the population exchanging then (loss is rare);
+        // the reproductive loci are copied with error from a dedicated stream, so the main draws are untouched.
+        let life: { exchange: boolean; repro: Repro; carriers: boolean } | undefined;
+        if (bio && p.repro) {
+          const rr = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}:repro`)), share = bio.origin && gen >= bio.origin.first ? bio.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0 : 0;
+          // Uptake follows the world's share; loss is steep where exchange never took hold, so a rare early exchanger does not spread by drift alone.
+          const exchange = niche === 'virus' ? false : p.exchange ? rr() > 0.3 * (1 - share) : bio.origin?.established !== undefined && rr() < share * 0.5;
+          const nudge = (v: number) => rr() < 0.4 ? Math.min(1, Math.max(0, v + (rr() - 0.5) * 0.24)) : v;
+          life = { exchange, repro: { display: nudge(p.repro.display), provision: nudge(p.repro.provision), dispersal: nudge(p.repro.dispersal) }, carriers: carriersNow };
+        }
+        const fit = quality(traits, niche, food, life);
+        const kid = add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit), mutation.genes, mutation.event, life);
+        if (life?.exchange && !p.exchange) records.push({ id: `exchange:${kid.id}`, parents: [p.id], step: gen, domain: 'ecology', process: 'a lineage took up exchange of genes', parts: ['template'], values: { share: bio?.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0, damage: bio?.env.baseDamage ?? 0 }, reason: `The world's own origin of exchange (first at generation ${bio?.origin?.first}) had reached ${(100 * (bio?.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0)).toFixed(0)}% of the population; repair of damage pays for it, finding a mate costs.` });
+        candidates.push(kid);
       }
     }
     const keep: EcologicalNode[] = [];
@@ -98,7 +117,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // not a near-copy of those already kept; if none differs, the best remaining. The milestone telos wants kinds, not clones.
     const apart = (a: OrganismTraits, b: OrganismTraits) => Math.sqrt(keys.reduce((q, k) => q + (a[k] - b[k]) ** 2, 0));
     for (const niche of ['harvester', 'ingestor', 'recycler', 'microbe'] as const) {
-      const ranked = candidates.filter(n => n.niche === niche).sort((a, b) => quality(b.traits, niche, food) - quality(a.traits, niche, food) || a.generation - b.generation), chosen: EcologicalNode[] = [];
+      const lifeOf = (n: EcologicalNode) => n.repro ? { exchange: !!n.exchange, repro: n.repro } : undefined, ranked = candidates.filter(n => n.niche === niche).sort((a, b) => quality(b.traits, niche, food, lifeOf(b)) - quality(a.traits, niche, food, lifeOf(a)) || a.generation - b.generation), chosen: EcologicalNode[] = [];
       for (const n of ranked) if (chosen.length < 3 && chosen.every(o => apart(o.traits, n.traits) >= MIN_APART)) chosen.push(n);
       for (const n of ranked) if (chosen.length < 3 && !chosen.includes(n)) chosen.push(n);
       keep.push(...chosen);

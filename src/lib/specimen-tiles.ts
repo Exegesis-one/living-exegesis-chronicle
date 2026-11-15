@@ -26,7 +26,8 @@ export function specimenTiles(node: EcologicalNode, nodes: readonly EcologicalNo
 /** Reproductive structures drawn from the lineage's saved mating reading only; nothing for old saves. Polygons, never circles. */
 export interface ReproTile { poly: Pt[]; label: string; ink: 'vermilion' | 'indigo' | 'ink' | 'paper-deep' }
 export function reproductiveTiles(node: EcologicalNode, box: [number, number, number, number]): ReproTile[] {
-  const m = node.mating; if (!m) return [];
+  // Lineages with evolved reproductive loci carry these structures as parts of the body itself (body-parts.ts); the overlay is only for older saves.
+  const m = node.mating; if (!m || node.repro) return [];
   const [x0, y0, w, h] = box, cx = x0 + w / 2, top = y0 + h * 0.12, low = y0 + h * 0.82, s = Math.min(w, h) / 22, out: ReproTile[] = [];
   const ngon = (x: number, y: number, r: number, k: number, rot = 0): Pt[] => Array.from({ length: k }, (_, j) => ({ x: x + Math.cos(rot + j * 2 * Math.PI / k) * r, y: y + Math.sin(rot + j * 2 * Math.PI / k) * r }));
   const n = (v: number, max: number) => Math.max(1, Math.round(v * max));

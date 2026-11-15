@@ -6,6 +6,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { disposition } from './native-temperament';
 import { carryingOf, type Channel } from './signal-channels';
 import { ancestralMating } from './mating-strategy';
+import { hash } from './library';
 
 const FROM_ANCESTOR: Record<string, Channel[]> = { sight: ['sign'], sound: ['voice', 'click'], touch: ['touch'], chemical: ['touch'], current: [] };
 
@@ -25,8 +26,13 @@ export function reproductiveMorphology(w: NativeCivilization, p: NativePerson) {
     return score(b) + inherited(b) - score(a) - inherited(a);
   })[0];
   const clonal = p.sex === 'clone';
-  const display = clonal || !channel ? 0 : (disposition(p, 'branching') + sensing) / 2;
-  const investment = (disposition(p, 'cohesion') + disposition(p, 'flexibility')) / 2;
+  // The ancestral line's evolved loci set how much display and provisioning this body can carry (an exchanging lineage that evolved a strong signal makes signal bearers);
+  // which sex bears the signal and which provisions is fixed where the line's mating arose (engine posit), and the gap widens with the evolved display.
+  const evolved = heritage && ancestor?.repro, bearer = heritage ? (hash(heritage.since) % 2 ? 'male' : 'female') : undefined;
+  const gap = evolved && !clonal ? Math.min(0.7, heritage!.display * 1.6) : 0, side = p.sex === bearer ? 1 : -1;
+  const own = (disposition(p, 'branching') + sensing) / 2, ownCare = (disposition(p, 'cohesion') + disposition(p, 'flexibility')) / 2;
+  const display = clonal || !channel ? 0 : Math.max(0, Math.min(1, evolved ? own * (0.7 + heritage!.display) * (1 + side * gap) : own));
+  const investment = Math.max(0, Math.min(1, evolved ? ownCare * (0.8 + heritage!.investment) * (1 - side * gap * 0.5) : ownCare));
   const birth = rp.free.find(f => f.id === 'birth')?.value;
   const care = clonal ? 'bud seam' : birth === 'egg-clutch' ? 'clutch cradle' : p.sex === 'female' ? 'brood folds' : body.rearing === 'self-feeding' ? 'carry ridge' : 'provisioning ridge';
   const organ = channel === 'touch' ? 'contact fans' : channel === 'sign' ? 'display crest' : 'resonance folds';

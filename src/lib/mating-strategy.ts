@@ -2,7 +2,7 @@
 // Sexual selection (Darwin 1871), costly signals (Zahavi 1975), r/K provisioning (MacArthur &
 // Wilson 1967) and sensory drive (Endler 1992) motivate the shape; every number here is an
 // uncalibrated engine posit. Pure and deterministic; computed once when a lineage arises.
-import type { EcologicalNode, OrganismTraits } from './descent-types';
+import type { EcologicalNode, OrganismTraits, Repro } from './descent-types';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { carryingOf } from './signal-channels';
 
@@ -35,7 +35,10 @@ function channelOf(t: OrganismTraits, pav: Pav): MatingChannel {
   return score.sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav: Pav, parent?: Mating, id = ''): Mating {
+/** What the lineage's own history and its living neighbours settle (all optional: without it the strategy is read from traits and physics alone, as on old saves). `exchange`: it exchanges genes (the world's origin of exchange reached it); `repro`: its evolved reproductive loci; `carriers`: mobile eaters stand to carry gametes; `damage`: the world's damage rate, which exchange repairs (Muller 1964). */
+export interface MatingContext { exchange?: boolean; repro?: Repro; carriers?: boolean; damage?: number }
+export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav: Pav, parent?: Mating, id = '', ctx?: MatingContext): Mating {
+  if (ctx?.repro) return matingFrom(t, niche, pav, parent, id, ctx as Required<Pick<MatingContext, 'repro'>> & MatingContext);
   const dense = pav.fluidDensity !== 'thin-gaseous';
   const scarcity = pav.energyFlux === 'low-geothermal' ? 1 : pav.energyFlux === 'chaotic-flaring' ? 0.7 : 0.35;
   let mode: MatingMode, channel: MatingChannel;
@@ -60,6 +63,37 @@ export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav:
   const term = Math.max(-0.05, Math.min(0.05, find + establish - cost - 0.02));
   const since = parent && parent.mode === mode && parent.channel === channel ? parent.since : id;
   const why = `${mode} by ${channel}: ${mode === 'budding' ? 'modules copy themselves where the body holds ground' : mode === 'broadcast' ? 'gametes ride a dense medium' : mode === 'vector' ? 'gametes need a carrier and a scent to draw it' : mode === 'brood' ? 'few young, carried and fed' : 'mates found by signal'}${display > 0.3 ? `; display elaborated where ${channel} carries` : ''}`;
+  return { mode, channel, display, investment, fecundity, term, since, why };
+}
+
+/** Strategy from evolved loci. A lineage that does not exchange has no mates: no courtship, no carrier-borne gametes, no signal. Exchange pays where damage is high (repair) and costs finding a mate; display wins mates but is paid from the same energy; provisioning trades fecundity for the young's survival. */
+function matingFrom(t: OrganismTraits, niche: EcologicalNode['niche'], pav: Pav, parent: Mating | undefined, id: string, ctx: MatingContext & { repro: Repro }): Mating {
+  const { repro } = ctx, exchange = !!ctx.exchange, dense = pav.fluidDensity !== 'thin-gaseous';
+  const scarcity = pav.energyFlux === 'low-geothermal' ? 1 : pav.energyFlux === 'chaotic-flaring' ? 0.7 : 0.35;
+  let mode: MatingMode, channel: MatingChannel = 'current';
+  if (niche === 'virus' || niche === 'microbe') mode = 'budding';
+  else if (niche === 'harvester' || t.mobility < 0.15) {
+    // Sessile: clones bud or cast spores; those that exchange cast gametes into a dense medium, lure a carrier where mobile eaters stand, or stay modular.
+    if (!exchange) mode = repro.dispersal > 0.5 && dense ? 'broadcast' : 'budding';
+    else mode = repro.dispersal < 0.35 && t.branching * t.cohesion > 0.12 ? 'budding' : ctx.carriers && repro.display >= 0.15 && !dense ? 'vector' : dense ? 'broadcast' : ctx.carriers ? 'vector' : 'broadcast';
+    if (mode === 'vector') channel = 'chemical';
+  } else {
+    if (!exchange) mode = repro.provision >= 0.4 ? 'brood' : 'budding';
+    else if (repro.provision >= 0.4) mode = 'brood';
+    else mode = repro.dispersal > 0.6 && dense ? 'broadcast' : 'courtship';
+    if (mode === 'brood' || mode === 'courtship') channel = channelOf(t, pav);
+  }
+  const mates = exchange && (mode === 'courtship' || mode === 'brood' || mode === 'vector');
+  const display = mates && channel !== 'current' ? c01(repro.display) : 0;
+  const investment = c01(repro.provision), fecundity = c01(1 - investment * 0.8);
+  // Young per bout falls as provisioning rises, so provisioning pays with diminishing returns and costs energy: the optimum is inside the range and moves with scarcity.
+  const find = mode === 'budding' ? 0.02 * (0.3 + fecundity) : mode === 'broadcast' ? (dense ? 0.03 : 0.005) * fecundity * (0.5 + repro.dispersal) : (t.mobility + t.sensing) * 0.03 * (0.5 + fecundity * 0.5) + (mates ? display * 0.04 : 0);
+  const establish = 0.06 * (1 + scarcity) * (investment - 0.5 * investment * investment);
+  const cost = display * display * (0.01 + scarcity * 0.03) + investment * (0.02 + 0.03 * scarcity) + repro.dispersal * 0.015 * (1 + scarcity);
+  const exch = exchange ? Math.min(0.04, (ctx.damage ?? 0) * 0.5) - 0.01 : 0;
+  const term = Math.max(-0.05, Math.min(0.05, find + establish + exch - cost - 0.02));
+  const since = parent && parent.mode === mode && parent.channel === channel ? parent.since : id;
+  const why = `${exchange ? 'exchanging' : 'cloning'}: ${mode}${channel === 'current' ? '' : ` by ${channel}`}${display > 0 ? `, display ${display.toFixed(2)}` : ''}${investment >= 0.3 ? `, young provisioned ${investment.toFixed(2)}` : ''}`;
   return { mode, channel, display, investment, fecundity, term, since, why };
 }
 

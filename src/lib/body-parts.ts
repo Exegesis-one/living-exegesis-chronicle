@@ -11,7 +11,7 @@ import { lineageColor } from './world-palette';
  * ancestor that had it is new in this lineage. Each part is drawn as bubbles (bodyBubbles); nothing is drawn that is not in the ledger.
  * Engine posits (stated): the trait-to-count rules below, the same as the lineage drawings used.
  */
-export type PartKind = 'graft' | 'segment' | 'finger' | 'twig' | 'lobe' | 'stalk' | 'branch' | 'leaf' | 'crown' | 'root' | 'module' | 'trunk' | 'head' | 'limb' | 'eye' | 'arm' | 'mouth' | 'filament' | 'spore' | 'envelope' | 'nucleus' | 'bead';
+export type PartKind = 'graft' | 'segment' | 'finger' | 'twig' | 'lobe' | 'stalk' | 'branch' | 'leaf' | 'crown' | 'root' | 'module' | 'trunk' | 'head' | 'limb' | 'eye' | 'arm' | 'mouth' | 'filament' | 'spore' | 'envelope' | 'nucleus' | 'bead' | 'ornament' | 'store' | 'lure' | 'cloud' | 'bud';
 export interface Part {
   id: string; kind: PartKind; index: number; origin: string; originGeneration: number; ancestral: boolean; inherited: boolean; gene?: { id: string; arose: string };
   /** The part this chunk is nested in (a segment's limb), and which of that part's sub-chunks it is. */
@@ -32,9 +32,23 @@ export const chunkKey = (p: Part) => p.chunk;
 /** For a graft: the chunk it is attached to, fixed where its gene arose. */
 export const hostChunkOf = (p: Part) => p.host;
 
-const FAMILY: Record<PartKind, keyof EcologicalNode['traits']> = { graft: 'size', segment: 'mobility', finger: 'manipulation', twig: 'branching', lobe: 'harvest', stalk: 'size', branch: 'branching', leaf: 'harvest', crown: 'harvest', root: 'cohesion', module: 'harvest', trunk: 'cohesion', head: 'memory', limb: 'mobility', eye: 'sensing', arm: 'manipulation', mouth: 'ingestion', filament: 'size', spore: 'size', envelope: 'flexibility', nucleus: 'cohesion', bead: 'memory' };
+const FAMILY: Record<PartKind, keyof EcologicalNode['traits']> = { ornament: 'sensing', store: 'cohesion', lure: 'branching', cloud: 'harvest', bud: 'branching', graft: 'size', segment: 'mobility', finger: 'manipulation', twig: 'branching', lobe: 'harvest', stalk: 'size', branch: 'branching', leaf: 'harvest', crown: 'harvest', root: 'cohesion', module: 'harvest', trunk: 'cohesion', head: 'memory', limb: 'mobility', eye: 'sensing', arm: 'manipulation', mouth: 'ingestion', filament: 'size', spore: 'size', envelope: 'flexibility', nucleus: 'cohesion', bead: 'memory' };
+/** Parts of reproduction, read from the lineage's evolved loci through its mating reading (mating-strategy.ts): a signal organ where it courts or broods with a mate, a lure where a carrier carries its gametes, a store where the young are provisioned, a cloud of gametes cast into the medium, buds where it copies itself. None on old saves (no `repro`) or on a virus. */
+export const REPRO_KINDS: readonly PartKind[] = ['ornament', 'store', 'lure', 'cloud', 'bud'];
+const reproCount = (n: EcologicalNode, kind: PartKind): number => {
+  const m = n.mating; if (!n.repro || !m || n.niche === 'virus') return 0;
+  switch (kind) {
+    case 'ornament': return (m.mode === 'courtship' || m.mode === 'brood') && m.display > 0.1 ? 1 + Math.round(m.display * 4) : 0;
+    case 'lure': return m.mode === 'vector' ? 1 + Math.round(m.display * 2) : 0;
+    case 'store': return m.investment > 0.3 ? 1 + Math.round((m.investment - 0.3) * 3) : 0;
+    case 'cloud': return m.mode === 'broadcast' ? 1 + Math.round(m.fecundity * 3) : 0;
+    case 'bud': return m.mode === 'budding' ? 1 + Math.round(m.fecundity * 2) : 0;
+    default: return 0;
+  }
+};
 export const countOf = (n: EcologicalNode, kind: PartKind): number => {
   if (kind === 'graft' || NESTS.some(x => x.sub === kind)) return 0;
+  if (REPRO_KINDS.includes(kind)) return reproCount(n, kind);
   const t = n.traits, genes = n.genome?.length ?? Math.round(8 + t.size * 6), captured = n.genome?.filter(g => g.origin.startsWith('capture')).length ?? 0;
   switch (n.niche) {
     case 'harvester': return ({ stalk: 1, branch: 1 + Math.round(t.branching * 4), leaf: 1 + Math.round(t.branching * 4), crown: 1, root: 1, module: captured } as Partial<Record<PartKind, number>>)[kind] ?? 0;
@@ -43,7 +57,7 @@ export const countOf = (n: EcologicalNode, kind: PartKind): number => {
     default: return ({ envelope: 1, nucleus: n.parts.includes('compartment') ? 1 : 0, bead: Math.min(14, genes) } as Partial<Record<PartKind, number>>)[kind] ?? 0;
   }
 };
-const KINDS: PartKind[] = ['graft', 'segment', 'finger', 'twig', 'lobe', 'stalk', 'branch', 'leaf', 'crown', 'root', 'module', 'trunk', 'head', 'limb', 'eye', 'arm', 'mouth', 'filament', 'spore', 'envelope', 'nucleus', 'bead'];
+const KINDS: PartKind[] = ['ornament', 'store', 'lure', 'cloud', 'bud', 'graft', 'segment', 'finger', 'twig', 'lobe', 'stalk', 'branch', 'leaf', 'crown', 'root', 'module', 'trunk', 'head', 'limb', 'eye', 'arm', 'mouth', 'filament', 'spore', 'envelope', 'nucleus', 'bead'];
 
 /** Chunks nested in chunks: a limb is made of segment chunks, an arm ends in fingers, a branch bears twigs, a leaf has lobes. How many comes from how many genes of the
  *  family the lineage carries (a duplicated gene is a repeated chunk), so a lineage's history is what builds its organs. */
@@ -57,7 +71,7 @@ export function bodyParts(n: EcologicalNode, byId: ReadonlyMap<string, Ecologica
   const parts: Part[] = [], originOf = (has: (q: EcologicalNode) => boolean) => { let at = n, ancestral = false;
     for (;;) { const p = at.parents.map(id => byId.get(id)).find((q): q is EcologicalNode => !!q && has(q)); if (!p) { ancestral = !at.parents.some(id => byId.has(id)); break; } at = p; }
     return { at, ancestral }; };
-  const geneOf = (at: EcologicalNode, kind: PartKind, i: number) => { const fam = famGenes(at, FAMILY[kind]), nested = NESTS.some(x => x.sub === kind); return fam.length ? fam[nested ? Math.min(i, fam.length - 1) : (i + hash(`${at.id}:${kind}`)) % fam.length] : undefined; };
+  const geneOf = (at: EcologicalNode, kind: PartKind, i: number) => { if (REPRO_KINDS.includes(kind)) return undefined; const fam = famGenes(at, FAMILY[kind]), nested = NESTS.some(x => x.sub === kind); return fam.length ? fam[nested ? Math.min(i, fam.length - 1) : (i + hash(`${at.id}:${kind}`)) % fam.length] : undefined; };
   const tuned = (g: Gene | undefined, at: EcologicalNode) => { const now = g && n.genome?.find(x => x.id === g.id); return g && now && g.w > 0.05 ? Math.max(0.6, Math.min(1.6, now.w / g.w)) : 1; };
   for (const kind of KINDS.filter(k => !NESTS.some(x => x.sub === k))) for (let i = 0; i < countOf(n, kind); i++) {
     const { at, ancestral } = originOf(q => countOf(q, kind) > i);
@@ -137,6 +151,16 @@ export function bodyBubbles(n: EcologicalNode, parts: Part[], upright = false): 
     for (const p of of('envelope')) out.push({ x: 0, y: 0, r: 18 + t.flexibility * 6, part: p.id, kind: 'envelope', fill: col.fill, stroke: col.stroke });
     for (const p of of('nucleus')) out.push({ x: wob(h, 2) * 5, y: wob(h, 5) * 5, r: 5, part: p.id, kind: 'nucleus', fill: col.fill, stroke: col.stroke, inner: true });
     const beads = of('bead'); beads.forEach((p, k) => { const a = (k / beads.length) * Math.PI * 2; out.push({ x: Math.cos(a) * 11, y: Math.sin(a) * 11, r: 1.5, part: p.id, kind: 'bead', fill: col.stroke, stroke: col.stroke, inner: true }); });
+  }
+  // Reproductive parts sit where the body's extent puts them: signal organs fanned above, a lure over a plant's crown, a store low in the body, gametes cast around it, buds along its base.
+  if (out.length && REPRO_KINDS.some(k => of(k).length)) {
+    const body = out.filter(b => !b.inner), top = Math.min(...body.map(b => b.y - b.r)), bottom = Math.max(...body.map(b => b.y + b.r)), left = Math.min(...body.map(b => b.x - b.r)), right = Math.max(...body.map(b => b.x + b.r));
+    const mx = (left + right) / 2, my = (top + bottom) / 2, m = n.mating, disp = m?.display ?? 0, inv = m?.investment ?? 0, ring = Math.max(right - left, bottom - top) / 2 + 5;
+    const orn = of('ornament'); orn.forEach((p, k) => { const d = k - (orn.length - 1) / 2; out.push({ x: mx + d * 3.4, y: top - 2 - Math.abs(d) * 0.9, r: (1.1 + 2 * disp) * p.scale, part: p.id, kind: 'ornament', fill: col.fill, stroke: col.stroke }); });
+    for (const p of of('lure')) out.push({ x: mx + (p.index % 2 ? 1 : -1) * Math.ceil(p.index / 2) * 4, y: top - 3.5, r: (2.4 + disp * 3) * p.scale, part: p.id, kind: 'lure', fill: col.fill, stroke: col.stroke });
+    for (const p of of('store')) out.push({ x: mx + (p.index % 2 ? 1 : -1) * Math.ceil(p.index / 2) * 3, y: my + (bottom - my) * 0.35, r: (2 + inv * 3.5) * p.scale, part: p.id, kind: 'store', fill: col.fill, stroke: col.stroke });
+    of('cloud').forEach((p, k) => { const a = k * 2.39996 + (hash(p.id) % 7) * 0.1; out.push({ x: mx + Math.cos(a) * ring, y: my + Math.sin(a) * ring * 0.8, r: 0.9, part: p.id, kind: 'cloud', fill: col.stroke, stroke: col.stroke, inner: true }); });
+    const buds = of('bud'); buds.forEach((p, k) => out.push({ x: left + (k + 1) * (right - left) / (buds.length + 1), y: bottom + 1.2, r: 1.7 * p.scale, part: p.id, kind: 'bud', fill: col.fill, stroke: col.stroke }));
   }
   // Grafts last, parents before children: each chain grows outward from the farthest bubble of its host, fanned among its siblings, smaller with depth.
   const cx = out.length ? out.reduce((a, b) => a + b.x, 0) / out.length : 0, cy = out.length ? out.reduce((a, b) => a + b.y, 0) / out.length : 0, fan = new Map<string, number>();
