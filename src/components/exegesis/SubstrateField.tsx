@@ -7,9 +7,8 @@ export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t,
   const q = Math.round(t * 48) / 48;
   const sub = useMemo(() => substrateAt(seed, pav, q, R), [seed, pav, q, R]);
   return <g transform={`translate(${cx.toFixed(2)} ${cy.toFixed(2)})`} className={`substrate substrate-${sub.regime}`}>
-    {sub.vents.map((v, i) => <circle key={`v${i}`} cx={v.x} cy={v.y} r={R * 0.35} className="substrate-flux" />)}
     {sub.tiles.map(tl => { const d = polyPath(tl.poly);
-      if (tl.state === 0) return <g key={tl.id}><path d={polyPath(shrink(tl.poly, 0.9))} className="substrate-pore" style={{ strokeWidth: sw, strokeDasharray: `${(sw * 6).toFixed(2)} ${(sw * 3).toFixed(2)}`, opacity: 0.4 + tl.flux * 0.6 }} /></g>;
+      if (tl.state === 0) return <g key={tl.id}><path d={d} className="substrate-pore" style={{ strokeWidth: sw, opacity: 0.4 + tl.flux * 0.6 }} /></g>;
       if (tl.state === 1) return <g key={tl.id}><path d={polyPath(shrink(tl.poly, 0.88))} className="substrate-luca" style={{ strokeWidth: sw * 2.4 }} />
         <path d={polyPath(shrink(tl.poly, 0.45))} fill={`url(#${pid}-exchange)`} className="substrate-core" /></g>;
       return <g key={tl.id}><path d={polyPath(shrink(tl.poly, 0.94))} className={tl.state === 3 ? 'substrate-tissue' : 'substrate-leca'} fill={`url(#${pid}-support)`} style={{ strokeWidth: sw * 1.8 }} />

@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Continuous irregular world and native portraits — current request
+- [ ] Keep captions, beliefs, recovery and inspection beside the persistent world view.
+- [ ] Replace residual round substrate, terrain and ecology marks with shared-edge polygon geometry.
+- [ ] Render selected native residents as world-patterned 2D plates from inherited traits and lived attire.
+- [ ] Verify tiling constraints, animation continuity, person selection and mobile layout.
+- Boundary: visual projection preserves existing evolution and history; no new sapience mechanisms or invented equipment provenance.
 ## Evolutionary tree and woodblock specimens — current request
 - [x] Wire the native world's Natural History tab to retained evolutionary ancestry and inhabitants' actual names; living lines retain their ancestors, and all extinct lines remain optionally available.
 - [x] Build reusable primitive woodblock plates and specimen windows with exterior descriptions, exact world records and held testimony; only the selected specimen is illustrated.

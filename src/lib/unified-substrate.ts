@@ -93,6 +93,6 @@ export function groundPolygons(cells: { x: number; y: number; r: number }[]): Pt
   const xs = cells.map(c => c.x), ys = cells.map(c => c.y), pad = Math.max(...cells.map(c => c.r)) * 1.2;
   const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
   const polys = voronoi(cells, [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]);
-  // Keep each tile within its own reach so the rim stays ragged, not a rectangle.
-  return polys.map((p, i) => { const c = cells[i]!, lim = c.r * 1.6; return p.map(a => { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy); return d > lim ? { x: c.x + dx / d * lim, y: c.y + dy / d * lim } : a; }); });
+  // Clip every face to the SAME boundary. Per-face radial clamps tear shared edges apart.
+  return polys;
 }
