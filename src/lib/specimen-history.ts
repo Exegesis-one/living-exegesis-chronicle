@@ -30,7 +30,7 @@ export function specimenAccounts(w: NativeCivilization, id: string) {
 export function specimenRecords(w: NativeCivilization, id: string) {
   const seen = new Set<string>();
   return [...w.descent.records, ...w.descent.radiation.records, ...w.records].filter(r => {
-    if (seen.has(r.id) || !(r.id === id || (r.domain === 'ecology' && r.parents.includes(id)))) return false;
+    if (seen.has(r.id) || !(r.id === id || (r.domain === 'ecology' && r.id.startsWith(`gene-event:${id}:`)))) return false;
     seen.add(r.id); return true;
   });
 }

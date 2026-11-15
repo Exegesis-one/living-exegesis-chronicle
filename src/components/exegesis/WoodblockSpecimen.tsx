@@ -21,7 +21,7 @@ export function WoodblockSpecimen({ node, nodes, name }: { node: EcologicalNode;
       <pattern id={hemp} width="8" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L4 3.5L8 0M0 7L4 3.5L8 7M4 0V7M0 3.5H8" fill="none" className="stroke-ink" strokeWidth=".3" /></pattern>
       <pattern id={grain} width="17" height="9" patternUnits="userSpaceOnUse"><path d="M0 2q5 -1 17 0M0 7q9 1 17 0" fill="none" className="stroke-ink" strokeWidth=".18" opacity=".25" /></pattern>
       <g id={solid}>{shapes.map((b, i) => <circle key={i} cx={b.x} cy={b.y} r={b.r} />)}</g>
-      <clipPath id={`${uid}-clip`}><use href={`#${solid}`} /></clipPath>
+      <clipPath id={`${uid}-clip`}>{shapes.map((b, i) => <circle key={i} cx={b.x} cy={b.y} r={b.r} />)}</clipPath>
     </defs>
     {/* Outline as a single print pass, then flat pigment: internal cell seams disappear. */}
     <use href={`#${solid}`} className="fill-ink stroke-ink" strokeWidth="1.6" strokeLinejoin="round" />

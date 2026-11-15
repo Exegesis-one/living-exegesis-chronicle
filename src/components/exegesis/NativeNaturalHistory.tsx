@@ -14,7 +14,7 @@ export function NativeNaturalHistory({ world }: { world: NativeCivilization }) {
   const names = useMemo(() => specimenNames(world), [world]);
   const forest = useMemo(() => specimenForest(nodes), [nodes]);
   const [kind, setKind] = useState('all'), [query, setQuery] = useState('');
-  const [extinct, setExtinct] = useState(true), [page, setPage] = useState(0);
+  const [extinct, setExtinct] = useState(false), [page, setPage] = useState(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState(''), [accountPage, setAccountPage] = useState(0);
   const name = (id: string) => names.get(id) ?? 'Unresolved ancestor';
