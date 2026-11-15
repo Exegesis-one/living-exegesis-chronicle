@@ -4,7 +4,7 @@
  * cluster around low-flux ground beside the paths; a plant is a phyllotactic rosette on quiet tiles;
  * a body (animal or person) is a Voronoi foam packed inside its silhouette. Pure, derived, never saved.
  */
-import { fibonacciSeeds, voronoi, centroid, areaOf, shrink, divergenceOf, type Pt } from './unified-substrate';
+import { fibonacciSeeds, latticeSeeds, voronoi, centroid, areaOf, shrink, divergenceOf, type Pt } from './unified-substrate';
 import { phyllotaxis } from './cellular-patterns';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 
@@ -17,7 +17,7 @@ const distSeg = (p: Pt, a: Pt, b: Pt) => { const dx = b.x - a.x, dy = b.y - a.y,
 
 /** Footpaths: every dwelling's door walks to the common centre; flux is how many paths a tile sits on. */
 export function settlementTiles(salt: string, anchors: { x: number; y: number; h: number }[], pav: PlanetaryAffordanceVector | undefined, R = 4, n = 70, boundary?: Pt[]): PhenoTile[] {
-  const { alpha } = divergenceOf(pav), seeds = fibonacciSeeds(n, R / Math.sqrt(n), alpha, salt, 0.5), polys = voronoi(seeds, boundary ?? ring(R, 20)), o = { x: 0, y: 0 }, w = R * 0.11;
+  const { alpha, regime } = divergenceOf(pav), seeds = regime === 'crystal' || regime === 'fracture' ? latticeSeeds(R*1.3,R*.32,regime === 'crystal',salt) : fibonacciSeeds(n, R / Math.sqrt(n), alpha, salt, 0.5), polys = voronoi(seeds, boundary ?? ring(R, 20)), o = { x: 0, y: 0 }, w = R * 0.11;
   const cents = polys.map(centroid), core = new Map<number, number>();
   // The tile under each door is calcified first; that is the shelter's seed cell.
   anchors.forEach((a, i) => { let k = 0, d = Infinity; cents.forEach((c, j) => { const e = Math.hypot(c.x - a.x, c.y - a.y); if (e < d) { d = e; k = j; } }); core.set(k, i); });

@@ -68,13 +68,13 @@ export function cueWarp(c: BiologicalMorphologyCues) {
 }
 
 // ---------------- zero-allocation isometric frustum renderer ----------------
-const MAX_VISIBLE = 2048, vis = new Uint16Array(MAX_VISIBLE), depth = new Float32Array(MAX_VISIBLE), capX = new Float32Array(8), capY = new Float32Array(8);
+const MAX_VISIBLE = 2048, vis = new Uint16Array(MAX_VISIBLE), depth = new Float32Array(MAX_VISIBLE), capX = new Float32Array(64), capY = new Float32Array(64);
 export interface Inks { mineral: string; solvent: string; biogenic: string; edge: string }
 /**
  * Draw the packed cells as lit prisms. `proj` is the SVG's own projection (so canvas and SVG agree), `vb` the SVG viewBox,
  * `lift` the height factor, `grow` the opening phase (0 flat, 1 full relief). Scratch arrays are module-level: no per-frame garbage.
  */
-export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedWorld, proj: (x: number, y: number, z?: number) => { sx: number; sy: number }, vb: [number, number, number, number], inks: Inks, grow = 1, lift = 1.6, live?: { xy: Float32Array; h: Float32Array }) {
+export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedWorld, proj: (x: number, y: number, z?: number) => { sx: number; sy: number }, vb: [number, number, number, number], inks: Inks, grow = 1, lift = 1.6, live?: { xy: Float32Array; h: Float32Array; polys?: (Pt[] | undefined)[] }) {
   const { width, height } = ctx.canvas, kx = width / vb[2], ky = height / vb[3];
   ctx.clearRect(0, 0, width, height);
   let n = 0;
@@ -88,17 +88,19 @@ export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedW
   for (let v = 0; v < n; v++) {
     const i = vis[v]!, x = live ? live.xy[i * 2]! : w.positions[i * 3]!, y = live ? live.xy[i * 2 + 1]! : w.positions[i * 3 + 1]!, f = w.packedFlags[i]!, d = f & 3;
     const h = live ? live.h[i]! : (w.elevation[i]! / 65535) * 10 * grow * lift, r = w.radius[i]! / 4 * 0.92, twist = (w.chiralTwist[i]! / 255) * 0.45;
-    const sides = d === 2 ? 5 : d === 1 ? Math.max(4, Math.min(7, unpackCoordination(f))) : 6;
-    for (let s = 0; s < sides; s++) { const t = s / sides * Math.PI * 2 + twist, p = proj(x + Math.cos(t) * r, y + Math.sin(t) * r, h); capX[s] = (p.sx - vb[0]) * kx; capY[s] = (p.sy - vb[1]) * ky; }
+    const poly = live?.polys?.[i];
+    const sides = poly ? Math.min(64,poly.length) : d === 2 ? 5 : d === 1 ? Math.max(4, Math.min(7, unpackCoordination(f))) : 6;
+    if(sides < 3) continue;
+    for (let s = 0; s < sides; s++) { const t = s / sides * Math.PI * 2 + twist, vertex=poly?.[s], p = proj(vertex?.x ?? x + Math.cos(t) * r, vertex?.y ?? y + Math.sin(t) * r, h); capX[s] = (p.sx - vb[0]) * kx; capY[s] = (p.sy - vb[1]) * ky; }
     const base = d === 0 ? inks.mineral : d === 1 ? inks.solvent : inks.biogenic, drop = proj(x, y, 0).sy - proj(x, y, h).sy;
     ctx.fillStyle = base;
     for (let s = 0; s < sides; s++) {
       const m = (s + 0.5) / sides * Math.PI * 2 + twist, nx = Math.cos(m), ny = Math.sin(m); if (nx + ny <= -0.15) continue;
-      const e = (s + 1) % sides; ctx.globalAlpha = 0.18 + 0.32 * Math.max(0, nx * -0.6 + ny * 0.8);
+      const e = (s + 1) % sides; ctx.globalAlpha = 0.035 + 0.07 * Math.max(0, nx * -0.6 + ny * 0.8);
       ctx.beginPath(); ctx.moveTo(capX[s]!, capY[s]!); ctx.lineTo(capX[e]!, capY[e]!); ctx.lineTo(capX[e]!, capY[e]! + drop * ky); ctx.lineTo(capX[s]!, capY[s]! + drop * ky); ctx.closePath(); ctx.fill();
     }
     ctx.globalAlpha = live ? 0 : 0.9; ctx.beginPath(); ctx.moveTo(capX[0]!, capY[0]!); for (let s = 1; s < sides; s++) ctx.lineTo(capX[s]!, capY[s]!); ctx.closePath(); if (!live) ctx.fill();
-    ctx.globalAlpha = d === 0 && unpackFracture(f) ? 0.55 : 0.3; ctx.stroke();
+    ctx.globalAlpha = live ? .08 : d === 0 && unpackFracture(f) ? 0.55 : 0.3; ctx.stroke();
   }
   ctx.globalAlpha = 1;
 }

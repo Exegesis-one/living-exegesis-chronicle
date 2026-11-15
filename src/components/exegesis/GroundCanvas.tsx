@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { renderIsometricFrustum, type PackedWorld } from '@/lib/polyhedral-tessellation';
+import type { Pt } from '@/lib/unified-substrate';
 
 /** The ground's prism walls on one canvas under the SVG: same cells, same projection, no per-frame SVG paths. */
-export function GroundCanvas({ world, vb, proj, live, frame }: { world: PackedWorld; vb: [number, number, number, number]; proj: (x: number, y: number, z?: number) => { sx: number; sy: number }; live?: { xy: Float32Array; h: Float32Array } | undefined; frame: number }) {
+export function GroundCanvas({ world, vb, proj, live, frame }: { world: PackedWorld; vb: [number, number, number, number]; proj: (x: number, y: number, z?: number) => { sx: number; sy: number }; live?: { xy: Float32Array; h: Float32Array; polys?: (Pt[] | undefined)[] } | undefined; frame: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current; if (!cv) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);

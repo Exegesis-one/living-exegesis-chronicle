@@ -166,7 +166,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // Live positions/heights from the drifting terrain, so canvas walls sit under the SVG tops exactly.
   const live = useMemo(() => { const n = packed.count, xy = new Float32Array(n * 2), h = new Float32Array(n);
     for (let i = 0; i < n; i++) { const cell = view?.cells[i]; xy[i * 2] = cell?.x ?? packed.positions[i * 3] ?? 0; xy[i * 2 + 1] = cell?.y ?? packed.positions[i * 3 + 1] ?? 0; h[i] = Math.max(0.25, cell ? cell.elev * 10 : ((packed.elevation[i] ?? 0) / 65535) * 10 * smoothT.current); }
-    return { xy, h }; }, [packed, view]);
+    return { xy, h, polys:view?.cells.map(c=>c.poly) }; }, [packed, view]);
   const groundProj = useMemo(() => (x: number, y: number, z = 0) => project(x - z * UP, y - z * UP), [project]);
   const motifs = useMemo(() => motifsOf(seed), [seed]), pid = `ws${bloomId}`;
   // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
