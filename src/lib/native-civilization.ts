@@ -77,6 +77,8 @@ export interface NativeCivilization {
   bonds?: import('./native-kinship').Bond[]; affinity?: Record<string, number>;
   /** Times a poorer visitor took from a host's store (native-power.ts). */
   takings?: import('./native-power').Taking[];
+  /** Sparse state-changing life records; absence preserves older saves. */
+  lifeEvents?: import('./native-power').LifeEvent[];
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index';
 }
