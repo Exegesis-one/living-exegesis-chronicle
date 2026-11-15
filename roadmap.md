@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Unified manuscript, incipit and shared-ground settlements — approved bundle
+- [ ] Apply global worn vellum, varied leaves and illuminated, lightly weathered lettering without obscuring reading or controls.
+- [ ] Replace the X-only buffer with a full-screen hybrid EXEGESIS incipit and seed-specific collapse over the immediately mounted world.
+- [ ] Replace mountain triangles/cones with terraces of the actual opening polygons; subdivide settlements inside their founding cells and align roofs/pathways to that ground.
+- [ ] Run focused regression checks and inspect opening, inhabited ground and phone layout; preserve simulation, recorded history and water cycle.
 ## Continuous polyhedral landscape and water cycle — current request
 - [x] Connect opening cell identities and faces directly to geological terrain and ecology; remove the fixed startup delay and duplicate cascade replay.
 - [x] Replay conserved evaporation, atmospheric transport, condensation/rainfall, infiltration and runoff from world physics; show the cycle on the persistent landscape.
