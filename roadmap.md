@@ -1,9 +1,9 @@
 # EXEGESIS non-AI update
 ## Continuous irregular world and native portraits — current request
-- [ ] Keep captions, beliefs, recovery and inspection beside the persistent world view.
-- [ ] Replace residual round substrate, terrain and ecology marks with shared-edge polygon geometry.
-- [ ] Render selected native residents as world-patterned 2D plates from inherited traits and lived attire.
-- [ ] Verify tiling constraints, animation continuity, person selection and mobile layout.
+- [x] Keep captions, beliefs, recovery and inspection beside the persistent world view; Natural History no longer replaces the atlas.
+- [x] Replace residual round substrate, terrain and ecology marks with shared-edge polygon geometry; browser counted zero circles or ellipses in the inhabited canvas.
+- [x] Render selected native residents as world-patterned 2D plates from inherited traits and lived attire.
+- [x] Seventeen targeted tests passed; real Seed 23 opening reached settlement, another resident opened their portrait, Natural History retained the canvas, and phone layout had no overflow or browser errors. Preview build OK.
 - Boundary: visual projection preserves existing evolution and history; no new sapience mechanisms or invented equipment provenance.
 ## Evolutionary tree and woodblock specimens — current request
 - [x] Wire the native world's Natural History tab to retained evolutionary ancestry and inhabitants' actual names; living lines retain their ancestors, and all extinct lines remain optionally available.
