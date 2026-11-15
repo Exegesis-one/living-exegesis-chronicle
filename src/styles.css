@@ -518,3 +518,10 @@
 .substrate-nucleus { fill: var(--wenergy, var(--vermilion)); fill-opacity: 0.8; stroke: var(--wvoid, var(--ink)); }
 .substrate-organelle { fill: var(--wflow, var(--indigo)); fill-opacity: 0.6; stroke: var(--wflow, var(--indigo)); }
 .world-prism-wall { stroke: var(--ink); stroke-opacity: 0.5; }
+
+.pheno-tile { stroke: var(--ink); stroke-opacity: .5; }
+.pheno-path { fill: color-mix(in oklab, var(--wflow, var(--indigo)) 35%, var(--paper)); }
+.pheno-ground { fill: color-mix(in oklab, var(--wstructure, var(--paper-deep)) 30%, var(--paper)); }
+.pheno-plant { fill: color-mix(in oklab, var(--wstructure, var(--paper-deep)) 55%, var(--paper)); }
+.pheno-leaf { fill: color-mix(in oklab, var(--wenergy, var(--vermilion)) 25%, var(--ink)); opacity: .8; }
+.pheno-flesh { fill: color-mix(in oklab, var(--wenergy, var(--vermilion)) 30%, var(--paper)); stroke: var(--ink); }
