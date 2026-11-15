@@ -8,6 +8,7 @@ import { attachOf, resentOf, willOf } from './native-psyche';
 import { hash, rng } from './library';
 import { cohereResponse } from './coherence';
 import type { HermeneuticalMethod } from './hermeneutics';
+import { disappointedTelling, lessonLine, pickStance, stanceLines, voiceOf } from './native-voice';
 
 // Output-only native adapter. Legacy book lenses cannot supply native childhoods, vocabulary
 // or motives. Reuse their operations with actual native receipts, genes and interpretation edges.
@@ -119,7 +120,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const access = readEventThroughLens(w, p, e, index.episodes); if (!access) return null;
   const lens = testimonyLens(w, p), r = rng(hash(`${w.descent.seed}:${p.id}:${story.id}:telling:${Math.max(0, Math.floor(variant))}`));
   const focus = choose(lens.attention, r), method = choose(lens.methods, r);
-  const depth = Math.min(6, 2 + Math.floor(lens.expression.counterfactualDepth * 3 + r() * 2));
+  let depth = Math.min(6, 2 + Math.floor(lens.expression.counterfactualDepth * 3 + r() * 2));
   const deltas: ReadingDelta[] = [], segments: AccountSegment[] = [];
   const add = (text: string, target?: string) => segments.push(target ? { text, target } : { text });
   const name = (id: string) => index.people.get(id)?.name ?? 'someone whose name I no longer have';
@@ -156,8 +157,21 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   };
   const named = (id: string) => { person(id); const k = kinOf(id); if (k) add(`, ${k},`); };
   const provenance = () => { if (heard) { named(story.fromId); add(pick([' passed this on to me. ', ' is where this telling reaches me from. ', ' told it to me, and I tell it as it came. ', ' gave me this one; I did not see it myself. '])); } };
+  // Motive and acute affect (native-voice.ts): inherited courtship/care traits, lived capital and
+  // outcome-reinforced speech acts choose why this person speaks; a fresh prediction error overrides.
+  const voice = voiceOf(w, p), stance = pickStance(voice, r);
+  const sore = voice.affect.type === 'disappointed' && p.diedAt === undefined && !!voice.affect.shock;
+  const glad = voice.affect.type === 'elated' && p.diedAt === undefined;
+  const lines = stanceLines(voice, stance, e, !heard, pick);
+  if (sore) {
+    // Compression: halve elaboration, no ornament, horizon contracted to the sunk cost.
+    depth = voice.affect.predictionErrorDelta > 0.7 ? 0 : 1;
+    if (voice.affect.shock!.episodeId === e.id || r() < 0.55) { for (const s of disappointedTelling(w, p, voice, e, r)) segments.push(s); add(pick(['As for this one: ', 'This, then. ', 'You want this one instead. '])); }
+    else add(pick(['Fine. Quickly. ', 'If I must. ', 'Short, then. ']));
+  } else if (glad && r() < 0.6) add(pick(['Today I can tell anything gladly. ', 'Things are going right just now - ask away. ', 'Once we get the next one done, I will tell you more. ']), voice.affect.shock?.episodeId);
   // Opening habit of speech, chosen by temperament rather than a fixed template.
-  if (r() < 0.6) add(pick(bite > 0.5 ? ['Since you ask. ', 'Fine. ', 'You want that one? ', 'Not that it was ever asked of me before. ']
+  if (!sore && lines.lead && r() < 0.7) add(lines.lead);
+  else if (!sore && r() < 0.6) add(pick(bite > 0.5 ? ['Since you ask. ', 'Fine. ', 'You want that one? ', 'Not that it was ever asked of me before. ']
     : trust > 0.6 ? ['Ah, that. ', 'Sit, then. ', 'I like telling this one. ', 'Let me think how it went. ']
     : doubt > 0.2 ? ['As far as I can trust my own memory: ', 'I will say what I can. ', 'Hm. ']
     : ['Well. ', 'Listen. ', 'So. ', 'This one, yes. ']));
@@ -186,7 +200,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     ? [`${outcome} went back over the sequence; repetition was the measure, not a different result.`, `${outcome} kept the sequence going. What counted there was repeating it.`, `${outcome} did it again and again, for the pleasure of it.`]
     : e.success ? [`${outcome} managed to work in step that time.`, `${outcome} found a way to coordinate; that much went well.`, `and it held - ${outcome} moved as one.`, `${outcome} got it right, for once.`]
     : [`${outcome} failed to work in step. The sequence had to be repaired.`, `${outcome} did not get the signs to agree; the attempt failed.`, `it came apart in ${heard ? 'their' : 'our'} hands.`, `${outcome} lost the thread halfway and had to start over.`];
-  const sentence = pick(variants);
+  const sentence = sore ? pick(e.success ? [`${outcome} got it done.`, 'It held. Once.'] : [`${outcome} failed.`, 'It came apart.', 'No good.']) : pick(variants);
   add(sentence.charAt(0).toUpperCase() + sentence.slice(1) + ' ', e.id);
   const gone = index.people.get(partner)?.diedAt;
   if (gone !== undefined && gone <= w.ticks && partner !== p.id && r() < 0.7) { person(partner); add(pick([' is gone now. ', ' did not live to see much after. ', ' - dead now, and I am the one left telling it. ']), partner); }
@@ -194,6 +208,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   if ((p.mood ?? 0) < -0.3 && r() < 0.5) add(pick(['I am in no good mood to remember it kindly today. ', 'Things are hard just now, and it shows in how I tell it. ']));
   else if ((p.store ?? 1) < 0.5 && r() < 0.4) add('With so little put by these days, I think of it as work more than anything. ');
   else if ((p.mood ?? 0) > 0.4 && r() < 0.4) add('It is a good memory, mostly. ');
+  // A consolidated shock about this thing or partner speaks as dry experience.
+  if (!sore && r() < 0.65) for (const s of lessonLine(w, p, voice, [e.referent, partner], pick)) segments.push(s);
   const posits = (p.posits ?? []).filter(x => x.episodeId === e.id);
   const posit = posits[Math.floor(r() * posits.length)];
   if (posit) {
@@ -243,10 +259,12 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
       add(' seems to insist on its own way. I give it a will in the story; I cannot prove it has one. ');
     }
   }
-  if (r() < 0.35) add(pick(bite > 0.5 ? ['That is all I will say on it. ', 'Make of it what you like. '] : trust > 0.6 ? ['Ask me again some time; it comes out differently. ', 'There, that is how I have it. '] : ['That is how I remember it, anyway. ', 'Or near enough. ']));
+  if (!sore && r() < 0.55) add(lines.close);
+  else if (sore) add(pick(['That is all. ', 'Enough. ', '']));
+  else if (r() < 0.35) add(pick(bite > 0.5 ? ['That is all I will say on it. ', 'Make of it what you like. '] : trust > 0.6 ? ['Ask me again some time; it comes out differently. ', 'There, that is how I have it. '] : ['That is how I remember it, anyway. ', 'Or near enough. ']));
   // Preserve boundaries of clickable fragments while using the shared grammar cleanup.
   const clean = segments.map(s => ({ ...s, text: (/^\s/.test(s.text) ? ' ' : '') + cohereResponse(s.text) + (/\s$/.test(s.text) ? ' ' : '') }));
   return { text: clean.map(s => s.text).join('').trim(), segments: clean, episode: e, game, actor, listener, referent, where,
-    reading: { focus, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...deltas.flatMap(d => d.sourceIds)])] },
+    reading: { focus, stance, affect: voice.affect.type, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...deltas.flatMap(d => d.sourceIds)])] },
     repertoire: p.stories.length };
 }
