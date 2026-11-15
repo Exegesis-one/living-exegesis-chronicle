@@ -39,6 +39,7 @@ export interface NativeStory {
 import { sexOfPerson, type Sex } from './reproduction';
 import { kinStep, capacityOf, dayOf } from './native-kinship';
 import { hungerDrive } from './native-power';
+import { foundDaughterSites } from './native-founding';
 import { nativePhilosophy, theoriesOf } from './native-philosophy';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
@@ -223,7 +224,7 @@ export function stepNativeCivilization(input: NativeCivilization): NativeCiviliz
 export function growNativeCivilization(input: NativeCivilization, ticks: number, project = true): NativeCivilization {
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
-  const w: NativeCivilization = { ...input, descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
+  const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])] };
@@ -251,6 +252,7 @@ export function growUntilReady(input: NativeCivilization, maxTicks: number, chun
 
 function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>, routing?: ConsultationIndex) {
   w.ticks++;
+  foundDaughterSites(w, ctx);
   const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   // Rotate initiators. A partner is co-present: at home, or where the actor has walked to.
