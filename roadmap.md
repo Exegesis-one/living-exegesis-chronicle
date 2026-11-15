@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Evolutionary tree and woodblock specimens — current request
+- [ ] Wire the native world's Natural History tab to retained evolutionary ancestry and inhabitants' actual names.
+- [ ] Build reusable primitive woodblock plates and specimen windows with exterior descriptions, exact world records and held testimony.
+- [ ] Test evidence/ancestry rules and verify opening, filtering, specimen inspection and mobile layout in the actual world.
+- Boundary: read-only, no new species simulation, fictional names/history, generated assets or frame-rate promises.
 ## Frozen ontology and experimental frontier — current request
 - [x] Document frozen contracts and canonical equations separately from provisional mechanisms and contradicted claims in `docs/`; expose unretained decay evidence and the baseline two-temperature implementation gap.
 - [x] Add explicit evidence-bearing historical state contracts and passive/primed pressure partition without changing gameplay or existing audit parameters.
