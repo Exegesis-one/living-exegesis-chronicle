@@ -67,8 +67,8 @@ export function geometryOf(seed: number, pav: PlanetaryAffordanceVector | undefi
 export interface Phase { state: Uint8Array; height: Float32Array }
 const phaseCache = new WeakMap<Geometry, Map<number, Phase>>();
 export function phaseOf(g: Geometry, t: number, energy = 1): Phase {
-  const q = Math.round(Math.max(0, Math.min(1, t)) * 24), m = phaseCache.get(g) ?? new Map<number, Phase>(); phaseCache.set(g, m);
-  const hit = m.get(q); if (hit) return hit;
+  const q = Math.round(Math.max(0, Math.min(1, t)) * 24), cacheKey = q + Math.round(energy * 1000) * 32, m = phaseCache.get(g) ?? new Map<number, Phase>(); phaseCache.set(g, m);
+  const hit = m.get(cacheKey); if (hit) return hit;
   const tt = q / 24, state = new Uint8Array(g.cells.length), height = new Float32Array(g.cells.length);
   g.cells.forEach((cl, i) => {
     let s: TileState = 0; const flux = Math.min(1, energy * (0.35 + cl.vents) * (cl.kind === 'bio' ? 1.3 : cl.kind === 'water' ? 0.8 : 0.3));
@@ -77,7 +77,7 @@ export function phaseOf(g: Geometry, t: number, energy = 1): Phase {
     // Water erodes what it carries (stream power ~ A^0.5); minerals rise as the crust thickens; living cells swell with turgor.
     height[i] = cl.kind === 'mineral' ? cl.base * (0.4 + 0.6 * tt) : cl.kind === 'water' ? Math.max(0.3, cl.base - Math.sqrt(cl.acc) * 0.6 * tt) : cl.base * (0.5 + 0.4 * tt) + s * 0.6;
   });
-  const ph = { state, height }; m.set(q, ph); return ph;
+  const ph = { state, height }; m.set(cacheKey, ph); return ph;
 }
 
 /** Murray branch inside a living cell: trunk splits into two daughters with r_d = r_p * 2^(-1/g). Returns segments [x1,y1,x2,y2,r]. */
