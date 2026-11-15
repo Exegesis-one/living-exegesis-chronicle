@@ -361,6 +361,7 @@
 .native-person-heading svg { width:110px; height:140px; flex-shrink:0; }
 .native-speech { font-size:23px; line-height:1.8; margin:24px 0; }
 .native-word { display:inline; padding:0; height:auto; font-size:inherit; line-height:inherit; white-space:normal; text-align:left; text-decoration:underline; text-decoration-color:var(--indigo); }
+.native-speech .native-word { display:inline; vertical-align:baseline; }
 .native-games button { height:auto; min-height:32px; white-space:normal; text-align:left; }
 .native-story-list { display:flex; flex-direction:column; align-items:stretch; margin-top:24px; border-top:1px solid var(--border); padding-top:12px; max-height:360px; overflow:auto; }
 .native-story-list button { height:auto; min-height:36px; white-space:normal; justify-content:space-between; gap:14px; }

@@ -165,7 +165,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
       const readings = { 'kept-other-way': ' had another learned form in mind', unattending: ' was attending somewhere else',
         'came-to-trust': ' had begun trusting the work', 'knows-the-work': ' understood the work', delights: ' cared for the repetition itself' };
       add(`${readings[posit.state]}. `, posit.id);
-      if (posit.teacherId) { add('That reading carries something from '); person(posit.teacherId); add('. '); }
+      if (posit.teacherId === p.id) add('I can hear my own earlier reading in that. ', posit.id);
+      else if (posit.teacherId) { add('That reading carries something from '); person(posit.teacherId); add('. '); }
     }
   }
   const why = (p.etiologies ?? []).find(x => x.practiceId === e.gameId && x.grounds.length && x.grounds.every(id => index.episodes.has(id)));
