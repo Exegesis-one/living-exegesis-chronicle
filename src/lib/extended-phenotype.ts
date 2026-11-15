@@ -25,7 +25,7 @@ export function settlementTiles(salt: string, anchors: { x: number; y: number; h
     let best = -1, bd = Infinity; anchors.forEach((a, i) => { const d = Math.hypot(c.x - a.x, c.y - a.y); if (d < bd) { bd = d; best = i; } });
     if (core.has(idx)) best = core.get(idx)!;
     const shelter = core.has(idx) || (flux === 0 && best >= 0 && bd < R * 0.17), quiet = flux === 0 && Math.hypot(c.x, c.y) > R * 0.55;
-    const role: Role = shelter ? 'shelter' : flux > 0 ? 'path' : 'shelter' : quiet && areaOf(poly) > 0 ? 'plant' : 'ground';
+    const role: Role = shelter ? 'shelter' : flux > 0 ? 'path' : quiet && areaOf(poly) > 0 ? 'plant' : 'ground';
     return { poly, c, flux, role, height: shelter ? anchors[best]!.h : 0, ...(shelter ? { anchor: best } : {}) }; });
 }
 
