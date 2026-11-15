@@ -4,6 +4,7 @@ import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { canEnterNativeWorld, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
+import { fetchStaticWorld } from "@/lib/static-worlds";
 import { evolutionaryOverture, historicalOverture } from "@/lib/opening-overture";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
 
@@ -57,6 +58,17 @@ function Page() {
         setHistory(evolutionaryOverture(saved)); setGrowing(saved); setRecords(historicalOverture(saved)); setProgress(1); setPrepared(saved); return;
       }
       const seed = wanted;
+      // Tier 2: a baked snapshot of this seed, fetched on demand; any failure falls through to the worker.
+      if (!keep || !keep.people.length) {
+        const baked = await fetchStaticWorld(seed, r => active && setProgress(0.35 + r * 0.6));
+        if (!active) return;
+        if (baked && nativeReadiness(baked).ready) {
+          await saveNativeWorld(baked);
+          if (!active) return;
+          if (!replay) { setWorld(baked); return; }
+          setHistory(evolutionaryOverture(baked)); setGrowing(baked); setRecords(historicalOverture(baked)); setProgress(1); setPrepared(baked); return;
+        }
+      }
       // A saved world from an older engine that stalled is regrown from its same seed.
       const st = await new Promise<NativeCivilization>((resolve, reject) => {
         worker = new Worker(new URL('../lib/opening-worker.ts', import.meta.url), { type: 'module' });

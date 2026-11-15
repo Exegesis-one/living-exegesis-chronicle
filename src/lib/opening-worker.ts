@@ -10,7 +10,7 @@ self.onmessage = (event: MessageEvent<{ seed: number; existing: NativeCivilizati
     self.postMessage({ kind: 'initial', world });
     if (!world.descent.faults.length) {
       for (let done = 0; done < 24000; done += 512) {
-        if (world.ticks >= 4000 && nativeReadiness(world).ready) break;
+        if (world.ticks >= 4000 && nativeReadiness(world, { quick: true }).ready) break;
         const next = growNativeCivilization(world, 512, false);
         if (next === world) break;
         world = next;
