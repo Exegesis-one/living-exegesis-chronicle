@@ -68,7 +68,7 @@ export interface NativeSite { id: string; name: string; parentIds: string[]; eco
 export interface NativeCivilization {
   version: 1; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
-  ticks: number; replayComplete: boolean; notebook: { personId: string; storyId: string }[];
+  ticks: number; replayComplete: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
   ontology?: SemanticOntologyGraph;
   glossProfile?: NativeGlossProfile;
@@ -479,8 +479,6 @@ export function coordinationTexture(w: NativeCivilization, e: NativeReceipt, whe
   if (!e.success) return ` Our signs fell out of step against the ${ground}; we stopped at ${where} and shaped the form anew, slower.`;
   return ` Once our signs fell into step at ${where}, our ${reach} held firm against the ${ground}, and it came easier than on my first clumsy tries.`;
 }
-const CONTRAST: Partial<Record<PositState, string>> = { 'knows-the-work': 'could read the work at a glance', 'came-to-trust': 'had come to trust the work after our failures', delights: 'cared more for the repeating than the result', unattending: 'were looking elsewhere, not at our signs', 'kept-other-way': 'held to a form learned elsewhere' };
-
 export function nativeAccount(w: NativeCivilization, person: NativePerson, story: NativeStory, variant = 0) {
   return renderNativeTestimony(w, person, story, variant);
 }
