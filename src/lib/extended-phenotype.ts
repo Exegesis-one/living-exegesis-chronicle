@@ -18,10 +18,14 @@ const distSeg = (p: Pt, a: Pt, b: Pt) => { const dx = b.x - a.x, dy = b.y - a.y,
 /** Footpaths: every dwelling's door walks to the common centre; flux is how many paths a tile sits on. */
 export function settlementTiles(salt: string, anchors: { x: number; y: number; h: number }[], pav: PlanetaryAffordanceVector | undefined, R = 4, n = 70): PhenoTile[] {
   const { alpha } = divergenceOf(pav), seeds = fibonacciSeeds(n, R / Math.sqrt(n), alpha, salt, 0.5), polys = voronoi(seeds, ring(R, 20)), o = { x: 0, y: 0 }, w = R * 0.11;
-  return polys.map(poly => { const c = centroid(poly), flux = anchors.reduce((s, a) => s + (distSeg(c, a, o) < w * 1.6 ? 1 : 0), 0) + (Math.hypot(c.x, c.y) < w * 2 ? 2 : 0);
+  const cents = polys.map(centroid), core = new Map<number, number>();
+  // The tile under each door is calcified first; that is the shelter's seed cell.
+  anchors.forEach((a, i) => { let k = 0, d = Infinity; cents.forEach((c, j) => { const e = Math.hypot(c.x - a.x, c.y - a.y); if (e < d) { d = e; k = j; } }); core.set(k, i); });
+  return polys.map((poly, idx) => { const c = centroid(poly), flux = anchors.reduce((s, a) => s + (distSeg(c, a, o) < w * 1.6 ? 1 : 0), 0) + (Math.hypot(c.x, c.y) < w * 2 ? 2 : 0);
     let best = -1, bd = Infinity; anchors.forEach((a, i) => { const d = Math.hypot(c.x - a.x, c.y - a.y); if (d < bd) { bd = d; best = i; } });
-    const shelter = flux === 0 && best >= 0 && bd < R * 0.17, quiet = flux === 0 && Math.hypot(c.x, c.y) > R * 0.55;
-    const role: Role = flux > 0 ? 'path' : shelter ? 'shelter' : quiet && areaOf(poly) > 0 ? 'plant' : 'ground';
+    if (core.has(idx)) best = core.get(idx)!;
+    const shelter = core.has(idx) || (flux === 0 && best >= 0 && bd < R * 0.17), quiet = flux === 0 && Math.hypot(c.x, c.y) > R * 0.55;
+    const role: Role = shelter ? 'shelter' : flux > 0 ? 'path' : 'shelter' : quiet && areaOf(poly) > 0 ? 'plant' : 'ground';
     return { poly, c, flux, role, height: shelter ? anchors[best]!.h : 0, ...(shelter ? { anchor: best } : {}) }; });
 }
 
