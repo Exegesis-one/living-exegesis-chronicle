@@ -383,7 +383,7 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
 
 /** Ticks a world is given to produce competing theories before it is admitted without them (engine posit). Measured on 10 worlds with the agent layer: rival schools stood in 3/10 at 7000 ticks, 9/10 about 3500 ticks later and 10/10 about 7000 later, so the patience is twice the old one. */
 export const THEORY_PATIENCE = 14000;
-export function nativeReadiness(w: NativeCivilization, opts: { theories?: boolean } = {}) {
+export function nativeReadiness(w: NativeCivilization, opts: { theories?: boolean; quick?: boolean } = {}) {
   const reasons: string[] = [];
   if (w.descent.faults.length) reasons.push(...w.descent.faults);
   if (!w.descent.body?.settled || !w.descent.signals) reasons.push('A descended body with working signals is required.');
@@ -419,6 +419,8 @@ export function nativeReadiness(w: NativeCivilization, opts: { theories?: boolea
   // Reproduction is real in this world: a child has been born by its recorded mode.
   const rp = w.descent.reproduction;
   if (rp && w.people.length && !w.people.some(p => p.bornAt !== undefined)) reasons.push(rp.mode === 'clonal' ? 'No clone has yet budded from another.' : 'No family has yet formed: no two have chosen to live among one another and had a child.');
+  // Quick checks skip the costly ontology projection while any cheaper test still fails; the verdict is unchanged (not ready).
+  if (opts.quick && reasons.length) return { ready: false, reasons, unready: unready.map(p => p.id) };
   const graph = nativeOntology(w);
   reasons.push(...ontologyFaults(graph));
   const unanchored = adults.filter(p => !graph.edges.some(e => e.personId === p.id));
