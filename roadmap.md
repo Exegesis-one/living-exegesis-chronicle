@@ -1,4 +1,10 @@
 # EXEGESIS non-AI update
+## Reproductive morphology and sexual selection — current request
+- [x] Connect carrying courtship channels and brood investment to existing somatic loci: personal attraction changes contact warmth, display consumes stores, and investment/display weight real birth establishment. Bond scores and birth loci are recorded; inheritance/mutation remain unchanged.
+- [x] Project reproductive roles (contact fans, crests/resonance folds, brood/provisioning ridges or bud seams) into both resident portraits and continuous settlement figures, without rewriting ancestors or claiming historical selection that was never recorded.
+- [x] Twenty-two distinct targeted tests passed across reproduction, temperament, portraits and native kinship, including nine new rules. Populated Seeds 23 and 11 displayed clone/sexual structures, family selection and durable reload; phone had no overflow or page errors. Latest preview build OK.
+- Boundary: explicit uncalibrated engine hypotheses, not universal biology; waste/disease/taboos are outside this request.
+- Boundary: native resident selection is wired; ecological plant/animal radiation is unchanged. Multi-generation selection coefficients and opening readiness with full rival-theory requirements have not been calibrated or established by these checks.
 ## Divergent native testimony — current request
 - [x] Connect live accounts to native inherited expression, personal access, separately counted habitual reinforcement/friction, 5W1H attention and seven interpretive methods with bounded recursive reading deltas.
 - [x] Expand tellings on demand from shared event indexes; all retained memories are paginated, and Record preserves the exact telling outside event history. No fabricated witnesses, rival access or legacy book causes.
