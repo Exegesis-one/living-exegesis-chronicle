@@ -472,3 +472,5 @@
 - [ ] Seed 23 council dry run on real anomalies, then C8 resolution engine (Syncretic as higher-order counterform).
 - [ ] Scholar notebook shows first anomaly with its origin.
 - [ ] C6 multi-site schools for 11, 2746, 3522; 777 still lacks schools.
+- [x] 3D polyhedral substrate + longer opening buffer
+- [x] Packed tessellation buffer (SoA typed arrays + 16-entry archetype LUT)
