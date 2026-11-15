@@ -45,7 +45,8 @@ Slow-tier survey, 10 seeds (777, 11, 23, 1000, 1097, 1194, 1291, 1388, 1485, 158
 | Agent layer, takings off, founders carry 24 copy generations | 3 | 5 | 3 | 5 |
 | Same, founders carry 60 | 3 | 3 | 3 | 7 |
 | Same, founders carry the sapient lineage's generation depth (110-160) | 2 | 3 | 2 | 7 |
-| Same, theory patience 7000 -> 14000 (now) | 6 | 10 | 6 | n/a (worlds open at 6272-11072 ticks) |
+| Same, theory patience 7000 -> 14000 | 6 | 10 | 6 | n/a (worlds open at 6272-11072 ticks) |
+| After Lovable's village growth + inner episodes, witnesses, warnings (now) | 5 | 10 | 5 | n/a (worlds open at 1600-3648 ticks) |
 
 Ten seeds is small, and individual seeds flip with tiny perturbations, so read this as a signal about takings, not a precise rate. Every change to the agent layer should be re-run against this survey before merging.
 
@@ -56,3 +57,16 @@ Founders used to carry a fixed 24 copy generations of private error, so a high-f
 ### Waiting longer
 
 Growing the 10 survey worlds past the old gate: rival schools stood in 3/10 at +0 ticks, 9/10 at +3500, 10/10 at +7000; living populations stayed 20-30 and no world collapsed. At +14000 school counts reach 8-94, probably near-duplicate splits, so the wait is capped. `THEORY_PATIENCE` is now 14000 and the survey's C1 limit 14080. Measured chunk size was 500 ticks; batch-size dependence (pre-existing) shifts exact numbers.
+
+### Inner life, witnesses, warnings, lens (`native-inner.ts`)
+
+All draws are hashes of seed, tick and person, so no earlier random choice moves. Measured on seeds 23, 7, 11 at 12,000 ticks (`bun scripts/audit-npc-depth.ts 23,7,11 12000`):
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Solitary episodes per person (recall, anticipate, brood) | 0 | 60-77, 2.8 of 3 kinds each |
+| Contacts seen by a third person (recorded on the contact) | 0 | about a quarter to a half |
+| Kinds of language-game use per person (coordinate, repair, repeat, told, warned) | 3-4 | about 5 |
+| Lens facets that vary across people (of 8) | n/a | 7-8 |
+
+Recall is reconstructive: rehearsal protects a story, an unrehearsed one can lose its reason or have two units transposed, and a reasonless story is what invents a folk cause. Witnessed beliefs regenerate exactly from the contact digest (tested). Still open: will-to-power and resentment (no takings), second-order beliefs (what X thinks Y thinks), anticipation that changes choices, rehearsal that changes telling. The coefficients (INNER_*, DRIFT, WITNESS_*, WARN_*, lens normalisations) are engine posits.

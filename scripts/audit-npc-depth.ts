@@ -6,6 +6,7 @@ import { foundNativeCivilization, growNativeCivilization, type NativeCivilizatio
 import { express, LOCI } from '../src/lib/native-temperament';
 import { attachOf, resentOf, willOf } from '../src/lib/native-psyche';
 import { craftOf, standingOf } from '../src/lib/native-power';
+import { LENS_FACETS, lensOf } from '../src/lib/native-inner';
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const vector = (w: NativeCivilization, p: NativePerson) => [
@@ -39,6 +40,11 @@ function audit(seed: number, ticks: number) {
     interpretation: { meanPositKinds: mean(p => posits(p).size), withSelfAscription: alive.filter(p => [...posits(p)].some(x => x.endsWith('self'))).length, withEtiology: alive.filter(p => (p.etiologies ?? []).length).length,
       receivedStoryShare: +(alive.reduce((s, p) => s + p.stories.filter(x => x.kind === 'received').length, 0) / Math.max(1, alive.reduce((s, p) => s + p.stories.length, 0))).toFixed(2) },
     embedding: { meanPartners: mean(p => partners(p).size), withBond: alive.filter(p => (w.bonds ?? []).some(b => !b.endedAt && (b.a === p.id || b.b === p.id))).length },
+    // Human-comparison rubric: solitary episodes, shared episodes seen by others, kinds of language game, lens facets.
+    inner: { meanSolitaryEpisodes: mean(p => (w.lifeEvents ?? []).filter(l => l.personId === p.id && ['recall', 'anticipate', 'brood'].includes(l.kind)).length), kinds: mean(p => new Set((w.lifeEvents ?? []).filter(l => l.personId === p.id && ['recall', 'anticipate', 'brood'].includes(l.kind)).map(l => l.kind)).size), meanStoriesRehearsed: mean(p => Object.keys(p.rehearsed ?? {}).length), reasonsLost: alive.reduce((n, p) => n + p.stories.filter(x => !x.explanationHeld).length, 0) },
+    shared: { contactsWitnessedShare: +(w.episodes.filter(e => e.witnesses?.length).length / Math.max(1, w.episodes.length)).toFixed(2), meanBeliefsAsWitness: mean(p => (w.lifeEvents ?? []).filter(l => l.personId === p.id && l.kind === 'witness').length), warnings: (w.lifeEvents ?? []).filter(l => l.kind === 'warn').length },
+    games: { meanPractices: mean(p => p.games.length), meanGameKinds: mean(p => new Set([...(w.episodes.filter(e => e.actor === p.id || e.listener === p.id).map(e => e.response)), ...(p.stories.some(x => x.kind === 'received') ? ['told'] : []), ...((w.lifeEvents ?? []).some(l => l.personId === p.id && l.kind === 'warn') ? ['warned'] : [])]).size) },
+    lens: { varyingFacets: LENS_FACETS.filter(f => sd(alive.map(p => lensOf(w, p)[f])) >= 0.05), meanFacetSd: +(LENS_FACETS.reduce((a, f) => a + sd(alive.map(p => lensOf(w, p)[f])), 0) / LENS_FACETS.length).toFixed(3) },
     traceable: Object.fromEntries(Object.entries(trace).map(([k, [n, g]]) => [k, n ? `${g}/${n}` : 'none'])),
   };
 }

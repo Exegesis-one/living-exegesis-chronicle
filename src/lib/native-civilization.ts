@@ -24,6 +24,8 @@ export interface NativeReceipt {
   /** Pre-contact selection evidence, not a retrospective explanation. */
   /** The listener's prior receipt for this referent, and whether its form differed from the one shown (needed to regenerate posits from a digest). */
   expectedId?: string; mismatch?: boolean;
+  /** Others at the site who saw this contact (native-inner.ts); each formed a belief about the one who acted or failed. */
+  witnesses?: string[];
   routing?: { trust: number; competence: number; kinship: number; attractiveness: number; exploration: boolean };
 }
 export interface NativePractice {
@@ -38,8 +40,9 @@ export interface NativeStory {
 }
 import { sexOfPerson, type Sex } from './reproduction';
 import { kinStep, capacityOf, dayOf } from './native-kinship';
-import { hungerDrive } from './native-power';
+import { hungerDrive, noteLife } from './native-power';
 import { foundDaughterSites } from './native-founding';
+import { innerLife, pickWitnesses, warn } from './native-inner';
 import { nativePhilosophy, theoriesOf } from './native-philosophy';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
@@ -57,6 +60,8 @@ export interface NativePerson {
   trials?: number; craft?: number; scars?: number; copied?: string[];
   /** Character formed by what happened (native-psyche.ts): attachment security, ressentiment, and a shift in will to power. */
   attach?: number; resent?: number; willShift?: number; imprinted?: boolean;
+  /** Times each held story has been gone over alone (native-inner.ts). */
+  rehearsed?: Record<string, number>;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -225,7 +230,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])] })),
+    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])] };
   const index = new Map(w.episodes.map(e => [e.id, e]));
@@ -334,8 +339,11 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
       if (k && !hearer.known[k]) hearer.known[k] = { form: [...story.retainedForm], receiptId: id, heard: true };
     }
   }
+  const seen = pickWitnesses(w, e, alive, site.id); if (seen.length) e.witnesses = seen;
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   kinStep(w, ctx, actor.id, listener.id, e, r);
+  warn(w, actor, listener, e); warn(w, listener, actor, e);
+  innerLife(w, actor, index); innerLife(w, listener, index);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
     parts: tool?.parts ?? ['template', 'matrix'], values: { success: e.success ? 1 : 0, effort, outcome }, reason: 'Two recorded co-present participants act on a descended material or organism; each learns and remembers their own contact.' });
 }
@@ -364,6 +372,12 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
     if (earlierFailures.length) { posit(actor, listener, 'came-to-trust', earlierFailures); posit(listener, actor, 'came-to-trust', earlierFailures); }
     else posit(listener, actor, 'knows-the-work', []);
   } else posit(listener, actor, 'delights', [e.gameId]);
+  // Those who saw it form their own belief about the one who acted or failed (the same readings as the partners', from outside).
+  for (const id of e.witnesses ?? []) {
+    const wit = w.people.find(q => q.id === id), about = e.response === 'repair' ? listener : actor; if (!wit) continue;
+    posit(wit, about, e.response === 'repair' ? (e.mismatch ? 'kept-other-way' : 'unattending') : e.response === 'coordinate' ? 'knows-the-work' : 'delights', []);
+    noteLife(w, 'witness', wit, 1, about.id, e.id);
+  }
   // Forms outlive reasons: whoever holds a reasonless story or a repetition game invents a cause from what they actually know.
   const game = w.practices.find(g => g.id === e.gameId);
   for (const p of [actor, listener]) {

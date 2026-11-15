@@ -129,8 +129,8 @@ export function auditMaterial(w: NativeCivilization, b: Braid, referent: string)
 
 /** The least a contact must keep for its minds to be regenerated: who, about what, how it went, and whether what the listener expected differed.
  *  Forms, received forms, routing and parent lists are left out (they are the bulk of a receipt). */
-export interface ContactDigest { id: string; tick: number; actor: string; listener: string; referent: string; gameId: string; response: NativeReceipt['response']; success: boolean; mismatch: boolean }
-export const contactDigest = (w: NativeCivilization): ContactDigest[] => w.episodes.map(e => ({ id: e.id, tick: e.tick, actor: e.actor, listener: e.listener, referent: e.referent, gameId: e.gameId, response: e.response, success: e.success, mismatch: !!e.mismatch }));
+export interface ContactDigest { id: string; tick: number; actor: string; listener: string; referent: string; gameId: string; response: NativeReceipt['response']; success: boolean; mismatch: boolean; witnesses?: string[] }
+export const contactDigest = (w: NativeCivilization): ContactDigest[] => w.episodes.map(e => ({ id: e.id, tick: e.tick, actor: e.actor, listener: e.listener, referent: e.referent, gameId: e.gameId, response: e.response, success: e.success, mismatch: !!e.mismatch, ...(e.witnesses?.length ? { witnesses: e.witnesses } : {}) }));
 export interface DerivedPosit { holder: string; about: string; state: string; episodeId: string }
 /** Regenerates every person's posit states by replaying the digest in order (mirror of addMinds, states only: grounds and teachers are not regenerated). */
 export function derivePosits(digest: readonly ContactDigest[]): DerivedPosit[] {
@@ -146,6 +146,7 @@ export function derivePosits(digest: readonly ContactDigest[]): DerivedPosit[] {
     } else if (e.response === 'coordinate') {
       if (earlier) { put(e.actor, e.listener, 'came-to-trust', e.id); put(e.listener, e.actor, 'came-to-trust', e.id); } else put(e.listener, e.actor, 'knows-the-work', e.id);
     } else put(e.listener, e.actor, 'delights', e.id);
+    for (const id of e.witnesses ?? []) put(id, e.response === 'repair' ? e.listener : e.actor, e.response === 'repair' ? (e.mismatch ? 'kept-other-way' : 'unattending') : e.response === 'coordinate' ? 'knows-the-work' : 'delights', e.id);
     if (!e.success) failures.set(key, earlier + 1);
   }
   return out;
