@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Continuous polyhedral landscape and water cycle — current request
+- [x] Connect opening cell identities and faces directly to geological terrain and ecology; remove the fixed startup delay and duplicate cascade replay.
+- [x] Replay conserved evaporation, atmospheric transport, condensation/rainfall, infiltration and runoff from world physics; show the cycle on the persistent landscape.
+- [x] Cache geometry and terrain beats; 22 focused tests passed and fresh seed 2256171197 reached illustrated inhabited ground without browser errors.
+- Boundary: full playable entry on this seed was not verified: existing historical preparation remained at 95% after 274 seconds. The physical cycle is an unsaved landscape replay, not new recorded biological ancestry or resident weather history. Exact 3D Wigner–Seitz solids and a zero-allocation 10,000-cell builder remain outside this change.
 ## Causal mating + human speech — current request
 - [x] Plant/animal mating strategies from traits and world physics, feeding lineage fitness and drawn on illustrations.
 - [x] Humanoid courtship channel inherits from its ancestral animal line.

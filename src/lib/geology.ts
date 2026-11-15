@@ -1,6 +1,7 @@
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { withSubstrate, type Terrain, type TerrainCell } from './world-canvas';
 import { hash } from './library';
+import { replayWaterCycle } from './terrain-water-cycle';
 
 /**
  * Geology and hydrology of the settled ground, derived from the world's own affordance vector (nothing assigned):
@@ -17,6 +18,7 @@ export interface GeoPlan {
   seaFraction: number; riverKeep: number; pairs: { a: number; b: number; nx: number; ny: number }[]; plumes: number[];
   /** Discrete arc volcanoes on the overriding (higher) side of the hardest collisions, spaced apart; never a whole seam. */
   arcs: number[];
+  pav?: PlanetaryAffordanceVector;
 }
 const VIGOR: Record<PlanetaryAffordanceVector['energyFlux'], number> = { 'high-periodic': 1, 'steady-thermal': 0.8, 'chaotic-flaring': 0.55, 'low-geothermal': 0.3 };
 const SEA: Record<PlanetaryAffordanceVector['fluidMedium'], number> = { 'aqueous-rapid': 0.38, 'viscous-hydrocarbon': 0.18, ammoniacal: 0.28, 'vapor-sparse': 0.03 };
@@ -47,12 +49,17 @@ export function planGeology(base: Terrain, pav: PlanetaryAffordanceVector | unde
   for (const k of cand) { const c = base.cells[k.c]!; if ((perSeam.get(k.seam) ?? 0) >= ARC_PER_SEAM || arcs.includes(k.c)) continue;
     if (arcs.some(o => Math.hypot(base.cells[o]!.x - c.x, base.cells[o]!.y - c.y) < ARC_GAP * c.r)) continue; arcs.push(k.c); perSeam.set(k.seam, (perSeam.get(k.seam) ?? 0) + 1); }
   const plumes = regime === 'stagnant-lid' ? [0, 1, 2].map(i => hash(`${seed}:geo:plume:${i}`) % Math.max(1, n)) : [];
-  return { regime, vigor, plates, plate, ox: base.cells.map(c => c.x), oy: base.cells.map(c => c.y), pairs, plumes, arcs,
+  return { regime, vigor, plates, plate, ...(pav ? { pav } : {}), ox: base.cells.map(c => c.x), oy: base.cells.map(c => c.y), pairs, plumes, arcs,
     seaFraction: Math.max(0, (pav ? SEA[pav.fluidMedium] + DEPTH[pav.fluidDensity] : 0.3)), riverKeep: pav ? KEEP[pav.fluidMedium] : 0.7 };
 }
 
+const terrainCache = new WeakMap<Terrain, WeakMap<GeoPlan, Map<number, Terrain>>>();
 /** The ground after a fraction T (0..1) of its geologic history: T = 0 is the one landmass, T = 1 the present. */
 export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
+  T = Math.round(Math.max(0, Math.min(1, T)) * 60) / 60;
+  let plans = terrainCache.get(base); if (!plans) { plans = new WeakMap(); terrainCache.set(base, plans); }
+  let beats = plans.get(plan); if (!beats) { beats = new Map(); plans.set(plan, beats); }
+  const cached = beats.get(T); if (cached) return cached;
   const D = base.radius * 0.5 * plan.vigor * T, lift = new Array<number>(base.cells.length).fill(0), rock: (TerrainCell['rock'])[] = new Array(base.cells.length).fill(undefined);
   const add = (i: number, v: number) => { lift[i] = (lift[i] ?? 0) + v; };
   for (const p of plan.pairs) {
@@ -63,8 +70,8 @@ export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
   if (T > 0.4) for (const c of plan.arcs ?? []) rock[c] = 'volcano';
   for (const c of plan.plumes) { add(c, 0.7 * T); rock[c] = T > 0.3 ? 'volcano' : rock[c]; for (const m of base.cells[c]?.near ?? []) add(m, 0.25 * T); }
   const cells: TerrainCell[] = base.cells.map(c => { const v = plan.plates[plan.plate[c.id]!]!;
-    return { ...c, x: plan.ox[c.id]! + v.vx * D, y: plan.oy[c.id]! + v.vy * D, elev: c.elev + (lift[c.id] ?? 0), near: [], down: -1, acc: 1, sink: false, moist: 0, ox: plan.ox[c.id]!, oy: plan.oy[c.id]!, plate: plan.plate[c.id]!, ...(rock[c.id] ? { rock: rock[c.id]! } : {}) }; });
-  for (const a of cells) for (const b of cells) if (a.id < b.id && Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 1.4) { a.near.push(b.id); b.near.push(a.id); }
+    return { ...c, x: plan.ox[c.id]! + v.vx * D, y: plan.oy[c.id]! + v.vy * D, elev: c.elev + (lift[c.id] ?? 0), near: c.poly ? c.near : [], down: -1, acc: 1, sink: false, moist: 0, ...(c.poly ? { poly: c.poly.map(p => ({ x: p.x + v.vx * D, y: p.y + v.vy * D })) } : {}), ox: plan.ox[c.id]!, oy: plan.oy[c.id]!, plate: plan.plate[c.id]!, ...(rock[c.id] ? { rock: rock[c.id]! } : {}) }; });
+  for (const a of cells) for (const b of cells) if (!a.poly && a.id < b.id && Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 1.4) { a.near.push(b.id); b.near.push(a.id); }
   const sorted = cells.map(c => c.elev).sort((a, b) => a - b), sea = sorted[Math.floor(plan.seaFraction * sorted.length)] ?? -Infinity;
   for (const c of cells) c.sea = plan.seaFraction > 0 && c.elev < sea;
   for (const c of cells) { if (c.sea) { c.sink = true; continue; } let best = -1, lo = c.elev; for (const m of c.near) { const o = cells[m]!; if (o.elev < lo) { lo = o.elev; best = m; } } c.down = best; c.sink = best < 0; }
@@ -73,5 +80,12 @@ export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
   for (const c of cells) c.moist = Math.min(1, Math.log1p(c.acc) / Math.log1p(maxAcc) + (c.sink ? 0.35 : 0) + (c.sea ? 0.3 : 0));
   const all = cells.filter(c => c.down >= 0 && !c.sea).map(c => ({ from: c.id, to: c.down, acc: c.acc })).sort((a, b) => b.acc - a.acc || a.from - b.from);
   const edges = all.slice(0, Math.ceil(all.length * plan.riverKeep)).sort((a, b) => a.acc - b.acc || a.from - b.from);
-  return withSubstrate({ cells, edges, cx: base.cx, cy: base.cy, radius: base.radius });
+  const terrain = withSubstrate({ cells, edges, cx: base.cx, cy: base.cy, radius: base.radius });
+  const cycle = replayWaterCycle(terrain, plan.pav, Math.round(T * 48));
+  for (const c of cells) {
+    c.rain = cycle.rain[c.id] ?? 0; c.evaporation = cycle.evaporated[c.id] ?? 0; c.surfaceWater = cycle.surface[c.id] ?? 0;
+    c.moist = c.sea ? 1 : Math.min(1, (cycle.soil[c.id] ?? 0) / 0.8 + Math.min(0.35, c.surfaceWater));
+  }
+  for (const edge of edges) edge.acc = 1 + (cycle.runoff[edge.from] ?? 0) * 40;
+  const result = withSubstrate(terrain); beats.set(T, result); return result;
 }

@@ -589,3 +589,9 @@
 .poly-side.poly-bio { fill:var(--vermilion); }
 .poly-vessel { stroke:var(--ink); stroke-linecap:round; }
 .poly-channel { stroke:var(--indigo); stroke-linecap:round; opacity:.85; }
+.water-evaporation { fill:none; stroke:var(--wwater,var(--indigo)); stroke-width:.45; opacity:.45; stroke-dasharray:3 2; animation:water-rise 4s linear infinite; }
+.water-rain { fill:none; stroke:var(--wwater,var(--indigo)); stroke-width:.5; opacity:.6; animation:water-fall 2s ease-in-out infinite; }
+.water-cloud { fill:var(--paper); stroke:var(--wwater,var(--indigo)); opacity:.6; }
+@keyframes water-rise { to { stroke-dashoffset:10; } }
+@keyframes water-fall { 50% { opacity:.25; } }
+@media(prefers-reduced-motion:reduce) { .water-evaporation,.water-rain { animation:none; } }
