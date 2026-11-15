@@ -6,6 +6,7 @@ import type { Cascade } from './glob-cascade';
 import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { ancestralGenome, capture, express as expressGenes, mutateGenome } from './genome-lineage';
+import { matingOf } from './mating-strategy';
 import type { EcologicalNode, GeneralizedCell, OrganismTraits, Radiation, DescentRecord } from './descent-types';
 
 // Hidden telos (Tony's rule): a per-playthrough seed that steers ONLY what physics leaves open --
@@ -29,7 +30,9 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
-    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}) };
+    const parent = nodes.find(x => x.id === parents[0]);
+    const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id) : undefined;
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}) };
     nodes.push(n); return n;
   };
   const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes));
@@ -46,7 +49,8 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
     const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
-    return (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
+    const repro = pav ? matingOf(t, niche, pav).term : 0;
+    return repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
