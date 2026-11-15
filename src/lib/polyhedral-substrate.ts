@@ -24,7 +24,8 @@ export function rheologyOf(pav?: PlanetaryAffordanceVector): number {
   return pav?.fluidMedium === 'viscous-hydrocarbon' ? 0.6 : pav?.fluidMedium === 'ammoniacal' ? 0.9 : pav?.fluidMedium === 'vapor-sparse' ? 1.3 : 1;
 }
 /** Murray exponent g = (3n+1)/n: 3 for Newtonian water, larger (blunter trunks, fewer branches) for viscous solvents. */
-export const murrayExponent = (n: number) => (3 * n + 1) / n;
+// Tony's (3n+1)/n, rescaled by 3/4 so Newtonian water gives Murray's own 3 (posit; Revellin 2009 finds 3 holds for laminar power-law flow).
+export const murrayExponent = (n: number) => 0.75 * (3 * n + 1) / n;
 /** Tributary confluence angle: ~72 deg for water, widening toward 90 deg in viscous media (posit, linear in 1/n). */
 export const confluenceAngle = (n: number) => Math.min(90, 72 + 18 * Math.max(0, 1 / n - 1) / (1 / 0.6 - 1));
 

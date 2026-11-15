@@ -4,7 +4,7 @@ import type { PlanetaryAffordanceVector } from '@/lib/planetary-affordance';
 const pav = (fluidMedium: string, mineralPrecipitation = 'silica-heavy') => ({ fluidMedium, mineralPrecipitation, fluidDensity: 'shallow-marine', energyFlux: 'steady-thermal' } as unknown as PlanetaryAffordanceVector);
 describe('polyhedral substrate', () => {
   it('Murray exponent is 3 for water and larger for viscous solvents', () => {
-    expect(murrayExponent(1)).toBe(4); // (3n+1)/n at n=1
+    expect(murrayExponent(1)).toBe(3);
     expect(murrayExponent(rheologyOf(pav('viscous-hydrocarbon')))).toBeGreaterThan(murrayExponent(rheologyOf(pav('aqueous-rapid'))));
   });
   it('confluences are 72 deg in water and 90 deg at the most viscous solvent', () => {
