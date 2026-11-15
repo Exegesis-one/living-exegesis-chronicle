@@ -209,7 +209,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   }
   const why = (p.etiologies ?? []).find(x => x.practiceId === e.gameId && x.grounds.length && x.grounds.every(id => index.episodes.has(id)));
   if (!story.explanationHeld) add(pick(['The form reached me, but its first reason did not. ', 'Why it was first done that way, nobody told me. ']), e.id);
-  if (why) { add(pick(['The reason I give now is my own: ', 'My own answer, for what it is worth: ', 'I say it is ']).replace('I say it is ', 'I say it is so ')); add(etiologyPhrase(w, why).replace(/^because /, 'because '), why.id); add('. '); }
+  if (why) { const phrase = etiologyPhrase(w, why); if (r() < 0.5) { add(pick(['The reason I give now is my own: ', 'My own answer, for what it is worth: '])); add(phrase.replace(/^because /, ''), why.id); } else { add(pick(['I say it is done that way ', 'To my mind it goes like that ']); add(/^because /.test(phrase) ? phrase : `because ${phrase}`, why.id); } add('. '); }
   // Only personally accessible comparison events enter a recursive reading. No omniscient rival lookup.
   const comparisonIds = [...new Set(p.stories.map(s => s.episodeId))].filter(id => id !== e.id && index.episodes.get(id)?.referent === e.referent);
   const comparisonId = comparisonIds[Math.floor(r() * comparisonIds.length)];
