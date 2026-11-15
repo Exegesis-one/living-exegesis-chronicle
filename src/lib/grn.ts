@@ -35,7 +35,7 @@ const P = (n: PlanetField) => PLANET_FIELDS.indexOf(n);
 /** Planet coupling B (10×6): only the drivers named in the spec are nonzero. */
 export function couplingB(): number[][] {
   const B = LOCI.map(() => PLANET_FIELDS.map(() => 0));
-  const set = (l: Locus, p: PlanetField, v: number) => { B[L(l)][P(p)] = v; };
+  const set = (l: Locus, p: PlanetField, v: number) => { B[L(l)]![P(p)] = v; };
   set('metabolicThroughput', 'energyDriver', 2.2); set('metabolicThroughput', 'solvent', 1.2);
   set('structuralMineralization', 'mineralChemistry', 2); set('structuralMineralization', 'tectonicStress', 1.2);
   set('effectorDexterity', 'mineralChemistry', 1.2); set('effectorDexterity', 'tectonicStress', 1.4);
@@ -52,7 +52,7 @@ export function couplingB(): number[][] {
 export function regulationW(lineageSeed: number): number[][] {
   const r = rng(hash(`${lineageSeed}:grn:W`));
   const W = LOCI.map(() => LOCI.map(() => 0));
-  const set = (to: Locus, from: Locus, v: number) => { W[L(to)][L(from)] = v * (0.8 + 0.4 * r()); };
+  const set = (to: Locus, from: Locus, v: number) => { W[L(to)]![L(from)] = v * (0.8 + 0.4 * r()); };
   set('sensorimotorPlasticity', 'structuralMineralization', -2);   // armour spends the plasticity budget
   set('spatialMetricResolution', 'sensoryAcuity', 1.5);
   set('episodicCompression', 'metabolicThroughput', 1.2);
@@ -71,8 +71,8 @@ export function equilibrium(P_: PlanetInputs, W: number[][], B = couplingB(), ga
   for (let t = 0; t < steps; t++) {
     x = x.map((xi, i) => {
       let z = BIAS;
-      for (let j = 0; j < x.length; j++) z += W[i][j] * x[j];
-      for (let k = 0; k < p.length; k++) z += B[i][k] * p[k];
+      for (let j = 0; j < x.length; j++) z += W[i]![j]! * x[j]!;
+      for (let k = 0; k < p.length; k++) z += B[i]![k]! * p[k]!;
       return xi + dt * (sig(z) - gamma * xi);
     });
   }
