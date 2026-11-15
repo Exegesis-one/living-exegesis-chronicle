@@ -179,7 +179,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   // Grounded particulars: repetition count, effort, expectation mismatch, and whether the partner still lives.
   const mine = (index.byPerson.get(heard ? partner : p.id) ?? []).filter(q => q.gameId === e.gameId && q.tick <= e.tick).length;
   if (mine > 1 && r() < 0.6) add(`${pick(['That was the', 'It was the', 'Counting back, it was the'])} ${['', 'first', 'second', 'third', 'fourth', 'fifth'][mine] ?? 'how-many-eth, I lost count,'} time ${heard ? 'they had' : 'I had'} tried it. `, e.id);
-  if (e.effort > 0.7 && r() < 0.5) add(pick(['It cost a great deal of effort. ', 'It took far longer than it should have. ']), e.id);
+  if (e.effort > 0.9 && !e.success && r() < 0.3) add(pick(['It cost a great deal of effort. ', 'It took far longer than it should have. ']), e.id);
   if (e.mismatch && !heard) add(pick(['I was waiting for one sign and got another. ', 'What came back was not what I had been taught to expect. ']), e.expectedId ?? e.id);
   const outcome = heard ? 'they' : 'we';
   const variants = e.response === 'repeat'
