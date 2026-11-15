@@ -53,9 +53,13 @@ export function planGeology(base: Terrain, pav: PlanetaryAffordanceVector | unde
     seaFraction: Math.max(0, (pav ? SEA[pav.fluidMedium] + DEPTH[pav.fluidDensity] : 0.3)), riverKeep: pav ? KEEP[pav.fluidMedium] : 0.7 };
 }
 
+const terrainCache = new WeakMap<Terrain, WeakMap<GeoPlan, Map<number, Terrain>>>();
 /** The ground after a fraction T (0..1) of its geologic history: T = 0 is the one landmass, T = 1 the present. */
 export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
-  T = Math.max(0, Math.min(1, T));
+  T = Math.round(Math.max(0, Math.min(1, T)) * 60) / 60;
+  let plans = terrainCache.get(base); if (!plans) { plans = new WeakMap(); terrainCache.set(base, plans); }
+  let beats = plans.get(plan); if (!beats) { beats = new Map(); plans.set(plan, beats); }
+  const cached = beats.get(T); if (cached) return cached;
   const D = base.radius * 0.5 * plan.vigor * T, lift = new Array<number>(base.cells.length).fill(0), rock: (TerrainCell['rock'])[] = new Array(base.cells.length).fill(undefined);
   const add = (i: number, v: number) => { lift[i] = (lift[i] ?? 0) + v; };
   for (const p of plan.pairs) {
@@ -83,5 +87,5 @@ export function terrainAt(base: Terrain, plan: GeoPlan, T: number): Terrain {
     c.moist = c.sea ? 1 : Math.min(1, (cycle.soil[c.id] ?? 0) / 0.8 + Math.min(0.35, c.surfaceWater));
   }
   for (const edge of edges) edge.acc = 1 + (cycle.runoff[edge.from] ?? 0) * 40;
-  return withSubstrate(terrain);
+  const result = withSubstrate(terrain); beats.set(T, result); return result;
 }

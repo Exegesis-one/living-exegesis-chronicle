@@ -60,7 +60,8 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   }, [seed, resetKey, settled, geometry]);
   const base = canvasState(frames, prologue ? -1 : index), state = settled ? { ...base, stage: 'people' as const, land: 1, generation: Number.MAX_SAFE_INTEGER, lifeBegun: true } : base;
   const radiation = world?.descent.radiation;
-  const placed = useMemo(() => terrain && radiation ? placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed) : null, [terrain, radiation, seed]);
+  const placed = useMemo(() => terrain && radiation ? new Map([...placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed)].map(([id,p]) => { const h = Math.max(.25, (terrain.cells[p.cell]?.elev ?? 0) * 10); return [id, { ...p, x: p.x-h, y: p.y-h }]; })) : null, [terrain, radiation, seed]);
+  const surfaceTerrain = useMemo(() => terrain ? { ...terrain, cells: terrain.cells.map(c => { const h = Math.max(.25, c.elev * 10); return { ...c, x: c.x - h, y: c.y - h, poly: c.poly?.map(p => ({ x: p.x - h, y: p.y - h })) }; }) } : null, [terrain]);
   const sitePos = useMemo(() => {
     const m = new Map<string, { x: number; y: number }>();
     if (!terrain || !world) return m;
@@ -122,6 +123,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const g = state.stage === 'land' ? -1 : Math.min(state.generation, maxGen);
   const ink = useMemo(() => ecology && g >= 0 ? inkFrameAt(ecology, g) : undefined, [ecology, g]);
   const life = useMemo(() => {
+    const terrain = surfaceTerrain;
     if (!placed || !terrain || !ink) return null;
     const trails = [...placed.values()].filter(p => p.node.niche === 'ingestor' && aliveAt(p.node, g)).slice(0, 40).map(p => {
       const home = terrain.cells[p.cell]; if (!home) return null;
@@ -139,7 +141,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     for (const t of trails) held.set(t.p.node.id, t.route.length);
     const rows: TrackRow[] = [...placed.values()].filter(p => p.node.generation <= g && (p.node.extinctAt === undefined || p.node.extinctAt > p.node.generation)).map(p => ({ node: p.node, id: p.node.id, niche: p.node.niche, generation: p.node.generation, cells: aliveAt(p.node, g) ? held.get(p.node.id) ?? 0 : 0, total: terrain.cells.length, fresh: g - p.node.generation < 3, gone: !aliveAt(p.node, g), sign: signOf(p.node) })).sort((a, b) => b.generation - a.generation);
     return { plants, trails, rows };
-  }, [placed, terrain, ink, g, world?.descent.pav]);
+  }, [placed, surfaceTerrain, ink, g, world?.descent.pav]);
   const lifeRows = life?.rows;
   useEffect(() => { if (lifeRows && onTrack) onTrack(lifeRows); }, [lifeRows, onTrack]);
 
@@ -181,7 +183,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {view && land > 0.3 && view.cells.filter(x => x.elev > 0.45 && visible(x.x, x.y, x.r * 2)).map(x => { const hh = x.r * 0.55 * Math.min(1, (land - 0.3) / 0.5) * (1 - 0.6 * wear); return <path key={`rg${x.id}`} d={`M ${(x.x - x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${x.x.toFixed(1)} ${(x.y - hh).toFixed(1)} L ${(x.x + x.r * 0.35).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)}`} className="world-ridge" transform={upright(x.x, x.y)} />; })}
     {view && land > 0.3 && view.cells.filter(x => x.rock === 'volcano' && visible(x.x, x.y, x.r * 2)).map(x => <g key={`vc${x.id}`} transform={upright(x.x, x.y)}><path d={`M ${(x.x - x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} L ${(x.x - x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.12).toFixed(1)} ${(x.y - x.r * 0.8).toFixed(1)} L ${(x.x + x.r * 0.5).toFixed(1)} ${(x.y + x.r * 0.2).toFixed(1)} Z`} className="world-volcano" /><path d={polyPath([{x:x.x-x.r*.14,y:x.y-x.r*.8},{x:x.x,y:x.y-x.r},{x:x.x+x.r*.14,y:x.y-x.r*.8}])} className="world-vent" /></g>)}
     
-    {ink && terrain && <InkEcology snapshot={ink} terrain={terrain} visible={visible} filterId={bloomId} />}
+    {ink && surfaceTerrain && <InkEcology snapshot={ink} terrain={surfaceTerrain} visible={visible} filterId={bloomId} />}
     {life?.trails.map((t, i) => <path key={`t${t.p.node.id}:${i}`} d={t.d} className="world-trail" />)}
     {life?.plants.map((p, i) => visible(p.x, p.y, 40) ? <use key={`${p.id}:${i}`} href={`#bb-${p.nid}`} style={{ opacity: (p.cls.includes('withered') ? 0.35 : 0.95) * Math.min(1, p.growth + 0.25) }} transform={`${upright(p.x, p.y)} translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(p.s / 46).toFixed(3)}) translate(0 ${-(BASE[p.niche] ?? 0)})`} /> : null)}
     {life && placed && [...placed.values()].filter(p => aliveAt(p.node, g) && g - p.node.generation < 8 && visible(p.x, p.y, 40)).slice(0, 40).map(p => {
