@@ -33,17 +33,17 @@ export function fibonacciSeeds(n: number, c: number, alpha: number, salt: string
 /** Voronoi cell of seed i by half-plane clipping a bounding polygon (O(n^2); n stays in the low hundreds). */
 export function voronoi(seeds: Pt[], bound: Pt[]): Pt[][] {
   return seeds.map((p, i) => { let poly = bound;
-    for (let j = 0; j < seeds.length && poly.length; j++) { if (j === i) continue; const q = seeds[j];
+    for (let j = 0; j < seeds.length && poly.length; j++) { if (j === i) continue; const q = seeds[j]!;
       const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, nx = q.x - p.x, ny = q.y - p.y;
       const side = (v: Pt) => (v.x - mx) * nx + (v.y - my) * ny; const out: Pt[] = [];
-      for (let k = 0; k < poly.length; k++) { const a = poly[k], b = poly[(k + 1) % poly.length], sa = side(a), sb = side(b);
+      for (let k = 0; k < poly.length; k++) { const a = poly[k]!, b = poly[(k + 1) % poly.length]!, sa = side(a), sb = side(b);
         if (sa <= 0) out.push(a);
         if ((sa <= 0) !== (sb <= 0)) { const t = sa / (sa - sb); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } }
       poly = out; }
     return poly; });
 }
-export const areaOf = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2;
-export const perimeterOf = (p: Pt[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + Math.hypot(b.x - a.x, b.y - a.y); }, 0);
+export const areaOf = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]!; return s + a.x * b.y - b.x * a.y; }, 0)) / 2;
+export const perimeterOf = (p: Pt[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]!; return s + Math.hypot(b.x - a.x, b.y - a.y); }, 0);
 export const centroid = (p: Pt[]) => { const n = Math.max(1, p.length); return { x: p.reduce((s, a) => s + a.x, 0) / n, y: p.reduce((s, a) => s + a.y, 0) / n }; };
 export const shrink = (p: Pt[], k: number) => { const c = centroid(p); return p.map(a => ({ x: c.x + (a.x - c.x) * k, y: c.y + (a.y - c.y) * k })); };
 export const polyPath = (p: Pt[]) => p.length ? `M ${p.map(a => `${a.x.toFixed(2)} ${a.y.toFixed(2)}`).join(' L ')} Z` : '';
@@ -51,7 +51,7 @@ export const polyPath = (p: Pt[]) => p.length ? `M ${p.map(a => `${a.x.toFixed(2
 /** Tony's rule; surface-to-volume is scale-free (perimeter / sqrt(area)), so it reads the same at any zoom. */
 export function evaluateTransition(area: number, perimeter: number, flux: number, state: TileState, t: number): TileState {
   const sv = perimeter / Math.sqrt(Math.max(area, 1e-4));
-  if (state === 0 && flux > 0.65 - 0.5 * t && sv > 2.5) return 1;   // boundary closure: LUCA
+  if (state === 0 && flux > 0.65 * (1 - t) && sv > 2.5) return 1;   // boundary closure: LUCA
   if (state === 1 && t > 0.45 && sv * (1 - (t - 0.45)) < 3.7 * 1.15 * 0.8) return 2; // diffusion limit starves the interior: LECA
   if (state === 2 && t > 0.8) return 3;                              // sheets of nested cells: tissue
   return state;
@@ -66,8 +66,8 @@ export function substrateAt(seed: number, pav: PlanetaryAffordanceVector | undef
   const bound = Array.from({ length: 16 }, (_, k) => ({ x: Math.cos(k * Math.PI / 8) * R * 1.1, y: Math.sin(k * Math.PI / 8) * R * 1.1 }));
   const polys = voronoi(seeds, bound);
   const tiles = polys.map((poly, id): Tile => {
-    const s = seeds[id], d = Math.min(...vents.map(v => Math.hypot(v.x - s.x, v.y - s.y))) / R;
-    const flux = Math.min(1, energy * Math.exp(-d * 2.2) * (0.6 + 0.4 * Math.sin(t * 9 + id * 0.7)));
+    const s = seeds[id]!, d = Math.min(...vents.map(v => Math.hypot(v.x - s.x, v.y - s.y))) / R;
+    const flux = Math.min(1, energy * Math.exp(-d * 1.1) * (0.6 + 0.4 * Math.sin(t * 9 + id * 0.7)));
     // Turgor: living tiles swell with t; we iterate the rule over the elapsed beats so state only moves forward.
     let state: TileState = 0; const beats = Math.floor(t * 12);
     for (let b = 0; b <= beats; b++) { const tb = b / 12, grow = state > 0 ? 1 + tb * 1.6 : 1;
@@ -85,5 +85,5 @@ export function groundPolygons(cells: { x: number; y: number; r: number }[]): Pt
   const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
   const polys = voronoi(cells, [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]);
   // Keep each tile within its own reach so the rim stays ragged, not a rectangle.
-  return polys.map((p, i) => { const c = cells[i], lim = c.r * 1.6; return p.map(a => { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy); return d > lim ? { x: c.x + dx / d * lim, y: c.y + dy / d * lim } : a; }); });
+  return polys.map((p, i) => { const c = cells[i]!, lim = c.r * 1.6; return p.map(a => { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy); return d > lim ? { x: c.x + dx / d * lim, y: c.y + dy / d * lim } : a; }); });
 }

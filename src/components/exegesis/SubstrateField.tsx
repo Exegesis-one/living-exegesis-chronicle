@@ -3,7 +3,7 @@ import { polyPath, shrink, substrateAt } from '@/lib/unified-substrate';
 import type { PlanetaryAffordanceVector } from '@/lib/planetary-affordance';
 
 /** The opening's first matter: Voronoi tiles from Fibonacci seeds, pushed by the negative space between them. Drawn inside the iso matrix. */
-export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t, cx, cy, R, sw, pid }: { seed: number; pav?: PlanetaryAffordanceVector; t: number; cx: number; cy: number; R: number; sw: number; pid: string }) {
+export const SubstrateField = React.memo(function SubstrateField({ seed, pav, t, cx, cy, R, sw, pid }: { seed: number; pav?: PlanetaryAffordanceVector | undefined; t: number; cx: number; cy: number; R: number; sw: number; pid: string }) {
   const q = Math.round(t * 48) / 48;
   const sub = useMemo(() => substrateAt(seed, pav, q, R), [seed, pav, q, R]);
   return <g transform={`translate(${cx.toFixed(2)} ${cy.toFixed(2)})`} className={`substrate substrate-${sub.regime}`}>
