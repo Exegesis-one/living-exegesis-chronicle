@@ -40,6 +40,9 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
   let standing = [initial]; let sapientId: string | undefined;
   const pushes: Record<string, number> = {};
+  // Reproductive establishment is read once per trait set; ranking sorts call quality repeatedly.
+  const reproMemo = new WeakMap<OrganismTraits, Partial<Record<EcologicalNode['niche'], number>>>();
+  const reproTerm = (t: OrganismTraits, niche: EcologicalNode['niche']) => { const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number) => {
     const upkeep = 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
@@ -49,7 +52,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * 0.18;
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
     const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
-    const repro = pav ? matingOf(t, niche, pav).term : 0;
+    const repro = pav ? reproTerm(t, niche) : 0;
     return repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.

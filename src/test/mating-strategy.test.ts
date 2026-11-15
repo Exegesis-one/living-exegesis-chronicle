@@ -17,8 +17,9 @@ describe('ecological mating strategies', () => {
     expect(matingOf(t({ mobility: .05, branching: .1 }), 'harvester', lit).mode).toBe('vector');
   });
   it('the same display costs more in a low-energy world', () => {
-    expect(matingOf(t(), 'ingestor', { ...lit, fluidDensity: 'shallow-marine', energyFlux: 'low-geothermal' }).term)
-      .toBeLessThan(matingOf(t(), 'ingestor', { ...lit, fluidDensity: 'shallow-marine' }).term);
+    const sea = { ...lit, fluidDensity: 'shallow-marine' } as const, poor = { ...sea, energyFlux: 'low-geothermal' } as const;
+    const gain = (w: typeof sea | typeof poor) => matingOf(t({ branching: .9 }), 'ingestor', w).term - matingOf(t({ branching: .1 }), 'ingestor', w).term;
+    expect(gain(poor)).toBeLessThan(gain(sea));
   });
   it('a daughter keeps its ancestor origin id while the mode and channel persist', () => {
     const parent = matingOf(t(), 'ingestor', lit, undefined, 'life:1');
