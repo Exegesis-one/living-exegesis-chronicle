@@ -10,7 +10,7 @@ import { BiologyPane } from './BiologyPane';
 import { ExegesisIntro } from './ExegesisIntro';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
-export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false, world = null, onOpenSeed, onRollSeed }: { onOpenSeed?: (seed: number) => void; onRollSeed?: () => void; history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean; world?: NativeCivilization | null }) {
+export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false, world = null, onOpenSeed, onRollSeed, seed = 23 }: { seed?: number; onOpenSeed?: (seed: number) => void; onRollSeed?: () => void; history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean; world?: NativeCivilization | null }) {
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked, setTracked] = useState<TrackRow[]>([]), [caption, setCaption] = useState('');
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
@@ -36,9 +36,10 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     return () => clearTimeout(timer);
   }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue, localSignatures]);
   return <main className="genesis-page">
+    <ExegesisIntro key={resetKey} seed={history?.seed ?? seed} />
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
     <div className="genesis-split">
-      <section className="genesis-scene">{history && world?.descent.pav ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue /> : <ExegesisIntro />}
+      <section className="genesis-scene"><WorldCanvas seed={history?.seed ?? seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue />
       </section>
       <aside className="genesis-margin" aria-label="World observations">
     <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>

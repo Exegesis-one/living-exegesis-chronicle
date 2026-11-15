@@ -1,21 +1,30 @@
-import { useMemo } from 'react';
-import { fibonacciSeeds, voronoi, polyPath } from '@/lib/unified-substrate';
+import { useEffect, useMemo, useState } from 'react';
+import { hash } from '@/lib/library';
+import { geometryOf } from '@/lib/polyhedral-substrate';
+import { polyPath } from '@/lib/unified-substrate';
 
-/** Loading buffer: the word, a slow push into its X, the X's triangles diffuse to black, then the dark resolves into irregular tilings. */
-export function ExegesisIntro() {
-  const tiles = useMemo(() => {
-    const fib = fibonacciSeeds(70, 5.2, 0.3, 'intro', 0.4).map(p => ({ x: 50 + p.x, y: 50 + p.y }));
-    return voronoi(fib, [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]);
-  }, []);
-  // Penrose-like rhombi: a ring of 36°/72° rhombs (a fivefold rosette).
-  const rhombs = useMemo(() => Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, b = a + Math.PI / 5, r = 14; const p = [{ x: 50, y: 50 }, { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) }, { x: 50 + r * (Math.cos(a) + Math.cos(b)), y: 50 + r * (Math.sin(a) + Math.sin(b)) }, { x: 50 + r * Math.cos(b), y: 50 + r * Math.sin(b) }]; return polyPath(p); }), []);
-  return <div className="exegesis-intro" role="status" aria-label="Opening the book">
-    <svg viewBox="0 0 100 100" className="exegesis-intro-tiles" aria-hidden="true">
-      {tiles.map((t, i) => <path key={i} d={polyPath(t)} style={{ animationDelay: `${7 + (i % 17) * 0.2}s` }} />)}
-      {rhombs.map((d, i) => <path key={`r${i}`} className="rhomb" d={d} style={{ animationDelay: `${9 + i * 0.25}s` }} />)}
-    </svg>
-    <div className="exegesis-intro-word"><span>EXEGE</span><svg viewBox="0 0 40 40" className="exegesis-intro-x" aria-hidden="true">
-      {['M2 2L20 20L38 2Z', 'M38 2L20 20L38 38Z', 'M38 38L20 20L2 38Z', 'M2 38L20 20L2 2Z'].map((d, i) => <path key={i} d={d} style={{ animationDelay: `${3 + i * 0.4}s` }} />)}
-    </svg><span>SIS</span></div>
-  </div>;
+// Latin skeletons with brush terminals, enclosure radicals and reed/column strokes.
+const glyphs: Record<string,string[]> = {
+ E:['M70 8H16V112H72 M16 57H60','M6 18L23 5L35 12 M9 107L26 117','M30 26H64 M30 82H61'],
+ X:['M12 9L70 112 M70 9L12 112','M28 28L58 56 M28 82L57 55','M4 5L23 10 M57 111L78 117'],
+ G:['M73 24Q56 2 28 14Q4 29 12 82Q23 121 67 109L68 65H45','M26 29Q49 12 63 32 M8 87L22 100','M46 83Q60 74 59 95L47 100'],
+ S:['M69 22Q30 -4 14 27Q2 48 42 60Q84 75 63 101Q42 124 11 99','M61 7L73 22L60 34 M18 87L5 101','M26 48Q55 35 58 52 M26 80Q10 67 24 61'],
+ I:['M40 12V108 M14 10H66 M14 110H66','M30 19V99 M50 19V99','M40 5Q17 32 33 52 M40 5Q64 31 48 51'],
+};
+export function ExegesisIntro({seed=23,onDone}:{seed?:number;onDone?:()=>void}) {
+ const [done,setDone]=useState(false);
+ useEffect(()=>{ const timer=setTimeout(()=>{setDone(true);onDone?.();},2800);return ()=>clearTimeout(timer);},[onDone]);
+ const cells=useMemo(()=>geometryOf(seed,undefined,90).cells.slice(0,8),[seed]);
+ if(done) return null;
+ return <div className="exegesis-intro" role="status" aria-label="EXEGESIS — opening the world" data-incipit-seed={seed}>
+   <svg viewBox="0 0 800 240" className="incipit-plate" role="img" aria-label="Exegesis">
+    <g className="incipit-rule"><path d="M16 24H784 M16 215H784 M20 33V207 M780 33V207" />{[24,776].map(x=><path key={x} d={`M${x} 14l10 10 -10 10 -10 -10Z M${x} 205l10 10 -10 10 -10 -10Z`} />)}</g>
+    {'EXEGESIS'.split('').map((letter,i)=>{const h=hash(`${seed}:incipit:${i}`),cell=cells[i],cx=400+(cell?.c.x ?? 0)*.5,cy=120+(cell?.c.y ?? 0)*.3;return <g key={i} transform={`translate(${32+i*94} 58)`}>
+      <g className={`incipit-glyph incipit-pigment-${i%3}`} style={{'--collapse-x':`${cx-(32+i*94)-40}px`,'--collapse-y':`${cy-118}px`,'--collapse-turn':`${(h%160)-80}deg`,'--collapse-delay':`${(h%220)/1000}s`} as React.CSSProperties}>
+       {glyphs[letter]?.map((d,k)=><path key={k} d={d} className={k===0?'incipit-main':'incipit-brush'} />)}
+       <path d={`M${12+h%20} 39l25 -3 M${24+h%19} 92l29 -2`} className="incipit-scrape" />
+       {cell && <path d={polyPath(cell.poly.map(p=>({x:40+(p.x-cell.c.x)*.6,y:60+(p.y-cell.c.y)*.6})))} className="incipit-cell" />}
+      </g></g>;})}
+   </svg>
+ </div>;
 }

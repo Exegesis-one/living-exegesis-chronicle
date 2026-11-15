@@ -100,5 +100,5 @@ function Page() {
   }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
   if (world) return <NativeWorld key={run} initial={world} onReplay={() => restart(false)} onNewWorld={() => openSeed(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)} />;
-  return <GenesisCinema key={run} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} world={growing} onOpenSeed={openSeed} onRollSeed={() => openSeed(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)} />;
+  return <GenesisCinema key={run} seed={urlSeed ?? growing?.descent.seed ?? CANONICAL_SEED} history={history} records={records} progress={progress} ready={!!prepared} blocked={blocked} onEnter={enter} world={growing} onOpenSeed={openSeed} onRollSeed={() => openSeed(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)} />;
 }
