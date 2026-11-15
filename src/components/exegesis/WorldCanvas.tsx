@@ -61,7 +61,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const base = canvasState(frames, prologue ? -1 : index), state = settled ? { ...base, stage: 'people' as const, land: 1, generation: Number.MAX_SAFE_INTEGER, lifeBegun: true } : base;
   const radiation = world?.descent.radiation;
   const placed = useMemo(() => terrain && radiation ? new Map([...placeLineages(terrain, radiation.nodes.filter(n => n.niche !== 'virus'), seed)].map(([id,p]) => { const h = Math.max(.25, (terrain.cells[p.cell]?.elev ?? 0) * 10); return [id, { ...p, x: p.x-h, y: p.y-h }]; })) : null, [terrain, radiation, seed]);
-  const surfaceTerrain = useMemo(() => terrain ? { ...terrain, cells: terrain.cells.map(c => { const h = Math.max(.25, c.elev * 10); return { ...c, x: c.x - h, y: c.y - h, poly: c.poly?.map(p => ({ x: p.x - h, y: p.y - h })) }; }) } : null, [terrain]);
+  const surfaceTerrain = useMemo(() => terrain ? { ...terrain, cells: terrain.cells.map(c => { const h = Math.max(.25, c.elev * 10); return { ...c, x: c.x - h, y: c.y - h, ...(c.poly ? { poly: c.poly.map(p => ({ x: p.x - h, y: p.y - h })) } : {}) }; }) } : null, [terrain]);
   const sitePos = useMemo(() => {
     const m = new Map<string, { x: number; y: number }>();
     if (!terrain || !world) return m;
