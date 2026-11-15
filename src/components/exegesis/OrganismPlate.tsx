@@ -8,7 +8,7 @@ import { motifsOf, SYSTEM_OF, type StructuralSystem } from '@/lib/cellular-patte
 const indexes = new WeakMap<readonly EcologicalNode[], Map<string, EcologicalNode>>();
 const grown = new WeakMap<EcologicalNode, Map<string, { cells: ReturnType<typeof growCells>; why: Map<string, ReturnType<typeof bodyParts>[number]> }>>();
 function growOnce(node: EcologicalNode, nodes: readonly EcologicalNode[] | undefined, upright: boolean, budget: number) {
-  const key = `${upright}:${budget}`, slot = grown.get(node) ?? new Map(); grown.set(node, slot); const hit = slot.get(key); if (hit) return hit;
+  const key = `${upright}:${budget}`, slot = grown.get(node) ?? new Map<string, { cells: ReturnType<typeof growCells>; why: Map<string, ReturnType<typeof bodyParts>[number]> }>(); grown.set(node, slot); const hit = slot.get(key); if (hit) return hit;
   let byId = nodes ? indexes.get(nodes) : undefined; if (!byId) { byId = new Map((nodes ?? [node]).map(n => [n.id, n])); if (nodes) indexes.set(nodes, byId); }
   const parts = bodyParts(node, byId), out = { cells: growCells(bodyBubbles(node, parts, upright), parts, budget), why: new Map(parts.map(p => [p.id, p])) }; slot.set(key, out); return out;
 }
