@@ -36,14 +36,12 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue, localSignatures]);
   return <main className="genesis-page">
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
-    <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
     <div className="genesis-split">
       <section className="genesis-scene">{history ? <WorldCanvas seed={history.seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue /> : <div className="genesis-waiting"><span className="genesis-initial-mark" /></div>}
-        {/* The magnified record opens beside the main view; the world itself never leaves the screen. */}
-                <div className="genesis-scene-caption"><span>{prologue ? 'Replayed from the computed cascade' : `${frame?.compositions.length ?? 0} recorded forms`}</span><span>{frame?.gap ? 'Unconnected model boundary' : 'One continuous world'}</span></div>
       </section>
+      <aside className="genesis-margin" aria-label="World observations">
+    <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
       <BiologyPane seed={history?.seed} cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
-    </div>
     {blocked && history && <section className="genesis-recovery" aria-label="Unresolved world">
       <p className="genesis-eyebrow">Unresolved transition · World seed {history.seed}</p>
       {(world?.descent.faults.length ? world.descent.faults : ['This world has not yet formed the histories its people need.']).map(f => <p key={f}>{f}</p>)}
@@ -58,6 +56,8 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       </div>
       <p className="genesis-recovery-note">This world is kept as it is; nothing is erased until you open another.</p>
     </section>}
+      </aside>
+    </div>
     <footer className="genesis-footer"><div className="genesis-controls">
       <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>
       <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 4 ? 16 : v === 16 ? 1 : 4)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
