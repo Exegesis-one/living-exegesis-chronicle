@@ -180,6 +180,10 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     return want.flatMap(id => { const body = cache.get(id); return body ? [body] : []; }).concat(cache.get('person') ? [cache.get('person')].filter((b): b is { id: string; cells: BodyCell[] } => b !== undefined) : []); }, [radiation, state.stage, life]);
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = settled ? clock.current : Math.max(0, g);
+  // Settlements emerge: worked ground first, then dwellings rise and residents arrive over ~14s.
+  const peopleAt = useRef<number | null>(null);
+  if (state.stage === 'people' && peopleAt.current === null && typeof performance !== 'undefined') peopleAt.current = performance.now();
+  const emergence = peopleAt.current === null || typeof performance === 'undefined' ? 0 : Math.min(1, (performance.now() - peopleAt.current) / 14000);
   const wvars = { '--wg0': pal.ground[0], '--wg1': pal.ground[1], '--wg2': pal.ground[2], '--wg3': pal.ground[3], '--wwater': pal.water, '--wmineral': pal.mineral, '--wmineral-dark': pal.mineralDark, '--wvoid': pal.void, '--wenergy': pal.energy, '--wflow': pal.flow, '--wstructure': pal.structure } as React.CSSProperties;
   return <svg data-stage={state.stage} data-cradle={ecology?.cradle} data-beat={g} style={wvars} className="genesis-plate world-canvas" viewBox={`${vc.sx - vw / 2} ${vc.sy - vh / 2} ${vw} ${vh}`} role="img"
     aria-label={view ? `World ${seed}: ${state.stage === 'land' ? 'ground and water forming' : state.stage === 'life' ? `living lineages, generation ${g}` : 'inhabited ground'}` : `Primordial matter: ${f.blobs.length} bodies, ${f.divisions} divisions`}>
@@ -213,9 +217,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const R = Math.max(1,near.r/4);
       const boundary = face.map(p=>{const dx=p.x-origin.x,dy=p.y-origin.y;return {x:(dx-dy)*Math.SQRT1_2/R,y:(dx+dy)*Math.SQRT1_2*Math.sin(Math.atan(Math.SQRT1_2))/(R*.58)};});
       return <g key={s.id}>
-        <path d={polyPath(face)} data-worked-cell={near.id} className="world-worked" {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
+        <path d={polyPath(face)} data-worked-cell={near.id} className="world-worked" style={{ opacity: Math.min(1, emergence * 4) }} {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
         {interact && <text transform={upright(origin.x, origin.y)} x={origin.x} y={origin.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * .45 }}>{interact.label(s.name)}</text>}
-        <g transform={upright(origin.x, origin.y)}><SettlementFigures boundary={boundary} groundCellId={near.id} pid={pid} world={world} siteId={s.id} x={origin.x} y={origin.y} R={R} time={time} ground={{ moist: near.moist, elev: near.elev, ...(near.rock ? { rock: near.rock } : {}) }} {...(interact ? { personId: interact.personId, onPerson: interact.onPerson } : {})} /></g>
+        <g transform={upright(origin.x, origin.y)}><SettlementFigures growth={emergence} boundary={boundary} groundCellId={near.id} pid={pid} world={world} siteId={s.id} x={origin.x} y={origin.y} R={R} time={time} ground={{ moist: near.moist, elev: near.elev, ...(near.rock ? { rock: near.rock } : {}) }} {...(interact ? { personId: interact.personId, onPerson: interact.onPerson } : {})} /></g>
       </g>;
     })}
     {ep && world && (() => {
