@@ -18,16 +18,24 @@ import { cradleSignatures, inkFrameAt, replayInkEcology, pigmentToken } from '@/
 import { InkEcology } from './InkEcology';
 import { SettlementFigures } from './SettlementFigures';
 import { SubstrateField } from './SubstrateField';
-import { groundPolygons, polyPath } from '@/lib/unified-substrate';
+import { groundPolygons, polyPath, voronoi } from '@/lib/unified-substrate';
 import { motifsOf } from '@/lib/cellular-patterns';
 
 const STEP = 0.025;
 // Stone colours for the strata (from the layers' own kinds); sea bubbles take the world's liquid.
 const ROCK: Record<Rock | 'water', string> = { basement: 'oklch(0.52 0.02 60)', carbonate: 'oklch(0.86 0.03 85)', silica: 'oklch(0.78 0.04 230)', iron: 'oklch(0.55 0.13 40)', evaporite: 'oklch(0.92 0.03 20)', ash: 'oklch(0.34 0.01 60)', sediment: 'oklch(0.7 0.07 75)', water: 'var(--wwater)' };
 /** Each lineage's body, drawn once from its part ledger (body-parts.ts) and referenced by every individual of it, so a thousand plants cost a thousand <use>s. */
+/** Bodies render as a Voronoi foam of their grown cells (the same tiling rule as ground and settlements), each tile kept inside its cell's reach. */
+const foamCache = new WeakMap<BodyCell[], string[]>();
+function foamOf(cells: BodyCell[]): string[] {
+  const hit = foamCache.get(cells); if (hit) return hit;
+  const out = cells.map((a, i) => { let poly = Array.from({ length: 8 }, (_, k) => ({ x: a.x + Math.cos(k * Math.PI / 4) * a.r * 1.3, y: a.y + Math.sin(k * Math.PI / 4) * a.r * 1.3 }));
+    for (let j = 0; j < cells.length && poly.length; j++) { if (j === i) continue; const b = cells[j]!; if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 1.3) continue; poly = voronoi([{ x: a.x, y: a.y }, { x: b.x, y: b.y }], poly)[0] ?? []; }
+    return polyPath(poly); });
+  foamCache.set(cells, out); return out;
+}
 const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string; cells: BodyCell[] }[] }) {
-  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <circle key={i} cx={x.x} cy={x.y} r={x.r} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.14)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>)}</defs>;
-});
+  return <defs>{bodies.map(b => { const d = foamOf(b.cells); return <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <path key={i} d={d[i]} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.12)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>; })}</defs>;});
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 /** The ground as heaps of bubbles (mounds.ts). Memoised: it is redrawn only when the history has moved on a step, not every frame. */
 const Mounds = React.memo(function Mounds({ bubbles }: { bubbles: MoundBubble[] }) {
