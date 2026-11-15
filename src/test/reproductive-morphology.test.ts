@@ -12,7 +12,7 @@ const world = () => structuredClone(base);
 
 describe('reproductive morphology and selection', () => {
   it('does not manufacture reproductive ancestry in older incomplete saves', () => {
-    const w = world(); w.descent.reproduction = undefined;
+    const w = world(); delete w.descent.reproduction;
     expect(reproductiveMorphology(w, person('one'))).toBeNull();
     expect(courtshipReception(w,person('a'),person('b'))).toBe(0);
     expect(reproductiveEstablishment(w,[person('a')])).toBe(1);
@@ -70,8 +70,8 @@ describe('reproductive morphology and selection', () => {
     const child=w.people.find(p=>p.bornAt===w.ticks);
     expect(child?.parentIds).toEqual(['mother','father']);
     const record=w.records.find(r=>r.id===child?.id);
-    expect(record?.values.establishment).toBeGreaterThan(0);
+    expect(record?.values['establishment']).toBeGreaterThan(0);
     expect(Object.keys(record?.values ?? {}).filter(k=>k.startsWith('locus'))).toHaveLength(10);
-    child?.genes?.forEach((g,i)=>expect(Math.abs(g-(a.genes[i] ?? 0))).toBeLessThanOrEqual(.120001));
+    child?.genes?.forEach((g,i)=>expect(Math.abs(g-(a.genes?.[i] ?? 0))).toBeLessThanOrEqual(.120001));
   });
 });
