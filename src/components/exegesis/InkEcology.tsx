@@ -8,7 +8,7 @@ import { hash } from '@/lib/library';
 export const InkEcology = memo(function InkEcology({ snapshot, terrain, visible, filterId }: {
   snapshot: InkSnapshot; terrain: Terrain; visible: (x: number, y: number, r?: number) => boolean; filterId: string;
 }) {
-  const tiles = useMemo(()=>groundPolygons(terrain.cells).map(polyPath),[terrain]);
+  const tiles = useMemo(()=>terrain.cells.every(c => c.poly) ? terrain.cells.map(c => polyPath(c.poly ?? [])) : groundPolygons(terrain.cells).map(polyPath),[terrain]);
   return <g className="ink-ecology" data-generation={snapshot.generation}>
     {terrain.cells.filter(c => visible(c.x, c.y, c.r * 2) && (snapshot.sediment[c.id] ?? 0) > 0.005).map(c => <path key={`soil:${c.id}`} d={tiles[c.id]} className="ink-sediment" opacity={Math.min(.78,(snapshot.sediment[c.id] ?? 0)/(1+(snapshot.sediment[c.id] ?? 0)))} />)}
     {snapshot.patches.filter(p => { const c = terrain.cells[p.cell]; return c && p.cover > 0.008 && visible(c.x, c.y, c.r * 2); }).map(p => {
