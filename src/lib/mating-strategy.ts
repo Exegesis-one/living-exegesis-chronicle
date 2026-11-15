@@ -67,6 +67,12 @@ export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav:
 const byCache = new WeakMap<readonly EcologicalNode[], Map<string, EcologicalNode>>();
 export function ancestralMating(id: string | undefined, nodes: readonly EcologicalNode[]): EcologicalNode | undefined {
   let by = byCache.get(nodes); if (!by) { by = new Map(nodes.map(n => [n.id, n])); byCache.set(nodes, by); }
+  const memo = foundCache.get(nodes) ?? new Map<string, EcologicalNode | undefined>(); foundCache.set(nodes, memo);
+  if (id && memo.has(id)) return memo.get(id);
+  const found = walk(id, by); if (id) memo.set(id, found); return found;
+}
+const foundCache = new WeakMap<readonly EcologicalNode[], Map<string, EcologicalNode | undefined>>();
+function walk(id: string | undefined, by: Map<string, EcologicalNode>) {
   for (let n = id ? by.get(id) : undefined, guard = 0; n && guard < 4000; n = by.get(n.parents[0] ?? ''), guard++) if (n.mating) return n;
   return undefined;
 }
