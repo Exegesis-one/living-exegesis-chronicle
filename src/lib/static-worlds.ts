@@ -17,7 +17,7 @@ export async function fetchStaticWorld(seed: number, onProgress?: (ratio: number
     if (!res.ok || !res.body) return null;
     let loaded = 0;
     const track = new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, c) { loaded += chunk.length; onProgress?.(Math.min(1, loaded / entry.sizeBytes)); c.enqueue(chunk); } });
-    const text = await new Response(res.body.pipeThrough(track).pipeThrough(new DecompressionStream('gzip'))).text();
+    const text = await new Response(res.body.pipeThrough(track).pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>)).text();
     const world = JSON.parse(text) as NativeCivilization;
     return world.descent?.seed === seed ? world : null;
   } catch { return null; }
