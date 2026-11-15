@@ -46,7 +46,7 @@ function Foam({ cells, x, y, s, garment, sw }: { cells: BodyCell[]; x: number; y
 export function SettlementFigures({ world, siteId, x, y, R, time, ground, personId, onPerson }: { world: NativeCivilization; siteId: string; x: number; y: number; R: number; time: number; ground: { moist: number; elev: number; rock?: string }; personId?: string; onPerson?: (id: string) => void }) {
   const houses = dwellingsOf(world, siteId, ground), here = world.people.filter(p => p.siteId === siteId && p.diedAt === undefined);
   // One loop: door anchors -> footpath flux over Fibonacci/Voronoi tiles -> shelters, paths, plants.
-  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.seed ?? 0}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent?.pav, 4), [siteId, houses.length, world.descent?.pav]);
+  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4), [siteId, houses.length, world.descent.pav]);
   const sw = R * 0.04, items: { depth: number; el: React.ReactNode }[] = [];
   tiles.forEach((t, i) => {
     const top = lift(shrink(t.poly, 0.94), x, y, R, t.height * R), base = lift(shrink(t.poly, 0.94), x, y, R);
