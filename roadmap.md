@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Divergent native testimony — current request
+- [x] Connect live accounts to native inherited expression, personal access, separately counted habitual reinforcement/friction, 5W1H attention and seven interpretive methods with bounded recursive reading deltas.
+- [x] Expand tellings on demand from shared event indexes; all retained memories are paginated, and Record preserves the exact telling outside event history. No fabricated witnesses, rival access or legacy book causes.
+- [x] Seventeen targeted tests passed; final seven new rules passed again. Real seed 338891245 opened 21 people, changed a telling, recorded it, and recovered the same words after reload; phone had no overflow or browser errors. Preview build OK.
+- Boundary: this is current reconstructive testimony, not newly accumulated historical decisions or a validated psychological model. Save compression remains lossless and unchanged; the full native-civilization regression exceeded the 240-second command limit and was not verified. Root architecture note was refused by its protected size budget.
 ## Continuous irregular world and native portraits — current request
 - [x] Keep captions, beliefs, recovery and inspection beside the persistent world view; Natural History no longer replaces the atlas.
 - [x] Replace residual round substrate, terrain and ecology marks with shared-edge polygon geometry; browser counted zero circles or ellipses in the inhabited canvas.
