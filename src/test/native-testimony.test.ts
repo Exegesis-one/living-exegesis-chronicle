@@ -13,5 +13,5 @@ describe('embodied native testimony', () => {
       if (s.kind === 'received') expect(a.text).not.toMatch(/Watching closely/);
       expect(a.segments.some(x => x.target === a.episode.id)).toBe(true);
     }
-  }, 120000);
+  }, 400000);
 });

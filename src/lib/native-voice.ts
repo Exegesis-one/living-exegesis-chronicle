@@ -1,0 +1,202 @@
+import type { AccountSegment, NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
+import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
+import { attachOf, resentOf } from './native-psyche';
+import { reproductiveMorphology } from './reproductive-morphology';
+import { hash, rng } from './library';
+
+/* Read-time projection of how a native life speaks: acute affect from real prediction errors,
+ * consolidated lessons, outcome-reinforced speech acts ("language games") and a motive stance
+ * from inherited courtship/care traits plus lived capital. Nothing here is saved; every claim
+ * points at real contacts. Thresholds are uncalibrated engine posits (active-inference reading:
+ * disappointment = large negative prediction error, F > TAU). */
+export const TAU = 0.45;
+export type AffectType = 'neutral' | 'disappointed' | 'elated';
+export interface Shock { type: Exclude<AffectType, 'neutral'>; delta: number; episodeId: string; targetId: string; referent: string; partnerId: string; tick: number; decayTurns: number; effort: number }
+export interface AcuteAffect { type: AffectType; predictionErrorDelta: number; turnsLeft: number; shock?: Shock }
+export type SpeechAct = 'boast' | 'warn' | 'ally' | 'accuse' | 'teach' | 'measure';
+export type Stance = 'display' | 'protect' | 'ally' | 'police' | 'empiric';
+export type Blame = 'external' | 'split' | 'internal';
+export interface Voice {
+  affect: AcuteAffect; lessons: Shock[]; acts: Record<SpeechAct, { weight: number; sourceIds: string[] }>;
+  stances: Record<Stance, number>; blame: Blame; display: number; investment: number; children: string[];
+}
+const cache = new WeakMap<NativeCivilization, WeakMap<NativePerson, Voice>>();
+const ACTS: SpeechAct[] = ['boast', 'warn', 'ally', 'accuse', 'teach', 'measure'];
+
+export function voiceOf(w: NativeCivilization, p: NativePerson): Voice {
+  let c = cache.get(w); if (!c) { c = new WeakMap(); cache.set(w, c); }
+  const hit = c.get(p); if (hit) return hit;
+  const mine = w.episodes.filter(e => (e.actor === p.id || e.listener === p.id) && e.tick <= (p.diedAt ?? w.ticks));
+  const trust = attachOf(p), bite = resentOf(p), morph = reproductiveMorphology(w, p);
+  const display = morph?.display ?? 0.3, investment = morph?.investment ?? 0.5;
+  const children = w.people.filter(o => o.parentIds?.includes(p.id)).map(o => o.id);
+  // Blame routing from lived trust/grievance and craft, never a role label.
+  const blame: Blame = bite > 0.45 || trust < 0.35 ? 'external' : (p.craft ?? 0) > 0.5 || investment > 0.62 ? 'internal' : 'split';
+  const expect = new Map<string, number>(), shocks: Shock[] = [];
+  const acts = Object.fromEntries(ACTS.map(a => [a, { weight: 0, sourceIds: [] as string[] }])) as Voice['acts'];
+  const reinforce = (a: SpeechAct, by: number, id: string) => { acts[a].weight += by; if (acts[a].sourceIds.length < 12) acts[a].sourceIds.push(id); };
+  const soured = new Map<string, string>();
+  mine.forEach(e => {
+    const partner = e.actor === p.id ? e.listener : e.actor;
+    const prior = expect.get(e.gameId) ?? 0.5, realized = e.success ? 1 : 0;
+    // A costly attempt sharpens expectation; an easy one barely registers.
+    const delta = (prior - realized) * (0.6 + 0.4 * Math.min(1, e.effort));
+    expect.set(e.gameId, prior + 0.35 * (realized - prior));
+    if (Math.abs(delta) > TAU && e.response !== 'repeat') {
+      const type = delta > 0 ? 'disappointed' : 'elated';
+      const targetId = type === 'disappointed' && blame === 'external' ? partner : e.referent;
+      shocks.push({ type, delta: Math.abs(delta), episodeId: e.id, targetId, referent: e.referent, partnerId: partner, tick: e.tick, effort: e.effort,
+        decayTurns: 3 + (hash(`${p.id}:${e.id}:decay`) % 4) });
+      if (type === 'disappointed') soured.set(partner, e.id);
+    }
+    // Speech acts strengthen only when the world rewarded what they would say.
+    if (e.success && e.actor === p.id) reinforce(display > 0.5 ? 'boast' : 'teach', 1, e.id);
+    if (e.success && soured.has(partner)) { reinforce('ally', 1.5, e.id); soured.delete(partner); }
+    else if (!e.success && soured.has(partner) && soured.get(partner) !== e.id) reinforce('accuse', 1.5, e.id);
+    if (!e.success && (children.length || investment > 0.55)) reinforce('warn', 1, e.id);
+    if (e.mismatch) reinforce('measure', 0.6, e.id);
+  });
+  // Turns elapsed = later contacts this person took part in; the latest live shock overrides.
+  let affect: AcuteAffect = { type: 'neutral', predictionErrorDelta: 0, turnsLeft: 0 };
+  const lessons: Shock[] = [];
+  for (const s of shocks) {
+    const after = mine.filter(e => e.tick > s.tick).length;
+    if (after >= s.decayTurns) lessons.push(s);
+    else affect = { type: s.type, predictionErrorDelta: s.delta, turnsLeft: s.decayTurns - after, shock: s };
+  }
+  const lw = (a: SpeechAct) => Math.log1p(acts[a].weight);
+  const stances: Record<Stance, number> = {
+    display: 0.1 + display * 1.4 + lw('boast') * 0.4 + (morph?.clonal ? -1 : 0),
+    protect: 0.1 + investment + children.length * 0.3 + ((p.store ?? 1) < 0.5 ? 0.4 : 0) + lw('warn') * 0.4,
+    ally: 0.1 + trust + lw('ally') * 0.5,
+    police: 0.1 + bite * 1.5 + (1 - trust) * 0.5 + lw('accuse') * 0.5,
+    empiric: 0.1 + (p.craft ?? 0) + (morph?.clonal ? 0.8 : 0) + lw('measure') * 0.4 };
+  for (const k of Object.keys(stances) as Stance[]) stances[k] = Math.max(0.02, stances[k]);
+  const v: Voice = { affect, lessons: lessons.slice(-24), acts, stances, blame, display, investment, children };
+  c.set(p, v); return v;
+}
+
+export function pickStance(v: Voice, r: () => number): Stance {
+  const e = Object.entries(v.stances) as [Stance, number][];
+  let x = r() * e.reduce((s, [, n]) => s + n, 0);
+  for (const [k, n] of e) { x -= n; if (x <= 0) return k; }
+  return e[0]![0];
+}
+
+/** Lead and closing lines a stance adds to a telling of contact `e`. Grounded in the contact's own outcome. */
+export function stanceLines(v: Voice, s: Stance, e: NativeReceipt, mine: boolean, pick: <T>(xs: readonly T[]) => T) {
+  const ok = e.success;
+  const lead: Record<Stance, string[]> = {
+    display: ok ? ['Not everyone could have held that. ', 'Mark who kept it going - I did. ', 'They still talk of how I carried that one. '] : ['I stayed with it after anyone else would have walked away. ', 'Say what you like, I did not let go first. '],
+    protect: ok ? ['It fed us, and that is what I remember first. ', 'What matters is the young had something from it. '] : ['I think of what it cost the ones who depend on me. ', 'Every wasted day is a day the young go short. '],
+    ally: ['I would not tell it without saying who stood beside me. ', 'This one is about who stays when it gets hard. '],
+    police: ok ? ['It went well, but watch who took the credit. ', 'Remember who was there, and who only said they were. '] : ['Someone did less than their share that day. ', 'I keep account of these things, because nobody else will. '],
+    empiric: ['Leave aside who said what. The work itself is the point. ', 'It is a matter of the material, not of people. '] };
+  const close: Record<Stance, string[]> = {
+    display: ['Ask anyone there whose hands they watched. ', 'I could do it again, better.'],
+    protect: v.children.length ? ['I tell my children to remember it. ', 'Keep the young away from that kind of gamble. '] : ['Someone has to think of who comes after. '],
+    ally: ['I would work beside them again. ', 'You do not forget who held on with you. '],
+    police: ['I have not forgotten it, and neither should you. ', 'People should know who to rely on. '],
+    empiric: ['Try it the same way and see; the material will answer. ', 'Measure it again before you believe anyone, me included. '] };
+  return { lead: mine || s !== 'display' ? pick(lead[s]) : '', close: pick(close[s]) };
+}
+
+const nameIn = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone';
+const thing = (w: NativeCivilization, p: NativePerson, id: string) => {
+  const site = w.sites.find(s => s.id === id || s.ecologyId === id);
+  if (site && site.ecologyId === id && !p.known[id]) return site.name;
+  return embodiedReferentPhrase(w, p.id, id, nativeConcepts(w).get(id));
+};
+
+/** Disappointed testimony: compressed, blame-routed, counterfactual past, sunk cost, detached close. */
+export function disappointedTelling(w: NativeCivilization, p: NativePerson, v: Voice, e: NativeReceipt, r: () => number): AccountSegment[] {
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
+  const segs: AccountSegment[] = [], add = (text: string, target?: string) => segs.push(target ? { text, target } : { text });
+  const sh = v.affect.shock!, partner = sh.partnerId, it = thing(w, p, sh.referent);
+  const tries = w.episodes.filter(x => x.gameId === e.gameId && (x.actor === p.id || x.listener === p.id) && x.tick <= sh.tick).length;
+  add(pick(['It failed. ', 'It broke. ', 'Nothing came of it. ', 'It did not hold. ']), sh.episodeId);
+  if (v.blame === 'external') { add(pick(['It was ', 'Ask ', 'That was down to '])); add(nameIn(w, partner), partner); add(pick(['. Their form never matched mine. ', '. I did what I was shown. ', ', not me. '])); }
+  else if (v.blame === 'split') { add(pick(['I wanted to stop. We went on anyway with ', 'I had doubts. We kept at it with '])); add(nameIn(w, partner), partner); add('. '); }
+  else add(pick(['I misread it. ', 'My own hands got it wrong. ', 'I should have known better. ']), sh.episodeId);
+  add(pick(['We should have left ', 'It was supposed to work with ', 'If only we had not trusted ']));
+  add(it, sh.referent); add('. ');
+  add(tries > 1 ? `${tries} tries, ${sh.effort > 0.8 ? 'and all that effort' : 'and still'} for nothing. ` : pick(['All that for nothing. ', 'Wasted effort. ']), sh.episodeId);
+  add(pick(['Take it or leave it. ', 'It does not matter now. ', "Don't ask me about the next time. ", 'I will not bet another day on it. ']));
+  return segs;
+}
+
+/** A consolidated lesson about this referent or partner, softened into dry experience. */
+export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids: string[], pick: <T>(xs: readonly T[]) => T): AccountSegment[] {
+  const l = [...v.lessons].reverse().find(s => ids.includes(s.referent) || ids.includes(s.partnerId) || ids.includes(s.targetId));
+  if (!l) return [];
+  const it = thing(w, p, l.referent);
+  if (l.type === 'elated') return [{ text: pick(['I still remember when ', 'There was a day ']) }, { text: it, target: l.referent }, { text: pick([' surprised us all by working. ', ' came out better than anyone hoped. ']) }, { text: 'Since then I give it more chances than I should. ', target: l.episodeId }];
+  return [{ text: pick(['Others still go after ', 'People keep trying ']) }, { text: it, target: l.referent },
+    { text: pick([', though I learned the hard way it does not forgive a careless hand. ', '; I learned what it costs, and I go slower now. ', '. Once was enough for me. ']), target: l.episodeId }];
+}
+
+/** In-character answer when the listener asks about something named in testimony. */
+export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
+  const r = rng(hash(`${w.descent.seed}:${p.id}:aside:${targetId}:${variant}`));
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
+  const v = voiceOf(w, p), stance = pickStance(v, r), segs: AccountSegment[] = [], src: string[] = [];
+  const add = (text: string, target?: string) => { segs.push(target ? { text, target } : { text }); if (target) src.push(target); };
+  const raw = v.affect.type === 'disappointed' && v.affect.shock && [v.affect.shock.targetId, v.affect.shock.partnerId, v.affect.shock.referent].includes(targetId);
+  const mine = w.episodes.filter(e => (e.actor === p.id || e.listener === p.id));
+  const other = w.people.find(o => o.id === targetId);
+  if (raw) {
+    const sh = v.affect.shock!;
+    add(pick(["Don't. ", 'Not that again. ', 'Leave it. ']));
+    add(other ? `${other.name}? ` : `${thing(w, p, sh.referent)}? `, targetId);
+    add(other ? pick(['I am done working beside them for now. ', 'We will see if they show up next time. ']) : pick(['Leave it where it lies. ', 'I will not waste another day on it. ']), sh.episodeId);
+  } else if (other) {
+    const shared = mine.filter(e => e.actor === other.id || e.listener === other.id), good = shared.filter(e => e.success).length;
+    const kin = other.parentIds?.includes(p.id) ? 'my own child' : p.parentIds?.includes(other.id) ? (other.sex === 'female' ? 'my mother' : other.sex === 'male' ? 'my father' : 'the one I budded from') : p.parentIds?.length && other.parentIds?.some(q => p.parentIds!.includes(q)) ? 'my sibling' : '';
+    add(`${other.name}`, other.id); add(kin ? `, ${kin}. ` : '? ');
+    if (!shared.length) {
+      const heard = p.stories.find(s => s.kind === 'received' && s.fromId === other.id);
+      add(heard ? pick(['We never worked together, but they told me things. ', 'Only by what they passed on to me. ']) : pick(['I barely know them. ', 'We have never shared ground. ', 'Only by name, and by what others say. ']), heard?.episodeId);
+    } else {
+      add(`${shared.length} times we worked together${good ? `, and ${good === shared.length ? 'every time it held' : `${good} of those held`}` : ', and none of them held'}. `, shared.at(-1)!.id);
+      const t: Record<Stance, string[]> = {
+        display: good / shared.length > 0.5 ? ['They keep up with me, mostly. ', 'Good enough beside me. '] : ['They slow me down, if I am honest. '],
+        protect: kin ? ['I watch over them as best I can. ', 'I worry for them more than I say. '] : ['They mean well. I would not trust them near the young yet. ', 'Steady enough to feed a household. '],
+        ally: ['I would stand with them. ', 'They have not let me down when it counted. '],
+        police: good / shared.length < 0.5 ? ['I keep an eye on them. ', 'They owe more than they have given. '] : ['Reliable, so far. I keep count anyway. '],
+        empiric: ['Their hands are steady; their forms drift. ', 'They read the material differently from me. '] };
+      add(pick(t[stance]));
+    }
+    const posit = (p.posits ?? []).filter(x => x.aboutId === other.id).at(-1);
+    if (posit) add({ 'kept-other-way': 'I think they hold to some other way they were taught. ', unattending: 'Half the time their mind is elsewhere. ', 'came-to-trust': 'They have come to trust the work. ', 'knows-the-work': 'They know the work, I will grant that. ', delights: 'They love the doing for its own sake. ' }[posit.state], posit.id);
+    if (other.diedAt !== undefined) add(pick(['They are gone now. ', 'Dead, and I still count them among us. ']));
+  } else {
+    const ep = w.episodes.find(e => e.id === targetId);
+    const ref = ep?.referent ?? targetId;
+    const on = mine.filter(e => e.referent === ref), good = on.filter(e => e.success).length;
+    const known = p.known[ref], heard = known?.heard;
+    const it = thing(w, p, ref);
+    if (!on.length && !known) { add(pick(['That? I have nothing to tell of it. ', 'I have never met it. Ask someone who has. ', 'No. That is beyond what I know. ']), targetId); }
+    else {
+      add(`${it.charAt(0).toUpperCase()}${it.slice(1)}. `, ref);
+      if (heard && !on.length) { const s = p.stories.find(s => s.referent === ref && s.kind === 'received'); add('I only have it by telling, from '); if (s) add(nameIn(w, s.fromId), s.fromId); add(pick(['. I cannot vouch for it. ', '. I tell it the way it came. '])); }
+      else {
+        const first = on[0]!;
+        add(pick(['The first time I met it was with ', 'I learned it beside ']));
+        const who = first.actor === p.id ? first.listener : first.actor; add(nameIn(w, who), who); add('. ', first.id);
+        add(`Since then ${on.length} times, ${good} held. `, on.at(-1)!.id);
+        const t: Record<Stance, string[]> = {
+          display: ['Few handle it the way I do. ', 'I have the knack of it now. '],
+          protect: good < on.length / 2 ? ['I keep the young away from it. ', 'It is not worth the risk to the household. '] : ['It keeps us fed when it goes right. '],
+          ally: ['It is easier with two who trust each other. ', 'Never alone; always with someone. '],
+          police: ['People claim to know it who do not. ', 'Watch who says they mastered it. '],
+          empiric: good < on.length / 2 ? ['It resists; the form has to suit it, not us. '] : ['It answers to the right form, every time. '] };
+        add(pick(t[stance]));
+      }
+      for (const s of lessonLine(w, p, v, [ref], pick)) segs.push(s);
+      const why = (p.etiologies ?? []).find(x => w.practices.find(g => g.id === x.practiceId)?.referent === ref);
+      if (why) add(pick(['I have my own idea why it goes that way. ', 'I have a reason for it, my own. ']), why.id);
+    }
+  }
+  const text = segs.map(s => s.text).join('').trim();
+  return { segments: segs, text, sourceIds: [...new Set(src)] };
+}
