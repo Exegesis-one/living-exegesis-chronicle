@@ -94,10 +94,10 @@ export function renderIsometricFrustum(ctx: CanvasRenderingContext2D, w: PackedW
     ctx.fillStyle = base;
     for (let s = 0; s < sides; s++) {
       const m = (s + 0.5) / sides * Math.PI * 2 + twist, nx = Math.cos(m), ny = Math.sin(m); if (nx + ny <= -0.15) continue;
-      const e = (s + 1) % sides; ctx.globalAlpha = 0.35 + 0.45 * Math.max(0, nx * -0.6 + ny * 0.8);
+      const e = (s + 1) % sides; ctx.globalAlpha = 0.18 + 0.32 * Math.max(0, nx * -0.6 + ny * 0.8);
       ctx.beginPath(); ctx.moveTo(capX[s]!, capY[s]!); ctx.lineTo(capX[e]!, capY[e]!); ctx.lineTo(capX[e]!, capY[e]! + drop * ky); ctx.lineTo(capX[s]!, capY[s]! + drop * ky); ctx.closePath(); ctx.fill();
     }
-    ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(capX[0]!, capY[0]!); for (let s = 1; s < sides; s++) ctx.lineTo(capX[s]!, capY[s]!); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = live ? 0 : 0.9; ctx.beginPath(); ctx.moveTo(capX[0]!, capY[0]!); for (let s = 1; s < sides; s++) ctx.lineTo(capX[s]!, capY[s]!); ctx.closePath(); if (!live) ctx.fill();
     ctx.globalAlpha = d === 0 && unpackFracture(f) ? 0.55 : 0.3; ctx.stroke();
   }
   ctx.globalAlpha = 1;
