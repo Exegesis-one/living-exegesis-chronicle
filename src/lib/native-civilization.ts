@@ -48,7 +48,7 @@ import { nativePhilosophy, theoriesOf } from './native-philosophy';
 import { speak } from './native-grammar';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
-  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
+  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];
   /** Which order they put an agent and the thing acted on, -1..1 (native-grammar.ts), and the pairs they have worn into one word. */
   order?: Record<string, number>; compounds?: Record<string, import('./native-grammar').Compound>; markers?: Record<string, import('./native-grammar').Marker>;
@@ -332,8 +332,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
   routing?.observe(e);
   const taught = playful ? practice.sequence : form;
-  actor.known[referent] = { form: [...taught], receiptId: id };
-  listener.known[referent] = { form: [...(playful ? taught : received)], receiptId: id };
+  const au = actor.known[referent]?.uses, lu = listener.known[referent]?.uses;
+  actor.known[referent] = { form: [...taught], receiptId: id, ...(au ? { uses: au } : {}) };
+  listener.known[referent] = { form: [...(playful ? taught : received)], receiptId: id, ...(lu ? { uses: lu } : {}) };
   for (const p of [actor, listener]) {
     if (!p.games.includes(practice.id)) p.games.push(practice.id);
     p.stories.push({ id: `${id}:${p.id}`, episodeId: id, fromId: p.id, parentIds, kind: 'witnessed', retainedForm: [...(p === actor ? form : received)], explanationHeld: !playful, referent });

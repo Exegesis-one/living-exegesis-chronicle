@@ -35,6 +35,10 @@ export const DISPLACE = 0.35;
 export const MARKER_AT = 12;
 /** Stakes (engine posit): an utterance that has a tool in it is a work instruction. Understood, both work better and gain STAKE_GAIN × the tool's yield in store; misread, the listener's effort is wasted and they come away hurt by STAKE_HURT × yield. Small enough to move a lineage over generations, not a single life. */
 export const STAKE_GAIN = 0.08, STAKE_HURT = 0.12;
+/** Compression by use (engine posits, after Zipf's law of abbreviation and Shannon-style coding): a word both speaker and hearer have used ABBREV_AT times per unit above two is worn one unit shorter, unless that would make it sound like another word either knows. */
+export const ABBREV_AT = 4, ABBREV_CHANCE = 0.3;
+/** Context-dependent compression: a pair that has settled on a patient (pair history counts double, plus what others at the site have settled on, ELIDE_AFTER in all) leave it unsaid, with chance scaled by the hearer's memory. */
+export const ELIDE_AFTER = 4, ELIDE_CHANCE = 0.4, ELIDE_WINDOW = 150;
 
 /** `agent` is the thing meant to act, `patient` the thing acted on; `order` records which was said first. */
 export interface NativeUtterance {
@@ -43,6 +47,8 @@ export interface NativeUtterance {
   class: string; siteId?: string; contactId: string; parentIds: string[];
   /** The agent was not present (named by the speaker for a listener who had not met it); the pair was marked; the speaker was a visitor; a unit was mis-produced. */
   displaced?: boolean; marked?: boolean; visit?: boolean; slipped?: boolean;
+  /** The patient was left unsaid because the pair had settled on it (context-dependent compression). */
+  elided?: boolean;
   /** Store gained by each (understood) or health lost by the listener (misread), when a tool was in the utterance. */
   stake?: number;
 }
@@ -82,6 +88,17 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   const agent = pick[Math.floor(r() * pick.length)]!;
   const pat = displaced ? patient : shared.filter(k => k !== agent)[Math.floor(r() * (shared.length - 1))]!;
   const key = keyOf(agent, pat), cls = classOf(kinds, agent, pat), pk = kinds.get(pat) ?? 'thing';
+  // Settled topic: say only the new word and let the hearer supply the patient from what they both carry.
+  if (!displaced) {
+    const us = w.utterances ?? []; let prior = 0;
+    for (let i = us.length - 1, seen = 0; i >= 0 && seen < ELIDE_WINDOW; i--, seen++) { const o = us[i]!; if (o.patient !== pat || !o.success || o.elided) continue; if ((o.actor === actor.id && o.listener === listener.id) || (o.actor === listener.id && o.listener === actor.id)) prior += 2; else if (o.siteId === e.siteId) prior++; }
+    if (prior >= ELIDE_AFTER && r() < ELIDE_CHANCE) {
+      const ok = r() < lL.retention + RECALL_SLACK, af = actor.known[agent]!.form;
+      (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order: 'agent-first', form: [...af], compound: false, success: ok, class: cls, elided: true,
+        ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, agent, pat, actor.known[agent]!.receiptId, actor.known[pat]!.receiptId] });
+      return;
+    }
+  }
   const hA = orderHabit(actor, cls), hL = orderHabit(listener, cls);
   // Audience design: a speaker who has come to believe this listener keeps things another way says it in the listener's order.
   const knowsOther = (actor.posits ?? []).some(x => x.aboutId === listener.id && x.state === 'kept-other-way');
@@ -182,4 +199,18 @@ export function grammarReport(w: NativeCivilization): GrammarReport {
   const mk = new Set<string>(); for (const p of alive) for (const [k, m] of Object.entries(p.markers ?? {})) if (m.unit && m.uses >= MARKER_AT) mk.add(k);
   let divergent = 0; for (const c of classes) { const tops = new Map<string, number>(); for (const p of alive) tops.set(p.siteId, (tops.get(p.siteId) ?? 0) + (orderHabit(p, c.class) >= 0 ? 1 : -1)); const signs = new Set([...tops.values()].filter(v => v !== 0).map(v => Math.sign(v))); if (signs.size > 1) divergent++; }
   return { utterances: us.length, displaced: us.filter(x => x.displaced).length, markerKinds: mk.size, marked: us.filter(x => x.marked).length, slipped: us.filter(x => x.slipped).length, visits: us.filter(x => x.visit).length, divergentClasses: divergent, earlySuccess: early, lateSuccess: late, classes, settledClasses, compounds: compounds.size, compoundUses: uses, settled: us.length >= 100 && settledClasses >= 3 && late >= 0.6 && compounds.size >= 3 };
+}
+
+/** A successful contact about a word both know: count the use, and once it is common enough, wear it one unit shorter in both mouths. */
+export function wearByUse(w: NativeCivilization, a: NativePerson, b: NativePerson, referent: string, r: () => number) {
+  const ka = a.known[referent], kb = b.known[referent]; if (!ka || !kb) return;
+  a.known[referent] = { ...ka, uses: (ka.uses ?? 0) + 1 }; b.known[referent] = { ...kb, uses: (kb.uses ?? 0) + 1 };
+  const x = a.known[referent]!, y = b.known[referent]!;
+  if (x.form.length <= 2 || x.form.join(' ') !== y.form.join(' ')) return;
+  if (Math.min(x.uses!, y.uses!) < ABBREV_AT * (x.form.length - 2) || r() >= ABBREV_CHANCE) return;
+  const shorter = x.form.filter((_, i) => i !== 1), key = shorter.join(' ');
+  for (const p of [a, b]) for (const [ref, k] of Object.entries(p.known)) if (ref !== referent && k.form.join(' ') === key) return;
+  a.known[referent] = { ...x, form: [...shorter] }; b.known[referent] = { ...y, form: [...shorter] };
+  w.records.push({ id: `worn:${referent}:${a.id}:${w.ticks}`, parents: [referent, x.receiptId], step: w.ticks, domain: 'usage', process: 'a word worn shorter by use',
+    parts: ['template'], values: { before: x.form.length, after: shorter.length, uses: Math.min(x.uses!, y.uses!) }, reason: 'A word said often between two who understand it loses a unit, so what is said most is cheapest to say.' });
 }

@@ -129,3 +129,13 @@ Takings stay off, so nothing moves between bodies or stores. Ressentiment (`rese
 ### NPC depth audit, new layers (scripts/audit-npc-depth.ts)
 
 The audit now reports foraging and water (sites with practices, practice kinds, devisers, food-web survival), language (speakers, order habits, compounds, markers, words learned by context), lineage (generations, known parents, children) and character (grudges, spread of ressentiment and will), and counts will and ressentiment as traceable when a deed or grievance stands behind them. Default: the ten baked seeds at 4,096 ticks.
+
+### Compression of language (native-grammar.ts), mapped to the human strategies
+
+- **Chunking:** a repeated pair worn into one compound (already built).
+- **Pattern matching and unification:** per-class order habits pulled together by success; a kind marker for patients (already built).
+- **Class inclusion:** the kind marker is a cue that a word belongs to a class; there is no separate superordinate word yet.
+- **Statistical frequency optimisation (new, `wearByUse`):** each understood contact about a word both know counts a use (`uses` on the known entry, kept across the contact code's rewrites). At `ABBREV_AT` (4) uses per unit above two, with both forms equal, the word is worn one unit shorter in both mouths, unless that would make it sound like another word either knows. Recorded as 'a word worn shorter by use'. Ten seeds at 4,096 ticks: 7–57 worn words per world; words used 20+ times average 2.6–3.0 units against 3.1–3.3 for rare ones in 8 of 10 worlds; the rank correlation of use with length is negative in 9 of 10 but small (−0.01 to −0.09), because few words are used often.
+- **Context-dependent compression (new, `elided` utterances):** a pair, with others at the site, that has settled on a patient (pair history counts double, `ELIDE_AFTER` 4 in all within the last 150 utterances) says only the new word, and the hearer understands it with chance retention + 0.35. 0.7–3.6% of utterances.
+- **Schema plus correction and lossy memory:** order habits are the schema; a misread moves only the difference. Stories are rehearsed and drift: the reason is lost and replaced by a folk etiology (already built in `native-inner.ts`).
+- Not built: separate superordinate words; a world-level "style" measured as the share of unsaid material against explicit structure (the elision share and mean utterance length, 5.1–5.6 units, are the raw measures). Compounds fell (0–4 per world at 4,096 ticks, from 5–19 before the ecology and stakes changes); the cause is unchecked.

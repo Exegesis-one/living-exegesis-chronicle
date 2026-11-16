@@ -20,6 +20,7 @@ import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
 import { hash, rng } from './library';
 import { hungerSlights, confront } from './native-grievance';
+import { wearByUse } from './native-grammar';
 import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
@@ -77,6 +78,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   stepEcology(w);
   const er = rng(hash(`${w.descent.seed}:eco:${w.ticks}`));
   hungerSlights(w, a, b, e, er); confront(w, a, b, e, er);
+  if (e.success) wearByUse(w, a, b, e.referent, er);
   for (const p of [a, b]) {
     const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));

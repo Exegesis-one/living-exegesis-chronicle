@@ -39,4 +39,13 @@ describe('two-word utterances', () => {
     expect(born.length).toBeGreaterThan(0);
     for (const p of born) for (const v of Object.values(p.order!)) { expect(v).toBeGreaterThanOrEqual(-1); expect(v).toBeLessThanOrEqual(1); }
   });
+  it('wear frequent words shorter and leave settled topics unsaid', () => {
+    const worn = w.records.filter(r => r.process === 'a word worn shorter by use');
+    expect(worn.length).toBeGreaterThan(5);
+    for (const r of worn) { expect(r.values['after']).toBeLessThan(r.values['before']!); expect(r.values['after']).toBeGreaterThanOrEqual(2); }
+    const ks = w.people.flatMap(p => Object.values(p.known)), top = ks.filter(k => (k.uses ?? 0) >= 12), low = ks.filter(k => (k.uses ?? 0) <= 2);
+    if (top.length) expect(top.reduce((a, k) => a + k.form.length, 0) / top.length).toBeLessThan(low.reduce((a, k) => a + k.form.length, 0) / low.length);
+    const el = w.utterances!.filter(u => u.elided); expect(el.length).toBeGreaterThan(0);
+    for (const u of el) expect(u.form.length).toBeLessThanOrEqual(w.people.find(p => p.id === u.actor)!.known[u.agent]!.form.length);
+  });
 });
