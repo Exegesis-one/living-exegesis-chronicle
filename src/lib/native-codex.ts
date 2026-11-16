@@ -53,7 +53,7 @@ function compose(w: NativeCivilization, a: NativePerson, kinds: Map<string, stri
 
 /** A copy made in performing: someone other than the author may drop a unit from a line or say it the other way round. */
 function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: () => number): CodexText {
-  if (performer.id === t.author || (w.codex?.length ?? 0) >= TEXT_CAP || r() >= CORRUPT) return t;
+  if (t.kind === 'law' || !t.lines.length || performer.id === t.author || (w.codex?.length ?? 0) >= TEXT_CAP || r() >= CORRUPT) return t;
   const lines = t.lines.map(l => ({ ...l })), i = Math.floor(r() * lines.length), l = lines[i]!;
   if (l.form.length > 1 && r() < 0.5) l.form = l.form.filter((_, j) => j !== Math.floor(r() * l.form.length)); else l.order = l.order === 'agent-first' ? 'agent-second' : 'agent-first';
   const v: CodexText = { id: `text:${w.ticks}:${performer.id}`, kind: t.kind, author: performer.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines, parentId: t.id, performed: 0, taught: 0 };
