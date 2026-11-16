@@ -35,13 +35,13 @@ export type TextKind = keyof typeof TEXT_RATE;
 export const GATHER_CHANCE = 0.006, GATHER_COOLDOWN = 150, GATHER_MIN = 3, GATHER_MAX = 12, CONTRIBUTE = 0.5, CURATE_AT = 2, CANON_MAX = 20, OCCASION_WINDOW = 300;
 flags.gather = true;
 /** The record of one communal telling: who sat, why they sat, what was told and what was added. */
-export interface Gathering { id: string; siteId: string; tick: number; why: string[]; text: string; base?: string; attendees: string[]; added: number; recovered: number; lead: string }
+export interface Gathering { id: string; siteId: string; tick: number; why: string[]; text: string; base?: string; attendees: string[]; added: number; recovered: number; lead: string; asked: number; struck: number }
 /** An entry in a settlement's curated canon: a telling worth keeping, who keeps it, how many times it has been told together. */
 export interface Curated { textId: string; since: number; keeper: string; told: number }
 
 /** One episode of a plot. No wording is kept: `compound` and `marked` say the author's line was worn into one word or carried a marker. */
 export interface CodexLine { by?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
-export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; contributors?: string[]; told?: number; gathering?: string }
+export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; challenged?: number; contributors?: string[]; told?: number; gathering?: string }
 /** How one person holds one episode differently from the text: forgot it, say it the other way round, or heard the wording wrong. */
 export interface LineDev { x?: true; o?: CodexLine['order']; m?: true }
 /** What a person has heard of each kind (a hearing in childhood counts double), the words they got only from texts, and times they met someone who read a text differently. Read by lensOf. */
@@ -278,7 +278,7 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
   const v: CodexText = { id: textId(w, lead.id), kind: base.kind, author: lead.id, tick: w.ticks, siteId: actor.siteId, lines, parentId: base.id, performed: 1, taught: 0, communal: true, contributors, told: (base.told ?? 0) + 1, gathering: `gathering:${w.ticks}:${actor.siteId}`, ...(lines.length > base.lines.length ? { elab: true as const } : {}) };
   (w.codex ??= []).push(v);
   const attendees = sat.map(c => c.id);
-  log.push({ id: v.gathering!, siteId: actor.siteId, tick: w.ticks, why, text: v.id, base: base.id, attendees, added, recovered, lead: lead.id });
+  log.push({ id: v.gathering!, siteId: actor.siteId, tick: w.ticks, why, text: v.id, base: base.id, attendees, added, recovered, lead: lead.id, asked: 0, struck: 0 });
   // Everyone hears it and stores it through their own lens; a person who held the older version now holds this one as far as they trust the telling.
   for (const h of sat) {
     const first = !(h.texts ?? []).includes(v.id), lh = lensOf(w, h), old = ancestorsOf(byId, v).find(id => (h.texts ?? []).includes(id));
@@ -291,11 +291,36 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
     const a = tellers[Math.floor(r() * tellers.length)]!, b = tellers[Math.floor(r() * tellers.length)]!;
     if (a !== b && (a.texts ?? []).includes(v.id) && (b.texts ?? []).includes(v.id)) quarrel(w, a, b, v, r);
   }
+  // Questions: a sitter who has learned to look sceptically asks about an episode, and asks someone else. An answer from someone who saw it settles it; "it is told so" does not.
+  const doubt = new Map<number, NativePerson[]>(); let asked = 0;
+  for (const c of tellers) {
+    const lc = lensOf(w, c); if (!r() >= lc.skepticism * 0.6) continue;
+    const i = Math.floor(r() * v.lines.length), l = v.lines[i]!, others = sat.filter(o => o !== c && (o.texts ?? []).includes(v.id)); if (!others.length) continue;
+    asked++; canonOf(c).disputes += 0.25;
+    const witness = l.by ? w.people.find(p => p.id === l.by && p.diedAt === undefined && p.siteId === actor.siteId) : undefined;
+    if (witness && witness !== c) { touch(w, c, textRef(v.id), SAL_RECITED); continue; } // someone who was there answers her
+    const q = others[Math.floor(r() * others.length)]!; if (r() < lensOf(w, q).credulity * 0.5 + 0.2) continue; // the answerer persuades her, or at least she lets it lie
+    (doubt.get(i) ?? doubt.set(i, []).get(i)!).push(c);
+  }
+  // Enough doubters of one episode challenge the tradition; whether it changes depends on whether they outweigh the one who keeps it.
+  let fin = v, struck = 0;
+  for (const [i, ds] of doubt) {
+    if (ds.length < 2 || v.lines.length - struck < 3) continue;
+    const against = ds.reduce((a, d) => a + standing(d), 0); if (against <= standing(lead)) continue;
+    fin = { ...fin, id: textId(w, ds[0]!.id), author: ds[0]!.id, parentId: v.id, lines: fin.lines.filter(x => x !== v.lines[i]), challenged: (fin.challenged ?? 0) + 1, performed: 0, taught: 0, elab: undefined }; delete fin.elab; struck++;
+  }
+  if (fin !== v) {
+    (w.codex ??= []).push(fin);
+    for (const h of sat) if ((h.texts ?? []).includes(v.id) && [...doubt.values()].some(ds => ds.includes(h))) { fin.taught += hear(w, h, fin, h, r); replaceHeld(w, h, v.id, fin.id); }
+    w.records.push({ id: fin.id, parents: [fin.author, v.id], step: w.ticks, domain: 'usage', process: `a ${v.kind} challenged and told again without ${struck} episode${struck > 1 ? 's' : ''}`, parts: ['template', 'tether'], values: { struck },
+      reason: 'Sceptics asked about an episode and no one who saw it could answer; enough of them together outweighed the keeper of the tradition and the story was told again without it.' });
+  }
+  log[log.length - 1]!.asked = asked; log[log.length - 1]!.struck = struck; if (fin !== v) log[log.length - 1]!.text = fin.id;
   w.records.push({ id: v.gathering!, parents: [lead.id, base.id, ...contributors], step: w.ticks, domain: 'usage', process: `a ${v.kind} told together${why.length ? ` after ${why.join(' and ')}` : ''}`,
     parts: ['template', 'tether'], values: { sat: sat.length, lines: lines.length, added }, reason: 'People who live together sit and tell one story in turns; each puts in what she keeps, and the telling that results is held by each of them in her own way.' });
   // A telling repeated in company is worth keeping: the settlement curates it, in the keeping of the one who led it.
   if (v.told! >= CURATE_AT) {
-    const at = curated.findIndex(e => e.textId === base.id), entry: Curated = { textId: v.id, since: w.ticks, keeper: lead.id, told: v.told! };
+    const at = curated.findIndex(e => e.textId === base.id), entry: Curated = { textId: fin.id, since: w.ticks, keeper: lead.id, told: v.told! };
     if (at >= 0) curated[at] = entry; else curated.push(entry);
     if (curated.length > CANON_MAX) curated.splice(curated.reduce((m, e, i) => e.told < curated[m]!.told ? i : m, 0), 1);
     canonOf(lead).wins = (lead.canon?.wins ?? 0) + 1;
@@ -343,7 +368,7 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   }
 }
 
-export interface CodexReport { chunked: number; saving: number; meanCost: number; meanLines: number; longest: number; elaborated: number; woven: number; disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number; gatherings: number; meanSat: number; addedPer: number; recoveredPer: number; curated: number; communal: number; longestCanon: number }
+export interface CodexReport { chunked: number; saving: number; meanCost: number; meanLines: number; longest: number; elaborated: number; woven: number; disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number; asked: number; struck: number; gatherings: number; meanSat: number; addedPer: number; recoveredPer: number; curated: number; communal: number; longestCanon: number }
 export function codexReport(w: NativeCivilization): CodexReport {
   const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0, law: 0, lore: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
   const held = new Map<string, number>(); for (const p of w.people) for (const id of p.texts ?? []) held.set(id, (held.get(id) ?? 0) + 1);
@@ -352,5 +377,5 @@ export function codexReport(w: NativeCivilization): CodexReport {
   const stories = cx.filter(t => t.kind !== 'law' && t.kind !== 'lore'), byId = new Map(cx.map(t => [t.id, t]));
   let pairs = 0, chunked = 0, lines = 0, cost = 0;
   for (const p of w.people) { if (p.diedAt !== undefined || !(p.texts ?? []).length) continue; const ret = lensOf(w, p).retention; for (const id of p.texts!) { const t = byId.get(id); if (!t || t.kind === 'law' || t.kind === 'lore') continue; const c = textCost(p, t, ret); pairs++; lines += t.lines.length; cost += c; if (c < t.lines.length) chunked++; } }
-  return { chunked, saving: +(lines / Math.max(1, cost)).toFixed(2), meanCost: +(cost / Math.max(1, pairs)).toFixed(2), meanLines: +(stories.reduce((a, t) => a + t.lines.length, 0) / Math.max(1, stories.length)).toFixed(2), longest: Math.max(0, ...stories.map(t => t.lines.length)), elaborated: cx.filter(t => t.elab).length, woven: cx.filter(t => t.wove).length, disputes: cx.reduce((a, t) => a + (t.disputed ?? 0), 0), readings, distinctReadings: distinct, fromTexts: w.people.reduce((a, p) => a + (p.canon?.words ?? 0), 0), texts: cx.length, byKind, variants: cx.filter(t => t.parentId).length, holders: w.people.filter(p => (p.texts ?? []).length).length, performances: cx.reduce((a, t) => a + t.performed, 0), taught: cx.reduce((a, t) => a + t.taught, 0), mostCopied: Math.max(0, ...held.values()), gatherings: (w.gatherings ?? []).length, meanSat: +((w.gatherings ?? []).reduce((a, g) => a + g.attendees.length, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), addedPer: +((w.gatherings ?? []).reduce((a, g) => a + g.added, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), recoveredPer: +((w.gatherings ?? []).reduce((a, g) => a + g.recovered, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), curated: Object.values(w.curated ?? {}).reduce((a, l) => a + l.length, 0), communal: cx.filter(t => t.communal).length, longestCanon: Math.max(0, ...Object.values(w.curated ?? {}).flat().map(e => byId.get(e.textId)?.lines.length ?? 0)) };
+  return { chunked, saving: +(lines / Math.max(1, cost)).toFixed(2), meanCost: +(cost / Math.max(1, pairs)).toFixed(2), meanLines: +(stories.reduce((a, t) => a + t.lines.length, 0) / Math.max(1, stories.length)).toFixed(2), longest: Math.max(0, ...stories.map(t => t.lines.length)), elaborated: cx.filter(t => t.elab).length, woven: cx.filter(t => t.wove).length, disputes: cx.reduce((a, t) => a + (t.disputed ?? 0), 0), readings, distinctReadings: distinct, fromTexts: w.people.reduce((a, p) => a + (p.canon?.words ?? 0), 0), texts: cx.length, byKind, variants: cx.filter(t => t.parentId).length, holders: w.people.filter(p => (p.texts ?? []).length).length, performances: cx.reduce((a, t) => a + t.performed, 0), taught: cx.reduce((a, t) => a + t.taught, 0), mostCopied: Math.max(0, ...held.values()), asked: (w.gatherings ?? []).reduce((a, g) => a + g.asked, 0), struck: (w.gatherings ?? []).reduce((a, g) => a + g.struck, 0), gatherings: (w.gatherings ?? []).length, meanSat: +((w.gatherings ?? []).reduce((a, g) => a + g.attendees.length, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), addedPer: +((w.gatherings ?? []).reduce((a, g) => a + g.added, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), recoveredPer: +((w.gatherings ?? []).reduce((a, g) => a + g.recovered, 0) / Math.max(1, (w.gatherings ?? []).length)).toFixed(2), curated: Object.values(w.curated ?? {}).reduce((a, l) => a + l.length, 0), communal: cx.filter(t => t.communal).length, longestCanon: Math.max(0, ...Object.values(w.curated ?? {}).flat().map(e => byId.get(e.textId)?.lines.length ?? 0)) };
 }

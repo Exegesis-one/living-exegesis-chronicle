@@ -102,3 +102,13 @@ describe('gatherings', () => {
     const before = JSON.stringify([w.gatherings, w.curated]); growNativeCivilization(w, 128, false); expect(JSON.stringify([w.gatherings, w.curated])).toBe(before);
   });
 });
+
+describe('questioning', () => {
+  const w = grow(23, 8192), rep = codexReport(w);
+  it('sceptics ask about episodes; a challenge that succeeds leaves a variant without the episode', () => {
+    expect(rep.asked).toBeGreaterThan(0);
+    const by = new Map(w.codex!.map(t => [t.id, t]));
+    for (const t of w.codex!) if (t.challenged) { const par = by.get(t.parentId!)!; expect(par).toBeDefined(); expect(t.lines.length).toBeLessThan(par.lines.length); }
+    console.log('asked', rep.asked, 'struck', rep.struck, 'gatherings', rep.gatherings);
+  });
+});
