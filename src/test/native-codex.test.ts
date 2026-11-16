@@ -4,7 +4,7 @@ import { emptyAmnesiac } from '@/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
 import { codexReport } from '@/lib/native-codex';
 import { lensOf } from '@/lib/native-inner';
-import { argumentReport } from '@/lib/native-argument';
+import { argumentReport, MOVES } from '@/lib/native-argument';
 
 const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, Math.min(512, ticks - d), false); return w; };
 
@@ -45,6 +45,14 @@ describe('codex', () => {
   it('rules only exist where most of a village held the way; a law names a way that was a rule', () => {
     for (const x of w.rules ?? []) { expect(w.sites.some(s => s.id === x.siteId)).toBe(true); expect(x.until === undefined || x.until > x.tick).toBe(true); }
     for (const t of w.codex!) if (t.kind === 'law') { expect(t.lines.length).toBe(0); expect((w.rules ?? []).some(x => x.move === t.rule && x.siteId === t.siteId)).toBe(true); }
+  });
+  it('text ids are unique; elaborated stories are longer than the one they grew from', () => {
+    const ids = w.codex!.map(t => t.id); expect(new Set(ids).size).toBe(ids.length);
+    const by = new Map(w.codex!.map(t => [t.id, t]));
+    for (const t of w.codex!) if (t.elab) { const par = by.get(t.parentId!)!; expect(par).toBeDefined(); expect(t.lines.length).toBeGreaterThan(par.lines.length); expect(t.lines.length).toBeLessThanOrEqual(12); }
+  });
+  it('every way of arguing anyone holds is a known move or a chain of them', () => {
+    for (const p of w.people) for (const k of Object.keys(p.argue ?? {})) for (const m of k.split('+')) expect((MOVES as readonly string[]).includes(m)).toBe(true);
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });
