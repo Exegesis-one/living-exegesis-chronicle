@@ -12,6 +12,8 @@ import { note } from './native-log';
 
 /** Learning rate per occasion, strength from which an expectation counts as firm, occasions needed, inherited prior toward care, and how hard a surprise is remembered. */
 export const ALPHA = 0.25, FIRM = 0.6, FIRM_N = 3, PRIOR = 0.5, PRIOR_CARE = 0.7, SAL_SURPRISE = 0.6;
+/** Analogies she holds: pairs of causes of harm she takes for alike, firm ones only. */
+export const analogiesOf = (p: NativePerson) => Object.entries(p.expect ?? {}).filter(([k, e]) => k.endsWith('>alike') && e.s >= ANALOGY_AT).map(([k]) => k.slice(0, -6));
 export interface Expect { s: number; n: number; miss: number; last: number }
 /** The latest firm expectation that was not met: what was expected (cue and outcome), when, the thing it was about, and the one who failed it. */
 export interface Break { cue: string; outcome: string; tick: number; ref?: string; about?: string }
@@ -19,9 +21,18 @@ const RUNS = new WeakMap<object, Map<string, (string | number)[]>>();
 export const expOf = (p: NativePerson) => (p.expect ??= {});
 /** How much a person who expects harm from a cause (from a fable heard, or a wound lived) takes care against it: none at the prior, up to GUARD_MAX when she is sure. Switch for experiments. */
 export const GUARD_MAX = 0.4;
-export const flags = { guard: true };
+export const flags = { guard: true, analogy: true };
+/** Analogy: two harms told side by side in a fable are taken for alike (`a~b>alike`, the cues sorted). Once that is firm, what she fears of one she guards against in the other, at ANALOGY of the strength. */
+export const ANALOGY = 0.7, ANALOGY_AT = 0.65;
+export const alikeKey = (a: string, b: string) => `${a < b ? a : b}~${a < b ? b : a}`;
+const ownGuard = (p: NativePerson, cause: string) => { const e = p.expect?.[`${cause}>harm`]; return e ? GUARD_MAX * Math.max(0, (e.s - PRIOR) / (1 - PRIOR)) : 0; };
 export function guardOf(p: NativePerson, cause: string): number {
-  if (!flags.guard) return 0; const e = p.expect?.[`${cause}>harm`]; return e ? GUARD_MAX * Math.max(0, (e.s - PRIOR) / (1 - PRIOR)) : 0;
+  if (!flags.guard) return 0; let best = ownGuard(p, cause); if (!flags.analogy || !p.expect) return best;
+  for (const [k, e] of Object.entries(p.expect)) {
+    if (!k.endsWith('>alike') || e.s < ANALOGY_AT) continue; const [a, b] = k.slice(0, -6).split('~'), other = a === cause ? b : b === cause ? a : undefined;
+    if (other) best = Math.max(best, ownGuard(p, other) * ANALOGY * (e.s - PRIOR) / (1 - PRIOR));
+  }
+  return best;
 }
 
 /** One occasion of a cue, as a pure step on a person's expectation record (the live engine and the fold both use it). */

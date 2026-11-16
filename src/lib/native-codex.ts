@@ -14,7 +14,7 @@
 // Rates are bounded engine hypotheses (cf. Kirby's iterated learning, Boyd and Richerson on teaching); draws come
 // from their own stream, so adding this changes nothing in the contact history it listens to.
 import { hash, rng } from './library';
-import { occasion } from './native-expect';
+import { occasion, alikeKey, flags as expectFlags } from './native-expect';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
 import { touch, link, SAL_FIRST, recallText, textRef, memoryUse, textCost, activation, makeRoom } from './native-memory';
@@ -189,8 +189,8 @@ function composeFable(w: NativeCivilization, a: NativePerson, r: () => number): 
   return { id: textId(w, a.id), kind: 'fable', author: a.id, tick: w.ticks, ...(a.siteId ? { siteId: a.siteId } : {}), lines, performed: 0, taught: 0 };
 }
 /** A hearer who trusts the teller goes into the next such thing expecting it: harm from where it came, wrong from the one named. */
-function heed(w: NativeCivilization, h: NativePerson, b: FableBeat, lens: ReturnType<typeof lensOf>, r: () => number) {
-  if (b.k === 'harm' && b.cause) { if (r() < 0.4 + 0.5 * lens.credulity) occasion(w, h, b.cause, 'harm', true); }
+function heed(w: NativeCivilization, h: NativePerson, b: FableBeat, lens: ReturnType<typeof lensOf>, r: () => number, before?: string) {
+  if (b.k === 'harm' && b.cause) { if (r() < 0.4 + 0.5 * lens.credulity) { occasion(w, h, b.cause, 'harm', true); if (expectFlags.analogy && before && before !== b.cause) occasion(w, h, alikeKey(before, b.cause), 'alike', true); } }
   else if (b.k === 'wrong' && b.other && b.other !== h.id) { if (r() < 0.3 + 0.4 * lens.credulity * (1 - lens.skepticism)) occasion(w, h, b.other, 'wrong', true); }
 }
 
@@ -238,7 +238,7 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: Native
   t.lines.forEach((_l0, i) => {
     const l = real[i]; if (!l) return;
     const dev = rd[i]; if (dev?.x) return;
-    if (l.fb) { heed(w, h, l.fb, lens, r); return; }
+    if (l.fb) { let before: string | undefined; for (let j = i - 1; j >= 0 && !before; j--) before = t.lines[j]!.fb?.k === 'harm' ? t.lines[j]!.fb!.cause : undefined; heed(w, h, l.fb, lens, r, before); return; }
     const who = l.by && l.by !== perf.id ? w.people.find(p => p.id === l.by && p.diedAt === undefined) : undefined, pf = who ?? perf; // in a communal telling each episode is worded by whoever put it in
     const ka = pf.known[l.agent], kp = pf.known[l.patient]; if (!ka || !kp) return; // the plot is hers, the words have gone
     const order = dev?.o ?? l.order, wording = (f: string[]) => dev?.m ? dropUnit(f) : [...f];
