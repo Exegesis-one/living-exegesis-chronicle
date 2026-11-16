@@ -6,12 +6,17 @@
 // someone other than the author sometimes slips. Nothing is assigned: each text is a sample of what its author
 // really said and had understood, so the codex is the community's language in compressed form (a few lines per
 // class, not every utterance) and a child expressed from it lands near the convention without having heard it.
+// A text is a PLOT, not a recording: the episodes (who does what to whom, in which order) are kept, and the wording is
+// expressed by whoever tells it from the words, compounds and markers she herself holds, so a story told in two mouths
+// is worded two ways, and a teller who has lost a word has a hole in it. A held text is a chunk in the holder's memory
+// (native-memory.ts): it costs one slot per episode until rehearsed, then runs of episodes consolidate, so a story can be
+// far longer than a person's span while the chunks it takes stay few.
 // Rates are bounded engine hypotheses (cf. Kirby's iterated learning, Boyd and Richerson on teaching); draws come
 // from their own stream, so adding this changes nothing in the contact history it listens to.
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
-import { touch, link, SAL_FIRST } from './native-memory';
+import { touch, link, SAL_FIRST, recallText, textRef, memoryUse, textCost } from './native-memory';
 import { settle, formRules, composeLaw, hearLaw } from './native-argument';
 import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, keyOf } from './native-grammar';
 
@@ -23,10 +28,11 @@ export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_
 export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6, law: 0 } as const;
 export type TextKind = keyof typeof TEXT_RATE;
 
-export interface CodexLine { agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; fa: string[]; fp: string[]; form: string[]; compound: boolean; marked: boolean; pk: string; contactId: string }
+/** One episode of a plot. No wording is kept: `compound` and `marked` say the author's line was worn into one word or carried a marker. */
+export interface CodexLine { agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
 export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string }
-/** How one person holds one line differently from the text: forgot it, say it the other way round, or heard a unit wrong. */
-export interface LineDev { x?: true; o?: CodexLine['order']; f?: string[] }
+/** How one person holds one episode differently from the text: forgot it, say it the other way round, or heard the wording wrong. */
+export interface LineDev { x?: true; o?: CodexLine['order']; m?: true }
 /** What a person has heard of each kind (a hearing in childhood counts double), the words they got only from texts, and times they met someone who read a text differently. Read by lensOf. */
 export interface Canon { song: number; myth: number; manual: number; words: number; disputes: number; wins?: number; law?: number }
 
@@ -37,8 +43,8 @@ export const textId = (w: NativeCivilization, who: string) => {
   return id;
 };
 const lineOf = (w: NativeCivilization, a: NativePerson, kinds: Map<string, string>, u: NonNullable<NativeCivilization['utterances']>[number]): CodexLine | undefined => {
-  const fa = a.known[u.agent]?.form, fp = a.known[u.patient]?.form; if (!fa || !fp) return;
-  return { agent: u.agent, patient: u.patient, order: u.order, class: u.class, fa: [...fa], fp: [...fp], form: [...u.form], compound: u.compound, marked: !!u.marked, pk: kinds.get(u.patient) ?? 'thing', contactId: u.contactId };
+  if (!a.known[u.agent] || !a.known[u.patient]) return;
+  return { agent: u.agent, patient: u.patient, order: u.order, class: u.class, compound: u.compound, marked: !!u.marked, pk: kinds.get(u.patient) ?? 'thing', contactId: u.contactId };
 };
 
 /** Gather what a person has said and been understood saying into a text, or nothing if she has too little. */
@@ -59,24 +65,25 @@ function compose(w: NativeCivilization, a: NativePerson, kinds: Map<string, stri
   return { id: textId(w, a.id), kind, author: a.id, tick: w.ticks, ...(a.siteId ? { siteId: a.siteId } : {}), lines, performed: 0, taught: 0 };
 }
 
-/** A copy made in performing: someone other than the author may drop a unit from a line or say it the other way round. */
+/** A copy made in performing: someone other than the author may say an episode the other way round, or swap two episodes (the plot is scrambled a little). */
 function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: () => number): CodexText {
   if (t.kind === 'law' || !t.lines.length || performer.id === t.author || (w.codex?.length ?? 0) >= TEXT_CAP || r() >= CORRUPT) return t;
-  const lines = t.lines.map(l => ({ ...l })), i = Math.floor(r() * lines.length), l = lines[i]!;
-  if (l.form.length > 1 && r() < 0.5) l.form = l.form.filter((_, j) => j !== Math.floor(r() * l.form.length)); else l.order = l.order === 'agent-first' ? 'agent-second' : 'agent-first';
+  const lines = t.lines.map(l => ({ ...l })), i = Math.floor(r() * lines.length);
+  if (lines.length > 1 && r() < 0.5) { const j = (i + 1) % lines.length; [lines[i], lines[j]] = [lines[j]!, lines[i]!]; } else lines[i]!.order = lines[i]!.order === 'agent-first' ? 'agent-second' : 'agent-first';
   const v: CodexText = { id: textId(w, performer.id), kind: t.kind, author: performer.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines, parentId: t.id, performed: 0, taught: 0 };
   (w.codex ??= []).push(v); return v;
 }
 
-export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && (a?.f ?? l.form).join('|') === (b?.f ?? l.form).join('|');
+export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && !!a?.m === !!b?.m;
 export const canonOf = (p: NativePerson): Canon => (p.canon ??= { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 });
 export const readingOf = (p: NativePerson, id: string): Record<number, LineDev> => ((p.reading ??= {})[id] ??= {});
 
 /** Performing can embellish: the performer weaves in lines from another text she holds, or adds one she herself said and was understood saying. Stories grow this way, as far as the teller's memory carries them. */
 function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText, kinds: Map<string, string>, r: () => number): CodexText {
   if (t.kind === 'law' || t.lines.length >= MAX_LINES || (w.codex?.length ?? 0) >= TEXT_CAP) return t;
-  // She can only carry a story on if she holds it: the longer it is, the likelier her memory (retention) fails her.
-  const lens = lensOf(w, performer); if (r() >= ELABORATE * (0.5 + lens.openness) * (0.5 + lens.reflexivity) * Math.pow(lens.retention, t.lines.length / 4)) return t;
+  // She can only carry a story on if there is room for it in her memory: what limits it is the chunks it takes, not its length.
+  const lens = lensOf(w, performer), { used, cap } = memoryUse(w, performer); if (used >= cap) return t;
+  if (r() >= ELABORATE * (0.5 + lens.openness) * (0.5 + lens.reflexivity) * ((cap - used) / cap)) return t;
   const have = new Set(t.lines.map(l => l.contactId)), byId = new Map((w.codex ?? []).map(x => [x.id, x]));
   const other = (performer.texts ?? []).map(id => byId.get(id)).find(x => x && x.id !== t.id && x.kind !== 'law' && x.lines.some(l => !have.has(l.contactId)));
   let extra: CodexLine[] = [], wove: string | undefined;
@@ -97,16 +104,17 @@ function interpret(w: NativeCivilization, h: NativePerson, t: CodexText, r: () =
     if (first) {
       const dev: LineDev = {};
       if (r() < Math.min(0.9, (1 - lens.retention) * 0.4 * (child ? 0.5 : 1) * (1 + t.lines.length / 8))) dev.x = true;
-      if (l.form.length > 1 && r() < (1 - lens.acuity) * 0.2) dev.f = l.form.filter((_, j) => j !== Math.floor(r() * l.form.length));
+      if (r() < (1 - lens.acuity) * 0.2) dev.m = true;
       const own = orderHabit(h, l.class) >= 0 ? 'agent-first' as const : 'agent-second' as const;
       if (own !== l.order && r() < (lens.skepticism + 0.5 * (1 - lens.credulity)) * (t.kind === 'manual' ? 0.5 : 1)) dev.o = own;
-      if (dev.x || dev.f || dev.o) rd[i] = dev;
+      if (dev.x || dev.m || dev.o) rd[i] = dev;
     } else if (rd[i]?.x && r() < lens.retention * 0.3) delete rd[i];
   });
 }
 
-/** What one hearing leaves in one hearer, through their reading. Returns how many things were newly taught. */
-function hear(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => number): number {
+const dropUnit = (f: string[]) => f.length > 1 ? f.filter((_, j) => j !== Math.floor(f.length / 2)) : f;
+/** What one hearing leaves in one hearer, through their reading. The wording is the performer's own: her words for the two things, her compound, her marker; a performer who has lost a word cannot tell that episode. Returns how many things were newly taught. */
+function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: NativePerson, r: () => number): number {
   if (t.kind === 'law') return hearLaw(w, h, t, r);
   interpret(w, h, t, r);
   const lens = lensOf(w, h), rd = readingOf(h, t.id), child = juvenile(h, w.ticks), cn = canonOf(h); let taught = 0;
@@ -114,26 +122,29 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => num
   const weight = t.kind === 'manual' ? 0.5 + 0.5 * lens.credulity : 1, rate = TEXT_RATE[t.kind] * weight * (0.5 + lens.openness);
   t.lines.forEach((l, i) => {
     const dev = rd[i]; if (dev?.x) return;
-    const order = dev?.o ?? l.order, form = dev?.f ?? l.form;
-    for (const [ref, f] of [[l.agent, l.fa], [l.patient, l.fp]] as const) {
+    const ka = perf.known[l.agent], kp = perf.known[l.patient]; if (!ka || !kp) return; // the plot is hers, the words have gone
+    const order = dev?.o ?? l.order, wording = (f: string[]) => dev?.m ? dropUnit(f) : [...f];
+    for (const [ref, f] of [[l.agent, ka.form], [l.patient, kp.form]] as const) {
       const have = h.known[ref];
-      if (!have) { h.known[ref] = { form: [...f], receiptId: l.contactId }; touch(w, h, ref, SAL_FIRST); taught++; cn.words++; }
+      if (!have) { h.known[ref] = { form: wording(f), receiptId: l.contactId }; touch(w, h, ref, SAL_FIRST); taught++; cn.words++; }
       else {
         touch(w, h, ref, SAL_RECITED);
-        // The text says the word another way than they hold it: a trusting reader takes the text's form, a sceptic keeps their own and notes the difference.
-        if (have.form.join('|') !== f.join('|')) { if (r() < lens.credulity * (1 - lens.skepticism)) h.known[ref] = { ...have, form: [...f] }; else cn.disputes += 0.25; }
+        // She says the word another way than they hold it: a trusting hearer takes hers, a sceptic keeps their own and notes the difference.
+        if (have.form.join('|') !== f.join('|')) { if (r() < lens.credulity * (1 - lens.skepticism)) h.known[ref] = { ...have, form: wording(f) }; else cn.disputes += 0.25; }
       }
     }
     link(h, l.agent, l.patient); touch(w, h, l.agent, SAL_TEXT); touch(w, h, l.patient, SAL_TEXT);
     if (!l.marked) learnOrder(h, l.class, order === 'agent-first' ? 1 : -1, rate, w.ticks);
-    if (l.compound && t.kind !== 'myth') {
+    const pc = perf.compounds?.[keyOf(l.agent, l.patient)];
+    if (l.compound && t.kind !== 'myth' && pc?.form.length) {
       const c = ((h.compounds ??= {})[keyOf(l.agent, l.patient)] ??= { form: [], uses: 0, receiptId: l.contactId });
-      if (!c.form.length) { c.form = [...form]; c.uses = Math.max(c.uses, COMPOUND_AT); taught++; }
+      if (!c.form.length) { c.form = wording(pc.form); c.uses = Math.max(c.uses, COMPOUND_AT); taught++; }
     }
     // Only a manual states the marker outright.
-    if (l.marked && t.kind === 'manual' && form.length > 1) {
+    const pm = perf.markers?.[l.pk];
+    if (l.marked && t.kind === 'manual' && pm?.unit) {
       const m = ((h.markers ??= {})[l.pk] ??= { unit: '', uses: 0 });
-      if (!m.unit) { m.unit = form[form.length - 1]!; m.uses = Math.max(m.uses, MARKER_AT); taught++; }
+      if (!m.unit) { m.unit = pm.unit; m.uses = Math.max(m.uses, MARKER_AT); taught++; }
     }
   });
   return taught;
@@ -158,7 +169,7 @@ function talk(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => 
   canonOf(a).disputes += clash; canonOf(b).disputes += clash; t.disputed = (t.disputed ?? 0) + clash;
   const firmer = ya <= yb ? a : b, rd = readingOf(firmer, t.id);
   if (Object.keys(rd).length && (w.codex?.length ?? 0) < TEXT_CAP && r() < COMMENT_CHANCE) {
-    const lines = t.lines.flatMap((l, i) => rd[i]?.x ? [] : [{ ...l, order: rd[i]?.o ?? l.order, form: rd[i]?.f ?? l.form }]); if (lines.length < 2) return;
+    const lines = t.lines.flatMap((l, i) => rd[i]?.x ? [] : [{ ...l, order: rd[i]?.o ?? l.order }]); if (lines.length < 2) return;
     const v: CodexText = { id: textId(w, firmer.id), kind: t.kind, author: firmer.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines, parentId: t.id, performed: 0, taught: 0 };
     (w.codex ??= []).push(v); firmer.texts = [...(firmer.texts ?? []), v.id];
     w.records.push({ id: v.id, parents: [firmer.id, t.id], step: w.ticks, domain: 'usage', process: `a ${t.kind} set down again as one reader holds it`,
@@ -173,7 +184,7 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   if (r() < COMPOSE_CHANCE * (0.5 + lens.reflexivity) && (w.codex?.length ?? 0) < TEXT_CAP) {
     const t = compose(w, actor, kinds, r);
     if (t) {
-      (w.codex ??= []).push(t); actor.texts = [...(actor.texts ?? []), t.id];
+      (w.codex ??= []).push(t); actor.texts = [...(actor.texts ?? []), t.id]; touch(w, actor, textRef(t.id), SAL_TEXT);
       w.records.push({ id: t.id, parents: [actor.id, ...t.lines.map(l => l.contactId)], step: w.ticks, domain: 'usage', process: `a ${t.kind} set down from what was said and understood`,
         parts: ['template', 'tether'], values: { lines: t.lines.length }, reason: 'What a speaker has been understood saying is gathered into a fixed text, so it can be performed again without her.' });
     }
@@ -182,25 +193,30 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   talk(w, actor, listener, r);
   if ((w.codex?.length ?? 0) < TEXT_CAP && r() < COMPOSE_CHANCE) { const law = composeLaw(w, actor, r); if (law) { (w.codex ??= []).push(law); actor.texts = [...(actor.texts ?? []), law.id]; w.records.push({ id: law.id, parents: [actor.id], step: w.ticks, domain: 'usage', process: `a rule for settling disputes set down as a law (${law.rule})`, parts: ['template', 'tether'], values: {}, reason: 'A way of settling disputes that the village already follows is set down so children can learn it.' }); } }
   const held = actor.texts ?? []; if (!held.length || r() >= PERFORM_CHANCE * (juvenile(listener, w.ticks) ? YOUNG_BOOST : 1)) return;
-  const byId = new Map((w.codex ?? []).map(t => [t.id, t])), t0 = byId.get(held[Math.floor(r() * held.length)]!); if (!t0) return;
+  const byId = new Map((w.codex ?? []).map(t => [t.id, t])), pick = held[Math.floor(r() * held.length)]!, t0 = byId.get(pick); if (!t0 || !recallText(w, actor, pick)) return;
   const t1 = slip(w, t0, actor, r), t = elaborate(w, actor, t1, kinds, r);
-  if (t !== t0) actor.texts = [...new Set([...held, ...(t1 !== t0 ? [t1.id] : []), t.id])];
+  if (t !== t0) actor.texts = [...new Set([...(actor.texts ?? held), ...(t1 !== t0 ? [t1.id] : []), t.id])];
+  touch(w, actor, textRef(t.id), SAL_TEXT);
   const audience = [listener, ...w.people.filter(c => c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR)];
   t.performed++;
   for (const h of audience) {
     const first = !(h.texts ?? []).includes(t.id);
-    t.taught += hear(w, h, t, r);
-    const lh = lensOf(w, h); void first;
-    if (first && r() < 0.3 + 0.5 * lh.retention + (juvenile(h, w.ticks) ? 0.2 : 0)) h.texts = [...(h.texts ?? []), t.id];
+    t.taught += hear(w, h, t, actor, r);
+    const lh = lensOf(w, h);
+    // Hearing it again is rehearsal; a first hearing is kept in proportion to the hearer's memory.
+    if (!first) touch(w, h, textRef(t.id), SAL_TEXT);
+    else if (r() < 0.3 + 0.5 * lh.retention + (juvenile(h, w.ticks) ? 0.2 : 0)) { h.texts = [...(h.texts ?? []), t.id]; touch(w, h, textRef(t.id), SAL_TEXT); }
   }
 }
 
-export interface CodexReport { meanLines: number; longest: number; elaborated: number; woven: number; disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number }
+export interface CodexReport { chunked: number; saving: number; meanCost: number; meanLines: number; longest: number; elaborated: number; woven: number; disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number }
 export function codexReport(w: NativeCivilization): CodexReport {
   const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0, law: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
   const held = new Map<string, number>(); for (const p of w.people) for (const id of p.texts ?? []) held.set(id, (held.get(id) ?? 0) + 1);
   let readings = 0, distinct = 0;
   for (const t of cx) { const rs = w.people.filter(p => p.reading?.[t.id]).map(p => JSON.stringify(Object.entries(p.reading![t.id]!))); if (rs.length >= 3) { readings += rs.length; distinct += new Set(rs).size; } }
-  const stories = cx.filter(t => t.kind !== 'law');
-  return { meanLines: +(stories.reduce((a, t) => a + t.lines.length, 0) / Math.max(1, stories.length)).toFixed(2), longest: Math.max(0, ...stories.map(t => t.lines.length)), elaborated: cx.filter(t => t.elab).length, woven: cx.filter(t => t.wove).length, disputes: cx.reduce((a, t) => a + (t.disputed ?? 0), 0), readings, distinctReadings: distinct, fromTexts: w.people.reduce((a, p) => a + (p.canon?.words ?? 0), 0), texts: cx.length, byKind, variants: cx.filter(t => t.parentId).length, holders: w.people.filter(p => (p.texts ?? []).length).length, performances: cx.reduce((a, t) => a + t.performed, 0), taught: cx.reduce((a, t) => a + t.taught, 0), mostCopied: Math.max(0, ...held.values()) };
+  const stories = cx.filter(t => t.kind !== 'law'), byId = new Map(cx.map(t => [t.id, t]));
+  let pairs = 0, chunked = 0, lines = 0, cost = 0;
+  for (const p of w.people) { if (p.diedAt !== undefined || !(p.texts ?? []).length) continue; const ret = lensOf(w, p).retention; for (const id of p.texts!) { const t = byId.get(id); if (!t || t.kind === 'law') continue; const c = textCost(p, t, ret); pairs++; lines += t.lines.length; cost += c; if (c < t.lines.length) chunked++; } }
+  return { chunked, saving: +(lines / Math.max(1, cost)).toFixed(2), meanCost: +(cost / Math.max(1, pairs)).toFixed(2), meanLines: +(stories.reduce((a, t) => a + t.lines.length, 0) / Math.max(1, stories.length)).toFixed(2), longest: Math.max(0, ...stories.map(t => t.lines.length)), elaborated: cx.filter(t => t.elab).length, woven: cx.filter(t => t.wove).length, disputes: cx.reduce((a, t) => a + (t.disputed ?? 0), 0), readings, distinctReadings: distinct, fromTexts: w.people.reduce((a, p) => a + (p.canon?.words ?? 0), 0), texts: cx.length, byKind, variants: cx.filter(t => t.parentId).length, holders: w.people.filter(p => (p.texts ?? []).length).length, performances: cx.reduce((a, t) => a + t.performed, 0), taught: cx.reduce((a, t) => a + t.taught, 0), mostCopied: Math.max(0, ...held.values()) };
 }

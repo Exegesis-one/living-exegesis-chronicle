@@ -19,7 +19,7 @@ export function PersonHistory({ world, person, nameOf, g_, onPerson }: { world: 
   const shown = h.filter(e => keep(filter, e.kind));
   const who = (ids: string[]) => ids.map((id, i) => world.people.some(p => p.id === id) ? <span key={id}>{i ? ', ' : ''}<Button variant="link" className="h-auto p-0" onClick={() => onPerson(id)}>{g_(nameOf(id))}</Button></span> : null);
   const line = (e: HistoryEntry) => {
-    const bits = [e.kind === 'contact' ? `${HOW[e.response ?? 'repeat']}${e.success === false ? ' (it failed)' : ''}` : e.kind === 'saw' ? `saw ${e.response ? HOW[e.response] : 'a contact'}` : WORD[e.kind]];
+    const bits = [e.kind === 'contact' ? `${HOW[e.response ?? 'repeat']}${e.success === false ? ' (it failed)' : ''}` : e.kind === 'saw' ? `saw ${e.response ? HOW[e.response] : 'a contact'}` : e.kind === 'lapse' && e.refId?.startsWith('text:') ? 'Lost a story' : WORD[e.kind]];
     return <>{bits[0]}{e.cause ? ` · ${e.cause}` : ''}</>;
   };
   // Family tree geometry: one row per generation; a partner sits beside their partner; children sit under their parents (order by the mean place of the parents above).

@@ -23,7 +23,7 @@ export interface Rule { id: string; move: string; siteId: string; tick: number; 
 
 const rate = (g?: Game) => ((g?.ok ?? 0) + 1) / ((g?.n ?? 0) + 2);
 export const repertoire = (p: NativePerson) => (p.argue ??= {});
-const sig = (l: { order: string; form: string[] }, d?: LineDev) => d?.x ? 'x' : `${d?.o ?? l.order}|${(d?.f ?? l.form).join(' ')}`;
+const sig = (l: { order: string }, d?: LineDev) => d?.x ? 'x' : `${d?.o ?? l.order}|${d?.m ? 'm' : ''}`;
 
 /** Try one way on one line. Returns whether the two now hold the same reading. */
 function apply(w: NativeCivilization, move: string, a: NativePerson, b: NativePerson, t: CodexText, i: number, r: () => number): boolean {

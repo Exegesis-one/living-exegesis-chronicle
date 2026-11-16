@@ -5,6 +5,7 @@ import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-ci
 import { codexReport } from '@/lib/native-codex';
 import { lensOf } from '@/lib/native-inner';
 import { argumentReport, MOVES } from '@/lib/native-argument';
+import { textCost, textRef, memoryUse, levelOf } from '@/lib/native-memory';
 
 const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, Math.min(512, ticks - d), false); return w; };
 
@@ -53,6 +54,18 @@ describe('codex', () => {
   });
   it('every way of arguing anyone holds is a known move or a chain of them', () => {
     for (const p of w.people) for (const k of Object.keys(p.argue ?? {})) for (const m of k.split('+')) expect((MOVES as readonly string[]).includes(m)).toBe(true);
+  });
+  it('a text is a plot: its lines keep no wording, only episodes', () => {
+    for (const t of w.codex!) for (const l of t.lines) { expect('fa' in l || 'fp' in l || 'form' in l).toBe(false); expect(typeof l.agent).toBe('string'); }
+  });
+  it('rehearsal consolidates a text into fewer chunks, and a better memory consolidates further', () => {
+    const t = { id: 'x', lines: Array.from({ length: 24 }, () => ({})) }, at = (n: number) => ({ mem: { t: { [textRef('x')]: { last: 0, n, sal: 0.5 } }, link: {} } }) as any;
+    expect(textCost(at(0), t, 0.5)).toBe(24);
+    expect(textCost(at(1), t, 0.5)).toBe(24); expect(textCost(at(8), t, 0.5)).toBeLessThan(24); expect(textCost(at(80), t, 0.5)).toBeLessThanOrEqual(textCost(at(8), t, 0.5));
+    expect(textCost(at(80), t, 1)).toBeLessThan(textCost(at(80), t, 0.1)); expect(levelOf(at(0), 'x', 1)).toBe(0);
+  });
+  it('held texts and words together stay near each person\'s capacity', () => {
+    for (const p of w.people) if (p.diedAt === undefined) { const m = memoryUse(w, p); expect(m.used).toBeLessThanOrEqual(m.cap * 1.25); }
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });

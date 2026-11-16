@@ -54,14 +54,49 @@ export function recallOrForget(w: NativeCivilization, p: NativePerson, ref: stri
   if (a < floorOf(w, p)) { forget(w, p, ref, a); return false; }
   return true;
 }
-/** Every BUDGET_EVERY contacts, anyone over their budget loses the weakest words. */
+// ---- Held texts are chunks in the same memory --------------------------------------------------
+// A person who holds a text holds it as a plot of episodes. Each episode is one slot until the text has been
+// rehearsed (performed, or heard again): then runs of SPAN episodes are consolidated into one chunk, and runs of
+// those into another, up to a depth their retention allows. So a text's cost falls with rehearsal and grows with
+// length much more slowly than length does: what a person can hold is bounded by the number of chunks, not lines.
+export const SPAN_BASE = 3, SPAN_RETENTION = 2, LEVEL_BASE = 1, LEVEL_RETENTION = 3, REHEARSAL_BASE = 3;
+export const textRef = (id: string) => `text:${id}`;
+export const spanOf = (retention: number) => SPAN_BASE + Math.round(SPAN_RETENTION * retention);
+export const levelOf = (p: NativePerson, id: string, retention: number) =>
+  Math.min(LEVEL_BASE + Math.floor(LEVEL_RETENTION * retention), Math.floor(Math.log1p(p.mem?.t[textRef(id)]?.n ?? 0) / Math.log(REHEARSAL_BASE)));
+/** Slots a held text takes in this person's memory. */
+export function textCost(p: NativePerson, t: { id: string; lines: readonly unknown[] }, retention: number): number {
+  const lines = Math.max(1, t.lines.length); return Math.max(1, Math.ceil(lines / Math.pow(spanOf(retention), levelOf(p, t.id, retention))));
+}
+/** Slots in use (words plus texts) and the person's capacity. */
+export function memoryUse(w: NativeCivilization, p: NativePerson, byId: Map<string, { id: string; lines: readonly unknown[] }> = new Map((w.codex ?? []).map(t => [t.id, t]))) {
+  const ret = lensOf(w, p).retention; let used = Object.keys(p.known).length;
+  for (const id of p.texts ?? []) { const t = byId.get(id); if (t) used += textCost(p, t, ret); }
+  return { used, cap: budgetOf(w, p) };
+}
+export function dropText(w: NativeCivilization, p: NativePerson, id: string, a: number) {
+  p.texts = (p.texts ?? []).filter(x => x !== id); if (p.mem) delete p.mem.t[textRef(id)]; if (p.reading) delete p.reading[id];
+  noteLife(w, 'lapse', p, a, undefined, textRef(id));
+}
+/** Before a text is performed: if it has faded below this person's floor they no longer have it. */
+export function recallText(w: NativeCivilization, p: NativePerson, id: string): boolean {
+  if (!(p.texts ?? []).includes(id)) return false;
+  if (!p.mem?.t[textRef(id)]) touch(w, p, textRef(id), SAL_FIRST);
+  const a = activation(w, p, textRef(id)); if (a < floorOf(w, p)) { dropText(w, p, id, a); return false; }
+  return true;
+}
+
+/** Every BUDGET_EVERY contacts, anyone over their budget (words and the chunks of the texts they hold) loses the weakest. */
 export function enforceBudget(w: NativeCivilization) {
   if (w.ticks % BUDGET_EVERY !== 0) return;
+  const byId = new Map((w.codex ?? []).map(t => [t.id, t]));
   for (const p of w.people) {
     if (p.diedAt !== undefined) continue;
-    const refs = Object.keys(p.known), cap = budgetOf(w, p); if (refs.length <= cap) continue;
-    const ranked = refs.map(r => [r, activation(w, p, r)] as const).sort((x, y) => x[1] - y[1]);
-    for (const [r, a] of ranked.slice(0, refs.length - cap)) forget(w, p, r, a);
+    const ret = lensOf(w, p).retention, cap = budgetOf(w, p);
+    const items = [...Object.keys(p.known).map(r => ({ text: false, ref: r, c: 1, a: activation(w, p, r) })),
+      ...(p.texts ?? []).flatMap(id => { const t = byId.get(id); return t ? [{ text: true, ref: id, c: textCost(p, t, ret), a: activation(w, p, textRef(id)) }] : []; })];
+    let used = items.reduce((x, i) => x + i.c, 0); if (used <= cap) continue;
+    for (const i of items.sort((x, y) => x.a - y.a)) { if (used <= cap) break; used -= i.c; if (i.text) dropText(w, p, i.ref, i.a); else forget(w, p, i.ref, i.a); }
   }
 }
 void hash; void c01;
