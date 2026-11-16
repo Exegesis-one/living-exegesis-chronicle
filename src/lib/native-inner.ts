@@ -13,12 +13,13 @@ import { express, lean } from './native-temperament';
 import { attachOf } from './native-psyche';
 import { noteLife } from './native-power';
 import { hash } from './library';
+import { anticipationOf } from './native-expect';
 
 export const INNER_BASE = 0.03, INNER_SPAN = 0.12, DRIFT = 0.12, WITNESS_CHANCE = 0.05, WITNESS_MAX = 2, WARN_WINDOW = 300, WARN_CHANCE = 0.1, WARN_MIN_SEVERITY = 0.3;
 const u = (w: NativeCivilization, tag: string) => (hash(`${w.descent.seed}:inner:${tag}`) % 100000) / 100000;
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 
-export const LENS_FACETS = ['acuity', 'retention', 'dexterity', 'openness', 'security', 'credulity', 'skepticism', 'reflexivity'] as const;
+export const LENS_FACETS = ['acuity', 'retention', 'dexterity', 'openness', 'security', 'credulity', 'skepticism', 'reflexivity', 'anticipation'] as const;
 export type LensFacet = typeof LENS_FACETS[number];
 /** How this person takes the world in. Genetic sensitivities (acuity, retention, dexterity, openness), early disposition (security), epistemology (credulity: how much of what they hold was only heard; skepticism: how often they have found others keep things another way; reflexivity: how much they turn on themselves and their own past). */
 export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet, number> {
@@ -30,6 +31,7 @@ export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet
     // Credulity: of what they were only told, how much they took along with its reason. Skepticism: of what they believe about others, how much is that others keep things another way. Reflexivity: how much of their belief is about themselves, and how much they have gone back over.
     credulity: clamp((heard.length ? heard.filter(s => s.explanationHeld).length / heard.length : 0.5) + 0.04 * Math.min(6, p.canon?.myth ?? 0) - 0.03 * Math.min(6, p.canon?.disputes ?? 0)),
     skepticism: clamp(5 * posits.filter(x => x.aboutId !== p.id && x.state === 'kept-other-way').length / (posits.filter(x => x.aboutId !== p.id).length || 1) + 0.04 * Math.min(6, p.canon?.disputes ?? 0)),
+    anticipation: anticipationOf(p),
     reflexivity: clamp(0.5 * clamp(4 * posits.filter(x => x.aboutId === p.id).length / (posits.length || 1)) + 0.5 * clamp(rehearsed / 150) + 0.04 * Math.min(6, p.canon?.manual ?? 0)),
   };
 }

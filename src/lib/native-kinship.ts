@@ -23,7 +23,8 @@ import { hungerSlights, confront } from './native-grievance';
 import { wearByUse } from './native-grammar';
 import { enforceBudget } from './native-memory';
 import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
-import { noteProvision } from './native-grammar';
+import { noteProvision, juvenile } from './native-grammar';
+import { occasion, PRIOR_CARE } from './native-expect';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
@@ -93,6 +94,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const food = e.outcome > 0 ? forage(w, p, er) : 0;
     if (e.outcome > 0) noteProvision(w, p, food);
     const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
+    // A child is fed by the ones who bore it, and expects to be from the start; a day it is not is a break.
+    if (juvenile(p, w.ticks)) { const other = p === a ? b : a; if (p.parentIds?.includes(other.id)) occasion(w, p, `by:${other.id}`, 'fed', gain > 0.01 || p.store >= HUNGRY_BELOW, { about: other.id, prior: PRIOR_CARE }); }
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
     p.store = Math.min(STORE_CAP, Math.max(0, p.store * storeKeep(w, p.siteId) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
     fadeTrial(p); fadeCharacter(p);

@@ -135,7 +135,7 @@ describe('negation', () => {
     for (const p of holders) expect(p.neg!.unit.length).toBeGreaterThan(0); // a hearer can hold the unit from a text without ever having used it
     expect(ng.length).toBeGreaterThan(0);
   });
-  it('growing never mutates seen or neg of its input', () => {
-    const before = JSON.stringify(w.people.map(p => [p.seen, p.neg])); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.people.map(p => [p.seen, p.neg]))).toBe(before);
+  it('growing never mutates expect, broke or neg of its input', () => {
+    const before = JSON.stringify(w.people.map(p => [p.expect, p.broke, p.neg])); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.people.map(p => [p.expect, p.broke, p.neg]))).toBe(before);
   });
 });

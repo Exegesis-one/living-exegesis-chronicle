@@ -25,7 +25,7 @@ describe('inner life, witnesses, warnings, lens', { timeout: 240000 }, () => {
     const before = JSON.stringify(w0.people.map(p => p.stories)), again = growNativeCivilization(w0, 3000, false);
     expect(JSON.stringify(w0.people.map(p => p.stories))).toBe(before);
     expect(JSON.stringify(again.lifeEvents)).toBe(JSON.stringify(w.lifeEvents));
-  });
+  }, 120000);
   it('the lens has every facet in range, and people differ', () => {
     const lenses = w.people.map(p => lensOf(w, p));
     for (const f of LENS_FACETS) { const v = lenses.map(l => l[f]); expect(Math.min(...v)).toBeGreaterThanOrEqual(0); expect(Math.max(...v)).toBeLessThanOrEqual(1); }

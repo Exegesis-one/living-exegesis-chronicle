@@ -13,6 +13,7 @@ import { lensOf } from './native-inner';
 import { tellGrievance, slight } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { LEARNING_PERIOD } from './native-power';
+import { occasion, FIRM } from './native-expect';
 
 /** Chance a contact between two who share two present things also carries a two-word utterance. */
 export const UTTER_CHANCE = 0.2;
@@ -81,13 +82,11 @@ export function learnOrder(p: NativePerson, cls: string, lean: number, rate: num
 }
 
 /** Saying that something is not there (the first operator): when two who both expect an organism find it gone, a speaker names it, and the hearer reads absence from what they both see. Understood uses build up; past NEG_AT the speaker coins a short unit for "not", which the hearer takes up. Nothing here assigns it: it needs something that was there and is not. */
-export const NEG_CHANCE = 0.3, NEG_AT = 6, GOT_FOOD = 0.35, EXPECT_AT = 0.55, FAIL_WINDOW = 20;
-/** What a person went out for, and whether it came back: partners come to expect it of her, and a day she returns with nothing after a run of days she did not is marked. */
+export const NEG_CHANCE = 0.3, NEG_AT = 6, GOT_FOOD = 0.35, FAIL_WINDOW = 20;
+/** What a person went out for, and whether it came back: each partner living with her expects it of her, and learns from each day. */
 export function noteProvision(w: NativeCivilization, p: NativePerson, food: number) {
-  const got = food >= GOT_FOOD, before = p.brought ?? 0.5;
-  p.brought = 0.9 * before + 0.1 * (got ? 1 : 0);
-  if (!got && before >= EXPECT_AT) p.failedAt = w.ticks;
-  for (const x of w.bonds ?? []) { if (x.endedAt || (x.a !== p.id && x.b !== p.id)) continue; const q = w.people.find(c => c.id === (x.a === p.id ? x.b : x.a)); if (q && q.diedAt === undefined && q.siteId === p.siteId) { const ex = (q.expects ??= {}); ex[p.id] = 0.9 * (ex[p.id] ?? 0.5) + 0.1 * (got ? 1 : 0); } }
+  const got = food >= GOT_FOOD;
+  for (const x of w.bonds ?? []) { if (x.endedAt || (x.a !== p.id && x.b !== p.id)) continue; const q = w.people.find(c => c.id === (x.a === p.id ? x.b : x.a)); if (q && q.diedAt === undefined && q.siteId === p.siteId) occasion(w, q, `by:${p.id}`, 'food', got, { about: p.id }); }
 }
 /** Saying "not" about one thing: names it, with the shared unit if there is one, reads from context if not, and builds toward coining the unit. `angry` marks a complaint about someone who did not bring what was expected. */
 function sayNot(w: NativeCivilization, speaker: NativePerson, hearer: NativePerson, k: string, e: NativeReceipt, kinds: Map<string, string>, r: () => number, about?: string) {
@@ -105,17 +104,20 @@ function sayNot(w: NativeCivilization, speaker: NativePerson, hearer: NativePers
 }
 export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>, gone: string[] = [], fare: string[] = []) {
   const r = rng(hash(`${w.descent.seed}:grammar:${w.ticks}`));
-  for (const k of present) if (kinds.get(k) === 'organism') { for (const p of [actor, listener]) (p.seen ??= {})[k] = w.ticks; }
+  // Each of them goes into the place expecting what has been there before; a thing is met or it is not.
+  for (const p of [actor, listener]) for (const k of [...present, ...gone]) if (kinds.get(k) === 'organism' && p.known[k]) occasion(w, p, `at:${e.siteId ?? p.siteId}`, `see:${k}`, !gone.includes(k), { ref: k });
   if (r() >= UTTER_CHANCE) return;
-  // A partner who has counted on what the other brings, and sees her come back with nothing, says so (angrily).
+  // Someone whose firm expectation of another has just been broken says so, angrily (a partner whose food did not come; a child not fed).
   for (const [from, to] of [[actor, listener], [listener, actor]] as const) {
-    if (to.failedAt === undefined || w.ticks - to.failedAt > FAIL_WINDOW || (from.expects?.[to.id] ?? 0) < EXPECT_AT || !fare.length) continue;
-    const bonded = (w.bonds ?? []).some(x => !x.endedAt && ((x.a === from.id && x.b === to.id) || (x.b === from.id && x.a === to.id))); if (!bonded) continue;
+    const br = from.broke; if (!br || br.about !== to.id || br.outcome !== 'food' && br.outcome !== 'fed' || w.ticks - br.tick > FAIL_WINDOW || !fare.length) continue;
     const kk = fare.filter(k => from.known[k] && to.known[k]); if (!kk.length) continue;
-    to.failedAt = undefined; sayNot(w, from, to, kk[Math.floor(r() * kk.length)]!, e, kinds, r, to.id); return;
+    from.broke = undefined; sayNot(w, from, to, kk[Math.floor(r() * kk.length)]!, e, kinds, r, to.id); return;
   }
-  const expected = gone.filter(k => actor.known[k] && listener.known[k] && actor.seen?.[k] !== undefined && listener.seen?.[k] !== undefined);
-  if (expected.length && r() < NEG_CHANCE) { sayNot(w, actor, listener, expected[Math.floor(r() * expected.length)]!, e, kinds, r); return; }
+  // Or a place where something firmly expected is not there.
+  for (const [from, to] of [[actor, listener], [listener, actor]] as const) {
+    const br = from.broke; if (!br || !br.ref || br.about || !gone.includes(br.ref) || w.ticks - br.tick > FAIL_WINDOW || !to.known[br.ref] || (to.expect?.[`${br.cue}>${br.outcome}`]?.s ?? 0) < FIRM || r() >= NEG_CHANCE) continue;
+    from.broke = undefined; sayNot(w, from, to, br.ref, e, kinds, r); return;
+  }
   const shared = present.filter(k => actor.known[k] && listener.known[k]);
   const absent = Object.keys(actor.known).filter(k => !listener.known[k] && !present.includes(k));
   const displaced = shared.length >= 1 && absent.length > 0 && r() < DISPLACE;
