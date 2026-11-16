@@ -130,7 +130,7 @@ describe('negation', () => {
   const w = grow(13, 4096);
   it('absence statements are about organisms that were seen and are now gone, and a unit may be coined', () => {
     const ng = (w.utterances ?? []).filter(u => u.neg);
-    for (const u of ng) { expect(u.agent).toBe(u.patient); expect(u.class).toBe(`organism>organism`); }
+    for (const u of ng) { expect(u.agent).toBe(u.patient); if (!u.about) expect(u.class).toBe(`organism>organism`); } // a complaint may name what was brought home, remains included
     const holders = w.people.filter(p => p.neg?.unit);
     for (const p of holders) expect(p.neg!.unit.length).toBeGreaterThan(0); // a hearer can hold the unit from a text without ever having used it
     expect(ng.length).toBeGreaterThan(0);

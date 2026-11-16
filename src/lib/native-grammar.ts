@@ -10,7 +10,7 @@
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
-import { tellGrievance } from './native-grievance';
+import { tellGrievance, slight } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { LEARNING_PERIOD } from './native-power';
 
@@ -51,7 +51,7 @@ export interface NativeUtterance {
   /** The patient was left unsaid because the pair had settled on it (context-dependent compression). */
   elided?: boolean;
   /** "X is not here": said of something both expected and cannot find. Agent and patient are the one thing. */
-  neg?: true;
+  neg?: true; about?: string;
   /** Store gained by each (understood) or health lost by the listener (misread), when a tool was in the utterance. */
   stake?: number;
 }
@@ -81,26 +81,41 @@ export function learnOrder(p: NativePerson, cls: string, lean: number, rate: num
 }
 
 /** Saying that something is not there (the first operator): when two who both expect an organism find it gone, a speaker names it, and the hearer reads absence from what they both see. Understood uses build up; past NEG_AT the speaker coins a short unit for "not", which the hearer takes up. Nothing here assigns it: it needs something that was there and is not. */
-export const NEG_CHANCE = 0.3, NEG_AT = 6;
-export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>, gone: string[] = []) {
+export const NEG_CHANCE = 0.3, NEG_AT = 6, GOT_FOOD = 0.35, EXPECT_AT = 0.55, FAIL_WINDOW = 20;
+/** What a person went out for, and whether it came back: partners come to expect it of her, and a day she returns with nothing after a run of days she did not is marked. */
+export function noteProvision(w: NativeCivilization, p: NativePerson, food: number) {
+  const got = food >= GOT_FOOD, before = p.brought ?? 0.5;
+  p.brought = 0.9 * before + 0.1 * (got ? 1 : 0);
+  if (!got && before >= EXPECT_AT) p.failedAt = w.ticks;
+  for (const x of w.bonds ?? []) { if (x.endedAt || (x.a !== p.id && x.b !== p.id)) continue; const q = w.people.find(c => c.id === (x.a === p.id ? x.b : x.a)); if (q && q.diedAt === undefined && q.siteId === p.siteId) { const ex = (q.expects ??= {}); ex[p.id] = 0.9 * (ex[p.id] ?? 0.5) + 0.1 * (got ? 1 : 0); } }
+}
+/** Saying "not" about one thing: names it, with the shared unit if there is one, reads from context if not, and builds toward coining the unit. `angry` marks a complaint about someone who did not bring what was expected. */
+function sayNot(w: NativeCivilization, speaker: NativePerson, hearer: NativePerson, k: string, e: NativeReceipt, kinds: Map<string, string>, r: () => number, about?: string) {
+  const fk = speaker.known[k]!.form, nu = speaker.neg?.unit ?? '', lL = lensOf(w, hearer), cls = classOf(kinds, k, k);
+  const understood = nu && hearer.neg?.unit ? r() < lL.retention + RECALL_SLACK : r() < 0.4 + 0.4 * lL.credulity; // without a shared unit it is read from what they both see
+  (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: speaker.id, listener: hearer.id, agent: k, patient: k, order: 'agent-first', form: nu ? [...fk, nu] : [...fk], compound: false, success: understood, class: cls, neg: true, ...(about ? { about } : {}),
+    ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, k, speaker.known[k]!.receiptId] });
+  if (about) slight(w, speaker, about, 0.05, k); // she is angry with the one who came back with nothing
+  if (!understood) return;
+  const na = (speaker.neg ??= { unit: '', uses: 0 }), nl = (hearer.neg ??= { unit: '', uses: 0 }); na.uses++; nl.uses++;
+  if (nu && !nl.unit) nl.unit = nu;
+  if (!na.unit && na.uses >= NEG_AT) { na.unit = fk[fk.length - 1] ?? ''; if (na.unit) { nl.unit ||= na.unit;
+    w.records.push({ id: `neg:${speaker.id}:${w.ticks}`, parents: [k, e.id], step: w.ticks, domain: 'usage', process: 'a short unit coined for "not here"',
+      parts: ['template', 'tether'], values: { uses: na.uses }, reason: 'Two who expected something kept finding it gone and saying so; a speaker who had been understood that way often enough gave "gone" a unit of its own.' }); } }
+}
+export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>, gone: string[] = [], fare: string[] = []) {
   const r = rng(hash(`${w.descent.seed}:grammar:${w.ticks}`));
   for (const k of present) if (kinds.get(k) === 'organism') { for (const p of [actor, listener]) (p.seen ??= {})[k] = w.ticks; }
   if (r() >= UTTER_CHANCE) return;
-  const expected = gone.filter(k => actor.known[k] && listener.known[k] && actor.seen?.[k] !== undefined && listener.seen?.[k] !== undefined);
-  if (expected.length && r() < NEG_CHANCE) {
-    const k = expected[Math.floor(r() * expected.length)]!, fk = actor.known[k]!.form, nu = actor.neg?.unit ?? '', lL = lensOf(w, listener), cls = classOf(kinds, k, k);
-    const understood = nu && listener.neg?.unit ? r() < lL.retention + RECALL_SLACK : r() < 0.4 + 0.4 * lL.credulity; // without a shared unit it is read from what they both see
-    (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent: k, patient: k, order: 'agent-first', form: nu ? [...fk, nu] : [...fk], compound: false, success: understood, class: cls, neg: true,
-      ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, k, actor.known[k]!.receiptId] });
-    if (understood) {
-      const na = (actor.neg ??= { unit: '', uses: 0 }), nl = (listener.neg ??= { unit: '', uses: 0 }); na.uses++; nl.uses++;
-      if (nu && !nl.unit) nl.unit = nu;
-      if (!na.unit && na.uses >= NEG_AT) { na.unit = fk[fk.length - 1] ?? ''; if (na.unit) { nl.unit ||= na.unit;
-        w.records.push({ id: `neg:${actor.id}:${w.ticks}`, parents: [k, e.id], step: w.ticks, domain: 'usage', process: 'a short unit coined for "not here"',
-          parts: ['template', 'tether'], values: { uses: na.uses }, reason: 'Two who expected something kept finding it gone and saying so; a speaker who had been understood that way often enough gave "gone" a unit of its own.' }); } }
-    }
-    return;
+  // A partner who has counted on what the other brings, and sees her come back with nothing, says so (angrily).
+  for (const [from, to] of [[actor, listener], [listener, actor]] as const) {
+    if (to.failedAt === undefined || w.ticks - to.failedAt > FAIL_WINDOW || (from.expects?.[to.id] ?? 0) < EXPECT_AT || !fare.length) continue;
+    const bonded = (w.bonds ?? []).some(x => !x.endedAt && ((x.a === from.id && x.b === to.id) || (x.b === from.id && x.a === to.id))); if (!bonded) continue;
+    const kk = fare.filter(k => from.known[k] && to.known[k]); if (!kk.length) continue;
+    to.failedAt = undefined; sayNot(w, from, to, kk[Math.floor(r() * kk.length)]!, e, kinds, r, to.id); return;
   }
+  const expected = gone.filter(k => actor.known[k] && listener.known[k] && actor.seen?.[k] !== undefined && listener.seen?.[k] !== undefined);
+  if (expected.length && r() < NEG_CHANCE) { sayNot(w, actor, listener, expected[Math.floor(r() * expected.length)]!, e, kinds, r); return; }
   const shared = present.filter(k => actor.known[k] && listener.known[k]);
   const absent = Object.keys(actor.known).filter(k => !listener.known[k] && !present.includes(k));
   const displaced = shared.length >= 1 && absent.length > 0 && r() < DISPLACE;

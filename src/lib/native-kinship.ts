@@ -23,6 +23,7 @@ import { hungerSlights, confront } from './native-grievance';
 import { wearByUse } from './native-grammar';
 import { enforceBudget } from './native-memory';
 import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
+import { noteProvision } from './native-grammar';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
@@ -90,6 +91,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     drink(w, p, er);
     devise(w, p, er, e);
     const food = e.outcome > 0 ? forage(w, p, er) : 0;
+    if (e.outcome > 0) noteProvision(w, p, food);
     const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
     p.store = Math.min(STORE_CAP, Math.max(0, p.store * storeKeep(w, p.siteId) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
