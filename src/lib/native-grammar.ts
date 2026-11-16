@@ -11,6 +11,7 @@ import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
 import { tellGrievance } from './native-grievance';
+import { touch, SAL_FIRST } from './native-memory';
 import { LEARNING_PERIOD } from './native-power';
 
 /** Chance a contact between two who share two present things also carries a two-word utterance. */
@@ -138,7 +139,7 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   if (usedCompound) { if (!recalled) { const t = listener.compounds![key]!; t.uses = Math.max(0, t.uses - 1); return; } mine!.uses++; listener.compounds![key]!.uses++; return; }
   if (displaced) {
     // Context teaches: the listener knows the patient and read the order, so the unfamiliar word is taken to be the other thing named.
-    if (understood && r() < 0.5 + 0.5 * lL.credulity) listener.known[agent] = { form: [...fa], receiptId: e.id, heard: true };
+    if (understood && r() < 0.5 + 0.5 * lL.credulity) { listener.known[agent] = { form: [...fa], receiptId: e.id, heard: true }; touch(w, listener, agent, SAL_FIRST); }
     return;
   }
   if (marked) { mkA!.uses++; mkL!.uses++; }

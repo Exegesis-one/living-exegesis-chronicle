@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import { CONTACT_KINDS, FAMILY_KINDS, INNER_KINDS, LIFE_KINDS, familyTree, interactionMap, personHistory, type HistoryEntry, type HistoryKind } from '@/lib/native-history';
 
-const WORD: Record<HistoryKind, string> = { arrived: 'Arrived', born: 'Born', bond: 'Bonded', 'bond-ended': 'Bond ended', child: 'Child born', moved: 'Left to found a settlement', contact: 'Contact', saw: 'Saw', wound: 'Wounded', craft: 'Learned a craft', imprint: 'Attachment set', recall: 'Went back over a story', anticipate: 'Looked ahead', brood: 'Brooded on a wound', warn: 'Warned', warned: 'Was warned', grievance: 'Held a grievance', deed: 'Did something that built will', died: 'Died' };
+const WORD: Record<HistoryKind, string> = { arrived: 'Arrived', born: 'Born', bond: 'Bonded', 'bond-ended': 'Bond ended', child: 'Child born', moved: 'Left to found a settlement', contact: 'Contact', saw: 'Saw', wound: 'Wounded', craft: 'Learned a craft', imprint: 'Attachment set', recall: 'Went back over a story', anticipate: 'Looked ahead', brood: 'Brooded on a wound', warn: 'Warned', warned: 'Was warned', grievance: 'Held a grievance', deed: 'Did something that built will', lapse: 'Lost a word', died: 'Died' };
 const FILTERS = { key: 'Life', family: 'Family', contacts: 'Contacts', inner: 'Inner', all: 'All' } as const;
 type Filter = keyof typeof FILTERS;
 const keep = (f: Filter, k: HistoryKind) => f === 'all' || (f === 'family' ? FAMILY_KINDS.includes(k) : f === 'contacts' ? CONTACT_KINDS.includes(k) : f === 'inner' ? INNER_KINDS.includes(k) : FAMILY_KINDS.includes(k) || LIFE_KINDS.includes(k));

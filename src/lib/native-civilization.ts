@@ -5,6 +5,7 @@ import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
 import { cloneEco } from './native-ecology';
+import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
 import { globCascade } from './glob-cascade';
 import type { EcologicalNode } from './descent-types';
@@ -66,6 +67,8 @@ export interface NativePerson {
   attach?: number; resent?: number; willShift?: number; imprinted?: boolean;
   /** Times each held story has been gone over alone (native-inner.ts). */
   rehearsed?: Record<string, number>;
+  /** Traces and links of what this person knows, with a budget (native-memory.ts). */
+  mem?: import('./native-memory').PersonMemory;
   /** Grievances held against particular others (native-grievance.ts). */
   grudge?: Record<string, number>;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
@@ -140,8 +143,8 @@ export function foundNativeCivilization(descent: DescentWorld): NativeCivilizati
   // Replay earlier contacts for their actual participants, preserving each received repair.
   for (const e of descent.episodes) {
     const actor = w.people.find(p => p.id === e.actor), listener = w.people.find(p => p.id === e.listener);
-    if (actor) actor.known[e.referent] = { form: [...e.form], receiptId: e.id };
-    if (listener) listener.known[e.referent] = { form: [...(e.received ?? e.form)], receiptId: e.id };
+    if (actor) { actor.known[e.referent] = { form: [...e.form], receiptId: e.id }; touch(w, actor, e.referent, SAL_FIRST_); }
+    if (listener) { listener.known[e.referent] = { form: [...(e.received ?? e.form)], receiptId: e.id }; touch(w, listener, e.referent, SAL_FIRST_); }
   }
   w.descent = { ...descent, lexicon };
   w.glossProfile = deriveGlossProfile(w.descent);
@@ -240,7 +243,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
+    people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));
@@ -307,6 +310,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
       parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: 'A co-present demonstration needs a contrastive form; it is copied and varied from the most related held word.' });
   }
   const tool = w.descent.tools.find(t => t.id === referent);
+  // What has faded below a person's floor is no longer theirs to say or to check against.
+  const recent = w.episodes.slice(-3).map(x => x.referent);
+  recallOrForget(w, actor, referent, recent); recallOrForget(w, listener, referent, recent);
   const own = actor.known[referent], expected = listener.known[referent];
   // Direct demonstration licenses first learning: physical handling, not an omniscient teacher.
   const form = [...(own?.form ?? word.form.units)], pool = channelUnits(body, word.form.channel);
@@ -335,6 +341,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const au = actor.known[referent]?.uses, lu = listener.known[referent]?.uses;
   actor.known[referent] = { form: [...taught], receiptId: id, ...(au ? { uses: au } : {}) };
   listener.known[referent] = { form: [...(playful ? taught : received)], receiptId: id, ...(lu ? { uses: lu } : {}) };
+  { const sal = !own ? SAL_FIRST_ : e.mismatch ? SAL_MISREAD_ : SAL_PLAIN_; touch(w, actor, referent, sal); touch(w, listener, referent, !expected ? SAL_FIRST_ : sal); for (const c of recent) if (c !== referent) { link(actor, referent, c); link(listener, referent, c); } }
   for (const p of [actor, listener]) {
     if (!p.games.includes(practice.id)) p.games.push(practice.id);
     p.stories.push({ id: `${id}:${p.id}`, episodeId: id, fromId: p.id, parentIds, kind: 'witnessed', retainedForm: [...(p === actor ? form : received)], explanationHeld: !playful, referent });
@@ -347,7 +354,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     if (story && !hearer.stories.some(s => s.parentIds.includes(story.id))) {
       const k = storyReferent(w, story, index);
       hearer.stories.push({ ...story, id: `telling:${id}:${story.id}`, fromId: p.id, kind: 'received', parentIds: [story.id, id], explanationHeld: story.explanationHeld && r() > 0.25, ...(k ? { referent: k } : {}) });
-      if (k && !hearer.known[k]) hearer.known[k] = { form: [...story.retainedForm], receiptId: id, heard: true };
+      if (k && !hearer.known[k]) { hearer.known[k] = { form: [...story.retainedForm], receiptId: id, heard: true }; touch(w, hearer, k, SAL_FIRST_); }
     }
   }
   const seen = pickWitnesses(w, e, alive, site.id); if (seen.length) e.witnesses = seen;

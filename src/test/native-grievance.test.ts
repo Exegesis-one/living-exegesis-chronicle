@@ -7,7 +7,7 @@ import { willOf } from '../lib/native-psyche';
 const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, 512, false); return w; };
 
 describe('grievances and deeds', () => {
-  const w = grow(26, 3072), again = grow(26, 3072);
+  const w = grow(53, 4096), again = grow(53, 4096);
   const ev = (k: string) => (w.lifeEvents ?? []).filter(l => l.kind === k);
   it('are deterministic', () => { expect(JSON.stringify(again.lifeEvents)).toBe(JSON.stringify(w.lifeEvents)); });
   it('happen, each against a named other and anchored to a recorded cause', () => {

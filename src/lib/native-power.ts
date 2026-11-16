@@ -114,7 +114,7 @@ export function craftBySite(w: NativeCivilization) {
 }
 
 /** A state-changing event in one life. Kept sparse on purpose: these are the only things that alter a person's traits, so they are what a braid must remember. */
-export interface LifeEvent { id: string; tick: number; kind: 'wound' | 'craft' | 'imprint' | 'recall' | 'anticipate' | 'brood' | 'witness' | 'warn' | 'grievance' | 'deed'; personId: string; siteId: string; other?: string; ref?: string; value: number }
+export interface LifeEvent { id: string; tick: number; kind: 'wound' | 'craft' | 'imprint' | 'recall' | 'anticipate' | 'brood' | 'witness' | 'warn' | 'grievance' | 'deed' | 'lapse'; personId: string; siteId: string; other?: string; ref?: string; value: number }
 export function noteLife(w: NativeCivilization, kind: LifeEvent['kind'], p: NativePerson, value: number, other?: string, ref?: string) {
   const evs = (w.lifeEvents ??= []); let id = `${kind}:${w.ticks}:${p.id}`;
   // Several of one kind can fall to one person in one tick (two slights, two deeds): keep every id unique.

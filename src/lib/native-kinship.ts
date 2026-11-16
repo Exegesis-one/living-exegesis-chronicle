@@ -21,6 +21,7 @@ import { coinWord } from './word-lineage';
 import { hash, rng } from './library';
 import { hungerSlights, confront } from './native-grievance';
 import { wearByUse } from './native-grammar';
+import { enforceBudget } from './native-memory';
 import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
@@ -75,7 +76,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   const rp = w.descent.reproduction; if (!rp) return;
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
   const a = stateOf(w, A), b = stateOf(w, B), day = dayOf(w), liv = living(w), here = (id: string) => liv.filter(x => x.siteId === id).length;
-  stepEcology(w);
+  stepEcology(w); enforceBudget(w);
   const er = rng(hash(`${w.descent.seed}:eco:${w.ticks}`));
   hungerSlights(w, a, b, e, er); confront(w, a, b, e, er);
   if (e.success) wearByUse(w, a, b, e.referent, er);
