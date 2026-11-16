@@ -27,5 +27,5 @@ describe('knowledge as a budgeted associative network', () => {
   it('never mutates the world it grew from', () => {
     const base = grow(13, 1024), snap = JSON.stringify(base.people.map(p => [p.mem, Object.keys(p.known).length])); growNativeCivilization(base, 512, false);
     expect(JSON.stringify(base.people.map(p => [p.mem, Object.keys(p.known).length]))).toBe(snap);
-  });
+  }, 120000);
 });

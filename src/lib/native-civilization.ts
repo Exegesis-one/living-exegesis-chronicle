@@ -5,6 +5,7 @@ import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
 import { cloneEco } from './native-ecology';
+import { codex } from './native-codex';
 import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
 import { globCascade } from './glob-cascade';
@@ -69,6 +70,8 @@ export interface NativePerson {
   rehearsed?: Record<string, number>;
   /** Traces and links of what this person knows, with a budget (native-memory.ts). */
   mem?: import('./native-memory').PersonMemory;
+  /** Texts this person can perform (native-codex.ts). */
+  texts?: string[];
   /** Grievances held against particular others (native-grievance.ts). */
   grudge?: Record<string, number>;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
@@ -99,6 +102,8 @@ export interface NativeCivilization {
   lifeEvents?: import('./native-power').LifeEvent[];
   /** Two-word utterances (native-grammar.ts); absence preserves older saves. */
   utterances?: import('./native-grammar').NativeUtterance[];
+  /** Songs, myths and manuals the people have set down and pass on (native-codex.ts). */
+  codex?: import('./native-codex').CodexText[];
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index';
 }
@@ -243,9 +248,9 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
+    people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.order ? { order: { ...p.order } } : {}), ...(p.texts ? { texts: [...p.texts] } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
+    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
@@ -360,7 +365,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const seen = pickWitnesses(w, e, alive, site.id); if (seen.length) e.witnesses = seen;
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   kinStep(w, ctx, actor.id, listener.id, e, r);
-  speak(w, actor, listener, e, env, new Map([...concepts].map(([k, c]) => [k, c.kind])));
+  const kindOf = new Map([...concepts].map(([k, c]) => [k, c.kind] as [string, string]));
+  speak(w, actor, listener, e, env, kindOf);
+  codex(w, actor, listener, e, kindOf);
   warn(w, actor, listener, e); warn(w, listener, actor, e);
   innerLife(w, actor, index); innerLife(w, listener, index);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',

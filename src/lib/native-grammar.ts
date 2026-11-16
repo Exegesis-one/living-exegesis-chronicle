@@ -65,14 +65,14 @@ export function orderHabit(p: NativePerson, cls: string): number {
 export const classOf = (kinds: Map<string, string>, agent: string, patient: string) => `${kinds.get(agent) ?? 'thing'}>${kinds.get(patient) ?? 'thing'}`;
 
 /** Chunking follows co-occurrence, not order: two words said together count as one pair whichever came first. */
-const keyOf = (agent: string, patient: string) => agent < patient ? `${agent}>${patient}` : `${patient}>${agent}`;
+export const keyOf = (agent: string, patient: string) => agent < patient ? `${agent}>${patient}` : `${patient}>${agent}`;
 /** Wear: where two words meet the speaker drops the closing unit of the first when it has more than one. */
 const wear = (first: string[], second: string[]) => [...(first.length > 1 ? first.slice(0, -1) : first), ...second];
 
-const juvenile = (p: NativePerson, now: number) => p.bornAt !== undefined && now - p.bornAt < LEARNING_PERIOD;
+export const juvenile = (p: NativePerson, now: number) => p.bornAt !== undefined && now - p.bornAt < LEARNING_PERIOD;
 const clampH = (x: number) => Math.max(-1, Math.min(1, x));
 /** Move a person's lean in a class toward one order. A child moves faster and sharpens toward a firm habit (regularisation from a small sample). */
-function learnOrder(p: NativePerson, cls: string, lean: number, rate: number, now: number) {
+export function learnOrder(p: NativePerson, cls: string, lean: number, rate: number, now: number) {
   const h = orderHabit(p, cls), child = juvenile(p, now);
   const next = h + (child ? Math.min(1, rate * CHILD_RATE) : rate) * (lean - h);
   (p.order ??= {})[cls] = clampH(child ? next * CHILD_SHARPEN : next);

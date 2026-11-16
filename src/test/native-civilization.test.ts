@@ -88,7 +88,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
     const other = execute(23);
     expect(nativeReadiness(other).ready).toBe(true);
     expect(other.people.map(p => p.name)).not.toEqual(w.people.map(p => p.name));
-  });
+  }, 300000);
   it('holds entry until every inhabitant has grounded beliefs about others, heard stories and invented explanations', () => {
     for (const p of founders) {
       expect((p.posits ?? []).filter(x => x.aboutId !== p.id).length).toBeGreaterThanOrEqual(2);

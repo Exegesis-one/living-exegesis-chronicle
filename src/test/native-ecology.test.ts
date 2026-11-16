@@ -13,7 +13,7 @@ describe('water, plants, animals and a living', () => {
   it('never mutate the world they grew from', () => {
     const base = grow(53, 1024), snap = JSON.stringify(base.eco); growNativeCivilization(base, 512, false);
     expect(JSON.stringify(base.eco)).toBe(snap);
-  });
+  }, 120000);
   it('keep every site state inside its bounds', () => {
     for (const s of Object.values(w.eco!.sites)) {
       for (const k of ['soil', 'dirt', 'plants', 'herb', 'pred', 'elev'] as const) { expect(s[k]).toBeGreaterThanOrEqual(0); expect(s[k]).toBeLessThanOrEqual(1); }

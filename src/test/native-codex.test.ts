@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'bun:test';
+import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
+import { emptyAmnesiac } from '@/lib/amnesiac';
+import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
+import { codexReport } from '@/lib/native-codex';
+
+const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, Math.min(512, ticks - d), false); return w; };
+
+describe('codex', () => {
+  const w = grow(23, 2048);
+  it('texts are samples of real, understood utterances by their author', () => {
+    const rep = codexReport(w); expect(rep.texts).toBeGreaterThan(5);
+    const eps = new Set(w.episodes.map(e => e.id)), us = new Map((w.utterances ?? []).map(u => [u.contactId, u]));
+    for (const t of w.codex!) for (const l of t.lines) { expect(eps.has(l.contactId)).toBe(true); if (!t.parentId) { const u = us.get(l.contactId); expect(u?.success).toBe(true); expect(u?.actor).toBe(t.author); } }
+  });
+  it('every word a text taught still resolves to a contact episode', () => {
+    const eps = new Set(w.episodes.map(e => e.id)), desc = new Set(w.descent.episodes.map(e => e.id));
+    for (const p of w.people) for (const k of Object.values(p.known)) expect(eps.has(k.receiptId) || desc.has(k.receiptId)).toBe(true);
+  });
+  it('texts are held, performed and sometimes copied with a slip', () => {
+    const rep = codexReport(w); expect(rep.performances).toBeGreaterThan(20); expect(rep.holders).toBeGreaterThan(3);
+    for (const t of w.codex!) if (t.parentId) expect(w.codex!.some(x => x.id === t.parentId)).toBe(true);
+  });
+  it('growing never mutates its input, order and texts included', () => {
+    const before = JSON.stringify([w.people.map(p => [p.order, p.texts]), w.codex]);
+    growNativeCivilization(w, 128, false);
+    expect(JSON.stringify([w.people.map(p => [p.order, p.texts]), w.codex])).toBe(before);
+  });
+  it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
+});
