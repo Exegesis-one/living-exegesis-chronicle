@@ -53,6 +53,8 @@ export interface NativePerson {
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];
   /** Which order they put an agent and the thing acted on, -1..1 (native-grammar.ts), and the pairs they have worn into one word. */
+  /** When each organism was last seen where this person lives, and the unit she has come to use for "not here" (native-grammar.ts). */
+  seen?: Record<string, number>; neg?: { unit: string; uses: number };
   order?: Record<string, number>; compounds?: Record<string, import('./native-grammar').Compound>; markers?: Record<string, import('./native-grammar').Marker>;
   /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
   sex?: Sex; mutations?: number;
@@ -240,6 +242,12 @@ const conceptsAt = (concepts: Map<string, NativeConcept>, siteId: string) => {
   const hit = per.get(siteId); if (hit) return hit;
   const ids = [...concepts.values()].filter(c => c.siteIds.includes(siteId)).map(c => c.id); per.set(siteId, ids); return ids;
 };
+/** Organisms that live at a site by name but cannot be found there now, because what they live on has run out (plants for growers, grazing for eaters). The only thing in the world that is present one day and missing the next. */
+const goneAt = (w: NativeCivilization, concepts: Map<string, NativeConcept>, siteId: string, ids: string[]) => {
+  const e = w.eco?.sites[siteId]; if (!e) return [];
+  return ids.filter(id => { const c = concepts.get(id); if (c?.kind !== 'organism') return false; return c.features.includes('niche:harvester') ? e.plants < GONE_PLANTS : c.features.includes('niche:ingestor') ? e.herb < GONE_HERB : false; });
+};
+const GONE_PLANTS = 0.12, GONE_HERB = 0.1;
 const storyReferent = (w: NativeCivilization, s: NativeStory, index?: Map<string, NativeReceipt>) => s.referent ?? (index?.get(s.episodeId) ?? w.episodes.find(e => e.id === s.episodeId))?.referent;
 
 /** Things this person can tell a story about: a known form plus at least one remembered contact or telling about it. */
@@ -256,7 +264,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.order ? { order: { ...p.order } } : {}), ...(p.texts ? { texts: [...p.texts] } : {}), ...(p.skills ? { skills: [...p.skills] } : {}), ...(p.reading ? { reading: Object.fromEntries(Object.entries(p.reading).map(([k, v]) => [k, { ...v }])) } : {}), ...(p.canon ? { canon: { ...p.canon } } : {}), ...(p.argue ? { argue: Object.fromEntries(Object.entries(p.argue).map(([k, g]) => [k, { ...g }])) } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
+    people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.order ? { order: { ...p.order } } : {}), ...(p.seen ? { seen: { ...p.seen } } : {}), ...(p.neg ? { neg: { ...p.neg } } : {}), ...(p.texts ? { texts: [...p.texts] } : {}), ...(p.skills ? { skills: [...p.skills] } : {}), ...(p.reading ? { reading: Object.fromEntries(Object.entries(p.reading).map(([k, v]) => [k, { ...v }])) } : {}), ...(p.canon ? { canon: { ...p.canon } } : {}), ...(p.argue ? { argue: Object.fromEntries(Object.entries(p.argue).map(([k, g]) => [k, { ...g }])) } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.rules ? { rules: input.rules.map(x => ({ ...x, ...(x.excused ? { excused: { ...x.excused } } : {}) })) } : {}), ...(input.gatherings ? { gatherings: input.gatherings.map(g => ({ ...g, why: [...g.why], attendees: [...g.attendees] })) } : {}), ...(input.curated ? { curated: Object.fromEntries(Object.entries(input.curated).map(([k, v]) => [k, v.map(e => ({ ...e }))])) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));
@@ -374,7 +382,8 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   kinStep(w, ctx, actor.id, listener.id, e, r);
   const kindOf = new Map([...concepts].map(([k, c]) => [k, c.kind] as [string, string]));
-  speak(w, actor, listener, e, env, kindOf);
+  const gone = goneAt(w, concepts, site.id, env);
+  speak(w, actor, listener, e, gone.length ? env.filter(k => !gone.includes(k)) : env, kindOf, gone);
   codex(w, actor, listener, e, kindOf);
   warn(w, actor, listener, e); warn(w, listener, actor, e);
   innerLife(w, actor, index); innerLife(w, listener, index);

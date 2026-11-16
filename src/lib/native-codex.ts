@@ -40,7 +40,7 @@ export interface Gathering { id: string; siteId: string; tick: number; why: stri
 export interface Curated { textId: string; since: number; keeper: string; told: number }
 
 /** One episode of a plot. No wording is kept: `compound` and `marked` say the author's line was worn into one word or carried a marker. */
-export interface CodexLine { by?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
+export interface CodexLine { by?: string; neg?: true; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
 export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; challenged?: number; contributors?: string[]; told?: number; gathering?: string }
 /** How one person holds one episode differently from the text: forgot it, say it the other way round, or heard the wording wrong. */
 export interface LineDev { x?: true; o?: CodexLine['order']; m?: true }
@@ -55,14 +55,14 @@ export const textId = (w: NativeCivilization, who: string) => {
 };
 const lineOf = (w: NativeCivilization, a: NativePerson, kinds: Map<string, string>, u: NonNullable<NativeCivilization['utterances']>[number]): CodexLine | undefined => {
   if (!a.known[u.agent] || !a.known[u.patient]) return;
-  return { agent: u.agent, patient: u.patient, order: u.order, class: u.class, compound: u.compound, marked: !!u.marked, pk: kinds.get(u.patient) ?? 'thing', contactId: u.contactId };
+  return { ...(u.neg ? { neg: true as const } : {}), agent: u.agent, patient: u.patient, order: u.order, class: u.class, compound: u.compound, marked: !!u.marked, pk: kinds.get(u.patient) ?? 'thing', contactId: u.contactId };
 };
 
 /** Gather what a person has said and been understood saying into a text, or nothing if she has too little. */
 function compose(w: NativeCivilization, a: NativePerson, kinds: Map<string, string>, r: () => number): CodexText | undefined {
   const lens = lensOf(w, a), us = w.utterances ?? [], mine: typeof us = [];
   for (let i = us.length - 1; i >= 0 && mine.length < 120; i--) { const u = us[i]!; if (u.actor === a.id && u.success && !u.elided) mine.push(u); }
-  const plain = mine.filter(u => !u.displaced), absent = mine.filter(u => u.displaced);
+  const plain = mine.filter(u => !u.displaced && !u.neg), absent = mine.filter(u => u.displaced || u.neg);
   // A manual: one exemplar for each class she keeps firmly, said by someone who turns on her own speech.
   const firm = [...new Set(plain.map(u => u.class))].filter(c => Math.abs(orderHabit(a, c)) >= 0.4);
   let kind: TextKind, picks: typeof us;
@@ -174,8 +174,9 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: Native
         if (have.form.join('|') !== f.join('|')) { if (r() < lens.credulity * (1 - lens.skepticism)) h.known[ref] = { ...have, form: wording(f) }; else cn.disputes += 0.25; }
       }
     }
-    link(h, l.agent, l.patient); touch(w, h, l.agent, SAL_TEXT); touch(w, h, l.patient, SAL_TEXT);
-    if (!l.marked) learnOrder(h, l.class, order === 'agent-first' ? 1 : -1, rate, w.ticks);
+    if (l.agent !== l.patient) link(h, l.agent, l.patient); touch(w, h, l.agent, SAL_TEXT); touch(w, h, l.patient, SAL_TEXT);
+    if (l.neg) { const pn = pf.neg; if (pn?.unit && !h.neg?.unit && r() < 0.3 * (0.5 + lens.openness)) { (h.neg ??= { unit: '', uses: 0 }).unit = pn.unit; taught++; } }
+    if (!l.marked && !l.neg) learnOrder(h, l.class, order === 'agent-first' ? 1 : -1, rate, w.ticks);
     const pc = pf.compounds?.[keyOf(l.agent, l.patient)];
     if (l.compound && t.kind !== 'myth' && pc?.form.length) {
       const c = ((h.compounds ??= {})[keyOf(l.agent, l.patient)] ??= { form: [], uses: 0, receiptId: l.contactId });

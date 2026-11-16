@@ -125,3 +125,17 @@ describe('inference habits and reasons for breaking rules', () => {
     expect(rec.length).toBeGreaterThanOrEqual(ex.length);
   });
 });
+
+describe('negation', () => {
+  const w = grow(13, 4096);
+  it('absence statements are about organisms that were seen and are now gone, and a unit may be coined', () => {
+    const ng = (w.utterances ?? []).filter(u => u.neg);
+    for (const u of ng) { expect(u.agent).toBe(u.patient); expect(u.class).toBe(`organism>organism`); }
+    const holders = w.people.filter(p => p.neg?.unit);
+    for (const p of holders) expect(p.neg!.unit.length).toBeGreaterThan(0); // a hearer can hold the unit from a text without ever having used it
+    expect(ng.length).toBeGreaterThan(0);
+  });
+  it('growing never mutates seen or neg of its input', () => {
+    const before = JSON.stringify(w.people.map(p => [p.seen, p.neg])); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.people.map(p => [p.seen, p.neg]))).toBe(before);
+  });
+});

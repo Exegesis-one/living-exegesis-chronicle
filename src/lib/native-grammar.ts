@@ -50,6 +50,8 @@ export interface NativeUtterance {
   displaced?: boolean; marked?: boolean; visit?: boolean; slipped?: boolean;
   /** The patient was left unsaid because the pair had settled on it (context-dependent compression). */
   elided?: boolean;
+  /** "X is not here": said of something both expected and cannot find. Agent and patient are the one thing. */
+  neg?: true;
   /** Store gained by each (understood) or health lost by the listener (misread), when a tool was in the utterance. */
   stake?: number;
 }
@@ -78,9 +80,27 @@ export function learnOrder(p: NativePerson, cls: string, lean: number, rate: num
   (p.order ??= {})[cls] = clampH(child ? next * CHILD_SHARPEN : next);
 }
 
-export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>) {
+/** Saying that something is not there (the first operator): when two who both expect an organism find it gone, a speaker names it, and the hearer reads absence from what they both see. Understood uses build up; past NEG_AT the speaker coins a short unit for "not", which the hearer takes up. Nothing here assigns it: it needs something that was there and is not. */
+export const NEG_CHANCE = 0.3, NEG_AT = 6;
+export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>, gone: string[] = []) {
   const r = rng(hash(`${w.descent.seed}:grammar:${w.ticks}`));
+  for (const k of present) if (kinds.get(k) === 'organism') { for (const p of [actor, listener]) (p.seen ??= {})[k] = w.ticks; }
   if (r() >= UTTER_CHANCE) return;
+  const expected = gone.filter(k => actor.known[k] && listener.known[k] && actor.seen?.[k] !== undefined && listener.seen?.[k] !== undefined);
+  if (expected.length && r() < NEG_CHANCE) {
+    const k = expected[Math.floor(r() * expected.length)]!, fk = actor.known[k]!.form, nu = actor.neg?.unit ?? '', lL = lensOf(w, listener), cls = classOf(kinds, k, k);
+    const understood = nu && listener.neg?.unit ? r() < lL.retention + RECALL_SLACK : r() < 0.4 + 0.4 * lL.credulity; // without a shared unit it is read from what they both see
+    (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent: k, patient: k, order: 'agent-first', form: nu ? [...fk, nu] : [...fk], compound: false, success: understood, class: cls, neg: true,
+      ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, k, actor.known[k]!.receiptId] });
+    if (understood) {
+      const na = (actor.neg ??= { unit: '', uses: 0 }), nl = (listener.neg ??= { unit: '', uses: 0 }); na.uses++; nl.uses++;
+      if (nu && !nl.unit) nl.unit = nu;
+      if (!na.unit && na.uses >= NEG_AT) { na.unit = fk[fk.length - 1] ?? ''; if (na.unit) { nl.unit ||= na.unit;
+        w.records.push({ id: `neg:${actor.id}:${w.ticks}`, parents: [k, e.id], step: w.ticks, domain: 'usage', process: 'a short unit coined for "not here"',
+          parts: ['template', 'tether'], values: { uses: na.uses }, reason: 'Two who expected something kept finding it gone and saying so; a speaker who had been understood that way often enough gave "gone" a unit of its own.' }); } }
+    }
+    return;
+  }
   const shared = present.filter(k => actor.known[k] && listener.known[k]);
   const absent = Object.keys(actor.known).filter(k => !listener.known[k] && !present.includes(k));
   const displaced = shared.length >= 1 && absent.length > 0 && r() < DISPLACE;
@@ -93,7 +113,7 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   // Settled topic: say only the new word and let the hearer supply the patient from what they both carry.
   if (!displaced) {
     const us = w.utterances ?? []; let prior = 0;
-    for (let i = us.length - 1, seen = 0; i >= 0 && seen < ELIDE_WINDOW; i--, seen++) { const o = us[i]!; if (o.patient !== pat || !o.success || o.elided) continue; if ((o.actor === actor.id && o.listener === listener.id) || (o.actor === listener.id && o.listener === actor.id)) prior += 2; else if (o.siteId === e.siteId) prior++; }
+    for (let i = us.length - 1, seen = 0; i >= 0 && seen < ELIDE_WINDOW; i--, seen++) { const o = us[i]!; if (o.patient !== pat || !o.success || o.elided || o.neg) continue; if ((o.actor === actor.id && o.listener === listener.id) || (o.actor === listener.id && o.listener === actor.id)) prior += 2; else if (o.siteId === e.siteId) prior++; }
     if (prior >= ELIDE_AFTER && r() < ELIDE_CHANCE) {
       const ok = r() < lL.retention + RECALL_SLACK, af = actor.known[agent]!.form;
       (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order: 'agent-first', form: [...af], compound: false, success: ok, class: cls, elided: true,
@@ -180,10 +200,10 @@ export function inheritOrder(parents: NativePerson[], id: string): Record<string
 export interface ClassReport { class: string; utterances: number; agree: number; lean: 'agent-first' | 'agent-second'; late: number }
 export interface GrammarReport { utterances: number; lateSuccess: number; earlySuccess: number; classes: ClassReport[]; settledClasses: number; compounds: number; compoundUses: number; settled: boolean;
   /** Utterances about things not present and how many taught a word; kinds with a marker among the living; marked and slipped and visitor utterances; classes where villages lean differently and the share of them that agree overall. */
-  displaced: number; markerKinds: number; marked: number; slipped: number; visits: number; divergentClasses: number }
+  negations: number; negUnits: number; displaced: number; markerKinds: number; marked: number; slipped: number; visits: number; divergentClasses: number }
 /** Whether conventions exist: late utterances mostly succeed, at least three relation classes have most living people leaning one way, and some pairs have been worn into compounds. */
 export function grammarReport(w: NativeCivilization): GrammarReport {
-  const us = w.utterances ?? [], alive = w.people.filter(p => p.diedAt === undefined);
+  const us = (w.utterances ?? []).filter(u => !u.neg), alive = w.people.filter(p => p.diedAt === undefined);
   const rate = (xs: NativeUtterance[]) => xs.length ? xs.filter(u => u.success).length / xs.length : 0;
   const count = new Map<string, number>(); for (const u of us) count.set(u.class, (count.get(u.class) ?? 0) + 1);
   const classes: ClassReport[] = [];
@@ -200,7 +220,7 @@ export function grammarReport(w: NativeCivilization): GrammarReport {
   const settledClasses = classes.filter(c => c.agree >= 0.75 && c.late >= 0.6).length;
   const mk = new Set<string>(); for (const p of alive) for (const [k, m] of Object.entries(p.markers ?? {})) if (m.unit && m.uses >= MARKER_AT) mk.add(k);
   let divergent = 0; for (const c of classes) { const tops = new Map<string, number>(); for (const p of alive) tops.set(p.siteId, (tops.get(p.siteId) ?? 0) + (orderHabit(p, c.class) >= 0 ? 1 : -1)); const signs = new Set([...tops.values()].filter(v => v !== 0).map(v => Math.sign(v))); if (signs.size > 1) divergent++; }
-  return { utterances: us.length, displaced: us.filter(x => x.displaced).length, markerKinds: mk.size, marked: us.filter(x => x.marked).length, slipped: us.filter(x => x.slipped).length, visits: us.filter(x => x.visit).length, divergentClasses: divergent, earlySuccess: early, lateSuccess: late, classes, settledClasses, compounds: compounds.size, compoundUses: uses, settled: us.length >= 100 && settledClasses >= 3 && late >= 0.6 && compounds.size >= 3 };
+  return { utterances: us.length, negations: (w.utterances ?? []).filter(u => u.neg).length, negUnits: new Set(alive.filter(p => p.neg?.unit).map(p => p.neg!.unit)).size, displaced: us.filter(x => x.displaced).length, markerKinds: mk.size, marked: us.filter(x => x.marked).length, slipped: us.filter(x => x.slipped).length, visits: us.filter(x => x.visit).length, divergentClasses: divergent, earlySuccess: early, lateSuccess: late, classes, settledClasses, compounds: compounds.size, compoundUses: uses, settled: us.length >= 100 && settledClasses >= 3 && late >= 0.6 && compounds.size >= 3 };
 }
 
 /** A successful contact about a word both know: count the use, and once it is common enough, wear it one unit shorter in both mouths. */
