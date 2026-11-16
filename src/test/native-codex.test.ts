@@ -15,7 +15,7 @@ describe('codex', () => {
   it('texts are samples of real, understood utterances by their author', () => {
     const rep = codexReport(w); expect(rep.texts).toBeGreaterThan(5);
     const eps = new Set(w.episodes.map(e => e.id)), us = new Map((w.utterances ?? []).map(u => [u.contactId, u]));
-    for (const t of w.codex!) for (const l of t.lines) { expect(eps.has(l.contactId)).toBe(true); if (!t.parentId) { const u = us.get(l.contactId); expect(u?.success).toBe(true); expect(u?.actor).toBe(t.author); } }
+    for (const t of w.codex!) for (const l of t.lines) { if (l.th) { expect(w.themes!.some(x => x.id === l.th)).toBe(true); continue; } expect(eps.has(l.contactId)).toBe(true); if (!t.parentId) { const u = us.get(l.contactId); expect(u?.success).toBe(true); expect(u?.actor).toBe(t.author); } }
   });
   it('every word a text taught still resolves to a contact episode', () => {
     const eps = new Set(w.episodes.map(e => e.id)), desc = new Set(w.descent.episodes.map(e => e.id));
@@ -180,5 +180,20 @@ describe('telling for a need', () => {
     const gifts = w.records.filter(r => r.id.startsWith('gift:')); expect(gifts.length).toBe(rep.gifts);
     for (const g of gifts) expect(g.values.given).toBeGreaterThan(0);
     for (const p of w.people) for (const gm of Object.values(p.telling ?? {})) expect(gm.ok).toBeLessThanOrEqual(gm.n);
+  });
+});
+
+describe('growing old and recurring scenes', () => {
+  const w = grow(23, 6144);
+  it('people die of age and the world turns over generations', () => {
+    expect(w.people.filter(p => p.cause === 'age').length).toBeGreaterThan(5);
+    expect(w.people.filter(p => p.bornAt !== undefined).length).toBeGreaterThan(30);
+  });
+  it('themed lines are not held: they cost no memory and are worked out in each mouth', () => {
+    const t = w.codex!.find(x => x.lines.some(l => l.th)); if (!t) return;
+    const withTh = { id: t.id, lines: t.lines }, without = { id: t.id, lines: t.lines.filter(l => !l.th) };
+    const p = w.people.find(x => x.diedAt === undefined)!;
+    expect(textCost(p, withTh, 0.6)).toBe(textCost(p, without, 0.6));
+    for (const th of w.themes ?? []) expect(th.authors).toBeGreaterThanOrEqual(3);
   });
 });

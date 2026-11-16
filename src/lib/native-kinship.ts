@@ -75,6 +75,16 @@ const clamp = (x: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
 const stateOf = (w: NativeCivilization, p: NativePerson) => { ensureGenome(w, p); p.mood ??= 0; p.health ??= 1; p.store ??= 0; return p as NativePerson & { mood: number; health: number; store: number; genes: number[]; plastic: number[] }; };
 
 /** Called once per contact: moods, health and stores move through each person's dispositions; warmth is kept; bonds, children, buds and deaths may follow. */
+/** Growing old (Gompertz, scaled to this world's own childhood: a child is learning for LEARNING_PERIOD ticks, as a human child is for about fifteen years, so a tick is about 0.03 years): the risk of dying rises exponentially with age, and the risk accrued since she was last looked at is taken in one draw. Without it nobody died of age and a world turned over only five generations in a hundred thousand contacts. */
+export const SENESCENCE = { on: true, A: 3e-5 * 15 / LEARNING_PERIOD, B: 0.085 * 15 / LEARNING_PERIOD };
+const birthOf = (p: NativePerson) => p.bornAt ?? -(LEARNING_PERIOD + hash(`${p.id}:age`) % (2 * LEARNING_PERIOD)); // the first generation were already grown when the record began
+function senesce(w: NativeCivilization, p: NativePerson, er: () => number): boolean {
+  if (!SENESCENCE.on) return false;
+  const born = birthOf(p), a0 = p.agedTo !== undefined ? p.agedTo - born : Math.max(0, -born), a1 = w.ticks - born; p.agedTo = w.ticks;
+  if (a1 <= a0) return false;
+  const H = (SENESCENCE.A / SENESCENCE.B) * (Math.exp(SENESCENCE.B * a1) - Math.exp(SENESCENCE.B * a0));
+  return er() < 1 - Math.exp(-H);
+}
 export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: string, listenerId: string, e: NativeReceipt, r: () => number) {
   const rp = w.descent.reproduction; if (!rp) return;
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
@@ -104,8 +114,9 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
     relax(p); p.health = Math.min(p.health, healthCeiling(p));
     // Death: wounds or hunger that a body could not mend.
-    if (p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
-      p.diedAt = w.ticks; p.cause = p.store <= 0.02 ? 'hunger' : 'wounds';
+    const aged = senesce(w, p, er);
+    if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
+      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds';
       for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }

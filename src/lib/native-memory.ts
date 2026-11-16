@@ -66,7 +66,8 @@ export const levelOf = (p: NativePerson, id: string, retention: number) =>
   Math.min(LEVEL_BASE + Math.floor(LEVEL_RETENTION * retention), Math.floor(Math.log1p(p.mem?.t[textRef(id)]?.n ?? 0) / Math.log(REHEARSAL_BASE)));
 /** Slots a held text takes in this person's memory. */
 export function textCost(p: NativePerson, t: { id: string; lines: readonly unknown[] }, retention: number): number {
-  const lines = Math.max(1, t.lines.length); return Math.max(1, Math.ceil(lines / Math.pow(spanOf(retention), levelOf(p, t.id, retention))));
+  const lines = Math.max(1, (t.lines as readonly { th?: string }[]).filter(l => !l.th).length); // a line that follows from a theme is not held, it is worked out again in each telling
+  return Math.max(1, Math.ceil(lines / Math.pow(spanOf(retention), levelOf(p, t.id, retention))));
 }
 /** Slots in use (words plus texts) and the person's capacity. */
 export function memoryUse(w: NativeCivilization, p: NativePerson, byId: Map<string, { id: string; lines: readonly unknown[] }> = new Map((w.codex ?? []).map(t => [t.id, t]))) {

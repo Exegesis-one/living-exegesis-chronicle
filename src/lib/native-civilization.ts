@@ -65,6 +65,8 @@ export interface NativePerson {
   /** Set for anyone born after the founding (native-kinship.ts): the contact tick, their parents, and for a clone the founder of its line. Founders need no entry. */
   bornAt?: number; parentIds?: string[]; lineId?: string;
   /** How the days have gone for them (native-kinship.ts): -1..1 mood, 0..1 health, a store of what they have gathered, and when they last had a child. */
+  /** The tick up to which the risk of dying of age has been taken (native-kinship.ts). */
+  agedTo?: number;
   mood?: number; health?: number; store?: number; lastBirth?: number;
   /** Genome (native-temperament.ts loci), how a life has bent its expression, and a death if one came. */
   genes?: number[]; plastic?: number[]; diedAt?: number; cause?: string;
@@ -119,6 +121,8 @@ export interface NativeCivilization {
   /** Communal tellings and each settlement's curated canon of them (native-codex.ts). */
   /** The inputs person state is made of, in order (native-log.ts); rebuilt into state by native-fold.ts. */
   inputs?: import('./native-log').Input[]; inscribed?: import('./native-fold').Inscribed;
+  /** Recurring scenes the tellers share (native-codex.ts). */
+  themes?: import('./native-codex').Theme[];
   gatherings?: import('./native-codex').Gathering[]; curated?: Record<string, import('./native-codex').Curated[]>;
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index';
@@ -272,7 +276,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.order ? { order: { ...p.order } } : {}), ...(p.telling ? { telling: Object.fromEntries(Object.entries(p.telling).map(([k, g]) => [k, { ...g }])) } : {}), ...(p.expect ? { expect: Object.fromEntries(Object.entries(p.expect).map(([k, e]) => [k, { ...e }])) } : {}), ...(p.broke ? { broke: { ...p.broke } } : {}), ...(p.neg ? { neg: { ...p.neg } } : {}),  ...(p.texts ? { texts: [...p.texts] } : {}), ...(p.skills ? { skills: [...p.skills] } : {}), ...(p.reading ? { reading: Object.fromEntries(Object.entries(p.reading).map(([k, v]) => [k, { ...v }])) } : {}), ...(p.canon ? { canon: { ...p.canon } } : {}), ...(p.argue ? { argue: Object.fromEntries(Object.entries(p.argue).map(([k, g]) => [k, { ...g }])) } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.rules ? { rules: input.rules.map(x => ({ ...x, ...(x.excused ? { excused: { ...x.excused } } : {}) })) } : {}), ...(input.inputs ? { inputs: input.inputs.map(x => [...x]) } : {}), ...(input.inscribed ? { inscribed: structuredClone(input.inscribed) } : {}), ...(input.gatherings ? { gatherings: input.gatherings.map(g => ({ ...g, why: [...g.why], attendees: [...g.attendees] })) } : {}), ...(input.curated ? { curated: Object.fromEntries(Object.entries(input.curated).map(([k, v]) => [k, v.map(e => ({ ...e }))])) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
+    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.rules ? { rules: input.rules.map(x => ({ ...x, ...(x.excused ? { excused: { ...x.excused } } : {}) })) } : {}), ...(input.inputs ? { inputs: input.inputs.map(x => [...x]) } : {}), ...(input.themes ? { themes: input.themes.map(t => ({ ...t })) } : {}), ...(input.inscribed ? { inscribed: structuredClone(input.inscribed) } : {}), ...(input.gatherings ? { gatherings: input.gatherings.map(g => ({ ...g, why: [...g.why], attendees: [...g.attendees] })) } : {}), ...(input.curated ? { curated: Object.fromEntries(Object.entries(input.curated).map(([k, v]) => [k, v.map(e => ({ ...e }))])) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
