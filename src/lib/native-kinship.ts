@@ -23,6 +23,17 @@ import { courtshipReception, reproductiveMorphology, reproductiveEstablishment }
 
 export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number }
 export const CLIMATE_LAND = 0.9, CLIMATE_LAT = 0.3;
+/** Coefficient of relationship between two people from the recorded tree: for each common ancestor, 1/2 to the power of the steps through it from each (parent and child 1/2, full siblings 1/2, half siblings 1/4, cousins 1/8). Founders have no recorded ancestors, so they are unrelated. */
+export function relatedness(w: NativeCivilization, aId: string, bId: string): number {
+  if (aId === bId) return 1;
+  const by = new Map(w.people.map(p => [p.id, p])), climb = (id: string) => { const m = new Map<string, number>([[id, 1]]); let layer = [id]; for (let d = 1; d <= 6 && layer.length; d++) { const next: string[] = []; for (const x of layer) for (const par of by.get(x)?.parentIds ?? []) { m.set(par, (m.get(par) ?? 0) + 0.5 ** d); next.push(par); } layer = next; } return m; };
+  const A = climb(aId), B = climb(bId); let r = 0; for (const [id, x] of A) { const y = B.get(id); if (y) r += x * y; }
+  return Math.min(1, r);
+}
+/** Those raised in one household lose their attraction to one another (Westermarck 1891; Wolf 1995): the aversion follows the recorded relationship, full at 1/2. Children are born into their parents' household, so every recorded kin pair counts as co-reared (engine posit). */
+export const kinAversion = (w: NativeCivilization, aId: string, bId: string) => Math.min(1, 2 * relatedness(w, aId, bId));
+/** What a child of close kin pays (inbreeding depression; Bittles & Neel 1994): health at birth falls with the parents' relatedness (engine posit, 0.8 per unit). */
+export const INBREEDING_COST = 0.8;
 export const SAFETY_CEILING = 30, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
@@ -96,7 +107,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       open.endedAt = w.ticks;
       w.records.push({ id: `bond-lapsed:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id], step: w.ticks, domain: 'usage', process: 'a bond lapsed', parts: ['tether'], values: { warmth: aff[ab] ?? 0 }, reason: 'Warmth soured between two who had chosen to live among one another.' });
     }
-  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2)) {
+  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (1 - kinAversion(w, a.id, b.id))) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
     if (moved) mover.siteId = stays.siteId;
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
@@ -121,7 +132,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     let name = word.form.units.join(' ');
     for (let k = 0; taken.has(name) && k < 64; k++) name = `${name} ${word.form.units[k % word.form.units.length] ?? 'a'}`; // own-syllable epithet until contrastive
     w.people.push({ id, name, nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
-      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
+      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: parents.length === 2 ? clamp(1 - INBREEDING_COST * relatedness(w, parents[0]!.id, parents[1]!.id), 0.2, 1) : 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');

@@ -81,3 +81,9 @@ Recall is reconstructive: rehearsal protects a story, an unrehearsed one can los
 5. **People.** The sapient lineage's own `exchange` decides whether its people have sexes (a world can be mixed overall yet have a clonal sapient line, as seed 1291 does); its evolved display and provisioning set what a body can carry; which sex bears the signal is fixed where the line's mating arose (engine posit) and the gap widens with the evolved display.
 
 Measured: 150 seeds stall at the same rate as before (1 in 150, same seed). Seed 42 (previously rescued) now stalls: its eaters lose manipulation. Not yet in the chain: body-size dimorphism, mate choice by the choosier sex, parental care that changes survival in the world, plant and animal individuals on sites.
+
+
+## Resident histories, family trees and kin avoidance
+
+- `native-history.ts` assembles every resident's recorded history (birth, kin, bonds, life events, contacts, witnessed and warned episodes, inner episodes) into a timeline, a family tree up and down five generations, and an interaction map (people, places, features). `PersonHistory.tsx` shows it on each resident's page. The eight founders are roots: no earlier ancestry is recorded for them.
+- Kin avoidance (`native-kinship.ts`): `relatedness` sums 0.5^steps over common ancestors in the recorded tree. Bond formation is multiplied by `1 - min(1, 2r)` (Westermarck 1891, co-rearing proxied by recorded kinship), and a child's birth health is `1 - 0.8r` of its parents (inbreeding depression). Both are engine posits.
