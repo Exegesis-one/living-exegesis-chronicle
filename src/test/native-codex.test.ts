@@ -15,7 +15,7 @@ describe('codex', () => {
   it('texts are samples of real, understood utterances by their author', () => {
     const rep = codexReport(w); expect(rep.texts).toBeGreaterThan(5);
     const eps = new Set(w.episodes.map(e => e.id)), us = new Map((w.utterances ?? []).map(u => [u.contactId, u]));
-    for (const t of w.codex!) for (const l of t.lines) { if (l.th) { expect(w.themes!.some(x => x.id === l.th)).toBe(true); continue; } expect(eps.has(l.contactId)).toBe(true); if (!t.parentId) { const u = us.get(l.contactId); expect(u?.success).toBe(true); expect(u?.actor).toBe(t.author); } }
+    for (const t of w.codex!) for (const l of t.lines) { if (l.th) { expect(w.themes!.some(x => x.id === l.th)).toBe(true); continue; } if (l.fb) { expect(w.lifeEvents!.some(e => e.id === l.contactId)).toBe(true); continue; } expect(eps.has(l.contactId)).toBe(true); if (!t.parentId) { const u = us.get(l.contactId); expect(u?.success).toBe(true); expect(u?.actor).toBe(t.author); } }
   });
   it('every word a text taught still resolves to a contact episode', () => {
     const eps = new Set(w.episodes.map(e => e.id)), desc = new Set(w.descent.episodes.map(e => e.id));
@@ -207,5 +207,15 @@ describe('metanarrative', () => {
     for (const s of g.steps.slice(1)) expect(by.get(s.id)!.parentId).toBeDefined();
     expect(genealogy(w, g.id)!.held).toBeLessThanOrEqual(g.lines);
     for (const arr of [m.seedMix, m.storyMix]) expect(Object.values(arr).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 1);
+  });
+});
+
+describe('fables', () => {
+  const w = grow(23, 2048);
+  it('are told from real life events, and a heard harm becomes an expectation', () => {
+    const fs = w.codex!.filter(t => t.kind === 'fable'); expect(fs.length).toBeGreaterThan(0);
+    const ev = new Map(w.lifeEvents!.map(e => [e.id, e]));
+    for (const t of fs) for (const l of t.lines) { const e = ev.get(l.contactId)!; expect(e).toBeDefined(); expect(l.fb!.k === 'harm' ? e.kind === 'wound' : true).toBe(true); }
+    expect(w.people.some(p => Object.keys(p.expect ?? {}).some(k => /^(exposure|the hunt|foul water)>harm$/.test(k)))).toBe(true);
   });
 });
