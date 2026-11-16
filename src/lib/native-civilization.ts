@@ -66,6 +66,8 @@ export interface NativePerson {
   attach?: number; resent?: number; willShift?: number; imprinted?: boolean;
   /** Times each held story has been gone over alone (native-inner.ts). */
   rehearsed?: Record<string, number>;
+  /** Grievances held against particular others (native-grievance.ts). */
+  grudge?: Record<string, number>;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[];
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -238,7 +240,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
+    people: input.people.map(p => ({ ...p, ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
     bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));

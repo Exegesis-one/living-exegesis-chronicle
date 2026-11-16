@@ -23,7 +23,7 @@ export function shapeAttachment(p: NativePerson, went: number, young: boolean): 
   if (p.bornAt !== undefined && !p.imprinted) { p.imprinted = true; return true; }
   return false;
 }
-export function fadeCharacter(p: NativePerson) { if (p.resent) p.resent *= RESENT_FADE; if (p.willShift) p.willShift *= WILL_FADE; }
+export function fadeCharacter(p: NativePerson) { if (p.resent) p.resent *= RESENT_FADE; if (p.grudge) for (const k of Object.keys(p.grudge)) { p.grudge[k]! *= RESENT_FADE; if (p.grudge[k]! < 0.01) delete p.grudge[k]; } if (p.willShift) p.willShift *= WILL_FADE; }
 /** Would this visitor try to take from this host? A drive built of will, distrust and need. */
 export function attemptScore(w: NativeCivilization, visitor: NativePerson, hostStore: number): number {
   const need = Math.min(1, Math.max(0, (hostStore - (visitor.store ?? 0)) / (hostStore + 0.1)));

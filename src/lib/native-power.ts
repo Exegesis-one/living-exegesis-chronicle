@@ -114,7 +114,10 @@ export function craftBySite(w: NativeCivilization) {
 }
 
 /** A state-changing event in one life. Kept sparse on purpose: these are the only things that alter a person's traits, so they are what a braid must remember. */
-export interface LifeEvent { id: string; tick: number; kind: 'wound' | 'craft' | 'imprint' | 'recall' | 'anticipate' | 'brood' | 'witness' | 'warn'; personId: string; siteId: string; other?: string; ref?: string; value: number }
+export interface LifeEvent { id: string; tick: number; kind: 'wound' | 'craft' | 'imprint' | 'recall' | 'anticipate' | 'brood' | 'witness' | 'warn' | 'grievance' | 'deed'; personId: string; siteId: string; other?: string; ref?: string; value: number }
 export function noteLife(w: NativeCivilization, kind: LifeEvent['kind'], p: NativePerson, value: number, other?: string, ref?: string) {
-  (w.lifeEvents ??= []).push({ id: `${kind}:${w.ticks}:${p.id}`, tick: w.ticks, kind, personId: p.id, siteId: p.siteId, ...(other ? { other } : {}), ...(ref ? { ref } : {}), value: Math.round(value * 1000) / 1000 });
+  const evs = (w.lifeEvents ??= []); let id = `${kind}:${w.ticks}:${p.id}`;
+  // Several of one kind can fall to one person in one tick (two slights, two deeds): keep every id unique.
+  for (let n = 1, i = evs.length - 1; i >= 0 && evs[i]!.tick === w.ticks; i--) if (evs[i]!.id === id) { id = `${kind}:${w.ticks}:${p.id}:${++n}`; i = evs.length; }
+  evs.push({ id, tick: w.ticks, kind, personId: p.id, siteId: p.siteId, ...(other ? { other } : {}), ...(ref ? { ref } : {}), value: Math.round(value * 1000) / 1000 });
 }

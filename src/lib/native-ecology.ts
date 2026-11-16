@@ -10,6 +10,7 @@ import { weatherAt } from './hydrology';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { express } from './native-temperament';
 import { noteLife } from './native-power';
+import { deed } from './native-grievance';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -103,8 +104,8 @@ export function stepEcology(w: NativeCivilization) {
       const tend = e.access.some(a => a.kind === 'tending'), herd = e.access.some(a => a.kind === 'herding');
       const kp = c01(e.kp * (tend ? 1.25 : 1), 1), gp = 0.3 * e.soil * (0.4 + heat) * (tend ? 1.7 : 1), seedIn = 0.008 * e.soil; // seed and stock arrive from beyond the site
       e.plants = c01(e.plants + seedIn + gp * (e.plants + 0.02) * (1 - e.plants / Math.max(0.05, kp)) - 0.1 * e.herb * e.plants, 1);
-      e.herb = c01(e.herb + 0.004 * e.plants + (0.12 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.25) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
-      e.pred = c01(e.pred + 0.002 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.2) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
+      e.herb = c01(e.herb + 0.012 * e.plants + (0.2 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.1) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
+      e.pred = c01(e.pred + 0.004 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.12) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
       e.pain *= 0.9;
       for (const k of ['soil', 'surface', 'dirt', 'plants', 'herb', 'pred', 'pain'] as const) e[k] = r4(e[k]);
     }
@@ -140,7 +141,7 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > 0.05;
   if (!hunter) { e.plants = r4(c01(e.plants - 0.004)); e.gathered++; eco.stats.gathers++; return 0.25 + 1.0 * e.plants; }
   e.hunted++; eco.stats.hunts++;
-  if (r() < 0.3 + 0.4 * man) { e.herb = r4(c01(e.herb - 0.012)); return 0.1 + 1.8 * e.herb; }
+  if (r() < 0.3 + 0.4 * man) { e.herb = r4(c01(e.herb - 0.012)); if (r() < 0.25) deed(w, p, 0.01); return 0.1 + 1.8 * e.herb; }
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   if (r() < 0.25 * (1 + e.pred) * (1.2 - res)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); noteLife(w, 'wound', p, 0.3); }
   return 0.1;
@@ -180,7 +181,7 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
   if (!open.length) return;
   const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
   e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] });
-  e.pain = 0;
+  e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
     parts: ['tether', 'compartment'], values: { soil: e.soil, dirt: e.dirt, plants: e.plants, herd: e.herb }, reason: WHY[kind] });
 }

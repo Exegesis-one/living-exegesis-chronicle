@@ -10,6 +10,7 @@
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
+import { tellGrievance } from './native-grievance';
 import { LEARNING_PERIOD } from './native-power';
 
 /** Chance a contact between two who share two present things also carries a two-word utterance. */
@@ -124,6 +125,7 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   }
   if (marked) { mkA!.uses++; mkL!.uses++; }
   if (understood) {
+    tellGrievance(w, actor, listener, u.id, r);
     if (!marked) { learnOrder(actor, cls, lean, WIN * speed, w.ticks); learnOrder(listener, cls, lean, WIN * hear, w.ticks); }
     const mk = (p: NativePerson) => { const m = ((p.markers ??= {})[pk] ??= { unit: '', uses: 0 }); if (!marked) m.uses++; return m; };
     const ma = mk(actor), ml = (listener.markers?.[pk] ? mk(listener) : undefined);

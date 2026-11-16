@@ -31,10 +31,21 @@ function audit(seed: number, ticks: number) {
     const t = (k: string, has: boolean, grounded: boolean) => { if (has) { trace[k]![0]!++; if (grounded) trace[k]![1]!++; } };
     t('scars', (p.scars ?? 0) > 0, evt(p, 'wound')); t('craft', craftOf(p) > 0, evt(p, 'craft')); t('attach', p.attach !== undefined && p.attach !== 0.5, evt(p, 'imprint') || p.bornAt === undefined);
     const tk = (w.takings ?? []).some(x => x.takerId === p.id || x.hostId === p.id);
-    t('will', (p.willShift ?? 0) !== 0, tk); t('resent', (p.resent ?? 0) > 0, tk);
+    t('will', (p.willShift ?? 0) !== 0, tk || evt(p, 'deed')); t('resent', (p.resent ?? 0) > 0, tk || evt(p, 'grievance'));
   }
   const mean = (f: (p: NativePerson) => number) => +(alive.reduce((s, p) => s + f(p), 0) / alive.length).toFixed(2);
-  return { seed, ticks, alive: alive.length, born: alive.filter(p => p.bornAt !== undefined).length,
+  // The newer layers: a living from water and food, spoken language, descent, and character.
+  const byId = new Map(w.people.map(p => [p.id, p])), depth = (p: NativePerson, d = 0): number => d > 12 ? d : Math.max(d, ...((p.parentIds ?? []).map(id => byId.get(id)).filter((x): x is NativePerson => !!x).map(q => depth(q, d + 1))));
+  const speaker = new Set((w.utterances ?? []).flatMap(u => [u.actor, u.listener])), devisers = new Set(Object.values(w.eco?.sites ?? {}).flatMap(s => s.access.map(a => a.by)));
+  const sites = Object.values(w.eco?.sites ?? {}), living = alive.map(p => w.eco?.sites[p.siteId]);
+  const evCount = (p: NativePerson, k: string) => (w.lifeEvents ?? []).filter(l => l.personId === p.id && l.kind === k).length;
+  const extra = {
+    living: { sitesWithPractice: sites.filter(x => x.access.length).length, practiceKinds: [...new Set(sites.flatMap(x => x.access.map(a => a.kind)))].sort(), peopleAtSiteWithPractice: living.filter(x => x && x.access.length).length, devisers: devisers.size, withDeed: alive.filter(p => evCount(p, 'deed')).length, foodWebAlive: sites.filter(x => x.plants > 0.02 && x.herb > 0.005).length + '/' + sites.length, stats: w.eco?.stats },
+    language: { spoke: alive.filter(p => speaker.has(p.id)).length, meanUtterances: mean(p => (w.utterances ?? []).filter(u => u.actor === p.id).length), withOrderHabit: alive.filter(p => Object.keys(p.order ?? {}).length).length, withCompound: alive.filter(p => Object.values(p.compounds ?? {}).some(c => c.form.length)).length, withMarker: alive.filter(p => Object.values(p.markers ?? {}).some(m => m.unit)).length, displacedLearned: alive.filter(p => Object.values(p.known).some(k => k.heard)).length },
+    lineage: { maxGenerations: Math.max(...alive.map(p => depth(p))), withKnownParents: alive.filter(p => (p.parentIds ?? []).length).length, withChildren: alive.filter(p => w.people.some(c => (c.parentIds ?? []).includes(p.id))).length, founders: alive.filter(p => p.bornAt === undefined).length },
+    character: { withGrudge: alive.filter(p => Object.keys(p.grudge ?? {}).length).length, resentSd: +sd(alive.map(p => resentOf(p))).toFixed(3), willSd: +sd(alive.map(p => willOf(w, p))).toFixed(3), grievances: (w.lifeEvents ?? []).filter(l => l.kind === 'grievance').length, deeds: (w.lifeEvents ?? []).filter(l => l.kind === 'deed').length },
+  };
+  return { seed, ticks, ...extra, alive: alive.length, born: alive.filter(p => p.bornAt !== undefined).length,
     distinctness: { dims: NAMES.length, varyingDims: varying.length, flat: live.filter(x => x.sd < 0.05).map(x => x.n), meanNearestNeighbour: +(nearest.reduce((a, b) => a + b, 0) / nearest.length).toFixed(3), nearTwins: nearest.filter(d => d < 0.15).length },
     biography: { meanLifeEventKinds: mean(p => kinds(p.id).size), withNoLifeEvent: alive.filter(p => !kinds(p.id).size).length, meanKnownReferents: mean(p => Object.keys(p.known).length) },
     interpretation: { meanPositKinds: mean(p => posits(p).size), withSelfAscription: alive.filter(p => [...posits(p)].some(x => x.endsWith('self'))).length, withEtiology: alive.filter(p => (p.etiologies ?? []).length).length,
@@ -48,5 +59,5 @@ function audit(seed: number, ticks: number) {
     traceable: Object.fromEntries(Object.entries(trace).map(([k, [n, g]]) => [k, n ? `${g}/${n}` : 'none'])),
   };
 }
-const seeds = (process.argv[2] ?? '23,7,11').split(',').map(Number), ticks = Number(process.argv[3] ?? 2000);
+const seeds = (process.argv[2] ?? '23,53,13,26,17,48,52,55,50,38').split(',').map(Number), ticks = Number(process.argv[3] ?? 4096);
 for (const s of seeds) console.log(JSON.stringify(audit(s, ticks)));
