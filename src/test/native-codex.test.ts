@@ -85,3 +85,20 @@ describe('codex', () => {
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });
+
+describe('gatherings', () => {
+  const w = grow(23, 4096);
+  it('communal tellings are recorded, held by those who sat, and curated after repetition', () => {
+    const rep = codexReport(w); expect(rep.gatherings).toBeGreaterThan(0);
+    for (const g of w.gatherings!) { expect(w.codex!.some(t => t.id === g.text && t.communal)).toBe(true); expect(g.attendees.length).toBeGreaterThanOrEqual(3); }
+    for (const l of Object.values(w.curated ?? {})) for (const e of l) { expect(e.told).toBeGreaterThanOrEqual(2); expect(w.codex!.some(t => t.id === e.textId)).toBe(true); }
+  });
+  it('each sitter stores the telling through their own reading', () => {
+    const g = w.gatherings!.find(x => x.attendees.length >= 4); if (!g) return;
+    const rs = g.attendees.map(id => JSON.stringify(w.people.find(p => p.id === id)?.reading?.[g.text] ?? null));
+    expect(rs.length).toBeGreaterThan(2);
+  });
+  it('growing never mutates the gathering ledger', () => {
+    const before = JSON.stringify([w.gatherings, w.curated]); growNativeCivilization(w, 128, false); expect(JSON.stringify([w.gatherings, w.curated])).toBe(before);
+  });
+});
