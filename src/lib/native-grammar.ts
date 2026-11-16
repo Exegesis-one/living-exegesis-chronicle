@@ -63,7 +63,8 @@ export function orderHabit(p: NativePerson, cls: string): number {
 /** A relation's class: the kinds of the two things (a tool on ground, a body on an organism...). Each class settles its own order, so one world can say tool-first for one relation and tool-last for another. */
 export const classOf = (kinds: Map<string, string>, agent: string, patient: string) => `${kinds.get(agent) ?? 'thing'}>${kinds.get(patient) ?? 'thing'}`;
 
-const keyOf = (agent: string, patient: string) => `${agent}>${patient}`;
+/** Chunking follows co-occurrence, not order: two words said together count as one pair whichever came first. */
+const keyOf = (agent: string, patient: string) => agent < patient ? `${agent}>${patient}` : `${patient}>${agent}`;
 /** Wear: where two words meet the speaker drops the closing unit of the first when it has more than one. */
 const wear = (first: string[], second: string[]) => [...(first.length > 1 ? first.slice(0, -1) : first), ...second];
 
@@ -133,7 +134,7 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   // A visitor takes on the host's order; the host barely moves (the guest accommodates).
   if (visit) learnOrder(actor, cls, hL >= 0 ? 1 : -1, 0.15 * speed, w.ticks);
   // Overhearing: children at the site pick the order up from adults talking, without being addressed.
-  for (const c of w.people) if (c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR) learnOrder(c, cls, lean, WIN, w.ticks);
+  for (const c of w.people) if (c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR) { learnOrder(c, cls, lean, WIN, w.ticks); if (understood && !marked && !displaced) { const cc = ((c.compounds ??= {})[key] ??= { form: [], uses: 0, receiptId: u.id }); cc.uses++; } }
   if (usedCompound) { if (!recalled) { const t = listener.compounds![key]!; t.uses = Math.max(0, t.uses - 1); return; } mine!.uses++; listener.compounds![key]!.uses++; return; }
   if (displaced) {
     // Context teaches: the listener knows the patient and read the order, so the unfamiliar word is taken to be the other thing named.
