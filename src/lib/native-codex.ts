@@ -12,20 +12,21 @@ import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
 import { touch, link, SAL_FIRST } from './native-memory';
+import { settle, formRules, composeLaw, hearLaw } from './native-argument';
 import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, keyOf } from './native-grammar';
 
 export const TALK_CHANCE = 0.15, YOUNG_BOOST = 3, COMMENT_CHANCE = 0.25;
 export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_CAP = 240, CORRUPT = 0.06, SAL_TEXT = 0.4, SAL_RECITED = 0.1;
 /** How hard a hearing of each kind pushes the hearer's order habit; a manual says it outright. */
-export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6 } as const;
+export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6, law: 0 } as const;
 export type TextKind = keyof typeof TEXT_RATE;
 
 export interface CodexLine { agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; fa: string[]; fp: string[]; form: string[]; compound: boolean; marked: boolean; pk: string; contactId: string }
-export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number }
+export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string }
 /** How one person holds one line differently from the text: forgot it, say it the other way round, or heard a unit wrong. */
 export interface LineDev { x?: true; o?: CodexLine['order']; f?: string[] }
 /** What a person has heard of each kind (a hearing in childhood counts double), the words they got only from texts, and times they met someone who read a text differently. Read by lensOf. */
-export interface Canon { song: number; myth: number; manual: number; words: number; disputes: number }
+export interface Canon { song: number; myth: number; manual: number; words: number; disputes: number; wins?: number; law?: number }
 
 const lineOf = (w: NativeCivilization, a: NativePerson, kinds: Map<string, string>, u: NonNullable<NativeCivilization['utterances']>[number]): CodexLine | undefined => {
   const fa = a.known[u.agent]?.form, fp = a.known[u.patient]?.form; if (!fa || !fp) return;
@@ -59,7 +60,7 @@ function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: (
   (w.codex ??= []).push(v); return v;
 }
 
-const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && (a?.f ?? l.form).join('|') === (b?.f ?? l.form).join('|');
+export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && (a?.f ?? l.form).join('|') === (b?.f ?? l.form).join('|');
 export const canonOf = (p: NativePerson): Canon => (p.canon ??= { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 });
 export const readingOf = (p: NativePerson, id: string): Record<number, LineDev> => ((p.reading ??= {})[id] ??= {});
 
@@ -80,6 +81,7 @@ function interpret(w: NativeCivilization, h: NativePerson, t: CodexText, r: () =
 
 /** What one hearing leaves in one hearer, through their reading. Returns how many things were newly taught. */
 function hear(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => number): number {
+  if (t.kind === 'law') return hearLaw(w, h, t, r);
   interpret(w, h, t, r);
   const lens = lensOf(w, h), rd = readingOf(h, t.id), child = juvenile(h, w.ticks), cn = canonOf(h); let taught = 0;
   cn[t.kind] += child ? 2 : 1;
@@ -114,12 +116,14 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => num
 /** Two who hold the same text meet: where their readings differ one may yield to the other (the more open, trusting and less sceptical is likelier to), or both keep their own, which they remember as a dispute; the firmer may then set down a commentary that keeps their reading. */
 function talk(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => number) {
   const shared = (a.texts ?? []).filter(id => (b.texts ?? []).includes(id)); if (!shared.length || r() >= TALK_CHANCE) return;
-  const t = (w.codex ?? []).find(x => x.id === shared[Math.floor(r() * shared.length)]!); if (!t) return;
+  const t = (w.codex ?? []).find(x => x.id === shared[Math.floor(r() * shared.length)]!); if (!t || t.kind === 'law') return;
   const la = lensOf(w, a), lb = lensOf(w, b), ra = readingOf(a, t.id), rb = readingOf(b, t.id);
   const ya = 0.4 * (0.5 + la.openness) * (1 - la.skepticism), yb = 0.4 * (0.5 + lb.openness) * (1 - lb.skepticism);
   let clash = 0;
   t.lines.forEach((l, i) => {
     if (sameDev(l, ra[i], rb[i])) return;
+    if (settle(w, a, b, t, i, r)) return;
+    // No way of settling it worked (or either knew): the old spontaneous yielding, if any.
     if (r() < ya) { if (rb[i]) ra[i] = { ...rb[i]! }; else delete ra[i]; }
     else if (r() < yb) { if (ra[i]) rb[i] = { ...ra[i]! }; else delete rb[i]; }
     else clash++;
@@ -148,7 +152,9 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
         parts: ['template', 'tether'], values: { lines: t.lines.length }, reason: 'What a speaker has been understood saying is gathered into a fixed text, so it can be performed again without her.' });
     }
   }
+  formRules(w);
   talk(w, actor, listener, r);
+  if ((w.codex?.length ?? 0) < TEXT_CAP && r() < COMPOSE_CHANCE) { const law = composeLaw(w, actor, r); if (law) { (w.codex ??= []).push(law); actor.texts = [...(actor.texts ?? []), law.id]; w.records.push({ id: law.id, parents: [actor.id], step: w.ticks, domain: 'usage', process: `a rule for settling disputes set down as a law (${law.rule})`, parts: ['template', 'tether'], values: {}, reason: 'A way of settling disputes that the village already follows is set down so children can learn it.' }); } }
   const held = actor.texts ?? []; if (!held.length || r() >= PERFORM_CHANCE * (juvenile(listener, w.ticks) ? YOUNG_BOOST : 1)) return;
   const byId = new Map((w.codex ?? []).map(t => [t.id, t])), t0 = byId.get(held[Math.floor(r() * held.length)]!); if (!t0) return;
   const t = slip(w, t0, actor, r);
@@ -165,7 +171,7 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
 
 export interface CodexReport { disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number }
 export function codexReport(w: NativeCivilization): CodexReport {
-  const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
+  const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0, law: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
   const held = new Map<string, number>(); for (const p of w.people) for (const id of p.texts ?? []) held.set(id, (held.get(id) ?? 0) + 1);
   let readings = 0, distinct = 0;
   for (const t of cx) { const rs = w.people.filter(p => p.reading?.[t.id]).map(p => JSON.stringify(Object.entries(p.reading![t.id]!))); if (rs.length >= 3) { readings += rs.length; distinct += new Set(rs).size; } }

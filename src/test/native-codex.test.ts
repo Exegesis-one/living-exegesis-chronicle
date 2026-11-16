@@ -4,6 +4,7 @@ import { emptyAmnesiac } from '@/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
 import { codexReport } from '@/lib/native-codex';
 import { lensOf } from '@/lib/native-inner';
+import { argumentReport } from '@/lib/native-argument';
 
 const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, Math.min(512, ticks - d), false); return w; };
 
@@ -35,6 +36,15 @@ describe('codex', () => {
     const p = w.people.find(x => (x.canon?.myth ?? 0) + (x.canon?.manual ?? 0) >= 3)!; expect(p).toBeDefined();
     const bare = { ...p, canon: undefined }; expect(lensOf(w, p).credulity !== lensOf(w, bare).credulity || lensOf(w, p).reflexivity !== lensOf(w, bare).reflexivity || lensOf(w, p).skepticism !== lensOf(w, bare).skepticism).toBe(true);
     expect(codexReport(w).fromTexts).toBeGreaterThan(50);
+  });
+  it('ways of settling a dispute are tried, kept by their success and taught', () => {
+    const rep = argumentReport(w); expect(rep.users).toBeGreaterThan(3); expect(rep.moves.length).toBeGreaterThan(1);
+    for (const p of w.people) for (const g of Object.values(p.argue ?? {})) { expect(g.ok).toBeLessThanOrEqual(g.n); expect(g.n).toBeGreaterThanOrEqual(0); }
+    expect(rep.moves.some(m => m.n >= 5 && m.ok > 0)).toBe(true);
+  });
+  it('rules only exist where most of a village held the way; a law names a way that was a rule', () => {
+    for (const x of w.rules ?? []) { expect(w.sites.some(s => s.id === x.siteId)).toBe(true); expect(x.until === undefined || x.until > x.tick).toBe(true); }
+    for (const t of w.codex!) if (t.kind === 'law') { expect(t.lines.length).toBe(0); expect((w.rules ?? []).some(x => x.move === t.rule && x.siteId === t.siteId)).toBe(true); }
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });
