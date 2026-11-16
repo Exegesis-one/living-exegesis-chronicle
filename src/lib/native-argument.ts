@@ -11,7 +11,8 @@
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { lensOf } from './native-inner';
-import { readingOf, canonOf, sameDev, textId, type CodexText, type LineDev } from './native-codex';
+import { readingOf, canonOf, bump, sameDev, textId, type CodexText, type LineDev } from './native-codex';
+import { note } from './native-log';
 import { willOf, resentOf } from './native-psyche';
 import { slight } from './native-grievance';
 
@@ -33,6 +34,8 @@ export function habitOf(p: NativePerson): Record<'evidence' | 'authority' | 'fee
   const t = h.evidence + h.authority + h.feeling; if (t <= 0) return { evidence: 1 / 3, authority: 1 / 3, feeling: 1 / 3 };
   return { evidence: h.evidence / t, authority: h.authority / t, feeling: h.feeling / t };
 }
+/** Add to one of a person's argument-game records (creating it), and record that. */
+const game = (w: NativeCivilization, p: NativePerson, key: string, dn: number, dok: number) => { const e = (repertoire(p)[key] ??= { n: 0, ok: 0 }); e.n += dn; e.ok += dok; note(w, 'g', p.id, key, dn, dok); };
 export const repertoire = (p: NativePerson) => (p.argue ??= {});
 const sig = (l: { order: string }, d?: LineDev) => d?.x ? 'x' : `${d?.o ?? l.order}|${d?.m ? 'm' : ''}`;
 
@@ -43,7 +46,7 @@ function apply(w: NativeCivilization, move: string, a: NativePerson, b: NativePe
   if (move === 'defer') {
     const sa = (a.canon?.wins ?? 0) + (a.bornAt === undefined ? 1 : 0), sb = (b.canon?.wins ?? 0) + (b.bornAt === undefined ? 1 : 0);
     if (sa === sb) return false;
-    const [win, lose] = sa > sb ? [a, b] : [b, a]; adopt(lose, readingOf(win, t.id)[i]); canonOf(win).wins = (win.canon?.wins ?? 0) + 1; return true;
+    const [win, lose] = sa > sb ? [a, b] : [b, a]; adopt(lose, readingOf(win, t.id)[i]); bump(w, win, 'wins', 1); return true;
   }
   if (move === 'cite') {
     if (r() >= 1 - (1 - la.retention) * (1 - lb.retention)) return false;
@@ -56,12 +59,12 @@ function apply(w: NativeCivilization, move: string, a: NativePerson, b: NativePe
     adopt(a, top[0]!.d); adopt(b, top[0]!.d); return true;
   }
   // Rhetoric advances the proposer's own reading: the hearer is moved (or not), nothing is agreed on.
-  const win = (p: NativePerson) => { canonOf(p).wins = (p.canon?.wins ?? 0) + 1; };
+  const win = (p: NativePerson) => { bump(w, p, 'wins', 1); };
   const carry = () => { adopt(b, readingOf(a, t.id)[i]); win(a); return true; };
   if (move === 'tell') {
     const n = Math.max(0, ...(a.texts ?? []).map(id => (w.codex ?? []).find(x => x.id === id && x.kind !== 'law')?.lines.length ?? 0));
     if (r() >= (0.1 + 0.07 * Math.min(10, n)) * (0.4 + 0.6 * lb.credulity) * (1 - 0.6 * lb.skepticism)) return false;
-    canonOf(b).myth += 1; return carry();
+    bump(w, b, 'myth', 1); return carry();
   }
   if (move === 'ethos') {
     const warm = Math.max(0, w.affinity?.[`${b.id}>${a.id}`] ?? 0);
@@ -131,11 +134,11 @@ export function settle(w: NativeCivilization, a: NativePerson, b: NativePerson, 
   let ok = run(w, key, a, b, t, i, r), used = key;
   // A failed way is followed by the best other one; if that works, the pair is kept as one way.
   if (!ok) { const alt = Object.keys(ga).filter(k => k !== key && !key.split('+').includes(k)).sort((x, y) => rate(ga[y]) - rate(ga[x]))[0] ?? (() => { const rest = MOVES.filter(m => !key.split('+').includes(m)); return rest[Math.floor(r() * rest.length)]; })();
-    if (alt && alt.length && !alt.includes('+') && !key.includes('+')) { ok = run(w, alt, a, b, t, i, r); if (ok) { used = `${key}+${alt}`; if (!ga[used]) ga[used] = { n: 0, ok: 0 }; } } }
+    if (alt && alt.length && !alt.includes('+') && !key.includes('+')) { ok = run(w, alt, a, b, t, i, r); if (ok) { used = `${key}+${alt}`; if (!ga[used]) game(w, a, used, 0, 0); } } }
   const usedRhet = used.split('+').some(isRhetoric);
-  for (const g of usedRhet ? [ga] : [ga, gb]) { const e = (g[used] ??= { n: 0, ok: 0 }); e.n++; if (ok) e.ok++; }
+  for (const p of usedRhet ? [a] : [a, b]) game(w, p, used, 1, ok ? 1 : 0);
   // Logic is agreed on, so the other holds it too; a persuaded hearer may take the trick up.
-  if (ok) for (const k of used.split('+')) if (!gb[k] && (!isRhetoric(k) || r() < 0.3 * lb.openness)) gb[k] = { n: 0, ok: 0 };
+  if (ok) for (const k of used.split('+')) if (!gb[k] && (!isRhetoric(k) || r() < 0.3 * lb.openness)) game(w, b, k, 0, 0);
   if (law) for (const x of w.rules ?? []) if (x.move === law && !x.until && x.siteId === a.siteId) { x.uses++; if (ok && !excused) x.ok++; }
   if (excused) w.records.push({ id: `excuse:${w.ticks}:${a.id}:${b.id}`, parents: [a.id, b.id, t.id], step: w.ticks, domain: 'usage', process: `a rule set aside with a reason (${excused})`, parts: ['template', 'tether'], values: {}, reason: 'She would settle it her own way against the village rule, gave a reason of a kind the other is used to, and it was allowed.' });
   return ok;
@@ -171,10 +174,10 @@ export function composeLaw(w: NativeCivilization, a: NativePerson, r: () => numb
 
 /** Hearing a law: the way goes into the hearer's own repertoire with a little standing, as far as they trust it. */
 export function hearLaw(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => number): number {
-  const lens = lensOf(w, h); canonOf(h).law = (h.canon?.law ?? 0) + (h.bornAt !== undefined ? 2 : 1);
+  const lens = lensOf(w, h); bump(w, h, 'law', h.bornAt !== undefined ? 2 : 1);
   if (!t.rule || r() >= 0.5 + 0.5 * lens.credulity) return 0;
   const g = repertoire(h); let taught = 0;
-  for (const m of t.rule.split('+')) if (!g[m]) { g[m] = { n: 2, ok: 1 }; taught++; }
+  for (const m of t.rule.split('+')) if (!g[m]) { game(w, h, m, 2, 1); taught++; }
   return taught;
 }
 

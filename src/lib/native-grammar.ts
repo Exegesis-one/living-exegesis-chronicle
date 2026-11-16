@@ -14,6 +14,7 @@ import { tellGrievance, slight } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { LEARNING_PERIOD } from './native-power';
 import { occasion, FIRM } from './native-expect';
+import { note } from './native-log';
 
 /** Chance a contact between two who share two present things also carries a two-word utterance. */
 export const UTTER_CHANCE = 0.2;
@@ -53,6 +54,8 @@ export interface NativeUtterance {
   elided?: boolean;
   /** "X is not here": said of something both expected and cannot find. Agent and patient are the one thing. */
   neg?: true; about?: string;
+  /** The speaking and hearing rate multipliers the speaker and listener had (their openness), kept so the order learning can be replayed. */
+  sp?: number; hr?: number;
   /** Store gained by each (understood) or health lost by the listener (misread), when a tool was in the utterance. */
   stake?: number;
 }
@@ -82,6 +85,8 @@ export function learnOrder(p: NativePerson, cls: string, lean: number, rate: num
 }
 
 /** Saying that something is not there (the first operator): when two who both expect an organism find it gone, a speaker names it, and the hearer reads absence from what they both see. Understood uses build up; past NEG_AT the speaker coins a short unit for "not", which the hearer takes up. Nothing here assigns it: it needs something that was there and is not. */
+/** Record an utterance and the place it took in the order of inputs. */
+const put = (w: NativeCivilization, u: NativeUtterance) => { (w.utterances ??= []).push(u); note(w, 'u', u.id); };
 export const NEG_CHANCE = 0.3, NEG_AT = 6, GOT_FOOD = 0.35, FAIL_WINDOW = 20;
 /** What a person went out for, and whether it came back: each partner living with her expects it of her, and learns from each day. */
 export function noteProvision(w: NativeCivilization, p: NativePerson, food: number) {
@@ -92,7 +97,7 @@ export function noteProvision(w: NativeCivilization, p: NativePerson, food: numb
 function sayNot(w: NativeCivilization, speaker: NativePerson, hearer: NativePerson, k: string, e: NativeReceipt, kinds: Map<string, string>, r: () => number, about?: string) {
   const fk = speaker.known[k]!.form, nu = speaker.neg?.unit ?? '', lL = lensOf(w, hearer), cls = classOf(kinds, k, k);
   const understood = nu && hearer.neg?.unit ? r() < lL.retention + RECALL_SLACK : r() < 0.4 + 0.4 * lL.credulity; // without a shared unit it is read from what they both see
-  (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: speaker.id, listener: hearer.id, agent: k, patient: k, order: 'agent-first', form: nu ? [...fk, nu] : [...fk], compound: false, success: understood, class: cls, neg: true, ...(about ? { about } : {}),
+  put(w, { id: `utter:${w.ticks}`, tick: w.ticks, actor: speaker.id, listener: hearer.id, agent: k, patient: k, order: 'agent-first', form: nu ? [...fk, nu] : [...fk], compound: false, success: understood, class: cls, neg: true, ...(about ? { about } : {}),
     ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, k, speaker.known[k]!.receiptId] });
   if (about) slight(w, speaker, about, 0.05, k); // she is angry with the one who came back with nothing
   if (!understood) return;
@@ -111,12 +116,12 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   for (const [from, to] of [[actor, listener], [listener, actor]] as const) {
     const br = from.broke; if (!br || br.about !== to.id || br.outcome !== 'food' && br.outcome !== 'fed' || w.ticks - br.tick > FAIL_WINDOW || !fare.length) continue;
     const kk = fare.filter(k => from.known[k] && to.known[k]); if (!kk.length) continue;
-    from.broke = undefined; sayNot(w, from, to, kk[Math.floor(r() * kk.length)]!, e, kinds, r, to.id); return;
+    from.broke = undefined; note(w, 'k', from.id); sayNot(w, from, to, kk[Math.floor(r() * kk.length)]!, e, kinds, r, to.id); return;
   }
   // Or a place where something firmly expected is not there.
   for (const [from, to] of [[actor, listener], [listener, actor]] as const) {
     const br = from.broke; if (!br || !br.ref || br.about || !gone.includes(br.ref) || w.ticks - br.tick > FAIL_WINDOW || !to.known[br.ref] || (to.expect?.[`${br.cue}>${br.outcome}`]?.s ?? 0) < FIRM || r() >= NEG_CHANCE) continue;
-    from.broke = undefined; sayNot(w, from, to, br.ref, e, kinds, r); return;
+    from.broke = undefined; note(w, 'k', from.id); sayNot(w, from, to, br.ref, e, kinds, r); return;
   }
   const shared = present.filter(k => actor.known[k] && listener.known[k]);
   const absent = Object.keys(actor.known).filter(k => !listener.known[k] && !present.includes(k));
@@ -133,7 +138,7 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
     for (let i = us.length - 1, seen = 0; i >= 0 && seen < ELIDE_WINDOW; i--, seen++) { const o = us[i]!; if (o.patient !== pat || !o.success || o.elided || o.neg) continue; if ((o.actor === actor.id && o.listener === listener.id) || (o.actor === listener.id && o.listener === actor.id)) prior += 2; else if (o.siteId === e.siteId) prior++; }
     if (prior >= ELIDE_AFTER && r() < ELIDE_CHANCE) {
       const ok = r() < lL.retention + RECALL_SLACK, af = actor.known[agent]!.form;
-      (w.utterances ??= []).push({ id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order: 'agent-first', form: [...af], compound: false, success: ok, class: cls, elided: true,
+      put(w, { id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order: 'agent-first', form: [...af], compound: false, success: ok, class: cls, elided: true,
         ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, agent, pat, actor.known[agent]!.receiptId, actor.known[pat]!.receiptId] });
       return;
     }
@@ -167,12 +172,12 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
     if (understood) { const g = STAKE_GAIN * y; actor.store = (actor.store ?? 0) + g; listener.store = (listener.store ?? 0) + g; u.stake = Math.round(g * 1000) / 1000; }
     else { const h = STAKE_HURT * y; listener.health = Math.max(0, (listener.health ?? 1) - h); u.stake = -Math.round(h * 1000) / 1000; }
   }
-  (w.utterances ??= []).push(u);
-  const speed = 0.5 + lA.openness, hear = 0.5 + lL.openness;
+  const speed = 0.5 + lA.openness, hear = 0.5 + lL.openness; u.sp = speed; u.hr = hear;
+  put(w, u);
   // A visitor takes on the host's order; the host barely moves (the guest accommodates).
-  if (visit) learnOrder(actor, cls, hL >= 0 ? 1 : -1, 0.15 * speed, w.ticks);
+  if (visit) { learnOrder(actor, cls, hL >= 0 ? 1 : -1, 0.15 * speed, w.ticks); note(w, 'v', actor.id, cls, hL >= 0 ? 1 : -1, 0.15 * speed); }
   // Overhearing: children at the site pick the order up from adults talking, without being addressed.
-  for (const c of w.people) if (c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR) { learnOrder(c, cls, lean, WIN, w.ticks); if (understood && !marked && !displaced) { const cc = ((c.compounds ??= {})[key] ??= { form: [], uses: 0, receiptId: u.id }); cc.uses++; } }
+  for (const c of w.people) if (c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR) { learnOrder(c, cls, lean, WIN, w.ticks); const cu = understood && !marked && !displaced; note(w, 'o', c.id, cls, lean, cu ? key : ''); if (cu) { const cc = ((c.compounds ??= {})[key] ??= { form: [], uses: 0, receiptId: u.id }); cc.uses++; } }
   if (usedCompound) { if (!recalled) { const t = listener.compounds![key]!; t.uses = Math.max(0, t.uses - 1); return; } mine!.uses++; listener.compounds![key]!.uses++; return; }
   if (displaced) {
     // Context teaches: the listener knows the patient and read the order, so the unfamiliar word is taken to be the other thing named.

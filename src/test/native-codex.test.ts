@@ -139,3 +139,23 @@ describe('negation', () => {
     const before = JSON.stringify(w.people.map(p => [p.expect, p.broke, p.neg])); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.people.map(p => [p.expect, p.broke, p.neg]))).toBe(before);
   });
 });
+
+describe('the input log rebuilds person state', () => {
+  const w = grow(23, 2048);
+  it('compounds, expectations, canon counters and argument records are rebuilt exactly; order habits agree', async () => {
+    const { foldPeople } = await import('@/lib/native-fold'); const { orderHabit } = await import('@/lib/native-grammar'); const st = foldPeople(w);
+    let order = 0, orderOk = 0;
+    for (const p of w.people.filter(x => x.diedAt === undefined)) {
+      const f = st.get(p.id)!;
+      for (const k of new Set([...Object.keys(p.compounds ?? {}), ...Object.keys(f.compounds)])) { expect(f.compounds[k]?.uses).toBe(p.compounds?.[k]?.uses); expect((f.compounds[k]?.form ?? []).join('|')).toBe((p.compounds?.[k]?.form ?? []).join('|')); }
+      for (const k of Object.keys(p.expect ?? {})) { const a = p.expect![k]!, b = f.expect[k]!; expect(b.n).toBe(a.n); expect(b.miss).toBe(a.miss); expect(Math.abs(b.s - a.s)).toBeLessThan(1e-9); }
+      expect(Object.keys(f.expect).length).toBe(Object.keys(p.expect ?? {}).length);
+      for (const k of Object.keys(p.canon ?? {})) expect((f.canon as never as Record<string, number>)[k] ?? 0).toBeCloseTo((p.canon as never as Record<string, number>)[k] ?? 0, 9);
+      for (const k of Object.keys(p.argue ?? {})) { expect(f.argue[k]?.n).toBe(p.argue![k]!.n); expect(f.argue[k]?.ok).toBe(p.argue![k]!.ok); }
+      expect(JSON.stringify(f.broke ?? null)).toBe(JSON.stringify(p.broke ?? null));
+      for (const c of Object.keys(p.order ?? {})) { order++; if (Math.abs(orderHabit(p, c) - orderHabit(f as never, c)) < 1e-6) orderOk++; }
+    }
+    expect(orderOk / Math.max(1, order)).toBeGreaterThan(0.95);
+  });
+  it('growing never mutates the input log', () => { const before = JSON.stringify(w.inputs); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.inputs)).toBe(before); });
+});

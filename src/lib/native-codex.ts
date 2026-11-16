@@ -88,6 +88,9 @@ function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: (
 }
 
 export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && !!a?.m === !!b?.m;
+import { note } from './native-log';
+/** Move one of a person's canon counters, and record that it moved. */
+export const bump = (w: NativeCivilization, p: NativePerson, field: keyof Canon, by: number) => { const c = canonOf(p); c[field] = (c[field] ?? 0) + by; note(w, 'n', p.id, field, by); };
 export const canonOf = (p: NativePerson): Canon => (p.canon ??= { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 });
 export const readingOf = (p: NativePerson, id: string): Record<number, LineDev> => ((p.reading ??= {})[id] ??= {});
 
@@ -158,7 +161,7 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: Native
   if (t.kind === 'lore') return hearLore(w, h, t, r);
   interpret(w, h, t, r);
   const lens = lensOf(w, h), rd = readingOf(h, t.id), child = juvenile(h, w.ticks), cn = canonOf(h); let taught = 0;
-  cn[t.kind] += child ? 2 : 1;
+  bump(w, h, t.kind, child ? 2 : 1);
   const weight = t.kind === 'manual' ? 0.5 + 0.5 * lens.credulity : 1, rate = TEXT_RATE[t.kind] * weight * (0.5 + lens.openness);
   t.lines.forEach((l, i) => {
     const dev = rd[i]; if (dev?.x) return;
@@ -167,20 +170,20 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: Native
     const order = dev?.o ?? l.order, wording = (f: string[]) => dev?.m ? dropUnit(f) : [...f];
     for (const [ref, f] of [[l.agent, ka.form], [l.patient, kp.form]] as const) {
       const have = h.known[ref];
-      if (!have) { h.known[ref] = { form: wording(f), receiptId: l.contactId }; touch(w, h, ref, SAL_FIRST); taught++; cn.words++; }
+      if (!have) { h.known[ref] = { form: wording(f), receiptId: l.contactId }; touch(w, h, ref, SAL_FIRST); taught++; bump(w, h, 'words', 1); }
       else {
         touch(w, h, ref, SAL_RECITED);
         // She says the word another way than they hold it: a trusting hearer takes hers, a sceptic keeps their own and notes the difference.
-        if (have.form.join('|') !== f.join('|')) { if (r() < lens.credulity * (1 - lens.skepticism)) h.known[ref] = { ...have, form: wording(f) }; else cn.disputes += 0.25; }
+        if (have.form.join('|') !== f.join('|')) { if (r() < lens.credulity * (1 - lens.skepticism)) h.known[ref] = { ...have, form: wording(f) }; else bump(w, h, 'disputes', 0.25); }
       }
     }
     if (l.agent !== l.patient) link(h, l.agent, l.patient); touch(w, h, l.agent, SAL_TEXT); touch(w, h, l.patient, SAL_TEXT);
     if (l.neg) { const pn = pf.neg; if (pn?.unit && !h.neg?.unit && r() < 0.3 * (0.5 + lens.openness)) { (h.neg ??= { unit: '', uses: 0 }).unit = pn.unit; taught++; } }
-    if (!l.marked && !l.neg) learnOrder(h, l.class, order === 'agent-first' ? 1 : -1, rate, w.ticks);
+    if (!l.marked && !l.neg) { learnOrder(h, l.class, order === 'agent-first' ? 1 : -1, rate, w.ticks); note(w, 'x', h.id, l.class, order === 'agent-first' ? 1 : -1, rate); }
     const pc = pf.compounds?.[keyOf(l.agent, l.patient)];
     if (l.compound && t.kind !== 'myth' && pc?.form.length) {
       const c = ((h.compounds ??= {})[keyOf(l.agent, l.patient)] ??= { form: [], uses: 0, receiptId: l.contactId });
-      if (!c.form.length) { c.form = wording(pc.form); c.uses = Math.max(c.uses, COMPOUND_AT); taught++; }
+      if (!c.form.length) { c.form = wording(pc.form); c.uses = Math.max(c.uses, COMPOUND_AT); taught++; note(w, 'c', h.id, keyOf(l.agent, l.patient), c.form.join('|')); }
     }
     // Only a manual states the marker outright.
     const pm = pf.markers?.[l.pk];
@@ -212,7 +215,7 @@ function quarrel(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Cod
     else clash++;
   });
   if (!clash) return;
-  canonOf(a).disputes += clash; canonOf(b).disputes += clash; t.disputed = (t.disputed ?? 0) + clash;
+  bump(w, a, 'disputes', clash); bump(w, b, 'disputes', clash); t.disputed = (t.disputed ?? 0) + clash;
   const firmer = ya <= yb ? a : b, rd = readingOf(firmer, t.id);
   if (Object.keys(rd).length && (w.codex?.length ?? 0) < TEXT_CAP && r() < COMMENT_CHANCE) {
     const lines = t.lines.flatMap((l, i) => rd[i]?.x ? [] : [{ ...l, order: rd[i]?.o ?? l.order }]); if (lines.length < 2) return;
@@ -297,7 +300,7 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
   for (const c of tellers) {
     const lc = lensOf(w, c), hc = habitOf(c); if (r() >= lc.skepticism * 0.6 * (0.7 + 0.6 * hc.evidence)) continue;
     const i = Math.floor(r() * v.lines.length), l = v.lines[i]!, others = sat.filter(o => o !== c && (o.texts ?? []).includes(v.id)); if (!others.length) continue;
-    asked++; canonOf(c).disputes += 0.25;
+    asked++; bump(w, c, 'disputes', 0.25);
     const witness = l.by ? w.people.find(p => p.id === l.by && p.diedAt === undefined && p.siteId === actor.siteId) : undefined;
     if (witness && witness !== c) { touch(w, c, textRef(v.id), SAL_RECITED); continue; } // someone who was there answers her
     const q = others[Math.floor(r() * others.length)]!, top = (Object.entries(hc) as [string, number][]).sort((x, y) => y[1] - x[1])[0]![0];
@@ -328,7 +331,7 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
     const at = curated.findIndex(e => e.textId === base.id), entry: Curated = { textId: fin.id, since: w.ticks, keeper: lead.id, told: v.told! };
     if (at >= 0) curated[at] = entry; else curated.push(entry);
     if (curated.length > CANON_MAX) curated.splice(curated.reduce((m, e, i) => e.told < curated[m]!.told ? i : m, 0), 1);
-    canonOf(lead).wins = (lead.canon?.wins ?? 0) + 1;
+    bump(w, lead, 'wins', 1);
   }
 }
 
