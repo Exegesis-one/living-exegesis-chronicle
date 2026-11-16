@@ -14,6 +14,7 @@
 // Rates are bounded engine hypotheses (cf. Kirby's iterated learning, Boyd and Richerson on teaching); draws come
 // from their own stream, so adding this changes nothing in the contact history it listens to.
 import { hash, rng } from './library';
+import { occasion } from './native-expect';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { lensOf } from './native-inner';
 import { touch, link, SAL_FIRST, recallText, textRef, memoryUse, textCost, activation, makeRoom } from './native-memory';
@@ -29,7 +30,7 @@ export const LORE_COMPOSE = 0.03, LORE_LEARN = 0.5, LORE_RELEARN = 0.3;
 export const TALK_CHANCE = 0.15, YOUNG_BOOST = 3, COMMENT_CHANCE = 0.25;
 export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_CAP = 6000, CORRUPT = 0.06, SAL_TEXT = 0.4, SAL_RECITED = 0.1;
 /** How hard a hearing of each kind pushes the hearer's order habit; a manual says it outright. */
-export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6, law: 0, lore: 0 } as const;
+export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6, law: 0, lore: 0, fable: 0 } as const;
 export type TextKind = keyof typeof TEXT_RATE;
 /** Communal tellings: now and then a settlement's people sit together and tell one story in turns. Engine hypotheses, bounded. */
 export const GATHER_CHANCE = 0.006, GATHER_COOLDOWN = 150, GATHER_MIN = 3, GATHER_MAX = 12, CONTRIBUTE = 0.5, CURATE_AT = 2, CANON_MAX = 20, OCCASION_WINDOW = 300;
@@ -69,7 +70,9 @@ export interface Gathering { id: string; siteId: string; tick: number; why: stri
 export interface Curated { textId: string; since: number; keeper: string; told: number }
 
 /** One episode of a plot. No wording is kept: `compound` and `marked` say the author's line was worn into one word or carried a marker. */
-export interface CodexLine { by?: string; neg?: true; th?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
+/** A line of a fable is a life event told: what harmed someone (with its cause), who warned whom, who wronged whom, a deed done. */
+export interface FableBeat { k: 'harm' | 'warn' | 'wrong' | 'deed'; cause?: string; other?: string }
+export interface CodexLine { fb?: FableBeat; by?: string; neg?: true; th?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
 export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; challenged?: number; contributors?: string[]; told?: number; gathering?: string }
 /** How one person holds one episode differently from the text: forgot it, say it the other way round, or heard the wording wrong. */
 export interface LineDev { x?: true; o?: CodexLine['order']; m?: true }
@@ -138,7 +141,7 @@ function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText,
   if (t.kind === 'law' || t.kind === 'lore' || t.lines.length >= MAX_LINES || (w.codex?.length ?? 0) >= TEXT_CAP) return t;
   // A scene she knows follows another: say it without having to hold it.
   const themes = (w.themes ?? []).filter(x => x.siteId === t.siteId);
-  if (flags.themes !== false && themes.length && r() < THEME_USE * (0.5 + lensOf(w, performer).openness)) {
+  if (flags.themes !== false && t.kind !== 'fable' && themes.length && r() < THEME_USE * (0.5 + lensOf(w, performer).openness)) {
     const byId0 = new Map((w.codex ?? []).map(x => [x.id, x])), mine = (performer.texts ?? []).map(id => byId0.get(id)).filter((x): x is CodexText => !!x && x.kind !== 'law' && x.kind !== 'lore');
     const knows = (th: Theme) => mine.some(x => x.lines.some((l, i) => !l.th && l.class === th.a && x.lines[i + 1]?.class === th.b));
     for (const th of themes) {
@@ -155,9 +158,10 @@ function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText,
   if (r() >= ELABORATE * (0.5 + lens.openness) * (0.5 + lens.reflexivity) * Math.max(0.25, (cap - used) / cap)) return t;
   if (used >= cap && !makeRoom(w, performer, 1, t.id)) return t; // a teller will let go of the weakest thing she holds to carry a story on
   const have = new Set(t.lines.map(l => l.contactId)), byId = new Map((w.codex ?? []).map(x => [x.id, x]));
-  const other = (performer.texts ?? []).map(id => byId.get(id)).find(x => x && x.id !== t.id && x.kind !== 'law' && x.lines.some(l => !have.has(l.contactId)));
+  const other = (performer.texts ?? []).map(id => byId.get(id)).find(x => x && x.id !== t.id && x.kind !== 'law' && (x.kind === 'fable') === (t.kind === 'fable') && x.lines.some(l => !have.has(l.contactId)));
   let extra: CodexLine[] = [], wove: string | undefined;
   if (other && r() < 0.5) { extra = other.lines.filter(l => !have.has(l.contactId)).slice(0, MAX_LINES - t.lines.length); wove = other.id; }
+  else if (t.kind === 'fable') { const l = fableLines(w, performer, have).find(x => x.fb!.k === 'harm' && t.lines.some(y => y.fb?.cause === x.fb!.cause)) ?? fableLines(w, performer, have)[0]; if (l) extra = [l]; }
   else { const us = w.utterances ?? []; for (let i = us.length - 1, seen = 0; i >= 0 && seen < 80; i--, seen++) { const u = us[i]!; if (u.actor !== performer.id || !u.success || u.elided || have.has(u.contactId)) continue; const l = lineOf(w, performer, kinds, u); if (l) { extra = [{ ...l, by: performer.id }]; break; } } }
   if (!extra.length) return t;
   const v: CodexText = { id: textId(w, performer.id), kind: t.kind, author: performer.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines: [...t.lines, ...extra], parentId: t.id, performed: 0, taught: 0, elab: true, ...(wove ? { wove } : {}) };
@@ -165,6 +169,29 @@ function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText,
   w.records.push({ id: v.id, parents: [performer.id, t.id, ...(wove ? [wove] : [])], step: w.ticks, domain: 'usage', process: wove ? `two ${t.kind}s woven into a longer one` : `a ${t.kind} told again with a line added`,
     parts: ['template', 'tether'], values: { lines: v.lines.length }, reason: 'A teller who knows more than the text she performs puts it in, so the story grows with each telling and its tellers.' });
   return v;
+}
+
+/** Fables: what a person lived through lately, told. Harm needs its cause (the wound recorded where it happened); a warning, a wrong and a deed come from the events that followed. */
+export const FABLE_COMPOSE = 0.03, FABLE_WINDOW = 600;
+export function fableLines(w: NativeCivilization, p: NativePerson, have: Set<string>): CodexLine[] {
+  const ev = w.lifeEvents ?? [], out: CodexLine[] = [];
+  for (let i = ev.length - 1; i >= 0 && i >= ev.length - 900; i--) {
+    const e = ev[i]!; if (w.ticks - e.tick > FABLE_WINDOW) break; if (e.personId !== p.id || have.has(e.id)) continue;
+    const fb: FableBeat | undefined = e.kind === 'wound' && e.ref?.startsWith('cause:') ? { k: 'harm', cause: e.ref.slice(6) } : e.kind === 'warn' && e.other ? { k: 'warn', other: e.other } : e.kind === 'grievance' && e.other ? { k: 'wrong', other: e.other } : e.kind === 'deed' ? { k: 'deed' } : undefined;
+    if (fb) out.push({ fb, by: p.id, agent: '', patient: '', order: 'agent-first', class: `fable:${fb.k}${fb.cause ? ':' + fb.cause : ''}`, compound: false, marked: false, pk: 'thing', contactId: e.id });
+  }
+  return out.reverse();
+}
+function composeFable(w: NativeCivilization, a: NativePerson, r: () => number): CodexText | undefined {
+  if (r() >= FABLE_COMPOSE * (0.5 + lensOf(w, a).reflexivity)) return;
+  const lines = fableLines(w, a, new Set()).slice(0, TEXT_LINES); if (lines.length < 2 || !lines.some(l => l.fb!.k === 'harm')) return;
+  const sig = lines.map(l => l.contactId).join('|'); if ((w.codex ?? []).some(t => t.author === a.id && t.kind === 'fable' && t.lines.map(l => l.contactId).join('|') === sig)) return;
+  return { id: textId(w, a.id), kind: 'fable', author: a.id, tick: w.ticks, ...(a.siteId ? { siteId: a.siteId } : {}), lines, performed: 0, taught: 0 };
+}
+/** A hearer who trusts the teller goes into the next such thing expecting it: harm from where it came, wrong from the one named. */
+function heed(w: NativeCivilization, h: NativePerson, b: FableBeat, lens: ReturnType<typeof lensOf>, r: () => number) {
+  if (b.k === 'harm' && b.cause) { if (r() < 0.4 + 0.5 * lens.credulity) occasion(w, h, b.cause, 'harm', true); }
+  else if (b.k === 'wrong' && b.other && b.other !== h.id) { if (r() < 0.3 + 0.4 * lens.credulity * (1 - lens.skepticism)) occasion(w, h, b.other, 'wrong', true); }
 }
 
 /** First hearing: the lens decides what is kept. A poor memory drops lines, poor hearing mishears a unit, and a sceptic whose own habit runs the other way reads the line in it. A later hearing may win a dropped line back. */
@@ -206,11 +233,12 @@ function hear(w: NativeCivilization, h: NativePerson, t: CodexText, perf: Native
   interpret(w, h, t, r);
   let prev: CodexLine | undefined; const real = t.lines.map((l0, i) => { const x = l0.th ? realize(w, perf, prev, l0, `${t.id}:${i}`) : l0; if (x) prev = x; return x; });
   const lens = lensOf(w, h), rd = readingOf(h, t.id), child = juvenile(h, w.ticks), cn = canonOf(h); let taught = 0;
-  bump(w, h, t.kind, child ? 2 : 1);
+  bump(w, h, t.kind === 'fable' ? 'myth' : t.kind, child ? 2 : 1); // a fable counts as a myth in what she has heard
   const weight = t.kind === 'manual' ? 0.5 + 0.5 * lens.credulity : 1, rate = TEXT_RATE[t.kind] * weight * (0.5 + lens.openness);
   t.lines.forEach((_l0, i) => {
     const l = real[i]; if (!l) return;
     const dev = rd[i]; if (dev?.x) return;
+    if (l.fb) { heed(w, h, l.fb, lens, r); return; }
     const who = l.by && l.by !== perf.id ? w.people.find(p => p.id === l.by && p.diedAt === undefined) : undefined, pf = who ?? perf; // in a communal telling each episode is worded by whoever put it in
     const ka = pf.known[l.agent], kp = pf.known[l.patient]; if (!ka || !kp) return; // the plot is hers, the words have gone
     const order = dev?.o ?? l.order, wording = (f: string[]) => dev?.m ? dropUnit(f) : [...f];
@@ -321,7 +349,7 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
   for (const c of tellers) {
     if (lines.length >= MAX_LINES || r() >= CONTRIBUTE * (0.5 + lensOf(w, c).openness)) continue;
     const { used, cap } = memoryUse(w, c); if (used >= cap && !makeRoom(w, c, 1, base.id)) continue;
-    const l = fresh(w, c, have, kinds, lines[lines.length - 1]); if (!l) continue;
+    const l = base.kind === 'fable' ? fableLines(w, c, have).find(x => x.fb!.k === 'harm' && lines.some(y => y.fb?.cause === x.fb!.cause)) ?? fableLines(w, c, have)[0] : fresh(w, c, have, kinds, lines[lines.length - 1]); if (!l) continue;
     lines.push(l); have.add(l.contactId); added++; if (!contributors.includes(c.id)) contributors.push(c.id);
   }
   if (lines.length < 2) return;
@@ -398,6 +426,7 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   formRules(w);
   talk(w, actor, listener, r);
   gather(w, actor, kinds, rng(hash(`${w.descent.seed}:gather:${w.ticks}`)));
+  { const fb = (w.codex?.length ?? 0) < TEXT_CAP ? composeFable(w, actor, rng(hash(`${w.descent.seed}:fable:${w.ticks}`))) : undefined; if (fb) { (w.codex ??= []).push(fb); actor.texts = [...(actor.texts ?? []), fb.id]; touch(w, actor, textRef(fb.id), SAL_TEXT); w.records.push({ id: fb.id, parents: [actor.id, ...fb.lines.map(l => l.contactId)], step: w.ticks, domain: 'usage', process: 'a fable told from what happened to her: the harm, the warning, who wronged whom', parts: ['template', 'tether'], values: { lines: fb.lines.length }, reason: 'Someone who was hurt, and what she did or was done about it, tells it so those who were not there can know what to look for.' }); } }
   { const lore = (w.codex?.length ?? 0) < TEXT_CAP ? composeLore(w, actor, r) : undefined; if (lore) { (w.codex ??= []).push(lore); actor.texts = [...(actor.texts ?? []), lore.id]; touch(w, actor, textRef(lore.id), SAL_TEXT); w.records.push({ id: lore.id, parents: [actor.id, lore.siteId!], step: w.ticks, domain: 'usage', process: `how to do it told as lore (${lore.skill})`, parts: ['template', 'tether'], values: {}, reason: 'Someone who knows a practice that works where she lives tells how it is done, so those who were not shown it can still learn it, and she keeps it herself by telling it.' }); } }
   if ((w.codex?.length ?? 0) < TEXT_CAP && r() < COMPOSE_CHANCE) { const law = composeLaw(w, actor, r); if (law) { (w.codex ??= []).push(law); actor.texts = [...(actor.texts ?? []), law.id]; w.records.push({ id: law.id, parents: [actor.id], step: w.ticks, domain: 'usage', process: `a rule for settling disputes set down as a law (${law.rule})`, parts: ['template', 'tether'], values: {}, reason: 'A way of settling disputes that the village already follows is set down so children can learn it.' }); } }
   const need = motive.need ? needOf(w, actor) : undefined;
@@ -427,7 +456,7 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
 
 export interface CodexReport { chunked: number; saving: number; meanCost: number; meanLines: number; longest: number; elaborated: number; woven: number; disputes: number; readings: number; distinctReadings: number; fromTexts: number; texts: number; byKind: Record<TextKind, number>; variants: number; holders: number; performances: number; taught: number; mostCopied: number; themes: number; themed: number; themedShare: number; heldLines: number; needs: Record<string, { n: number; ok: number }>; gifts: number; asked: number; struck: number; gatherings: number; meanSat: number; addedPer: number; recoveredPer: number; curated: number; communal: number; longestCanon: number }
 export function codexReport(w: NativeCivilization): CodexReport {
-  const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0, law: 0, lore: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
+  const cx = w.codex ?? [], byKind = { song: 0, myth: 0, manual: 0, law: 0, lore: 0, fable: 0 } as Record<TextKind, number>; for (const t of cx) byKind[t.kind]++;
   const held = new Map<string, number>(); for (const p of w.people) for (const id of p.texts ?? []) held.set(id, (held.get(id) ?? 0) + 1);
   let readings = 0, distinct = 0;
   for (const t of cx) { const rs = w.people.filter(p => p.reading?.[t.id]).map(p => JSON.stringify(Object.entries(p.reading![t.id]!))); if (rs.length >= 3) { readings += rs.length; distinct += new Set(rs).size; } }

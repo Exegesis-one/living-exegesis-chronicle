@@ -146,9 +146,9 @@ function source(w: NativeCivilization, siteId: string): { q: number } | undefine
 export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   const src = source(w, p.siteId);
-  if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) noteLife(w, 'wound', p, 0.2); return; }
+  if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) noteLife(w, 'wound', p, 0.2, undefined, 'cause:thirst'); return; }
   const q = c01(src.q);
-  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); noteLife(w, 'wound', p, 0.2); }
+  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); noteLife(w, 'wound', p, 0.2, undefined, 'cause:foul water'); }
 }
 
 /** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
@@ -160,7 +160,7 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
   e.hunted++; eco.stats.hunts++;
   if (r() < 0.3 + 0.4 * man) { e.herb = r4(c01(e.herb - 0.012)); if (r() < 0.25) deed(w, p, 0.01); return 0.1 + 1.8 * e.herb; }
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
-  if (r() < 0.25 * (1 + e.pred) * (1.2 - res)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); noteLife(w, 'wound', p, 0.3); }
+  if (r() < 0.25 * (1 + e.pred) * (1.2 - res)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); noteLife(w, 'wound', p, 0.3, undefined, 'cause:the hunt'); }
   return 0.1;
 }
 
