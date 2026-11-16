@@ -153,6 +153,7 @@ describe('the input log rebuilds person state', () => {
       for (const k of Object.keys(p.canon ?? {})) expect((f.canon as never as Record<string, number>)[k] ?? 0).toBeCloseTo((p.canon as never as Record<string, number>)[k] ?? 0, 9);
       for (const k of Object.keys(p.argue ?? {})) { expect(f.argue[k]?.n).toBe(p.argue![k]!.n); expect(f.argue[k]?.ok).toBe(p.argue![k]!.ok); }
       expect(JSON.stringify(f.broke ?? null)).toBe(JSON.stringify(p.broke ?? null));
+      for (const k of new Set([...Object.keys(p.telling ?? {}), ...Object.keys(f.telling)])) { expect(f.telling[k]?.n).toBe(p.telling?.[k]?.n); expect(f.telling[k]?.ok).toBe(p.telling?.[k]?.ok); }
       for (const c of Object.keys(p.order ?? {})) { order++; if (Math.abs(orderHabit(p, c) - orderHabit(f as never, c)) < 1e-6) orderOk++; }
     }
     expect(orderOk / Math.max(1, order)).toBeGreaterThan(0.95);
@@ -168,5 +169,16 @@ describe('inscribing a span', () => {
     inscribe(c, 1024);
     expect(c.inputs!.length).toBeLessThan(n); expect(c.inscribed!.dropped).toBe(n - c.inputs!.length);
     expect(JSON.stringify([...foldPeople(c)])).toBe(whole);
+  });
+});
+
+
+describe('telling for a need', () => {
+  const w = grow(23, 4096);
+  it('hungry tellers are sometimes given food; gifts conserve what is shared and leave a record', () => {
+    const rep = codexReport(w); expect(rep.needs.food?.n ?? 0).toBeGreaterThan(0);
+    const gifts = w.records.filter(r => r.id.startsWith('gift:')); expect(gifts.length).toBe(rep.gifts);
+    for (const g of gifts) expect(g.values.given).toBeGreaterThan(0);
+    for (const p of w.people) for (const gm of Object.values(p.telling ?? {})) expect(gm.ok).toBeLessThanOrEqual(gm.n);
   });
 });
