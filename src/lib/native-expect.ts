@@ -17,6 +17,12 @@ export interface Expect { s: number; n: number; miss: number; last: number }
 export interface Break { cue: string; outcome: string; tick: number; ref?: string; about?: string }
 const RUNS = new WeakMap<object, Map<string, (string | number)[]>>();
 export const expOf = (p: NativePerson) => (p.expect ??= {});
+/** How much a person who expects harm from a cause (from a fable heard, or a wound lived) takes care against it: none at the prior, up to GUARD_MAX when she is sure. Switch for experiments. */
+export const GUARD_MAX = 0.4;
+export const flags = { guard: true };
+export function guardOf(p: NativePerson, cause: string): number {
+  if (!flags.guard) return 0; const e = p.expect?.[`${cause}>harm`]; return e ? GUARD_MAX * Math.max(0, (e.s - PRIOR) / (1 - PRIOR)) : 0;
+}
 
 /** One occasion of a cue, as a pure step on a person's expectation record (the live engine and the fold both use it). */
 export function update(p: { expect?: Record<string, Expect>; broke?: Break }, tick: number, cue: string, outcome: string, met: boolean, opts: { ref?: string; about?: string; prior?: number } = {}) {
