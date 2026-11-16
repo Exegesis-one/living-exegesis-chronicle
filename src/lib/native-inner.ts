@@ -26,11 +26,11 @@ export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet
   const rehearsed = Object.values(p.rehearsed ?? {}).reduce((a, b) => a + b, 0);
   return {
     acuity: express(w, p, 'sensing'), retention: express(w, p, 'memory'), dexterity: express(w, p, 'manipulation'), openness: express(w, p, 'flexibility'),
-    security: attachOf(p),
+    security: clamp(attachOf(p) + 0.02 * Math.min(5, p.canon?.song ?? 0)),
     // Credulity: of what they were only told, how much they took along with its reason. Skepticism: of what they believe about others, how much is that others keep things another way. Reflexivity: how much of their belief is about themselves, and how much they have gone back over.
-    credulity: heard.length ? heard.filter(s => s.explanationHeld).length / heard.length : 0.5,
-    skepticism: clamp(5 * posits.filter(x => x.aboutId !== p.id && x.state === 'kept-other-way').length / (posits.filter(x => x.aboutId !== p.id).length || 1)),
-    reflexivity: clamp(0.5 * clamp(4 * posits.filter(x => x.aboutId === p.id).length / (posits.length || 1)) + 0.5 * clamp(rehearsed / 150)),
+    credulity: clamp((heard.length ? heard.filter(s => s.explanationHeld).length / heard.length : 0.5) + 0.04 * Math.min(6, p.canon?.myth ?? 0) - 0.03 * Math.min(6, p.canon?.disputes ?? 0)),
+    skepticism: clamp(5 * posits.filter(x => x.aboutId !== p.id && x.state === 'kept-other-way').length / (posits.filter(x => x.aboutId !== p.id).length || 1) + 0.04 * Math.min(6, p.canon?.disputes ?? 0)),
+    reflexivity: clamp(0.5 * clamp(4 * posits.filter(x => x.aboutId === p.id).length / (posits.length || 1)) + 0.5 * clamp(rehearsed / 150) + 0.04 * Math.min(6, p.canon?.manual ?? 0)),
   };
 }
 

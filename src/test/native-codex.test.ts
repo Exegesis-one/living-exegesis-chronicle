@@ -3,6 +3,7 @@ import { buildEvolutionaryWorld } from '@/lib/evolutionary-world';
 import { emptyAmnesiac } from '@/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
 import { codexReport } from '@/lib/native-codex';
+import { lensOf } from '@/lib/native-inner';
 
 const grow = (seed: number, ticks: number) => { let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)); for (let d = 0; d < ticks; d += 512) w = growNativeCivilization(w, Math.min(512, ticks - d), false); return w; };
 
@@ -25,6 +26,15 @@ describe('codex', () => {
     const before = JSON.stringify([w.people.map(p => [p.order, p.texts]), w.codex]);
     growNativeCivilization(w, 128, false);
     expect(JSON.stringify([w.people.map(p => [p.order, p.texts]), w.codex])).toBe(before);
+  });
+  it('people read the same text differently, and disagreements are remembered', () => {
+    const rep = codexReport(w); expect(rep.readings).toBeGreaterThan(10); expect(rep.distinctReadings).toBeGreaterThan(rep.readings * 0.15);
+    expect(rep.disputes).toBeGreaterThan(0); expect(w.people.some(p => (p.canon?.disputes ?? 0) > 0)).toBe(true);
+  });
+  it('texts heard shape the lens, and children get words from them', () => {
+    const p = w.people.find(x => (x.canon?.myth ?? 0) + (x.canon?.manual ?? 0) >= 3)!; expect(p).toBeDefined();
+    const bare = { ...p, canon: undefined }; expect(lensOf(w, p).credulity !== lensOf(w, bare).credulity || lensOf(w, p).reflexivity !== lensOf(w, bare).reflexivity || lensOf(w, p).skepticism !== lensOf(w, bare).skepticism).toBe(true);
+    expect(codexReport(w).fromTexts).toBeGreaterThan(50);
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });
