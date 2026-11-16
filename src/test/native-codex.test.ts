@@ -4,6 +4,7 @@ import { emptyAmnesiac } from '@/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization } from '@/lib/native-civilization';
 import { codexReport } from '@/lib/native-codex';
 import { lensOf } from '@/lib/native-inner';
+import { holds, hasAccess, knowers, idle, learnSkill, flags } from '@/lib/native-ecology';
 import { argumentReport, MOVES } from '@/lib/native-argument';
 import { textCost, textRef, memoryUse, levelOf } from '@/lib/native-memory';
 
@@ -66,6 +67,21 @@ describe('codex', () => {
   });
   it('held texts and words together stay near each person\'s capacity', () => {
     for (const p of w.people) if (p.diedAt === undefined) { const m = memoryUse(w, p); expect(m.used).toBeLessThanOrEqual(m.cap * 1.25); }
+  });
+  it('a practice works only where someone living at the site knows it', () => {
+    for (const [id, e] of Object.entries(w.eco!.sites)) for (const a of e.access) expect(hasAccess(w, id, a.kind)).toBe(knowers(w, id, a.kind).length > 0);
+    expect(w.people.some(p => (p.skills ?? []).length > 0)).toBe(true);
+    for (const p of w.people) for (const k of p.skills ?? []) expect(typeof k).toBe('string');
+  });
+  it('lore names a practice devised at its own settlement and takes one memory slot', () => {
+    for (const t of w.codex!) if (t.kind === 'lore') { expect(t.lines.length).toBe(0); expect(w.eco!.sites[t.siteId!]!.access.some(a => a.kind === t.skill)).toBe(true); }
+  });
+  it('a practice nobody knows lies idle, and is learned again from someone who does', () => {
+    const site = Object.entries(w.eco!.sites).find(([, e]) => e.access.length)![0], k = w.eco!.sites[site]!.access[0]!.kind;
+    const copy = { ...w, people: w.people.map(p => ({ ...p, mem: p.mem ? { t: { ...p.mem.t }, link: { ...p.mem.link } } : undefined, skills: (p.skills ?? []).filter(x => !(p.siteId === site && x === k)) })) };
+    expect(hasAccess(copy, site, k)).toBe(false); expect(idle(copy, site)).toContain(k);
+    const heir = copy.people.find(p => p.diedAt === undefined && p.siteId === site)!; learnSkill(copy, heir, k); expect(hasAccess(copy, site, k)).toBe(true); expect(holds(heir, k)).toBe(true);
+    void flags;
   });
   it('is deterministic', () => { expect(JSON.stringify(grow(23, 1024).codex)).toBe(JSON.stringify(grow(23, 1024).codex)); }, 300000);
 });

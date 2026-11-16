@@ -3,7 +3,8 @@
 // contamination carried downstream), and a food web whose room for plants, grazers and hunters comes from the
 // lineages near the site's own ecology in the descent tree. People gather, hunt, drink, fall ill and go thirsty
 // against that state, and what they do about it is devised from recorded pain and the tools they already have,
-// then spreads only by visiting. Rates are bounded engine hypotheses, not calibrated ecology.
+// then spreads by working alongside someone who knows it, by visiting, and by being told (native-codex.ts lore). A
+// practice is know-how held by people (`skills`): where nobody living at a site still knows it, it lies idle. Rates are bounded engine hypotheses, not calibrated ecology.
 // Draws come from their own hash stream, so the contact history this listens to keeps its order.
 import { hash } from './library';
 import { weatherAt } from './hydrology';
@@ -11,6 +12,7 @@ import type { NativeCivilization, NativePerson, NativeReceipt } from './native-c
 import { express } from './native-temperament';
 import { noteLife } from './native-power';
 import { deed } from './native-grievance';
+import { touch, SAL_FIRST } from './native-memory';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -18,7 +20,7 @@ export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
   kp: number; kh: number; kq: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
 }
-export interface Ecology { tick: number; sites: Record<string, SiteEco>; stats: { thirst: number; ill: number; gathers: number; hunts: number; hurts: number; hungry: number } }
+export interface Ecology { skilled?: true; tick: number; sites: Record<string, SiteEco>; stats: { thirst: number; ill: number; gathers: number; hunts: number; hurts: number; hungry: number } }
 
 /** Steps between ecology updates (one spell of weather). */
 export const ECO_STEP = 40;
@@ -65,7 +67,18 @@ export function downSite(w: NativeCivilization, id: string): string | undefined 
   return w.sites.filter(s => s.id !== id && e[s.id] && e[s.id]!.elev < e[id]!.elev - 0.03).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]?.id;
 }
 const upSites = (w: NativeCivilization, id: string) => w.sites.filter(s => s.id !== id && downSite(w, s.id) === id).map(s => s.id);
-export const hasAccess = (w: NativeCivilization, siteId: string, k: AccessKind) => !!w.eco?.sites[siteId]?.access.some(a => a.kind === k);
+/** Switch for experiments: with `skills` off a practice belongs to its site and works whether or not anyone knows it. */
+export const flags = { skills: true };
+export const skillRef = (k: AccessKind) => `skill:${k}`;
+export const holds = (p: NativePerson, k: AccessKind) => !!p.skills?.includes(k);
+export function learnSkill(w: NativeCivilization, p: NativePerson, k: AccessKind): boolean {
+  if (holds(p, k)) return false; p.skills = [...(p.skills ?? []), k]; touch(w, p, skillRef(k), SAL_FIRST); return true;
+}
+export const knowers = (w: NativeCivilization, siteId: string, k: AccessKind) => w.people.filter(p => p.diedAt === undefined && p.siteId === siteId && holds(p, k));
+/** The practice has been devised at this site and someone living there still knows how. */
+export const hasAccess = (w: NativeCivilization, siteId: string, k: AccessKind) => !!w.eco?.sites[siteId]?.access.some(a => a.kind === k) && (!flags.skills || knowers(w, siteId, k).length > 0);
+/** Devised but nobody living at the site knows how: it lies idle until someone is shown it again. */
+export const idle = (w: NativeCivilization, siteId: string) => (w.eco?.sites[siteId]?.access ?? []).filter(a => !hasAccess(w, siteId, a.kind)).map(a => a.kind);
 
 function begin(w: NativeCivilization): Ecology {
   const sites: Record<string, SiteEco> = {};
@@ -78,12 +91,16 @@ function begin(w: NativeCivilization): Ecology {
 }
 export function cloneEco(e: Ecology | undefined): Ecology | undefined {
   if (!e) return undefined;
-  return { tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
+  return { ...(e.skilled ? { skilled: true as const } : {}), tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
 }
 
 /** Advance rain, soil, runoff, contamination and the food web to the present tick, one spell at a time. */
 export function stepEcology(w: NativeCivilization) {
   w.eco ??= begin(w);
+  if (!w.eco.skilled) { // a world grown before know-how was held by people: whoever devised a practice (or, failing that, those who live there) knows it
+    w.eco.skilled = true;
+    for (const [id, e] of Object.entries(w.eco.sites)) for (const a of e.access) { const by = w.people.find(p => p.id === a.by && p.diedAt === undefined && p.siteId === id); for (const q of by ? [by] : w.people.filter(p => p.diedAt === undefined && p.siteId === id)) learnSkill(w, q, a.kind); }
+  }
   const eco = w.eco, seed = w.descent.seed, wet = wetnessOf(w);
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
@@ -94,14 +111,14 @@ export function stepEcology(w: NativeCivilization) {
       const e = eco.sites[s.id]; if (!e) continue;
       const rain = (RAIN[wx.sky] ?? 0) * (1 + 0.6 * e.elev) * (0.6 + wet), heat = wx.temperature;
       const here = w.people.filter(p => p.diedAt === undefined && p.siteId === s.id).length;
-      const irrigated = e.access.some(a => a.kind === 'channel') ? 0.15 : 0;
+      const irrigated = hasAccess(w, s.id, 'channel') ? 0.15 : 0;
       e.soil = c01(e.soil + rain * 0.7 * (1 - e.soil) - 0.05 * heat * e.soil + irrigated * e.surface, 1);
       e.surface = c01(e.surface * 0.85 + rain * 0.5 + (inflow.get(s.id) ?? 0) - 0.12 * heat * e.surface - irrigated * e.surface * 0.3, 1.5);
       // Waste from those who live here, from the water that comes down, and from water that stands still.
       e.dirt = c01(e.dirt * 0.8 + 0.05 * here / Math.max(1, 6) + (dirtIn.get(s.id) ?? 0) + (e.surface < 0.1 ? 0.02 : 0), 1);
       const down = downSite(w, s.id);
       if (down) { const run = e.surface * 0.3; e.surface -= run; inflow.set(down, (inflow.get(down) ?? 0) + run); dirtIn.set(down, (dirtIn.get(down) ?? 0) + 0.5 * e.dirt * Math.min(1, run)); }
-      const tend = e.access.some(a => a.kind === 'tending'), herd = e.access.some(a => a.kind === 'herding');
+      const tend = hasAccess(w, s.id, 'tending'), herd = hasAccess(w, s.id, 'herding');
       const kp = c01(e.kp * (tend ? 1.25 : 1), 1), gp = 0.3 * e.soil * (0.4 + heat) * (tend ? 1.7 : 1), seedIn = 0.008 * e.soil; // seed and stock arrive from beyond the site
       e.plants = c01(e.plants + seedIn + gp * (e.plants + 0.02) * (1 - e.plants / Math.max(0.05, kp)) - 0.1 * e.herb * e.plants, 1);
       e.herb = c01(e.herb + 0.012 * e.plants + (0.2 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.1) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
@@ -114,7 +131,7 @@ export function stepEcology(w: NativeCivilization) {
 
 /** The cleanest water this person can get at a site, and whether any is to be had. */
 function source(w: NativeCivilization, siteId: string): { q: number } | undefined {
-  const e = w.eco!.sites[siteId]!; const has = (k: AccessKind) => e.access.some(a => a.kind === k);
+  const e = w.eco!.sites[siteId]!; const has = (k: AccessKind) => hasAccess(w, siteId, k);
   const opts: number[] = [];
   const filter = has('filter') ? 0.4 : 1;
   if (e.surface > 0.08) opts.push(1 - e.dirt * filter);
@@ -153,9 +170,9 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
   vessel: w => toolYield(w, 'container') >= 0.2,
   filter: w => toolYield(w, 'interlaced') >= 0.2,
   well: (w, s) => toolYield(w, 'separating') >= 0.2 && s.soil > 0.2,
-  channel: (w, s, id) => toolYield(w, 'separating') >= 0.2 && s.access.some(a => a.kind === 'vessel' || a.kind === 'well'),
+  channel: (w, s, id) => toolYield(w, 'separating') >= 0.2 && (hasAccess(w, id, 'vessel') || hasAccess(w, id, 'well')),
   tending: (_w, s) => s.seeds > 0.05 && s.gathered >= 120 && s.plants < 0.45 * s.kp,
-  herding: (_w, s) => s.hunted >= 60 && s.herb >= 0.02 && s.herb < 0.35 * s.kh && s.access.some(a => a.kind === 'vessel'),
+  herding: (w, s, id) => s.hunted >= 60 && s.herb >= 0.02 && s.herb < 0.35 * s.kh && hasAccess(w, id, 'vessel'),
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
@@ -177,10 +194,11 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation'))) return;
   const waterKind = (k: AccessKind) => k !== 'tending' && k !== 'herding';
-  const open = ORDER.filter(k => !e.access.some(a => a.kind === k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
+  const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
   if (!open.length) return;
   const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
-  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] });
+  e.access = e.access.filter(a => a.kind !== kind); // a practice that had gone idle is found again
+  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind);
   e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
     parts: ['tether', 'compartment'], values: { soil: e.soil, dirt: e.dirt, plants: e.plants, herd: e.herb }, reason: WHY[kind] });
@@ -190,18 +208,31 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
 export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: NativePerson, r: () => number) {
   const eco = w.eco; if (!eco || visitor.siteId === host.siteId) return;
   const from = eco.sites[visitor.siteId], to = eco.sites[host.siteId]; if (!from || !to) return;
-  for (const a of from.access) if (!to.access.some(x => x.kind === a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
-    to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
+  for (const a of from.access) if (holds(visitor, a.kind) && !hasAccess(w, host.siteId, a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
+    if (!to.access.some(x => x.kind === a.kind)) to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
+    learnSkill(w, host, a.kind);
     w.records.push({ id: `water:${a.kind}:${host.siteId}`, parents: [host.siteId, visitor.siteId], step: w.ticks, domain: 'usage', process: `adopted: ${a.kind}`, parts: ['tether'], values: {}, reason: 'A visitor from another settlement showed how it is done, and the host found it could do the same.' });
   }
 }
 
+/** Working alongside someone who knows a practice that works here, a person picks it up (the more open, the sooner). */
+export const DO_LEARN = 0.05;
+export function shareSkill(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => number) {
+  if (a.siteId !== b.siteId || !flags.skills) return;
+  for (const [t, l] of [[a, b], [b, a]] as const) for (const k of t.skills ?? []) {
+    if (holds(l, k) || !hasAccess(w, l.siteId, k)) continue;
+    if (r() < DO_LEARN * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k);
+  }
+  for (const q of [a, b]) for (const k of q.skills ?? []) if (hasAccess(w, q.siteId, k)) touch(w, q, skillRef(k), 0.05); // practising it keeps it
+}
+
 /** Stored food keeps better where there is a vessel and the plants are tended. */
-export const storeKeep = (w: NativeCivilization, siteId: string) => { const a = w.eco?.sites[siteId]?.access; return a && a.some(x => x.kind === 'vessel') && a.some(x => x.kind === 'tending') ? 0.998 : 0.995; };
+export const storeKeep = (w: NativeCivilization, siteId: string) => hasAccess(w, siteId, 'vessel') && hasAccess(w, siteId, 'tending') ? 0.998 : 0.995;
 
 export function ecologyReport(w: NativeCivilization) {
   const eco = w.eco; const sites = Object.entries(eco?.sites ?? {});
   const kinds: Record<string, number> = {}; for (const [, s] of sites) for (const a of s.access) kinds[a.kind] = (kinds[a.kind] ?? 0) + 1;
   const mean = (f: (s: SiteEco) => number) => sites.length ? sites.reduce((a, [, s]) => a + f(s), 0) / sites.length : 0;
-  return { sites: sites.length, stats: eco?.stats, access: kinds, soil: mean(s => s.soil), surface: mean(s => s.surface), dirt: mean(s => s.dirt), plants: mean(s => s.plants), herb: mean(s => s.herb), pred: mean(s => s.pred) };
+  const idleN = sites.reduce((a, [id]) => a + idle(w, id).length, 0);
+  return { idle: idleN, skilled: w.people.filter(p => p.diedAt === undefined && (p.skills ?? []).length).length, sites: sites.length, stats: eco?.stats, access: kinds, soil: mean(s => s.soil), surface: mean(s => s.surface), dirt: mean(s => s.dirt), plants: mean(s => s.plants), herb: mean(s => s.herb), pred: mean(s => s.pred) };
 }

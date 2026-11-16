@@ -70,9 +70,12 @@ export function textCost(p: NativePerson, t: { id: string; lines: readonly unkno
 }
 /** Slots in use (words plus texts) and the person's capacity. */
 export function memoryUse(w: NativeCivilization, p: NativePerson, byId: Map<string, { id: string; lines: readonly unknown[] }> = new Map((w.codex ?? []).map(t => [t.id, t]))) {
-  const ret = lensOf(w, p).retention; let used = Object.keys(p.known).length;
+  const ret = lensOf(w, p).retention; let used = Object.keys(p.known).length + (p.skills?.length ?? 0);
   for (const id of p.texts ?? []) { const t = byId.get(id); if (t) used += textCost(p, t, ret); }
   return { used, cap: budgetOf(w, p) };
+}
+export function dropSkill(w: NativeCivilization, p: NativePerson, k: string, a: number) {
+  p.skills = (p.skills ?? []).filter(x => x !== k); if (p.mem) delete p.mem.t[`skill:${k}`]; noteLife(w, 'lapse', p, a, undefined, `skill:${k}`);
 }
 export function dropText(w: NativeCivilization, p: NativePerson, id: string, a: number) {
   p.texts = (p.texts ?? []).filter(x => x !== id); if (p.mem) delete p.mem.t[textRef(id)]; if (p.reading) delete p.reading[id];
@@ -86,17 +89,28 @@ export function recallText(w: NativeCivilization, p: NativePerson, id: string): 
   return true;
 }
 
-/** Every BUDGET_EVERY contacts, anyone over their budget (words and the chunks of the texts they hold) loses the weakest. */
+type Item = { kind: 'word' | 'text' | 'skill'; ref: string; c: number; a: number };
+const itemsOf = (w: NativeCivilization, p: NativePerson, byId: Map<string, { id: string; lines: readonly unknown[] }>): Item[] => {
+  const ret = lensOf(w, p).retention;
+  return [...Object.keys(p.known).map(r => ({ kind: 'word' as const, ref: r, c: 1, a: activation(w, p, r) })),
+    ...(p.skills ?? []).map(k => ({ kind: 'skill' as const, ref: k, c: 1, a: activation(w, p, `skill:${k}`) })),
+    ...(p.texts ?? []).flatMap(id => { const t = byId.get(id); return t ? [{ kind: 'text' as const, ref: id, c: textCost(p, t, ret), a: activation(w, p, textRef(id)) }] : []; })];
+};
+const drop = (w: NativeCivilization, p: NativePerson, i: Item) => { if (i.kind === 'text') dropText(w, p, i.ref, i.a); else if (i.kind === 'skill') dropSkill(w, p, i.ref, i.a); else forget(w, p, i.ref, i.a); };
+/** Free `need` slots for something new by dropping the weakest thing held (never `keep`); false if that is not enough. */
+export function makeRoom(w: NativeCivilization, p: NativePerson, need: number, keep: string): boolean {
+  const byId = new Map((w.codex ?? []).map(t => [t.id, t])), cap = budgetOf(w, p), items = itemsOf(w, p, byId); let used = items.reduce((x, i) => x + i.c, 0);
+  for (const i of items.filter(x => x.ref !== keep).sort((x, y) => x.a - y.a)) { if (used + need <= cap) break; used -= i.c; drop(w, p, i); }
+  return used + need <= cap;
+}
+/** Every BUDGET_EVERY contacts, anyone over their budget (words, practices and the chunks of the texts they hold) loses the weakest. */
 export function enforceBudget(w: NativeCivilization) {
   if (w.ticks % BUDGET_EVERY !== 0) return;
   const byId = new Map((w.codex ?? []).map(t => [t.id, t]));
   for (const p of w.people) {
     if (p.diedAt !== undefined) continue;
-    const ret = lensOf(w, p).retention, cap = budgetOf(w, p);
-    const items = [...Object.keys(p.known).map(r => ({ text: false, ref: r, c: 1, a: activation(w, p, r) })),
-      ...(p.texts ?? []).flatMap(id => { const t = byId.get(id); return t ? [{ text: true, ref: id, c: textCost(p, t, ret), a: activation(w, p, textRef(id)) }] : []; })];
-    let used = items.reduce((x, i) => x + i.c, 0); if (used <= cap) continue;
-    for (const i of items.sort((x, y) => x.a - y.a)) { if (used <= cap) break; used -= i.c; if (i.text) dropText(w, p, i.ref, i.a); else forget(w, p, i.ref, i.a); }
+    const cap = budgetOf(w, p), items = itemsOf(w, p, byId); let used = items.reduce((x, i) => x + i.c, 0); if (used <= cap) continue;
+    for (const i of items.sort((x, y) => x.a - y.a)) { if (used <= cap) break; used -= i.c; drop(w, p, i); }
   }
 }
 void hash; void c01;
