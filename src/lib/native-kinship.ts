@@ -35,7 +35,11 @@ export function relatedness(w: NativeCivilization, aId: string, bId: string): nu
 export const kinAversion = (w: NativeCivilization, aId: string, bId: string) => Math.min(1, 2 * relatedness(w, aId, bId));
 /** What a child of close kin pays (inbreeding depression; Bittles & Neel 1994): health at birth falls with the parents' relatedness (engine posit, 0.8 per unit). */
 export const INBREEDING_COST = 0.8;
-export const SAFETY_CEILING = 30, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
+/** Births are allowed past a site's capacity by this factor (people do overshoot), so crowding thins stores and hunger sets the limit. SAFETY_CEILING only guards the run's cost. */
+export const OVERSHOOT = 1.4;
+/** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
+export const DEPLETION = 0.4, STORE_CAP = 8;
+export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
 /** Weather at a site on a given day, -1 (hard) .. 1 (fair): smooth over spells of ~4 days, world-wide harshness. */
@@ -76,7 +80,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p)) { meetTrial(p, 0.4); noteLife(w, 'wound', p, 0.4); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
     const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
-    p.store = Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) + gain);
+    const load = here(p.siteId) / capacityOf(w, p.siteId, day);
+    p.store = Math.min(STORE_CAP, Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
     fadeTrial(p); fadeCharacter(p);
     if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
@@ -117,7 +122,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   }
   if (liv.length >= SAFETY_CEILING) return;
   const idle = (p: typeof a) => !p.lastBirth || w.ticks - p.lastBirth > REFRACTORY;
-  const room = (siteId: string) => here(siteId) < capacityOf(w, siteId, day);
+  const room = (siteId: string) => here(siteId) < capacityOf(w, siteId, day) * OVERSHOOT;
   const bear = (parents: (typeof a)[], sex: NonNullable<NativePerson['sex']>, extra: Partial<NativePerson>) => {
     const from = parents[0]; if (!from) return;
     const site = w.sites.find(s => s.id === from.siteId); if (!site || !room(site.id)) return;

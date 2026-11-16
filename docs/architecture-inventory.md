@@ -103,3 +103,13 @@ Measured: 150 seeds stall at the same rate as before (1 in 150, same seed). Seed
 - Ten baked seeds at 4,096 ticks: late understanding 69–83%, 1–5 settled classes of 6–9, 0–10 compounds, 2–3 marker kinds, 3 of 10 meeting the "settled" bar (48, 52, 55).
 
 - **Stakes.** An utterance with a tool in it is a work instruction: understood, both gain `STAKE_GAIN` (0.08) × the tool's yield in store; misread, the listener loses `STAKE_HURT` (0.12) × yield in health. Recorded as `stake` on the utterance. At 4,096 ticks population stays at its cap (30) with 0–3 deaths per world, so selection on word order is too weak to measure yet; settled worlds were 4 of 10 (13, 17, 48, 50), against 3 before. Longer runs or a hunger-limited capacity would be needed to see conventions selected.
+
+### Food-limited population (native-kinship.ts)
+
+`SAFETY_CEILING` rose from 30 to 48 and now only guards cost. Births are allowed to `OVERSHOOT` (1.4) × a site's capacity, and each contact step a person at a site with load (living ÷ capacity) over 0.9 pays `DEPLETION` (0.4) × (load − 0.9) from their store; stores are capped at `STORE_CAP` (8). Before this, stores grew without limit (3 → 16 in 8,000 ticks) and nothing was scarce. Now stores sit near 1–2, health drifts down, and hunger kills (seed 13: 7 hunger deaths by tick 8,192). Population presses on the ceiling because births refill deaths.
+
+Measured at 8,192 ticks over eight seeds: 7 of 8 worlds settle word order (against 4 of 10 at 4,096), with stakes on or off. Settled-class fraction 0.29 (on) vs 0.32 (off), late understanding 79.2% vs 78.1%, deaths 69 vs 87: no measurable selection on word order yet.
+
+### Tool evolution audit
+
+Each world has exactly four tools, set in the evolutionary descent at steps 0–3, with fixed yields; the residents never make, vary or improve a tool (`crafting-engine.ts` is called only from the player's UI). 10–25% of contacts involve a tool, with 62–86% success. Per-person craft skill barely moves (median 0–0.02, max 0.14; 6–33 craft events per world). Tool use is therefore a fixed repertoire learned and shared, not an evolving technology.
