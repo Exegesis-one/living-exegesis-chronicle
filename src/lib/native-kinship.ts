@@ -14,6 +14,7 @@
 import { shapeAttachment, fadeCharacter, attachOf } from './native-psyche';
 import { TAKINGS_ENABLED, LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, noteLife, craftOf, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
+import { inheritOrder } from './native-grammar';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -132,7 +133,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     let name = word.form.units.join(' ');
     for (let k = 0; taken.has(name) && k < 64; k++) name = `${name} ${word.form.units[k % word.form.units.length] ?? 'a'}`; // own-syllable epithet until contrastive
     w.people.push({ id, name, nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
-      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), mood: 0.3, health: parents.length === 2 ? clamp(1 - INBREEDING_COST * relatedness(w, parents[0]!.id, parents[1]!.id), 0.2, 1) : 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
+      known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), order: inheritOrder(parents, id), mood: 0.3, health: parents.length === 2 ? clamp(1 - INBREEDING_COST * relatedness(w, parents[0]!.id, parents[1]!.id), 0.2, 1) : 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');

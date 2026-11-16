@@ -44,10 +44,13 @@ import { hungerDrive, noteLife } from './native-power';
 import { foundDaughterSites } from './native-founding';
 import { innerLife, pickWitnesses, warn } from './native-inner';
 import { nativePhilosophy, theoriesOf } from './native-philosophy';
+import { speak } from './native-grammar';
 export interface NativePerson {
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean }>;
   stories: NativeStory[]; games: string[];
+  /** Which order they put an agent and the thing acted on, -1..1 (native-grammar.ts), and the pairs they have worn into one word. */
+  order?: Record<string, number>; compounds?: Record<string, import('./native-grammar').Compound>;
   /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
   sex?: Sex; mutations?: number;
   /** Set for anyone born after the founding (native-kinship.ts): the contact tick, their parents, and for a clone the founder of its line. Founders need no entry. */
@@ -86,6 +89,8 @@ export interface NativeCivilization {
   takings?: import('./native-power').Taking[];
   /** Sparse state-changing life records; absence preserves older saves. */
   lifeEvents?: import('./native-power').LifeEvent[];
+  /** Two-word utterances (native-grammar.ts); absence preserves older saves. */
+  utterances?: import('./native-grammar').NativeUtterance[];
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index';
 }
@@ -230,9 +235,9 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const ctx = contextOf(input.descent), body = input.descent.body;
   if (!ctx || !body || input.people.length < 2 || !input.sites.length) return input;
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
-    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
+    people: input.people.map(p => ({ ...p, ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])] };
+    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])] };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
@@ -342,6 +347,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const seen = pickWitnesses(w, e, alive, site.id); if (seen.length) e.witnesses = seen;
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   kinStep(w, ctx, actor.id, listener.id, e, r);
+  speak(w, actor, listener, e, env, new Map([...concepts].map(([k, c]) => [k, c.kind])));
   warn(w, actor, listener, e); warn(w, listener, actor, e);
   innerLife(w, actor, index); innerLife(w, listener, index);
   w.records.push({ id, parents: e.parentIds, step: w.ticks, domain: 'usage', process: e.response === 'repeat' ? 'a changed form retained in shared repetition' : e.success ? 'coordinated local material work' : 'material work interrupted; overt repair',
