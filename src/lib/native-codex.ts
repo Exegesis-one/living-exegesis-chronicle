@@ -64,6 +64,8 @@ function compose(w: NativeCivilization, a: NativePerson, kinds: Map<string, stri
   else if (plain.length >= 3) { kind = 'song'; picks = plain.slice(0, TEXT_LINES); }
   else return;
   const lines = picks.map(u => lineOf(w, a, kinds, u)).filter((x): x is CodexLine => !!x); if (lines.length < 2) return;
+  // She revises what she has already set down (elaboration does that) rather than setting down another of the same kind.
+  if ((a.texts ?? []).some(id => (w.codex ?? []).some(t => t.id === id && t.author === a.id && t.kind === kind))) return;
   const sig = lines.map(l => l.contactId).join('|');
   if ((w.codex ?? []).some(t => t.author === a.id && t.lines.map(l => l.contactId).join('|') === sig)) return;
   return { id: textId(w, a.id), kind, author: a.id, tick: w.ticks, ...(a.siteId ? { siteId: a.siteId } : {}), lines, performed: 0, taught: 0 };
@@ -81,6 +83,15 @@ function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: (
 export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!b?.x && (a?.o ?? l.order) === (b?.o ?? l.order) && !!a?.m === !!b?.m;
 export const canonOf = (p: NativePerson): Canon => (p.canon ??= { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 });
 export const readingOf = (p: NativePerson, id: string): Record<number, LineDev> => ((p.reading ??= {})[id] ??= {});
+
+/** A person's copy of a text is replaced by a later version of it: she now holds (and will tell) the new one. */
+function replaceHeld(w: NativeCivilization, p: NativePerson, oldId: string, newId: string) {
+  p.texts = [...new Set((p.texts ?? []).map(id => id === oldId ? newId : id))];
+  if (p.reading) delete p.reading[oldId]; if (p.mem) delete p.mem.t[textRef(oldId)];
+  touch(w, p, textRef(newId), SAL_TEXT);
+}
+/** The texts this one grew from, nearest first. */
+const ancestorsOf = (byId: Map<string, CodexText>, t: CodexText) => { const out: string[] = []; for (let x: CodexText | undefined = t; x?.parentId && out.length < 40; x = byId.get(x.parentId)) out.push(x.parentId); return out; };
 
 /** Performing can embellish: the performer weaves in lines from another text she holds, or adds one she herself said and was understood saying. Stories grow this way, as far as the teller's memory carries them. */
 function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText, kinds: Map<string, string>, r: () => number): CodexText {
@@ -221,15 +232,18 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   let x = r() * wts.reduce((a, b) => a + b, 0), at = 0; while (at < wts.length - 1 && (x -= wts[at]!) > 0) at++;
   const pick = held[at]!, t0 = byId.get(pick); if (!t0 || !recallText(w, actor, pick)) return;
   const t1 = slip(w, t0, actor, r), t = elaborate(w, actor, t1, kinds, r);
-  if (t !== t0) actor.texts = [...new Set([...(actor.texts ?? held), ...(t1 !== t0 ? [t1.id] : []), t.id])];
+  // What she told is what she holds from now on: the version she started from gives way to the one she told.
+  if (t !== t0) { const mine = new Set([t0.id, ...(t1 !== t0 ? [t1.id] : [])]); for (const id of mine) if (id !== t.id && (actor.texts ?? []).includes(id)) replaceHeld(w, actor, id, t.id); if (!(actor.texts ?? []).includes(t.id)) actor.texts = [...(actor.texts ?? []), t.id]; }
   touch(w, actor, textRef(t.id), SAL_TEXT);
   if (t.kind === 'lore' && t.skill) { if (holds(actor, t.skill)) touch(w, actor, skillRef(t.skill), SAL_TEXT); else if (flags.lore && w.eco?.sites[actor.siteId]?.access.some(a => a.kind === t.skill) && r() < LORE_RELEARN) learnSkill(w, actor, t.skill); } // telling it keeps it, and brings it back to a teller who had let it go
   const audience = [listener, ...w.people.filter(c => c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR)];
   t.performed++;
   for (const h of audience) {
-    const first = !(h.texts ?? []).includes(t.id);
+    const first = !(h.texts ?? []).includes(t.id), lh = lensOf(w, h);
+    // A hearer who holds an earlier version takes the new one as far as they trust the teller; otherwise they keep their own.
+    const old = first ? ancestorsOf(byId, t).find(id => (h.texts ?? []).includes(id)) : undefined;
+    if (old && r() < 0.5 + 0.5 * lh.credulity) { t.taught += hear(w, h, t, actor, r); replaceHeld(w, h, old, t.id); continue; }
     t.taught += hear(w, h, t, actor, r);
-    const lh = lensOf(w, h);
     // Hearing it again is rehearsal; a first hearing is kept in proportion to the hearer's memory.
     if (!first) touch(w, h, textRef(t.id), SAL_TEXT);
     else if (r() < 0.3 + 0.5 * lh.retention + (juvenile(h, w.ticks) ? 0.2 : 0)) { h.texts = [...(h.texts ?? []), t.id]; touch(w, h, textRef(t.id), SAL_TEXT); }
