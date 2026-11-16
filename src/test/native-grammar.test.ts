@@ -23,7 +23,7 @@ describe('two-word utterances', () => {
     expect(rep.lateSuccess).toBeGreaterThanOrEqual(rep.earlySuccess);
   });
   it('wear compounds and keep them shorter than the long form', () => {
-    const lens = w.people.flatMap(p => Object.values(p.compounds ?? {}).filter(c => c.form.length).map(c => c.form.length));
+    const long = grow(17, 4096), lens = long.people.flatMap(p => Object.values(p.compounds ?? {}).filter(c => c.form.length).map(c => c.form.length));
     expect(lens.length).toBeGreaterThan(0);
   });
   it('name things not present and teach the word from context', () => {

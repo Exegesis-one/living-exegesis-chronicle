@@ -32,6 +32,8 @@ export const ACCOMMODATE = 0.8;
 export const DISPLACE = 0.35;
 /** Understood uses of a kind in the patient place before the speaker coins a marker for it. */
 export const MARKER_AT = 12;
+/** Stakes (engine posit): an utterance that has a tool in it is a work instruction. Understood, both work better and gain STAKE_GAIN × the tool's yield in store; misread, the listener's effort is wasted and they come away hurt by STAKE_HURT × yield. Small enough to move a lineage over generations, not a single life. */
+export const STAKE_GAIN = 0.08, STAKE_HURT = 0.12;
 
 /** `agent` is the thing meant to act, `patient` the thing acted on; `order` records which was said first. */
 export interface NativeUtterance {
@@ -40,6 +42,8 @@ export interface NativeUtterance {
   class: string; siteId?: string; contactId: string; parentIds: string[];
   /** The agent was not present (named by the speaker for a listener who had not met it); the pair was marked; the speaker was a visitor; a unit was mis-produced. */
   displaced?: boolean; marked?: boolean; visit?: boolean; slipped?: boolean;
+  /** Store gained by each (understood) or health lost by the listener (misread), when a tool was in the utterance. */
+  stake?: number;
 }
 export interface Compound { form: string[]; uses: number; receiptId: string }
 /** A marker the speaker puts after a kind of thing in the patient place; a pair that both hold it is read without order. `uses` counts understood utterances that could have carried it. */
@@ -100,6 +104,12 @@ export function speak(w: NativeCivilization, actor: NativePerson, listener: Nati
   const u: NativeUtterance = { id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order, form, compound: usedCompound, success: understood, class: cls,
     ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, agent, pat, actor.known[agent]!.receiptId, actor.known[pat]!.receiptId],
     ...(displaced ? { displaced } : {}), ...(marked ? { marked } : {}), ...(visit ? { visit } : {}), ...(slipped ? { slipped } : {}) };
+  const tool = kinds.get(agent) === 'tool' ? agent : kinds.get(pat) === 'tool' ? pat : undefined;
+  if (tool && !displaced) {
+    const y = w.descent.tools.find(t => t.id === tool)?.values['yield'] ?? 0.3;
+    if (understood) { const g = STAKE_GAIN * y; actor.store = (actor.store ?? 0) + g; listener.store = (listener.store ?? 0) + g; u.stake = Math.round(g * 1000) / 1000; }
+    else { const h = STAKE_HURT * y; listener.health = Math.max(0, (listener.health ?? 1) - h); u.stake = -Math.round(h * 1000) / 1000; }
+  }
   (w.utterances ??= []).push(u);
   const speed = 0.5 + lA.openness, hear = 0.5 + lL.openness;
   // A visitor takes on the host's order; the host barely moves (the guest accommodates).
