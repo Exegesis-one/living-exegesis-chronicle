@@ -1,0 +1,206 @@
+// Water, plants, animals and how the people get their living from them. Nothing here is a recipe: each site
+// carries a water balance (rain by season from hydrology.ts, soil, standing water, runoff to the next site down,
+// contamination carried downstream), and a food web whose room for plants, grazers and hunters comes from the
+// lineages near the site's own ecology in the descent tree. People gather, hunt, drink, fall ill and go thirsty
+// against that state, and what they do about it is devised from recorded pain and the tools they already have,
+// then spreads only by visiting. Rates are bounded engine hypotheses, not calibrated ecology.
+// Draws come from their own hash stream, so the contact history this listens to keeps its order.
+import { hash } from './library';
+import { weatherAt } from './hydrology';
+import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
+import { express } from './native-temperament';
+import { noteLife } from './native-power';
+
+export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding';
+export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
+export interface SiteEco {
+  elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
+  kp: number; kh: number; kq: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
+}
+export interface Ecology { tick: number; sites: Record<string, SiteEco>; stats: { thirst: number; ill: number; gathers: number; hunts: number; hurts: number; hungry: number } }
+
+/** Steps between ecology updates (one spell of weather). */
+export const ECO_STEP = 40;
+const RAIN: Record<string, number> = { fair: 0, mist: 0.05, drizzle: 0.15, rain: 0.4, gale: 0.1, frost: 0, snow: 0.2 };
+const WET: Record<string, number> = { 'aqueous-rapid': 0.7, ammoniacal: 0.5, 'viscous-hydrocarbon': 0.35, 'vapor-sparse': 0.2 };
+/** Illness per drink at a given quality, thirst when no water is to be had, hurt on a failed hunt (engine posits). */
+export const ILL_RATE = 0.03, THIRST_HURT = 0.04, HUNT_HURT = 0.18;
+const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
+const c01 = (x: number, hi = 1) => Math.max(0, Math.min(hi, x));
+const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+const TREE = new WeakMap<object, { byId: Map<string, any>; kids: Map<string, string[]> }>();
+function tree(w: NativeCivilization) {
+  const key = w.descent.radiation; let t = TREE.get(key);
+  if (!t) { const byId = new Map<string, any>(), kids = new Map<string, string[]>(); for (const n of key.nodes) { byId.set(n.id, n); for (const pa of n.parents ?? []) { const a = kids.get(pa) ?? []; a.push(n.id); kids.set(pa, a); } } t = { byId, kids }; TREE.set(key, t); }
+  return t;
+}
+/** What lives near a site's lineage: producers, grazers and hunters, weighted by population, and how many producers make seed or store. */
+export function biotaOf(w: NativeCivilization, ecologyId: string) {
+  const { byId, kids } = tree(w), seen = new Set<string>([ecologyId]);
+  let layer = [ecologyId];
+  for (let d = 0; d < 5; d++) { const next: string[] = []; for (const id of layer) { for (const pa of byId.get(id)?.parents ?? []) if (!seen.has(pa)) { seen.add(pa); next.push(pa); } for (const k of kids.get(id) ?? []) if (!seen.has(k)) { seen.add(k); next.push(k); } } layer = next; }
+  let prod = 0, graze = 0, hunt = 0, seed = 0, tot = 0;
+  for (const id of seen) {
+    const n = byId.get(id); if (!n || !(n.population > 0)) continue;
+    const t = n.traits ?? {}, wgt = Math.log1p(n.population); tot += wgt;
+    const mob = t.mobility ?? 0, ing = t.ingestion ?? 0, har = t.harvest ?? 0, size = t.size ?? 0, man = t.manipulation ?? 0;
+    if (har >= ing * 1.2 && mob < 0.3) { prod += wgt; if ((n.parts ?? []).some((p: string) => p === 'store' || p === 'bud')) seed += wgt; }
+    else if (ing > har && size >= 0.5 && (mob >= 0.5 || man >= 0.3)) hunt += wgt;
+    else if (ing > 0.1) graze += wgt;
+  }
+  if (tot <= 0) return { prod: 1 / 3, graze: 1 / 3, hunt: 1 / 3, seed: 0 };
+  return { prod: prod / tot, graze: graze / tot, hunt: hunt / tot, seed: prod > 0 ? seed / prod : 0 };
+}
+
+function elevOf(w: NativeCivilization, s: { x: number; y: number; id: string }) {
+  const sd = w.descent.seed, a = unit(sd, 'elev:a') * 6.28, b = unit(sd, 'elev:b') * 6.28;
+  return c01(0.5 + 0.3 * Math.sin(s.x * 0.021 + a) + 0.2 * Math.sin(s.y * 0.027 + b) + (unit(sd, `elev:${s.id}`) - 0.5) * 0.12);
+}
+const wetnessOf = (w: NativeCivilization) => (WET[w.descent.pav.fluidMedium] ?? 0.4) + 0.15 * (unit(w.descent.seed, 'wet') - 0.5);
+/** The site that this one drains into: the nearest lower site. */
+export function downSite(w: NativeCivilization, id: string): string | undefined {
+  const e = w.eco?.sites; const me = w.sites.find(s => s.id === id); if (!e || !me || !e[id]) return undefined;
+  return w.sites.filter(s => s.id !== id && e[s.id] && e[s.id]!.elev < e[id]!.elev - 0.03).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]?.id;
+}
+const upSites = (w: NativeCivilization, id: string) => w.sites.filter(s => s.id !== id && downSite(w, s.id) === id).map(s => s.id);
+export const hasAccess = (w: NativeCivilization, siteId: string, k: AccessKind) => !!w.eco?.sites[siteId]?.access.some(a => a.kind === k);
+
+function begin(w: NativeCivilization): Ecology {
+  const sites: Record<string, SiteEco> = {};
+  for (const s of w.sites) {
+    const b = biotaOf(w, s.ecologyId), elev = elevOf(w, s);
+    const kp = c01(0.25 + 1.2 * b.prod, 1), kh = c01(0.15 + 1.4 * b.graze, 1), kq = c01(0.1 + 1.2 * b.hunt, 0.8);
+    sites[s.id] = { elev: r4(elev), soil: 0.4, surface: 0.3, dirt: 0.1, plants: r4(0.5 * kp), herb: r4(0.3 * kh), pred: r4(0.15 * kq), kp: r4(kp), kh: r4(kh), kq: r4(kq), seeds: r4(b.seed), pain: 0, gathered: 0, hunted: 0, access: [] };
+  }
+  return { tick: 0, sites, stats: { thirst: 0, ill: 0, gathers: 0, hunts: 0, hurts: 0, hungry: 0 } };
+}
+export function cloneEco(e: Ecology | undefined): Ecology | undefined {
+  if (!e) return undefined;
+  return { tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
+}
+
+/** Advance rain, soil, runoff, contamination and the food web to the present tick, one spell at a time. */
+export function stepEcology(w: NativeCivilization) {
+  w.eco ??= begin(w);
+  const eco = w.eco, seed = w.descent.seed, wet = wetnessOf(w);
+  while (w.ticks - eco.tick >= ECO_STEP) {
+    eco.tick += ECO_STEP;
+    const wx = weatherAt(eco.tick, seed, c01(wet));
+    const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
+    const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
+    for (const s of order) {
+      const e = eco.sites[s.id]; if (!e) continue;
+      const rain = (RAIN[wx.sky] ?? 0) * (1 + 0.6 * e.elev) * (0.6 + wet), heat = wx.temperature;
+      const here = w.people.filter(p => p.diedAt === undefined && p.siteId === s.id).length;
+      const irrigated = e.access.some(a => a.kind === 'channel') ? 0.15 : 0;
+      e.soil = c01(e.soil + rain * 0.7 * (1 - e.soil) - 0.05 * heat * e.soil + irrigated * e.surface, 1);
+      e.surface = c01(e.surface * 0.85 + rain * 0.5 + (inflow.get(s.id) ?? 0) - 0.12 * heat * e.surface - irrigated * e.surface * 0.3, 1.5);
+      // Waste from those who live here, from the water that comes down, and from water that stands still.
+      e.dirt = c01(e.dirt * 0.8 + 0.05 * here / Math.max(1, 6) + (dirtIn.get(s.id) ?? 0) + (e.surface < 0.1 ? 0.02 : 0), 1);
+      const down = downSite(w, s.id);
+      if (down) { const run = e.surface * 0.3; e.surface -= run; inflow.set(down, (inflow.get(down) ?? 0) + run); dirtIn.set(down, (dirtIn.get(down) ?? 0) + 0.5 * e.dirt * Math.min(1, run)); }
+      const tend = e.access.some(a => a.kind === 'tending'), herd = e.access.some(a => a.kind === 'herding');
+      const kp = c01(e.kp * (tend ? 1.25 : 1), 1), gp = 0.3 * e.soil * (0.4 + heat) * (tend ? 1.7 : 1), seedIn = 0.008 * e.soil; // seed and stock arrive from beyond the site
+      e.plants = c01(e.plants + seedIn + gp * (e.plants + 0.02) * (1 - e.plants / Math.max(0.05, kp)) - 0.1 * e.herb * e.plants, 1);
+      e.herb = c01(e.herb + 0.004 * e.plants + (0.12 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.25) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
+      e.pred = c01(e.pred + 0.002 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.2) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
+      e.pain *= 0.9;
+      for (const k of ['soil', 'surface', 'dirt', 'plants', 'herb', 'pred', 'pain'] as const) e[k] = r4(e[k]);
+    }
+  }
+}
+
+/** The cleanest water this person can get at a site, and whether any is to be had. */
+function source(w: NativeCivilization, siteId: string): { q: number } | undefined {
+  const e = w.eco!.sites[siteId]!; const has = (k: AccessKind) => e.access.some(a => a.kind === k);
+  const opts: number[] = [];
+  const filter = has('filter') ? 0.4 : 1;
+  if (e.surface > 0.08) opts.push(1 - e.dirt * filter);
+  if (has('vessel')) opts.push(1 - e.dirt * filter - 0.08);
+  if (has('seep') && e.soil > 0.2) opts.push(1 - 0.3 * e.dirt);
+  if (has('well')) opts.push(1 - 0.3 * e.dirt);
+  if (has('fetch upstream')) { const up = upSites(w, siteId).map(u => w.eco!.sites[u]).filter(x => x && x.surface > 0.08); if (up.length) opts.push(Math.max(...up.map(u => 1 - u!.dirt * filter))); }
+  return opts.length ? { q: Math.max(...opts) } : undefined;
+}
+
+/** One drink: illness from foul water, thirst when there is none. */
+export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
+  const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
+  const src = source(w, p.siteId);
+  if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) noteLife(w, 'wound', p, 0.2); return; }
+  const q = c01(src.q);
+  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); noteLife(w, 'wound', p, 0.2); }
+}
+
+/** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
+export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
+  const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
+  const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
+  const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > 0.05;
+  if (!hunter) { e.plants = r4(c01(e.plants - 0.004)); e.gathered++; eco.stats.gathers++; return 0.25 + 1.0 * e.plants; }
+  e.hunted++; eco.stats.hunts++;
+  if (r() < 0.3 + 0.4 * man) { e.herb = r4(c01(e.herb - 0.012)); return 0.1 + 1.8 * e.herb; }
+  // A failed hunt: the quarry, or what hunts it, turns on the hunter.
+  if (r() < 0.25 * (1 + e.pred) * (1.2 - res)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); noteLife(w, 'wound', p, 0.3); }
+  return 0.1;
+}
+
+const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) => boolean> = {
+  'fetch upstream': (w, s, id) => upSites(w, id).some(u => w.eco!.sites[u]!.dirt < s.dirt),
+  seep: (_w, s) => s.soil > 0.25 && s.elev < 0.85,
+  vessel: w => toolYield(w, 'container') >= 0.2,
+  filter: w => toolYield(w, 'interlaced') >= 0.2,
+  well: (w, s) => toolYield(w, 'separating') >= 0.2 && s.soil > 0.2,
+  channel: (w, s, id) => toolYield(w, 'separating') >= 0.2 && s.access.some(a => a.kind === 'vessel' || a.kind === 'well'),
+  tending: (_w, s) => s.seeds > 0.05 && s.gathered >= 120 && s.plants < 0.45 * s.kp,
+  herding: (_w, s) => s.hunted >= 60 && s.herb >= 0.02 && s.herb < 0.35 * s.kh && s.access.some(a => a.kind === 'vessel'),
+};
+const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
+const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
+export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding'];
+const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
+const WHY: Record<AccessKind, string> = {
+  'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
+  seep: 'Where the ground stays wet, digging a hand\'s depth at low ground gave water that had passed through soil.',
+  vessel: 'A retaining container keeps water from one day to the next, so a dry spell is carried through.',
+  filter: 'Water passed through woven, interlaced material loses what clouds it, and fewer who drank it fell ill.',
+  well: 'A cutting edge made it possible to dig to where the soil holds water, which stays clean through the dry months.',
+  channel: 'A cut from a well or a stored supply carries water to ground that was dry, and plants there grow beyond their usual limit.',
+  tending: 'Those who gathered the same plant again and again at a place it was running short learned to leave seed and clear around it, and it came back thicker.',
+  herding: 'Those who hunted the same grazers until they ran short kept the young and drove off what hunts them, and the herd grew.',
+};
+
+/** From recorded pain and the tools already known, someone at a site devises one more way to get a living or clean water. */
+export function devise(w: NativeCivilization, p: NativePerson, r: () => number, e0: NativeReceipt) {
+  const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
+  if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation'))) return;
+  const waterKind = (k: AccessKind) => k !== 'tending' && k !== 'herding';
+  const open = ORDER.filter(k => !e.access.some(a => a.kind === k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
+  if (!open.length) return;
+  const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
+  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] });
+  e.pain = 0;
+  w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
+    parts: ['tether', 'compartment'], values: { soil: e.soil, dirt: e.dirt, plants: e.plants, herd: e.herb }, reason: WHY[kind] });
+}
+
+/** A visitor shows the host what they do at home, when the host could do it too. */
+export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: NativePerson, r: () => number) {
+  const eco = w.eco; if (!eco || visitor.siteId === host.siteId) return;
+  const from = eco.sites[visitor.siteId], to = eco.sites[host.siteId]; if (!from || !to) return;
+  for (const a of from.access) if (!to.access.some(x => x.kind === a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
+    to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
+    w.records.push({ id: `water:${a.kind}:${host.siteId}`, parents: [host.siteId, visitor.siteId], step: w.ticks, domain: 'usage', process: `adopted: ${a.kind}`, parts: ['tether'], values: {}, reason: 'A visitor from another settlement showed how it is done, and the host found it could do the same.' });
+  }
+}
+
+/** Stored food keeps better where there is a vessel and the plants are tended. */
+export const storeKeep = (w: NativeCivilization, siteId: string) => { const a = w.eco?.sites[siteId]?.access; return a && a.some(x => x.kind === 'vessel') && a.some(x => x.kind === 'tending') ? 0.998 : 0.995; };
+
+export function ecologyReport(w: NativeCivilization) {
+  const eco = w.eco; const sites = Object.entries(eco?.sites ?? {});
+  const kinds: Record<string, number> = {}; for (const [, s] of sites) for (const a of s.access) kinds[a.kind] = (kinds[a.kind] ?? 0) + 1;
+  const mean = (f: (s: SiteEco) => number) => sites.length ? sites.reduce((a, [, s]) => a + f(s), 0) / sites.length : 0;
+  return { sites: sites.length, stats: eco?.stats, access: kinds, soil: mean(s => s.soil), surface: mean(s => s.surface), dirt: mean(s => s.dirt), plants: mean(s => s.plants), herb: mean(s => s.herb), pred: mean(s => s.pred) };
+}

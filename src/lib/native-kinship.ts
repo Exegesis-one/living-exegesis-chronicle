@@ -18,7 +18,8 @@ import { inheritOrder } from './native-grammar';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
-import { hash } from './library';
+import { hash, rng } from './library';
+import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
@@ -72,6 +73,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   const rp = w.descent.reproduction; if (!rp) return;
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
   const a = stateOf(w, A), b = stateOf(w, B), day = dayOf(w), liv = living(w), here = (id: string) => liv.filter(x => x.siteId === id).length;
+  stepEcology(w);
+  const er = rng(hash(`${w.descent.seed}:eco:${w.ticks}`));
   for (const p of [a, b]) {
     const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
@@ -79,9 +82,12 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (wx < -0.3) meetTrial(p, 0.02);
     if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p)) { meetTrial(p, 0.4); noteLife(w, 'wound', p, 0.4); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
-    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * richness(w, p.siteId) * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
+    drink(w, p, er);
+    devise(w, p, er, e);
+    const food = e.outcome > 0 ? forage(w, p, er) : 0;
+    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
-    p.store = Math.min(STORE_CAP, Math.max(0, p.store * 0.995 - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
+    p.store = Math.min(STORE_CAP, Math.max(0, p.store * storeKeep(w, p.siteId) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
     fadeTrial(p); fadeCharacter(p);
     if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
@@ -97,6 +103,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   for (const { learner, model } of learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks)) noteLife(w, 'craft', learner, craftOf(learner), model.id);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
   if (TAKINGS_ENABLED && e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
+  if (e.visitSiteId) { const visitor = e.visitSiteId === a.siteId ? b : a; teachAccess(w, visitor, visitor === a ? b : a, er); }
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
   for (const c of [a, b]) if (shapeAttachment(c, went, c.bornAt !== undefined && w.ticks - c.bornAt < LEARNING_PERIOD)) noteLife(w, 'imprint', c, attachOf(c));
