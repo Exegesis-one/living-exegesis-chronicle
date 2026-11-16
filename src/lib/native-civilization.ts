@@ -6,6 +6,8 @@ import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
 import { cloneEco } from './native-ecology';
 import { codex } from './native-codex';
+import { inscribe } from './native-fold';
+const INSCRIBE_AT = 30000, INSCRIBE_KEEP = 2048;
 import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
 import { globCascade } from './glob-cascade';
@@ -114,7 +116,7 @@ export interface NativeCivilization {
   rules?: import('./native-argument').Rule[];
   /** Communal tellings and each settlement's curated canon of them (native-codex.ts). */
   /** The inputs person state is made of, in order (native-log.ts); rebuilt into state by native-fold.ts. */
-  inputs?: import('./native-log').Input[];
+  inputs?: import('./native-log').Input[]; inscribed?: import('./native-fold').Inscribed;
   gatherings?: import('./native-codex').Gathering[]; curated?: Record<string, import('./native-codex').Curated[]>;
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index';
@@ -268,12 +270,13 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const w: NativeCivilization = { ...input, sites: input.sites.map(s => ({ ...s })), descent: { ...input.descent, lexicon: [...input.descent.lexicon] },
     people: input.people.map(p => ({ ...p, ...(p.mem ? { mem: cloneMem(p.mem)! } : {}), ...(p.grudge ? { grudge: { ...p.grudge } } : {}), ...(p.order ? { order: { ...p.order } } : {}), ...(p.expect ? { expect: Object.fromEntries(Object.entries(p.expect).map(([k, e]) => [k, { ...e }])) } : {}), ...(p.broke ? { broke: { ...p.broke } } : {}), ...(p.neg ? { neg: { ...p.neg } } : {}),  ...(p.texts ? { texts: [...p.texts] } : {}), ...(p.skills ? { skills: [...p.skills] } : {}), ...(p.reading ? { reading: Object.fromEntries(Object.entries(p.reading).map(([k, v]) => [k, { ...v }])) } : {}), ...(p.canon ? { canon: { ...p.canon } } : {}), ...(p.argue ? { argue: Object.fromEntries(Object.entries(p.argue).map(([k, g]) => [k, { ...g }])) } : {}), ...(p.genes ? { genes: [...p.genes] } : {}), ...(p.plastic ? { plastic: [...p.plastic] } : {}), known: { ...p.known }, ...(p.markers ? { markers: Object.fromEntries(Object.entries(p.markers).map(([k, m]) => [k, { ...m }])) } : {}), ...(p.compounds ? { compounds: Object.fromEntries(Object.entries(p.compounds).map(([k, c]) => [k, { ...c, form: [...c.form] }])) } : {}), stories: [...p.stories], games: [...p.games], posits: [...(p.posits ?? [])], etiologies: [...(p.etiologies ?? [])], ...(p.rehearsed ? { rehearsed: { ...p.rehearsed } } : {}) })),
     episodes: [...input.episodes], practices: input.practices.map(g => ({ ...g, usages: [...g.usages] })), records: [...input.records],
-    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.rules ? { rules: input.rules.map(x => ({ ...x, ...(x.excused ? { excused: { ...x.excused } } : {}) })) } : {}), ...(input.inputs ? { inputs: input.inputs.map(x => [...x]) } : {}), ...(input.gatherings ? { gatherings: input.gatherings.map(g => ({ ...g, why: [...g.why], attendees: [...g.attendees] })) } : {}), ...(input.curated ? { curated: Object.fromEntries(Object.entries(input.curated).map(([k, v]) => [k, v.map(e => ({ ...e }))])) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
+    bonds: (input.bonds ?? []).map(b => ({ ...b })), affinity: { ...(input.affinity ?? {}) }, takings: [...(input.takings ?? [])], lifeEvents: [...(input.lifeEvents ?? [])], utterances: [...(input.utterances ?? [])], ...(input.codex ? { codex: input.codex.map(t => ({ ...t })) } : {}), ...(input.rules ? { rules: input.rules.map(x => ({ ...x, ...(x.excused ? { excused: { ...x.excused } } : {}) })) } : {}), ...(input.inputs ? { inputs: input.inputs.map(x => [...x]) } : {}), ...(input.inscribed ? { inscribed: structuredClone(input.inscribed) } : {}), ...(input.gatherings ? { gatherings: input.gatherings.map(g => ({ ...g, why: [...g.why], attendees: [...g.attendees] })) } : {}), ...(input.curated ? { curated: Object.fromEntries(Object.entries(input.curated).map(([k, v]) => [k, v.map(e => ({ ...e }))])) } : {}), ...(input.eco ? { eco: cloneEco(input.eco)! } : {}) };
   const index = new Map(w.episodes.map(e => [e.id, e]));
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
   const routing = w.routingMode === 'index' ? new ConsultationIndex(w.episodes) : undefined;
   for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts, routing);
+  if ((w.inputs?.length ?? 0) > INSCRIBE_AT) inscribe(w, w.ticks - INSCRIBE_KEEP); // a long span is folded into its people; only the recent log is kept
   w.glossProfile ??= deriveGlossProfile(w.descent);
   // The live generator grows two contacts per paint. Project only at readiness checkpoints,
   // keeping the complete source receipts rather than rebuilding thousands of nodes per paint.

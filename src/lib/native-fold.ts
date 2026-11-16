@@ -11,12 +11,15 @@ import type { Game } from './native-argument';
 const WIN = 0.2, LISTENER_YIELD = 0.35, SPEAKER_YIELD = 0.1;
 export interface Folded { id: string; bornAt?: number; order: Record<string, number>; compounds: Record<string, Compound>; expect: Record<string, Expect>; broke?: Break; canon: Canon; argue: Record<string, Game> }
 
-export function foldPeople(w: NativeCivilization): Map<string, Folded> {
-  const st = new Map<string, Folded>(w.people.map(p => [p.id, { id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {} }]));
+/** Everything before `tick` folded into state and its log dropped: a span of history inscribed into its people. `dropped` and `epochs` keep the account of what was folded. */
+export interface Inscribed { tick: number; people: Record<string, Folded>; dropped: number; epochs: { upTo: number; records: number }[] }
+const blank = (p: { id: string; bornAt?: number }): Folded => ({ id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {} });
+export function foldPeople(w: NativeCivilization, until = Infinity): Map<string, Folded> {
+  const st = new Map<string, Folded>(w.people.map(p => [p.id, w.inscribed?.people[p.id] ? structuredClone(w.inscribed.people[p.id]!) : blank(p)]));
   const us = new Map((w.utterances ?? []).map(u => [u.id, u])), by = new Map(w.people.map(p => [p.id, p]));
   const cmp = (p: Folded, key: string) => (p.compounds[key] ??= { form: [], uses: 0, receiptId: '' });
   for (const rec of w.inputs ?? []) {
-    const kind = rec[0] as string, t = rec[1] as number;
+    const kind = rec[0] as string, t = rec[1] as number; if (t > until) continue;
     if (kind === 'b') { const c = st.get(rec[2] as string), ps = by.get(rec[2] as string)?.parentIds?.map(i => st.get(i)).filter((x): x is Folded => !!x) ?? []; if (c && ps.length) c.order = inheritOrder(ps as never, c.id); }
     else if (kind === 'u') {
       const u = us.get(rec[2] as string); if (!u || u.elided || u.displaced || u.neg) continue;
@@ -39,4 +42,11 @@ export function foldPeople(w: NativeCivilization): Map<string, Folded> {
     else if (kind === 'e') { const p = st.get(rec[2] as string); if (!p) continue; for (let n = (rec[9] as number | undefined) ?? 1; n > 0; n--) update(p, t, rec[3] as string, rec[4] as string, rec[5] === 1, { ...(rec[6] ? { ref: rec[6] as string } : {}), ...(rec[7] ? { about: rec[7] as string } : {}), ...((rec[8] as number) >= 0 ? { prior: rec[8] as number } : {}) }); }
   }
   return st;
+}
+
+/** Fold everything up to `tick` into the people, keep it as the base the remaining log replays onto, and drop those records. The log then stays as long as the span since, however long the world has run. */
+export function inscribe(w: NativeCivilization, tick: number) {
+  const base = foldPeople(w, tick), keep = (w.inputs ?? []).filter(r => (r[1] as number) > tick), n = (w.inputs ?? []).length - keep.length; if (!n) return;
+  w.inscribed = { tick, people: Object.fromEntries(base), dropped: (w.inscribed?.dropped ?? 0) + n, epochs: [...(w.inscribed?.epochs ?? []), { upTo: tick, records: n }] };
+  w.inputs = keep;
 }

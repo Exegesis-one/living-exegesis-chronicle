@@ -159,3 +159,14 @@ describe('the input log rebuilds person state', () => {
   });
   it('growing never mutates the input log', () => { const before = JSON.stringify(w.inputs); growNativeCivilization(w, 128, false); expect(JSON.stringify(w.inputs)).toBe(before); });
 });
+
+describe('inscribing a span', () => {
+  const w = grow(23, 2048);
+  it('folding after inscribing a span gives the same people as folding the whole log, and the log is shorter', async () => {
+    const { foldPeople, inscribe } = await import('@/lib/native-fold');
+    const whole = JSON.stringify([...foldPeople(w)]), c = structuredClone(w), n = c.inputs!.length;
+    inscribe(c, 1024);
+    expect(c.inputs!.length).toBeLessThan(n); expect(c.inscribed!.dropped).toBe(n - c.inputs!.length);
+    expect(JSON.stringify([...foldPeople(c)])).toBe(whole);
+  });
+});
