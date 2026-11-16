@@ -49,7 +49,7 @@ describe('codex', () => {
   it('text ids are unique; elaborated stories are longer than the one they grew from', () => {
     const ids = w.codex!.map(t => t.id); expect(new Set(ids).size).toBe(ids.length);
     const by = new Map(w.codex!.map(t => [t.id, t]));
-    for (const t of w.codex!) if (t.elab) { const par = by.get(t.parentId!)!; expect(par).toBeDefined(); expect(t.lines.length).toBeGreaterThan(par.lines.length); expect(t.lines.length).toBeLessThanOrEqual(12); }
+    for (const t of w.codex!) if (t.elab) { const par = by.get(t.parentId!)!; expect(par).toBeDefined(); expect(t.lines.length).toBeGreaterThan(par.lines.length); expect(t.lines.length).toBeLessThanOrEqual(400); }
   });
   it('every way of arguing anyone holds is a known move or a chain of them', () => {
     for (const p of w.people) for (const k of Object.keys(p.argue ?? {})) for (const m of k.split('+')) expect((MOVES as readonly string[]).includes(m)).toBe(true);

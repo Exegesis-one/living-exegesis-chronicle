@@ -15,9 +15,10 @@ import { touch, link, SAL_FIRST } from './native-memory';
 import { settle, formRules, composeLaw, hearLaw } from './native-argument';
 import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, keyOf } from './native-grammar';
 
-export const ELABORATE = 0.12, MAX_LINES = 12;
+/** Engineering safety ceilings only (storage and run time); the real limit on a story is the teller's memory, below. */
+export const ELABORATE = 0.12, MAX_LINES = 400;
 export const TALK_CHANCE = 0.15, YOUNG_BOOST = 3, COMMENT_CHANCE = 0.25;
-export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_CAP = 240, CORRUPT = 0.06, SAL_TEXT = 0.4, SAL_RECITED = 0.1;
+export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_CAP = 6000, CORRUPT = 0.06, SAL_TEXT = 0.4, SAL_RECITED = 0.1;
 /** How hard a hearing of each kind pushes the hearer's order habit; a manual says it outright. */
 export const TEXT_RATE = { song: 0.3, myth: 0.2, manual: 0.6, law: 0 } as const;
 export type TextKind = keyof typeof TEXT_RATE;
@@ -71,10 +72,11 @@ export const sameDev = (l: CodexLine, a?: LineDev, b?: LineDev) => !!a?.x === !!
 export const canonOf = (p: NativePerson): Canon => (p.canon ??= { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 });
 export const readingOf = (p: NativePerson, id: string): Record<number, LineDev> => ((p.reading ??= {})[id] ??= {});
 
-/** Performing can embellish: the performer weaves in lines from another text she holds, or adds one she herself said and was understood saying. Stories grow this way, to MAX_LINES. */
+/** Performing can embellish: the performer weaves in lines from another text she holds, or adds one she herself said and was understood saying. Stories grow this way, as far as the teller's memory carries them. */
 function elaborate(w: NativeCivilization, performer: NativePerson, t: CodexText, kinds: Map<string, string>, r: () => number): CodexText {
   if (t.kind === 'law' || t.lines.length >= MAX_LINES || (w.codex?.length ?? 0) >= TEXT_CAP) return t;
-  const lens = lensOf(w, performer); if (r() >= ELABORATE * (0.5 + lens.openness) * (0.5 + lens.reflexivity)) return t;
+  // She can only carry a story on if she holds it: the longer it is, the likelier her memory (retention) fails her.
+  const lens = lensOf(w, performer); if (r() >= ELABORATE * (0.5 + lens.openness) * (0.5 + lens.reflexivity) * Math.pow(lens.retention, t.lines.length / 4)) return t;
   const have = new Set(t.lines.map(l => l.contactId)), byId = new Map((w.codex ?? []).map(x => [x.id, x]));
   const other = (performer.texts ?? []).map(id => byId.get(id)).find(x => x && x.id !== t.id && x.kind !== 'law' && x.lines.some(l => !have.has(l.contactId)));
   let extra: CodexLine[] = [], wove: string | undefined;
