@@ -91,3 +91,13 @@ Measured: 150 seeds stall at the same rate as before (1 in 150, same seed). Seed
 ## Two-word utterances, order conventions and compounds
 
 `native-grammar.ts`: in a fifth of contacts between two people who share two present things, the speaker joins both words into one utterance. Each person has a per-relation-class lean (which of agent and patient goes first), drawn from their own hash for founders and inherited with small variation by the born. Understanding depends on the listener's lean; success pulls both toward the order used, misreading pulls the listener hardest. A pair understood three times is worn into one shorter compound that spreads only to those who already understood the long form. Draws use their own hash stream, so contact history is unchanged. `grammarReport` measures it. At 4,096 ticks across the ten baked seeds: late understanding 73–84% (early 60–72%), 1–3 of 7–8 classes settled, 5–19 compounds; seeds 13, 48 and 55 meet the "settled" bar. Engine hypotheses after Steels (1995) and Kirby's iterated learning.
+
+### Language robustness through the lens facets and posits (native-grammar.ts)
+
+- **Lens in speech.** Dexterity: a speaker drops a unit while producing a long form (`UNIT_SLIP` × (1 − dexterity)); acuity: the listener recovers it. Retention: a listener recalls a worn compound with chance retention + 0.35, and a failed recall costs a use. Openness scales how fast order habits move.
+- **Brain map (posits).** A speaker with a `kept-other-way` posit about the listener speaks in the listener's order (audience design), with chance 0.8 × openness.
+- **Children.** Only half of a child's lean is inherited. Until `LEARNING_PERIOD` after birth they move three times faster, sharpen toward a firm habit, and overhear adults at their site (regularisation from a small sample; Kirby-style bottleneck).
+- **Displacement.** An utterance can name a thing not present beside one both see; if read, the listener learns the unfamiliar word from context (anchored to the contact episode).
+- **Markers.** A kind that keeps turning up in the patient place (12 understood uses) is given a short marker, the closing unit of its word. A pair that both speaker and listener hold the marker for is read without order, so marking competes with order and compounding.
+- **Dialect contact.** A visitor's lean moves toward the host's. `grammarReport` now counts displaced, marked, slipped and visitor utterances, marker kinds, and classes where villages lean differently.
+- Ten baked seeds at 4,096 ticks: late understanding 69–83%, 1–5 settled classes of 6–9, 0–10 compounds, 2–3 marker kinds, 3 of 10 meeting the "settled" bar (48, 52, 55).

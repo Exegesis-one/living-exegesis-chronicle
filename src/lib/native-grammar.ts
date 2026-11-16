@@ -9,6 +9,8 @@
 // adding this changes nothing in the contact history it listens to.
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
+import { lensOf } from './native-inner';
+import { LEARNING_PERIOD } from './native-power';
 
 /** Chance a contact between two who share two present things also carries a two-word utterance. */
 export const UTTER_CHANCE = 0.2;
@@ -18,14 +20,30 @@ export const ORDER_SLIP = 0.1;
 export const COMPOUND_AT = 3;
 /** Habit movement: toward an order that worked, a listener's toward one that was misread, and a speaker's after a misreading. */
 const WIN = 0.2, LISTENER_YIELD = 0.35, SPEAKER_YIELD = 0.1;
+/** Chance a unit is mis-produced, scaled by (1 - dexterity); the listener recovers it with chance acuity. */
+export const UNIT_SLIP = 0.12;
+/** A compound is recalled with chance retention + this slack; a failed recall costs the listener a use. */
+export const RECALL_SLACK = 0.35;
+/** A child learns faster than an adult (rate multiplier), sharpens what it hears toward a firm habit, and overhears adults at its site. */
+export const CHILD_RATE = 3, CHILD_SHARPEN = 1.25, OVERHEAR = 0.5;
+/** Chance a speaker with a posit that the listener keeps things another way speaks in the listener's order, scaled by openness. */
+export const ACCOMMODATE = 0.8;
+/** Chance an utterance is about something not here: the speaker names a thing the listener has not met beside one they both see. */
+export const DISPLACE = 0.35;
+/** Understood uses of a kind in the patient place before the speaker coins a marker for it. */
+export const MARKER_AT = 12;
 
 /** `agent` is the thing meant to act, `patient` the thing acted on; `order` records which was said first. */
 export interface NativeUtterance {
   id: string; tick: number; actor: string; listener: string; agent: string; patient: string;
   order: 'agent-first' | 'agent-second'; form: string[]; compound: boolean; success: boolean;
   class: string; siteId?: string; contactId: string; parentIds: string[];
+  /** The agent was not present (named by the speaker for a listener who had not met it); the pair was marked; the speaker was a visitor; a unit was mis-produced. */
+  displaced?: boolean; marked?: boolean; visit?: boolean; slipped?: boolean;
 }
 export interface Compound { form: string[]; uses: number; receiptId: string }
+/** A marker the speaker puts after a kind of thing in the patient place; a pair that both hold it is read without order. `uses` counts understood utterances that could have carried it. */
+export interface Marker { unit: string; uses: number }
 
 /** The order lean of a person: positive = agent said first. Founders' lean is their own hash; the born take their parents' mean with a small own variation. */
 export function orderHabit(p: NativePerson, cls: string): number {
@@ -38,39 +56,83 @@ const keyOf = (agent: string, patient: string) => `${agent}>${patient}`;
 /** Wear: where two words meet the speaker drops the closing unit of the first when it has more than one. */
 const wear = (first: string[], second: string[]) => [...(first.length > 1 ? first.slice(0, -1) : first), ...second];
 
+const juvenile = (p: NativePerson, now: number) => p.bornAt !== undefined && now - p.bornAt < LEARNING_PERIOD;
+const clampH = (x: number) => Math.max(-1, Math.min(1, x));
+/** Move a person's lean in a class toward one order. A child moves faster and sharpens toward a firm habit (regularisation from a small sample). */
+function learnOrder(p: NativePerson, cls: string, lean: number, rate: number, now: number) {
+  const h = orderHabit(p, cls), child = juvenile(p, now);
+  const next = h + (child ? Math.min(1, rate * CHILD_RATE) : rate) * (lean - h);
+  (p.order ??= {})[cls] = clampH(child ? next * CHILD_SHARPEN : next);
+}
+
 export function speak(w: NativeCivilization, actor: NativePerson, listener: NativePerson, e: NativeReceipt, present: string[], kinds: Map<string, string>) {
   const r = rng(hash(`${w.descent.seed}:grammar:${w.ticks}`));
   if (r() >= UTTER_CHANCE) return;
   const shared = present.filter(k => actor.known[k] && listener.known[k]);
-  if (shared.length < 2) return;
-  const agent = shared[Math.floor(r() * shared.length)]!, rest = shared.filter(k => k !== agent), patient = rest[Math.floor(r() * rest.length)]!;
-  const key = keyOf(agent, patient);
-  const cls = classOf(kinds, agent, patient), hA = orderHabit(actor, cls), hL = orderHabit(listener, cls);
-  const slip = r() < ORDER_SLIP, first = (hA >= 0) !== slip; // true = agent said first
+  const absent = Object.keys(actor.known).filter(k => !listener.known[k] && !present.includes(k));
+  const displaced = shared.length >= 1 && absent.length > 0 && r() < DISPLACE;
+  if (shared.length < (displaced ? 1 : 2)) return;
+  const lA = lensOf(w, actor), lL = lensOf(w, listener);
+  const patient = displaced ? shared[Math.floor(r() * shared.length)]! : '', pick = displaced ? absent : shared;
+  const agent = pick[Math.floor(r() * pick.length)]!;
+  const pat = displaced ? patient : shared.filter(k => k !== agent)[Math.floor(r() * (shared.length - 1))]!;
+  const key = keyOf(agent, pat), cls = classOf(kinds, agent, pat), pk = kinds.get(pat) ?? 'thing';
+  const hA = orderHabit(actor, cls), hL = orderHabit(listener, cls);
+  // Audience design: a speaker who has come to believe this listener keeps things another way says it in the listener's order.
+  const knowsOther = (actor.posits ?? []).some(x => x.aboutId === listener.id && x.state === 'kept-other-way');
+  const accommodate = knowsOther && r() < ACCOMMODATE * lA.openness;
+  const visit = !!e.visitSiteId && e.actor === actor.id;
+  const slipOrder = r() < ORDER_SLIP, first = accommodate ? hL >= 0 : (hA >= 0) !== slipOrder; // true = agent said first
   const mine = actor.compounds?.[key];
-  const usedCompound = !!mine && mine.uses >= COMPOUND_AT && !!listener.compounds?.[key];
-  const fa = actor.known[agent]!.form, fp = actor.known[patient]!.form;
-  const form = usedCompound ? [...mine!.form] : first ? wear(fa, fp) : wear(fp, fa);
-  // The listener reads a compound he already holds as itself; a long form he reads by his own order habit.
-  const understood = usedCompound ? true : (hL >= 0) === first;
+  const usedCompound = !!mine && mine.uses >= COMPOUND_AT && !!listener.compounds?.[key] && mine.form.length > 0;
+  const fa = actor.known[agent]!.form, fp = actor.known[pat]!.form;
+  let form = usedCompound ? [...mine!.form] : first ? wear(fa, fp) : wear(fp, fa), slipped = false;
+  // A hand that is not steady mis-produces a unit (it drops, which shortens the form); the listener recovers it only with acuity.
+  if (!usedCompound && form.length > 2 && r() < UNIT_SLIP * (1 - lA.dexterity)) { form = form.filter((_, i) => i !== Math.floor(r() * form.length)); slipped = true; }
+  // A marker both hold for the patient's kind: appended after the patient word, and the pair is read without order.
+  const mkA = actor.markers?.[pk], mkL = listener.markers?.[pk];
+  const marked = !displaced && !usedCompound && !!mkA && mkA.uses >= MARKER_AT && !!mkL;
+  if (marked) form = [...form, mkA!.unit];
+  const recovered = !slipped || r() < lL.acuity;
+  const recalled = !usedCompound || r() < lL.retention + RECALL_SLACK;
+  const understood = recovered && recalled && (usedCompound || marked ? true : (hL >= 0) === first);
   const order = first ? 'agent-first' as const : 'agent-second' as const, lean = first ? 1 : -1;
-  const u: NativeUtterance = { id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient, order, form, compound: usedCompound, success: understood, class: cls,
-    ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, agent, patient, actor.known[agent]!.receiptId, actor.known[patient]!.receiptId] };
+  const u: NativeUtterance = { id: `utter:${w.ticks}`, tick: w.ticks, actor: actor.id, listener: listener.id, agent, patient: pat, order, form, compound: usedCompound, success: understood, class: cls,
+    ...(e.siteId ? { siteId: e.siteId } : {}), contactId: e.id, parentIds: [e.id, agent, pat, actor.known[agent]!.receiptId, actor.known[pat]!.receiptId],
+    ...(displaced ? { displaced } : {}), ...(marked ? { marked } : {}), ...(visit ? { visit } : {}), ...(slipped ? { slipped } : {}) };
   (w.utterances ??= []).push(u);
-  if (usedCompound) { mine!.uses++; const theirs = listener.compounds![key]!; theirs.uses++; return; }
+  const speed = 0.5 + lA.openness, hear = 0.5 + lL.openness;
+  // A visitor takes on the host's order; the host barely moves (the guest accommodates).
+  if (visit) learnOrder(actor, cls, hL >= 0 ? 1 : -1, 0.15 * speed, w.ticks);
+  // Overhearing: children at the site pick the order up from adults talking, without being addressed.
+  for (const c of w.people) if (c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR) learnOrder(c, cls, lean, WIN, w.ticks);
+  if (usedCompound) { if (!recalled) { const t = listener.compounds![key]!; t.uses = Math.max(0, t.uses - 1); return; } mine!.uses++; listener.compounds![key]!.uses++; return; }
+  if (displaced) {
+    // Context teaches: the listener knows the patient and read the order, so the unfamiliar word is taken to be the other thing named.
+    if (understood && r() < 0.5 + 0.5 * lL.credulity) listener.known[agent] = { form: [...fa], receiptId: e.id, heard: true };
+    return;
+  }
+  if (marked) { mkA!.uses++; mkL!.uses++; }
   if (understood) {
-    (actor.order ??= {})[cls] = hA + WIN * (lean - hA); (listener.order ??= {})[cls] = hL + WIN * (lean - hL);
+    if (!marked) { learnOrder(actor, cls, lean, WIN * speed, w.ticks); learnOrder(listener, cls, lean, WIN * hear, w.ticks); }
+    const mk = (p: NativePerson) => { const m = ((p.markers ??= {})[pk] ??= { unit: '', uses: 0 }); if (!marked) m.uses++; return m; };
+    const ma = mk(actor), ml = (listener.markers?.[pk] ? mk(listener) : undefined);
+    // A kind that keeps turning up in the patient place is given a short marker, the closing unit of the word just used for it; the hearer takes it up on first hearing.
+    if (ma.uses >= MARKER_AT && !ma.unit) { ma.unit = fp[fp.length - 1] ?? ''; if (ma.unit) { (listener.markers ??= {})[pk] ??= { unit: ma.unit, uses: 1 };
+      w.records.push({ id: `marker:${pk}:${actor.id}`, parents: [pat, u.id], step: w.ticks, domain: 'usage', process: 'a kind in the patient place given a short marker',
+        parts: ['template', 'tether'], values: { uses: ma.uses }, reason: 'A kind that keeps turning up as the thing acted on is marked by a short unit, so a pair that carries it no longer needs its order to be read.' }); } }
+    void ml;
     for (const p of [actor, listener]) { const c = ((p.compounds ??= {})[key] ??= { form: [], uses: 0, receiptId: u.id }); c.uses++; }
     const own = actor.compounds![key]!;
     if (own.uses >= COMPOUND_AT && own.form.length === 0) {
       own.form = [...form]; own.receiptId = u.id;
       // The listener has heard the long form often enough to be given the worn one at the next meeting; his own entry is filled then.
       const l = listener.compounds![key]!; if (l.uses >= 1 && l.form.length === 0) l.form = [...form];
-      w.records.push({ id: `compound:${key}:${actor.id}`, parents: [agent, patient, u.id], step: w.ticks, domain: 'usage', process: 'a repeated pair worn into one compound',
+      w.records.push({ id: `compound:${key}:${actor.id}`, parents: [agent, pat, u.id], step: w.ticks, domain: 'usage', process: 'a repeated pair worn into one compound',
         parts: ['template', 'tether'], values: { length: form.length, uses: own.uses }, reason: 'A pair that keeps being understood loses the join between its words; only those who already understood the long form can follow the short one.' });
     }
   } else {
-    (listener.order ??= {})[cls] = hL + LISTENER_YIELD * (lean - hL); (actor.order ??= {})[cls] = hA + SPEAKER_YIELD * ((hL >= 0 ? 1 : -1) - hA);
+    learnOrder(listener, cls, lean, LISTENER_YIELD * hear, w.ticks); learnOrder(actor, cls, hL >= 0 ? 1 : -1, SPEAKER_YIELD * speed, w.ticks);
   }
 }
 
@@ -79,13 +141,15 @@ export function inheritOrder(parents: NativePerson[], id: string): Record<string
   const classes = new Set(parents.flatMap(p => Object.keys(p.order ?? {}))), out: Record<string, number> = {};
   for (const c of classes) {
     const own = (hash(`${id}:order:${c}`) % 2001) / 1000 - 1, mean = parents.reduce((a, p) => a + orderHabit(p, c), 0) / parents.length;
-    out[c] = Math.max(-1, Math.min(1, 0.85 * mean + 0.15 * own));
+    out[c] = Math.max(-1, Math.min(1, 0.5 * mean + 0.5 * own)); // only half is carried over; the rest is learned from what the child hears
   }
   return out;
 }
 
 export interface ClassReport { class: string; utterances: number; agree: number; lean: 'agent-first' | 'agent-second'; late: number }
-export interface GrammarReport { utterances: number; lateSuccess: number; earlySuccess: number; classes: ClassReport[]; settledClasses: number; compounds: number; compoundUses: number; settled: boolean }
+export interface GrammarReport { utterances: number; lateSuccess: number; earlySuccess: number; classes: ClassReport[]; settledClasses: number; compounds: number; compoundUses: number; settled: boolean;
+  /** Utterances about things not present and how many taught a word; kinds with a marker among the living; marked and slipped and visitor utterances; classes where villages lean differently and the share of them that agree overall. */
+  displaced: number; markerKinds: number; marked: number; slipped: number; visits: number; divergentClasses: number }
 /** Whether conventions exist: late utterances mostly succeed, at least three relation classes have most living people leaning one way, and some pairs have been worn into compounds. */
 export function grammarReport(w: NativeCivilization): GrammarReport {
   const us = w.utterances ?? [], alive = w.people.filter(p => p.diedAt === undefined);
@@ -103,5 +167,7 @@ export function grammarReport(w: NativeCivilization): GrammarReport {
   for (const p of alive) for (const [k, c] of Object.entries(p.compounds ?? {})) if (c.form.length) { compounds.add(k); uses += c.uses; }
   const n = Math.max(1, Math.floor(us.length / 4)), early = rate(us.slice(0, n)), late = rate(us.slice(-n));
   const settledClasses = classes.filter(c => c.agree >= 0.75 && c.late >= 0.6).length;
-  return { utterances: us.length, earlySuccess: early, lateSuccess: late, classes, settledClasses, compounds: compounds.size, compoundUses: uses, settled: us.length >= 100 && settledClasses >= 3 && late >= 0.6 && compounds.size >= 3 };
+  const mk = new Set<string>(); for (const p of alive) for (const [k, m] of Object.entries(p.markers ?? {})) if (m.unit && m.uses >= MARKER_AT) mk.add(k);
+  let divergent = 0; for (const c of classes) { const tops = new Map<string, number>(); for (const p of alive) tops.set(p.siteId, (tops.get(p.siteId) ?? 0) + (orderHabit(p, c.class) >= 0 ? 1 : -1)); const signs = new Set([...tops.values()].filter(v => v !== 0).map(v => Math.sign(v))); if (signs.size > 1) divergent++; }
+  return { utterances: us.length, displaced: us.filter(x => x.displaced).length, markerKinds: mk.size, marked: us.filter(x => x.marked).length, slipped: us.filter(x => x.slipped).length, visits: us.filter(x => x.visit).length, divergentClasses: divergent, earlySuccess: early, lateSuccess: late, classes, settledClasses, compounds: compounds.size, compoundUses: uses, settled: us.length >= 100 && settledClasses >= 3 && late >= 0.6 && compounds.size >= 3 };
 }

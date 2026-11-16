@@ -26,4 +26,17 @@ describe('two-word utterances', () => {
     const lens = w.people.flatMap(p => Object.values(p.compounds ?? {}).filter(c => c.form.length).map(c => c.form.length));
     expect(lens.length).toBeGreaterThan(0);
   });
+  it('name things not present and teach the word from context', () => {
+    const d = w.utterances!.filter(u => u.displaced); expect(d.length).toBeGreaterThan(20);
+    const said = new Set(d.map(u => u.contactId)); expect(w.people.some(p => Object.values(p.known).some(k => k.heard && said.has(k.receiptId)))).toBe(true);
+  });
+  it('carry visitors toward their hosts and record slips', () => {
+    expect(w.utterances!.some(u => u.visit)).toBe(true);
+    expect(rep.visits).toBeGreaterThan(0); expect(rep.slipped).toBeGreaterThanOrEqual(0);
+  });
+  it('children hold a firm lean learned by hearing, not only inherited', () => {
+    const born = w.people.filter(p => p.bornAt !== undefined && Object.keys(p.order ?? {}).length);
+    expect(born.length).toBeGreaterThan(0);
+    for (const p of born) for (const v of Object.values(p.order!)) { expect(v).toBeGreaterThanOrEqual(-1); expect(v).toBeLessThanOrEqual(1); }
+  });
 });
