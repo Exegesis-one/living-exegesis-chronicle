@@ -197,3 +197,15 @@ describe('growing old and recurring scenes', () => {
     for (const th of w.themes ?? []) expect(th.authors).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('metanarrative', () => {
+  const w = grow(23, 2048);
+  it('a story descends from one seed fable through steps that each name their parent', async () => {
+    const { genealogy, metanarrative } = await import('@/lib/native-metanarrative'); const by = new Map(w.codex!.map(t => [t.id, t]));
+    const m = metanarrative(w, 5); expect(m.analysed).toBeGreaterThan(0);
+    const g = m.longest!; expect(g.steps[0]!.step).toBe('seed'); expect(by.get(g.steps[g.steps.length - 1]!.id)!.lines.length).toBe(g.lines);
+    for (const s of g.steps.slice(1)) expect(by.get(s.id)!.parentId).toBeDefined();
+    expect(genealogy(w, g.id)!.held).toBeLessThanOrEqual(g.lines);
+    for (const arr of [m.seedMix, m.storyMix]) expect(Object.values(arr).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 1);
+  });
+});
