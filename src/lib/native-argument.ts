@@ -19,9 +19,20 @@ export const LOGIC = ['defer', 'cite', 'count'] as const, RHETORIC = ['tell', 'e
 export const isRhetoric = (m: string) => (RHETORIC as readonly string[]).includes(m);
 export const DISCOVER = 0.35, RULE_SHARE = 0.6, RULE_RATE = 0.5, RULE_USES = 12, RULE_END_SHARE = 0.3, RULE_EVERY = 32, CHAIN_AT = 1;
 export interface Game { n: number; ok: number }
-export interface Rule { id: string; move: string; siteId: string; tick: number; until?: number; uses: number; ok: number }
+export interface Rule { id: string; move: string; siteId: string; tick: number; until?: number; uses: number; ok: number; excused?: Record<string, number> }
+/** The kinds of reason a person can give for not following a rule, grouped by the habit of inference they belong to. */
+export const JUSTIFY = { precedent: 'evidence', agreement: 'evidence', standing: 'authority', plea: 'feeling' } as const;
+export type Justification = keyof typeof JUSTIFY;
+export const HABIT_OF: Record<string, 'evidence' | 'authority' | 'feeling'> = { cite: 'evidence', count: 'evidence', defer: 'authority', ethos: 'authority', tell: 'feeling', pathos: 'feeling', coalition: 'feeling' };
 
 const rate = (g?: Game) => ((g?.ok ?? 0) + 1) / ((g?.n ?? 0) + 2);
+/** The inferences a person is accustomed to, read off what she has actually used and how it has worked for her: going back to the evidence (cite, count), deferring to standing (defer, ethos), or being moved by story and feeling (tell, pathos, coalition). Shares sum to 1; a person with no history has no habit. */
+export function habitOf(p: NativePerson): Record<'evidence' | 'authority' | 'feeling', number> {
+  const h = { evidence: 0, authority: 0, feeling: 0 };
+  for (const [k, g] of Object.entries(p.argue ?? {})) for (const m of k.split('+')) if (HABIT_OF[m]) h[HABIT_OF[m]!] += g.n * rate(g) / k.split('+').length;
+  const t = h.evidence + h.authority + h.feeling; if (t <= 0) return { evidence: 1 / 3, authority: 1 / 3, feeling: 1 / 3 };
+  return { evidence: h.evidence / t, authority: h.authority / t, feeling: h.feeling / t };
+}
 export const repertoire = (p: NativePerson) => (p.argue ??= {});
 const sig = (l: { order: string }, d?: LineDev) => d?.x ? 'x' : `${d?.o ?? l.order}|${d?.m ? 'm' : ''}`;
 
@@ -80,11 +91,32 @@ const lawKey = (w: NativeCivilization, a: NativePerson, b: NativePerson, t: Code
   return laws.map(x => x.rule!).sort((x, y) => rate(repertoire(a)[y]) - rate(repertoire(a)[x]))[0]; void t;
 };
 
+/** A person who would settle this her own way, against the law, gives a reason. Her reason is whichever she has to give and is used to giving; the other takes it as far as it is the kind of reason they are used to, and a kind that has been accepted before against this rule (three times) is accepted as a standing exception. Returns the kind accepted. */
+function justify(w: NativeCivilization, a: NativePerson, b: NativePerson, t: CodexText, i: number, rule: Rule | undefined, r: () => number): Justification | undefined {
+  const l = t.lines[i]!, la = lensOf(w, a), lb = lensOf(w, b), ha = habitOf(a), hb = habitOf(b), wins = (p: NativePerson) => p.canon?.wins ?? 0;
+  const mine = readingOf(a, t.id)[i], at = w.people.filter(p => p.diedAt === undefined && p.siteId === a.siteId && p.texts?.includes(t.id));
+  const have: Justification[] = [];
+  if ((a.texts ?? []).some(id => id !== t.id && (w.codex ?? []).some(x => x.id === id && x.kind !== 'law' && x.lines.some(m => m.class === l.class && m.order !== (mine?.o ?? l.order))))) have.push('precedent');
+  if (at.filter(p => sig(l, p.reading?.[t.id]?.[i]) === sig(l, mine)).length >= 3) have.push('agreement');
+  if (wins(a) > wins(b)) have.push('standing');
+  if ((a.mood ?? 0) < 0 || la.security < 0.4) have.push('plea');
+  if (!have.length) return;
+  const why = have.sort((x, y) => ha[JUSTIFY[y]] - ha[JUSTIFY[x]])[0]!, kind = JUSTIFY[why];
+  const standing = (rule?.excused?.[why] ?? 0) >= 3;
+  const p = standing ? 0.9 : (0.15 + 0.6 * hb[kind]) * (kind === 'feeling' ? 1 - 0.5 * lb.skepticism : 1);
+  if (r() >= p) return;
+  if (rule) (rule.excused ??= {})[why] = (rule.excused[why] ?? 0) + 1;
+  return why;
+}
+
 /** Settle one disputed line between two readers; false if they could not. */
 export function settle(w: NativeCivilization, a: NativePerson, b: NativePerson, t: CodexText, i: number, r: () => number): boolean {
   const ga = repertoire(a), gb = repertoire(b), la = lensOf(w, a), law = lawKey(w, a, b, t);
   const will = willOf(w, a), bias = (m: string) => m.split('+').some(isRhetoric) ? 0.8 + 0.6 * will : 1.2 - 0.6 * will;
-  let key = law ?? Object.keys(ga).sort((x, y) => rate(ga[y]) * bias(y) * (0.9 + 0.2 * r()) - rate(ga[x]) * bias(x) * (0.9 + 0.2 * r()))[0];
+  const own = Object.keys(ga).sort((x, y) => rate(ga[y]) * bias(y) * (0.9 + 0.2 * r()) - rate(ga[x]) * bias(x) * (0.9 + 0.2 * r()))[0];
+  let key = law ?? own, excused: Justification | undefined;
+  // Her own way is better than the law by her own record: she may give a reason for going her own way.
+  if (law && own && own !== law && rate(ga[own]) > rate(ga[law]) * 1.2) { excused = justify(w, a, b, t, i, (w.rules ?? []).find(x => x.move === law && !x.until && x.siteId === a.siteId), r); if (excused) key = own; }
   if (!key) {
     if (r() >= DISCOVER) return false;
     const long = Math.max(0, ...(a.texts ?? []).map(id => (w.codex ?? []).find(x => x.id === id && x.kind !== 'law')?.lines.length ?? 0));
@@ -104,7 +136,8 @@ export function settle(w: NativeCivilization, a: NativePerson, b: NativePerson, 
   for (const g of usedRhet ? [ga] : [ga, gb]) { const e = (g[used] ??= { n: 0, ok: 0 }); e.n++; if (ok) e.ok++; }
   // Logic is agreed on, so the other holds it too; a persuaded hearer may take the trick up.
   if (ok) for (const k of used.split('+')) if (!gb[k] && (!isRhetoric(k) || r() < 0.3 * lb.openness)) gb[k] = { n: 0, ok: 0 };
-  if (law) for (const x of w.rules ?? []) if (x.move === law && !x.until && x.siteId === a.siteId) { x.uses++; if (ok) x.ok++; }
+  if (law) for (const x of w.rules ?? []) if (x.move === law && !x.until && x.siteId === a.siteId) { x.uses++; if (ok && !excused) x.ok++; }
+  if (excused) w.records.push({ id: `excuse:${w.ticks}:${a.id}:${b.id}`, parents: [a.id, b.id, t.id], step: w.ticks, domain: 'usage', process: `a rule set aside with a reason (${excused})`, parts: ['template', 'tether'], values: {}, reason: 'She would settle it her own way against the village rule, gave a reason of a kind the other is used to, and it was allowed.' });
   return ok;
 }
 

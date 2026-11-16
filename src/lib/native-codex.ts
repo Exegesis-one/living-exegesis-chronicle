@@ -18,7 +18,7 @@ import type { NativeCivilization, NativePerson, NativeReceipt } from './native-c
 import { lensOf } from './native-inner';
 import { touch, link, SAL_FIRST, recallText, textRef, memoryUse, textCost, activation, makeRoom } from './native-memory';
 import { holds, learnSkill, skillRef, shareSkill, type AccessKind } from './native-ecology';
-import { settle, formRules, composeLaw, hearLaw } from './native-argument';
+import { settle, formRules, composeLaw, hearLaw, habitOf } from './native-argument';
 import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, keyOf } from './native-grammar';
 
 /** Engineering safety ceilings only (storage and run time); the real limit on a story is the teller's memory, below. */
@@ -294,12 +294,16 @@ function gather(w: NativeCivilization, actor: NativePerson, kinds: Map<string, s
   // Questions: a sitter who has learned to look sceptically asks about an episode, and asks someone else. An answer from someone who saw it settles it; "it is told so" does not.
   const doubt = new Map<number, NativePerson[]>(); let asked = 0;
   for (const c of tellers) {
-    const lc = lensOf(w, c); if (!r() >= lc.skepticism * 0.6) continue;
+    const lc = lensOf(w, c), hc = habitOf(c); if (r() >= lc.skepticism * 0.6 * (0.7 + 0.6 * hc.evidence)) continue;
     const i = Math.floor(r() * v.lines.length), l = v.lines[i]!, others = sat.filter(o => o !== c && (o.texts ?? []).includes(v.id)); if (!others.length) continue;
     asked++; canonOf(c).disputes += 0.25;
     const witness = l.by ? w.people.find(p => p.id === l.by && p.diedAt === undefined && p.siteId === actor.siteId) : undefined;
     if (witness && witness !== c) { touch(w, c, textRef(v.id), SAL_RECITED); continue; } // someone who was there answers her
-    const q = others[Math.floor(r() * others.length)]!; if (r() < lensOf(w, q).credulity * 0.5 + 0.2) continue; // the answerer persuades her, or at least she lets it lie
+    const q = others[Math.floor(r() * others.length)]!, top = (Object.entries(hc) as [string, number][]).sort((x, y) => y[1] - x[1])[0]![0];
+    // What satisfies her is the kind of answer she is used to: evidence (enough others who hold it as told), standing (the answerer outranks her), or feeling (the answerer's warmth and her own trust).
+    const gone = (p: NativePerson) => !!p.reading?.[v.id]?.[i]?.x, agree = others.filter(o => !gone(o)).length + (gone(c) ? 0 : 1);
+    const satisfied = top === 'evidence' ? agree >= 3 : top === 'authority' ? standing(q) >= standing(c) : r() < Math.max(0, w.affinity?.[`${c.id}>${q.id}`] ?? 0) + lc.credulity * 0.3;
+    if (satisfied || r() < lensOf(w, q).credulity * 0.3) continue;
     (doubt.get(i) ?? doubt.set(i, []).get(i)!).push(c);
   }
   // Enough doubters of one episode challenge the tradition; whether it changes depends on whether they outweigh the one who keeps it.

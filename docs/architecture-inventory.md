@@ -212,3 +212,11 @@ Questions: sitters with a sceptical lens ask about an episode and ask someone el
 Curation: a communal telling repeated (`told` >= 2) is kept in `w.curated[siteId]` (cap 20), keeper = leader, who gains standing. This ledger is the hook for later recording. Ledgers: `w.gatherings`, `w.curated`.
 
 Measured (24,576 contacts, gatherings on vs off): seed 23 mean story 8.6 vs 4.8 episodes, longest 32 vs 14; seed 13 6.6 vs 4.3, longest 25 vs 14; disputes ×2.5 to ×5.6. Seed 23 vocabulary per person fell (238 vs 337), undiagnosed. Questioning added after that measurement (8,192 contacts: 256 questions, 5 successful challenges). Not yet done: lens-based attention (hunger, grudge) in interpret.
+
+### Inference habits and reasons for breaking rules (native-argument.ts)
+
+A person's habits of inference are read from what she has actually used and how it worked (`habitOf`): evidence (cite, count), authority (defer, ethos), feeling (tell, pathos, coalition). They shape what she asks and what satisfies her when she questions a telling: evidence-minded sceptics ask more and want enough others who hold the episode; authority-minded ones are satisfied by an answerer who outranks them; feeling-minded ones by warmth and their own trust.
+
+When the village law says one way of settling but her own record favours another (rate > 1.2x), she gives a reason (`justify`): precedent (another text she holds reads it the other way), agreement (three or more at the site read it her way), standing (more disputes won than the other), or plea (low mood/security). The other accepts as far as it is a kind of reason they are used to (`habitOf`), less for pleas from sceptics. A kind accepted three times against a rule becomes a standing exception (`Rule.excused`). Each excuse leaves a record. Only village laws about settling disputes are covered so far; order habits and other rules do not yet carry justifications.
+
+Correction: the earlier "256 questions / 5 challenges" in 8,192 contacts came from a bug (a sceptic always asked). Fixed: 8,192 contacts gives about 106 questions, 0 strikes; 24,576 contacts on seed 13 gives 196 questions, 1 strike, laws consulted 165 times, 4 reasons accepted (precedent 2, agreement 2), none yet standing. The earlier "laws never consulted" note was out of date.

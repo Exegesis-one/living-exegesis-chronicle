@@ -112,3 +112,16 @@ describe('questioning', () => {
     console.log('asked', rep.asked, 'struck', rep.struck, 'gatherings', rep.gatherings);
   });
 });
+
+describe('inference habits and reasons for breaking rules', () => {
+  const w = grow(23, 8192);
+  it('habits read from the repertoire sum to one', async () => {
+    const { habitOf } = await import('@/lib/native-argument');
+    for (const p of w.people) { const h = habitOf(p); expect(h.evidence + h.authority + h.feeling).toBeCloseTo(1, 5); }
+  });
+  it('a rule set aside with a reason leaves a record and counts the reason on the rule', () => {
+    const ex = (w.rules ?? []).filter(x => x.excused), rec = w.records.filter(x => x.id.startsWith('excuse:'));
+    console.log('excused rules', ex.length, 'records', rec.length, JSON.stringify(ex.map(x => x.excused)), 'asked', codexReport(w).asked, 'struck', codexReport(w).struck);
+    expect(rec.length).toBeGreaterThanOrEqual(ex.length);
+  });
+});
