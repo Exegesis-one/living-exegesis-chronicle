@@ -9,7 +9,7 @@ import type { CodexLine, CodexText } from './native-codex';
 
 export type Valence = 'warning' | 'deed' | 'harm' | 'grievance' | 'displaced' | 'misread' | 'work' | 'absence' | 'scene' | 'plain';
 export const VALENCES: Valence[] = ['warning', 'deed', 'harm', 'grievance', 'displaced', 'misread', 'work', 'absence', 'scene', 'plain'];
-export type Step = 'seed' | 'elaborated' | 'woven' | 'told together' | 'challenged' | 'scene added' | 'copied' | 'set down again';
+export type Step = 'seed' | 'elaborated' | 'woven' | 'told together' | 'challenged' | 'scene added' | 'copied' | 'set down again' | 'retold';
 
 interface Index { ep: Map<string, NativeCivilization['episodes'][number]>; ut: Map<string, NonNullable<NativeCivilization['utterances']>[number]>; ev: Map<number, NonNullable<NativeCivilization['lifeEvents']>> }
 const CACHE = new WeakMap<NativeCivilization, Index>();
@@ -29,7 +29,7 @@ export function valenceOf(w: NativeCivilization, l: CodexLine): Valence {
   if (u?.displaced) return 'displaced';
   return e.success ? (e.outcome > 0 ? 'work' : 'plain') : 'misread';
 }
-export const stepOf = (t: CodexText, parent?: CodexText): Step => !t.parentId ? 'seed' : t.communal ? 'told together' : t.challenged ? 'challenged' : t.wove ? 'woven' : t.lines.some(l => l.th) && parent && t.lines.length === parent.lines.length + 1 && t.lines.find(l => l.th && !parent.lines.some(p => p.contactId === l.contactId)) ? 'scene added' : t.elab ? 'elaborated' : parent && t.lines.length <= parent.lines.length && t.author === parent.author ? 'set down again' : 'copied';
+export const stepOf = (t: CodexText, parent?: CodexText): Step => !t.parentId ? 'seed' : t.rev ? 'retold' : t.communal ? 'told together' : t.challenged ? 'challenged' : t.wove ? 'woven' : t.lines.some(l => l.th) && parent && t.lines.length === parent.lines.length + 1 && t.lines.find(l => l.th && !parent.lines.some(p => p.contactId === l.contactId)) ? 'scene added' : t.elab ? 'elaborated' : parent && t.lines.length <= parent.lines.length && t.author === parent.author ? 'set down again' : 'copied';
 
 export interface Genealogy { id: string; kind: string; lines: number; held: number; steps: { id: string; step: Step; tick: number; author: string; lines: number }[]; seed?: { id: string; lines: number; mix: Record<Valence, number> }; mix: Record<Valence, number>; thirds: Record<Valence, number>[]; authors: number; generations: number; span: number }
 const zero = () => Object.fromEntries(VALENCES.map(v => [v, 0])) as Record<Valence, number>;
@@ -51,7 +51,7 @@ export interface Metanarrative { stories: number; analysed: number; meanSteps: R
 export function metanarrative(w: NativeCivilization, top = 20): Metanarrative {
   const stories = (w.codex ?? []).filter(t => t.kind !== 'law' && t.kind !== 'lore'), depth = depthOf(w), longest = [...stories].sort((a, b) => b.lines.length - a.lines.length).slice(0, top);
   const gs = longest.map(t => genealogy(w, t.id, depth)).filter((g): g is Genealogy => !!g), n = Math.max(1, gs.length);
-  const steps = Object.fromEntries((['seed', 'elaborated', 'woven', 'told together', 'challenged', 'scene added', 'copied', 'set down again'] as Step[]).map(s => [s, 0])) as Record<Step, number>;
+  const steps = Object.fromEntries((['seed', 'elaborated', 'woven', 'told together', 'challenged', 'scene added', 'copied', 'set down again', 'retold'] as Step[]).map(s => [s, 0])) as Record<Step, number>;
   const norm = (m: Record<Valence, number>) => { const t = Object.values(m).reduce((a, b) => a + b, 0) || 1; return Object.fromEntries(VALENCES.map(v => [v, +(m[v] / t).toFixed(3)])) as Record<Valence, number>; };
   const add = (a: Record<Valence, number>, b: Record<Valence, number>) => { for (const v of VALENCES) a[v] += b[v]; };
   const seedMix = zero(), storyMix = zero(), thirds = [zero(), zero(), zero()];

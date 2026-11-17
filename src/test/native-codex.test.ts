@@ -219,3 +219,17 @@ describe('fables', () => {
     expect(w.people.some(p => Object.keys(p.expect ?? {}).some(k => /^(exposure|the hunt|foul water)>harm$/.test(k)))).toBe(true);
   });
 });
+
+describe('retelling', () => {
+  const w = grow(23, 2048);
+  it('a teller fills a lost line from what she can say of the same things, or leaves it out, and tells that version from then on', () => {
+    const by = new Map(w.codex!.map(t => [t.id, t])), rv = w.codex!.filter(t => t.rev);
+    expect(rv.length).toBeGreaterThan(0);
+    for (const t of rv) {
+      const parent = by.get(t.parentId!)!; expect(parent).toBeDefined(); expect(t.rev!.gap + t.rev!.dropped + t.rev!.mend).toBeGreaterThan(0);
+      expect(t.lines.filter(l => l.inv && !parent.lines.some(q => q.contactId === l.contactId)).length).toBe(t.rev!.gap); expect(t.lines.length).toBe(parent.lines.length - t.rev!.dropped - t.rev!.mend);
+      for (const l of t.lines.filter(l => l.inv && !parent.lines.some(q => q.contactId === l.contactId))) expect(l.by).toBe(t.author);
+    }
+  });
+});
+

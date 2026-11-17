@@ -25,7 +25,7 @@ import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, key
 /** Engineering safety ceilings only (storage and run time); the real limit on a story is the teller's memory, below. */
 export const ELABORATE = 0.12, MAX_LINES = 400;
 /** Switch for experiments: with `lore` off nobody tells how a practice is done. */
-export const flags: { lore: boolean; gather?: boolean; themes?: boolean; fables?: boolean } = { lore: true, fables: true };
+export const flags: { lore: boolean; gather?: boolean; themes?: boolean; fables?: boolean; retell?: boolean } = { lore: true, fables: true, retell: true };
 export const LORE_COMPOSE = 0.03, LORE_LEARN = 0.5, LORE_RELEARN = 0.3;
 export const TALK_CHANCE = 0.15, YOUNG_BOOST = 3, COMMENT_CHANCE = 0.25;
 export const COMPOSE_CHANCE = 0.04, PERFORM_CHANCE = 0.08, TEXT_LINES = 4, TEXT_CAP = 6000, CORRUPT = 0.06, SAL_TEXT = 0.4, SAL_RECITED = 0.1;
@@ -72,8 +72,8 @@ export interface Curated { textId: string; since: number; keeper: string; told: 
 /** One episode of a plot. No wording is kept: `compound` and `marked` say the author's line was worn into one word or carried a marker. */
 /** A line of a fable is a life event told: what harmed someone (with its cause), who warned whom, who wronged whom, a deed done. */
 export interface FableBeat { k: 'harm' | 'warn' | 'wrong' | 'deed'; cause?: string; other?: string }
-export interface CodexLine { fb?: FableBeat; by?: string; neg?: true; th?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
-export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; challenged?: number; contributors?: string[]; told?: number; gathering?: string }
+export interface CodexLine { inv?: 'gap'; fb?: FableBeat; by?: string; neg?: true; th?: string; agent: string; patient: string; order: 'agent-first' | 'agent-second'; class: string; compound: boolean; marked: boolean; pk: string; contactId: string }
+export interface CodexText { id: string; kind: TextKind; author: string; tick: number; siteId?: string; lines: CodexLine[]; parentId?: string; performed: number; taught: number; disputed?: number; rule?: string; elab?: true; wove?: string; skill?: AccessKind; communal?: true; challenged?: number; contributors?: string[]; told?: number; gathering?: string; rev?: { gap: number; dropped: number; mend: number } }
 /** How one person holds one episode differently from the text: forgot it, say it the other way round, or heard the wording wrong. */
 export interface LineDev { x?: true; o?: CodexLine['order']; m?: true }
 /** What a person has heard of each kind (a hearing in childhood counts double), the words they got only from texts, and times they met someone who read a text differently. Read by lensOf. */
@@ -192,6 +192,36 @@ function composeFable(w: NativeCivilization, a: NativePerson, r: () => number): 
 function heed(w: NativeCivilization, h: NativePerson, b: FableBeat, lens: ReturnType<typeof lensOf>, r: () => number, before?: string) {
   if (b.k === 'harm' && b.cause) { if (r() < 0.4 + 0.5 * lens.credulity) { occasion(w, h, b.cause, 'harm', true); if (expectFlags.analogy && before && before !== b.cause) occasion(w, h, alikeKey(before, b.cause), 'alike', true); } }
   else if (b.k === 'wrong' && b.other && b.other !== h.id) { if (r() < 0.3 + 0.4 * lens.credulity * (1 - lens.skepticism)) occasion(w, h, b.other, 'wrong', true); }
+}
+
+/** Retelling: she tells the story as she holds it, not as it was set down. A line she has lost is filled with the closest thing she can say about the same things, or left out; a line she does not like (the wrong done by one she is fond of; the harm, for one who cannot bear it) is left out. Each change makes a new version, so what she invents is what she goes on holding and telling. */
+export const REVISE = 0.35, FOND = 0.3, FRAIL = 0.25;
+function retell(w: NativeCivilization, p: NativePerson, t: CodexText, kinds: Map<string, string>, r: () => number): CodexText {
+  if (!flags.retell || t.kind === 'law' || t.kind === 'lore' || (w.codex?.length ?? 0) >= TEXT_CAP) return t;
+  const rd = p.reading?.[t.id], lens = lensOf(w, p), aff = (o?: string) => (o ? w.affinity?.[`${p.id}>${o}`] ?? 0 : 0);
+  const lost = (i: number) => !!rd?.[i]?.x, dislike = (l: CodexLine) => !!l.fb && ((l.fb.k === 'wrong' && aff(l.fb.other) > FOND) || (l.fb.k === 'harm' && lens.security < FRAIL));
+  if (!t.lines.some((l, i) => lost(i) || dislike(l)) || r() >= REVISE * (0.5 + lens.openness)) return t;
+  const have = new Set(t.lines.map(l => l.contactId)), rev = { gap: 0, dropped: 0, mend: 0 }, out: CodexLine[] = [], us = w.utterances ?? [];
+  t.lines.forEach((l, i) => {
+    if (dislike(l) && !lost(i)) { rev.mend++; return; }
+    if (!lost(i)) { out.push(l); return; }
+    // The closest thing she can say about the same things: same entities as the lost line or its neighbours, same class.
+    const near = [l, t.lines[i - 1], t.lines[i + 1]].filter((x): x is CodexLine => !!x); let best: CodexLine | undefined, score = 0;
+    if (l.fb) { const f = fableLines(w, p, have).filter(x => x.fb!.k === l.fb!.k); best = f[0]; score = f.length ? 1 : 0; }
+    else for (let j = us.length - 1, seen = 0; j >= 0 && seen < 120; j--, seen++) {
+      const u = us[j]!; if (u.actor !== p.id || !u.success || u.elided || have.has(u.contactId)) continue;
+      const c = lineOf(w, p, kinds, u); if (!c) continue;
+      const s = (c.agent === l.agent || c.patient === l.patient ? 2 : 0) + (c.agent === l.patient || c.patient === l.agent ? 2 : 0) + (c.class === l.class ? 1 : 0) + near.slice(1).filter(n => n.agent === c.agent || n.patient === c.patient || n.agent === c.patient || n.patient === c.agent).length;
+      if (s > score) { best = c; score = s; }
+    }
+    if (best && score >= 1) { have.add(best.contactId); out.push({ ...best, by: p.id, inv: 'gap' }); rev.gap++; } else rev.dropped++;
+  });
+  if (out.length < 2 || (out.length === t.lines.length && !rev.gap)) return t;
+  const v: CodexText = { id: textId(w, p.id), kind: t.kind, author: p.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines: out, parentId: t.id, performed: 0, taught: 0, rev };
+  (w.codex ??= []).push(v);
+  w.records.push({ id: v.id, parents: [p.id, t.id], step: w.ticks, domain: 'usage', process: `a ${t.kind} retold as she holds it (${rev.gap} gaps filled, ${rev.dropped} lost, ${rev.mend} left out)`, parts: ['template', 'tether'], values: { gap: rev.gap, dropped: rev.dropped, mend: rev.mend },
+    reason: 'A teller who has lost part of a story, or does not like it, tells the story she holds: she fills the gap from what she knows of the same things, or leaves it out, and that is what she tells from then on.' });
+  return v;
 }
 
 /** First hearing: the lens decides what is kept. A poor memory drops lines, poor hearing mishears a unit, and a sceptic whose own habit runs the other way reads the line in it. A later hearing may win a dropped line back. */
@@ -434,9 +464,9 @@ export function codex(w: NativeCivilization, actor: NativePerson, listener: Nati
   const byId = new Map((w.codex ?? []).map(t => [t.id, t])), wts = held.map(id => { const k = byId.get(id); const cur = w.curated?.[actor.siteId]?.some(e => e.textId === id) ? 2 : 1; return 0.1 + Math.max(0, activation(w, actor, textRef(id)) + 0.5) * cur * (need && k ? lean(actor, gameKey(need.need, k.kind, cur > 1)) : 1) * (juvenile(listener, w.ticks) && (k?.kind === 'lore' || k?.kind === 'law' || cur > 1) ? 2 : 1); }); // what she knows best she tells most, and to the young what keeps them alive and in order
   let x = r() * wts.reduce((a, b) => a + b, 0), at = 0; while (at < wts.length - 1 && (x -= wts[at]!) > 0) at++;
   const pick = held[at]!, t0 = byId.get(pick); if (!t0 || !recallText(w, actor, pick)) return;
-  const t1 = slip(w, t0, actor, r), t = elaborate(w, actor, t1, kinds, r);
+  const t1 = slip(w, t0, actor, r), t2 = retell(w, actor, t1, kinds, rng(hash(`${w.descent.seed}:retell:${w.ticks}:${actor.id}`))), t = elaborate(w, actor, t2, kinds, r);
   // What she told is what she holds from now on: the version she started from gives way to the one she told.
-  if (t !== t0) { const mine = new Set([t0.id, ...(t1 !== t0 ? [t1.id] : [])]); for (const id of mine) if (id !== t.id && (actor.texts ?? []).includes(id)) replaceHeld(w, actor, id, t.id); if (!(actor.texts ?? []).includes(t.id)) actor.texts = [...(actor.texts ?? []), t.id]; }
+  if (t !== t0) { const mine = new Set([t0.id, ...(t1 !== t0 ? [t1.id] : []), ...(t2 !== t1 ? [t2.id] : [])]); for (const id of mine) if (id !== t.id && (actor.texts ?? []).includes(id)) replaceHeld(w, actor, id, t.id); if (!(actor.texts ?? []).includes(t.id)) actor.texts = [...(actor.texts ?? []), t.id]; }
   touch(w, actor, textRef(t.id), SAL_TEXT);
   if (t.kind === 'lore' && t.skill) { if (holds(actor, t.skill)) touch(w, actor, skillRef(t.skill), SAL_TEXT); else if (flags.lore && w.eco?.sites[actor.siteId]?.access.some(a => a.kind === t.skill) && r() < LORE_RELEARN) learnSkill(w, actor, t.skill); } // telling it keeps it, and brings it back to a teller who had let it go
   const audience = [listener, ...w.people.filter(c => c.diedAt === undefined && c.siteId === actor.siteId && c.id !== actor.id && c.id !== listener.id && juvenile(c, w.ticks) && r() < OVERHEAR)];
