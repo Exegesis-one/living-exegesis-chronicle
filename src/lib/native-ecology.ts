@@ -14,13 +14,20 @@ import { noteLife } from './native-power';
 import { deed } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { guardOf } from './native-expect';
+import { rideableAt } from './native-foraging';
+import { prepare, PREP } from './native-preparation';
+import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
 
-export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding';
+export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
   kp: number; kh: number; kq: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
+  /** How far each kind here has been taken down by recent gathering or hunting (0 untouched); it recovers between ecology steps. */
+  depl?: Record<string, number>;
+  /** Wildfires seen here (set by dry, hot, fuel-rich weather) and when the last one was. */
+  fires?: number; lastFire?: number;
 }
 export interface Ecology { skilled?: true; tick: number; sites: Record<string, SiteEco>; stats: { thirst: number; ill: number; gathers: number; hunts: number; hurts: number; hungry: number } }
 
@@ -72,6 +79,7 @@ const upSites = (w: NativeCivilization, id: string) => w.sites.filter(s => s.id 
 /** Switch for experiments: with `skills` off a practice belongs to its site and works whether or not anyone knows it. */
 export const flags = { skills: true };
 export const skillRef = (k: AccessKind) => `skill:${k}`;
+export const travelFactor = (w: NativeCivilization, p: NativePerson) => 1 + (holds(p, 'float') && hasAccess(w, p.siteId, 'float') ? 0.5 : 0) + (holds(p, 'ride') && hasAccess(w, p.siteId, 'ride') ? 1.0 : 0) + (holds(p, 'carry') && hasAccess(w, p.siteId, 'carry') ? 0.2 : 0);
 export const holds = (p: NativePerson, k: AccessKind) => !!p.skills?.includes(k);
 export function learnSkill(w: NativeCivilization, p: NativePerson, k: AccessKind): boolean {
   if (holds(p, k)) return false; p.skills = [...(p.skills ?? []), k]; touch(w, p, skillRef(k), SAL_FIRST); return true;
@@ -126,6 +134,9 @@ export function stepEcology(w: NativeCivilization) {
       e.herb = c01(e.herb + 0.012 * e.plants + (0.2 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.1) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
       e.pred = c01(e.pred + 0.004 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.12) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
       e.pain *= 0.9;
+      // A wildfire: where it is hot and dry and there is plenty to burn, the weather sets the growth alight now and then. It burns back the plants, kills some of the grazers and leaves meat and roots cooked; nobody has made it.
+      if (FIRE.on && (hash(`${seed}:fire:${eco.tick}:${s.id}`) % 100000) / 100000 < FIRE.p * heat * (1 - e.surface) * e.plants * (1 + (RAIN[wx.sky] === 0 ? 0.5 : 0))) { e.fires = (e.fires ?? 0) + 1; e.lastFire = eco.tick; e.plants = c01(e.plants * 0.6); e.herb = c01(e.herb * 0.9); }
+      if (e.depl) for (const k of Object.keys(e.depl)) { e.depl[k] = e.depl[k]! * 0.8; if (e.depl[k]! < 0.01) delete e.depl[k]; }
       for (const k of ['soil', 'surface', 'dirt', 'plants', 'herb', 'pred', 'pain'] as const) e[k] = r4(e[k]);
     }
   }
@@ -154,15 +165,32 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
 }
 
 /** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
+function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.12 - 0.3 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); }
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
-  const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > 0.05;
-  if (!hunter) { e.plants = r4(c01(e.plants - 0.004)); e.gathered++; eco.stats.gathers++; return 0.25 + 1.0 * e.plants; }
+  const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
+  const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire')) : undefined;
+  if (th && r() >= guardOf(p, th.id)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
+  const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
+  if (!hunter) {
+    e.gathered++; eco.stats.gathers++;
+    if (FORAGE.real && tgt) {
+      // Some of what grows is not found, is out of reach, or has been picked over; she may come home with nothing.
+      const dep = (e.depl ??= {}), found = c01(0.25 + 1.1 * e.plants) * (1 - (dep[tgt] ?? 0)) * (0.7 + 0.5 * man);
+      if (r() >= found) { tried(w, p, tgt, false, false); return 0.05; }
+      dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.03); e.plants = r4(c01(e.plants - 0.004));
+      const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal?.sick) { poisoned(w, p, tgt, meal.dose, eco); tried(w, p, tgt, false, false); return 0.05; }
+      tried(w, p, tgt, true, true); return (0.25 + 1.0 * e.plants) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1);
+    }
+    e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
+  }
   e.hunted++; eco.stats.hunts++;
-  if (r() < 0.3 + 0.4 * man) { e.herb = r4(c01(e.herb - 0.012)); if (r() < 0.25) deed(w, p, 0.01); return 0.1 + 1.8 * e.herb; }
+  const dep = (e.depl ??= {}), seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb) * (1 - (dep[tgt] ?? 0)) : 1;
+  if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
+  if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
-  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt'))) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); }
+  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); }
   return 0.1;
 }
 
@@ -175,10 +203,19 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
   channel: (w, s, id) => toolYield(w, 'separating') >= 0.2 && (hasAccess(w, id, 'vessel') || hasAccess(w, id, 'well')),
   tending: (_w, s) => s.seeds > 0.05 && s.gathered >= 120 && s.plants < 0.45 * s.kp,
   herding: (w, s, id) => s.hunted >= 60 && s.herb >= 0.02 && s.herb < 0.35 * s.kh && hasAccess(w, id, 'vessel'),
+  // Fire is kept once it has been seen burn more than once at a place and there is a way to carry a coal.
+  fire: (w, s) => (s.fires ?? 0) >= 2 && (toolYield(w, 'container') >= 0.2 || toolYield(w, 'interlaced') >= 0.1),
+  // Poles cut with an edge and bound with interlaced material drag or bear more than a pair of arms.
+  carry: w => toolYield(w, 'separating') >= 0.2 && toolYield(w, 'interlaced') >= 0.2,
+  // A vessel or bound floating thing on water that runs lets someone go along it and back across.
+  float: (w, s) => (toolYield(w, 'container') >= 0.2 || toolYield(w, 'interlaced') >= 0.2) && s.surface >= 0.3,
+  // A large grazer that has been herded, and is quick enough to carry someone, can be ridden.
+  ride: (w, s, id) => hasAccess(w, id, 'herding') && s.hunted >= 100 && rideableAt(w, id),
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
-export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding'];
+export const FIRE = { on: false, p: 0.012 };
+export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride'];
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
@@ -188,6 +225,10 @@ const WHY: Record<AccessKind, string> = {
   well: 'A cutting edge made it possible to dig to where the soil holds water, which stays clean through the dry months.',
   channel: 'A cut from a well or a stored supply carries water to ground that was dry, and plants there grow beyond their usual limit.',
   tending: 'Those who gathered the same plant again and again at a place it was running short learned to leave seed and clear around it, and it came back thicker.',
+  fire: 'Fire that came with dry weather and burned the growth back left meat and roots that were softer and safer to eat; those who saw it more than once learned to carry a coal in a vessel or woven wrap and keep it.',
+  carry: 'Poles cut with an edge and bound with woven material let a load be dragged or borne that arms alone could not take.',
+  float: 'Something that holds air or water out, set on running water, took a person along it and across, to places not reached on foot.',
+  ride: 'A grazer long herded and big enough to bear weight was got to carry a person, and a place a day away became an hour.',
   herding: 'Those who hunted the same grazers until they ran short kept the young and drove off what hunts them, and the herd grew.',
 };
 
@@ -195,7 +236,7 @@ const WHY: Record<AccessKind, string> = {
 export function devise(w: NativeCivilization, p: NativePerson, r: () => number, e0: NativeReceipt) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation'))) return;
-  const waterKind = (k: AccessKind) => k !== 'tending' && k !== 'herding';
+  const waterKind = (k: AccessKind) => ['fetch upstream', 'seep', 'vessel', 'filter', 'well', 'channel'].includes(k);
   const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
   if (!open.length) return;
   const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;

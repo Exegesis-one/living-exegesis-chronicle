@@ -25,7 +25,7 @@ export function attribute(w: NativeCivilization, p: NativePerson, truth: string)
   const r = rng(hash(`${w.descent.seed}:attr:${w.ticks}:${p.id}:${truth}`)), L = lensOf(w, p), eps = w.episodes;
   let near: string | undefined;
   for (let i = eps.length - 1; i >= 0 && i >= eps.length - 400 && !near; i--) { const e = eps[i]!; if (w.ticks - e.tick > RECENT) break; const o = e.actor === p.id ? e.listener : e.listener === p.id ? e.actor : undefined; if (o && w.people.some(x => x.id === o && x.diedAt === undefined && x.siteId === p.siteId)) near = o; }
-  const wTrue = (OBSERVABLE[truth] ?? 0.3) * (juvenile(p, w.ticks) ? CHILD_READS : 1), wPlace = PLACE_W + 0.3 * L.openness, wNear = near ? NEAR_W + 1.2 * grudgeOf(p, near) + 0.4 * Math.max(0, -(w.affinity?.[`${p.id}>${near}`] ?? 0)) : 0;
+  const wTrue = (OBSERVABLE[truth] ?? (truth.startsWith('life:') ? 0.9 : truth.startsWith('food:') ? 0.35 : 0.3)) * (juvenile(p, w.ticks) ? CHILD_READS : 1), wPlace = PLACE_W + 0.3 * L.openness, wNear = near ? NEAR_W + 1.2 * grudgeOf(p, near) + 0.4 * Math.max(0, -(w.affinity?.[`${p.id}>${near}`] ?? 0)) : 0;
   let x = r() * (wTrue + wPlace + wNear); if ((x -= wTrue) < 0) return truth; if ((x -= wPlace) < 0) return `place:${p.siteId}`; return `person:${near}`;
 }
 

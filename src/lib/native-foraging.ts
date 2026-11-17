@@ -1,0 +1,76 @@
+// Getting food is something a person does, to particular things that live where she lives, and she can fail. On her turn she
+// goes out to gather (the plant-like kinds that live at her place) or to hunt (the animal-like kinds), picks one by what she
+// has found worth the trying (her own tries and catches) with some chance of trying another, and succeeds or fails against
+// what that kind is like: a quarry that is quick and large is harder to take and more dangerous to fail on. Every try goes
+// in her ledger under the kind, so what she can later say of a word includes how she fared with it. The site's stocks of
+// plants and grazers still rise and fall as before (native-ecology.ts); this chooses what she goes after within them.
+// The draw that picks the kind comes from its own stream, so nothing else moves.
+import { hash, rng } from './library';
+import { nativeConcepts, type NativeCivilization, type NativePerson } from './native-civilization';
+import { ledgerOf } from './native-ledger';
+
+export const FORAGE = { real: false, coef: 0.15 };
+/** How hard a quarry is to take and how dangerous to fail on, from what it is like (mobility, size), centred so a typical kind leaves the old odds as they were. */
+export const catchFactor = (quarryMobility: number, mobility: number) => Math.min(1.3, Math.max(0.6, 1.25 - 0.5 * quarryMobility * (1 - mobility)));
+export const riskFactor = (quarrySize: number) => 0.8 + 0.5 * quarrySize;
+
+const nodeIdx = new WeakMap<object, Map<string, { traits: Record<string, number>; parts: string[] }>>();
+const traitsOf = (w: NativeCivilization, id: string) => { let m = nodeIdx.get(w.descent.radiation.nodes); if (!m) { m = new Map(w.descent.radiation.nodes.map(n => [n.id, { traits: n.traits as unknown as Record<string, number>, parts: n.parts as string[] }])); nodeIdx.set(w.descent.radiation.nodes, m); } return m.get(id); };
+/** What a kind is to someone who lives among it, read from its own traits: a maker is gathered; an eater with little mind is game; a slow eater of what has died is grubbed; an eater with a mind like our own, that is not us, is a rival and a danger. */
+export type Role = 'plant' | 'game' | 'grub' | 'rival';
+/** A rival is an eater of our own close descent that did not become us: its last common ancestor with the people's lineage is recent, measured in how much of the people's own history it shares. */
+export const KIN = 0.5;
+const roleCache = new WeakMap<object, Map<string, Role>>();
+export function roleOf(w: NativeCivilization, id: string): Role | undefined {
+  let m = roleCache.get(w.descent.radiation.nodes); if (!m) {
+    m = new Map(); const nodes = w.descent.radiation.nodes, by = new Map(nodes.map(n => [n.id, n])), sap = by.get(w.descent.radiation.sapientId ?? '');
+    const chain = (n: typeof sap) => { const out: string[] = []; for (let c = n; c; c = by.get(c.parents[0] ?? '')) out.push(c.id); return out; }, mine = sap ? chain(sap) : [], mineSet = new Set(mine);
+    const shared = (n: NonNullable<typeof sap>) => { for (const x of chain(n)) if (mineSet.has(x)) return (by.get(x)!.generation + 1) / (sap!.generation + 1); return 0; };
+    for (const n of nodes) { if (n.extinctAt !== undefined || n.id === sap?.id) continue;
+      if (n.niche === 'harvester') m.set(n.id, 'plant'); else if (n.niche === 'recycler') m.set(n.id, 'grub'); else if (n.niche === 'ingestor') m.set(n.id, sap && shared(n) >= KIN ? 'rival' : 'game'); }
+    roleCache.set(nodes, m);
+  }
+  return m.get(id);
+}
+const kindsCache = new WeakMap<object, Map<string, string[]>>();
+/** The living kinds at a place that play a role for the people there. */
+export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'quarry'): string[] {
+  const cs = nativeConcepts(w); let per = kindsCache.get(cs); if (!per) { per = new Map(); kindsCache.set(cs, per); }
+  const key = `${siteId}|${role}`, hit = per.get(key); if (hit) return hit;
+  const ids = [...cs.values()].filter(c => c.kind === 'organism' && c.siteIds.includes(siteId)).map(c => c.id).filter(id => { const r = roleOf(w, id); return role === 'quarry' ? r === 'game' || r === 'grub' : r === role; }); per.set(key, ids); return ids;
+}
+/** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
+export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
+  const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return 0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7); });
+  let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
+}
+/** What else lives at her place and can hurt her, read from its size against the people's own and from how it lives: a rival of her own descent, a beast bigger than we are, a swarm of small biters and stingers. A threat is met in proportion to how many such kinds dwell where she is; the harm is large for the big and small for the small. */
+export type Threat = 'rival' | 'beast' | 'bug';
+const sizeOf = (w: NativeCivilization, id: string) => (w.descent.radiation.nodes.find(n => n.id === id)?.traits.size ?? 0.5);
+const threatCache = new WeakMap<object, Map<string, Threat | undefined>>();
+export function threatOf(w: NativeCivilization, id: string): Threat | undefined {
+  let m = threatCache.get(w.descent.radiation.nodes); if (!m) { m = new Map(); threatCache.set(w.descent.radiation.nodes, m); }
+  if (m.has(id)) return m.get(id);
+  const n = w.descent.radiation.nodes.find(x => x.id === id), mine = sizeOf(w, w.descent.radiation.sapientId ?? ''), role = roleOf(w, id);
+  let t: Threat | undefined;
+  if (n && role === 'rival') t = 'rival'; else if (n && n.niche === 'ingestor' && n.traits.size > mine * BEAST) t = 'beast'; else if (n && (n.niche === 'ingestor' || n.niche === 'recycler') && n.traits.mobility > 0.05 && n.traits.size < mine * BUG) t = 'bug';
+  m.set(id, t); return t;
+}
+/** How much bigger than us a beast must be, how much smaller a biter, the chance per trip that each kind at her place meets her, and the harm each does (engine posits). */
+export const BEAST = 1.15, BUG = 0.25, MEET: Record<Threat, number> = { rival: 0.004, beast: 0.003, bug: 0.005 }, HARM: Record<Threat, number> = { rival: 0.35, beast: 0.5, bug: 0.08 };
+/** Big, quick grazers a herd could be got to carry someone: bigger than a third of our size and fast. */
+export function rideableAt(w: NativeCivilization, siteId: string): boolean {
+  const mine = sizeOf(w, w.descent.radiation.sapientId ?? '');
+  return kindsAt(w, siteId, 'game').some(id => { const q = quarryOf(w, id); return q.size >= mine * 0.8 && q.mobility >= 0.6; });
+}
+export function threatMet(w: NativeCivilization, p: NativePerson, r: () => number, hunting: boolean, fireKept = false): { id: string; kind: Threat } | undefined {
+  const cs = nativeConcepts(w); const xs: { id: string; kind: Threat }[] = [];
+  for (const c of cs.values()) if (c.kind === 'organism' && c.siteIds.includes(p.siteId)) { const k = threatOf(w, c.id); if (k) xs.push({ id: c.id, kind: k }); }
+  for (const x of xs) if (r() < MEET[x.kind] * (hunting ? 1 : x.kind === 'bug' ? 1 : 0.3) * (fireKept ? 0.5 : 1)) return x;
+}
+export function tried(w: NativeCivilization, p: NativePerson, kind: string, ok: boolean, fed: boolean) {
+  const led = ledgerOf(p), s = (led[kind] ??= { n: 0, t0: w.ticks, t1: w.ticks, at: {}, fed: 0, work: 0, ok: 0 }); s.work++; if (ok) s.ok++; if (fed) s.fed++; s.t1 = w.ticks;
+}
+export const quarryOf = (w: NativeCivilization, id: string) => { const t = traitsOf(w, id)?.traits; return { mobility: t?.mobility ?? 0.5, size: t?.size ?? 0.5 }; };

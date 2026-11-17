@@ -19,6 +19,7 @@ import { note } from './native-log';
 import { guardOf } from './native-expect';
 import { harmed } from './native-attribution';
 import { howNamed } from './native-naming';
+import { FORAGE } from './native-foraging';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -26,7 +27,7 @@ import { hash, rng } from './library';
 import { hungerSlights, confront } from './native-grievance';
 import { wearByUse } from './native-grammar';
 import { enforceBudget } from './native-memory';
-import { stepEcology, drink, devise, forage, teachAccess, storeKeep } from './native-ecology';
+import { stepEcology, drink, devise, forage, teachAccess, storeKeep, hasAccess } from './native-ecology';
 import { noteProvision, juvenile } from './native-grammar';
 import { occasion, PRIOR_CARE } from './native-expect';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
@@ -101,13 +102,13 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
     drink(w, p, er);
     devise(w, p, er, e);
-    const food = e.outcome > 0 ? forage(w, p, er) : 0;
-    if (e.outcome > 0) noteProvision(w, p, food);
-    const gain = (e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
+    const food = FORAGE.real || e.outcome > 0 ? forage(w, p, er) : 0;
+    if (FORAGE.real || e.outcome > 0) noteProvision(w, p, food);
+    const gain = (FORAGE.real ? FORAGE.coef : e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
     // A child is fed by the ones who bore it, and expects to be from the start; a day it is not is a break.
     if (juvenile(p, w.ticks)) { const other = p === a ? b : a; if (p.parentIds?.includes(other.id)) occasion(w, p, `by:${other.id}`, 'fed', gain > 0.01 || p.store >= HUNGRY_BELOW, { about: other.id, prior: PRIOR_CARE }); }
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);

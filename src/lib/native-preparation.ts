@@ -1,0 +1,75 @@
+// What is gathered or killed is not always fit to eat as it is. Each kind carries what it is like to eat: a toxin of some
+// kind (one that heat would break, one that water would carry off, one that sits in the skin, or one nothing she can do
+// reaches), tough fibre, and how fast it spoils. These are read from the kind's own body (a small, unsheltered plant is
+// the one that defends itself chemically, the same shelter that selected size in the radiation; a large body spoils
+// slowly; the particular chemistry is a draw from the lineage), not given. A person eats it raw or prepares it, and the
+// ways she can prepare it are only those her world's tools and places allow (water that runs or a vessel for leaching; an
+// edge for pounding and peeling; a rack for drying; a vessel or soil for burying; a heat source for cooking, which no
+// world has until one is recorded). She tries a way, is made sick or is not, and keeps what she learned for that kind;
+// she leans toward what has worked for her and, less, toward what her neighbours do with the same kind, and sometimes
+// tries something new. The sickness is a harm with its cause, so it can be told. Rates are bounded engine posits.
+import { hash, rng } from './library';
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import { guardOf } from './native-expect';
+import { hasAccess } from './native-ecology';
+import { quarryOf, roleOf } from './native-foraging';
+
+export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.22 };
+export type Toxin = 'labile' | 'soluble' | 'surface' | 'stable';
+export interface Quality { toxin: number; type: Toxin; fiber: number; spoil: number }
+export type Method = 'raw' | 'leach' | 'pound' | 'dry' | 'bury' | 'heat';
+export const METHODS: Method[] = ['raw', 'leach', 'pound', 'dry', 'bury', 'heat'];
+/** How well each method deals with each toxin, with tough fibre, and with spoiling. */
+const EFFECT: Record<Method, { tox: Partial<Record<Toxin, number>>; fiber: number; spoil: number }> = {
+  raw: { tox: {}, fiber: 0, spoil: 0 }, leach: { tox: { soluble: 0.85, surface: 0.2 }, fiber: 0, spoil: 0 }, pound: { tox: { surface: 0.5 }, fiber: 0.6, spoil: 0 },
+  dry: { tox: { labile: 0.3 }, fiber: 0, spoil: 0.8 }, bury: { tox: { soluble: 0.5, labile: 0.3 }, fiber: 0.2, spoil: 0.3 }, heat: { tox: { labile: 0.9, soluble: 0.3 }, fiber: 0.6, spoil: 0.6 },
+};
+const c01 = (x: number) => Math.max(0, Math.min(1, x));
+const h01 = (w: NativeCivilization, id: string, k: string) => (hash(`${w.descent.seed}:eat:${id}:${k}`) % 1000) / 1000;
+const qCache = new WeakMap<object, Map<string, Quality>>();
+export function qualityOf(w: NativeCivilization, id: string): Quality {
+  let m = qCache.get(w.descent.radiation.nodes); if (!m) { m = new Map(); qCache.set(w.descent.radiation.nodes, m); }
+  const hit = m.get(id); if (hit) return hit;
+  const n = w.descent.radiation.nodes.find(x => x.id === id), role = roleOf(w, id), size = n?.traits.size ?? 0.5, coh = n?.traits.cohesion ?? 0.5;
+  const roll = h01(w, id, 'tox'), t = h01(w, id, 'type');
+  const toxin = role === 'plant' ? c01(0.9 * (1 - size) * (0.4 + 0.6 * roll)) : role === 'grub' ? 0.15 * roll : size < 0.3 ? 0.35 * roll : 0.05 * roll;
+  const q: Quality = { toxin, type: t < 0.35 ? 'labile' : t < 0.65 ? 'soluble' : t < 0.9 ? 'surface' : 'stable', fiber: role === 'plant' ? c01(size * coh) : role === 'grub' ? 0.2 : 0.1, spoil: role === 'plant' ? 0.15 : c01(0.3 + 0.4 * (1 - size) + 0.2 * roll) };
+  m.set(id, q); return q;
+}
+const yieldOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part))?.values['yield'] ?? 0;
+/** The ways of preparing food this world's tools and this place allow. */
+export function available(w: NativeCivilization, siteId: string): Method[] {
+  const e = w.eco?.sites[siteId], container = yieldOf(w, 'container') >= 0.2;
+  const out: Method[] = ['raw'];
+  if (container || (e?.surface ?? 0) >= 0.2) out.push('leach');
+  if (yieldOf(w, 'separating') >= 0.2) out.push('pound');
+  if (yieldOf(w, 'interlaced') >= 0.1) out.push('dry');
+  if (container || (e?.soil ?? 0) > 0.3) out.push('bury');
+  if (hasAccess(w, siteId, 'fire')) out.push('heat');
+  return out;
+}
+const key = (kind: string, m: Method) => `${kind}|${m}`;
+/** The way she prepares this kind: what has worked for her, what her neighbours do with it, sometimes something new. */
+export function choose(w: NativeCivilization, p: NativePerson, kind: string, r: () => number): Method {
+  const av = available(w, p.siteId); if (av.length === 1) return 'raw';
+  const mates = w.people.filter(x => x.diedAt === undefined && x.id !== p.id && x.siteId === p.siteId && x.prep);
+  const ws = av.map(m => { const s = p.prep?.[key(kind, m)]; let v = s ? 0.2 + 3 * (s.ok + 0.5) / (s.work + 1) : m === 'raw' ? 1 : PREP.EXPLORE;
+    if (mates.length) { const good = mates.filter(x => { const t = x.prep![key(kind, m)]; return t && t.work >= 2 && t.ok / t.work >= 0.7; }).length; v += PREP.COPY * good / mates.length * 3; }
+    return v; });
+  let x = r() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < av.length; i++) { x -= ws[i]!; if (x < 0) return av[i]!; } return av[av.length - 1]!;
+}
+export interface Meal { method: Method; sick: boolean; dose: number; mult: number }
+/** Prepare and eat what was got. */
+export function prepare(w: NativeCivilization, p: NativePerson, kind: string, r: () => number): Meal {
+  const q = qualityOf(w, kind), m = choose(w, p, kind, r), ef = EFFECT[m];
+  const dose = q.toxin * (1 - (ef.tox[q.type] ?? 0)) + 0.5 * q.spoil * (1 - ef.spoil) * 0.5;
+  const sick = r() < dose * (1 - 0.8 * guardOf(p, `food:${kind}`)) * (PREP.SICK / 0.2);
+  const s = ((p.prep ??= {})[key(kind, m)] ??= { work: 0, ok: 0 }); s.work++; if (!sick) s.ok++;
+  return { method: m, sick, dose, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber) };
+}
+export const preparationReport = (w: NativeCivilization) => {
+  const out: Record<string, { work: number; ok: number }> = {}; let people = 0;
+  for (const p of w.people) { if (p.diedAt !== undefined || !p.prep) continue; people++; for (const [k, s] of Object.entries(p.prep)) { const m = k.split('|')[1]!; (out[m] ??= { work: 0, ok: 0 }); out[m]!.work += s.work; out[m]!.ok += s.ok; } }
+  return { people, byMethod: out };
+};
+void rng; void quarryOf;
