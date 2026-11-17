@@ -221,7 +221,8 @@ function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
     if (!site) continue;
     add({ id: n.id, kind: 'organism', features: [...n.parts.map(p => `part:${p}`), `niche:${n.niche}`, `trait:${word}`], parents: n.parents, siteIds: [site.id], describe: `the ${word} ${NICHE_WORD[n.niche]}` });
     const seen = new Set<string>();
-    for (let a = byId.get(n.parents[0] ?? ''); a && !seen.has(a.id); a = byId.get(a.parents[0] ?? '')) {
+    // In the rich radiation a lineage's whole ancestry is hundreds deep; the ground gives up only its nearest dead kin (more recent bones lie nearer the surface), so a site shows a few hundred fossils, not thousands.
+    for (let a = byId.get(n.parents[0] ?? ''); a && !seen.has(a.id) && (!RADIATE.rich || seen.size < 4); a = byId.get(a.parents[0] ?? '')) {
       seen.add(a.id);
       if (a.extinctAt === undefined || !(a.parts.includes('matrix') || a.parts.includes('axis'))) continue;
       add({ id: a.id, kind: 'remains', features: [...a.parts.map(p => `part:${p}`), `niche:${a.niche}`, 'remains'], parents: [a.id, n.id, ...a.parents], siteIds: [site.id],
