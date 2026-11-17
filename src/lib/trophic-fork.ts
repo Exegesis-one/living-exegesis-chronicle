@@ -183,6 +183,14 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   for (const n of keepFrom) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
   if (RADIATE.rich) for (const n of standing) lineage.add(n.id);
   for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
+  // In the rich radiation almost every variant (31,798 of 31,905 in one world) is turned away the generation it appears and parents nothing: a mutant that never stood.
+  // Those are tallied rather than kept as lineages, so the record keeps every lineage that ever stood and each failed variant's cost, without 140 MB of copies.
+  let turnedAway = 0;
+  if (RADIATE.rich) {
+    const parentsOf = new Set<string>(); for (const n of nodes) for (const q of n.parents) parentsOf.add(q);
+    const stillborn = new Set(nodes.filter(n => n.extinctAt !== undefined && n.extinctAt === n.generation && !parentsOf.has(n.id) && n.id !== initial.id).map(n => n.id));
+    turnedAway = stillborn.size; if (turnedAway) { for (let i = nodes.length - 1; i >= 0; i--) if (stillborn.has(nodes[i]!.id)) nodes.splice(i, 1); for (const id of stillborn) byId.delete(id); }
+  }
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
   const sapients = standing.filter(n => n.niche === 'ingestor' && isSapient(n));
   sapientId = sapients.sort((a, b) => b.fitness - a.fitness)[0]?.id;
@@ -193,5 +201,6 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     values: { delta: n.event.delta }, reason: n.event.note });
   if (Object.keys(pushes).length) records.push({ id: 'telos:milestone-pushes', parents: [initial.id], step: maxGenerations, domain: 'ecology', process: 'milestone telos pulled variation toward a missing kind of life', parts: ['template'], values: pushes,
     reason: 'Hidden telos wants makers and eaters both to persist (kingdom diversity): where one ran short, underdetermined variation was tilted toward it; selection still decided what stayed.' });
+  if (turnedAway) records.push({ id: 'variants:turned-away', parents: [initial.id], step: maxGenerations, domain: 'ecology', process: 'variants that never stood', parts: ['template'], values: { count: turnedAway }, reason: 'Each generation every lineage threw variants; these lost the place-by-place competition (limiting similarity, shelter, upkeep) the generation they appeared and left no descendants.' });
   return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : [RADIATE.rich ? 'No ingestor lineage on dry ground met the joint sensing, memory, manipulation and coordination criterion.' : 'No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };
 }
