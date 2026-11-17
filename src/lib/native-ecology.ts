@@ -14,6 +14,7 @@ import { noteLife } from './native-power';
 import { deed } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { guardOf } from './native-expect';
+import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
 import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
@@ -114,6 +115,7 @@ export function stepEcology(w: NativeCivilization) {
   const eco = w.eco, seed = w.descent.seed, wet = wetnessOf(w);
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
+    if (FLORA.on) stepFlora(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();

@@ -1,0 +1,137 @@
+// Plants as living ground cover on the map: where each kind can grow is set by the ground and the weather it meets, and it
+// spreads, fruits and seeds like a plant.
+//  - SOIL has a chemistry per tile (acidity, fertility, salt), read from what the tile is made of (its rock and strata, how
+//    wet it is, whether it lies low where silt settles) and from the world's own mineral regime (the affordance vector's
+//    precipitation: carbon-neutral, silica-heavy, ferrous-alkaline or evaporite brine). Plants add litter, which builds fertility.
+//  - CLIMATE per tile: temperature falls with height and toward the poles; sunlight with the slope's aspect and with the shade
+//    of the cover already there.
+//  - A KIND'S PREFERENCES (best acidity, fertility, salt, wetness, warmth, light and how wide it tolerates each) are inherited:
+//    walked down its ancestry from the root, each ancestor shifting them a little by a draw of its own, so lineages that are
+//    close prefer alike. How wide it tolerates is its flexibility.
+//  - EACH SEASON a tile's cover grows toward what the ground can carry, in proportion to how well the kind fits and how crowded
+//    it is; sets fruit in summer (a bud-bearing habit), stores in autumn (a stored-root habit), drops seed, and in winter loses
+//    what the cold takes. Seed travels by wind (downwind, farther if light), water (down the slope and along rivers), animals
+//    (fruit eaten and dropped where eaters range) and gravity, and takes where it lands only if the ground fits.
+// Selection among kinds is not drawn: a kind flourishes where it fits and loses where it does not. The preference drift, the
+// response curves and all rates are engine posits. Draws come from their own hash stream; a world with this off is unchanged.
+import { hash } from './library';
+import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology';
+import type { NativeCivilization } from './native-civilization';
+import { mapOf, LAYERS, type WorldMap } from './native-map';
+
+const ADAPT = 0.7;
+export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
+export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
+export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
+
+const c01 = (x: number) => Math.max(0, Math.min(1, x));
+const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
+
+export interface Soil { ph: number; fert: number; salt: number }
+const REGIME: Record<string, Soil> = { 'carbon-neutral': { ph: 0.5, fert: 0, salt: 0 }, 'silica-heavy': { ph: 0.35, fert: -0.1, salt: 0 }, 'ferrous-alkaline': { ph: 0.72, fert: 0.05, salt: 0.05 }, 'evaporite-brine': { ph: 0.62, fert: -0.05, salt: 0.25 } };
+/** The chemistry of the ground at a tile, before any litter. */
+export function soilAt(w: NativeCivilization, m: WorldMap, i: number): Soil {
+  const base = REGIME[(w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation ?? 'carbon-neutral'] ?? REGIME['carbon-neutral']!, layer = LAYERS[m.strata[i]!]!, wet = m.wet[i]!, h = m.height[i]!;
+  let ph = 0.5 + (base.ph - 0.5), fert = 0.35 + base.fert, salt = base.salt;
+  if (layer === 'ash') { fert += 0.35; ph += 0.1; } else if (layer === 'orogen') { fert -= 0.2; ph -= 0.05; } else if (layer === 'bedrock') fert -= 0.3; else if (layer === 'gravel') fert -= 0.2; else if (layer === 'sand') { fert -= 0.15; ph -= 0.05; } else if (layer === 'clay') { fert += 0.12; ph += 0.05; }
+  ph -= 0.25 * wet; fert -= 0.08 * wet; // rain leaches bases
+  if (h < 0.4 && Math.log1p(m.acc[i]!) > 2.2) fert += 0.2; // silt settles where much water slows
+  salt += (base.salt > 0 ? 0.5 : 0.08) * (1 - wet) * (1 - h); // basins that dry leave salt
+  return { ph: c01(ph), fert: c01(fert), salt: c01(salt) };
+}
+export interface Pref { ph: number; fert: number; salt: number; wet: number; warm: number; light: number; width: number }
+const prefCache = new WeakMap<object, Map<string, Pref>>();
+/** What a kind likes, walked down its ancestry: each ancestor shifts it a little. */
+export function prefOf(w: NativeCivilization, id: string): Pref {
+  let c = prefCache.get(w.descent.radiation.nodes); if (!c) { c = new Map(); prefCache.set(w.descent.radiation.nodes, c); }
+  const hit = c.get(id); if (hit) return hit;
+  const by = new Map(w.descent.radiation.nodes.map(n => [n.id, n])), chain: string[] = []; for (let n = by.get(id); n && chain.length < 4000; n = by.get(n.parents[0] ?? '')) chain.push(n.id);
+  const p = { ph: 0.5, fert: 0.5, salt: 0.1, wet: 0.5, warm: 0.55, light: 0.6 };
+  for (const a of chain.reverse()) for (const k of Object.keys(p) as (keyof typeof p)[]) p[k] = c01(p[k] + (u(w.descent.seed, 'pref', a, k) - 0.5) * 0.12);
+  // A lineage is adapted to the ground it descended on: drift is pulled toward what its home tile is like (selection over its history there).
+  const m = mapOf(w), home = m.kinds.find(k => k.id === id);
+  if (home) { const i = home.ty * m.w + home.tx, h = hereOf(w, m, i, soilAt(w, m, i), 0, { temperature: 0.5 }, 0.3); for (const k of ['ph', 'fert', 'salt', 'wet', 'warm', 'light'] as const) p[k] = c01(ADAPT * h[k] + (1 - ADAPT) * p[k]); }
+  const n = by.get(id), pref: Pref = { ...p, width: 0.18 + 0.3 * (n?.traits.flexibility ?? 0.4) };
+  c.set(id, pref); return pref;
+}
+const fit = (x: number, o: number, s: number) => Math.exp(-0.5 * ((x - o) / s) ** 2);
+export interface Here { ph: number; fert: number; salt: number; wet: number; warm: number; light: number }
+export const fitOf = (p: Pref, e: Here) => Math.pow(fit(e.ph, p.ph, p.width) * fit(e.fert, p.fert, p.width * 1.3) * fit(e.salt, p.salt, p.width * 0.6) * fit(e.wet, p.wet, p.width) * fit(e.warm, p.warm, p.width * 0.8) * fit(e.light, p.light, p.width * 1.4), 0.5);
+
+const nodeIdx = new WeakMap<object, Map<string, import('./descent-types').EcologicalNode>>();
+const nodeOf = (w: NativeCivilization, id: string) => { let c = nodeIdx.get(w.descent.radiation.nodes); if (!c) { c = new Map(w.descent.radiation.nodes.map(n => [n.id, n])); nodeIdx.set(w.descent.radiation.nodes, c); } return c.get(id); };
+const plantsOf = (w: NativeCivilization) => w.descent.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche === 'harvester');
+let soilMemo: { m: WorldMap; s: Soil[] } | undefined;
+const soils = (w: NativeCivilization, m: WorldMap) => { if (soilMemo?.m === m) return soilMemo.s; const s = Array.from({ length: m.w * m.h }, (_, i) => soilAt(w, m, i)); soilMemo = { m, s }; return s; };
+
+export function beginFlora(w: NativeCivilization, m = mapOf(w)): Flora {
+  const N = m.w * m.h, f: Flora = { tick: 0, litter: new Float32Array(N), ab: {}, fruit: {}, seed: {}, reach: {} };
+  for (const n of plantsOf(w)) {
+    const ab = (f.ab[n.id] = new Float32Array(N)); f.fruit[n.id] = new Float32Array(N); f.seed[n.id] = new Float32Array(N);
+    const k = m.kinds.find(x => x.id === n.id); if (!k) continue; // the kind begins where its lineage was placed, and spreads from there
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = k.tx + dx, y = k.ty + dy; if (x >= 0 && y >= 0 && x < m.w && y < m.h && !m.sea[y * m.w + x]) ab[y * m.w + x] = 0.1; }
+  }
+  return f;
+}
+/** The tile's climate at a tick: warmth falls with height and toward the poles; light with aspect and with the cover's shade. */
+export function hereOf(w: NativeCivilization, m: WorldMap, i: number, soil: Soil, litter: number, wx: { temperature: number }, shade: number): Here {
+  const x = i % m.w, y = (i / m.w) | 0, h = m.height[i]!, east = m.height[y * m.w + Math.min(m.w - 1, x + 1)]! - m.height[y * m.w + Math.max(0, x - 1)]!, south = m.height[Math.min(m.h - 1, y + 1) * m.w + x]! - m.height[Math.max(0, y - 1) * m.w + x]!;
+  const warm = c01(wx.temperature - 0.35 * Math.max(0, h - m.seaLevel) - 0.3 * Math.abs(y / m.h - 0.5) * 2 + 0.2), aspect = -(0.6 * south + 0.3 * east) * 8;
+  return { ph: soil.ph, fert: c01(soil.fert + litter), salt: soil.salt, wet: m.wet[i]!, warm, light: c01(0.75 + aspect - 0.4 * shade) };
+}
+/** One ecology step (ECO_STEP ticks) of every plant kind over the whole map. */
+export function stepFlora(w: NativeCivilization, tick: number) {
+  const m = mapOf(w), N = m.w * m.h; const f = (w.flora ??= beginFlora(w, m)); f.tick = tick;
+  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
+  const eaters = m.kinds.filter(k => k.niche === 'ingestor');
+  const total = new Float32Array(N); for (const k of kinds) { const a = f.ab[k.id]!; for (let i = 0; i < N; i++) total[i]! += a[i]!; }
+  const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
+  for (const k of kinds) { next[k.id] = Float32Array.from(f.ab[k.id]!); seedIn[k.id] = new Float32Array(N); }
+  const dx = Math.sin((wx.windDeg + 180) * Math.PI / 180), dy = -Math.cos((wx.windDeg + 180) * Math.PI / 180);
+  for (let i = 0; i < N; i++) {
+    if (m.sea[i]) continue;
+    const here = hereOf(w, m, i, S[i]!, f.litter[i]!, wx, Math.min(1, total[i]!)), cap = Math.max(0.05, c01(0.25 + 0.9 * here.fert) * (0.35 + 0.8 * here.wet) * (0.5 + 0.5 * here.light));
+    for (const k of kinds) {
+      const p = prefOf(w, k.id), fi = fitOf(p, here), a = f.ab[k.id]![i]!, nx = next[k.id]!, fr = f.fruit[k.id]!, sd = f.seed[k.id]!;
+      let v = a;
+      // germination: seed that has fallen here takes up the room that is left, as well as the ground fits
+      const room = Math.max(0, cap - total[i]!); if (sd[i]! > 0) { v += Math.min(sd[i]!, 0.08) * fi * Math.min(1, room * 4); sd[i]! *= FLORA.DECAY; }
+      if (a > 0) {
+        if (season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
+        else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
+        const habit = k.parts.includes('bud'), root = k.parts.includes('store');
+        if (season === 'summer' && habit) fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi);
+        if (season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
+          const crop = fr[i]!; if (crop > 0.01) { disperse(w, m, f, k.id, i, crop * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); fr[i]! = 0; }
+          if (!habit) disperse(w, m, f, k.id, i, a * fi * 0.15 * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); // plants without fruit shed bare seed
+          f.litter[i]! = Math.min(0.3, f.litter[i]! + FLORA.LITTER * a);
+          if (root) fr[i]! = Math.min(1, fr[i]! + 0.15 * a * fi); // a store is filled, not dropped
+        }
+      }
+      nx[i] = c01(v);
+    }
+  }
+  for (const k of kinds) { f.ab[k.id] = next[k.id]!; const sd = f.seed[k.id]!, si = seedIn[k.id]!; for (let i = 0; i < N; i++) sd[i]! += si[i]!; if (by.get(k.id)) { let c = 0; for (let i = 0; i < N; i++) if (next[k.id]![i]! > 0.05) c++; f.reach[k.id] = c; } }
+  for (let i = 0; i < N; i++) f.litter[i]! *= 0.98;
+}
+/** A kind's fruit or bare seed at tile `i` is carried to somewhere else by wind, water, an animal or the slope. */
+function disperse(w: NativeCivilization, m: WorldMap, f: Flora, id: string, i: number, amount: number, wx: { strength: number }, dx: number, dy: number, eaters: { tx: number; ty: number }[], into: Float32Array, tick: number) {
+  const n = nodeOf(w, id)!, x = i % m.w, y = (i / m.w) | 0, light = 1 - n.traits.size, fruity = n.parts.includes('bud');
+  const packets = Math.min(4, 1 + Math.floor(amount * 6)), each = amount / packets * 0.5;
+  const nearEater = eaters.some(e => Math.hypot(e.tx - x, e.ty - y) < 12);
+  for (let k = 0; k < packets; k++) {
+    const r = u(w.descent.seed, 'sd', id, i, tick, k), r2 = u(w.descent.seed, 'sd2', id, i, tick, k), r3 = u(w.descent.seed, 'sd3', id, i, tick, k);
+    const wind = 0.35 * light, water = m.river[i] ? 0.5 : 0.1, animal = fruity && nearEater ? 0.6 : 0, slope = 0.2, tot = wind + water + animal + slope; let t = r * tot, tx = x, ty = y;
+    if ((t -= wind) < 0) { const d = 1 + (3 + 10 * light) * (0.3 + wx.strength) * r2; tx = Math.round(x + dx * d + (r3 - 0.5) * d * 0.6); ty = Math.round(y + dy * d + (r3 - 0.5) * d * 0.6); }
+    else if ((t -= water) < 0) { let cx = x, cy = y; for (let s = 0; s < 1 + Math.floor(r2 * 6); s++) { let bx = cx, by = cy, bh = m.height[cy * m.w + cx]!; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const qx = cx + ox, qy = cy + oy; if (qx < 0 || qy < 0 || qx >= m.w || qy >= m.h) continue; const hq = m.height[qy * m.w + qx]!; if (hq < bh) { bh = hq; bx = qx; by = qy; } } if (bx === cx && by === cy) break; cx = bx; cy = by; } tx = cx; ty = cy; }
+    else if ((t -= animal) < 0) { const a = r2 * 6.283, d = 2 + 10 * r3; tx = Math.round(x + Math.cos(a) * d); ty = Math.round(y + Math.sin(a) * d); }
+    else { tx = x + (r2 < 0.5 ? 1 : -1); ty = y + (r3 < 0.5 ? 1 : -1); }
+    if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || m.sea[ty * m.w + tx]) continue; into[ty * m.w + tx]! += each;
+  }
+}
+export function floraReport(w: NativeCivilization) {
+  const f = w.flora; if (!f) return undefined; const m = mapOf(w), N = m.w * m.h, land = m.sea.reduce((a, s) => a + (s ? 0 : 1), 0);
+  const kinds = Object.keys(f.ab).map(id => ({ id, reach: f.reach[id] ?? 0, cover: (() => { let s = 0; for (let i = 0; i < N; i++) s += f.ab[id]![i]!; return +(s / land).toFixed(3); })() }));
+  let rich = 0; for (let i = 0; i < N; i++) { let c = 0; for (const id of Object.keys(f.ab)) if (f.ab[id]![i]! > 0.05) c++; rich += c; }
+  return { land, kinds, meanRichness: +(rich / land).toFixed(2) };
+}
