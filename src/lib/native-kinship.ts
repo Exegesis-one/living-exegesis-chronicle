@@ -18,6 +18,7 @@ import { inheritOrder } from './native-grammar';
 import { note } from './native-log';
 import { guardOf } from './native-expect';
 import { harmed } from './native-attribution';
+import { howNamed } from './native-naming';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -159,7 +160,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const site = w.sites.find(s => s.id === from.siteId); if (!site || !room(site.id)) return;
     const id = `person:born:${w.ticks}`, nameId = `name:${id}`;
     if (w.people.some(p => p.id === id)) return;
-    const word = coinWord(ctx, { id: nameId, features: [`participant:kin:${from.id}`, 'part:tether', `site:${site.id}`], frequency: 0.25 }, w.descent.lexicon, 40);
+    const word = coinWord(ctx, { id: nameId, features: [`participant:kin:${from.id}`, 'part:tether', `site:${site.id}`], frequency: 0.25 }, w.descent.lexicon, 40, howNamed(w, nameId));
     w.descent.lexicon.push(word);
     const { genes, changed } = inheritGenome(w, parents, id);
     if (extra.mutations !== undefined) extra = { ...extra, mutations: (from.mutations ?? 0) + changed };

@@ -18,7 +18,7 @@ export interface WordAccount {
   /** The account as lines, in the viewer's English around her own word forms. */
   story: string[];
 }
-const KIND: Record<string, string> = { life: 'a living thing', ground: 'a feature of the ground', tool: 'a tool', body: 'a part of the body' };
+const KIND: Record<string, string> = { name: 'a name', life: 'a living thing', ground: 'a feature of the ground', tool: 'a tool', body: 'a part of the body' };
 const idx = new WeakMap<object, Map<string, NativeReceipt>>();
 const epOf = (w: NativeCivilization, id: string) => { let m = idx.get(w.episodes); if (!m) { m = new Map(w.episodes.map(e => [e.id, e])); idx.set(w.episodes, m); } return m.get(id); };
 const nameOf = (w: NativeCivilization, id?: string) => (id && w.people.find(p => p.id === id)?.name) || (id ? id.replace('person:born:', '#') : 'someone');

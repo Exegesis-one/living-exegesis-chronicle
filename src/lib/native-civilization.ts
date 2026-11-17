@@ -2,7 +2,7 @@
 // learning and retention rates below are bounded engine hypotheses, not calibrated anthropology.
 // A receipt records an executed attempt; a character's explanation is not objective causation.
 import { sense, cloneLedger, pickWorthy, curiosity, CURIOUS } from './native-ledger';
-import { howNamed } from './native-naming';
+import { howNamed, flags as namingFlags } from './native-naming';
 import { HUNGRY_BELOW } from './native-power';
 import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
@@ -326,11 +326,14 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // neither has named, or working again on familiar things -- all limited to what is present.
   const env = conceptsAt(concepts, site.id).length ? conceptsAt(concepts, site.id) : [site.ecologyId, ...w.descent.tools.map(t => t.id)];
   const soft = scaffoldCalibration(w.descent).soft;
-  const teach = env.filter(k => actor.known[k] && !listener.known[k]), novel = env.filter(k => !actor.known[k]), roll = r();
+  // Who is here and where this is can be named too: the words coined for each person at birth and for each place at the founding are what the people come to use, by being shown, like any other.
+  const lexOf = (id: string) => words.get(id) ?? (() => { const l = w.descent.lexicon.find(x => x.referent === id); if (l) words.set(id, l); return l; })();
+  const scene = namingFlags.persons ? [...env, ...alive.filter(p => p.siteId === site.id).map(p => `name:${p.id}`).filter(id => lexOf(id)), ...(lexOf(`name:${site.id}`) ? [`name:${site.id}`] : [])] : env;
+  const teach = scene.filter(k => actor.known[k] && !listener.known[k]), novel = scene.filter(k => !actor.known[k]), roll = r();
   // Telos guides only a tied choice among already-present concepts, never spawning a tool or
   // institution. Every selected thing is still encountered, learned and tested forward.
   const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
-  const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
+  const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : scene;
   const L0 = lensOf(w, actor), cur = curiosity(L0.openness, L0.security, (actor.store ?? 0) >= HUNGRY_BELOW);
   const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) - CURIOUS.teach * cur && teach.length ? pickWorthy(teach, actor, r()) : roll < 0.78 + CURIOUS.novel * cur && novel.length ? pickWorthy(novel, actor, r(), cur) : pickWorthy(referentPool, actor, r())) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
@@ -396,11 +399,11 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const seen = pickWitnesses(w, e, alive, site.id); if (seen.length) e.witnesses = seen;
   addMinds(w, e, actor, listener, expected, site.ecologyId, index);
   kinStep(w, ctx, actor.id, listener.id, e, r);
-  const kindOf = new Map([...concepts].map(([k, c]) => [k, c.kind] as [string, string]));
+  const kindOf = new Map([...concepts].map(([k, c]) => [k, c.kind] as [string, string])); for (const k of scene) if (k.startsWith('name:')) kindOf.set(k, k.startsWith('name:site') ? 'place' : 'person');
   const gone = goneAt(w, concepts, site.id, env);
   const fare = env.filter(k => !gone.includes(k) && (concepts.get(k)?.features.includes('niche:harvester') || concepts.get(k)?.features.includes('niche:ingestor')));
   speak(w, actor, listener, e, gone.length ? env.filter(k => !gone.includes(k)) : env, kindOf, gone, fare);
-  sense(w, site.id, env, gone, fare, e);
+  sense(w, site.id, scene, gone, fare, e);
   codex(w, actor, listener, e, kindOf);
   warn(w, actor, listener, e); warn(w, listener, actor, e);
   innerLife(w, actor, index); innerLife(w, listener, index);

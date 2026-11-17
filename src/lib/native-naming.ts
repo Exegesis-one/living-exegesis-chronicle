@@ -6,9 +6,10 @@
 import { hash, rng } from './library';
 import type { NativeCivilization } from './native-civilization';
 
-export const flags = { compound: true };
+export const flags = { compound: true, persons: true };
 export const FLOOR = 0.1, CEIL = 0.9, PRIOR_N = 4, PRIOR_COMPOUND = 0.25, PRIOR_DERIVE = 0.5, TRIAL = 0.8;
-export const categoryOf = (referent: string) => referent.split(':')[0]!;
+/** A kind of thing: a living thing, ground, tool, body part; a person (whose name is `name:<person id>`) or a place (`name:<site id>`). */
+export const categoryOf = (referent: string) => referent.startsWith('name:') ? (referent.startsWith('name:site') ? 'place' : 'person') : referent.split(':')[0]!;
 
 export interface Fare { n: number; ok: number; words: number }
 export function fareOf(w: NativeCivilization, cat: string): { compound: Fare; derive: Fare } {
