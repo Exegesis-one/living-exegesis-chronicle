@@ -233,3 +233,16 @@ describe('retelling', () => {
   });
 });
 
+describe('experience and word accounts', () => {
+  const w = grow(23, 2048);
+  it('everyone at a contact senses what is there; an account is built only from her own record', async () => {
+    const { wordAccount, vocabularyReport } = await import('@/lib/native-account'); const p = w.people.filter(x => x.diedAt === undefined).sort((a, b) => Object.keys(b.ledger ?? {}).length - Object.keys(a.ledger ?? {}).length)[0]!;
+    expect(Object.keys(p.ledger ?? {}).length).toBeGreaterThan(20);
+    for (const s of Object.values(p.ledger!)) { expect(s.n).toBeGreaterThan(0); expect(s.t0).toBeLessThanOrEqual(s.t1); expect(Object.values(s.at).reduce((a, b) => a + b, 0)).toBe(s.n); expect(s.ok).toBeLessThanOrEqual(s.work); }
+    const ref = Object.keys(p.known).find(r => p.ledger![r])!, a = wordAccount(w, p, ref)!;
+    expect(a.seen!.n).toBe(p.ledger![ref]!.n); expect(a.story.length).toBeGreaterThan(3); expect(a.depth).toBeGreaterThan(1);
+    expect(wordAccount(w, p, 'no:such:thing')).toBeUndefined();
+    const rep = vocabularyReport(w); expect(rep.adults).toBeGreaterThan(0); expect(rep.mean.known).toBeGreaterThan(0);
+  });
+});
+
