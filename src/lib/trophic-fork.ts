@@ -178,7 +178,10 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   }
   // Genomes are kept only for lineages still standing and the ancestors that lead to them; dead branches keep their traits and their one event.
   const lineage = new Set<string>();
-  for (const n of standing) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
+  // The rich radiation runs far more lineages; there only the standing ones and the sapient line's ancestry keep genomes (the rest were 170 MB of a 260 MB world).
+  const keepFrom = RADIATE.rich ? standing.filter(n => n.niche === 'ingestor' && isSapient(n)) : standing;
+  for (const n of keepFrom) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
+  if (RADIATE.rich) for (const n of standing) lineage.add(n.id);
   for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
   const sapients = standing.filter(n => n.niche === 'ingestor' && isSapient(n));
