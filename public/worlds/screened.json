@@ -1,0 +1,19 @@
+{
+ "from": 1,
+ "to": 8,
+ "viable": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  7,
+  8
+ ],
+ "rejected": [
+  {
+   "seed": 6,
+   "why": "No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion."
+  }
+ ]
+}
