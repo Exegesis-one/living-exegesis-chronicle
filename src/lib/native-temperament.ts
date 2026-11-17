@@ -46,7 +46,7 @@ export function ensureGenome(w: NativeCivilization, p: NativePerson) {
   return p as NativePerson & { genes: number[]; plastic: number[] };
 }
 /** How strongly a trait is expressed in this person now: genome as expressed after this life so far. */
-export const disposition = (p: { genes?: number[]; plastic?: number[] }, locus: Locus) => clamp((p.genes?.[idx(locus)] ?? 0.5) + (p.plastic?.[idx(locus)] ?? 0));
+export const disposition = (p: { genes?: number[] | undefined; plastic?: number[] | undefined }, locus: Locus) => clamp((p.genes?.[idx(locus)] ?? 0.5) + (p.plastic?.[idx(locus)] ?? 0));
 
 /** What a trait does in daily life. The evolved lineage is selected to extremes (sapience needs cohesion, sensing, memory, manipulation high), so absolute values would make everyone alike: a person acts on how far they stand from their own lineage's norm (x2.5), over a share of the norm itself, so worlds still differ by what evolved and people by their own copies and lives. Engine posit. */
 export function express(w: NativeCivilization, p: NativePerson, locus: Locus) {

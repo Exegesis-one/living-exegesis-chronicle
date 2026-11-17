@@ -115,7 +115,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         if (bio && p.repro) {
           const rr = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}:repro`)), share = bio.origin && gen >= bio.origin.first ? bio.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0 : 0;
           // Uptake follows the world's share; loss is steep where exchange never took hold, so a rare early exchanger does not spread by drift alone.
-          const exchange = niche === 'virus' ? false : p.exchange ? rr() > 0.3 * (1 - share) : bio.origin?.established !== undefined && rr() < share * 0.5;
+          const exchange = p.exchange ? rr() > 0.3 * (1 - share) : bio.origin?.established !== undefined && rr() < share * 0.5;
           const nudge = (v: number) => rr() < 0.4 ? Math.min(1, Math.max(0, v + (rr() - 0.5) * 0.24)) : v;
           life = { exchange, repro: { display: nudge(p.repro.display), provision: nudge(p.repro.provision), dispersal: nudge(p.repro.dispersal) }, carriers: carriersNow };
         }

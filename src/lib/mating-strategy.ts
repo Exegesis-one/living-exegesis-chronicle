@@ -36,9 +36,9 @@ function channelOf(t: OrganismTraits, pav: Pav): MatingChannel {
 }
 
 /** What the lineage's own history and its living neighbours settle (all optional: without it the strategy is read from traits and physics alone, as on old saves). `exchange`: it exchanges genes (the world's origin of exchange reached it); `repro`: its evolved reproductive loci; `carriers`: mobile eaters stand to carry gametes; `damage`: the world's damage rate, which exchange repairs (Muller 1964). */
-export interface MatingContext { exchange?: boolean; repro?: Repro; carriers?: boolean; damage?: number }
+export interface MatingContext { exchange?: boolean | undefined; repro?: Repro | undefined; carriers?: boolean | undefined; damage?: number | undefined }
 export function matingOf(t: OrganismTraits, niche: EcologicalNode['niche'], pav: Pav, parent?: Mating, id = '', ctx?: MatingContext): Mating {
-  if (ctx?.repro) return matingFrom(t, niche, pav, parent, id, ctx as Required<Pick<MatingContext, 'repro'>> & MatingContext);
+  if (ctx?.repro) return matingFrom(t, niche, pav, parent, id, ctx as MatingContext & { repro: Repro });
   const dense = pav.fluidDensity !== 'thin-gaseous';
   const scarcity = pav.energyFlux === 'low-geothermal' ? 1 : pav.energyFlux === 'chaotic-flaring' ? 0.7 : 0.35;
   let mode: MatingMode, channel: MatingChannel;

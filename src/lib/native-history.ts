@@ -5,7 +5,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 
 export type HistoryKind = 'arrived' | 'born' | 'bond' | 'bond-ended' | 'child' | 'moved' | 'contact' | 'saw' | 'wound' | 'craft' | 'imprint' | 'recall' | 'anticipate' | 'brood' | 'warn' | 'warned' | 'grievance' | 'deed' | 'lapse' | 'died';
-export interface HistoryEntry { id: string; tick: number; kind: HistoryKind; withIds: string[]; siteId?: string; toSiteId?: string; referent?: string; response?: 'repair' | 'coordinate' | 'repeat'; success?: boolean; value?: number; cause?: string; refId?: string }
+export interface HistoryEntry { id: string; tick: number; kind: HistoryKind; withIds: string[]; siteId?: string | undefined; toSiteId?: string | undefined; referent?: string | undefined; response?: 'repair' | 'coordinate' | 'repeat' | undefined; success?: boolean | undefined; value?: number | undefined; cause?: string | undefined; refId?: string | undefined }
 export const FAMILY_KINDS: readonly HistoryKind[] = ['arrived', 'born', 'bond', 'bond-ended', 'child', 'moved', 'died'];
 export const INNER_KINDS: readonly HistoryKind[] = ['recall', 'anticipate', 'brood'];
 export const LIFE_KINDS: readonly HistoryKind[] = ['wound', 'craft', 'imprint', 'grievance', 'deed', 'lapse'];

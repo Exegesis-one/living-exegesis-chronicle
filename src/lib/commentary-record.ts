@@ -8,7 +8,7 @@ import type { ContestedCause } from './contested-causes';
  */
 export type CommentaryKind = 'receipt' | 'formation' | 'ritualization' | 'contradiction' | 'school_split' | 'qualification' | 'normative_ruling' | 'preserved_dissent' | 'minority_revival';
 export interface CommentaryEntry { id: string; tick: number; kind: CommentaryKind; speakerIds: string[]; citedEntryIds: string[]; gloss: string }
-export interface CommentaryPerson { id: string; diedAt?: number; etiologies?: { id: string; practiceId: string; causeKind: string; causeId: string; grounds: string[] }[] }
+export interface CommentaryPerson { id: string; diedAt?: number | undefined; etiologies?: { id: string; practiceId: string; causeKind: string; causeId: string; grounds: string[] }[] | undefined }
 
 export function commentaryOf(c: ContestedCause, people: readonly CommentaryPerson[], tickOf: (episodeId: string) => number | undefined, name: (id: string) => string): CommentaryEntry[] {
   const out: CommentaryEntry[] = [];

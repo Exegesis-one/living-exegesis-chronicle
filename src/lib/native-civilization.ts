@@ -62,39 +62,39 @@ export interface NativePerson {
   /** Which order they put an agent and the thing acted on, -1..1 (native-grammar.ts), and the pairs they have worn into one word. */
   /** What this person expects of events, learned from each time (native-expect.ts); her latest firm expectation that was not met; and the unit she has come to use for "not" (native-grammar.ts). */
   /** What each kind of telling has won for her, by need (native-motive.ts). */
-  telling?: Record<string, import('./native-argument').Game>;
-  ledger?: Record<string, import('./native-ledger').Seen>; prep?: Record<string, { work: number; ok: number }>; home?: string; use?: Record<string, import('./native-intoxicant').Use>; expect?: Record<string, import('./native-expect').Expect>; broke?: import('./native-expect').Break; neg?: { unit: string; uses: number };
-  order?: Record<string, number>; compounds?: Record<string, import('./native-grammar').Compound>; markers?: Record<string, import('./native-grammar').Marker>;
+  telling?: Record<string, import('./native-argument').Game> | undefined;
+  ledger?: Record<string, import('./native-ledger').Seen> | undefined; prep?: Record<string, { work: number; ok: number }> | undefined; home?: string | undefined; use?: Record<string, import('./native-intoxicant').Use> | undefined; expect?: Record<string, import('./native-expect').Expect> | undefined; broke?: import('./native-expect').Break | undefined; neg?: { unit: string; uses: number } | undefined;
+  order?: Record<string, number> | undefined; compounds?: Record<string, import('./native-grammar').Compound> | undefined; markers?: Record<string, import('./native-grammar').Marker> | undefined;
   /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
-  sex?: Sex; mutations?: number;
+  sex?: Sex | undefined; mutations?: number | undefined;
   /** Set for anyone born after the founding (native-kinship.ts): the contact tick, their parents, and for a clone the founder of its line. Founders need no entry. */
-  bornAt?: number; parentIds?: string[]; lineId?: string;
+  bornAt?: number | undefined; parentIds?: string[] | undefined; lineId?: string | undefined;
   /** How the days have gone for them (native-kinship.ts): -1..1 mood, 0..1 health, a store of what they have gathered, and when they last had a child. */
   /** The tick up to which the risk of dying of age has been taken (native-kinship.ts). */
-  agedTo?: number;
-  mood?: number; health?: number; store?: number; lastBirth?: number;
+  agedTo?: number | undefined;
+  mood?: number | undefined; health?: number | undefined; store?: number | undefined; lastBirth?: number | undefined;
   /** Genome (native-temperament.ts loci), how a life has bent its expression, and a death if one came. */
-  genes?: number[]; plastic?: number[]; diedAt?: number; cause?: string;
+  genes?: number[] | undefined; plastic?: number[] | undefined; diedAt?: number | undefined; cause?: string | undefined;
   /** What hardship has taught (native-power.ts): recent trial met, and craft 0..1 learned under it and from others. */
-  trials?: number; craft?: number; scars?: number; copied?: string[];
+  trials?: number | undefined; craft?: number | undefined; scars?: number | undefined; copied?: string[] | undefined;
   /** Character formed by what happened (native-psyche.ts): attachment security, ressentiment, and a shift in will to power. */
-  attach?: number; resent?: number; willShift?: number; imprinted?: boolean;
+  attach?: number | undefined; resent?: number | undefined; willShift?: number | undefined; imprinted?: boolean | undefined;
   /** Times each held story has been gone over alone (native-inner.ts). */
-  rehearsed?: Record<string, number>;
+  rehearsed?: Record<string, number> | undefined;
   /** Traces and links of what this person knows, with a budget (native-memory.ts). */
-  mem?: import('./native-memory').PersonMemory;
+  mem?: import('./native-memory').PersonMemory | undefined;
   /** Texts this person can perform (native-codex.ts). */
-  texts?: string[];
+  texts?: string[] | undefined;
   /** Practices this person knows how to do (native-ecology.ts). */
-  skills?: import('./native-ecology').AccessKind[];
+  skills?: import('./native-ecology').AccessKind[] | undefined;
   /** How this person read each text they hold, line by line, and what texts have made of their lens (native-codex.ts). */
-  reading?: Record<string, Record<number, import('./native-codex').LineDev>>; canon?: import('./native-codex').Canon; argue?: Record<string, import('./native-argument').Game>;
+  reading?: Record<string, Record<number, import('./native-codex').LineDev>> | undefined; canon?: import('./native-codex').Canon | undefined; argue?: Record<string, import('./native-argument').Game> | undefined;
   /** Grievances held against particular others (native-grievance.ts). */
-  grudge?: Record<string, number>;
+  grudge?: Record<string, number> | undefined;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
-  posits?: NativePosit[];
+  posits?: NativePosit[] | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
-  etiologies?: NativeEtiology[];
+  etiologies?: NativeEtiology[] | undefined;
 }
 export type PositState = 'kept-other-way' | 'unattending' | 'came-to-trust' | 'knows-the-work' | 'delights';
 export interface NativePosit { id: string; aboutId: string; state: PositState; episodeId: string; grounds: string[]; teacherId?: string }
@@ -105,34 +105,34 @@ export interface NativeCivilization {
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
   ticks: number; replayComplete: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
-  ontology?: SemanticOntologyGraph;
-  glossProfile?: NativeGlossProfile;
+  ontology?: SemanticOntologyGraph | undefined;
+  glossProfile?: NativeGlossProfile | undefined;
   /** Water, plants, animals and the ways people get a living and clean water from them (native-ecology.ts). */
-  eco?: import('./native-ecology').Ecology;
-  flora?: import('./native-flora').Flora;
-  shelters?: import('./native-shelter').Shelters;
+  eco?: import('./native-ecology').Ecology | undefined;
+  flora?: import('./native-flora').Flora | undefined;
+  shelters?: import('./native-shelter').Shelters | undefined;
   /** Things the player shaped and showed at a site (crafting-engine.ts). */
-  artifacts?: import('./crafting-engine').NativeArtifact[];
+  artifacts?: import('./crafting-engine').NativeArtifact[] | undefined;
   /** Bonds by choice (kept even after they lapse) and the warmth each person keeps toward each other (native-kinship.ts). */
-  bonds?: import('./native-kinship').Bond[]; affinity?: Record<string, number>;
+  bonds?: import('./native-kinship').Bond[] | undefined; affinity?: Record<string, number> | undefined;
   /** Times a poorer visitor took from a host's store (native-power.ts). */
-  takings?: import('./native-power').Taking[];
+  takings?: import('./native-power').Taking[] | undefined;
   /** Sparse state-changing life records; absence preserves older saves. */
-  lifeEvents?: import('./native-power').LifeEvent[];
+  lifeEvents?: import('./native-power').LifeEvent[] | undefined;
   /** Two-word utterances (native-grammar.ts); absence preserves older saves. */
-  utterances?: import('./native-grammar').NativeUtterance[];
+  utterances?: import('./native-grammar').NativeUtterance[] | undefined;
   /** Songs, myths and manuals the people have set down and pass on (native-codex.ts). */
-  codex?: import('./native-codex').CodexText[];
+  codex?: import('./native-codex').CodexText[] | undefined;
   /** Ways of settling disputes over texts that a village has made its rule (native-argument.ts). */
-  rules?: import('./native-argument').Rule[];
+  rules?: import('./native-argument').Rule[] | undefined;
   /** Communal tellings and each settlement's curated canon of them (native-codex.ts). */
   /** The inputs person state is made of, in order (native-log.ts); rebuilt into state by native-fold.ts. */
-  inputs?: import('./native-log').Input[]; inscribed?: import('./native-fold').Inscribed;
+  inputs?: import('./native-log').Input[] | undefined; inscribed?: import('./native-fold').Inscribed | undefined;
   /** Recurring scenes the tellers share (native-codex.ts). */
-  themes?: import('./native-codex').Theme[];
-  gatherings?: import('./native-codex').Gathering[]; curated?: Record<string, import('./native-codex').Curated[]>;
+  themes?: import('./native-codex').Theme[] | undefined;
+  gatherings?: import('./native-codex').Gathering[] | undefined; curated?: Record<string, import('./native-codex').Curated[]> | undefined;
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
-  routingMode?: 'brownian' | 'index';
+  routingMode?: 'brownian' | 'index' | undefined;
 }
 
 const contextOf = (d: DescentWorld): LexiconContext | null => d.body && d.signals

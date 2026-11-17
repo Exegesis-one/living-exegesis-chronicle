@@ -217,7 +217,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       const R = Math.max(1,near.r/4);
       const boundary = face.map(p=>{const dx=p.x-origin.x,dy=p.y-origin.y;return {x:(dx-dy)*Math.SQRT1_2/R,y:(dx+dy)*Math.SQRT1_2*Math.sin(Math.atan(Math.SQRT1_2))/(R*.58)};});
       return <g key={s.id}>
-        <path d={polyPath(face)} data-worked-cell={near.id} className="world-worked" style={{ opacity: Math.min(1, emergence * 4) }} {...(interact ? { style: { cursor: 'pointer' }, onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
+        <path d={polyPath(face)} data-worked-cell={near.id} className="world-worked" style={{ opacity: Math.min(1, emergence * 4), ...(interact ? { cursor: 'pointer' } : {}) }} {...(interact ? { onClick: () => { const gid = interact.groundOf(s.id); if (gid) interact.onRecord(gid); } } : {})} />
         {interact && <text transform={upright(origin.x, origin.y)} x={origin.x} y={origin.y - R * 3.3} textAnchor="middle" className="native-map-label" style={{ fontSize: R * .45 }}>{interact.label(s.name)}</text>}
         <g transform={upright(origin.x, origin.y)}><SettlementFigures growth={emergence} boundary={boundary} groundCellId={near.id} pid={pid} world={world} siteId={s.id} x={origin.x} y={origin.y} R={R} time={time} ground={{ moist: near.moist, elev: near.elev, ...(near.rock ? { rock: near.rock } : {}) }} {...(interact ? { personId: interact.personId, onPerson: interact.onPerson } : {})} /></g>
       </g>;

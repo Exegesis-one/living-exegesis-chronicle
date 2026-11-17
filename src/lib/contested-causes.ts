@@ -10,7 +10,7 @@ export interface ContestedCause {
   anomalies: UnforcedAnomaly[]; kinds: Partial<Record<AnomalyKind, number>>;
   holders: string[]; livingHolders: string[]; sites: string[];
 }
-export interface Person { id: string; diedAt?: number }
+export interface Person { id: string; diedAt?: number | undefined }
 
 export function contestedCauses(all: readonly UnforcedAnomaly[], people: readonly Person[]): ContestedCause[] {
   const alive = new Set(people.filter(p => p.diedAt === undefined).map(p => p.id)), by = new Map<string, ContestedCause>();

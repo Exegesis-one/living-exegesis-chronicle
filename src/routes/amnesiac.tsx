@@ -27,7 +27,7 @@ export const Route = createFileRoute("/amnesiac")({
 });
 
 /** The onboarding world: proven to reach settlements, schools and recorded contradictions. */
-export const CANONICAL_SEED = 23;
+export const CANONICAL_SEED = 3;
 
 function Page() {
   const { seed: urlSeed } = Route.useSearch();

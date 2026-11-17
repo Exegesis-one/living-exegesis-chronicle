@@ -36,7 +36,7 @@ export function guardOf(p: NativePerson, cause: string): number {
 }
 
 /** One occasion of a cue, as a pure step on a person's expectation record (the live engine and the fold both use it). */
-export function update(p: { expect?: Record<string, Expect>; broke?: Break }, tick: number, cue: string, outcome: string, met: boolean, opts: { ref?: string; about?: string; prior?: number } = {}) {
+export function update(p: { expect?: Record<string, Expect> | undefined; broke?: Break | undefined }, tick: number, cue: string, outcome: string, met: boolean, opts: { ref?: string; about?: string; prior?: number } = {}) {
   const e = ((p.expect ??= {})[`${cue}>${outcome}`] ??= { s: opts.prior ?? PRIOR, n: 0, miss: 0, last: tick }), before = e.s, hit = met ? 1 : 0;
   e.s += ALPHA * (hit - e.s); e.n++; e.last = tick; if (!met) e.miss++;
   const surprise = Math.abs(hit - before), broke = !met && before >= FIRM && e.n >= FIRM_N;

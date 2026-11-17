@@ -13,7 +13,7 @@ export interface Folded { id: string; bornAt?: number; order: Record<string, num
 
 /** Everything before `tick` folded into state and its log dropped: a span of history inscribed into its people. `dropped` and `epochs` keep the account of what was folded. */
 export interface Inscribed { tick: number; people: Record<string, Folded>; dropped: number; epochs: { upTo: number; records: number }[] }
-const blank = (p: { id: string; bornAt?: number }): Folded => ({ id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {}, telling: {} });
+const blank = (p: { id: string; bornAt?: number | undefined }): Folded => ({ id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {}, telling: {} });
 export function foldPeople(w: NativeCivilization, until = Infinity): Map<string, Folded> {
   const st = new Map<string, Folded>(w.people.map(p => [p.id, w.inscribed?.people[p.id] ? structuredClone(w.inscribed.people[p.id]!) : blank(p)]));
   const us = new Map((w.utterances ?? []).map(u => [u.id, u])), by = new Map(w.people.map(p => [p.id, p]));
