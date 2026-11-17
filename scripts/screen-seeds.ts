@@ -4,6 +4,9 @@ import { writeFileSync, mkdirSync } from 'fs';
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { foundNativeCivilization } from '../src/lib/native-civilization';
+import { RADIATE } from '../src/lib/trophic-fork';
+// RICH=1 screens under the rich radiation (habitat, no sapience telos, land people).
+if (process.env.RICH) RADIATE.rich = true;
 const [from, to] = process.argv.slice(2).map(Number) as [number, number];
 const viable: number[] = [], rejected: { seed: number; why: string }[] = [];
 for (let seed = from; seed <= to; seed++) {
@@ -15,5 +18,5 @@ for (let seed = from; seed <= to; seed++) {
   } catch (e) { rejected.push({ seed, why: String(e).slice(0, 80) }); console.log(`seed ${seed}: error`); }
 }
 mkdirSync('public/worlds', { recursive: true });
-writeFileSync('public/worlds/screened.json', JSON.stringify({ from, to, viable, rejected }, null, 1));
+writeFileSync(process.env.RICH ? 'public/worlds/screened-rich.json' : 'public/worlds/screened.json', JSON.stringify({ from, to, viable, rejected }, null, 1));
 console.log(`viable ${viable.length}/${to - from + 1}: ${viable.join(' ')}`);
