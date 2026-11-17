@@ -47,7 +47,7 @@ export function wordAccount(w: NativeCivilization, p: NativePerson, ref: string)
   return { ref, kind, form, uses, first, ...(seen ? { seen } : {}), others, stories, expects, depth, story };
 }
 
-export interface VocabReport { adults: number; per: { id: string; known: number; encountered: number; named: number; used: number; usedShare: number; meanSeen: number; deep: number; storyWords: number; storyWordsDeep: number }[]; mean: { known: number; namedShare: number; usedShare: number; meanSeen: number; deepShare: number; storyDeepShare: number } }
+export interface VocabReport { adults: number; per: { id: string; known: number; encountered: number; named: number; used: number; usedShare: number; meanSeen: number; deep: number; storyWords: number; storyWordsDeep: number; mattered: number; matteredNamed: number }[]; mean: { known: number; namedShare: number; matteredNamedShare: number; usedShare: number; meanSeen: number; deepShare: number; storyDeepShare: number } }
 /** The scoreboard for a speaker who can talk about her surroundings: breadth against what she has been near, how much of it she has said herself, how much each word rests on, and how much of what she tells she could say more of when asked. */
 export function vocabularyReport(w: NativeCivilization, deepAt = 5): VocabReport {
   const per = w.people.filter(p => p.diedAt === undefined && !juvenile(p, w.ticks)).map(p => {
@@ -55,8 +55,8 @@ export function vocabularyReport(w: NativeCivilization, deepAt = 5): VocabReport
     const seenN = known.map(r => led[r]?.n ?? 0), accounts = known.map(r => wordAccount(w, p, r)!), deep = accounts.filter(a => a.depth >= deepAt).length;
     const sw = new Set<string>(); for (const id of p.texts ?? []) { const t = (w.codex ?? []).find(x => x.id === id); if (t) for (const l of t.lines) for (const r of [l.agent, l.patient]) if (r && p.known?.[r]) sw.add(r); }
     const swDeep = [...sw].filter(r => (accounts[known.indexOf(r)]?.depth ?? 0) >= deepAt).length;
-    return { id: p.id, known: known.length, encountered: enc.length, named, used, usedShare: +(used / Math.max(1, known.length)).toFixed(3), meanSeen: +(seenN.reduce((a, b) => a + b, 0) / Math.max(1, known.length)).toFixed(1), deep, storyWords: sw.size, storyWordsDeep: swDeep };
+    const mat = enc.filter(r => (led[r]!.fed > 0 || led[r]!.work > 0)); return { id: p.id, mattered: mat.length, matteredNamed: mat.filter(r => p.known?.[r]).length, known: known.length, encountered: enc.length, named, used, usedShare: +(used / Math.max(1, known.length)).toFixed(3), meanSeen: +(seenN.reduce((a, b) => a + b, 0) / Math.max(1, known.length)).toFixed(1), deep, storyWords: sw.size, storyWordsDeep: swDeep };
   });
   const m = (f: (x: VocabReport['per'][0]) => number) => +(per.reduce((a, x) => a + f(x), 0) / Math.max(1, per.length)).toFixed(3);
-  return { adults: per.length, per, mean: { known: m(x => x.known), namedShare: m(x => x.named / Math.max(1, x.encountered)), usedShare: m(x => x.usedShare), meanSeen: m(x => x.meanSeen), deepShare: m(x => x.deep / Math.max(1, x.known)), storyDeepShare: m(x => x.storyWordsDeep / Math.max(1, x.storyWords)) } };
+  return { adults: per.length, per, mean: { known: m(x => x.known), namedShare: m(x => x.named / Math.max(1, x.encountered)), matteredNamedShare: m(x => x.matteredNamed / Math.max(1, x.mattered)), usedShare: m(x => x.usedShare), meanSeen: m(x => x.meanSeen), deepShare: m(x => x.deep / Math.max(1, x.known)), storyDeepShare: m(x => x.storyWordsDeep / Math.max(1, x.storyWords)) } };
 }

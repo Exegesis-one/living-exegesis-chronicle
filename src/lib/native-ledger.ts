@@ -6,6 +6,16 @@
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 
 export interface Seen { n: number; t0: number; t1: number; at: Record<string, number>; fed: number; work: number; ok: number }
+export const flags = { worth: true };
+/** What a thing has come to matter to her, from her own record: how much it has been there, and above all that it fed her and that she worked on it. What matters is what she turns to naming and speaking of first; a thing that never mattered still gets its turn (BASE). */
+export const BASE = 0.15, W_SEEN = 0.15, W_FED = 0.8, W_WORK = 0.6;
+export const worthOf = (p: NativePerson, ref: string) => { const s = p.ledger?.[ref]; return s ? W_SEEN * Math.log1p(s.n) + W_FED * Math.log1p(s.fed) + W_WORK * Math.log1p(s.work) : 0; };
+/** One draw, whatever the list (so the stream is the same as picking evenly). */
+export function pickWorthy<T extends string>(xs: readonly T[], p: NativePerson, u: number): T | undefined {
+  if (!xs.length) return undefined; if (!flags.worth) return xs[Math.floor(u * xs.length)];
+  const ws = xs.map(k => BASE + worthOf(p, k)); let x = u * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
+}
 export const ledgerOf = (p: NativePerson) => (p.ledger ??= {});
 export const cloneLedger = (l: Record<string, Seen> | undefined) => l && Object.fromEntries(Object.entries(l).map(([k, s]) => [k, { ...s, at: { ...s.at } }]));
 

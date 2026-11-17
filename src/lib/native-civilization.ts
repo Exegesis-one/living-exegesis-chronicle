@@ -1,7 +1,7 @@
 // New-world accumulation is independent of legacy town/corpus machinery. Dimensionless action,
 // learning and retention rates below are bounded engine hypotheses, not calibrated anthropology.
 // A receipt records an executed attempt; a character's explanation is not objective causation.
-import { sense, cloneLedger } from './native-ledger';
+import { sense, cloneLedger, pickWorthy } from './native-ledger';
 import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
@@ -329,7 +329,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // institution. Every selected thing is still encountered, learned and tested forward.
   const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
   const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
-  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pick(teach) : roll < 0.78 && novel.length ? pick(novel) : pick(referentPool)) ?? site.ecologyId;
+  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pickWorthy(teach, actor, r()) : roll < 0.78 && novel.length ? pickWorthy(novel, actor, r()) : pickWorthy(referentPool, actor, r())) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
