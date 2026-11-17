@@ -14,12 +14,13 @@ function Foam({ cells, x, y, s, garment, sw }: { cells: BodyCell[]; x: number; y
 
 export function SettlementFigures({ world, siteId, x, y, R, time, ground, personId, onPerson, boundary, groundCellId, pid, growth = 1 }: { world: NativeCivilization; siteId: string; x: number; y: number; R: number; time: number; ground: { moist: number; elev: number; rock?: string }; personId?: string; onPerson?: (id: string) => void; boundary?: Pt[]; groundCellId?: number; pid?: string; growth?: number }) {
   const houses = dwellingsOf(world, siteId, ground), here = world.people.filter(p => p.siteId === siteId && p.diedAt === undefined);
-  const portraits = useMemo(() => new Map(world.people.map(p => [p.id, nativePortraitOf(world, p)])), [world]);
+  const portraits = useMemo(() => new Map(world.people.filter(p => p.siteId === siteId && p.diedAt === undefined).map(p => [p.id, nativePortraitOf(world, p)])), [world, siteId]);
   // One loop: door anchors -> footpath flux over Fibonacci/Voronoi tiles -> shelters, paths, plants.
-  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4, 70, boundary), [siteId, houses.length, world.descent.pav, boundary]);
+  const boundaryKey = JSON.stringify(boundary);
+  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4, 70, boundary), [siteId, houses.length, world.descent.seed, world.descent.pav, boundaryKey]);
   const sw = R * 0.04, items: { depth: number; el: React.ReactNode }[] = [];
   // Emergence order: tiles nearest the hearth first; each shelter rises from its footprint.
-  const order = new Map([...tiles.keys()].sort((a, b) => Math.hypot(tiles[a]!.c.x, tiles[a]!.c.y) - Math.hypot(tiles[b]!.c.x, tiles[b]!.c.y)).map((k, r) => [k, r / Math.max(1, tiles.length)]));
+  const order = useMemo(() => new Map(tiles.map((tile, i) => ({ tile, i })).sort((a, b) => Math.hypot(a.tile.c.x, a.tile.c.y) - Math.hypot(b.tile.c.x, b.tile.c.y)).map(({ i }, r) => [i, r / Math.max(1, tiles.length)])), [tiles]);
   tiles.forEach((t0, i) => {
     const local = Math.max(0, Math.min(1, (growth * 1.25 - (order.get(i) ?? 0) * 0.9) / 0.35)); if (local <= 0) return;
     const t = { ...t0, height: t0.height * local };

@@ -1,4 +1,9 @@
 # EXEGESIS non-AI update
+## Phone-speed world freeze — current request
+- [x] Verify saved-world precedence and isolate inherited body reconstruction on baked seed 3.
+- [x] Move exact landscape body reconstruction and polygon clipping off the display thread; reuse settlement boundaries and projection functions.
+- [x] Twenty existing body/terrain tests passed; real populated seed 3 opened and People responded at normal CPU speed on the phone viewport.
+- [ ] Four-times-slower CPU still timed out on People; saved reload and complete freeze resolution remain unverified. Further profiling is needed, not a dependency-install blocker.
 ## Unified manuscript, incipit and shared-ground settlements — approved bundle
 - [x] Apply global worn vellum, varied leaves and illuminated, lightly weathered lettering without obscuring reading or controls.
 - [x] Replace the X-only buffer with a full-screen hybrid EXEGESIS incipit and seed-specific collapse over the immediately mounted world.

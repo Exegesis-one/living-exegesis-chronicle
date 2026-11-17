@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { startFlow, type Flow } from '@/lib/primordial-flow';
 import { planGeology, terrainAt, type GeoPlan } from '@/lib/geology';
-import { bodyBubbles, bodyParts } from '@/lib/body-parts';
-import { growCells, type BodyCell } from '@/lib/body-cells';
+import type { BodyCell } from '@/lib/body-cells';
 import { hash } from '@/lib/library';
 import { aliveAt, canvasState, placeLineages, settlePolyhedral, signOf, type TrackRow, type Terrain } from '@/lib/world-canvas';
 import type { GenesisFrame } from '@/lib/genesis-history';
@@ -17,21 +16,14 @@ import { SettlementFigures } from './SettlementFigures';
 import { SubstrateField, UP } from './SubstrateField';
 import { GroundCanvas } from './GroundCanvas';
 import { packedWorldOf } from '@/lib/polyhedral-tessellation';
-import { polyPath, voronoi, shrink } from '@/lib/unified-substrate';
+import { polyPath, shrink } from '@/lib/unified-substrate';
 import { motifsOf } from '@/lib/cellular-patterns';
 
 /** Each lineage's body, drawn once from its part ledger (body-parts.ts) and referenced by every individual of it, so a thousand plants cost a thousand <use>s. */
 /** Bodies render as a Voronoi foam of their grown cells (the same tiling rule as ground and settlements), each tile kept inside its cell's reach. */
-const foamCache = new WeakMap<BodyCell[], string[]>();
-function foamOf(cells: BodyCell[]): string[] {
-  const hit = foamCache.get(cells); if (hit) return hit;
-  const out = cells.map((a, i) => { let poly = Array.from({ length: 8 }, (_, k) => ({ x: a.x + Math.cos(k * Math.PI / 4) * a.r * 1.3, y: a.y + Math.sin(k * Math.PI / 4) * a.r * 1.3 }));
-    for (let j = 0; j < cells.length && poly.length; j++) { if (j === i) continue; const b = cells[j]; if (!b) continue; if (Math.hypot(b.x - a.x, b.y - a.y) > (a.r + b.r) * 1.3) continue; poly = voronoi([{ x: a.x, y: a.y }, { x: b.x, y: b.y }], poly)[0] ?? []; }
-    return polyPath(poly); });
-  foamCache.set(cells, out); return out;
-}
-const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: { id: string; cells: BodyCell[] }[] }) {
-  return <defs>{bodies.map(b => { const d = foamOf(b.cells); return <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <path key={i} d={d[i]} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.12)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>; })}</defs>;});
+type LandscapeBody = { id: string; cells: BodyCell[]; paths: string[] };
+const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: LandscapeBody[] }) {
+  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <path key={i} d={b.paths[i]} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.12)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>)}</defs>;});
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 type Cam = { x: number; y: number; width: number };
 
@@ -162,7 +154,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   // The cutaway rises above the ground plane; centre the lens on its actual substrate height.
   // Plane shift: the opening is seen flat from straight overhead, and tilts into isometric relief as the land forms.
   const mu = 1;
-  const { project, upright, matrix: ISO_MATRIX } = viewAt(mu);
+  const { project, upright, matrix: ISO_MATRIX } = useMemo(() => viewAt(mu), [mu]);
   const voidK = settled ? 0 : !terrain ? Math.max(0, 1 - clock.current / 6) * 0.85 + 0.15 : state.stage === 'land' ? 0.15 * (1 - state.land) : 0;
   const focusCell = terrain?.cells.reduce<import('@/lib/world-canvas').TerrainCell | undefined>((best, cell) => !best || Math.hypot(cell.x - cam.current.x, cell.y - cam.current.y) < Math.hypot(best.x - cam.current.x, best.y - cam.current.y) ? cell : best, undefined);
   const f = flow.current, c = cam.current, vc = project(c.x, c.y, terrain && done.current ? (0.6 + (focusCell?.elev ?? 0) * 0.4) * 5 : 0), vw = c.width * 1.3, vh = vw * 0.66;
