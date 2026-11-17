@@ -177,7 +177,7 @@ export function fableLines(w: NativeCivilization, p: NativePerson, have: Set<str
   const ev = w.lifeEvents ?? [], out: CodexLine[] = [];
   for (let i = ev.length - 1; i >= 0 && i >= ev.length - 900; i--) {
     const e = ev[i]!; if (w.ticks - e.tick > FABLE_WINDOW) break; if (e.personId !== p.id || have.has(e.id)) continue;
-    const fb: FableBeat | undefined = e.kind === 'wound' && e.ref?.startsWith('cause:') ? { k: 'harm', cause: e.ref.slice(6) } : e.kind === 'warn' && e.other ? { k: 'warn', other: e.other } : e.kind === 'grievance' && e.other ? { k: 'wrong', other: e.other } : e.kind === 'deed' ? { k: 'deed' } : undefined;
+    const fb: FableBeat | undefined = e.kind === 'wound' && e.ref?.startsWith('cause:') ? { k: 'harm', cause: e.said ?? e.ref.slice(6) } : e.kind === 'warn' && e.other ? { k: 'warn', other: e.other } : e.kind === 'grievance' && e.other ? { k: 'wrong', other: e.other } : e.kind === 'deed' ? { k: 'deed' } : undefined;
     if (fb) out.push({ fb, by: p.id, agent: '', patient: '', order: 'agent-first', class: `fable:${fb.k}${fb.cause ? ':' + fb.cause : ''}`, compound: false, marked: false, pk: 'thing', contactId: e.id });
   }
   return out.reverse();
