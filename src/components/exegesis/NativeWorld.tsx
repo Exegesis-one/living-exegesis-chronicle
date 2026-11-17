@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
 import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { WorldCanvas } from './WorldCanvas';
+import { IsoTerrain, useWorldMap } from './IsoTerrain';
 import { HumanoidPlate } from './HumanoidPlate';
 import { ScholarNotebook } from './ScholarNotebook';
 import { familiesOf } from '@/lib/native-families';
@@ -22,6 +23,7 @@ const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' :
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
+  const worldMap = useWorldMap(initial.descent.seed), [terrain, setTerrain] = useState(false);
   const [naturalHistory, setNaturalHistory] = useState(false), [directory, setDirectory] = useState(false);
   const advanceWorker = useRef<Worker | null>(null);
   useEffect(() => () => advanceWorker.current?.terminate(), []);
@@ -94,6 +96,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     <ConsultationTelemetry world={world} open={telemetry} onOpenChange={setTelemetry} nameOf={id => g_(nameOf(id))} />
     {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
     {<div className="native-layout">
+      {worldMap && <section aria-label="Terrain"><Button variant="ghost" onClick={() => setTerrain(t => !t)}>{terrain ? 'Hide terrain' : 'Show terrain'}</Button>{terrain && <IsoTerrain map={worldMap} />}</section>}
       <section aria-label="Inhabited atlas" className="native-atlas"><WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: id => { setNaturalHistory(false); setDirectory(false); setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }, onRecord: id => { setRecordId(id); setNotebook(false); }, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} /><div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>
         {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
           <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>

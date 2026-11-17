@@ -7,6 +7,17 @@ import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization, nativeReadiness, nativeOntology } from '../src/lib/native-civilization';
 import type { WorldManifest } from '../src/lib/static-worlds';
+import { RADIATE } from '../src/lib/trophic-fork';
+import { FORAGE } from '../src/lib/native-foraging';
+import { FIRE } from '../src/lib/native-ecology';
+import { PREP } from '../src/lib/native-preparation';
+import { INTOX } from '../src/lib/native-intoxicant';
+import { FLORA } from '../src/lib/native-flora';
+import { SHELTER } from '../src/lib/native-shelter';
+import { mapSnapshot } from '../src/lib/native-map';
+// ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
+const ALL = !!process.env.ALL;
+if (ALL) { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; }
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;
@@ -24,6 +35,7 @@ for (const seed of seeds) {
   }
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true;
+  if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(w))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);
   manifest.seeds = [...manifest.seeds.filter(s => s.seed !== seed), { seed, ticks: w.ticks, people: w.people.length, file, sizeBytes: gz.length }];
