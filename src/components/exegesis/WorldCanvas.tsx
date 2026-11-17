@@ -215,7 +215,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     {life?.trails.map(({ p, route }, ti) => {
       const loop = route.length, u = ((time * (0.15 + p.node.traits.mobility * 0.3)) + (p.cell % 7) / 7) % 1 * loop, i = Math.floor(u), k = u - i;
       const a = route[i % loop], b = route[(i + 1) % loop]; if (!a || !b) return null; const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
-      return visible(x, y, 20) ? <use key={`a${p.node.id}:${ti}`} href={`#bb-${p.node.id}`} transform={`${upright(x, y)} translate(${x.toFixed(1)} ${(y - Math.abs(Math.sin(time * 3 + ti)) * a.r * 0.04).toFixed(1)}) scale(${((a.r * (0.12 + p.node.traits.size * 0.2)) / 7).toFixed(3)}) translate(0 -24)`} /> : null;
+      return visible(x, y, 20) ? <use key={`a${p.node.id}:${ti}`} href={`#bb-${p.node.id}`} transform={`${upright(x, y)} translate(${x.toFixed(1)} ${(y - Math.abs(Math.sin(time * 3 + ti)) * a.r * 0.04).toFixed(1)}) scale(${((a.r * (0.1 + p.node.traits.size * 0.15)) / 45).toFixed(3)}) translate(0 -24)`} /> : null;
     })}
     {state.stage === 'people' && world && world.sites.map(s => {
       const pos = sitePos.get(s.id); if (!pos || !view || !view.cells[0]) return null;
