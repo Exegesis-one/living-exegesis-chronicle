@@ -178,13 +178,16 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const motifs = useMemo(() => motifsOf(seed), [seed]), pid = `ws${bloomId}`;
   // Bodies are grown from cells (body-cells.ts) once per lineage, and only for lineages that have appeared by the shown generation.
   const bodyCache = useRef(new Map<string, { id: string; cells: BodyCell[] }>());
-  const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), cache = bodyCache.current;
+  // Growing a body walks hundreds of inherited parts, so bodies are grown a few milliseconds at a time and the rest wait for the next frame (one world's 84 bodies were one blocking step of seconds).
+  const [bodyTick, setBodyTick] = useState(0), bodiesPending = useRef(false);
+  const bodies = useMemo(() => { if (!radiation) return []; const byId = new Map(radiation.nodes.map(n => [n.id, n])), cache = bodyCache.current, t0 = performance.now(); bodiesPending.current = false;
     // Draw instantiated bodies only; retaining ancestry does not require thousands of hidden SVG definitions.
     const want = [...new Set([...(life?.plants ?? []).map(p => p.nid), ...(life?.trails ?? []).map(t => t.p.node.id)])];
-    for (const id of want) if (!cache.has(id)) { const n = byId.get(id); if (!n) continue; const ps = bodyParts(n, byId); cache.set(id, { id, cells: growCells(bodyBubbles(n, ps), ps, 36) }); }
+    for (const id of want) if (!cache.has(id)) { if (performance.now() - t0 > 10) { bodiesPending.current = true; break; } const n = byId.get(id); if (!n) continue; const ps = bodyParts(n, byId); cache.set(id, { id, cells: growCells(bodyBubbles(n, ps), ps, 36) }); }
     const sap = radiation.sapientId ? byId.get(radiation.sapientId) : undefined;
     if (sap && !cache.has('person') && state.stage === 'people') { const ps = bodyParts(sap, byId); cache.set('person', { id: 'person', cells: growCells(bodyBubbles(sap, ps, true), ps, 60) }); }
-    return want.flatMap(id => { const body = cache.get(id); return body ? [body] : []; }).concat(cache.get('person') ? [cache.get('person')].filter((b): b is { id: string; cells: BodyCell[] } => b !== undefined) : []); }, [radiation, state.stage, life]);
+    return want.flatMap(id => { const body = cache.get(id); return body ? [body] : []; }).concat(cache.get('person') ? [cache.get('person')].filter((b): b is { id: string; cells: BodyCell[] } => b !== undefined) : []); }, [radiation, state.stage, life, bodyTick]);
+  useEffect(() => { if (!bodiesPending.current) return; const h = window.setTimeout(() => setBodyTick(n => n + 1), 16); return () => window.clearTimeout(h); }, [bodies]);
   const ep = state.stage === 'people' ? world?.episodes.find(e => e.id === frames[index]?.id) : undefined;
   const time = settled ? clock.current : Math.max(0, g);
   // Settlements emerge: worked ground first, then dwellings rise and residents arrive over ~14s.

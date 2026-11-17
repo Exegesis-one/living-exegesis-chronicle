@@ -46,7 +46,13 @@ const reproCount = (n: EcologicalNode, kind: PartKind): number => {
     default: return 0;
   }
 };
+// A lineage's counts never change once the descent has run and are asked for again for every ancestor of every body, so each is remembered.
+const countMemo = new WeakMap<EcologicalNode, Map<PartKind, number>>();
 export const countOf = (n: EcologicalNode, kind: PartKind): number => {
+  const m = countMemo.get(n) ?? countMemo.set(n, new Map()).get(n)!, hit = m.get(kind);
+  if (hit !== undefined) return hit; const v = countUncached(n, kind); m.set(kind, v); return v;
+};
+const countUncached = (n: EcologicalNode, kind: PartKind): number => {
   if (kind === 'graft' || NESTS.some(x => x.sub === kind)) return 0;
   if (REPRO_KINDS.includes(kind)) return reproCount(n, kind);
   const t = n.traits, genes = n.genome?.length ?? Math.round(8 + t.size * 6), captured = n.genome?.filter(g => g.origin.startsWith('capture')).length ?? 0;
@@ -67,20 +73,34 @@ export const NESTS: { sub: PartKind; in: PartKind; niche: EcologicalNode['niche'
 const famGenes = (n: EcologicalNode, f: keyof EcologicalNode['traits']) => (n.genome ?? []).filter(g => g.family === f);
 export const nestCount = (n: EcologicalNode, sub: PartKind): number => { const d = NESTS.find(x => x.sub === sub); return !d || n.niche !== d.niche ? 0 : Math.max(d.min, Math.min(d.max, (n.genome ? famGenes(n, d.family).length : 1) - d.offset)); };
 
+// Where a chunk arose is found by walking up the first ancestor that still had it. Lineages share ancestry hundreds deep, so each walk is remembered per
+// (lineage list, question, starting lineage): one world's 84 bodies then cost one walk per ancestor instead of one per part (27 s became well under a second).
+const walkMemo = new WeakMap<object, Map<string, Map<string, { at: EcologicalNode; ancestral: boolean }>>>();
+const walkFor = (byId: ReadonlyMap<string, EcologicalNode>, key: string) => { const all = walkMemo.get(byId) ?? walkMemo.set(byId, new Map()).get(byId)!; return all.get(key) ?? all.set(key, new Map()).get(key)!; };
+const walkUp = (byId: ReadonlyMap<string, EcologicalNode>, key: string, start: EcologicalNode, has: (q: EcologicalNode) => boolean): { at: EcologicalNode; ancestral: boolean } => {
+  const memo = walkFor(byId, key), path: EcologicalNode[] = []; let at = start, res: { at: EcologicalNode; ancestral: boolean } | undefined;
+  for (;;) {
+    const hit = memo.get(at.id); if (hit) { res = hit; break; }
+    path.push(at);
+    const p = at.parents.map(id => byId.get(id)).find((q): q is EcologicalNode => !!q && has(q));
+    if (!p) { res = { at, ancestral: !at.parents.some(id => byId.has(id)) }; break; }
+    at = p;
+  }
+  for (const q of path) memo.set(q.id, res);
+  return res;
+};
 export function bodyParts(n: EcologicalNode, byId: ReadonlyMap<string, EcologicalNode>): Part[] {
-  const parts: Part[] = [], originOf = (has: (q: EcologicalNode) => boolean) => { let at = n, ancestral = false;
-    for (;;) { const p = at.parents.map(id => byId.get(id)).find((q): q is EcologicalNode => !!q && has(q)); if (!p) { ancestral = !at.parents.some(id => byId.has(id)); break; } at = p; }
-    return { at, ancestral }; };
+  const parts: Part[] = [], originOf = (key: string, has: (q: EcologicalNode) => boolean) => walkUp(byId, key, n, has);
   const geneOf = (at: EcologicalNode, kind: PartKind, i: number) => { if (REPRO_KINDS.includes(kind)) return undefined; const fam = famGenes(at, FAMILY[kind]), nested = NESTS.some(x => x.sub === kind); return fam.length ? fam[nested ? Math.min(i, fam.length - 1) : (i + hash(`${at.id}:${kind}`)) % fam.length] : undefined; };
   const tuned = (g: Gene | undefined, at: EcologicalNode) => { const now = g && n.genome?.find(x => x.id === g.id); return g && now && g.w > 0.05 ? Math.max(0.6, Math.min(1.6, now.w / g.w)) : 1; };
   for (const kind of KINDS.filter(k => !NESTS.some(x => x.sub === k))) for (let i = 0; i < countOf(n, kind); i++) {
-    const { at, ancestral } = originOf(q => countOf(q, kind) > i);
+    const { at, ancestral } = originOf(`c|${kind}|${i}`, q => countOf(q, kind) > i);
     // The gene is read at the lineage where the chunk arose: that is the mutation (new, duplicated, transferred or captured) that made it.
     const g = geneOf(at, kind, i);
     parts.push({ id: `${n.id}/${kind}:${i}`, kind, index: i, origin: at.id, originGeneration: at.generation, ancestral, inherited: at.id !== n.id, scale: tuned(g, at), chunk: `${at.id}/${kind}:${i}`, ...(g ? { gene: { id: g.id, arose: g.origin } } : {}) });
   }
   for (const d of NESTS) for (const host of parts.filter(p => p.kind === d.in)) for (let j = 0; j < nestCount(n, d.sub); j++) {
-    const { at, ancestral } = originOf(q => countOf(q, d.in) > host.index && nestCount(q, d.sub) > j), g = geneOf(at, d.sub, j), dup = j > 0 && !!g?.origin.startsWith('dup:');
+    const { at, ancestral } = originOf(`n|${d.in}|${host.index}|${d.sub}|${j}`, q => countOf(q, d.in) > host.index && nestCount(q, d.sub) > j), g = geneOf(at, d.sub, j), dup = j > 0 && !!g?.origin.startsWith('dup:');
     const first = parts.find(p => p.parent === host.id && p.kind === d.sub && p.index === 0);
     parts.push({ id: `${host.id}/${d.sub}:${j}`, kind: d.sub, index: j, origin: at.id, originGeneration: at.generation, ancestral, inherited: at.id !== n.id, parent: host.id, scale: tuned(g, at),
       chunk: dup && first ? first.chunk : `${at.id}/${d.in}:${host.index}/${d.sub}:${j}`, ...(dup && first ? { copyOf: first.chunk } : {}), ...(g ? { gene: { id: g.id, arose: g.origin } } : {}) });
@@ -89,12 +109,17 @@ export function bodyParts(n: EcologicalNode, byId: ReadonlyMap<string, Ecologica
   // sits on ANY chunk the lineage had where the gene arose (or an earlier graft: so chunks nest in chunks without a fixed table). Placement is fixed at that
   // lineage and inherited; a descendant that has lost the host chunk loses the graft.
   const gid = (g: Gene) => `${g.id}|${g.origin}`, has = (id: string) => (q: EcologicalNode) => !!q.genome?.some(x => gid(x) === id);
-  const grafts = (m: EcologicalNode) => (Object.keys(m.traits) as (keyof EcologicalNode['traits'])[]).flatMap(f => { const cap = NESTS.find(x => x.family === f); return famGenes(m, f).slice(cap ? cap.offset + cap.max : 1); });
-  const originFrom = (start: EcologicalNode, test: (q: EcologicalNode) => boolean) => { let at = start; for (;;) { const p = at.parents.map(id => byId.get(id)).find((q): q is EcologicalNode => !!q && test(q)); if (!p) return at; at = p; } };
-  const baseKeys = (m: EcologicalNode): string[] => { const ps: string[] = [];
-    for (const kind of KINDS.filter(k => k !== 'graft' && !NESTS.some(x => x.sub === k))) for (let i = 0; i < countOf(m, kind); i++) ps.push(`${originFrom(m, q => countOf(q, kind) > i).id}/${kind}:${i}`);
+  const graftMemo = new Map<string, Gene[]>();
+  const grafts = (m: EcologicalNode): Gene[] => { const kept = graftMemo.get(m.id); if (kept) return kept; const out = graftsOf(m); graftMemo.set(m.id, out); return out; };
+  const graftsOf = (m: EcologicalNode) => (Object.keys(m.traits) as (keyof EcologicalNode['traits'])[]).flatMap(f => { const cap = NESTS.find(x => x.family === f); return famGenes(m, f).slice(cap ? cap.offset + cap.max : 1); });
+  const originFrom = (key: string, start: EcologicalNode, test: (q: EcologicalNode) => boolean) => walkUp(byId, key, start, test).at;
+  const baseMemo = new Map<string, string[]>(); // asked for the same lineage once per graft
+  const baseKeys = (m: EcologicalNode): string[] => { const kept = baseMemo.get(m.id); if (kept) return kept; const ps: string[] = []; baseMemo.set(m.id, ps);
+    for (const kind of KINDS.filter(k => k !== 'graft' && !NESTS.some(x => x.sub === k))) for (let i = 0; i < countOf(m, kind); i++) ps.push(`${originFrom(`c|${kind}|${i}`, m, q => countOf(q, kind) > i).id}/${kind}:${i}`);
     return ps; };
-  const keyOf = (g: Gene, from: EcologicalNode): { key: string; at: EcologicalNode } => { const at = originFrom(from, has(gid(g))); return { at, key: `${at.id}/graft:${gid(g)}` }; };
+  const keyMemo = new Map<string, { key: string; at: EcologicalNode }>();
+  const keyOf = (g: Gene, from: EcologicalNode): { key: string; at: EcologicalNode } => { const mk = `${gid(g)}@${from.id}`, kept = keyMemo.get(mk); if (kept) return kept; const r = keyOfUncached(g, from); keyMemo.set(mk, r); return r; };
+  const keyOfUncached = (g: Gene, from: EcologicalNode): { key: string; at: EcologicalNode } => { const at = originFrom(`g|${gid(g)}`, from, has(gid(g))); return { at, key: `${at.id}/graft:${gid(g)}` }; };
   const hostAt = (g: Gene, at: EcologicalNode): string | undefined => { const mine = grafts(at), k = mine.findIndex(x => gid(x) === gid(g)), cands = [...baseKeys(at), ...mine.slice(0, Math.max(0, k)).map(x => keyOf(x, at).key)]; return cands.length ? cands[hash(`${gid(g)}:host:${at.id}`) % cands.length] : undefined; };
   const placed = new Map(parts.map(p => [p.chunk, p] as const)), depthOf = (p: Part): number => p.depth ?? 0;
   for (const g of grafts(n)) {
