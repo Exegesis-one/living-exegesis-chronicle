@@ -4,6 +4,7 @@ import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { canEnterNativeWorld, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
+import { hostEnter, hostHolds, hostOpen } from "@/lib/world-host";
 import { fetchStaticWorld } from "@/lib/static-worlds";
 import { evolutionaryOverture, historicalOverture } from "@/lib/opening-overture";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
@@ -46,6 +47,14 @@ function Page() {
     let active = true;
     let worker: Worker | undefined;
     (async () => {
+      // The saved or baked world is read, checked and saved in a background worker and handed over in small pieces, so the controls keep answering while it opens.
+      const hosted = await hostOpen(urlSeed ?? null, CANONICAL_SEED, r => active && setProgress(0.35 + r * 0.6)).catch(() => null);
+      if (!active) return;
+      if (hosted) {
+        const w = hosted.world;
+        if (!replay) { setWorld(w); return; }
+        setHistory(evolutionaryOverture(w)); setGrowing(w); setRecords(historicalOverture(w)); setProgress(1); setPrepared(w); return;
+      }
       const saved = await loadNativeWorld();
       if (!active) return;
       // A seed asked for by address replaces the saved world only when it differs; a faulted world is never cleared silently.
@@ -108,7 +117,7 @@ function Page() {
     if (!prepared) return;
     const next = { ...prepared, replayComplete: true };
     if (!canEnterNativeWorld(next)) return;
-    saveNativeWorld(next).then(() => setWorld(next)).catch(() => setError('The recorded world could not be saved.'));
+    (hostHolds(prepared) ? hostEnter(next).then(ok => { if (!ok) throw new Error('save'); }) : saveNativeWorld(next)).then(() => setWorld(next)).catch(() => setError('The recorded world could not be saved.'));
   }, [prepared]);
   if (error) return <p className="p-8 text-vermilion">{error}</p>;
   if (world) return <NativeWorld key={run} initial={world} onReplay={() => restart(false)} onNewWorld={() => openSeed(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)} />;
