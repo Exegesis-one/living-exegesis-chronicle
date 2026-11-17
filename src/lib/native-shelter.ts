@@ -23,7 +23,9 @@ const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
 const BASE: Record<ShelterKind, { q: number; room: number }> = { overhang: { q: 0.55, room: 4 }, cave: { q: 0.85, room: 8 }, hollow: { q: 0.5, room: 2 }, burrow: { q: 0.4, room: 3 }, thicket: { q: 0.2, room: 2 }, built: { q: 0.15, room: 3 } };
 const KARST: Record<string, number> = { 'carbon-neutral': 1.5, 'evaporite-brine': 1.2, 'ferrous-alkaline': 0.6, 'silica-heavy': 0.5 };
 const yieldOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part))?.values['yield'] ?? 0;
-const mySize = (w: NativeCivilization) => w.descent.radiation.nodes.find(n => n.id === w.descent.radiation.sapientId)?.traits.size ?? 0.5;
+// Asked for every shelter every tick, and the lineage list is thousands long: found once per list.
+const sizeMemo = new WeakMap<object, number>();
+const mySize = (w: NativeCivilization) => { const ns = w.descent.radiation.nodes, hit = sizeMemo.get(ns); if (hit !== undefined) return hit; const v = ns.find(n => n.id === w.descent.radiation.sapientId)?.traits.size ?? 0.5; sizeMemo.set(ns, v); return v; };
 
 /** Natural shelters near a tile, found once per world from the map's ground. */
 const found = new WeakMap<object, Map<string, Shelter[]>>();

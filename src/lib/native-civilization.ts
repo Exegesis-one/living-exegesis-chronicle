@@ -1,6 +1,7 @@
 // New-world accumulation is independent of legacy town/corpus machinery. Dimensionless action,
 // learning and retention rates below are bounded engine hypotheses, not calibrated anthropology.
 // A receipt records an executed attempt; a character's explanation is not objective causation.
+import { RADIATE } from './trophic-fork';
 import { sense, cloneLedger, pickWorthy, curiosity, CURIOUS } from './native-ledger';
 import { howNamed, flags as namingFlags } from './native-naming';
 import { HUNGRY_BELOW } from './native-power';
@@ -103,7 +104,7 @@ export interface NativeSite { id: string; name: string; parentIds: string[]; eco
 export interface NativeCivilization {
   version: 1; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
-  ticks: number; replayComplete: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
+  ticks: number; replayComplete: boolean; /** Baked and grown with the rich radiation and every ecology system on (native-systems.ts): whoever grows it again must switch them on too. */ systems?: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
   ontology?: SemanticOntologyGraph | undefined;
   glossProfile?: NativeGlossProfile | undefined;
@@ -407,7 +408,8 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const gone = goneAt(w, concepts, site.id, env);
   const fare = env.filter(k => !gone.includes(k) && (concepts.get(k)?.features.includes('niche:harvester') || concepts.get(k)?.features.includes('niche:ingestor')));
   speak(w, actor, listener, e, gone.length ? env.filter(k => !gone.includes(k)) : env, kindOf, gone, fare);
-  sense(w, site.id, scene, gone, fare, e);
+  // A person notes what she could see: in the rich radiation that leaves out the microbes and viruses of the same site (one world's ledgers held 3,656 such entries per person, 27 MB).
+  sense(w, site.id, RADIATE.rich ? scene.filter(k => { const f = concepts.get(k)?.features; return !(f?.includes('niche:microbe') || f?.includes('niche:virus')); }) : scene, gone, fare, e);
   codex(w, actor, listener, e, kindOf);
   warn(w, actor, listener, e); warn(w, listener, actor, e);
   innerLife(w, actor, index); innerLife(w, listener, index);

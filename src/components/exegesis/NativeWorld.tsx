@@ -25,23 +25,27 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
   const worldMap = useWorldMap(initial.descent.seed), [terrain, setTerrain] = useState(false);
   const [naturalHistory, setNaturalHistory] = useState(false), [directory, setDirectory] = useState(false);
-  const advanceWorker = useRef<Worker | null>(null);
+  // One worker holds the grown world between advances: the world object crosses once ('init'); after that the worker grows it, saves it, and sends back a JSON string,
+  // so the page's main thread only parses (a copy of the whole world each way, and again to save, froze it for seconds).
+  const advanceWorker = useRef<Worker | null>(null), workerHas = useRef<NativeCivilization | null>(null);
   useEffect(() => () => advanceWorker.current?.terminate(), []);
   const advance = () => {
     if (advancing || saving) return;
     setAdvancing(true);
-    const worker = new Worker(new URL('../../lib/consultation-worker.ts', import.meta.url), { type: 'module' });
+    const worker = advanceWorker.current ?? new Worker(new URL('../../lib/consultation-worker.ts', import.meta.url), { type: 'module' });
     advanceWorker.current = worker;
-    const failed = () => { worker.terminate(); advanceWorker.current = null; setAdvancing(false); setSaveError('The world could not advance. Your previous history is unchanged.'); };
+    const failed = () => { worker.terminate(); advanceWorker.current = null; workerHas.current = null; setAdvancing(false); setSaveError('The world could not advance. Your previous history is unchanged.'); };
     worker.onerror = failed;
-    worker.onmessage = async (event: MessageEvent<{ world?: NativeCivilization; error?: boolean }>) => {
-      const next = event.data.world;
-      if (!next || event.data.error) { failed(); return; }
-      worker.terminate(); advanceWorker.current = null;
-      try { await saveNativeWorld(next); setWorld(next); setSaveError(''); } catch { setSaveError('The new history could not be saved. Your previous history is unchanged.'); }
-      finally { setAdvancing(false); }
+    const go = () => worker.postMessage({ type: 'advance' });
+    worker.onmessage = (event: MessageEvent<{ ready?: boolean; json?: string; saved?: boolean; error?: boolean }>) => {
+      if (event.data.error) { failed(); return; }
+      if (event.data.ready) { workerHas.current = world; go(); return; }
+      if (typeof event.data.json !== 'string') { failed(); return; }
+      try { const next = JSON.parse(event.data.json) as NativeCivilization; workerHas.current = next; setWorld(next); setSaveError(event.data.saved === false ? 'The new history could not be saved. Your previous history is unchanged.' : ''); }
+      catch { failed(); return; }
+      setAdvancing(false);
     };
-    worker.postMessage(world);
+    if (workerHas.current === world) go(); else worker.postMessage({ type: 'init', world });
   };
   const profile = useMemo(() => world.glossProfile ?? deriveGlossProfile(world.descent), [world]);
   const graph = useMemo(() => nativeOntology(world), [world]);

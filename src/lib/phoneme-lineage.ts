@@ -38,9 +38,16 @@ export interface Need { id: string; why: string; wants: Want[]; /** Needs sharin
 export interface Repertoire { inventory: Record<Channel, string[]>; forms: Record<string, Form> }
 
 export type Features = Record<string, string>;
+// Pure in (body, channel, unit) and asked millions of times by the word descents, so each answer is kept (callers only read it).
+const featureMemo = new WeakMap<object, Map<string, Features>>();
+const syllableMemo = new WeakMap<object, ReturnType<typeof frameSyllables>>();
 export const featuresOf = (body: SapientBody, channel: Channel, unit: string): Features => {
+  const m = featureMemo.get(body) ?? featureMemo.set(body, new Map()).get(body)!, key = `${channel}|${unit}`, hit = m.get(key);
+  if (hit) return hit; const f = featuresUncached(body, channel, unit); m.set(key, f); return f;
+};
+const featuresUncached = (body: SapientBody, channel: Channel, unit: string): Features => {
   if (channel === 'voice') {
-    const s = frameSyllables(body.apparatus).find(x => x.spelled === unit);
+    const sy = syllableMemo.get(body.apparatus) ?? syllableMemo.set(body.apparatus, frameSyllables(body.apparatus)).get(body.apparatus)!, s = sy.find(x => x.spelled === unit);
     return s ? { place: s.consonant.place, manner: s.consonant.manner, height: s.vowel.height, back: s.vowel.backness } : { unit };
   }
   if (channel === 'click') return { click: unit };
@@ -58,16 +65,21 @@ export function carryOf(channel: Channel, f: Features, dense: boolean): number {
   return 0; // touch needs contact: it cannot reach across a distance
 }
 const dist = (a: Features, b: Features) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); let d = 0; for (const x of k) if (a[x] !== b[x]) d++; return d / k.size; };
+const unitMemo = new WeakMap<object, Map<string, number>>();
+const unitDist = (body: SapientBody, channel: Channel, x: string, y: string) => {
+  const m = unitMemo.get(body) ?? unitMemo.set(body, new Map()).get(body)!, key = `${channel}|${x}|${y}`, hit = m.get(key);
+  if (hit !== undefined) return hit; const d = dist(featuresOf(body, channel, x), featuresOf(body, channel, y)); m.set(key, d); return d;
+};
 /** Distance between two forms: unit-by-unit over the longer length; a missing unit counts as fully different. */
 export function formDist(body: SapientBody, a: Form, b: Form): number {
   if (a.channel !== b.channel) return 1;
   const n = Math.max(a.units.length, b.units.length); let d = 0;
-  for (let i = 0; i < n; i++) d += a.units[i] && b.units[i] ? dist(featuresOf(body, a.channel, a.units[i]!), featuresOf(body, b.channel, b.units[i]!)) : 1;
+  for (let i = 0; i < n; i++) d += a.units[i] && b.units[i] ? unitDist(body, a.channel, a.units[i]!, b.units[i]!) : 1;
   return d / n;
 }
 
 /** The needs a people has in this world: the base ones, plus whatever the telos point rests on. */
-export function needsOf(world: WorldReading, telosId?: string, rearing: SapientBody['rearing'] = 'suckled'): Need[] {
+export function needsOf(world: WorldReading, telosId?: string, rearing: SapientBody['rearing'] = 'suckled', names = 0): Need[] {
   const out: Need[] = [
     { id: 'call', why: 'to bring someone across a distance', wants: ['carry', 'short'] },
     { id: 'warn', why: 'to warn at once, over a call', wants: ['carry', 'short', 'apart'], group: 'urgent' },
@@ -81,6 +93,8 @@ export function needsOf(world: WorldReading, telosId?: string, rearing: SapientB
   if (t?.needs.includes('ordinal-count')) for (const i of [1, 2, 3]) out.push({ id: `count-${i}`, why: `${t.id}: the ${i}th in an order must stay apart from the others`, wants: ['short', 'apart'], group: 'count' });
   if (t?.needs.includes('heard-signal')) out.push({ id: 'sung-order', why: `${t.id}: an order that is sung must carry and has length`, wants: ['carry', 'long', 'channel:voice'] });
   if (t?.needs.includes('seen-signal')) out.push({ id: 'seen-sign', why: `${t.id}: a signal that is seen`, wants: ['carry', 'short', 'channel:sign'] });
+  // A people names many things, and names that run together are no names: each kind to be told apart from the others is a need in one group, so a larger inventory earns its upkeep as the number of kinds grows (adaptive dispersion).
+  for (let i = 0; i < Math.min(24, names); i++) out.push({ id: `name-${i}`, why: 'one of the many kinds of thing to be named and told apart', wants: ['short', 'apart'], group: 'names' });
   void world;
   return out;
 }
@@ -98,9 +112,9 @@ export interface PhonemeLineage {
   unmet: { need: string; score: number; why: string }[];
 }
 
-export function phonemeLineage(worldSeed: string | number, body: SapientBody, pav: Parameters<typeof readWorld>[0], channels: Channel[], telosId?: string, generations = 60): PhonemeLineage {
+export function phonemeLineage(worldSeed: string | number, body: SapientBody, pav: Parameters<typeof readWorld>[0], channels: Channel[], telosId?: string, generations = 60, names = 0): PhonemeLineage {
   const world = readWorld(pav), dense = pav.fluidDensity !== 'thin-gaseous';
-  const needs = needsOf(world, telosId, body.rearing);
+  const needs = needsOf(world, telosId, body.rearing, names);
   const open = channels.filter(c => viableChannels(body, world.carrying).includes(c));
   const pool = (c: Channel) => channelUnits(body, c);
   // The root: the first unit of the first carrying channel said for every need.
@@ -141,7 +155,7 @@ export function phonemeLineage(worldSeed: string | number, body: SapientBody, pa
     // Each channel in use is a whole separate system to keep up (economy, Martinet 1955), so a need
     // moves to a new channel only when that pays for the upkeep -- not as a free way to stay apart.
     parts['channels'] = CHANNELS.filter(c => Object.values(r.forms).some(f => f.channel === c)).length;
-    return { score: served - 0.25 * parts['cost']! - 0.02 * parts['inventory']! - 0.06 * parts['channels'], parts };
+    return { score: served - 0.25 * parts['cost']! - (names > 0 ? 0.004 : 0.02) * parts['inventory']! - 0.06 * parts['channels'], parts };
   };
 
   const vary = (r: Repertoire, rnd: () => number): { traits: Repertoire; change: string } | undefined => {
@@ -152,7 +166,10 @@ export function phonemeLineage(worldSeed: string | number, body: SapientBody, pa
     const op = pick(['gain', 'respell', 'lengthen', 'shorten', 'move', 'drop'] as const);
     if (op === 'gain') {
       const c = pick(open), fresh = pool(c).filter(u => !copy.inventory[c].includes(u)); if (!fresh.length) return undefined;
-      const u = pick(fresh); copy.inventory[c].push(u); return { traits: copy, change: `gained a ${c} unit ${u}` };
+      const u = pick(fresh); copy.inventory[c].push(u);
+      // With many names to keep apart a unit nobody says only costs upkeep, so it is first said in one form (a new sound is coined for something).
+      if (names > 0 && f.channel === c) { f.units[Math.floor(rnd() * f.units.length)] = u; return { traits: copy, change: `gained a ${c} unit ${u}, first said for ${need.id}` }; }
+      return { traits: copy, change: `gained a ${c} unit ${u}` };
     }
     if (op === 'drop') {
       const used = new Set(Object.values(copy.forms).flatMap(x => x.units.map(u => `${x.channel}:${u}`)));

@@ -34,7 +34,7 @@ for (const seed of seeds) {
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
   }
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
-  w.ontology = nativeOntology(w); w.replayComplete = true;
+  w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(w))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);

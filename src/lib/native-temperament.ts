@@ -29,15 +29,18 @@ export function copyError(w: NativeCivilization): number {
 }
 const copyLocus = (g: number, tag: string, err: number) => u(`${tag}:fail`) < err ? { v: clamp(g + (u(`${tag}:step`) - 0.5) * 0.24), changed: true } : { v: g, changed: false };
 
+// The sapient node is looked up for every birth and copy; the lineage list is thousands long, so it is found once per list.
+const sapientMemo = new WeakMap<object, ReturnType<typeof findSapient>>();
+const findSapient = (w: NativeCivilization) => { const rad = w.descent.radiation; return rad.nodes.find(n => n.id === rad.sapientId); };
+const sapientOf = (w: NativeCivilization) => { const ns = w.descent.radiation.nodes; if (sapientMemo.has(ns)) return sapientMemo.get(ns); const n = findSapient(w); sapientMemo.set(ns, n); return n; };
 /** The lineage's own trait vector: the sapient node radiation produced. */
 export function lineageGenome(w: NativeCivilization): number[] {
-  const rad = w.descent.radiation, t = rad.nodes.find(n => n.id === rad.sapientId)?.traits;
+  const t = sapientOf(w)?.traits;
   return LOCI.map(l => t?.[l] ?? 0.5);
 }
 /** Copy generations behind a founder: the sapient lineage's own depth in the descent (engine posit: each founder carries that many generations of private copy error, so deeper lineages hold more standing variation). */
 export function founderGenerations(w: NativeCivilization): number {
-  const rad = w.descent.radiation;
-  return Math.max(1, rad.nodes.find(n => n.id === rad.sapientId)?.generation ?? 24);
+  return Math.max(1, sapientOf(w)?.generation ?? 24);
 }
 /** Founders: the lineage's vector after standing variation (the lineage's depth in copy generations of its own errors). */
 export function ensureGenome(w: NativeCivilization, p: NativePerson) {

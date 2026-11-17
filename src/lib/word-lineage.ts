@@ -57,7 +57,8 @@ export function coinWord(ctx: LexiconContext, ref: Referent, existing: Lexeme[],
     }
   }
   const poolOf = (c: Channel) => channelUnits(body, c);
-  const heldOf = (c: Channel) => new Set<string>([...base.inventory[c], ...existing.filter(e => e.form.channel === c).flatMap(e => e.form.units), ...(parent.form.channel === c ? parent.form.units : [])]);
+  const heldMemo = new Map<Channel, Set<string>>(); // the inputs do not change during one coinage
+  const heldOf = (c: Channel): Set<string> => heldMemo.get(c) ?? heldMemo.set(c, new Set<string>([...base.inventory[c], ...existing.filter(e => e.form.channel === c).flatMap(e => e.form.units), ...(parent.form.channel === c ? parent.form.units : [])])).get(c)!;
   const others: Form[] = [...existing.map(e => e.form), ...baseParents.map(p => p.form)];
   const target = 1 + Math.round((1 - ref.frequency) * (MAX_UNITS - 1));
   const targetDist = 0.15 + (1 - parent.rel) * 0.6; // closer relation, fewer changes from the parent

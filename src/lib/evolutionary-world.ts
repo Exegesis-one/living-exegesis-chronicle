@@ -5,7 +5,7 @@ import { worldSeedOf } from './community-text';
 import { planetaryAffordanceOf } from './planetary-affordance';
 import { globCascade } from './glob-cascade';
 import { deriveLECA } from './leca';
-import { radiateClades } from './trophic-fork';
+import { radiateClades, RADIATE } from './trophic-fork';
 import { carryingOf, viableChannels } from './signal-channels';
 import { phonemeLineage } from './phoneme-lineage';
 import { reproductionOf } from './reproduction';
@@ -41,7 +41,7 @@ export function buildEvolutionaryWorld(s: AmnesiacState, native = false): Descen
   const repro = reproductionOf(world, cascade, synthesizeTelos(cascade.bioSeed.id, pav).needs, bio);
   world = { ...world, reproduction: repro, records: [...world.records, repro.record] };
   if (!channels.length) return { ...world, faults: [...world.faults, 'Selected anatomy has no carrying contrast channel.'] };
-  const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels);
+  const signals = phonemeLineage(`${seed}:${descendant.id}`, body, pav, channels, undefined, RADIATE.rich ? 120 : 60, RADIATE.rich ? Math.round(radiation.nodes.filter(n => n.extinctAt === undefined && n.niche !== 'virus' && n.niche !== 'microbe').length / 4) : 0);
   const signalRecords: DescentWorld['records'] = signals.lineage.nodes.map(n => ({ id: `signal:${n.id}`, parents: [n.parent ? `signal:${n.parent}` : 'body:derived'],
     step: n.generation, domain: 'usage', process: n.change, parts: ['template', 'tether'], values: { fitness: n.fitness.score },
     reason: 'Inherited sensorimotor contrasts vary, retain distinct functions and pay carrying and effort costs; rejected variants remain in the lineage.' }));
