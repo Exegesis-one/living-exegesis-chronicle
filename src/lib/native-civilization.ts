@@ -370,7 +370,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
     w.practices.push(practice);
   }
   const success = criterion === 'repetition' ? expected?.form.join('|') === practice.sequence.join('|') : repeated;
-  const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful ? (tool?.values['yield'] ?? 0.3) : 0;
+  const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful && !referent.startsWith('name:') ? (tool?.values['yield'] ?? 0.3) : 0; // naming a person or a place is not work
   const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
   const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
     form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(expected ? { expectedId: expected.receiptId, mismatch: expected.form.join('|') !== form.join('|') } : {}), ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id } : {}) };
