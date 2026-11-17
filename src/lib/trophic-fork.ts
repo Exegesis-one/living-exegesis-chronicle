@@ -65,7 +65,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * (RADIATE.rich ? RADIATE.CO : 0.18);
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
-    const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
+    const pull = RADIATE.rich ? 0 : (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
     const repro = pav ? reproTerm(t, niche, life) : 0;
     return habitat + shelter + repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
@@ -84,12 +84,12 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         const r = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}`));
         // Which trait varies is underdetermined by physics; for motile lines the telos weights it.
         let key = keys[Math.floor(r() * keys.length)], drift = 0;
-        if (p.niche !== 'virus' && r() < (p.niche === 'harvester' ? 0.25 : 0.5)) {
+        if (!RADIATE.rich && p.niche !== 'virus' && r() < (p.niche === 'harvester' ? 0.25 : 0.5)) {
           let x = r() * telosTotal; key = TELOS_KEYS.find(k => (x -= telos[k]) <= 0) ?? 'sensing'; drift = 0.04 * telos[key];
         }
         // Milestone telos (milestones.ts): once the descent is well under way, a missing kind of life is pulled for.
         // Fewer than two makers pulls non-eaters toward making; fewer than two eaters pulls eaters toward eating. Only underdetermined variation is chosen, never a trait set.
-        if (gen > 30 && p.niche !== 'virus') {
+        if (!RADIATE.rich && gen > 30 && p.niche !== 'virus') {
           const want = makers < 2 && p.niche !== 'ingestor' ? 'harvest' : eaters < 2 && (p.niche === 'ingestor' || noEater) ? 'ingestion' : undefined;
           if (want && r() < 0.35) { key = want; drift = 0.05; pushes[want] = (pushes[want] ?? 0) + 1; }
         }
@@ -103,7 +103,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
         // commitment of a mixed-uptake daughter is underdetermined, and the hidden telos settles it.
         // An eater's daughters inherit its committed uptake (phylogenetic inertia), so they also eat.
         const open = noEater || p.niche === 'ingestor';
-        const eat = traits.ingestion * (1 + traits.mobility) * (open ? Math.max(1, food) * (0.6 + telos.ingestion) : 1);
+        const eat = traits.ingestion * (1 + traits.mobility) * (open ? Math.max(1, food) * (0.6 + (RADIATE.rich ? 0.5 : telos.ingestion)) : 1);
         const niche = traits.harvest * (1 + traits.branching) >= eat
           ? 'harvester' : traits.mobility > (open ? 0.05 : 0.12) ? 'ingestor' : 'recycler';
         // Reproduction: the world's own origin of exchange (organism-lineage.ts) reaches a lineage with the share of the population exchanging then (loss is rare);
