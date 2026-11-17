@@ -18,7 +18,7 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 /** Smallest trait distance at which two lineages of one niche count as different kinds (engine posit). */
 const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
-export const RADIATE = { rich: false, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1 };
+export const RADIATE = { rich: false, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector, bio?: Biology): Radiation {
@@ -27,7 +27,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
     branching: 0.05, cohesion: 0.15, sensing: 0.05, memory: 0.02, manipulation: 0.02, flexibility: cell.boundary.flexibility, size: 0.1 };
   const keys = Object.keys(root) as (keyof OrganismTraits)[];
-  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number, genome?: EcologicalNode['genome'], event?: EcologicalNode['event'], life?: { exchange: boolean; repro: Repro; carriers: boolean }) => {
+  const add = (parents: string[], generation: number, niche: EcologicalNode['niche'], traits: OrganismTraits, fitness: number, population: number, genome?: EcologicalNode['genome'], event?: EcologicalNode['event'], life?: { exchange: boolean; repro: Repro; carriers: boolean }, habitat?: number) => {
     const id = `life:${nodes.length}`;
     const parts: EcologicalNode['parts'] = ['template', 'envelope', 'catalyst', 'compartment'];
     if (traits.cohesion > 0.25) parts.push('matrix', 'module');
@@ -37,7 +37,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (RADIATE.rich && niche === 'harvester') { if (traits.size > 0.6 && traits.cohesion > 0.5 && traits.flexibility >= 0.5) (parts as string[]).push('store'); if (traits.flexibility < 0.5 && traits.branching > 0.5) (parts as string[]).push('bud'); }
     const parent = byId.get(parents[0] ?? '');
     const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id, life ? { ...life, damage: bio?.env.baseDamage } : undefined) : undefined;
-    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}), ...(life ? { exchange: life.exchange, repro: life.repro } : {}) };
+    const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(RADIATE.rich ? { habitat: habitat ?? 0 } : {}), ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}), ...(life ? { exchange: life.exchange, repro: life.repro } : {}) };
     nodes.push(n); byId.set(id, n); return n;
   };
   // The first cell copies itself: it does not exchange, shows nothing, and provisions and sends its copies a little.
@@ -53,8 +53,10 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (life) { const hit = lifeMemo.get(life.repro); if (hit !== undefined) return hit; const v = matingOf(t, niche, pav!, undefined, '', { ...life, carriers: carriersNow, damage: bio?.env.baseDamage }).term; lifeMemo.set(life.repro, v); return v; }
     const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   let predP = 0, preyShare = 0.5;
-  const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }) => {
-    const upkeep = RADIATE.rich ? 0.08 * (t.mobility + t.size) + RADIATE.BRAIN * (t.memory + t.manipulation + t.sensing) + 0.05 * t.branching + 0.04 * t.cohesion : 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
+  const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
+    // Leaving the liquid dries a body unless it holds itself together; a body in liquid is held up (cheaper to be large); open ground has fewer rivals and more light/air.
+    const habitat = RADIATE.rich ? RADIATE.GROUND * hab * (1 - hab * 0.5) - RADIATE.DRY * hab * hab * Math.max(0, 1 - 1.4 * t.cohesion) : 0;
+    const upkeep = RADIATE.rich ? 0.08 * (t.mobility + t.size * (1 - RADIATE.BUOY * (1 - hab))) + RADIATE.BRAIN * (t.memory + t.manipulation + t.sensing) + 0.05 * t.branching + 0.04 * t.cohesion : 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
     // Being eaten: the standing eaters' pressure on this lineage falls with its size (shelter) and its own speed and watchfulness (escape); a large body also stands taller over rivals for light or reach.
     const shelter = RADIATE.rich ? RADIATE.SIZE_GAIN * t.size * (niche === 'harvester' ? t.harvest : 1) - RADIATE.PRED * predP * Math.max(0, 1 - 0.8 * t.size) * (1 - 0.5 * t.mobility * t.sensing) * (niche === 'ingestor' ? 0.5 : 1) : 0;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
@@ -65,7 +67,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // Telos only tips near-ties (strongest among ingestors): a small bounded pull, never larger than upkeep.
     const pull = (niche === 'ingestor' ? 0.05 : 0.02) * TELOS_KEYS.reduce((a, k) => a + Math.min(t[k], 0.6) * telos[k], 0) / telosTotal;
     const repro = pav ? reproTerm(t, niche, life) : 0;
-    return shelter + repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
+    return habitat + shelter + repro + (niche === 'harvester' ? harvest : niche === 'recycler' ? t.ingestion * (0.35 + s.cooling) : ingestion) + repair + coordination - upkeep + pull;
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
@@ -114,8 +116,10 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
           const nudge = (v: number) => rr() < 0.4 ? Math.min(1, Math.max(0, v + (rr() - 0.5) * 0.24)) : v;
           life = { exchange, repro: { display: nudge(p.repro.display), provision: nudge(p.repro.provision), dispersal: nudge(p.repro.dispersal) }, carriers: carriersNow };
         }
-        const fit = quality(traits, niche, food, life);
-        const kid = add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit), mutation.genes, mutation.event, life);
+        // Habitat drifts from a dedicated stream so the main draws are untouched; the first move out of the liquid is a small step, never assigned.
+        const hr = rng(hash(`${c.bioSeed.id}:${gen}:${p.id}:${daughter}:habitat`)), hab = RADIATE.rich ? Math.min(1, Math.max(0, (p.habitat ?? 0) + (hr() - 0.5) * 2 * RADIATE.HAB_STEP)) : 0;
+        const fit = quality(traits, niche, food, life, hab);
+        const kid = add([p.id], gen, niche, traits, fit, Math.max(0.01, 1 + fit), mutation.genes, mutation.event, life, hab);
         if (life?.exchange && !p.exchange) records.push({ id: `exchange:${kid.id}`, parents: [p.id], step: gen, domain: 'ecology', process: 'a lineage took up exchange of genes', parts: ['template'], values: { share: bio?.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0, damage: bio?.env.baseDamage ?? 0 }, reason: `The world's own origin of exchange (first at generation ${bio?.origin?.first}) had reached ${(100 * (bio?.trace[Math.min(gen, bio.trace.length - 1)]?.competence ?? 0)).toFixed(0)}% of the population; repair of damage pays for it, finding a mate costs.` });
         candidates.push(kid);
       }
@@ -126,17 +130,17 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // not a near-copy of those already kept; if none differs, the best remaining. The milestone telos wants kinds, not clones.
     const apart = (a: OrganismTraits, b: OrganismTraits) => Math.sqrt(keys.reduce((q, k) => q + (a[k] - b[k]) ** 2, 0));
     for (const niche of ['harvester', 'ingestor', 'recycler', 'microbe'] as const) {
-      const lifeOf = (n: EcologicalNode) => n.repro ? { exchange: !!n.exchange, repro: n.repro } : undefined, ranked = candidates.filter(n => n.niche === niche).sort((a, b) => quality(b.traits, niche, food, lifeOf(b)) - quality(a.traits, niche, food, lifeOf(a)) || a.generation - b.generation), chosen: EcologicalNode[] = [];
+      const lifeOf = (n: EcologicalNode) => n.repro ? { exchange: !!n.exchange, repro: n.repro } : undefined, ranked = candidates.filter(n => n.niche === niche).sort((a, b) => quality(b.traits, niche, food, lifeOf(b), b.habitat ?? 0) - quality(a.traits, niche, food, lifeOf(a), a.habitat ?? 0) || a.generation - b.generation), chosen: EcologicalNode[] = [];
       if (!RADIATE.rich) {
         for (const n of ranked) if (chosen.length < 3 && chosen.every(o => apart(o.traits, n.traits) >= MIN_APART)) chosen.push(n);
         for (const n of ranked) if (chosen.length < 3 && !chosen.includes(n)) chosen.push(n);
       } else {
         // Fitness sharing: each place goes to the best that is least like what already stands, so one optimum cannot fill the niche with copies.
         // No fixed number of kinds: a lineage stays while it still pays after sharing with the similar kinds already standing (the ceiling is only a bound on work), and at least the best one always stands.
-        const cap = RADIATE.ceiling, q = new Map(ranked.map(n => [n, quality(n.traits, niche, food, lifeOf(n))]));
+        const cap = RADIATE.ceiling, q = new Map(ranked.map(n => [n, quality(n.traits, niche, food, lifeOf(n), n.habitat ?? 0)]));
         while (chosen.length < cap) {
           let best: EcologicalNode | undefined, bv = -Infinity;
-          for (const n of ranked) { if (chosen.includes(n)) continue; const v = q.get(n)! - RADIATE.SHARE * chosen.reduce((a, o) => a + Math.exp(-((apart(o.traits, n.traits) / RADIATE.SIGMA) ** 2)), 0); if (v > bv) { bv = v; best = n; } }
+          for (const n of ranked) { if (chosen.includes(n)) continue; const v = q.get(n)! - RADIATE.SHARE * chosen.reduce((a, o) => a + Math.exp(-(((apart(o.traits, n.traits) + Math.abs((o.habitat ?? 0) - (n.habitat ?? 0))) / RADIATE.SIGMA) ** 2)), 0); if (v > bv) { bv = v; best = n; } }
           if (!best || (chosen.length && bv <= 0)) break; chosen.push(best);
         }
       }
