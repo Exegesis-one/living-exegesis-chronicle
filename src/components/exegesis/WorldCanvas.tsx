@@ -97,8 +97,9 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
   const targetGen = useRef(-1); targetGen.current = state.stage === 'land' ? -1 : state.stage === 'life' ? state.generation : maxGen;
   useEffect(() => {
     if (paused) return;
-    let last: number | undefined, req = 0;
+    let last: number | undefined, req = 0, still = 0;
     const loop = (now: number) => {
+      let moving = !done.current;
       const dt = Math.min(0.05, (now - (last ?? now)) / 1000) * speed; last = now; const cdt = dt / Math.max(1, speed) * Math.min(speed, 2);
       clock.current += cdt;
       if (!done.current) {
@@ -110,16 +111,22 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
       } else {
         const wantLand = settled ? 1 : 0.18 + landRef.current * 0.82;
         // Relief approaches each recorded beat smoothly without re-making its faces.
+        const before = smoothT.current;
         smoothT.current += (wantLand - smoothT.current) * Math.min(1, cdt * 1.5);
+        if (Math.abs(smoothT.current - before) > 0.0005 || Math.abs(wantLand - smoothT.current) > 0.002) moving = true;
         smoothG.current = targetGen.current;
         const t = targetRef.current;
-        if (t) { if (settled && !focusRef.current) { cam.current = t; focusRef.current = t; } const k = reducedMotion ? 1 : 1 - Math.exp(-cdt * 0.32); cam.current = { x: cam.current.x + (t.x - cam.current.x) * k, y: cam.current.y + (t.y - cam.current.y) * k, width: cam.current.width + (t.width - cam.current.width) * k }; }
+        if (t) { if (settled && !focusRef.current) { cam.current = t; focusRef.current = t; } const k = reducedMotion ? 1 : 1 - Math.exp(-cdt * 0.32); const nx = cam.current.x + (t.x - cam.current.x) * k, ny = cam.current.y + (t.y - cam.current.y) * k, nw = cam.current.width + (t.width - cam.current.width) * k; if (Math.abs(nx - cam.current.x) + Math.abs(ny - cam.current.y) + Math.abs(nw - cam.current.width) > 0.01 || Math.abs(t.x - nx) + Math.abs(t.y - ny) > 0.05) moving = true; cam.current = { x: nx, y: ny, width: nw }; }
+        if (peopleAt.current !== null && performance.now() - peopleAt.current < 14000) moving = true;
+        if (smoothG.current !== lastGen) { lastGen = smoothG.current; moving = true; }
       }
-      // Stop-motion matter needs only a gentle camera refresh, not a full SVG reconciliation at 60 Hz.
-      if (now - lastPaint >= 66) { lastPaint = now; setTick(n => n + 1); }
+      // Stop-motion matter needs only a gentle camera refresh, not a full SVG reconciliation at 60 Hz; and once nothing moves, no refresh at all (a settled world was re-rendering its whole filtered scene 15 times a second, which froze phones).
+      // Moving things redraw at about 15 Hz; a settled scene (only the ambient walkers) at 2 Hz.
+      still = moving ? 0 : still + 1;
+      if (now - lastPaint >= (still < 3 ? 66 : 500)) { lastPaint = now; setTick(n => n + 1); }
       req = requestAnimationFrame(loop);
     };
-    let lastPaint = 0;
+    let lastPaint = 0, lastGen = -2;
     req = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(req);
   }, [paused, speed, onPrologueDone, onCaption, reducedMotion, quickPrologue]);
