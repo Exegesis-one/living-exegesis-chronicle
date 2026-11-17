@@ -1,0 +1,106 @@
+// Where the people sleep, and what becomes of it. The map holds natural shelters read from its ground: a rock overhang
+// where hard rock stands steeply over lower ground, a cave where such rock is also riddled (more likely in a world whose
+// mineral regime dissolves, and in volcanic ash), a hollow tree in a wood, a burrow in soft slope (once there is an edge
+// to dig with), a thicket in scrub. Each has a quality (dry, out of the wind, hidden), room for so many, and an opening
+// the size of which the people's bodies fit or do not. Each person, each ecology step, looks over those near her site and
+// settles in the best that has room, near kin and friends, sometimes trying another; with none she makes do with what she
+// can pile and prop. She and the others in it improve it as they can, one more thing at a time: a windbreak, bedding, a
+// wall, a roof, a hearth: each only with the materials at that tile (wood, stone, fibre, thatch, clay) and the tools
+// the world has (an edge to cut and fit, woven material to bind, a way to carry, fire). A place made over enough, or made
+// from nothing, is a building, named for what it is made of. Sheltering takes the edge off exposure and off what hunts at
+// night. Bounded engine posits; nothing is saved but what stands and who is where.
+import { hash } from './library';
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import { mapOf, LAYERS, type WorldMap } from './native-map';
+import { hasAccess } from './native-ecology';
+
+export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
+export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built';
+export interface Shelter { id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number }
+export interface Shelters { tick: number; at: Record<string, Shelter> }
+export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by] }])) };
+const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
+const BASE: Record<ShelterKind, { q: number; room: number }> = { overhang: { q: 0.55, room: 4 }, cave: { q: 0.85, room: 8 }, hollow: { q: 0.5, room: 2 }, burrow: { q: 0.4, room: 3 }, thicket: { q: 0.2, room: 2 }, built: { q: 0.15, room: 3 } };
+const KARST: Record<string, number> = { 'carbon-neutral': 1.5, 'evaporite-brine': 1.2, 'ferrous-alkaline': 0.6, 'silica-heavy': 0.5 };
+const yieldOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part))?.values['yield'] ?? 0;
+const mySize = (w: NativeCivilization) => w.descent.radiation.nodes.find(n => n.id === w.descent.radiation.sapientId)?.traits.size ?? 0.5;
+
+/** Natural shelters near a tile, found once per world from the map's ground. */
+const found = new WeakMap<object, Map<string, Shelter[]>>();
+function naturalNear(w: NativeCivilization, m: WorldMap, tx: number, ty: number): Shelter[] {
+  let per = found.get(m); if (!per) { per = new Map(); found.set(m, per); }
+  const key = `${tx}:${ty}`, hit = per.get(key); if (hit) return hit;
+  const out: Shelter[] = [], seed = w.descent.seed, regime = KARST[(w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation ?? 'carbon-neutral'] ?? 1;
+  for (let y = Math.max(1, ty - SHELTER.R); y <= Math.min(m.h - 2, ty + SHELTER.R); y++) for (let x = Math.max(1, tx - SHELTER.R); x <= Math.min(m.w - 2, tx + SHELTER.R); x++) {
+    const i = y * m.w + x; if (m.sea[i] || m.river[i]) continue;
+    const h = m.height[i]!, relief = Math.max(h - m.height[i - 1]!, h - m.height[i + 1]!, h - m.height[i - m.w]!, h - m.height[i + m.w]!), layer = LAYERS[m.strata[i]!]!, r = u(seed, 'shl', x, y), r2 = u(seed, 'shl2', x, y);
+    let kind: ShelterKind | undefined;
+    if ((layer === 'bedrock' || layer === 'orogen' || layer === 'ash') && relief > SHELTER.RELIEF) kind = r < 0.25 * regime * (layer === 'ash' ? 2 : 1) ? 'cave' : r < 0.55 ? 'overhang' : undefined;
+    else if (m.cover[i] === 4 && r < 0.07) kind = 'hollow';
+    else if ((layer === 'soil' || layer === 'clay') && relief > 0.03 && m.wet[i]! < 0.5 && r < 0.05 && yieldOf(w, 'separating') >= 0.2) kind = 'burrow';
+    else if (m.cover[i] === 2 && r < 0.04) kind = 'thicket';
+    if (!kind) continue;
+    out.push({ id: `shelter:${x}:${y}`, kind, tx: x, ty: y, quality: BASE[kind].q * (0.8 + 0.4 * r2), room: BASE[kind].room, opening: kind === 'cave' ? 0.6 + 0.4 * r2 : r2, features: [], materials: [], by: [], since: 0 });
+  }
+  per.set(key, out); return out;
+}
+/** How well a body of this size gets through the opening. */
+const fits = (w: NativeCivilization, s: Shelter) => Math.max(0.05, Math.min(1, 1.25 - 1.5 * Math.abs(s.opening - Math.min(1, mySize(w) + 0.15))));
+const dist = (s: { tx: number; ty: number }, tx: number, ty: number) => Math.hypot(s.tx - tx, s.ty - ty);
+
+/** Materials at a tile, from what is there: wood where it is wooded, fibre and thatch where plants grow, stone and clay from the strata. */
+export function materialsAt(m: WorldMap, tx: number, ty: number): string[] {
+  const out = new Set<string>(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const i = y * m.w + x; if (m.sea[i]) continue; const c = m.cover[i]!, l = LAYERS[m.strata[i]!]!;
+    if (c === 4) out.add('wood'); if (c === 3 || c === 2) { out.add('thatch'); out.add('fibre'); } if (c === 4 || c === 2) out.add('brush'); if (l === 'bedrock' || l === 'orogen' || l === 'gravel') out.add('stone'); if (l === 'clay') out.add('clay'); }
+  return [...out];
+}
+/** The next thing that can be done to a shelter, given what is at hand and what the world can do. */
+function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): { feature: string; uses: string[] } | undefined {
+  const has = (f: string) => s.features.includes(f), edge = yieldOf(w, 'separating') >= 0.2, bind = yieldOf(w, 'interlaced') >= 0.2;
+  if (!has('windbreak') && (mats.includes('brush') || mats.includes('stone'))) return { feature: 'windbreak', uses: [mats.includes('stone') ? 'stone' : 'brush'] };
+  if (!has('bedding') && mats.includes('thatch')) return { feature: 'bedding', uses: ['thatch'] };
+  if (!has('wall') && edge && (mats.includes('stone') || mats.includes('wood'))) return { feature: 'wall', uses: [mats.includes('stone') ? 'stone' : 'wood', ...(mats.includes('clay') && yieldOf(w, 'container') >= 0.2 ? ['clay'] : [])] };
+  if (!has('roof') && bind && (mats.includes('thatch') || mats.includes('fibre')) && (edge || hasAccess(w, 'site:0', 'carry'))) return { feature: 'roof', uses: ['thatch', ...(mats.includes('wood') ? ['wood'] : [])] };
+  if (!has('hearth') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasAccess(w, p.siteId, 'fire'); })) return { feature: 'hearth', uses: ['stone'] };
+}
+/** What a place made over is called, from what it is made of. */
+export const describeShelter = (s: Shelter) => {
+  const mats = s.materials.filter(x => x !== 'brush' && x !== 'fibre'), base = s.kind === 'built' ? 'built shelter' : `${s.kind}`, made = s.features.includes('wall') ? `${mats.includes('stone') ? 'stone' : mats.includes('wood') ? 'timber' : 'earth'}-walled` : '', roof = s.features.includes('roof') ? `${mats.includes('thatch') ? 'thatch' : 'bound'}-roofed` : '';
+  return [made, roof, base].filter(Boolean).join(' ');
+};
+
+export const homeOf = (w: NativeCivilization, p: NativePerson) => p.home ? w.shelters?.at[p.home] : undefined;
+/** What sheltering does: how much of the exposure, and of what hunts at night, still reaches her. */
+export const exposureLeft = (w: NativeCivilization, p: NativePerson) => { const s = SHELTER.on ? homeOf(w, p) : undefined; return s ? 1 - SHELTER.EXPOSURE * s.quality : 1; };
+export const nightLeft = (w: NativeCivilization, p: NativePerson) => { const s = SHELTER.on ? homeOf(w, p) : undefined; return s ? 1 - SHELTER.NIGHT * s.quality : 1; };
+
+/** One ecology step: people settle, shelters are improved. */
+export function stepShelter(w: NativeCivilization, tick: number) {
+  if (!SHELTER.on || !w.sites.length) return;
+  const m = mapOf(w), sh = (w.shelters ??= { tick, at: {} }); sh.tick = tick;
+  const alive = w.people.filter(p => p.diedAt === undefined), occ = (id: string) => alive.filter(p => p.home === id).length;
+  for (const p of alive) {
+    const site = m.sites.find(s => s.id === p.siteId); if (!site) continue;
+    const cur = homeOf(w, p); if (cur && cur.quality >= 0.25 && occ(cur.id) <= cur.room && u(w.descent.seed, 'stay', p.id, tick) > SHELTER.EXPLORE) continue;
+    const cands = [...naturalNear(w, m, site.tx, site.ty), ...Object.values(sh.at).filter(s => dist(s, site.tx, site.ty) <= SHELTER.R)];
+    const score = (s: Shelter) => { const have = sh.at[s.id] ?? s, kin = alive.filter(q => q.home === s.id && q.id !== p.id && ((w.affinity?.[`${p.id}>${q.id}`] ?? 0) > 0.2 || q.parents?.includes?.(p.id) || p.parents?.includes?.(q.id))).length; return (have.quality * fits(w, s)) - 0.02 * dist(s, site.tx, site.ty) + 0.08 * Math.min(2, kin) - (occ(s.id) >= s.room ? 1 : 0); };
+    const ranked = cands.sort((a, b) => score(b) - score(a)), pick = u(w.descent.seed, 'try', p.id, tick) < SHELTER.EXPLORE ? ranked[Math.floor(u(w.descent.seed, 'tryi', p.id, tick) * Math.min(ranked.length, 4))] : ranked[0];
+    if (pick && score(pick) > 0.1) { const s = (sh.at[pick.id] ??= { ...pick, since: tick }); p.home = s.id; if (!s.by.includes(p.id)) s.by.push(p.id); continue; }
+    // Nothing fit to settle in: she piles and props what she can where she is, if she has the hands for it.
+    const mats = materialsAt(m, site.tx, site.ty); if (!mats.length || u(w.descent.seed, 'mk', p.id, tick) > 0.3) continue;
+    const id = `shelter:built:${p.id}:${tick}`; sh.at[id] = { id, kind: 'built', tx: site.tx, ty: site.ty, quality: BASE.built.q, room: BASE.built.room, opening: Math.min(1, mySize(w) + 0.1), features: [], materials: [], by: [p.id], since: tick }; p.home = id;
+  }
+  // Improve what is occupied.
+  for (const s of Object.values(sh.at)) {
+    const here = alive.filter(p => p.home === s.id); if (!here.length || u(w.descent.seed, 'wk', s.id, tick) > SHELTER.WORK * here.length) continue;
+    const f = nextFeature(w, s, materialsAt(m, s.tx, s.ty)); if (!f) continue;
+    s.features.push(f.feature); for (const x of f.uses) if (!s.materials.includes(x)) s.materials.push(x); s.quality = Math.min(0.95, s.quality + SHELTER.Q_STEP); if (f.feature === 'wall') s.room += 2; if (f.feature === 'roof') s.room += 2;
+    w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id)], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${f.uses.join(' and ')} at hand.` });
+  }
+  for (const s of Object.values(sh.at)) s.by = s.by.filter(id => alive.some(p => p.id === id && p.home === s.id));
+}
+export function shelterReport(w: NativeCivilization) {
+  const sh = w.shelters?.at ?? {}, all = Object.values(sh), alive = w.people.filter(p => p.diedAt === undefined), housed = alive.filter(p => p.home && sh[p.home]).length, kinds: Record<string, number> = {}, feats: Record<string, number> = {};
+  for (const s of all) { if (!alive.some(p => p.home === s.id)) continue; const k = describeShelter(s); kinds[k] = (kinds[k] ?? 0) + 1; for (const f of s.features) feats[f] = (feats[f] ?? 0) + 1; }
+  return { people: alive.length, housed, inUse: Object.keys(kinds).length ? Object.values(kinds).reduce((a, b) => a + b, 0) : 0, kinds, features: feats, meanQuality: +(all.length ? all.reduce((a, s) => a + s.quality, 0) / all.length : 0).toFixed(2) };
+}

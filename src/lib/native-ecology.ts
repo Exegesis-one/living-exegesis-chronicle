@@ -14,6 +14,7 @@ import { noteLife } from './native-power';
 import { deed } from './native-grievance';
 import { touch, SAL_FIRST } from './native-memory';
 import { guardOf } from './native-expect';
+import { stepShelter, nightLeft } from './native-shelter';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
@@ -116,6 +117,7 @@ export function stepEcology(w: NativeCivilization) {
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
     if (FLORA.on) stepFlora(w, eco.tick);
+    stepShelter(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
@@ -172,7 +174,7 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
-  const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire')) : undefined;
+  const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire'), nightLeft(w, p)) : undefined;
   if (th && r() >= guardOf(p, th.id)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
   if (!hunter) {

@@ -21,6 +21,7 @@ import { harmed } from './native-attribution';
 import { howNamed } from './native-naming';
 import { FORAGE } from './native-foraging';
 import { rite } from './native-intoxicant';
+import { exposureLeft } from './native-shelter';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -103,7 +104,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * exposureLeft(w, p) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
     drink(w, p, er);
     devise(w, p, er, e);
