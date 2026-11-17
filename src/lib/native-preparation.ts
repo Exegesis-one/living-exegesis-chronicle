@@ -14,7 +14,7 @@ import { guardOf } from './native-expect';
 import { hasAccess } from './native-ecology';
 import { quarryOf, roleOf } from './native-foraging';
 
-export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.22 };
+export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.12 };
 export type Toxin = 'labile' | 'soluble' | 'surface' | 'stable';
 export interface Quality { toxin: number; type: Toxin; fiber: number; spoil: number }
 export type Method = 'raw' | 'leach' | 'pound' | 'dry' | 'bury' | 'heat';
@@ -32,7 +32,7 @@ export function qualityOf(w: NativeCivilization, id: string): Quality {
   const hit = m.get(id); if (hit) return hit;
   const n = w.descent.radiation.nodes.find(x => x.id === id), role = roleOf(w, id), size = n?.traits.size ?? 0.5, coh = n?.traits.cohesion ?? 0.5;
   const roll = h01(w, id, 'tox'), t = h01(w, id, 'type');
-  const toxin = role === 'plant' ? c01(0.9 * (1 - size) * (0.4 + 0.6 * roll)) : role === 'grub' ? 0.15 * roll : size < 0.3 ? 0.35 * roll : 0.05 * roll;
+  const toxin = role === 'plant' ? c01(0.5 * (1 - size) * (0.4 + 0.6 * roll)) : role === 'grub' ? 0.15 * roll : size < 0.3 ? 0.35 * roll : 0.05 * roll;
   const q: Quality = { toxin, type: t < 0.35 ? 'labile' : t < 0.65 ? 'soluble' : t < 0.9 ? 'surface' : 'stable', fiber: role === 'plant' ? c01(size * coh) : role === 'grub' ? 0.2 : 0.1, spoil: role === 'plant' ? 0.15 : c01(0.3 + 0.4 * (1 - size) + 0.2 * roll) };
   m.set(id, q); return q;
 }

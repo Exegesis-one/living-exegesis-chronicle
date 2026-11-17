@@ -9,7 +9,7 @@ import { hash, rng } from './library';
 import { nativeConcepts, type NativeCivilization, type NativePerson } from './native-civilization';
 import { ledgerOf } from './native-ledger';
 
-export const FORAGE = { real: false, coef: 0.15 };
+export const FORAGE = { real: false, coef: 0.10 };
 /** How hard a quarry is to take and how dangerous to fail on, from what it is like (mobility, size), centred so a typical kind leaves the old odds as they were. */
 export const catchFactor = (quarryMobility: number, mobility: number) => Math.min(1.3, Math.max(0.6, 1.25 - 0.5 * quarryMobility * (1 - mobility)));
 export const riskFactor = (quarrySize: number) => 0.8 + 0.5 * quarrySize;
