@@ -12,6 +12,7 @@ import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { guardOf } from './native-expect';
 import { hasAccess } from './native-ecology';
+import { effectOf, take } from './native-intoxicant';
 import { quarryOf, roleOf } from './native-foraging';
 
 export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.12 };
@@ -63,7 +64,9 @@ export interface Meal { method: Method; sick: boolean; dose: number; mult: numbe
 export function prepare(w: NativeCivilization, p: NativePerson, kind: string, r: () => number): Meal {
   const q = qualityOf(w, kind), m = choose(w, p, kind, r), ef = EFFECT[m];
   const dose = q.toxin * (1 - (ef.tox[q.type] ?? 0)) + 0.5 * q.spoil * (1 - ef.spoil) * 0.5;
-  const sick = r() < dose * (1 - 0.8 * guardOf(p, `food:${kind}`)) * (PREP.SICK / 0.2);
+  let sick = r() < dose * (1 - 0.8 * guardOf(p, `food:${kind}`)) * (PREP.SICK / 0.2);
+  // At a mild dose of something that changes how one feels, the sickness that would have come is a high instead.
+  const fx = sick || p.use?.[kind] ? effectOf(w, kind, q.toxin) : undefined; if (fx && (sick || r() < 0.5)) sick = !take(w, p, kind, fx);
   const s = ((p.prep ??= {})[key(kind, m)] ??= { work: 0, ok: 0 }); s.work++; if (!sick) s.ok++;
   return { method: m, sick, dose, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber) };
 }

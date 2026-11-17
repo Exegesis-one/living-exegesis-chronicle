@@ -8,6 +8,7 @@
 import { hash, rng } from './library';
 import { nativeConcepts, type NativeCivilization, type NativePerson } from './native-civilization';
 import { ledgerOf } from './native-ledger';
+import { craving } from './native-intoxicant';
 
 export const FORAGE = { real: false, coef: 0.10 };
 /** How hard a quarry is to take and how dangerous to fail on, from what it is like (mobility, size), centred so a typical kind leaves the old odds as they were. */
@@ -42,7 +43,7 @@ export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'qua
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
 export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
-  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return 0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7); });
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return 0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }

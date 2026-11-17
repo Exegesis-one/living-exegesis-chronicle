@@ -20,6 +20,7 @@ import { guardOf } from './native-expect';
 import { harmed } from './native-attribution';
 import { howNamed } from './native-naming';
 import { FORAGE } from './native-foraging';
+import { rite } from './native-intoxicant';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -129,6 +130,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   for (const { learner, model } of learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks)) noteLife(w, 'craft', learner, craftOf(learner), model.id);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
   if (TAKINGS_ENABLED && e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
+  rite(w, a, b);
   if (e.visitSiteId) { const visitor = e.visitSiteId === a.siteId ? b : a; teachAccess(w, visitor, visitor === a ? b : a, er); }
   const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
