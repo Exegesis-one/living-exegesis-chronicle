@@ -19,6 +19,9 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
 export const RADIATE = { rich: false, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
+/** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
+export const LAND = 0.7;
+const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
 export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector, bio?: Biology): Radiation {
@@ -71,7 +74,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
-    if (gen > generations && standing.some(n => n.niche === 'ingestor' && sapientTraits(n.traits))) break;
+    if (gen > generations && standing.some(n => n.niche === 'ingestor' && isSapient(n))) break;
     // Mobile eaters standing are what a sessile line's carrier-borne gametes can ride; makers that provision their young leave more to eat.
     carriersNow = standing.some(n => n.niche === 'ingestor' && n.traits.mobility > 0.2); lifeMemo = new WeakMap();
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population * (1 + 0.5 * (n.repro?.provision ?? 0)), 0) / Math.max(1, standing.length);
@@ -178,7 +181,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   for (const n of standing) { let cur: EcologicalNode | undefined = n; while (cur && !lineage.has(cur.id)) { lineage.add(cur.id); cur = byId.get(cur.parents[0] ?? ''); } }
   for (const n of nodes) if (!lineage.has(n.id)) delete n.genome;
   // Sapience is a functional conjunction, not an animal name or a forced generation switch.
-  const sapients = standing.filter(n => n.niche === 'ingestor' && sapientTraits(n.traits));
+  const sapients = standing.filter(n => n.niche === 'ingestor' && isSapient(n));
   sapientId = sapients.sort((a, b) => b.fitness - a.fitness)[0]?.id;
   for (const n of nodes.filter(n => n.niche !== 'virus')) records.push({ id: n.id, parents: n.parents, step: n.generation, domain: 'ecology', process: `${n.niche} variation and local selection`,
     parts: n.parts, values: { ...n.traits, fitness: n.fitness, population: n.population, surviving: n.extinctAt === undefined ? 1 : 0, genes: n.genome?.length ?? 0 },
@@ -187,5 +190,5 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     values: { delta: n.event.delta }, reason: n.event.note });
   if (Object.keys(pushes).length) records.push({ id: 'telos:milestone-pushes', parents: [initial.id], step: maxGenerations, domain: 'ecology', process: 'milestone telos pulled variation toward a missing kind of life', parts: ['template'], values: pushes,
     reason: 'Hidden telos wants makers and eaters both to persist (kingdom diversity): where one ran short, underdetermined variation was tilted toward it; selection still decided what stayed.' });
-  return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : ['No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };
+  return { nodes, records, ...(sapientId ? { sapientId } : {}), faults: sapientId ? [] : [RADIATE.rich ? 'No ingestor lineage on dry ground met the joint sensing, memory, manipulation and coordination criterion.' : 'No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion.'] };
 }
