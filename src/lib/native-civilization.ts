@@ -1,7 +1,9 @@
 // New-world accumulation is independent of legacy town/corpus machinery. Dimensionless action,
 // learning and retention rates below are bounded engine hypotheses, not calibrated anthropology.
 // A receipt records an executed attempt; a character's explanation is not objective causation.
-import { sense, cloneLedger, pickWorthy } from './native-ledger';
+import { sense, cloneLedger, pickWorthy, curiosity, CURIOUS } from './native-ledger';
+import { howNamed } from './native-naming';
+import { HUNGRY_BELOW } from './native-power';
 import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
@@ -48,7 +50,7 @@ import { sexOfPerson, type Sex } from './reproduction';
 import { kinStep, capacityOf, dayOf } from './native-kinship';
 import { hungerDrive, noteLife } from './native-power';
 import { foundDaughterSites } from './native-founding';
-import { innerLife, pickWitnesses, warn } from './native-inner';
+import { innerLife, pickWitnesses, warn, lensOf } from './native-inner';
 import { nativePhilosophy, theoriesOf } from './native-philosophy';
 import { speak } from './native-grammar';
 export interface NativePerson {
@@ -329,17 +331,18 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // institution. Every selected thing is still encountered, learned and tested forward.
   const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
   const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : env;
-  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) && teach.length ? pickWorthy(teach, actor, r()) : roll < 0.78 && novel.length ? pickWorthy(novel, actor, r()) : pickWorthy(referentPool, actor, r())) ?? site.ecologyId;
+  const L0 = lensOf(w, actor), cur = curiosity(L0.openness, L0.security, (actor.store ?? 0) >= HUNGRY_BELOW);
+  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) - CURIOUS.teach * cur && teach.length ? pickWorthy(teach, actor, r()) : roll < 0.78 + CURIOUS.novel * cur && novel.length ? pickWorthy(novel, actor, r(), cur) : pickWorthy(referentPool, actor, r())) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
     // First demonstration: the form is coined now, from the language already held.
     const c = concepts.get(referent);
-    const coined = coinWord(ctx, { id: referent, features: c?.features ?? [`thing:${referent}`], frequency: 0.2 }, w.descent.lexicon, 8);
+    const coined = coinWord(ctx, { id: referent, features: c?.features ?? [`thing:${referent}`], frequency: 0.2 }, w.descent.lexicon, 8, howNamed(w, referent));
     // Only kept divisions are this word's descent; dropped trial forms are not saved with the world.
     word = { ...coined, trace: coined.trace.filter(d => d.kept) };
     w.descent.lexicon.push(word); words.set(referent, word);
-    w.records.push({ id: `coined:${referent}`, parents: [referent, id, ...(word.parent.startsWith('need:') ? [] : [word.parent])], step: w.ticks, domain: 'usage', process: 'form coined at first demonstration',
+    w.records.push({ id: `coined:${referent}`, parents: [referent, id, ...(word.parent.startsWith('need:') ? [] : [word.parent])], step: w.ticks, domain: 'usage', process: word.how === 'compound' ? 'form coined at first demonstration, as a compound of two words held' : 'form coined at first demonstration',
       parts: ['template', 'tether'], values: { distinct: word.homophone ? 0 : 1 }, reason: 'A co-present demonstration needs a contrastive form; it is copied and varied from the most related held word.' });
   }
   const tool = w.descent.tools.find(t => t.id === referent);

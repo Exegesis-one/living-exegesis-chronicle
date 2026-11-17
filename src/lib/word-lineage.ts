@@ -30,20 +30,32 @@ export interface Referent {
   frequency: number;
 }
 export interface Lexeme { referent: string; features: string[]; form: Form; /** Id of the word this one began as a copy of. */ parent: string; trace: Division[]; fitness: Fitness; why: string;
-  /** True only if every form the descent reached was already another word's (the inventory is too small to tell this many things apart). */ homophone: boolean }
+  /** True only if every form the descent reached was already another word's (the inventory is too small to tell this many things apart). */ homophone: boolean;
+  /** How it was coined when not by a lineage of changes: as a compound of two words held (`of`: head, then modifier). */ how?: 'compound'; of?: string[] }
 export interface LexiconContext { worldSeed: string | number; body: SapientBody; /** The channels that carry for this body in this world (PositedBody.channels). */ channels: Channel[]; dense: boolean; /** The people's base repertoire (phonemeLineage().best). */ base: Repertoire }
 
 const jaccard = (a: string[], b: string[]) => { const A = new Set(a), B = new Set(b); const i = [...A].filter(x => B.has(x)).length; const u = new Set([...A, ...B]).size; return u ? i / u : 0; };
 const MAX_UNITS = 4, NEW_UNIT = 0.02;
 
 /** Coin one word. `existing` is the language so far; a word depends on it, which is the point. */
-export function coinWord(ctx: LexiconContext, ref: Referent, existing: Lexeme[], generations = 40): Lexeme {
+export function coinWord(ctx: LexiconContext, ref: Referent, existing: Lexeme[], generations = 40, how: 'derive' | 'compound' = 'derive'): Lexeme {
   const { body, dense, base, channels } = ctx;
   // Candidate parents: the language so far, then the base needs' own forms (call, warn, feed, kin...).
   const baseParents = Object.entries(base.forms).map(([id, form]) => ({ id: `need:${id}`, form, features: [`need:${id}`] }));
   const kin = [...existing.map(e => ({ id: e.referent, form: e.form, features: e.features })), ...baseParents]
     .map(p => ({ ...p, rel: jaccard(ref.features, p.features) })).sort((a, b) => b.rel - a.rel || (a.id < b.id ? -1 : 1));
   const parent = kin[0] && kin[0].rel > 0 ? kin[0] : { id: 'need:call', form: base.forms['call'] ?? Object.values(base.forms)[0]!, features: [], rel: 0 };
+  if (how === 'compound') {
+    // Said as a compound: the nearest word held, and then the next nearest in the same channel, run together (head first, as many units as the form allows).
+    const head = kin[0], mod = kin.slice(1).find(k => k.rel > 0 && k.form.channel === head?.form.channel && !k.id.startsWith('need:'));
+    if (head && head.rel > 0 && !head.id.startsWith('need:') && mod) {
+      const units = [...head.form.units.slice(0, 2), ...mod.form.units.slice(0, MAX_UNITS - Math.min(2, head.form.units.length))], f: Form = { channel: head.form.channel, units };
+      if (!existing.some(e => e.form.channel === f.channel && e.form.units.join('|') === f.units.join('|'))) {
+        const feats = f.units.map(u => featuresOf(body, f.channel, u)), carry = feats.reduce((a, b) => a + carryOf(f.channel, b, dense), 0) / feats.length, cost = feats.reduce((a, b) => a + costOf(b), 0) / feats.length;
+        return { referent: ref.id, features: ref.features, homophone: false, form: f, parent: head.id, trace: [], fitness: { score: carry, parts: { contrast: 1, economy: 0, carry, near: head.rel, cost, fresh: 0 } }, how: 'compound', of: [head.id, mod.id], why: `a compound of "${head.id}" and "${mod.id}"` };
+      }
+    }
+  }
   const poolOf = (c: Channel) => channelUnits(body, c);
   const heldOf = (c: Channel) => new Set<string>([...base.inventory[c], ...existing.filter(e => e.form.channel === c).flatMap(e => e.form.units), ...(parent.form.channel === c ? parent.form.units : [])]);
   const others: Form[] = [...existing.map(e => e.form), ...baseParents.map(p => p.form)];

@@ -11,9 +11,12 @@ export const flags = { worth: true };
 export const BASE = 0.15, W_SEEN = 0.15, W_FED = 0.8, W_WORK = 0.6;
 export const worthOf = (p: NativePerson, ref: string) => { const s = p.ledger?.[ref]; return s ? W_SEEN * Math.log1p(s.n) + W_FED * Math.log1p(s.fed) + W_WORK * Math.log1p(s.work) : 0; };
 /** One draw, whatever the list (so the stream is the same as picking evenly). */
-export function pickWorthy<T extends string>(xs: readonly T[], p: NativePerson, u: number): T | undefined {
+export const CURIOUS = { on: true, shift: 0.7, teach: 0.15, novel: 0.12 };
+/** How much she is free to wonder about things: settled (secure, open) and fed. Turns attention from what matters to what is familiar and still unnamed. */
+export const curiosity = (openness: number, security: number, fed: boolean) => CURIOUS.on ? Math.min(1, Math.max(0, openness * security)) * (fed ? 1 : 0.3) : 0;
+export function pickWorthy<T extends string>(xs: readonly T[], p: NativePerson, u: number, cur = 0): T | undefined {
   if (!xs.length) return undefined; if (!flags.worth) return xs[Math.floor(u * xs.length)];
-  const ws = xs.map(k => BASE + worthOf(p, k)); let x = u * ws.reduce((a, b) => a + b, 0);
+  const ws = xs.map(k => BASE + (1 - CURIOUS.shift * cur) * worthOf(p, k) + CURIOUS.shift * cur * 0.4 * Math.log1p(p.ledger?.[k]?.n ?? 0)); let x = u * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
 export const ledgerOf = (p: NativePerson) => (p.ledger ??= {});
