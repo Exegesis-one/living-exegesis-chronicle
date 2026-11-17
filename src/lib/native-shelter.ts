@@ -11,7 +11,7 @@
 // night. Bounded engine posits; nothing is saved but what stands and who is where.
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
-import { mapOf, LAYERS, type WorldMap } from './native-map';
+import { mapOf, LAYERS, WOODED, SCRUBBY, GRASSY, coverAt, type WorldMap } from './native-map';
 import { hasAccess } from './native-ecology';
 
 export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
@@ -36,9 +36,9 @@ function naturalNear(w: NativeCivilization, m: WorldMap, tx: number, ty: number)
     const h = m.height[i]!, relief = Math.max(h - m.height[i - 1]!, h - m.height[i + 1]!, h - m.height[i - m.w]!, h - m.height[i + m.w]!), layer = LAYERS[m.strata[i]!]!, r = u(seed, 'shl', x, y), r2 = u(seed, 'shl2', x, y);
     let kind: ShelterKind | undefined;
     if ((layer === 'bedrock' || layer === 'orogen' || layer === 'ash') && relief > SHELTER.RELIEF) kind = r < 0.25 * regime * (layer === 'ash' ? 2 : 1) ? 'cave' : r < 0.55 ? 'overhang' : undefined;
-    else if (m.cover[i] === 4 && r < 0.07) kind = 'hollow';
+    else if (WOODED.has(coverAt(m, i)) && r < 0.07) kind = 'hollow';
     else if ((layer === 'soil' || layer === 'clay') && relief > 0.03 && m.wet[i]! < 0.5 && r < 0.05 && yieldOf(w, 'separating') >= 0.2) kind = 'burrow';
-    else if (m.cover[i] === 2 && r < 0.04) kind = 'thicket';
+    else if (SCRUBBY.has(coverAt(m, i)) && r < 0.04) kind = 'thicket';
     if (!kind) continue;
     out.push({ id: `shelter:${x}:${y}`, kind, tx: x, ty: y, quality: BASE[kind].q * (0.8 + 0.4 * r2), room: BASE[kind].room, opening: kind === 'cave' ? 0.6 + 0.4 * r2 : r2, features: [], materials: [], by: [], since: 0 });
   }
@@ -50,8 +50,8 @@ const dist = (s: { tx: number; ty: number }, tx: number, ty: number) => Math.hyp
 
 /** Materials at a tile, from what is there: wood where it is wooded, fibre and thatch where plants grow, stone and clay from the strata. */
 export function materialsAt(m: WorldMap, tx: number, ty: number): string[] {
-  const out = new Set<string>(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const i = y * m.w + x; if (m.sea[i]) continue; const c = m.cover[i]!, l = LAYERS[m.strata[i]!]!;
-    if (c === 4) out.add('wood'); if (c === 3 || c === 2) { out.add('thatch'); out.add('fibre'); } if (c === 4 || c === 2) out.add('brush'); if (l === 'bedrock' || l === 'orogen' || l === 'gravel') out.add('stone'); if (l === 'clay') out.add('clay'); }
+  const out = new Set<string>(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const i = y * m.w + x; if (m.sea[i]) continue; const c = coverAt(m, i), l = LAYERS[m.strata[i]!]!;
+    if (WOODED.has(c)) out.add('wood'); if (GRASSY.has(c)) { out.add('thatch'); out.add('fibre'); } if (WOODED.has(c) || SCRUBBY.has(c)) out.add('brush'); if (l === 'bedrock' || l === 'orogen' || l === 'gravel') out.add('stone'); if (l === 'clay') out.add('clay'); }
   return [...out];
 }
 /** The next thing that can be done to a shelter, given what is at hand and what the world can do. */

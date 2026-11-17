@@ -9,10 +9,11 @@ import { startFlow, stepFlow, PROLOGUE_SECONDS } from './primordial-flow';
 import { settleTerrain, placeLineages, foundSiteCells, type Terrain, type TerrainCell } from './world-canvas';
 import { planGeology, terrainAt } from './geology';
 import { hash } from './library';
+import { climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
 import type { NativeCivilization } from './native-civilization';
 
 export const MAP = { size: 96, riverAt: 0.012, blend: 3 };
-export type Cover = 'sea' | 'bare' | 'scrub' | 'grass' | 'wood' | 'wet';
+export type Cover = Biome;
 export type Layer = 'soil' | 'clay' | 'sand' | 'gravel' | 'bedrock' | 'ash' | 'orogen';
 export interface MapSite { id: string; name: string; tx: number; ty: number; cell: number }
 export interface MapKind { id: string; niche: string; tx: number; ty: number; cell: number }
@@ -20,11 +21,14 @@ export interface WorldMap {
   w: number; h: number; seaLevel: number;
   /** Per tile (row-major): height 0..1, wetness 0..1, flow accumulation (tiles draining through), cell id, cover index, top layer index. */
   height: Float32Array; wet: Float32Array; acc: Float32Array; cell: Int32Array; cover: Uint8Array; sea: Uint8Array; river: Uint8Array; strata: Uint8Array;
-  covers: readonly Cover[]; layers: readonly Layer[];
+  covers: readonly Cover[]; layers: readonly Layer[]; temp: Float32Array; rain: Float32Array; climate: Climate;
   sites: MapSite[]; kinds: MapKind[];
   at: (x: number, y: number) => { tx: number; ty: number };
 }
-export const COVERS: readonly Cover[] = ['sea', 'bare', 'scrub', 'grass', 'wood', 'wet'];
+export const COVERS: readonly Cover[] = BIOMES;
+/** Cover groups the other systems read: what is wooded, what is scrub, what grows grass or thatch. */
+export const WOODED = new Set<Cover>(['forest', 'boreal', 'rainforest']), SCRUBBY = new Set<Cover>(['shrub', 'steppe', 'savanna', 'tundra']), GRASSY = new Set<Cover>(['grass', 'steppe', 'savanna', 'shrub', 'wetland']);
+export const coverAt = (m: { cover: Uint8Array; covers: readonly Cover[] }, i: number) => m.covers[m.cover[i]!]!;
 export const LAYERS: readonly Layer[] = ['soil', 'clay', 'sand', 'gravel', 'bedrock', 'ash', 'orogen'];
 
 const cache = new WeakMap<object, WorldMap>();
@@ -57,14 +61,16 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   while (heap.length) { const i = pop(); order.push(i); const x = i % n, y = (i / n) | 0; for (const [dx, dy] of dirs) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; const j = ny * n + nx; if (done[j]) continue; done[j] = 1; to[j] = i; filled[j] = Math.max(filled[j]!, filled[i]! + 1e-5); push(j); } }
   for (let i = 0; i < N; i++) accA[i] = 1; for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (to[i]! >= 0) accA[to[i]!]! += accA[i]!; }
   const maxAcc = Math.max(...accA);
+  const clim = climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
+  const brine = (w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation === 'evaporite-brine';
   for (let i = 0; i < N; i++) {
     const c = cells[cellA[i]!]!, flowW = Math.min(1, Math.log1p(accA[i]!) / Math.log1p(maxAcc)), lake = filled[i]! - height[i]! > 0.004;
-    river[i] = !seaA[i] && accA[i]! / N >= MAP.riverAt ? 1 : 0; wet[i] = Math.min(1, 0.55 * wet[i]! + 0.55 * flowW + (lake ? 0.3 : 0));
+    river[i] = !seaA[i] && accA[i]! / N >= MAP.riverAt ? 1 : 0; wet[i] = Math.min(1, 0.6 * clim.rain[i]! + 0.45 * flowW + (lake ? 0.3 : 0));
     const h = height[i]!, rock = c.rock;
     // Strata: what lies at the top follows the ground: rivers lay gravel and sand, wet low ground clay and soil, ridges and volcanoes show their rock.
     strata[i] = rock === 'volcano' ? LAYERS.indexOf('ash') : rock === 'orogen' ? LAYERS.indexOf('orogen') : river[i] ? LAYERS.indexOf('gravel') : (c.substrate?.hardness ?? 0.4) > 0.7 ? LAYERS.indexOf('bedrock') : wet[i]! > 0.6 && h < 0.45 ? LAYERS.indexOf('clay') : h < 0.3 && wet[i]! < 0.4 ? LAYERS.indexOf('sand') : LAYERS.indexOf('soil');
-    const soily = strata[i] === LAYERS.indexOf('soil') || strata[i] === LAYERS.indexOf('clay');
-    cover[i] = seaA[i] ? 0 : river[i] || (lake && wet[i]! > 0.5) ? 5 : !soily ? 1 : wet[i]! > 0.7 ? 4 : wet[i]! > 0.45 ? 3 : wet[i]! > 0.25 ? 2 : 1;
+    const collects = lake || river[i] === 1 || (h < 0.4 && flowW > 0.55), salt = (brine ? 0.6 : 0.2) * (1 - wet[i]!) * (1 - h);
+    cover[i] = BIOMES.indexOf(biomeOf(clim.temp[i]!, clim.rain[i]!, clim.aridity[i]!, clim.alt[i]!, { layer: LAYERS[strata[i]!]!, salt, collects }, !!seaA[i]));
   }
   const placed = placeLineages(t, w.descent.radiation.nodes.filter(x => x.niche !== 'virus'), seed);
   const cellsFor = foundSiteCells(t, w.sites.map(s => placed.get(s.ecologyId)?.cell));
@@ -72,7 +78,7 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const landNear = (p: { tx: number; ty: number }) => { if (!seaA[p.ty * n + p.tx]) return p; for (let r = 1; r < n; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = p.tx + dx, y = p.ty + dy; if (x >= 0 && y >= 0 && x < n && y < n && !seaA[y * n + x]) return { tx: x, ty: y }; } return p; };
   const sites: MapSite[] = w.sites.flatMap((s, i) => { const k = cellsFor[i], c = k === undefined ? undefined : cells[k]; if (!c) return []; const p = landNear(at(c.x, c.y)); return [{ id: s.id, name: s.name, tx: p.tx, ty: p.ty, cell: c.id }]; });
   const kinds: MapKind[] = [...placed.values()].filter(p => p.node.extinctAt === undefined).map(p => { const q = at(p.x, p.y); return { id: p.node.id, niche: p.node.niche, tx: q.tx, ty: q.ty, cell: p.cell }; });
-  const map: WorldMap = { w: n, h: n, seaLevel, height, wet, acc: accA, cell: cellA, cover, sea: seaA, river, strata, covers: COVERS, layers: LAYERS, sites, kinds, at };
+  const map: WorldMap = { w: n, h: n, seaLevel, height, wet, acc: accA, cell: cellA, cover, sea: seaA, river, strata, covers: COVERS, layers: LAYERS, temp: clim.temp, rain: clim.rain, climate: clim, sites, kinds, at };
   cache.set(w.descent.radiation.nodes, map); return map;
 }
 
@@ -86,6 +92,6 @@ export function personTile(w: NativeCivilization, m: WorldMap, personId: string,
 /** A plain-data snapshot for a viewer: typed arrays become arrays, everything else as is. */
 export function mapSnapshot(w: NativeCivilization, size = MAP.size) {
   const m = mapOf(w, size);
-  return { w: m.w, h: m.h, seaLevel: m.seaLevel, covers: m.covers, layers: m.layers, height: Array.from(m.height, v => +v.toFixed(3)), wet: Array.from(m.wet, v => +v.toFixed(3)), cover: Array.from(m.cover), river: Array.from(m.river), strata: Array.from(m.strata), sea: Array.from(m.sea),
+  return { w: m.w, h: m.h, seaLevel: m.seaLevel, covers: m.covers, layers: m.layers, height: Array.from(m.height, v => +v.toFixed(3)), wet: Array.from(m.wet, v => +v.toFixed(3)), temp: Array.from(m.temp, v => +v.toFixed(3)), rain: Array.from(m.rain, v => +v.toFixed(3)), windDeg: m.climate.windDeg, cover: Array.from(m.cover), river: Array.from(m.river), strata: Array.from(m.strata), sea: Array.from(m.sea),
     sites: m.sites, kinds: m.kinds, people: w.people.filter(p => p.diedAt === undefined).map(p => ({ id: p.id, site: p.siteId, ...personTile(w, m, p.id, p.siteId) })) };
 }
