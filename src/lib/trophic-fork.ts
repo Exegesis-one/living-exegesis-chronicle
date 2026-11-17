@@ -34,7 +34,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (traits.mobility > 0.2 || traits.branching > 0.2) parts.push('axis', 'tether');
     if (traits.ingestion > 0.2) parts.push('aperture');
     // What a maker offers to eat (engine posit, from its own traits): a store it fills when it is big and held together (a root or tuber), a bud-bearing habit when it is loose-bodied (fruit and seed).
-    if (RADIATE.rich && niche === 'harvester') { if (traits.size > 0.6 && traits.cohesion > 0.5 && traits.flexibility >= 0.5) parts.push('store'); if (traits.flexibility < 0.5 && traits.branching > 0.5) parts.push('bud'); }
+    if (RADIATE.rich && niche === 'harvester') { if (traits.size > 0.6 && traits.cohesion > 0.5 && traits.flexibility >= 0.5) (parts as string[]).push('store'); if (traits.flexibility < 0.5 && traits.branching > 0.5) (parts as string[]).push('bud'); }
     const parent = byId.get(parents[0] ?? '');
     const mating = pav ? matingOf(traits, niche, pav, parent?.mating, id, life ? { ...life, damage: bio?.env.baseDamage } : undefined) : undefined;
     const n: EcologicalNode = { id, parents, generation, niche, traits, fitness, population, parts, ...(genome ? { genome } : {}), ...(event ? { event } : {}), ...(mating ? { mating } : {}), ...(life ? { exchange: life.exchange, repro: life.repro } : {}) };

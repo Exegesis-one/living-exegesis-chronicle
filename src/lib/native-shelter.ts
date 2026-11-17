@@ -62,6 +62,7 @@ function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): { featu
   if (!has('wall') && edge && (mats.includes('stone') || mats.includes('wood'))) return { feature: 'wall', uses: [mats.includes('stone') ? 'stone' : 'wood', ...(mats.includes('clay') && yieldOf(w, 'container') >= 0.2 ? ['clay'] : [])] };
   if (!has('roof') && bind && (mats.includes('thatch') || mats.includes('fibre')) && (edge || hasAccess(w, 'site:0', 'carry'))) return { feature: 'roof', uses: ['thatch', ...(mats.includes('wood') ? ['wood'] : [])] };
   if (!has('hearth') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasAccess(w, p.siteId, 'fire'); })) return { feature: 'hearth', uses: ['stone'] };
+  return undefined;
 }
 /** What a place made over is called, from what it is made of. */
 export const describeShelter = (s: Shelter) => {
@@ -83,7 +84,7 @@ export function stepShelter(w: NativeCivilization, tick: number) {
     const site = m.sites.find(s => s.id === p.siteId); if (!site) continue;
     const cur = homeOf(w, p); if (cur && cur.quality >= 0.25 && occ(cur.id) <= cur.room && u(w.descent.seed, 'stay', p.id, tick) > SHELTER.EXPLORE) continue;
     const cands = [...naturalNear(w, m, site.tx, site.ty), ...Object.values(sh.at).filter(s => dist(s, site.tx, site.ty) <= SHELTER.R)];
-    const score = (s: Shelter) => { const have = sh.at[s.id] ?? s, kin = alive.filter(q => q.home === s.id && q.id !== p.id && ((w.affinity?.[`${p.id}>${q.id}`] ?? 0) > 0.2 || q.parents?.includes?.(p.id) || p.parents?.includes?.(q.id))).length; return (have.quality * fits(w, s)) - 0.02 * dist(s, site.tx, site.ty) + 0.08 * Math.min(2, kin) - (occ(s.id) >= s.room ? 1 : 0); };
+    const score = (s: Shelter) => { const have = sh.at[s.id] ?? s, kin = alive.filter(q => q.home === s.id && q.id !== p.id && ((w.affinity?.[`${p.id}>${q.id}`] ?? 0) > 0.2 || q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id))).length; return (have.quality * fits(w, s)) - 0.02 * dist(s, site.tx, site.ty) + 0.08 * Math.min(2, kin) - (occ(s.id) >= s.room ? 1 : 0); };
     const ranked = cands.sort((a, b) => score(b) - score(a)), pick = u(w.descent.seed, 'try', p.id, tick) < SHELTER.EXPLORE ? ranked[Math.floor(u(w.descent.seed, 'tryi', p.id, tick) * Math.min(ranked.length, 4))] : ranked[0];
     if (pick && score(pick) > 0.1) { const s = (sh.at[pick.id] ??= { ...pick, since: tick }); p.home = s.id; if (!s.by.includes(p.id)) s.by.push(p.id); continue; }
     // Nothing fit to settle in: she piles and props what she can where she is, if she has the hands for it.

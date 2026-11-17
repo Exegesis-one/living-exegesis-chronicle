@@ -99,7 +99,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
       if (a > 0) {
         if (season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
         else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
-        const habit = k.parts.includes('bud'), root = k.parts.includes('store');
+        const habit = (k.parts as string[]).includes('bud'), root = (k.parts as string[]).includes('store');
         if (season === 'summer' && habit) fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi);
         if (season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
           const crop = fr[i]!; if (crop > 0.01) { disperse(w, m, f, k.id, i, crop * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); fr[i]! = 0; }
@@ -116,7 +116,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
 }
 /** A kind's fruit or bare seed at tile `i` is carried to somewhere else by wind, water, an animal or the slope. */
 function disperse(w: NativeCivilization, m: WorldMap, f: Flora, id: string, i: number, amount: number, wx: { strength: number }, dx: number, dy: number, eaters: { tx: number; ty: number }[], into: Float32Array, tick: number) {
-  const n = nodeOf(w, id)!, x = i % m.w, y = (i / m.w) | 0, light = 1 - n.traits.size, fruity = n.parts.includes('bud');
+  const n = nodeOf(w, id)!, x = i % m.w, y = (i / m.w) | 0, light = 1 - n.traits.size, fruity = (n.parts as string[]).includes('bud');
   const packets = Math.min(4, 1 + Math.floor(amount * 6)), each = amount / packets * 0.5;
   const nearEater = eaters.some(e => Math.hypot(e.tx - x, e.ty - y) < 12);
   for (let k = 0; k < packets; k++) {
