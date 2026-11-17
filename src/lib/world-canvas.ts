@@ -55,6 +55,26 @@ export function settlePolyhedral(g: Geometry, radius = 90): Terrain {
   return withSubstrate({ cells, edges: cells.filter(c => c.down >= 0).map(c => ({ from: c.id, to: c.down, acc: c.acc })), cx: 0, cy: 0, radius });
 }
 
+/** Where life most plausibly began: the most dynamic place the opening ground offers. Energy (rifts, volcanoes, the bio vent domain), a gradient
+ *  (liquid meeting ground, or ground that drains into a sink) and cycling (a wet cell beside dry ones, so it floods and dries) are read from the
+ *  terrain alone; nothing is assigned. Returns every cell, best first, with the reason the best one won. */
+export interface OriginSite { cell: number; score: number; energy: number; gradient: number; cycling: number; kind: 'vent' | 'rift' | 'shore' | 'shelf' | 'pool' | 'wet ground' }
+export function originSites(t: Terrain): OriginSite[] {
+  const cells = t.cells;
+  return cells.map(c => {
+    const nb = c.near.map(i => cells[i]!);
+    const hot = (x: TerrainCell) => (x.rock === 'rift' || x.rock === 'volcano' ? 1 : 0) + (x.domain === 'bio' ? 1 : 0);
+    const energy = Math.min(1, (hot(c) + 0.5 * nb.reduce((a, x) => a + hot(x), 0) / Math.max(1, nb.length)) / 1.5);
+    const gradient = nb.length ? nb.reduce((a, x) => a + Math.abs(x.moist - c.moist) + ((x.sea ? 1 : 0) !== (c.sea ? 1 : 0) ? 0.5 : 0), 0) / nb.length : 0;
+    const cycling = c.moist > 0.35 && nb.some(x => x.moist < c.moist - 0.15) ? Math.min(1, c.moist) * (c.sea ? 0.7 : 1) : 0;
+    // Energy with no liquid to work in starts nothing: the score is scaled by the liquid at or beside the cell (the world's own medium, whatever it is).
+    const liquid = Math.max(c.sea ? 1 : c.moist, ...nb.map(x => (x.sea ? 1 : x.moist) * 0.8));
+    const score = (energy * 0.35 + Math.min(1, gradient) * 0.3 + cycling * 0.35) * (0.15 + 0.85 * liquid);
+    const kind: OriginSite['kind'] = c.domain === 'bio' || c.rock === 'volcano' ? 'vent' : c.rock === 'rift' ? 'rift' : c.sea && nb.some(x => !x.sea) ? 'shore' : c.sea ? 'shelf' : c.sink ? 'pool' : 'wet ground';
+    return { cell: c.id, score, energy, gradient, cycling, kind };
+  }).sort((a, b) => b.score - a.score || a.cell - b.cell);
+}
+
 export interface PlacedLineage { node: EcologicalNode; cell: number; x: number; y: number }
 /** Place every lineage by descent: roots on the wettest/suited cells, daughters on or beside the parent's cell. */
 export function placeLineages(t: Terrain, nodes: EcologicalNode[], seed: number): Map<string, PlacedLineage> {
@@ -62,13 +82,14 @@ export function placeLineages(t: Terrain, nodes: EcologicalNode[], seed: number)
   if (!t.cells.length) return placed;
   const suit = (c: TerrainCell, n: EcologicalNode) => n.niche === 'harvester' ? c.moist : n.niche === 'recycler' ? (c.sink ? 1 : c.moist * 0.6) : n.niche === 'microbe' ? 1 - Math.abs(c.moist - 0.6) : 0.5;
   const ranked = [...t.cells].sort((a, b) => b.moist - a.moist);
+  const sites = originSites(t);
   for (const n of [...nodes].sort((a, b) => a.generation - b.generation || (a.id < b.id ? -1 : 1))) {
     const h = hash(`${seed}:place:${n.id}`), parent = placed.get(n.parents[0] ?? '');
     let cell: TerrainCell;
     if (parent) {
       const home = t.cells[parent.cell]!, options = [home, ...home.near.map(i => t.cells[i]!)].sort((a, b) => suit(b, n) - suit(a, n));
       cell = options[h % Math.min(options.length, 3)] ?? home;
-    } else cell = ranked[h % Math.min(ranked.length, 8)]!;
+    } else cell = t.cells[sites[h % Math.min(sites.length, 3)]!.cell] ?? ranked[0]!;
     const a = ((h >>> 8) % 628) / 100, d = cell.r * (0.15 + ((h >>> 4) % 60) / 100);
     placed.set(n.id, { node: n, cell: cell.id, x: cell.x + Math.cos(a) * d, y: cell.y + Math.sin(a) * d });
   }
