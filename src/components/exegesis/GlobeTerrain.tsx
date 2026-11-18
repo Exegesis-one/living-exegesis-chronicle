@@ -16,7 +16,7 @@ const PIECE_TEX = 2; // texels to a fine tile in a loaded piece
 const PIECE_ZOOM = 3; // pieces are fetched once the globe is zoomed this far in
 
 /** The globe is the map: it shows the whole world from a coarse picture, and when you zoom toward a territory the finer pieces covering what is in view are fetched and drawn over it, so only what is looked at is ever loaded. */
-export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, detail }: TerrainProps) {
+export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, detail, onEnter }: TerrainProps) {
   const seed = world?.descent.seed;
   const [pieces, setPieces] = useState<Pieces | null>(null), have = useRef(new Map<number, Piece | 'loading'>()), [haveTick, setHaveTick] = useState(0), flight = useRef(0);
   useEffect(() => { let live = true; have.current.clear(); setPieces(null); if (seed === undefined) return;
@@ -142,6 +142,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" onClick={() => setView({ yaw: view.yaw, pitch: 0.35, zoom: 1 })}>Whole globe</Button>
       {world && <Button variant="ghost" onClick={faceFolk}>People</Button>}
+      {onEnter && view.zoom >= 5 && <Button variant="ghost" onClick={() => onEnter(Math.max(0, Math.min(n - 1, Math.floor((((view.yaw + Math.PI) / TAU) % 1 + 1) % 1 * n))), Math.max(0, Math.min(m - 1, Math.floor((Math.PI / 2 - view.pitch) / Math.PI * m))))}>Walk this ground</Button>}
       <span className="min-w-0 truncate opacity-80">{tip || 'Drag to turn · pinch to zoom · tap the ground to go there'}</span>
     </div>
   </div>;

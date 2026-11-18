@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { GlobeTerrain } from './GlobeTerrain';
+import { TerritoryView } from './TerritoryView';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
 
@@ -79,18 +80,18 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
 
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
 export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void }) {
-  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false);
+  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number } | null>(null);
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
-  const props = { map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
+  const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
-    {flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
-    <Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button>
+    {place ? <TerritoryView map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
+    {!place && <Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button>}
     {world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
       <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}
   </div>;
 }
 
-export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[]; detail?: Detail }
+export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[]; detail?: Detail; onEnter?: (tx: number, ty: number) => void }
 function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ rot: 0, zoom: 1, ox: 0, oy: 0 }), [tip, setTip] = useState('');
