@@ -7,11 +7,12 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { lensOf } from './native-inner';
 import { attachOf } from './native-psyche';
+import { cravingOf, siteDim } from './native-taste';
 import { hasAccess, holds, type AccessKind } from './native-ecology';
 
 export const ERRAND = { on: false, DIST: 1.0 };
-export type Why = 'water' | 'food' | 'mate' | 'company' | 'see' | 'work' | 'return' | 'hurt' | 'kin' | 'asked';
-export const WHY_TEXT: Record<Why, string> = { water: 'for water', food: 'for food', mate: 'to be with a mate', company: 'for company', see: 'to see a place not yet seen', work: 'to see a work done there', return: 'back home', hurt: 'because home had hurt', kin: 'to live among kin', asked: 'because someone asked' };
+export type Why = 'water' | 'food' | 'mate' | 'company' | 'see' | 'work' | 'return' | 'hurt' | 'kin' | 'asked' | 'sent' | 'taste';
+export const WHY_TEXT: Record<Why, string> = { water: 'for water', food: 'for food', mate: 'to be with a mate', company: 'for company', see: 'to see a place not yet seen', work: 'to see a work done there', return: 'back home', hurt: 'because home had hurt', kin: 'to live among kin', asked: 'because someone asked', sent: 'because they were sent', taste: 'for a taste they have' };
 const WATERY: AccessKind[] = ['fetch upstream', 'seep', 'vessel', 'filter', 'well', 'channel'];
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
@@ -23,6 +24,7 @@ export function errandOf(w: NativeCivilization, p: NativePerson, others: { id: s
   const water = (id: string) => c01((e?.[id]?.surface ?? 0.3) + (WATERY.some(k => hasAccess(w, id, k)) ? 0.4 : 0)), table = (id: string) => (e?.[id]?.plants ?? 0) + (e?.[id]?.herb ?? 0);
   const paired = !!w.bonds?.some(b => !b.endedAt && (b.a === p.id || b.b === p.id)), lonely = c01(2 * Math.max(0, 0.5 - attachOf(p))), been = new Set((p.trail ?? []).map(t => t[1]));
   const hungry = c01(1 - (p.store ?? 1)), dry = c01(0.6 - water(p.siteId)), span = Math.max(1, ...others.map(s => Math.hypot(s.x - (home?.x ?? 0), s.y - (home?.y ?? 0)))) / 2;
+  const crave = cravingOf(w, p), hereTaste = crave ? siteDim(w, p.siteId, crave.dim) : 0;
   const scored = others.map(s => {
     const here = alive.filter(q => q.siteId === s.id), d = Math.hypot(s.x - (home?.x ?? 0), s.y - (home?.y ?? 0)), near = 1 / (1 + ERRAND.DIST * d / span);
     const mates = paired || !p.sex ? 0 : here.filter(q => q.sex && q.sex !== p.sex && q.sex !== 'clone').reduce((a, q) => a + Math.max(0, aff(w, p.id, q.id)), 0);
@@ -31,7 +33,7 @@ export function errandOf(w: NativeCivilization, p: NativePerson, others: { id: s
     const part: [Why, number][] = [
       ['water', dry * Math.max(0, water(s.id) - water(p.siteId)) * 2], ['food', hungry * Math.max(0, table(s.id) - table(p.siteId))],
       ['mate', Math.min(1, mates) * 0.8], ['company', lonely * Math.min(1, warm)],
-      ['see', been.has(s.id) ? 0 : Math.max(0, open - sec) * 0.9], ['work', wk ? 0.4 * open : 0], ['return', s.id === (p.trail?.[0]?.[1] ?? '') ? 0.2 * sec : 0],
+      ['taste', crave ? crave.c * Math.max(0, siteDim(w, s.id, crave.dim) - hereTaste) * 3 : 0], ['see', been.has(s.id) ? 0 : Math.max(0, open - sec) * 0.9], ['work', wk ? 0.4 * open : 0], ['return', s.id === (p.trail?.[0]?.[1] ?? '') ? 0.2 * sec : 0],
     ];
     const pull = part.reduce((a, [, v]) => a + v, 0), avoid = (p.hurt?.[s.id] ?? 0) * (1.3 - sec) * 2 + Math.min(1, sore) * 0.6;
     const top = part.reduce((m, x) => x[1] > m[1] ? x : m, part[0]!);

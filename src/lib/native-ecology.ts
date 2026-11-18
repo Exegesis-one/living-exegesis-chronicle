@@ -23,6 +23,7 @@ import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
 import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
+import { demandPull } from './native-taste';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -243,7 +244,7 @@ const WHY: Record<AccessKind, string> = {
 /** From recorded pain and the tools already known, someone at a site devises one more way to get a living or clean water. */
 export function devise(w: NativeCivilization, p: NativePerson, r: () => number, e0: NativeReceipt) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
-  if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation'))) return;
+  if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation')) * demandPull(w, p.siteId)) return;
   const waterKind = (k: AccessKind) => ['fetch upstream', 'seep', 'vessel', 'filter', 'well', 'channel'].includes(k);
   const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
   if (!open.length) return;

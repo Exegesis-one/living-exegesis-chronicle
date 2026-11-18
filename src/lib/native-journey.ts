@@ -31,7 +31,7 @@ export function noteFirst(w: NativeCivilization, p: NativePerson, site: string, 
 }
 
 export type KnotKind = 'sensed' | 'contact' | 'witnessed' | 'wound' | 'warned' | 'recalled' | 'deed' | 'grievance' | 'craft' | 'other';
-export interface Knot { t: number; site: string; kind: KnotKind; ref: string; other?: string; value?: number; id: string; /** A telling this person could give can point to it. */ citable: boolean; /** Why they were there, where the engine recorded it. */ why?: string }
+export interface Knot { t: number; site: string; kind: KnotKind; ref: string; other?: string; value?: number; id: string; /** A telling this person could give can point to it. */ citable: boolean; /** Why they were there, where the engine recorded it. */ why?: string; /** Who sent them, when that was why. */ by?: string }
 export interface Journey { path: { t: number; site: string; visit?: boolean; why?: string }[]; knots: Knot[]; lens: { t: number; v: Record<string, number> }[]; ends: number }
 
 const KIND: Record<string, KnotKind> = { witness: 'witnessed', wound: 'wound', warn: 'warned', recall: 'recalled', deed: 'deed', grievance: 'grievance', craft: 'craft' };
@@ -44,7 +44,7 @@ export function journeyOf(w: NativeCivilization, p: NativePerson): Journey {
   // A telling can point to: the contacts they hold stories of, what those were about, and the things their own life turns on (what they would be asked of first).
   const cited = new Set<string>([...p.stories.map(s => s.episodeId), ...p.stories.map(s => s.referent ?? w.episodes.find(e => e.id === s.episodeId)?.referent ?? ''), ...caredFor(p, 8, w)]);
   for (const [t, site, thing] of p.firsts ?? []) knots.push({ t, site, kind: 'sensed', ref: thing, id: `first:${thing}:${site}:${t}`, citable: cited.has(thing) });
-  for (const e of w.episodes) if (e.actor === p.id || e.listener === p.id) knots.push({ t: e.tick, site: e.siteId ?? e.visitSiteId ?? siteAt(e.tick), kind: 'contact', ref: e.referent, other: e.actor === p.id ? e.listener : e.actor, value: e.success ? 1 : 0, id: e.id, citable: cited.has(e.id), ...(e.visitWhy && e.actor === p.id ? { why: e.visitWhy } : {}) });
+  for (const e of w.episodes) if (e.actor === p.id || e.listener === p.id) knots.push({ t: e.tick, site: e.siteId ?? e.visitSiteId ?? siteAt(e.tick), kind: 'contact', ref: e.referent, other: e.actor === p.id ? e.listener : e.actor, value: e.success ? 1 : 0, id: e.id, citable: cited.has(e.id), ...(e.visitWhy && e.actor === p.id ? { why: e.visitWhy, ...(e.visitWhy === 'sent' && e.visitRef ? { by: e.visitRef } : {}) } : {}) });
   for (const l of w.lifeEvents ?? []) if (l.personId === p.id) knots.push({ t: l.tick, site: l.siteId ?? siteAt(l.tick), kind: KIND[l.kind] ?? 'other', ref: l.ref ?? '', ...(l.other ? { other: l.other } : {}), value: l.value, id: l.id, citable: !!l.ref && cited.has(l.ref) });
   // What they built or devised: practices that came into use at a place by their hand, and the shelters they raised.
   for (const [site, se] of Object.entries(w.eco?.sites ?? {})) for (const a of se.access) if (a.by === p.id) knots.push({ t: a.tick, site, kind: 'craft', ref: `skill:${a.kind}`, id: `made:${a.kind}:${site}`, citable: cited.has(`skill:${a.kind}`) });
