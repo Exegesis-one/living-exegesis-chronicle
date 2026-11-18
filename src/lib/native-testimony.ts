@@ -132,7 +132,14 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const where = site?.name ?? '', game = w.practices.find(g => g.id === e.gameId);
   const referent = w.descent.lexicon.find(l => l.referent === e.referent);
   const heard = story.kind === 'received', partner = p.id === e.actor ? e.listener : e.actor;
-  const form = () => add(story.retainedForm.join(' ') || embodiedReferentPhrase(w, p.id, e.referent, concept), e.id);
+  // The first mention gives the word AND what it is of (read from the concept and the speaker's own handling of it); later mentions use the word alone, so a telling is about something, not just a sound.
+  let described = false;
+  const form = () => {
+    const word = story.retainedForm.join(' '), thing = embodiedReferentPhrase(w, p.id, e.referent, concept);
+    if (!word) { add(thing, e.id); described = true; return; }
+    add(word, e.id);
+    if (!described && thing && concept) { described = true; add(`, ${pick([`which is ${thing}`, `by which I mean ${thing}`, `${thing}`])}`, e.id); }
+  };
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
   // Voice: the same inherited expression and life that weight attention also shape how a person talks.
   const x = lens.expression, trust = attachOf(p), bite = resentOf(p);
@@ -168,10 +175,10 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     depth = voice.affect.predictionErrorDelta > 0.7 ? 0 : 1;
     if (voice.affect.shock!.episodeId === e.id || r() < 0.55) { for (const s of disappointedTelling(w, p, voice, e, r)) segments.push(s); add(pick(['As for this one: ', 'This, then. ', 'You want this one instead. '])); }
     else add(pick(['Fine. Quickly. ', 'If I must. ', 'Short, then. ']));
-  } else if (glad && r() < 0.6) add(pick(['Today I can tell anything gladly. ', 'Things are going right just now - ask away. ', 'Once we get the next one done, I will tell you more. ']), voice.affect.shock?.episodeId);
+  } else if (glad && r() < 0.2) add(pick(['Today I can tell anything gladly. ', 'Things are going right just now - ask away. ', 'Once we get the next one done, I will tell you more. ']), voice.affect.shock?.episodeId);
   // Opening habit of speech, chosen by temperament rather than a fixed template.
-  if (!sore && lines.lead && r() < 0.7) add(lines.lead);
-  else if (!sore && r() < 0.6) add(pick(bite > 0.5 ? ['Since you ask. ', 'Fine. ', 'You want that one? ', 'Not that it was ever asked of me before. ']
+  if (!sore && lines.lead && r() < 0.4) add(lines.lead);
+  else if (!sore && r() < 0.3) add(pick(bite > 0.5 ? ['Since you ask. ', 'Fine. ', 'You want that one? ', 'Not that it was ever asked of me before. ']
     : trust > 0.6 ? ['Ah, that. ', 'Sit, then. ', 'I like telling this one. ', 'Let me think how it went. ']
     : doubt > 0.2 ? ['As far as I can trust my own memory: ', 'I will say what I can. ', 'Hm. ']
     : ['Well. ', 'Listen. ', 'So. ', 'This one, yes. ']));
