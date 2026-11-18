@@ -116,7 +116,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     // A child is fed by the ones who bore it, and expects to be from the start; a day it is not is a break.
     if (juvenile(p, w.ticks)) { const other = p === a ? b : a; if (p.parentIds?.includes(other.id)) occasion(w, p, `by:${other.id}`, 'fed', gain > 0.01 || p.store >= HUNGRY_BELOW, { about: other.id, prior: PRIOR_CARE }); }
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
-    p.store = Math.min(STORE_CAP, Math.max(0, p.store * storeKeep(w, p.siteId) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
+    p.store = Math.min(STORE_CAP, Math.max(0, p.store * (p.lessons?.spoils ? Math.max(storeKeep(w, p.siteId), 0.998) : storeKeep(w, p.siteId)) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
     fadeTrial(p); fadeCharacter(p);
     if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);

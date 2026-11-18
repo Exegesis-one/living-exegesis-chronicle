@@ -7,13 +7,13 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express } from './native-temperament';
 
-export const RELIEF = { on: false, KEEP: 0.9, TELL: 0.25, HOPE: 0.7, BEAR: 0.012, GO: 0.35 };
+export const RELIEF = { on: false, HUNGER: 0.03, KEEP: 0.9, TELL: 0.25, HOPE: 0.7, BEAR: 0.012, GO: 0.35 };
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 
 /** Fold what this step cost (health lost) into the memory of where they are, then, if it is worse than they hope elsewhere, go. */
 export function stepRelief(w: NativeCivilization, p: NativePerson, healthBefore: number, r: () => number) {
   if (!RELIEF.on || p.diedAt !== undefined || w.sites.length < 2) return;
-  const mem = (p.hurt ??= {}), lost = Math.max(0, healthBefore - (p.health ?? 1)), here = p.siteId;
+  const mem = (p.hurt ??= {}), lost = Math.max(0, healthBefore - (p.health ?? 1)) + RELIEF.HUNGER * Math.max(0, 0.5 - (p.store ?? 1)), here = p.siteId; // an empty belly hurts too: a crowded place that cannot feed its people is remembered as one
   mem[here] = (mem[here] ?? 0) * RELIEF.KEEP + lost * (1 - RELIEF.KEEP) * 10;
   const now = mem[here]!; if (now < RELIEF.BEAR * 10) return;
   const known = Object.values(mem), worst = Math.max(...known), range = 0.5 + express(w, p, 'mobility') * 0.5 + express(w, p, 'sensing') * 0.5;

@@ -21,10 +21,11 @@ import { BREVITY } from '../src/lib/native-brevity';
 import { COUNT } from '../src/lib/native-counting';
 import { RELIEF } from '../src/lib/native-relief';
 import { MUSING } from '../src/lib/native-musing';
+import { BASIN_KEEP } from '../src/lib/native-memory';
 import { mapSnapshot } from '../src/lib/native-map';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
-if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 300; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; }
+if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; }
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;

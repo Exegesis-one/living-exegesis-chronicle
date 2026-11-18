@@ -11,6 +11,9 @@ import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { lensOf } from './native-inner';
 import { noteLife } from './native-power';
+import { worthOf } from './native-ledger';
+/** What a life keeps returning to is held longer: a trace is kept in proportion to how much its thing has fed and occupied the person, or how warm they are toward its person. The basin is the compression: what lies in it is kept, the rest goes first. (0: off) */
+export const BASIN_KEEP = { v: 0 };
 
 export interface Trace { last: number; n: number; sal: number }
 export interface PersonMemory { t: Record<string, Trace>; link: Record<string, number> }
@@ -37,6 +40,7 @@ export function activation(w: NativeCivilization, p: NativePerson, ref: string, 
   const t = p.mem?.t[ref]; if (!t) return 0.3; // known before any trace was kept: treated as just met
   let a = t.sal + 0.35 * Math.log1p(t.n) - DECAY * (w.ticks - t.last) * (1 - 0.7 * t.sal);
   for (const c of context) if (c !== ref) a += SPREAD * (p.mem?.link[pk(ref, c)] ?? 0);
+  if (BASIN_KEEP.v) a += BASIN_KEEP.v * Math.min(1, worthOf(p, ref) / 2 + Math.max(0, w.affinity?.[`${p.id}>${ref}`] ?? 0) / 3);
   return a;
 }
 const floorOf = (w: NativeCivilization, p: NativePerson) => FORGET_FLOOR - 0.5 * lensOf(w, p).retention;

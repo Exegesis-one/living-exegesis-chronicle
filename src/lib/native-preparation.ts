@@ -15,7 +15,21 @@ import { hasAccess } from './native-ecology';
 import { effectOf, take } from './native-intoxicant';
 import { quarryOf, roleOf } from './native-foraging';
 
-export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.12 };
+export const PREP = { on: false, EXPLORE: 0.12, COPY: 0.6, SICK: 0.12, /** how strongly a lesson learned on one food is tried on another with the same trouble (0: off) */ TRANSFER: 0 };
+/** What is hard about a food, read from what it is: what is in it, how tough, how fast it goes, what it takes to get. Largest first. */
+export type Trouble = 'bitter' | 'stringy' | 'spoils' | 'hunted';
+export function troublesOf(w: NativeCivilization, ref: string): { t: Trouble; v: number }[] {
+  const q = qualityOf(w, ref), role = roleOf(w, ref), out: { t: Trouble; v: number }[] = [];
+  if (q.toxin >= 0.1) out.push({ t: 'bitter', v: q.toxin * 2 });
+  if (q.fiber >= 0.4) out.push({ t: 'stringy', v: q.fiber });
+  if (q.spoil >= 0.4) out.push({ t: 'spoils', v: q.spoil });
+  if (role === 'game' || role === 'grub') out.push({ t: 'hunted', v: 0.35 });
+  return out.sort((a, b) => b.v - a.v || (a.t < b.t ? -1 : 1));
+}
+/** How much a method answers a trouble in this food, from what each method does (EFFECT). */
+export function cures(w: NativeCivilization, ref: string, t: Trouble, m: Method): number { const q = qualityOf(w, ref), e = EFFECT[m]; return t === 'bitter' ? (e.tox[q.type] ?? 0) : t === 'stringy' ? e.fiber : t === 'spoils' ? e.spoil : 0; }
+/** A lesson: the way that once took a trouble out of a food, with the food it was learned on and when. Kept one per trouble: the compressed form of many meals. */
+export interface Lesson { m: Method; on: string; at: number; n: number }
 export type Toxin = 'labile' | 'soluble' | 'surface' | 'stable';
 export interface Quality { toxin: number; type: Toxin; fiber: number; spoil: number }
 export type Method = 'raw' | 'leach' | 'pound' | 'dry' | 'bury' | 'heat';
@@ -54,7 +68,10 @@ const key = (kind: string, m: Method) => `${kind}|${m}`;
 export function choose(w: NativeCivilization, p: NativePerson, kind: string, r: () => number): Method {
   const av = available(w, p.siteId); if (av.length === 1) return 'raw';
   const mates = w.people.filter(x => x.diedAt === undefined && x.id !== p.id && x.siteId === p.siteId && x.prep);
+  const hard = PREP.TRANSFER ? troublesOf(w, kind)[0]?.t : undefined, lesson = hard ? p.lessons?.[hard] : undefined;
   const ws = av.map(m => { const s = p.prep?.[key(kind, m)]; let v = s ? 0.2 + 3 * (s.ok + 0.5) / (s.work + 1) : m === 'raw' ? 1 : PREP.EXPLORE;
+    // Problem solving by likeness: what took this trouble out of another food is tried here before anything untried.
+    if (lesson && lesson.m === m && (!s || s.work < 3)) v += PREP.TRANSFER * Math.min(1, 0.4 + 0.2 * lesson.n);
     if (mates.length) { const good = mates.filter(x => { const t = x.prep![key(kind, m)]; return t && t.work >= 2 && t.ok / t.work >= 0.7; }).length; v += PREP.COPY * good / mates.length * 3; }
     return v; });
   let x = r() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < av.length; i++) { x -= ws[i]!; if (x < 0) return av[i]!; } return av[av.length - 1]!;
@@ -68,6 +85,8 @@ export function prepare(w: NativeCivilization, p: NativePerson, kind: string, r:
   // At a mild dose of something that changes how one feels, the sickness that would have come is a high instead.
   const fx = sick || p.use?.[kind] ? effectOf(w, kind, q.toxin) : undefined; if (fx && (sick || r() < 0.5)) sick = !take(w, p, kind, fx);
   const s = ((p.prep ??= {})[key(kind, m)] ??= { work: 0, ok: 0 }); s.work++; if (!sick) s.ok++;
+  // A meal that went well, prepared a way that answers what is hard about this food, teaches the lesson (or strengthens it).
+  if (PREP.TRANSFER && !sick && m !== 'raw') for (const { t } of troublesOf(w, kind)) if (cures(w, kind, t, m) >= 0.5) { const L = (p.lessons ??= {}), l = L[t]; if (!l) L[t] = { m, on: kind, at: w.ticks, n: 1 }; else if (l.m === m) l.n++; else if (l.n <= 1) L[t] = { m, on: kind, at: w.ticks, n: 1 }; }
   (p.lastMeal ??= {})[kind] = { tick: w.ticks, method: m, sick, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber), spoil: q.spoil * (1 - ef.spoil) };
   return { method: m, sick, dose, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber) };
 }

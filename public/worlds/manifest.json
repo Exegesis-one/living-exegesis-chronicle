@@ -60,30 +60,30 @@
   {
    "seed": 3,
    "ticks": 4096,
-   "people": 26,
+   "people": 27,
    "file": "seed-3.world",
-   "sizeBytes": 5690932
+   "sizeBytes": 3936088
   },
   {
    "seed": 13,
-   "ticks": 8704,
-   "people": 48,
+   "ticks": 4096,
+   "people": 59,
    "file": "seed-13.world",
-   "sizeBytes": 8539349
+   "sizeBytes": 4451044
   },
   {
    "seed": 53,
    "ticks": 4096,
-   "people": 55,
+   "people": 47,
    "file": "seed-53.world",
-   "sizeBytes": 6392285
+   "sizeBytes": 3348968
   },
   {
    "seed": 23,
    "ticks": 4096,
-   "people": 55,
+   "people": 69,
    "file": "seed-23.world",
-   "sizeBytes": 4520776
+   "sizeBytes": 3745304
   }
  ]
 }
