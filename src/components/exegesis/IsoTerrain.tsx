@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeCivilization } from '@/lib/native-civilization';
+import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { GlobeTerrain } from './GlobeTerrain';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,14 @@ export const COL: Record<string, [number, number, number]> = { sea: [40, 84, 140
 export const SPR = 2.3; // sprites are drawn larger than a tile so people and shelters read at the same zoom as the ground
 export const shade = (c: [number, number, number], k: number) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
 
+/** The fine ground saved beside a world (scripts/bake-detail.ts), when there is one; the globe falls back to the coarse map without it. */
+export function useDetail(seed: number | undefined) {
+  const [d, setD] = useState<Detail | null>(null);
+  useEffect(() => { let live = true; setD(null); if (seed === undefined || typeof DecompressionStream === 'undefined') return;
+    fetch(`/worlds/detail-${seed}.map`).then(async r => { if (!r.ok || !r.body) return null; const buf = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>)).arrayBuffer()); return unpackDetail(buf); })
+      .then(x => { if (live && x) setD(x); }).catch(() => {}); return () => { live = false; }; }, [seed]);
+  return d;
+}
 export function useWorldMap(seed: number) {
   const [map, setMap] = useState<Snap | null>(null);
   useEffect(() => { let live = true; fetch(`/worlds/map-${seed}.json`).then(r => r.ok ? r.json() : null).then(j => { if (live) setMap(j as Snap | null); }).catch(() => {}); return () => { live = false; }; }, [seed]);
@@ -71,8 +80,8 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
 export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void }) {
   const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false);
-  const { stands, folk } = usePlaces(map, world, T);
-  const props = { map, stands, folk, ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
+  const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
+  const props = { map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
     {flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
     <Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button>
@@ -81,7 +90,7 @@ export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; worl
   </div>;
 }
 
-export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[] }
+export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[]; detail?: Detail }
 function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ rot: 0, zoom: 1, ox: 0, oy: 0 }), [tip, setTip] = useState('');

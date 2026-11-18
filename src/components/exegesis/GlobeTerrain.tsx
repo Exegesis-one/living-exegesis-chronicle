@@ -9,12 +9,12 @@ import { buildTexture } from '@/lib/terrain-texture';
 interface View { yaw: number; pitch: number; zoom: number }
 const TAU = Math.PI * 2;
 
-export function GlobeTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
+export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, detail }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<View>({ yaw: 0, pitch: 0.35, zoom: 1 }), [tip, setTip] = useState('');
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
   const n = map.w, m = map.h, off = useRef<HTMLCanvasElement | null>(null), [fine, setFine] = useState(true);
-  const tex = useMemo(() => buildTexture(map), [map]);
+  const tex = useMemo(() => detail ? buildTexture(detail, 3, 1, detail.scale) : buildTexture(map), [map, detail]);
   // Moving draws coarse; a moment after it stops the globe is drawn smooth.
   useEffect(() => { setFine(false); const t = setTimeout(() => setFine(true), 140); return () => clearTimeout(t); }, [view]);
 

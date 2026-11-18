@@ -13,16 +13,17 @@ const vnoise = (x: number, y: number, s: number) => { const xi = Math.floor(x), 
 const fbm = (x: number, y: number, s: number) => vnoise(x, y, s) * 0.6 + vnoise(x * 2.3, y * 2.3, s + 7) * 0.3 + vnoise(x * 5.1, y * 5.1, s + 13) * 0.1;
 
 /** `per` texels to a tile each way. The map wraps in longitude (columns), not in latitude. */
-export function buildTexture(m: TexMap, per = 8, seed = 1): Texture {
+/** `scale` says how many of this map's tiles make one tile of the simulation's map (1 for the coarse map, 4 for the 384 one): noise features, warp and slope light keep their physical size. */
+export function buildTexture(m: TexMap, per = 8, seed = 1, scale = 1): Texture {
   const W = m.w * per, H = m.h * per, px = new Uint32Array(W * H), n = m.w, rows = m.h;
   const hAt = (u: number, v: number) => { // height smoothed between tile centres
     const fu = u - 0.5, fv = v - 0.5, x0 = Math.floor(fu), y0 = Math.floor(fv), tx = fu - x0, ty = fv - y0, g = (x: number, y: number) => m.height[Math.max(0, Math.min(rows - 1, y)) * n + (((x % n) + n) % n)]!;
     return g(x0, y0) * (1 - tx) * (1 - ty) + g(x0 + 1, y0) * tx * (1 - ty) + g(x0, y0 + 1) * (1 - tx) * ty + g(x0 + 1, y0 + 1) * tx * ty; };
-  const eps = 0.5;
+  const eps = 0.5, S = scale; // S fine tiles to one coarse tile
   for (let py = 0; py < H; py++) for (let pxl = 0; pxl < W; pxl++) {
     const u = (pxl + 0.5) / per, v = (py + 0.5) / per;
     // Where the ground's edges really fall: the tile asked about is the one under a warped position, so coasts and cover boundaries meander.
-    const wu = u + (fbm(u * 0.8, v * 0.8, seed) - 0.5) * 1.5, wv = v + (fbm(u * 0.8 + 31, v * 0.8 + 17, seed) - 0.5) * 1.5;
+    const uc = u / S, vc = v / S, wu = u + (fbm(uc * 0.8, vc * 0.8, seed) - 0.5) * 1.5 * (S > 1 ? 0.35 : 1) * S, wv = v + (fbm(uc * 0.8 + 31, vc * 0.8 + 17, seed) - 0.5) * 1.5 * (S > 1 ? 0.35 : 1) * S;
     const tx = (((Math.floor(wu)) % n) + n) % n, ty = Math.max(0, Math.min(rows - 1, Math.floor(wv))), idx = ty * n + tx;
     const h = hAt(u, v), sea = !!m.sea[idx], cn = m.covers[m.cover[idx]!] ?? 'rock';
     let c: [number, number, number];
@@ -30,14 +31,14 @@ export function buildTexture(m: TexMap, per = 8, seed = 1): Texture {
       const depth = Math.max(0, Math.min(1, (m.seaLevel - h) * 4)), k = 1 - 0.55 * depth;
       c = [COLOUR['sea']![0] * k * 0.8 + 20 * (1 - depth), COLOUR['sea']![1] * k + 28 * (1 - depth), COLOUR['sea']![2] * (0.7 + 0.3 * k)];
     } else {
-      const base = COLOUR[cn] ?? [90, 90, 90], grain = 0.9 + 0.2 * fbm(u * 6, v * 6, seed + 3);
+      const base = COLOUR[cn] ?? [90, 90, 90], grain = 0.9 + 0.2 * fbm(uc * 6, vc * 6, seed + 3);
       c = [base[0] * grain, base[1] * grain, base[2] * grain];
       if (TREED.has(cn) && hash(Math.floor(u * per * 0.5), Math.floor(v * per * 0.5), seed + 5) < 0.45) { c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.62]; }
       // Rivers wander through their tiles on a noise path.
-      if (m.river[idx] && Math.abs(fbm(u * 1.3, v * 1.3, seed + 21) - 0.5) < 0.09) c = [70, 130, 205];
+      if (m.river[idx] && (S > 1 || Math.abs(fbm(u * 1.3, v * 1.3, seed + 21) - 0.5) < 0.09)) c = [70, 130, 205];
       // Slope light from the north-west.
-      const dh = hAt(u - eps, v - eps) - hAt(u + eps, v + eps), steep = Math.abs(hAt(u - eps, v) - hAt(u + eps, v)) + Math.abs(hAt(u, v - eps) - hAt(u, v + eps)), cliff = m.cliff[idx] ? Math.min(0.35, steep * 2.2) : 0;
-      const lit = Math.max(0.45, Math.min(1.5, 0.95 + dh * 3.2 - cliff)); c = [c[0] * lit, c[1] * lit, c[2] * lit];
+      const dh = hAt(u - eps, v - eps) - hAt(u + eps, v + eps), steep = Math.abs(hAt(u - eps, v) - hAt(u + eps, v)) + Math.abs(hAt(u, v - eps) - hAt(u, v + eps)), cliff = m.cliff[idx] ? Math.min(0.35, steep * 2.2 * S) : 0;
+      const lit = Math.max(0.45, Math.min(1.5, 0.95 + dh * 3.2 * S - cliff)); c = [c[0] * lit, c[1] * lit, c[2] * lit];
     }
     px[py * W + pxl] = (255 << 24) | (Math.max(0, Math.min(255, c[2] | 0)) << 16) | (Math.max(0, Math.min(255, c[1] | 0)) << 8) | Math.max(0, Math.min(255, c[0] | 0));
   }
