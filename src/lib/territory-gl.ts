@@ -2,7 +2,7 @@ import type { Territory } from './native-territory';
 // A territory drawn as a real 3D mesh on the graphics card (WebGL): one vertex per fine tile, smooth normals, the sun's shadows baked in, water as a plane, grain and haze in the shader.
 // Pure drawing: it reads the territory (native-territory.ts) and adds no facts. Returns null where the browser has no WebGL, and the caller falls back to the CPU view.
 export const ZV = 34; // height exaggeration: one unit of height is this many tiles
-export interface Cam { yaw: number; tilt: number; dist: number }
+export interface Cam { yaw: number; tilt: number; dist: number; /** the ground point the eye circles, in fine tiles; the middle of the territory when absent */ fx?: number; fz?: number }
 export interface View { project: (x: number, y: number, z: number) => [number, number, number] | null; visible: (x: number, z: number) => boolean; eyeDist: number }
 type RGB = [number, number, number];
 
@@ -53,6 +53,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   gl.useProgram(prog);
   const loc = (n: string) => gl.getAttribLocation(prog, n), U = (n: string) => gl.getUniformLocation(prog, n);
   const fogc: RGB = [0.84, 0.89, 0.94];
+  let models: { pos: WebGLBuffer; col: WebGLBuffer; count: number } | null = null;
   let geo: { pos: WebGLBuffer; col: WebGLBuffer; idx: WebGLBuffer; count: number; water: WebGLBuffer; n: number; sea: number; h: Float32Array } | null = null;
 
   const load = (t: Territory, colours: Uint8Array) => {
@@ -68,13 +69,17 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     geo = { pos: mk(gl.ARRAY_BUFFER, pos), col: mk(gl.ARRAY_BUFFER, colours), idx: mk(gl.ELEMENT_ARRAY_BUFFER, idx), count: idx.length, water: mk(gl.ARRAY_BUFFER, wn), n, sea, h: Float32Array.from(h) };
   };
 
+  const setModels = (pos: Float32Array, col: Uint8Array, count: number) => {
+    if (models) { gl.deleteBuffer(models.pos); gl.deleteBuffer(models.col); models = null; } if (!count) return;
+    const a = gl.createBuffer()!, b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, a); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW); models = { pos: a, col: b, count };
+  };
   const draw = (cam: Cam, cssW: number, cssH: number): View | null => {
     if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
     const groundAt = (x: number, z: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), zi = Math.max(0, Math.min(n - 1, Math.round(z))); return Math.max(geo!.h[zi * n + xi]! * ZV, geo!.sea); };
-    const cy = groundAt(half, half), ex = half - Math.sin(cam.yaw) * Math.cos(cam.tilt) * cam.dist, ey0 = cy + Math.sin(cam.tilt) * cam.dist;
-    const eyeX = ex, eyeZ = half - Math.cos(cam.yaw) * Math.cos(cam.tilt) * cam.dist, eyeY = Math.max(ey0, groundAt(eyeX, eyeZ) + 5);
+    const tx0 = cam.fx ?? half, tz0 = cam.fz ?? half, cy = groundAt(tx0, tz0), ex = tx0 - Math.sin(cam.yaw) * Math.cos(cam.tilt) * cam.dist, ey0 = cy + Math.sin(cam.tilt) * cam.dist;
+    const eyeX = ex, eyeZ = tz0 - Math.cos(cam.yaw) * Math.cos(cam.tilt) * cam.dist, eyeY = Math.max(ey0, groundAt(eyeX, eyeZ) + 5);
     // look-at
-    let fx = half - eyeX, fy = cy - eyeY, fz = half - eyeZ; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+    let fx = tx0 - eyeX, fy = cy - eyeY, fz = tz0 - eyeZ; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
     let rx = -fz; const ry = 0; let rz = fx; const rl = Math.hypot(rx, rz); rx /= rl; rz /= rl;
     const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
     const view = [rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0, -(rx * eyeX + ry * eyeY + rz * eyeZ), -(ux * eyeX + uy * eyeY + uz * eyeZ), (fx * eyeX + fy * eyeY + fz * eyeZ), 1];
@@ -85,6 +90,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const p = loc('p'), nr = loc('nr'), c = loc('c'); gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
     gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
+    if (models) { gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, models.count); }
     // the water, over it
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U('mode'), 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.water); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.disableVertexAttribArray(c); gl.vertexAttrib4f(c, 0, 0, 0, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enableVertexAttribArray(c);
@@ -92,7 +98,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const eye: RGB = [eyeX, eyeY, eyeZ];
     const project = (x: number, y: number, z: number): [number, number, number] | null => { const w = vp[3]! * x + vp[7]! * y + vp[11]! * z + vp[15]!; if (w <= 0.1) return null; const X = (vp[0]! * x + vp[4]! * y + vp[8]! * z + vp[12]!) / w, Y = (vp[1]! * x + vp[5]! * y + vp[9]! * z + vp[13]!) / w; return [(X * 0.5 + 0.5) * cssW, (1 - (Y * 0.5 + 0.5)) * cssH, w]; };
     const visible = (x: number, z: number) => { const y = groundAt(x, z) + 1.5; for (let s = 1; s < 28; s++) { const u = s / 28, px = eye[0] + (x - eye[0]) * u, pz = eye[2] + (z - eye[2]) * u, py = eye[1] + (y - eye[1]) * u; if (u > 0.04 && u < 0.97 && groundAt(px, pz) > py + 0.4) return false; } return true; };
-    return { project, visible, eyeDist: Math.hypot(eyeX - half, eyeY - cy, eyeZ - half) };
+    return { project, visible, eyeDist: Math.hypot(eyeX - tx0, eyeY - cy, eyeZ - tz0) };
   };
-  return { load, draw, dispose: () => { geo = null; } };
+  return { load, draw, setModels, dispose: () => { geo = null; } };
 }

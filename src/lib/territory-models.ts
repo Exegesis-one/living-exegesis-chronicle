@@ -1,0 +1,156 @@
+import type { Territory } from './native-territory';
+import type { Shelter } from './native-shelter';
+// The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
+// Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
+// Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
+type V3 = [number, number, number]; type RGB = [number, number, number];
+export interface PlaceIn { shelter: Shelter; features: string[] }
+export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter }
+export interface Models { pos: Float32Array; col: Uint8Array; count: number; people: { id: string; gx: number; gy: number; gz: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
+
+const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+const rnd = (s: string, i: number) => hash(`${s}#${i}`);
+const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+
+class Mesh {
+  pos: number[] = []; col: number[] = []; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = '';
+  at(x: number, y: number, z: number, yaw: number, seed: string) { this.ox = x; this.oy = y; this.oz = z; this.yaw = yaw; this.seed = seed; }
+  private w(p: V3): V3 { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
+  /** One triangle, its normal turned to face away from the shape's own centre (set by centre()), so lighting is right whichever way it was wound. */
+  tri(a: V3, b: V3, c: V3, rgb: RGB) {
+    const A = this.w(a), B = this.w(b), C = this.w(c), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const ctr = this.w([this.cx, this.cy, this.cz]), mx = (A[0] + B[0] + C[0]) / 3 - ctr[0], my = (A[1] + B[1] + C[1]) / 3 - ctr[1], mz = (A[2] + B[2] + C[2]) / 3 - ctr[2];
+    if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    for (const P of [A, B, C]) { this.pos.push(P[0], P[1], P[2], nx, ny, nz); this.col.push(Math.min(255, rgb[0]), Math.min(255, rgb[1]), Math.min(255, rgb[2]), 255); }
+  }
+  quad(a: V3, b: V3, c: V3, d: V3, rgb: RGB) { this.tri(a, b, c, rgb); this.tri(a, c, d, rgb); }
+  centre(x: number, y: number, z: number) { this.cx = x; this.cy = y; this.cz = z; }
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, rgb: RGB) {
+    this.centre((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    const p = (x: number, y: number, z: number): V3 => [x, y, z];
+    this.quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), mix(rgb, 1)); this.quad(p(x1, y0, z0), p(x0, y0, z0), p(x0, y1, z0), p(x1, y1, z0), mix(rgb, 0.92));
+    this.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), mix(rgb, 0.96)); this.quad(p(x1, y0, z1), p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), mix(rgb, 0.96));
+    this.quad(p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0), p(x0, y1, z0), mix(rgb, 1.08)); this.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1), mix(rgb, 0.6));
+  }
+  /** A rounded lump: an ellipsoid whose points are nudged by the seed, each facet a little different in colour. */
+  blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, rgb: RGB, jit = 0.18, seg = 7, rings = 4, tag = 0) {
+    this.centre(x, y, z); const pts: V3[][] = [];
+    for (let r = 0; r <= rings; r++) { const row: V3[] = [], phi = Math.PI * r / rings; for (let s = 0; s < seg; s++) { const th = 2 * Math.PI * s / seg, j = 1 + (rnd(this.seed, tag * 977 + r * 31 + s) - 0.5) * 2 * jit * (r === 0 || r === rings ? 0.3 : 1); row.push([x + Math.sin(phi) * Math.cos(th) * rx * j, y + Math.cos(phi) * ry * j, z + Math.sin(phi) * Math.sin(th) * rz * j]); } pts.push(row); }
+    for (let r = 0; r < rings; r++) for (let s = 0; s < seg; s++) { const s2 = (s + 1) % seg, k = 0.88 + 0.24 * rnd(this.seed, tag * 331 + r * 17 + s + 5000); this.quad(pts[r]![s]!, pts[r]![s2]!, pts[r + 1]![s2]!, pts[r + 1]![s]!, mix(rgb, k)); }
+  }
+  /** A cylinder or cone frustum standing on y0. */
+  cyl(x: number, y0: number, z: number, r0: number, r1: number, h: number, rgb: RGB, seg = 7) {
+    this.centre(x, y0 + h / 2, z);
+    for (let s = 0; s < seg; s++) { const a = 2 * Math.PI * s / seg, b = 2 * Math.PI * (s + 1) / seg, k = 0.85 + 0.3 * rnd(this.seed, s + 9000);
+      this.quad([x + Math.cos(a) * r0, y0, z + Math.sin(a) * r0], [x + Math.cos(b) * r0, y0, z + Math.sin(b) * r0], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], mix(rgb, k));
+      if (r1 > 0.01) this.tri([x, y0 + h, z], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], mix(rgb, 1.1)); }
+  }
+  /** A pitched roof over a rectangle, ridge running along x. */
+  gable(x0: number, z0: number, x1: number, z1: number, yEave: number, yRidge: number, rgb: RGB) {
+    const zm = (z0 + z1) / 2; this.centre((x0 + x1) / 2, (yEave + yRidge) / 2, zm);
+    this.quad([x0, yEave, z1], [x1, yEave, z1], [x1, yRidge, zm], [x0, yRidge, zm], mix(rgb, 1.05)); this.quad([x1, yEave, z0], [x0, yEave, z0], [x0, yRidge, zm], [x1, yRidge, zm], mix(rgb, 0.85));
+    this.tri([x0, yEave, z0], [x0, yEave, z1], [x0, yRidge, zm], mix(rgb, 0.8)); this.tri([x1, yEave, z1], [x1, yEave, z0], [x1, yRidge, zm], mix(rgb, 0.8));
+    for (let i = 1; i < 6; i++) { const xx = x0 + (x1 - x0) * i / 6; this.box(xx - 0.05, yEave + 0.05, z1 - 0.05, xx + 0.05, yRidge - 0.1, z1 + 0.02, mix(rgb, 0.7)); } // bundles
+  }
+}
+
+const STONE: RGB = [128, 124, 118], TIMBER: RGB = [128, 92, 56], EARTH: RGB = [158, 118, 78], THATCH: RGB = [196, 164, 82], BOUND: RGB = [110, 80, 52], DARK: RGB = [14, 12, 10], LEAF: RGB = [58, 112, 46];
+
+function person(m: Mesh, id: string, scale = 1) {
+  const r = (i: number) => rnd(id, i), skin: RGB = mix([226, 178, 140], 0.62 + 0.55 * r(1)), hair: RGB = mix([70, 48, 30], 0.35 + 1.6 * r(2)), tunic: RGB = mix([[150, 120, 80], [110, 120, 90], [140, 90, 70], [120, 110, 130], [170, 150, 100]][Math.floor(r(3) * 5)] as RGB, 0.85 + 0.3 * r(4)), legs: RGB = mix([90, 70, 52], 0.8 + 0.4 * r(5)), H = 3.1 * scale * (0.92 + 0.16 * r(6));
+  const u = H / 3.1;
+  m.box(-0.5 * u, 0, -0.22 * u, -0.06 * u, 1.45 * u, 0.22 * u, legs); m.box(0.06 * u, 0, -0.22 * u, 0.5 * u, 1.45 * u, 0.22 * u, legs);
+  m.box(-0.58 * u, 1.45 * u, -0.3 * u, 0.58 * u, 2.5 * u, 0.3 * u, tunic);
+  m.box(-0.9 * u, 1.55 * u, -0.18 * u, -0.58 * u, 2.45 * u, 0.18 * u, mix(tunic, 0.9)); m.box(0.58 * u, 1.55 * u, -0.18 * u, 0.9 * u, 2.45 * u, 0.18 * u, mix(tunic, 0.9));
+  m.box(-0.12 * u, 2.5 * u, -0.12 * u, 0.12 * u, 2.65 * u, 0.12 * u, skin);
+  m.blob(0, 2.95 * u, 0, 0.4 * u, 0.42 * u, 0.4 * u, skin, 0.05, 7, 4, 1); m.blob(0, 3.08 * u, -0.05 * u, 0.43 * u, 0.34 * u, 0.43 * u, hair, 0.08, 7, 3, 2);
+}
+
+function dim(s: Shelter) { const w = Math.min(11, 5.5 + s.room * 0.55); return { w, d: Math.max(4.2, w * 0.78) }; }
+
+function wallSlab(m: Mesh, x0: number, z0: number, x1: number, z1: number, h: number, mat: RGB, courses: boolean, vertical: boolean) {
+  if (vertical) { const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = along ? Math.abs(x1 - x0) : Math.abs(z1 - z0), n = Math.max(1, Math.round(len / 0.55)); for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, k = 0.82 + 0.34 * rnd(m.seed, i * 7 + Math.round(x0 * 3 + z0 * 5)); if (along) m.box(x0 + (x1 - x0) * t0, 0, z0, x0 + (x1 - x0) * t1 - 0.03, h, z1, mix(mat, k)); else m.box(x0, 0, z0 + (z1 - z0) * t0, x1, h, z0 + (z1 - z0) * t1 - 0.03, mix(mat, k)); } return; }
+  if (courses) { const rows = 5; for (let i = 0; i < rows; i++) m.box(x0, h * i / rows, z0, x1, h * (i + 1) / rows - 0.04, z1, mix(mat, 0.82 + 0.34 * rnd(m.seed, i * 13 + Math.round(x0 * 7 + z1 * 3)))); return; }
+  m.box(x0, 0, z0, x1, h, z1, mix(mat, 0.92 + 0.14 * rnd(m.seed, Math.round(x0 * 9 + z0 * 4))));
+}
+
+function building(m: Mesh, s: Shelter, features: string[]) {
+  const has = (f: string) => features.includes(f), { w, d } = dim(s), hw = w / 2, hd = d / 2, H = 3.2, stone = s.materials.includes('stone'), wood = s.materials.includes('wood'), thatch = s.materials.includes('thatch');
+  const wallMat = stone ? STONE : wood ? TIMBER : EARTH;
+  if (!has('wall')) {
+    if (has('roof')) { // a roof on posts
+      for (const [px, pz] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]] as const) m.box(px - 0.2, 0, pz - 0.2, px + 0.2, H, pz + 0.2, TIMBER);
+      m.gable(-hw - 0.7, -hd - 0.5, hw + 0.7, hd + 0.5, H, H + hd * 0.7, thatch ? THATCH : BOUND);
+    } else { // leaning poles
+      for (let i = 0; i < 5; i++) { const x = -hw + (w * i) / 4; m.box(x - 0.15, 0, -hd, x + 0.15, 0.2, -hd + 0.3, TIMBER); const top = hd * 0.2; m.centre(x, 1.5, 0); m.quad([x - 0.15, 0, hd], [x + 0.15, 0, hd], [x + 0.15, 2.8, top], [x - 0.15, 2.8, top], mix(TIMBER, 0.8 + 0.4 * rnd(s.id, i))); }
+    }
+    if (has('windbreak')) for (let i = 0; i < 9; i++) { const x = -hw - 1 + (w + 2) * i / 8, hh = 1.9 + 0.5 * rnd(s.id, 40 + i); m.box(x - 0.12, 0, hd + 1.2, x + 0.12, hh, hd + 1.4, mix(LEAF, 0.7 + 0.5 * rnd(s.id, 60 + i))); }
+  } else {
+    const courses = stone, vertical = wood, t = 0.5, door = 1.7;
+    wallSlab(m, -hw, -hd, hw, -hd + t, H, wallMat, courses, vertical); wallSlab(m, -hw, -hd + t, -hw + t, hd - t, H, wallMat, courses, vertical); wallSlab(m, hw - t, -hd + t, hw, hd - t, H, wallMat, courses, vertical);
+    wallSlab(m, -hw, hd - t, -door / 2, hd, H, wallMat, courses, vertical); wallSlab(m, door / 2, hd - t, hw, hd, H, wallMat, courses, vertical); m.box(-door / 2, 2.4, hd - t, door / 2, H, hd, mix(wallMat, 0.8));
+    m.box(-door / 2 + 0.05, 0, -hd + t + 0.05, door / 2 - 0.05, 2.4, -hd + t + 0.1, DARK); // the dark inside seen through the door
+    m.box(-hw + 0.5, 0, -hd + 0.5, hw - 0.5, 0.15, hd - 0.5, mix(EARTH, 0.6)); // floor
+    if (has('roof')) m.gable(-hw - 0.6, -hd - 0.7, hw + 0.35, hd + 0.4, H, H + hd * 0.7, thatch ? THATCH : BOUND);
+  }
+  if (has('bedding')) m.blob(-hw * 0.4, 0.15, 0, 1.6, 0.25, 1.0, [214, 196, 128], 0.1, 7, 2, 3);
+  if (has('hearth')) { const fx = hw + 1.8, fz = hd * 0.2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; m.blob(fx + Math.cos(a) * 0.8, 0.25, fz + Math.sin(a) * 0.8, 0.28, 0.25, 0.28, mix(STONE, 0.8 + 0.4 * rnd(s.id, 90 + i)), 0.2, 5, 2, 10 + i); } m.cyl(fx, 0.1, fz, 0.5, 0.05, 1.1, [255, 150, 40], 6); }
+}
+
+function rock(m: Mesh, s: Shelter) {
+  const k = s.kind;
+  if (k === 'overhang') {
+    m.blob(0, 1.6, -2, 5.2, 3.2, 3.2, STONE, 0.14, 8, 4, 1); m.box(-4.3, 2.4, -3.2, 4.3, 3.9, 1.2, mix(STONE, 1.08)); m.blob(-4.4, 0.9, -0.4, 1.6, 1.6, 1.8, mix(STONE, 0.9), 0.2, 6, 3, 2); m.blob(4.5, 0.8, -0.2, 1.5, 1.4, 1.6, mix(STONE, 0.95), 0.2, 6, 3, 3);
+    m.box(-3.2, 0, -3, 3.2, 2.4, -1.4, DARK);
+  } else if (k === 'cave') {
+    m.blob(0, 2.2, 0, 6.4, 4.6, 5.4, STONE, 0.16, 9, 5, 1); m.blob(-4.5, 1, 3, 2, 1.5, 1.8, mix(STONE, 0.9), 0.2, 6, 3, 2);
+    m.blob(0, 1.7, 4.3, 1.9, 2.1, 0.9, DARK, 0.04, 8, 4, 3);
+  }
+}
+
+function plant(m: Mesh, s: Shelter) {
+  if (s.kind === 'hollow') { m.cyl(0, 0, 0, 1.5, 1.0, 6.2, [96, 70, 44], 8); for (const [x, y, z, r] of [[0, 8.2, 0, 3.8], [-2.2, 7, 1, 2.8], [2.3, 7.2, -1, 3]] as const) m.blob(x, y, z, r, r * 0.8, r, LEAF, 0.2, 8, 4, Math.round(x * 3 + 7)); m.blob(0, 1.5, 1.05, 0.6, 1.1, 0.35, DARK, 0.03, 6, 3, 9); }
+  else if (s.kind === 'thicket') for (let i = 0; i < 5; i++) { const a = i * 1.3, rr = 1.2 + 1.4 * (i % 2); m.blob(Math.cos(a) * rr, 1.3, Math.sin(a) * rr, 2.4, 1.8, 2.4, mix(LEAF, 0.7 + 0.5 * rnd(s.id, i)), 0.22, 7, 4, i + 1); }
+  else if (s.kind === 'burrow') { m.blob(0, 0.5, 0, 4.4, 1.9, 3.6, EARTH, 0.16, 8, 3, 1); m.blob(0, 0.6, 3.0, 1.1, 0.9, 0.5, DARK, 0.03, 6, 3, 2); m.blob(2.2, 0.3, 2.6, 1.2, 0.5, 1.0, mix(EARTH, 1.1), 0.2, 6, 2, 3); }
+}
+
+const spiral = (i: number, step: number): [number, number] => { const a = i * 2.39996, r = step * Math.sqrt(i); return [Math.cos(a) * r, Math.sin(a) * r]; };
+
+/** All the places and people of a territory as one mesh. `ground(gx, gz)` is the height of the land there; `sea` the water's height. */
+export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], ground: (gx: number, gz: number) => number, sea: number, groundCol: (gx: number, gz: number) => RGB): Models {
+  const m = new Mesh(), n = t.n, S = t.S, inside = (gx: number, gz: number) => gx > 6 && gz > 6 && gx < n - 6 && gz < n - 6;
+  const tileOf = (a: { tx: number; ty: number }): [number, number] => [(a.tx + 0.5 - t.x0) * S, (a.ty + 0.5 - t.y0) * S];
+  // Places stand at their tile; several made at one tile (a settlement) spread outward in the order they were made, the oldest at the middle.
+  const byTile = new Map<string, PlaceIn[]>(); for (const p of stands) { const k = `${p.shelter.tx}:${p.shelter.ty}`; (byTile.get(k) ?? byTile.set(k, []).get(k)!).push(p); }
+  const at = new Map<string, { gx: number; gz: number; yaw: number; d: number }>(), places: Models['places'] = [], seenBuilt: V3[] = [];
+  for (const list of byTile.values()) {
+    list.sort((a, b) => a.shelter.since - b.shelter.since || (a.shelter.id < b.shelter.id ? -1 : 1));
+    list.forEach((p, i) => {
+      const sl = p.shelter, [cx, cz] = tileOf(sl); let gx = cx, gz = cz;
+      if (list.length > 1 || sl.kind === 'built') { for (let tryI = i; tryI < i + 12; tryI++) { const [ox, oz] = spiral(tryI, 6.5 * (sl.kind === 'built' ? 1 : 0.5)); gx = cx + ox; gz = cz + oz; if (ground(gx, gz) > sea + 0.3 && inside(gx, gz) && seenBuilt.every(q => Math.hypot(q[0] - gx, q[2] - gz) > 7.5)) break; } }
+      if (!inside(gx, gz)) return; seenBuilt.push([gx, 0, gz]);
+      const e = 2, dxh = ground(gx + e, gz) - ground(gx - e, gz), dzh = ground(gx, gz + e) - ground(gx, gz - e), yaw = Math.hypot(dxh, dzh) > 0.4 ? Math.atan2(dxh, dzh) : rnd(sl.id, 1) * Math.PI * 2; // the door faces downhill
+      at.set(sl.id, { gx, gz, yaw: sl.kind === 'built' ? Math.round(yaw / (Math.PI / 12)) * (Math.PI / 12) : yaw, d: sl.kind === 'built' ? dim(sl).d : 4 });
+    });
+  }
+  const shadow = (x: number, y: number, z: number, r: number) => { const c = groundCol(x, z); m.at(x, y, z, 0, 'shadow'); m.centre(0, -1, 0); const k = 0.78, col: RGB = [c[0] * k, c[1] * k, c[2] * k]; for (let i = 0; i < 16; i++) { const a = 2 * Math.PI * i / 16, b = 2 * Math.PI * (i + 1) / 16; m.tri([0, 0.12, 0], [Math.cos(a) * r, 0.12, Math.sin(a) * r], [Math.cos(b) * r, 0.12, Math.sin(b) * r], col); } };
+  for (const p of stands) {
+    const a = at.get(p.shelter.id); if (!a) continue; const y = ground(a.gx, a.gz), sl = p.shelter;
+    if (sl.kind === 'built') { m.at(a.gx, y - 1.6, a.gz, a.yaw, sl.id); m.box(-dim(sl).w / 2 - 0.3, 0, -dim(sl).d / 2 - 0.3, dim(sl).w / 2 + 0.3, 1.7, dim(sl).d / 2 + 0.3, mix(EARTH, 0.7)); m.at(a.gx, y, a.gz, a.yaw, sl.id); shadow(a.gx, y, a.gz, dim(sl).w * 0.75); m.at(a.gx, y, a.gz, a.yaw, sl.id); building(m, sl, p.features); }
+    else if (sl.kind === 'overhang' || sl.kind === 'cave') { m.at(a.gx, y - 1.2, a.gz, a.yaw, sl.id); rock(m, sl); }
+    else { m.at(a.gx, y - 0.4, a.gz, a.yaw, sl.id); plant(m, sl); }
+    places.push({ id: sl.id, gx: a.gx, gy: y + 2, gz: a.gz });
+  }
+  // People stand at their own door, or about the settlement's tile if they have no place of their own.
+  const peopleOut: Models['people'] = [], used = new Map<string, number>();
+  for (const q of folk) {
+    const home = q.home ? at.get(q.home.id) : undefined, key = home ? q.home!.id : `${q.tx}:${q.ty}`, c = used.get(key) ?? 0; used.set(key, c + 1);
+    let gx: number, gz: number, yaw: number;
+    if (home) { const d = home.d / 2 + 2.4 + (c % 3) * 1.4, spread = (c - 1) * 1.6; gx = home.gx + Math.sin(home.yaw) * d + Math.cos(home.yaw) * spread; gz = home.gz + Math.cos(home.yaw) * d - Math.sin(home.yaw) * spread; yaw = home.yaw + Math.PI + (rnd(q.id, 3) - 0.5) * 0.8; }
+    else { const [cx, cz] = tileOf(q), [ox, oz] = spiral(c + 1, 2.6); gx = cx + ox; gz = cz + oz; yaw = rnd(q.id, 3) * Math.PI * 2; }
+    if (!inside(gx, gz)) continue; let y = ground(gx, gz); if (y < sea + 0.2) { const [cx, cz] = home ? [home.gx, home.gz] : tileOf(q); gx = cx + (gx - cx) * 0.4; gz = cz + (gz - cz) * 0.4; y = ground(gx, gz); }
+    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); person(m, q.id); peopleOut.push({ id: q.id, gx, gy: y, gz });
+  }
+  return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), count: m.pos.length / 6, people: peopleOut, places };
+}
