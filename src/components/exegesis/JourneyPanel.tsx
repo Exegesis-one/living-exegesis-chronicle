@@ -5,6 +5,7 @@ import { LENS_FACETS } from '@/lib/native-inner';
 import { referentName } from '@/lib/native-musing';
 import { walkOf, type GroundMap } from '@/lib/journey-path';
 import { COL } from './IsoTerrain';
+import { WHY_TEXT, type Why } from '@/lib/native-errand';
 import { useEffect, useRef, type MouseEvent as RMouse } from 'react';
 
 const KIND: Record<KnotKind, { label: string; color: string }> = {
@@ -16,7 +17,7 @@ const FACET_WORD: Record<string, string> = { acuity: 'sharpness of sense', reten
 /** One person's life laid out: where they went, what they first took in at each place, and how the way they take the world in changed. Everything shown was recorded as it happened. */
 export function JourneyPanel({ world, person, label, map }: { world: NativeCivilization; person: NativePerson; label: (id: string) => string; map?: (GroundMap & { covers: string[]; cover: number[] }) | null }) {
   const j = useMemo(() => journeyOf(world, person), [world, person]);
-  const [t, setT] = useState(j.ends), [kinds, setKinds] = useState<Set<KnotKind>>(new Set(Object.keys(KIND) as KnotKind[])), [pick, setPick] = useState<string>('');
+  const [showWorks, setShowWorks] = useState(true), [t, setT] = useState(j.ends), [kinds, setKinds] = useState<Set<KnotKind>>(new Set(Object.keys(KIND) as KnotKind[])), [pick, setPick] = useState<string>('');
   const sites = world.sites, siteBy = new Map(sites.map(s => [s.id, s]));
   const box = useMemo(() => { const xs = sites.map(s => s.x), ys = sites.map(s => s.y), x0 = Math.min(...xs) - 50, y0 = Math.min(...ys) - 50; return { x0, y0, w: Math.max(...xs) + 50 - x0, h: Math.max(...ys) + 50 - y0 }; }, [sites]);
   const nameOfThing = (id: string) => id.startsWith('life:') ? referentName(world, person, id, true, () => 0.5) : label(id);
@@ -41,9 +42,14 @@ export function JourneyPanel({ world, person, label, map }: { world: NativeCivil
     const upto = walk.points.filter(q => q.t <= t); g.lineJoin = 'round'; g.lineCap = 'round';
     for (let i = 1; i < upto.length; i++) { const a = upto[i - 1]!, b = upto[i]!, f = i / Math.max(1, upto.length - 1); g.strokeStyle = `hsl(${40 - 40 * f} 95% ${58 - 8 * f}%)`; g.lineWidth = Math.max(2, k * 0.55); g.globalAlpha = 0.5 + 0.5 * f; g.beginPath(); g.moveTo(ox + (a.x + 0.5) * k, oy + (a.y + 0.5) * k); g.lineTo(ox + (b.x + 0.5) * k, oy + (b.y + 0.5) * k); g.stroke(); }
     g.globalAlpha = 1;
+    // What has been built here, by anyone, as of this moment: practices devised at a place and shelters raised. Those this person had a hand in are ringed.
+    if (showWorks) { g.font = '10px sans-serif'; const tile = new Map(map.sites.map(s => [s.id, s])), slot = new Map<string, number>();
+      const put = (site: string, label: string, mine: boolean) => { const s = tile.get(site); if (!s) return; const n = slot.get(site) ?? 0; slot.set(site, n + 1); const X = ox + (s.tx + 0.5) * k + 9 + (n % 3) * 15, Y = oy + (s.ty + 0.5) * k + 9 + Math.floor(n / 3) * 15; g.fillStyle = '#d9c28a'; g.strokeStyle = mine ? '#fff' : '#000'; g.lineWidth = mine ? 2 : 1; g.fillRect(X - 8, Y - 7, 16, 14); g.strokeRect(X - 8, Y - 7, 16, 14); g.fillStyle = '#000'; g.textAlign = 'center'; g.fillText(label, X, Y + 3.5); g.textAlign = 'start'; };
+      for (const [site, se] of Object.entries(world.eco?.sites ?? {})) for (const a of se.access) if (a.tick <= t) put(site, a.kind.slice(0, 2), a.by === person.id);
+      for (const [site, sh] of Object.entries(world.shelters?.at ?? {})) if (sh.since <= t) put(site, 'H', sh.by.includes(person.id)); }
     for (const pl of walk.knots) { if (pl.k.t > t || !kinds.has(pl.k.kind)) continue; const X = ox + (pl.x + 0.5) * k, Y = oy + (pl.y + 0.5) * k; g.fillStyle = KIND[pl.k.kind].color; g.beginPath(); g.arc(X, Y, pick === pl.k.id ? 6 : pl.k.citable ? 3.6 : 2.4, 0, 7); g.fill(); g.strokeStyle = pick === pl.k.id ? '#fff' : 'rgba(0,0,0,.6)'; g.lineWidth = pick === pl.k.id ? 2 : 0.8; g.stroke(); }
     const now = upto[upto.length - 1]; if (now) { const X = ox + (now.x + 0.5) * k, Y = oy + (now.y + 0.5) * k; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X, Y, 7, 0, 7); g.fill(); g.stroke(); }
-  }, [map, walk, t, kinds, pick, here, label, world]);
+  }, [map, walk, t, kinds, pick, here, label, world, showWorks, person.id]);
   const onCanvas = (e: RMouse<HTMLCanvasElement>) => {
     const c = cv.current, G = geo.current; if (!c || !G || !walk) return; const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = '', bd = 14 * 14;
     for (const pl of walk.knots) { if (pl.k.t > t || !kinds.has(pl.k.kind)) continue; const d = (G.x0 + (pl.x + 0.5) * G.k - x) ** 2 + (G.y0 + (pl.y + 0.5) * G.k - y) ** 2; if (d < bd) { bd = d; best = pl.k.id; } }
@@ -58,6 +64,7 @@ export function JourneyPanel({ world, person, label, map }: { world: NativeCivil
       <label className="flex min-w-0 flex-1 items-center gap-2">Moment <input type="range" min={0} max={j.ends} value={t} onChange={e => setT(Number(e.target.value))} className="min-w-0 flex-1" aria-label="Moment in this life" /> <span className="tabular-nums">{t}</span></label>
       <span>{upTo.length} knots · {cited} a telling can point to · at {label(siteBy.get(here)?.name ?? '')}</span>
     </div>
+    <p className="text-xs" aria-label="Why they went">{(() => { const c = new Map<string, number>(); for (const x of j.path) if (x.why && x.t <= t) c.set(x.why, (c.get(x.why) ?? 0) + 1); return c.size ? `Went ${[...c].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${WHY_TEXT[w as Why] ?? w} ×${n}`).join(', ')}.` : 'No reasons for journeys were recorded.'; })()} <button type="button" className="underline" onClick={() => setShowWorks(v => !v)} aria-pressed={showWorks}>{showWorks ? 'Hide' : 'Show'} what has been built (squares: fi fire, we well, ca carry, H shelter…; ringed = their hand)</button></p>
     <div className="flex flex-wrap gap-1 text-xs">{(Object.keys(KIND) as KnotKind[]).filter(k => j.knots.some(x => x.kind === k)).map(k => <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={kinds.has(k)} className="rounded border px-2 py-0.5" style={{ borderColor: KIND[k].color, background: kinds.has(k) ? KIND[k].color : 'transparent', color: kinds.has(k) ? '#fff' : 'inherit' }}>{KIND[k].label} · {j.knots.filter(x => x.kind === k).length}</button>)}</div>
     {map ? <canvas ref={cv} onClick={onCanvas} className="w-full rounded border" style={{ aspectRatio: '1 / 1', maxHeight: 560, cursor: 'crosshair', touchAction: 'pan-y' }} aria-label="The way this person went over the ground, with the knots along it" role="img" /> : null}
     {!map && <svg viewBox={`${box.x0} ${box.y0} ${box.w} ${box.h}`} className="w-full rounded border" style={{ maxHeight: 420, touchAction: 'pan-y' }} role="img" aria-label="Where this person went and what they took in there">
@@ -71,7 +78,7 @@ export function JourneyPanel({ world, person, label, map }: { world: NativeCivil
         <svg viewBox="0 0 200 60" className="mt-2 w-full" role="img" aria-label="Lens over the life">{LENS_FACETS.map((f, fi) => <polyline key={f} fill="none" stroke={`hsl(${fi * 40} 55% 40%)`} strokeWidth={1} opacity={0.8} points={j.lens.map(s => `${(s.t / Math.max(1, j.ends)) * 200},${58 - (s.v[f] ?? 0) * 56}`).join(' ')} />)}<line x1={(t / Math.max(1, j.ends)) * 200} x2={(t / Math.max(1, j.ends)) * 200} y1={0} y2={60} stroke="#000" strokeWidth={0.6} /></svg>
       </div>
       <div aria-label="What they could point to"><h4 className="font-bold">{chosen ? 'This knot' : 'Most recent knots'}</h4>
-        <ul className="grid gap-1 text-sm">{(chosen ? [chosen] : upTo.slice(-10).reverse()).map(k => <li key={k.id}><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setPick(pick === k.id ? '' : k.id)}><span style={{ color: KIND[k.kind].color }}>●</span> {k.t} · {label(siteBy.get(k.site)?.name ?? '')} · {KIND[k.kind].label} {nameOfThing(k.ref)}{k.other ? ` with ${label(world.people.find(o => o.id === k.other)?.name ?? '')}` : ''}{k.citable ? '' : ' (no telling points to this yet)'}</button></li>)}</ul>
+        <ul className="grid gap-1 text-sm">{(chosen ? [chosen] : upTo.slice(-10).reverse()).map(k => <li key={k.id}><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setPick(pick === k.id ? '' : k.id)}><span style={{ color: KIND[k.kind].color }}>●</span> {k.t} · {label(siteBy.get(k.site)?.name ?? '')} · {k.ref.startsWith('skill:') ? `devised ${k.ref.slice(6)}` : k.ref.startsWith('shelter:') ? `raised a ${k.ref.slice(8)} shelter` : `${KIND[k.kind].label} ${nameOfThing(k.ref)}`}{k.why ? `, there ${WHY_TEXT[k.why as Why] ?? k.why}` : ''}{k.other ? ` with ${label(world.people.find(o => o.id === k.other)?.name ?? '')}` : ''}{k.citable ? '' : ' (no telling points to this yet)'}</button></li>)}</ul>
         {chosen && <button type="button" className="mt-1 text-xs underline" onClick={() => setPick('')}>Back to the list</button>}
       </div>
     </div>

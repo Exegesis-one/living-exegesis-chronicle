@@ -11,7 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
-import { journeyStep } from './native-journey';
+import { journeyStep, noteMove } from './native-journey';
 import { shapeAttachment, fadeCharacter, attachOf } from './native-psyche';
 import { TAKINGS_ENABLED, LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, noteLife, craftOf, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
@@ -159,7 +159,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (1 - kinAversion(w, a.id, b.id))) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
-    if (moved) mover.siteId = stays.siteId;
+    if (moved) { noteMove(mover, 'mate'); mover.siteId = stays.siteId; }
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
     w.records.push({ id: `bond:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id, e.id], step: w.ticks, domain: 'usage', process: 'two chose to live among one another', parts: ['tether'], values: { warmth: Math.min(aff[ab] ?? 0, aff[ba] ?? 0), mood: (a.mood + b.mood) / 2, attractionA, attractionB },
       reason: 'Kin are made by choice: after contacts that went well on days that were good, two decided to live at one site.' });

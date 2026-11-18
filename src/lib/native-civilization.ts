@@ -23,6 +23,7 @@ import type { SemanticOntologyGraph } from './ontology-types';
 import { ontologyFaults, projectNativeOntology, scaffoldCalibration } from './teleology-relaxer';
 import { deriveGlossProfile, type NativeGlossProfile } from './native-gloss';
 import { ConsultationIndex } from './consultation-routing';
+import { ERRAND, errandOf } from './native-errand';
 import { renderNativeTestimony } from './native-testimony';
 
 export interface NativeReceipt {
@@ -30,7 +31,7 @@ export interface NativeReceipt {
   parentIds: string[]; form: string[]; received: string[]; success: boolean; effort: number;
   response: 'repair' | 'coordinate' | 'repeat'; outcome: number;
   /** Where the contact happened, when the actor had walked to another site. */
-  visitSiteId?: string;
+  visitSiteId?: string; /** Why the actor walked there (native-errand.ts). */ visitWhy?: string; visitRef?: string;
   /** Site at the executed contact, independent of subsequent moves. */
   siteId?: string;
   /** Pre-contact selection evidence, not a retrospective explanation. */
@@ -80,7 +81,7 @@ export interface NativePerson {
   /** One lesson per trouble: the way that took it out of a food, learned on which food and when (native-preparation.ts). */ lessons?: Partial<Record<import('./native-preparation').Trouble, import('./native-preparation').Lesson>> | undefined;
   /** How much each place has hurt them, remembered and told (native-relief.ts). */ hurt?: Record<string, number> | undefined;
   /** Where they have been, what they first took in where, and how their lens changed (native-journey.ts). */
-  trail?: [number, string][] | undefined; firsts?: [number, string, string][] | undefined; lensLog?: number[][] | undefined;
+  trail?: [number, string, string?][] | undefined; firsts?: [number, string, string][] | undefined; lensLog?: number[][] | undefined;
   genes?: number[] | undefined; plastic?: number[] | undefined; /** Their own grooming and dress, by when it began (native-appearance.ts). */ groom?: import('./native-appearance').Groom | undefined; /** What their name was before it wore down or was told apart (native-brevity.ts). */ names?: import('./native-brevity').NameChange[] | undefined; diedAt?: number | undefined; cause?: string | undefined;
   /** What hardship has taught (native-power.ts): recent trial met, and craft 0..1 learned under it and from others. */
   trials?: number | undefined; craft?: number | undefined; scars?: number | undefined; copied?: string[] | undefined;
@@ -330,7 +331,9 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   if (!actor) return;
   // A hungry actor, for whom another site has more room per head, goes there far more often (native-power.ts); otherwise as before.
   const drive = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), others = w.sites.filter(s => s.id !== actor.siteId);
-  const away = w.sites.length > 1 && r() < Math.max(0.12 * travelFactor(w, actor), drive.chance) ? (drive.to && drive.chance > 0 ? w.sites.find(s => s.id === drive.to) : pick(others)) : undefined;
+  let why: { why: string; ref?: string } | undefined;
+  const errand = ERRAND.on && !(drive.to && drive.chance > 0) ? (d: number) => { const x = errandOf(w, actor, others, d); if (x) why = { why: x.why, ...(x.ref ? { ref: x.ref } : {}) }; return x ? w.sites.find(s => s.id === x.id) : undefined; } : undefined;
+  const away = w.sites.length > 1 && r() < Math.max(0.12 * travelFactor(w, actor), drive.chance) ? (drive.to && drive.chance > 0 ? (why = { why: 'food' }, w.sites.find(s => s.id === drive.to)) : errand ? errand(r()) : pick(others)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
   const candidates = alive.filter(p => p.id !== actor.id && p.siteId === site.id);
@@ -389,7 +392,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const effort = 1 / (1 + practice.successes * 0.15), outcome = success && !playful && !referent.startsWith('name:') ? (tool?.values['yield'] ?? 0.3) : 0; // naming a person or a place is not work
   const parentIds = [referent, site.ecologyId, actor.originEpisodeId, listener.originEpisodeId, ...(own ? [own.receiptId] : []), ...(expected ? [expected.receiptId] : [])];
   const e: NativeReceipt = { id, tick: w.ticks, actor: actor.id, listener: listener.id, referent, gameId: practice.id, parentIds: [...new Set(parentIds)],
-    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(expected ? { expectedId: expected.receiptId, mismatch: expected.form.join('|') !== form.join('|') } : {}), ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id } : {}) };
+    form, received, success: !!success, effort, response: playful ? 'repeat' : success ? 'coordinate' : 'repair', outcome, siteId: site.id, ...(expected ? { expectedId: expected.receiptId, mismatch: expected.form.join('|') !== form.join('|') } : {}), ...(choice ? { routing: choice.evidence } : {}), ...(away ? { visitSiteId: away.id, ...(why ? { visitWhy: why.why, ...(why.ref ? { visitRef: why.ref } : {}) } : {}) } : {}) };
   w.episodes.push(e); index.set(id, e); practice.usages.push(id); if (success) practice.successes++;
   routing?.observe(e);
   const taught = playful ? practice.sequence : form;

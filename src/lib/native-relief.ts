@@ -6,6 +6,7 @@
 // No need is named. Thirst, hunger, cold and wounds all come through the same loss of health. Bounded engine posits; draws from the contact's own stream.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express } from './native-temperament';
+import { noteMove } from './native-journey';
 
 export const RELIEF = { on: false, HUNGER: 0.03, KEEP: 0.9, TELL: 0.25, HOPE: 0.7, BEAR: 0.012, GO: 0.35 };
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
@@ -21,7 +22,7 @@ export function stepRelief(w: NativeCivilization, p: NativePerson, healthBefore:
   const best = options[0]; if (!best || best.hurt >= now * 0.8) return;
   if (r() >= RELIEF.GO * clamp(now - best.hurt, 0, 1) * range) return;
   const from = w.sites.find(s => s.id === here);
-  p.siteId = best.s.id;
+  noteMove(p, 'hurt'); p.siteId = best.s.id;
   w.records.push({ id: `went:${p.id}:${w.ticks}`, parents: [p.id], step: w.ticks, domain: 'body', process: 'went somewhere it hurt less', parts: ['template'], values: { was: now, hoped: best.hurt },
     reason: `${p.name} had been hurt too often at ${from?.name ?? 'where they were'} and went to ${best.s.name}.` });
 }
