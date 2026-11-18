@@ -103,7 +103,7 @@ export function stanceLines(v: Voice, s: Stance, e: NativeReceipt, mine: boolean
 }
 
 const nameIn = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone';
-const thing = (w: NativeCivilization, p: NativePerson, id: string) => {
+export const thingName = (w: NativeCivilization, p: NativePerson, id: string) => {
   const site = w.sites.find(s => s.id === id || s.ecologyId === id);
   if (site && site.ecologyId === id && !p.known[id]) return site.name;
   // What they have handled is named plainly; what is out of reach, by likeness (native-musing.ts).
@@ -114,16 +114,19 @@ const thing = (w: NativeCivilization, p: NativePerson, id: string) => {
 export function disappointedTelling(w: NativeCivilization, p: NativePerson, v: Voice, e: NativeReceipt, r: () => number): AccountSegment[] {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
   const segs: AccountSegment[] = [], add = (text: string, target?: string) => segs.push(target ? { text, target } : { text });
-  const sh = v.affect.shock!, partner = sh.partnerId, it = thing(w, p, sh.referent);
+  const sh = v.affect.shock!, partner = sh.partnerId, it = thingName(w, p, sh.referent), pn = nameIn(w, partner);
   const tries = w.episodes.filter(x => x.gameId === e.gameId && (x.actor === p.id || x.listener === p.id) && x.tick <= sh.tick).length;
-  add(pick(['It failed. ', 'It broke. ', 'Nothing came of it. ', 'It did not hold. ']), sh.episodeId);
-  if (v.blame === 'external') { add(pick(['It was ', 'Ask ', 'That was down to '])); add(nameIn(w, partner), partner); add(pick(['. Their form never matched mine. ', '. I did what I was shown. ', ', not me. '])); }
-  else if (v.blame === 'split') { add(pick(['I wanted to stop. We went on anyway with ', 'I had doubts. We kept at it with '])); add(nameIn(w, partner), partner); add('. '); }
-  else add(pick(['I misread it. ', 'My own hands got it wrong. ', 'I should have known better. ']), sh.episodeId);
-  add(pick(['We should have left ', 'It was supposed to work with ', 'If only we had not trusted ']));
-  add(it, sh.referent); add('. ');
-  add(tries > 1 ? `${tries} tries, ${sh.effort > 0.8 ? 'and all that effort' : 'and still'} for nothing. ` : pick(['All that for nothing. ', 'Wasted effort. ']), sh.episodeId);
-  add(pick(['Take it or leave it. ', 'It does not matter now. ', "Don't ask me about the next time. ", 'I will not bet another day on it. ']));
+  const ep = w.episodes.find(x => x.id === sh.episodeId) ?? e, site = w.sites.find(s => s.id === (ep.siteId ?? ep.visitSiteId));
+  const form = ep.form?.length ? `"${ep.form.join(' ')}"` : '', back = ep.received?.length ? `"${ep.received.join(' ')}"` : '';
+  // What went wrong, said so that it can be acted on: which word, to whom, what came back, what that cost, what I will do instead.
+  add('The work with '); add(it, sh.referent); add(site ? ' at ' : ' failed. ', sh.episodeId); if (site) { add(site.name, site.ecologyId); add(' failed. '); }
+  if (form && back) add(`I said ${form} to ${pn}, and ${pn} heard ${back}. `, sh.episodeId);
+  else add(`${pn} and I did not mean the same thing by it. `, partner);
+  if (v.blame === 'external') { add(pick([`That was ${pn}'s doing: `, `The fault was ${pn}'s: `])); add(pick(['their form never matched mine. ', 'I did what I was shown. ']), partner); }
+  else if (v.blame === 'split') add(pick([`I had doubts and ${pn} had none, and we went on anyway. `, `I wanted to stop; ${pn} wanted to go on; neither of us gave way. `]), partner);
+  else add(pick(['I read the signs wrong myself. ', 'My own hands got it wrong. ']), sh.episodeId);
+  add(tries > 1 ? `That was ${tries} tries, ${sh.effort > 0.8 ? 'each one a day of hard work' : 'each one a day'}, with nothing to show for them. ` : 'It cost a day and left nothing to show. ', sh.episodeId);
+  add(pick([`I will not bring ${it} to ${pn} again until we have settled the word first. `, `Before ${pn} and I try ${it} again, we will have to agree what the word is. `, `If you take ${it} to ${pn}, settle the word first, as we did not. `]), sh.referent);
   return segs;
 }
 
@@ -131,7 +134,7 @@ export function disappointedTelling(w: NativeCivilization, p: NativePerson, v: V
 export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids: string[], pick: <T>(xs: readonly T[]) => T): AccountSegment[] {
   const l = [...v.lessons].reverse().find(s => ids.includes(s.referent) || ids.includes(s.partnerId) || ids.includes(s.targetId));
   if (!l) return [];
-  const it = thing(w, p, l.referent);
+  const it = thingName(w, p, l.referent);
   if (l.type === 'elated') return [{ text: pick(['I still remember when ', 'There was a day ']) }, { text: it, target: l.referent }, { text: pick([' surprised us all by working. ', ' came out better than anyone hoped. ']) }, { text: 'Since then I give it more chances than I should. ', target: l.episodeId }];
   return [{ text: pick(['Others still go after ', 'People keep trying ']) }, { text: it, target: l.referent },
     { text: pick([', though I learned the hard way it does not forgive a careless hand. ', '; I learned what it costs, and I go slower now. ', '. Once was enough for me. ']), target: l.episodeId }];
@@ -149,7 +152,7 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
   if (raw) {
     const sh = v.affect.shock!;
     add(pick(["Don't. ", 'Not that again. ', 'Leave it. ']));
-    add(other ? `${other.name}? ` : `${thing(w, p, sh.referent)}? `, targetId);
+    add(other ? `${other.name}? ` : `${thingName(w, p, sh.referent)}? `, targetId);
     add(other ? pick(['I am done working beside them for now. ', 'We will see if they show up next time. ']) : pick(['Leave it where it lies. ', 'I will not waste another day on it. ']), sh.episodeId);
   } else if (other) {
     const shared = mine.filter(e => e.actor === other.id || e.listener === other.id), good = shared.filter(e => e.success).length;
@@ -177,7 +180,7 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
     const on = mine.filter(e => e.referent === ref), good = on.filter(e => e.success).length;
     const reasoned = musing(w, p, ref, from, variant);
     const known = p.known[ref], heard = known?.heard;
-    const it = thing(w, p, ref);
+    const it = thingName(w, p, ref);
     if (reasoned) { for (const x of reasoned.segments) segs.push(x); for (const l of reasoned.links) src.push(l); }
     else if (!on.length && !known) { add(pick(['That? I have nothing to tell of it. ', 'I have never met it. Ask someone who has. ', 'No. That is beyond what I know. ']), targetId); }
     else {
