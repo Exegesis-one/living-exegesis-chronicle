@@ -11,6 +11,8 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
 import { disposition } from './native-temperament';
+import { GRIP } from './signal-channels';
+import { bodyPlanOf } from './native-bodyplan';
 
 export const COUNT = { on: false, SUBIT: 4, TRY: 0.04, TAKE: 0.4 };
 export interface Tally { medium: 'fingers' | 'notches'; since: number; by: string; /** person id -> the tick they took it up */ holders: Record<string, number> }
@@ -19,7 +21,9 @@ const u = (seed: number, tag: string, id: string, t: number) => (hash(`${seed}:$
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 
 /** How the sets a world must keep track of have grown, by hand: 5 while they are small, 10 past that, 20 past that. */
-export const baseFor = (need: number) => (need <= 10 ? 5 : need <= 30 ? 10 : 20);
+export const baseFor = (need: number, g?: { arms: number; fingers: number; limbs?: number }) => g ? (need <= g.fingers * 2 ? g.fingers : need <= g.fingers * g.arms * 3 ? g.fingers * g.arms : g.fingers * (g.arms + (g.limbs ?? 0))) : (need <= 10 ? 5 : need <= 30 ? 10 : 20);
+/** The grip numbers are counted on (one hand, every hand, every hand and foot) from this world's own body (signal-channels.ts GRIP); undefined: the old human 5, 10, 20. */
+export const gripOf = (w: NativeCivilization) => { const b = GRIP.on ? w.descent.body : undefined, g = b?.grip; if (!g || !g.fingers || !g.arms) return undefined; const plan = bodyPlanOf(w, b!.ancestorId); return { arms: g.arms, fingers: g.fingers, limbs: plan?.limbs ?? 0 }; };
 /** What a person must be able to tell the size of: the people of their place, and their own kin who live. */
 export function needOf(w: NativeCivilization, p: NativePerson, heads: number): number {
   const kin = w.people.filter(q => q.diedAt === undefined && q.id !== p.id && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id))).length;
@@ -37,7 +41,7 @@ const ctxOf = (d: NativeCivilization['descent']): LexiconContext | null => d.bod
 
 export function stepCounting(w: NativeCivilization, tick: number) {
   if (!COUNT.on) return;
-  const seed = w.descent.seed, alive = w.people.filter(p => p.diedAt === undefined), c = (w.counting ??= { words: {}, base: 5 });
+  const seed = w.descent.seed, alive = w.people.filter(p => p.diedAt === undefined), grip = gripOf(w), c = (w.counting ??= { words: {}, base: baseFor(0, grip) });
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   const need = new Map<string, number>(); for (const p of alive) need.set(p.id, needOf(w, p, bySite.get(p.siteId)?.length ?? 1));
   const edge = (w.descent.tools.find(t => t.process.includes('separating'))?.values['yield'] ?? 0) >= 0.2;
@@ -55,8 +59,8 @@ export function stepCounting(w: NativeCivilization, tick: number) {
   }
   const t = c.tally; if (!t) return;
   // Numerals: the largest set a holder must say sets the base; the lowest missing word up to it is coined.
-  const held = alive.filter(p => t.holders[p.id] !== undefined), top = held.reduce((a, p) => Math.max(a, need.get(p.id) ?? 0), 0), want = Math.min(top, baseFor(top)), ctx = ctxOf(w.descent);
-  if (baseFor(top) > c.base) c.base = baseFor(top);
+  const held = alive.filter(p => t.holders[p.id] !== undefined), top = held.reduce((a, p) => Math.max(a, need.get(p.id) ?? 0), 0), want = Math.min(top, baseFor(top, grip)), ctx = ctxOf(w.descent);
+  if (baseFor(top, grip) > c.base) c.base = baseFor(top, grip);
   if (!ctx) return;
   for (let n = 1; n <= Math.min(want, c.base); n++) {
     if (c.words[n]) continue; const by = held.find(p => (need.get(p.id) ?? 0) >= n); if (!by || u(seed, 'numword', String(n), tick) >= 0.5) break;

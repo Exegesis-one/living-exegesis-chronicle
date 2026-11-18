@@ -10,6 +10,8 @@ import { carryingOf, viableChannels } from './signal-channels';
 import { phonemeLineage } from './phoneme-lineage';
 import { reproductionOf } from './reproduction';
 import { biology } from './organism-lineage';
+import { bodyParts } from './body-parts';
+import { GRIP } from './signal-channels';
 import { readMilestones } from './milestones';
 import { synthesizeTelos } from './telos-synthesis';
 import { evolveCulture } from './evolved-culture';
@@ -29,8 +31,11 @@ export function buildEvolutionaryWorld(s: AmnesiacState, native = false): Descen
   const mouth = apparatus.lips ? 'teeth' as const : apparatus.tongueTip ? 'beak' as const : 'mandible' as const;
   const rearing = t.cohesion > 0.5 ? 'provisioned' as const : 'self-feeding' as const;
   const anatomy = { mouth, rearing, apparatus, hands: t.manipulation > 0.35, darkSight: !carrying.sight && t.sensing > 0.35 };
+  // The grip and the regions of this lineage's own body, from its parts (body-parts.ts), for the shapes its signals can take (signal-channels.ts).
+  const grip = GRIP.on ? (() => { const byId = new Map(radiation.nodes.map(x => [x.id, x] as const)), ps = bodyParts(descendant, byId), n = (k: string) => ps.filter(p => p.kind === k).length, arms = n('arm');
+    return { grip: { arms, fingers: arms ? Math.max(1, Math.round(n('finger') / arms)) : 0 }, regions: [...(n('head') ? ['head'] : []), ...(n('eye') ? ['eye'] : []), ...(n('trunk') ? ['trunk'] : []), ...(n('limb') > 2 ? ['limb'] : []), ...(n('ornament') ? ['crest'] : []), ...(n('arm') ? ['arm'] : [])] }; })() : {};
   const channels = viableChannels(anatomy, carrying);
-  const body = { ...anatomy, ancestorId: descendant.id, rejected: [], settled: channels.length > 0, channels,
+  const body = { ...anatomy, ...grip, ancestorId: descendant.id, rejected: [], settled: channels.length > 0, channels,
     sightBy: carrying.sight ? carrying.why.sight : 'Selected gradient-sensitive receptors track nearby thermal and contact differences.' };
   world = { ...world, body, records: [...world.records, { id: 'body:derived', parents: [descendant.id], step: 161, domain: 'body', process: 'inherited coordinated sensorimotor body', parts: descendant.parts, values: { ...t }, reason: 'Uptake, flexibility, sensing, retention and manipulators are inherited from the selected ingestor; no independent body is posited.' }] };
   // How the living things reproduce comes from the origin of exchange on this world's own substrate; the hidden goals only cue what the history leaves open.

@@ -33,7 +33,11 @@ export const CHANNELS: readonly Channel[] = ['voice', 'click', 'sign', 'touch'];
 /** The parts of a body that signals are made with. */
 /** `darkSight`: the body sees by something other than light (heat, the glow of living things), so a seen
  *  sign still carries where there is no ambient light. A posit of this engine's own. */
-export interface SignalBody { apparatus: VocalApparatus; hands: boolean; darkSight?: boolean }
+export interface SignalBody { apparatus: VocalApparatus; hands: boolean; darkSight?: boolean;
+  /** The grip this lineage's body has (arms, and fingers on each) and the regions of it that can be signed at or touched, read from its body plan (native-bodyplan.ts). Used only while GRIP.on. */
+  grip?: { arms: number; fingers: number }; regions?: string[] }
+/** on: handshapes, places and contacts follow this lineage's own grip and body regions instead of the one human stock (off: the worlds as first baked). */
+export const GRIP = { on: false };
 
 const HANDSHAPES = ['fist', 'flat', 'spread', 'point'] as const;
 const SIGN_PLACES = ['space', 'head', 'chest'] as const;
@@ -46,8 +50,13 @@ export function channelUnits(body: SignalBody, channel: Channel): string[] {
   switch (channel) {
     case 'voice': return frameSyllables(a).map(s => s.spelled);
     case 'click': return a.tongueBody ? [...(a.lips ? ['ʘ'] : []), ...(a.tongueTip ? ['ǀ', 'ǃ', 'ǁ'] : [])] : [];
-    case 'sign': return body.hands ? HANDSHAPES.flatMap(h => SIGN_PLACES.map(p => `${h}@${p}`)) : [];
-    case 'touch': return body.hands ? CONTACTS.flatMap(c => TOUCH_PLACES.map(p => `${c}@${p}`)) : [];
+    case 'sign': { if (!body.hands) return []; const g = GRIP.on ? body.grip : undefined; if (!g) return HANDSHAPES.flatMap(h => SIGN_PLACES.map(p => `${h}@${p}`));
+      // Handshapes: closed, open, spread, and each number of digits held out that this grip has; places: space, then the regions of this body.
+      const shapes = ['fist', 'flat', 'spread', ...Array.from({ length: Math.max(0, g.fingers - 1) }, (_, i) => `digit${i + 1}`)];
+      return shapes.flatMap(h => ['space', ...(body.regions ?? ['head', 'chest'])].map(p => `${h}@${p}`)); }
+    case 'touch': { if (!body.hands) return []; const g = GRIP.on ? body.grip : undefined; if (!g) return CONTACTS.flatMap(c => TOUCH_PLACES.map(p => `${c}@${p}`));
+      const contacts = ['tap', 'press', 'trace', ...(g.fingers >= 3 ? ['grasp'] : []), ...(g.arms >= 3 ? ['embrace'] : [])];
+      return contacts.flatMap(c => ['hand', ...(body.regions ?? ['arm', 'back'])].map(p => `${c}@${p}`)); }
   }
 }
 /** A channel exists for a body once it offers two units: one unit cannot tell two things apart. */
