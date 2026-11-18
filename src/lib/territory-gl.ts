@@ -1,0 +1,98 @@
+import type { Territory } from './native-territory';
+// A territory drawn as a real 3D mesh on the graphics card (WebGL): one vertex per fine tile, smooth normals, the sun's shadows baked in, water as a plane, grain and haze in the shader.
+// Pure drawing: it reads the territory (native-territory.ts) and adds no facts. Returns null where the browser has no WebGL, and the caller falls back to the CPU view.
+export const ZV = 34; // height exaggeration: one unit of height is this many tiles
+export interface Cam { yaw: number; tilt: number; dist: number }
+export interface View { project: (x: number, y: number, z: number) => [number, number, number] | null; visible: (x: number, z: number) => boolean; eyeDist: number }
+type RGB = [number, number, number];
+
+/** Base colour per tile (alpha = how much of the sun reaches it). Lighting from the slope is done on the card; shadow from higher ground toward the sun is found here, once. */
+export function shadeTerritory(t: Territory, COL: Record<string, RGB>): Uint8Array {
+  const n = t.n, h = t.height, out = new Uint8Array(n * n * 4), sh = new Float32Array(n * n);
+  const sx = -0.62, sy = -0.5, sl = Math.hypot(sx, sy), dx = sx / sl, dy = sy / sl; // the sun is toward the north-west
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; let s = 1; const rh = h[k]! * ZV;
+    if (!t.sea[k]) for (let q = 1; q <= 56; q++) { const xx = Math.round(i + dx * q), yy = Math.round(j + dy * q); if (xx < 0 || yy < 0 || xx >= n || yy >= n) break; if (h[yy * n + xx]! * ZV > rh + q * 0.7) { s = 0; break; } }
+    sh[k] = s;
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { // a soft edge to the shadow
+    const k = j * n + i; let a = 0, c = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const x = i + u, y = j + v; if (x < 0 || y < 0 || x >= n || y >= n) continue; a += sh[y * n + x]!; c++; }
+    const base = t.covers[t.cover[k]!] ?? 'rock', col = COL[base] ?? [90, 90, 90], gr = 0.92 + 0.16 * (((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0) % 1000) / 1000;
+    let c3: RGB = [col[0] * gr, col[1] * gr, col[2] * gr];
+    if (t.sea[k]) { const d = Math.max(0, Math.min(1, (t.seaLevel - h[k]!) * 5)); c3 = [150 - 110 * d, 140 - 70 * d, 110 - 20 * d]; } // the sea floor, seen through the water
+    else if (t.river[k]) c3 = [70, 130, 205];
+    else if (t.cliff[k]) c3 = [c3[0] * 0.72, c3[1] * 0.72, c3[2] * 0.72];
+    out[k * 4] = Math.min(255, c3[0]); out[k * 4 + 1] = Math.min(255, c3[1]); out[k * 4 + 2] = Math.min(255, c3[2]); out[k * 4 + 3] = Math.round(255 * (0.35 + 0.65 * a / c));
+  }
+  return out;
+}
+
+const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; uniform mat4 vp; uniform vec3 eye; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
+void main(){ vc=c.rgb; vs=c.a; vn=nr; vw=p; vd=length(p-eye); gl_Position=vp*vec4(p,1.0); }`;
+const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef;
+float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
+float vn2(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+void main(){
+  vec3 n=normalize(vn); float edge=smoothstep(half_*0.78, half_*1.0, max(abs(vw.x-half_), abs(vw.z-half_)));
+  vec3 col;
+  if(mode>0.5){ // water: deeper and darker looking straight down, paler and brighter at a glancing angle, with a moving-free ripple of light
+    vec3 v=normalize(eyef-vw); float fr=pow(1.0-clamp(v.y,0.0,1.0),3.0); float rip=vn2(vw.xz*0.9)*0.5+vn2(vw.xz*3.1)*0.25;
+    col=mix(vec3(0.10,0.27,0.45), vec3(0.62,0.76,0.88), fr)+rip*0.07; float a=mix(0.74,0.92,fr);
+    float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
+  float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
+  float diff=max(dot(n,sun),0.0); float light=0.34+0.92*diff*vs+0.12*(1.0-vs);
+  col=vc*grain*light;
+  float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); col=mix(col,fogc,max(fog*0.9,edge)); gl_FragColor=vec4(col,1.0); }`;
+
+const mul = (a: number[], b: number[]) => { const o = new Array<number>(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!; return o; };
+
+export function createTerritoryGL(canvas: HTMLCanvasElement) {
+  const gl = (canvas.getContext('webgl', { antialias: true, alpha: false }) ?? null) as WebGLRenderingContext | null; if (!gl) return null;
+  const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader'); return s; };
+  const prog = gl.createProgram()!; try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null; } catch { return null; }
+  gl.useProgram(prog);
+  const loc = (n: string) => gl.getAttribLocation(prog, n), U = (n: string) => gl.getUniformLocation(prog, n);
+  const fogc: RGB = [0.84, 0.89, 0.94];
+  let geo: { pos: WebGLBuffer; col: WebGLBuffer; idx: WebGLBuffer; count: number; water: WebGLBuffer; n: number; sea: number; h: Float32Array } | null = null;
+
+  const load = (t: Territory, colours: Uint8Array) => {
+    const n = t.n, h = t.height, pos = new Float32Array(n * n * 6), idx = new Uint16Array((n - 1) * (n - 1) * 6), g = (x: number, y: number) => h[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))]! * ZV;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = (j * n + i) * 6, nx = -(g(i + 1, j) - g(i - 1, j)) / 2, nz = -(g(i, j + 1) - g(i, j - 1)) / 2, nl = Math.hypot(nx, 1, nz);
+      pos[k] = i; pos[k + 1] = g(i, j); pos[k + 2] = j; pos[k + 3] = nx / nl; pos[k + 4] = 1 / nl; pos[k + 5] = nz / nl;
+    }
+    let q = 0; for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
+    const mk = (target: number, data: ArrayBufferView) => { const b = gl.createBuffer()!; gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+    const sea = t.seaLevel * ZV, wn = new Float32Array([0, sea, 0, 0, 1, 0, n - 1, sea, 0, 0, 1, 0, 0, sea, n - 1, 0, 1, 0, n - 1, sea, n - 1, 0, 1, 0]);
+    if (geo) { gl.deleteBuffer(geo.pos); gl.deleteBuffer(geo.col); gl.deleteBuffer(geo.idx); gl.deleteBuffer(geo.water); }
+    geo = { pos: mk(gl.ARRAY_BUFFER, pos), col: mk(gl.ARRAY_BUFFER, colours), idx: mk(gl.ELEMENT_ARRAY_BUFFER, idx), count: idx.length, water: mk(gl.ARRAY_BUFFER, wn), n, sea, h: Float32Array.from(h) };
+  };
+
+  const draw = (cam: Cam, cssW: number, cssH: number): View | null => {
+    if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
+    const groundAt = (x: number, z: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), zi = Math.max(0, Math.min(n - 1, Math.round(z))); return Math.max(geo!.h[zi * n + xi]! * ZV, geo!.sea); };
+    const cy = groundAt(half, half), ex = half - Math.sin(cam.yaw) * Math.cos(cam.tilt) * cam.dist, ey0 = cy + Math.sin(cam.tilt) * cam.dist;
+    const eyeX = ex, eyeZ = half - Math.cos(cam.yaw) * Math.cos(cam.tilt) * cam.dist, eyeY = Math.max(ey0, groundAt(eyeX, eyeZ) + 5);
+    // look-at
+    let fx = half - eyeX, fy = cy - eyeY, fz = half - eyeZ; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+    let rx = -fz; const ry = 0; let rz = fx; const rl = Math.hypot(rx, rz); rx /= rl; rz /= rl;
+    const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    const view = [rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0, -(rx * eyeX + ry * eyeY + rz * eyeZ), -(ux * eyeX + uy * eyeY + uz * eyeZ), (fx * eyeX + fy * eyeY + fz * eyeZ), 1];
+    const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95), near = 1, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+    const vp = mul(proj, view);
+    gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half);
+    const p = loc('p'), nr = loc('nr'), c = loc('c'); gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
+    gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
+    // the water, over it
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U('mode'), 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, geo.water); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.disableVertexAttribArray(c); gl.vertexAttrib4f(c, 0, 0, 0, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enableVertexAttribArray(c);
+    gl.depthMask(true);
+    const eye: RGB = [eyeX, eyeY, eyeZ];
+    const project = (x: number, y: number, z: number): [number, number, number] | null => { const w = vp[3]! * x + vp[7]! * y + vp[11]! * z + vp[15]!; if (w <= 0.1) return null; const X = (vp[0]! * x + vp[4]! * y + vp[8]! * z + vp[12]!) / w, Y = (vp[1]! * x + vp[5]! * y + vp[9]! * z + vp[13]!) / w; return [(X * 0.5 + 0.5) * cssW, (1 - (Y * 0.5 + 0.5)) * cssH, w]; };
+    const visible = (x: number, z: number) => { const y = groundAt(x, z) + 1.5; for (let s = 1; s < 28; s++) { const u = s / 28, px = eye[0] + (x - eye[0]) * u, pz = eye[2] + (z - eye[2]) * u, py = eye[1] + (y - eye[1]) * u; if (u > 0.04 && u < 0.97 && groundAt(px, pz) > py + 0.4) return false; } return true; };
+    return { project, visible, eyeDist: Math.hypot(eyeX - half, eyeY - cy, eyeZ - half) };
+  };
+  return { load, draw, dispose: () => { geo = null; } };
+}
