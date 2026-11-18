@@ -27,21 +27,24 @@ export function shadeTerritory(t: Territory, COL: Record<string, RGB>): Uint8Arr
   return out;
 }
 
-const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; uniform mat4 vp; uniform vec3 eye; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
-void main(){ vc=c.rgb; vs=c.a; vn=nr; vw=p; vd=length(p-eye); gl_Position=vp*vec4(p,1.0); }`;
+const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; uniform mat4 vp; uniform vec3 eye; uniform float ol; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
+void main(){ vc=c.rgb; vs=c.a; vn=nr; vw=p; vd=length(p-eye); gl_Position=vp*vec4(p+nr*ol,1.0); gl_Position.z+=ol*6.0; }`;
 const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef;
 float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 float vn2(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
 void main(){
   vec3 n=normalize(vn); float edge=smoothstep(half_*0.78, half_*1.0, max(abs(vw.x-half_), abs(vw.z-half_)));
   vec3 col;
+  if(mode>1.5){ float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); gl_FragColor=vec4(mix(vec3(0.10,0.08,0.07),fogc,max(fog*0.9,edge)),1.0); return; }
   if(mode>0.5){ // water: deeper and darker looking straight down, paler and brighter at a glancing angle, with a moving-free ripple of light
     vec3 v=normalize(eyef-vw); float fr=pow(1.0-clamp(v.y,0.0,1.0),3.0); float rip=vn2(vw.xz*0.9)*0.5+vn2(vw.xz*3.1)*0.25;
-    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.0,0.35,dp); col=mix(col, vec3(0.93,0.96,0.97), foam*0.55*(0.5+rip)); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
+    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); deep=floor(deep*3.0+0.5)/3.0; vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30,dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
     float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
   float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
-  float diff=max(dot(n,sun),0.0); float light=0.34+0.92*diff*vs+0.12*(1.0-vs);
-  col=vc*grain*light;
+  float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);
+  // cel bands: three hard tones of light, the shadow one cool, with a narrow soft edge so it does not shimmer
+  float b1=smoothstep(0.52,0.58,lit), b2=smoothstep(0.86,0.92,lit); float light=mix(mix(0.62,0.92,b1),1.12,b2);
+  col=vc*grain*light; col*=mix(vec3(0.90,0.94,1.06),vec3(1.0),b1); col=mix(col,col*vec3(1.06,1.0,0.90),b2);
   float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); col=mix(col,fogc,max(fog*0.9,edge)); gl_FragColor=vec4(col,1.0); }`;
 
 const mul = (a: number[], b: number[]) => { const o = new Array<number>(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!; return o; };
@@ -90,8 +93,9 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half);
     const p = loc('p'), nr = loc('nr'), c = loc('c'); gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
-    gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
+    gl.uniform1f(U('ol'), 0); gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
+    if (models) { gl.uniform1f(U('mode'), 2); gl.uniform1f(U('ol'), 0.05); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, models.count); gl.uniform1f(U('ol'), 0); }
     if (models) { gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, models.count); }
     // the water, over it
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U('mode'), 1);
