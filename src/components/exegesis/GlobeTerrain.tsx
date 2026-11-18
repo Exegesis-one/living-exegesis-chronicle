@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
-import { COL, SPR, drawPlaces, shade, type TerrainProps } from './IsoTerrain';
+import { SPR, drawPlaces, type TerrainProps } from './IsoTerrain';
+import { buildTexture } from '@/lib/terrain-texture';
 
 /** The world's tile map wrapped on a sphere (columns are longitude, rows latitude) and turned by hand. Read-only: a view of the baked ground.
  * One finger turns the globe, two fingers pinch to zoom, the wheel zooms; the people and shelters stand on it as they do on the flat view. */
 interface View { yaw: number; pitch: number; zoom: number }
-const TAU = Math.PI * 2, HEIGHT = 0.07;
+const TAU = Math.PI * 2;
 
 export function GlobeTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<View>({ yaw: 0, pitch: 0.35, zoom: 1 }), [tip, setTip] = useState('');
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
-  const n = map.w, m = map.h;
+  const n = map.w, m = map.h, off = useRef<HTMLCanvasElement | null>(null), [fine, setFine] = useState(true);
+  const tex = useMemo(() => buildTexture(map), [map]);
+  // Moving draws coarse; a moment after it stops the globe is drawn smooth.
+  useEffect(() => { setFine(false); const t = setTimeout(() => setFine(true), 140); return () => clearTimeout(t); }, [view]);
 
   // A tile corner (cx, cy in tile units) on the unit sphere, raised by the ground's height, turned by the view.
   const point = (cx: number, cy: number, rad: number, v: View): [number, number, number] => {
@@ -21,7 +25,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk }: T
     const cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
     return [rad * x0, rad * (y0 * cp - z0 * sp), rad * (y0 * sp + z0 * cp)];
   };
-  const radiusAt = (idx: number) => 1 + (map.sea[idx] ? 0.004 : 0.012 + map.height[idx]! * HEIGHT);
+  const radiusAt = (_idx: number) => 1;
   const geometry = (W: number, H: number, v: View) => { const R = Math.min(W, H) * 0.46 * v.zoom; return { R, cx: W / 2, cy: H / 2 }; };
 
   useEffect(() => {
@@ -29,28 +33,33 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk }: T
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#0c0f16'; ctx.fillRect(0, 0, W, H);
     const { R, cx, cy } = geometry(W, H, view), P = (x: number, y: number, z: number): [number, number] => [cx + x * R, cy - y * R];
-    // The sea-level ball, so the globe has a body wherever the ground is thin.
-    ctx.fillStyle = shade(COL['sea'] ?? [40, 84, 140], 0.55); ctx.beginPath(); ctx.arc(cx, cy, R * 1.004, 0, 7); ctx.fill();
-    const tiles: { z: number; i: number }[] = [];
-    for (let ty = 0; ty < m; ty++) for (let tx = 0; tx < n; tx++) { const i = ty * n + tx, c = point(tx + 0.5, ty + 0.5, 1, view); if (c[2] > -0.05) tiles.push({ z: c[2], i }); }
-    tiles.sort((a, b) => a.z - b.z);
-    for (const { i } of tiles) {
-      const tx = i % n, ty = (i / n) | 0, r = radiusAt(i), c = COL[map.covers[map.cover[i]!]!] ?? [90, 90, 90];
-      const a = point(tx, ty, r, view), b = point(tx + 1, ty, r, view), d = point(tx + 1, ty + 1, r, view), e = point(tx, ty + 1, r, view), mid = point(tx + 0.5, ty + 0.5, 1, view);
-      const lit = 0.55 + 0.65 * Math.max(0, mid[2]) * (0.8 + 0.4 * map.height[i]!);
-      ctx.fillStyle = map.river[i] && !map.sea[i] ? shade([70, 130, 200], lit) : shade(c, lit);
-      ctx.beginPath(); const [x1, y1] = P(...a), [x2, y2] = P(...b), [x3, y3] = P(...d), [x4, y4] = P(...e);
-      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.fill();
-      // Seams between neighbouring tiles are closed by stroking in the fill colour.
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6; ctx.stroke();
-      if (map.cliff[i] && !map.sea[i]) { ctx.strokeStyle = 'rgba(20,20,24,.5)'; ctx.stroke(); }
-    }
+    // Every pixel of the disc looks up the fine ground picture (terrain-texture.ts): coarse while the globe is moving, smooth once it rests.
+    const sc = fine ? Math.min(dpr, 1.5) : 0.5, ow = Math.max(1, Math.ceil(W * sc)), oh = Math.max(1, Math.ceil(H * sc));
+    if (!off.current) off.current = document.createElement('canvas'); const oc = off.current; oc.width = ow; oc.height = oh; const octx = oc.getContext('2d'); if (!octx) return;
+    const img = octx.createImageData(ow, oh), out = new Uint32Array(img.data.buffer), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), tw = tex.w, th = tex.h, src = tex.px;
+    const rr = R * sc, ccx = cx * sc, ccy = cy * sc, inv = 1 / rr;
+    for (let y = 0; y < oh; y++) { const ny = (ccy - y) * inv, y2 = ny * ny; if (y2 >= 1) continue;
+      const xs = Math.sqrt(1 - y2), x0 = Math.max(0, Math.floor(ccx - xs * rr)), x1 = Math.min(ow - 1, Math.ceil(ccx + xs * rr));
+      for (let x = x0; x <= x1; x++) { const nx = (x - ccx) * inv, r2 = nx * nx + y2; if (r2 >= 1) continue;
+        const nz = Math.sqrt(1 - r2), ya = ny * cp + nz * sp, za = -ny * sp + nz * cp, lon = Math.atan2(nx, za) + view.yaw, lat = Math.asin(ya > 1 ? 1 : ya < -1 ? -1 : ya);
+        let fu = ((lon + Math.PI) / TAU) * tw; fu -= Math.floor(fu / tw) * tw; const fv = Math.min(th - 1, Math.max(0, (Math.PI / 2 - lat) / Math.PI * th));
+        let r: number, g: number, b: number;
+        if (fine) { const u0 = fu - 0.5, v0 = fv - 0.5, xi = Math.floor(u0), yi = Math.floor(v0), tx = u0 - xi, ty = v0 - yi, xa = ((xi % tw) + tw) % tw, xb = (xa + 1) % tw, ya0 = Math.max(0, yi), yb = Math.min(th - 1, yi + 1);
+          const p00 = src[ya0 * tw + xa]!, p10 = src[ya0 * tw + xb]!, p01 = src[yb * tw + xa]!, p11 = src[yb * tw + xb]!, w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+          r = (p00 & 255) * w00 + (p10 & 255) * w10 + (p01 & 255) * w01 + (p11 & 255) * w11; g = ((p00 >> 8) & 255) * w00 + ((p10 >> 8) & 255) * w10 + ((p01 >> 8) & 255) * w01 + ((p11 >> 8) & 255) * w11; b = ((p00 >> 16) & 255) * w00 + ((p10 >> 16) & 255) * w10 + ((p01 >> 16) & 255) * w01 + ((p11 >> 16) & 255) * w11;
+        } else { const p0 = src[Math.floor(fv) * tw + Math.floor(fu)]!; r = p0 & 255; g = (p0 >> 8) & 255; b = (p0 >> 16) & 255; }
+        // The sun sits up and to the left of the viewer; the limb darkens.
+        const sun = Math.max(0, -0.35 * nx + 0.45 * ny + 0.82 * nz), k = (0.5 + 0.62 * sun) * (0.55 + 0.45 * Math.pow(nz, 0.45));
+        out[y * ow + x] = (255 << 24) | (Math.min(255, b * k) << 16) | (Math.min(255, g * k) << 8) | Math.min(255, r * k);
+      } }
+    octx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(oc, 0, 0, W, H);
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.07); halo.addColorStop(0, 'rgba(120,170,255,.28)'); halo.addColorStop(1, 'rgba(120,170,255,0)'); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, R * 1.07, 0, 7); ctx.fill();
     // Places and people: only those on the near side, standing upright on the ground at their tile.
     const base = (tx: number, ty: number): [number, number] => { const p = point(tx + 0.5, ty + 0.5, radiusAt(ty * n + tx), view); return P(...p); };
     const near = (q: { tx: number; ty: number }) => point(q.tx + 0.5, q.ty + 0.5, 1, view)[2] > 0.08;
     const tilePx = R * TAU / n; // one tile at the middle of the globe
     drawPlaces(ctx, stands.filter(x => near(x.shelter)), folk.filter(near), personId, base, tilePx / 14, (tx, ty) => point(tx + 0.5, ty + 0.5, 1, view)[2]);
-  }, [map, view, world, stands, folk, personId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, view, world, stands, folk, personId, tex, fine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turn the globe to face the people, close enough to read them.
   const faceFolk = () => {
