@@ -3,7 +3,7 @@ import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
 import { attachOf, resentOf } from './native-psyche';
 import { reproductiveMorphology } from './reproductive-morphology';
 import { hash, rng } from './library';
-import { musing } from './native-musing';
+import { musing, referentName } from './native-musing';
 
 /* Read-time projection of how a native life speaks: acute affect from real prediction errors,
  * consolidated lessons, outcome-reinforced speech acts ("language games") and a motive stance
@@ -106,7 +106,8 @@ const nameIn = (w: NativeCivilization, id: string) => w.people.find(p => p.id ==
 const thing = (w: NativeCivilization, p: NativePerson, id: string) => {
   const site = w.sites.find(s => s.id === id || s.ecologyId === id);
   if (site && site.ecologyId === id && !p.known[id]) return site.name;
-  return embodiedReferentPhrase(w, p.id, id, nativeConcepts(w).get(id));
+  // What they have handled is named plainly; what is out of reach, by likeness (native-musing.ts).
+  return id.startsWith('life:') ? referentName(w, p, id, true, rng(hash(`${w.descent.seed}:${p.id}:name:${id}`))) : embodiedReferentPhrase(w, p.id, id, nativeConcepts(w).get(id));
 };
 
 /** Disappointed testimony: compressed, blame-routed, counterfactual past, sunk cost, detached close. */
