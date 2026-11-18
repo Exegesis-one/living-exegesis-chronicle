@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '@/lib/wheel-lock';
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
@@ -95,7 +96,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
             if (best.kind === 'person') { onPerson?.(best.id); const q = folk.find(f => f.id === best!.id); setTip(`${q?.name ?? ''}${q?.home ? ` · lives in a ${describeShelter(q.home)}` : ''}`); }
             else { const sl = stands.find(q => q.shelter.id === best!.id)?.shelter; setTip(sl ? `A ${describeShelter(sl)}` : ''); } } } }}
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
-      onWheel={e => setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))}>
+      data-wheel-zoom onWheel={e => setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))}>
       <canvas ref={glRef} aria-label="Territory" className="absolute inset-0 h-full w-full" />
       <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
     </div>

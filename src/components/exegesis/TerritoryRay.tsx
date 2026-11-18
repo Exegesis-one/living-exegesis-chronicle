@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import '@/lib/wheel-lock';
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
@@ -99,7 +100,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
         if (was === 1 && moved.current < 6) { const r = ref.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = '', bd = 26 ** 2; for (const s of shapes.current) { const d = (s.x - x) ** 2 + (s.y - 6 - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
           if (best) { onPerson?.(best); const q = folk.find(f => f.id === best); setTip(`${q?.name ?? ''}${q?.home ? ` · lives in a ${describeShelter(q.home)}` : ''}`); } } }}
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
-      onWheel={e => setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))} />
+      data-wheel-zoom onWheel={e => setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" onClick={onBack}>Back to the globe</Button>
       <span className="min-w-0 truncate opacity-80">{busy ? 'Making this ground…' : tip || 'Drag to turn · up and down to tilt · pinch to move in and out'}</span>

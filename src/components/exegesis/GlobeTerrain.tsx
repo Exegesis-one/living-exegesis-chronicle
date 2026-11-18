@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '@/lib/wheel-lock';
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { SPR, drawPlaces, type TerrainProps } from './IsoTerrain';
@@ -138,7 +139,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
       }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0; if (was === 1 && moved.current < 6) tap(e); }}
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
-      onWheel={e => setView(v => ({ ...v, zoom: Math.min(30, Math.max(0.7, v.zoom * (e.deltaY < 0 ? 1.12 : 0.89))) }))} />
+      data-wheel-zoom onWheel={e => setView(v => ({ ...v, zoom: Math.min(30, Math.max(0.7, v.zoom * (e.deltaY < 0 ? 1.12 : 0.89))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" onClick={() => setView({ yaw: view.yaw, pitch: 0.35, zoom: 1 })}>Whole globe</Button>
       {world && <Button variant="ghost" onClick={faceFolk}>People</Button>}
