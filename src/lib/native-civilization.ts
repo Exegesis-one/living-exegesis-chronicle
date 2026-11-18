@@ -544,8 +544,8 @@ export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: Nati
   : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${pronoun ? STATE[p.state].replace(/^was /, 'were ') : STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
 export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
-  : x.causeKind === 'organism' ? `because the ${w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? 'living'} growth at our site will not yield otherwise`
-  : `because the ${w.descent.lexicon.find(l => l.referent === x.causeId)?.form.units.join(' ') ?? 'material'} fails without it`;
+  : x.causeKind === 'organism' ? `because ${({ harvester: 'the growers', recycler: 'the rot-eaters', ingestor: 'the beasts', microbe: 'the scum on the water' } as Record<string, string>)[w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? ''] ?? 'what lives'} where we are will not give us anything otherwise`
+  : `because the ${w.descent.lexicon.find(l => l.referent === x.causeId)?.form.units.join(' ') ?? 'material'} gives way without it`;
 
 // Embodied wording for testimony. Every phrase is read from recorded world facts (PAV fields,
 // the concept's own features, the speaker's body, the site's ecology); no new entities or events.
@@ -560,7 +560,7 @@ export function embodiedReferentPhrase(w: NativeCivilization, personId: string, 
   // A grounded semantic edge for this speaker means the thing was handled at a recorded site: speak of its texture there.
   const edge = nativeOntology(w).edges.find(e => e.personId === personId && e.embodiedRoot === conceptId);
   const mineral = MINERAL_WORD[pav.mineralPrecipitation] ?? 'worn', decay = DECAY_WORD[pav.dissipationRate] ?? 'old';
-  if (!c) return 'something I could not name to you';
+  if (!c) return conceptId.startsWith('tool:') ? 'a tool we had made' : conceptId.startsWith('ground:') ? 'the ground we worked' : conceptId.startsWith('site:') ? 'the place we lived' : conceptId.startsWith('life:') ? 'a living thing I had no word for yet' : 'a thing I had no word for yet';
   if (c.kind === 'remains') {
     const shape = SHAPE_WORD[c.describe.match(/older (\w+)/)?.[1] ?? 'plain'] ?? 'imprint';
     return edge ? `the ${mineral} ${shape} my hands learned in the ground, ${decay} remains of growers kin to those living now` : `a ${decay} ${shape}, what is left in the ground of an older growth`;

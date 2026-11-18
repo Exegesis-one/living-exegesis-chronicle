@@ -2,9 +2,9 @@ import { ArrowLeft, BookOpen, GitBranch, Save, Activity, StepForward, RotateCw }
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { nativeAside } from '@/lib/native-voice';
-import { basinsOf, PULL_WORDS } from '@/lib/native-basins';
+import { basinsOf, PULL_WORDS, type Lean } from '@/lib/native-basins';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
 import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { WorldCanvas } from './WorldCanvas';
@@ -21,6 +21,9 @@ import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } 
 
 const TIER: Record<number, string> = { 100: 'Tier 100 · Planetary substrate', 80: 'Tier 80 · Biological ground', 60: 'Tier 60 · Social practice', 30: 'Tier 30 · Folk account' };
 const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' : raw.includes('@') ? 'Gesture sequence' : 'Voiced sequence';
+
+/** A link is drawn as a button, and a button swallows the spaces at its ends; keep them outside so sentences do not run together. */
+const edge = (t: string): [string, string, string] => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(t)!; return [m[1]!, m[2]!, m[3]!]; };
 
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
@@ -66,7 +69,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const goPerson = (id: string) => { setAside(null); setPersonId(id); setStoryId(''); setRecordId(''); setTelling(0); setMemoryPage(0); };
   const concepts = useMemo(() => nativeConcepts(world), [world]);
   const held = useMemo(() => person ? personConcepts(world, person) : [], [world, person]);
-  const basins = useMemo(() => basinsOf(world), [world.ticks, world.people.length]), leans = Object.entries(basins);
+  const basins: Record<string, Lean[]> = useMemo(() => basinsOf(world), [world.ticks, world.people.length]), leans: [string, Lean[]][] = Object.entries(basins);
   const [conceptFilter, setConceptFilter] = useState('');
   const [picked, setPicked] = useState<string[]>([]), [crafted, setCrafted] = useState('');
   const craftable = person ? [...concepts.values()].filter(c => ['organism', 'remains', 'ground', 'tool'].includes(c.kind) && c.siteIds.includes(person.siteId)).slice(0, 18) : [];
@@ -132,9 +135,9 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
             : record ? <><p>{record.process}</p><p>{record.reason}</p></> : semanticNode ? <><p>{g_(semanticNode.label)}</p>{semanticNode.status === 'conjecture' && <p>This is an attributed explanation, not an observed cause.</p>}{semanticNode.sourceIds.filter(id => world.episodes.some(e => e.id === id)).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>Recorded contact · {id}</Button>)}</> : <p>No further recorded cause is held here.</p>}
             <div className="flex flex-wrap gap-2">{[...new Set(conceptHit?.parents ?? record?.parents ?? episode?.parentIds ?? etioHit?.x.grounds ?? semanticNode?.parentIds ?? [])].filter(id => id !== recordId).map(id => <Button key={id} variant="link" onClick={() => setRecordId(id)}>{g_(nameOf(id))}</Button>)}</div>
           </div> : reply && aside ? <div aria-label="Reply"><Button variant="ghost" onClick={() => setAside(null)}><ArrowLeft size={15} /> Back to the telling</Button>
-            <p className="native-speech">{reply.segments.map((seg, i) => seg.target && seg.target !== person.id ? <Button key={i} variant="link" className="native-word" onClick={() => setAside({ id: seg.target ?? '', n: 0, ...(aside ? { from: aside.id } : {}) })}>{g_(seg.text)}</Button> : <span key={i}>{g_(seg.text)}</span>)}</p>
+            <p className="native-speech">{reply.segments.map((seg, i) => seg.target && seg.target !== person.id ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => setAside({ id: seg.target ?? '', n: 0, ...(aside ? { from: aside.id } : {}) })}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setAside(a => a && { ...a, n: a.n + 1 })}><RotateCw size={14} /> Ask more</Button>{world.people.some(o => o.id === aside.id && o.id !== person.id) && <Button variant="ghost" onClick={() => goPerson(aside.id)}>Listen to them instead</Button>}<Button variant="ghost" onClick={() => { setRecordId(aside.id); setAside(null); }}><GitBranch size={14} /> Examine evidence</Button></div></div>
-          : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Button key={i} variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0, ...(aside ? { from: aside.id } : {}) }); }}>{g_(seg.text)}</Button> : <span key={i}>{g_(seg.text)}</span>)}</p>
+          : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0, ...(aside ? { from: aside.id } : {}) }); }}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button><Button variant="ghost" onClick={() => setTelling(n => n + 1)}><RotateCw size={14} /> Tell me another way</Button></div>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
           <div className="native-concepts" aria-label="Things this person can tell of"><div className="flex flex-wrap items-center gap-2"><h3>Things {g_(person.name)} can tell of · {held.length}</h3>

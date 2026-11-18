@@ -1,3 +1,4 @@
+import { referentName } from './native-musing';
 import type { AccountSegment, NativeCivilization, NativePerson, NativeReceipt, NativeStory } from './native-civilization';
 import { embodiedReferentPhrase, etiologyPhrase, nativeConcepts } from './native-civilization';
 import { observedOperatorCandidates, OPERATORS, type InterpretiveOperator } from './interpretive-operators';
@@ -186,11 +187,11 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     provenance(); say(heard ? 'In that account, ' : pick(['The one I remember beside me was ', 'It was me and ', 'I was paired with '])); named(partner); add('. ');
     say(heard ? 'They tried ' : 'We tried '); form(); place(); add('. ');
   } else if (focus === 'where') {
-    if (site) { add(site.name, site.ecologyId); add(pick([' is where I place this memory. ', ' - that is where it was. ', '. I can still see the ground there. '])); }
+    if (site) { add(site.name, site.ecologyId); add(pick([' is where it happened. ', ' - that is where it was. ', '. I can still see the ground there. '])); }
     provenance(); say(heard ? 'The work they spoke of was ' : 'What we worked with was '); form(); add('. ');
   } else if (focus === 'when') {
     const earlier = p.stories.find(s => { const old = index.episodes.get(s.episodeId); return old && old.referent === e.referent && old.tick < e.tick; });
-    add(earlier ? pick(['This was not the first time the matter reached me. ', 'By then I had met it before. ']) : pick(['This is one beginning I can still point to. ', 'This was the first time, as I count it. ']));
+    add(earlier ? pick(['This was not the first time the matter reached me. ', 'By then I had met it before. ']) : pick(['This was the first time; I remember it. ', 'This was the first time, as I count it. ']));
     provenance(); say(heard ? 'They were working with ' : 'I was working with '); form(); place(); add('. ');
   } else {
     add(focus === 'why' ? pick(['The part I keep turning over is ', 'What I still cannot settle is ']) : focus === 'how' ? pick(['It is the doing I remember: ', 'My hands remember it better than I do: ']) : pick(['What stays with me is ', 'I keep the shape of ', 'Mostly I remember ']));
@@ -204,9 +205,9 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   if (e.mismatch && !heard) add(pick(['I was waiting for one sign and got another. ', 'What came back was not what I had been taught to expect. ']), e.expectedId ?? e.id);
   const outcome = heard ? 'they' : 'we';
   const variants = e.response === 'repeat'
-    ? [`${outcome} went back over the sequence; repetition was the measure, not a different result.`, `${outcome} kept the sequence going. What counted there was repeating it.`, `${outcome} did it again and again, for the pleasure of it.`]
-    : e.success ? [`${outcome} managed to work in step that time.`, `${outcome} found a way to coordinate; that much went well.`, `and it held - ${outcome} moved as one.`, `${outcome} got it right, for once.`]
-    : [`${outcome} failed to work in step. The sequence had to be repaired.`, `${outcome} did not get the signs to agree; the attempt failed.`, `it came apart in ${heard ? 'their' : 'our'} hands.`, `${outcome} lost the thread halfway and had to start over.`];
+    ? [`${outcome} went over it again and again. Getting it the same each time was the point.`, `${outcome} kept at it, the same way each time.`, `${outcome} did it again and again, for the pleasure of it.`]
+    : e.success ? [`${outcome} managed to work in step that time.`, `${outcome} got our signs to match; that much went well.`, `and it held - ${outcome} moved as one.`, `${outcome} got it right, for once.`]
+    : [`${outcome} could not get our signs to match, and had to start again.`, `${outcome} did not get the signs to agree, and it came to nothing.`, `it came apart in ${heard ? 'their' : 'our'} hands.`, `${outcome} lost the thread halfway and had to start over.`];
   const sentence = sore ? pick(e.success ? [`${outcome} got it done.`, 'It held. Once.'] : [`${outcome} failed.`, 'It came apart.', 'No good.']) : pick(variants);
   add(sentence.charAt(0).toUpperCase() + sentence.slice(1) + ' ', e.id);
   const gone = index.people.get(partner)?.diedAt;
@@ -224,16 +225,16 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     if (posit.aboutId === p.id) add(pick(posit.state === 'unattending' ? ['I think I had stopped attending. ', 'My mind was somewhere else, I admit. '] : ['I think I was clinging to the first form I learned. ', 'I held on to the old way too long. ']), posit.id);
     else {
       add(heard ? 'My reading of the telling is that ' : pick(['Looking back, I think ', 'If you ask me, ', 'I have always suspected ', 'The way I see it, '])); person(posit.aboutId);
-      const readings: Record<string, string[]> = { 'kept-other-way': [' had another learned form in mind', ' was doing it the way they were taught elsewhere'], unattending: [' was attending somewhere else', ' was not really with us'],
-        'came-to-trust': [' had begun trusting the work', ' was starting to rely on it'], 'knows-the-work': [' understood the work', ' knew exactly what they were doing'], delights: [' cared for the repetition itself', ' simply loved doing it'] };
-      add(`${pick(readings[posit.state] ?? [' did something I could not read'])}. `, posit.id);
-      if (posit.teacherId === p.id) add('I can hear my own earlier reading in that. ', posit.id);
-      else if (posit.teacherId) { add(pick(['That reading carries something from ', 'I had that way of seeing it from '])); person(posit.teacherId); add('. '); }
+      const readings: Record<string, string[]> = { 'kept-other-way': [' had learned it a different way somewhere else', ' was doing it the way they were taught elsewhere'], unattending: [' had their mind elsewhere', ' was not really with us'],
+        'came-to-trust': [' had begun trusting the work', ' was starting to rely on it'], 'knows-the-work': [' understood the work', ' knew exactly what they were doing'], delights: [' just liked doing it over and over', ' simply loved doing it'] };
+      add(`${pick(readings[posit.state] ?? [' was up to something I could not make out'])}. `, posit.id);
+      if (posit.teacherId === p.id) add('That is how I used to see it, too. ', posit.id);
+      else if (posit.teacherId) { add(pick(['I got that way of seeing it from ', 'I had that way of seeing it from '])); person(posit.teacherId); add('. '); }
     }
   }
   const why = (p.etiologies ?? []).find(x => x.practiceId === e.gameId && x.grounds.length && x.grounds.every(id => index.episodes.has(id)));
-  if (!story.explanationHeld) add(pick(['The form reached me, but its first reason did not. ', 'Why it was first done that way, nobody told me. ']), e.id);
-  if (why) { const phrase = etiologyPhrase(w, why); if (r() < 0.5) { add(pick(['The reason I give now is my own: ', 'My own answer, for what it is worth: '])); add(phrase.replace(/^because /, ''), why.id); } else { add(pick(['I say it is done that way ', 'To my mind it goes like that '])); add(/^because /.test(phrase) ? phrase : `because ${phrase}`, why.id); } add('. '); }
+  if (!story.explanationHeld) add(pick(['I was shown how, but never why. ', 'Why it was first done that way, nobody told me. ']), e.id);
+  if (why) { const phrase = etiologyPhrase(w, why); if (r() < 0.5) { add(pick(['If you want my reason: ', 'My own answer, for what it is worth: '])); add(phrase.replace(/^because /, ''), why.id); } else { add(pick(['I say it is done that way ', 'To my mind it goes like that '])); add(/^because /.test(phrase) ? phrase : `because ${phrase}`, why.id); } add('. '); }
   // Only personally accessible comparison events enter a recursive reading. No omniscient rival lookup.
   const comparisonIds = [...new Set(p.stories.map(s => s.episodeId))].filter(id => id !== e.id && index.episodes.get(id)?.referent === e.referent);
   const comparisonId = comparisonIds[Math.floor(r() * comparisonIds.length)];
@@ -247,24 +248,24 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     const ids = [e.id, ...(why ? [why.id] : []), ...(comparison ? [comparison.id] : [])];
     deltas.push({ method: m, operation: OPERATION[m], previous: deltas.length ? deltas.length - 1 : null, sourceIds: ids });
     switch (m) {
-      case 'skeptical': add(pick(uncertainty ? ['I can repeat an account without being certain of its reason. ', 'Do not take my word as the last one on it. ', 'I tell it; I do not swear to it. '] : ['That it worked once does not settle every reason offered for it. ', 'Once is not proof. ']), e.id); uncertainty = true; break;
-      case 'necessitarian': add(pick(e.success ? ['For me the useful part is how the work held together, not whom to praise. ', 'What mattered was that it held, not who held it. '] : ['I keep coming back to the failed coordination before I look for anyone to blame. ', 'Things fail; the work, not the person, is what I look at first. ']), e.id); break;
-      case 'questioning': add(pick(uncertainty ? ['What would let me distinguish a reason from a familiar telling? ', 'How would I even know if I had it wrong? '] : ['Would we get that result again with the same sequence? ', 'I wonder if it would go the same way twice. ', 'Was it the sequence, or was it the day? ']), e.id); break;
-      case 'harmonizing': add(comparison && comparison.success !== e.success ? pick(['I have another memory that does not sit neatly beside this one; I would keep both. ', 'Another time it went the other way, and I do not try to make the two agree. ']) : pick(['I would rather keep the parts we can share than make every difference a quarrel. ', 'There is no need to fight over it. ', 'We each tell it a little differently, and that is fine. ']), comparison?.id ?? e.id); break;
-      case 'synthetic': if (comparison && other) { add('It sits beside the time with '); person(other.id); add(pick([', and I look for what carries between them. ', '; together they make more sense than either alone. ']), comparison.id); } else add(pick(['I use this as a starting point, not a rule for every place. ', 'It is one piece; I keep adding to it. ']), e.id); break;
+      case 'skeptical': add(pick(uncertainty ? ['I can tell it, but I cannot tell you why it works. ', 'Do not take my word as the last one on it. ', 'I tell it; I do not swear to it. '] : ['It worked once. That does not make every explanation of it right. ', 'Once is not proof. ']), e.id); uncertainty = true; break;
+      case 'necessitarian': add(pick(e.success ? ['What I care about is that it worked, not who gets the credit. ', 'It worked. I never cared whose idea it was. '] : ['When it goes wrong I look at what we did before I look for someone to blame. ', 'Things fail. I look at the work first, not the person. ']), e.id); break;
+      case 'questioning': add(pick(uncertainty ? ['How would I know if I only believe it because I have heard it so often? ', 'How would I even know if I had it wrong? '] : ['Would we get that result again with the same sequence? ', 'I wonder if it would go the same way twice. ', 'Was it the sequence, or was it the day? ']), e.id); break;
+      case 'harmonizing': add(comparison && comparison.success !== e.success ? pick(['I have another memory that does not sit neatly beside this one; I would keep both. ', 'Another time it went the other way, and I do not try to make the two agree. ']) : pick(['I would rather agree on what we can than argue over every difference. ', 'There is no need to fight over it. ', 'We each tell it a little differently, and that is fine. ']), comparison?.id ?? e.id); break;
+      case 'synthetic': if (comparison && other) { add('It sits beside the time with '); person(other.id); add(pick([', and I look for what the two have in common. ', '; together they make more sense than either alone. ']), comparison.id); } else add(pick(['I take it as a start, not a rule for everywhere. ', 'It is one piece; I keep adding to it. ']), e.id); break;
       case 'dialectical':
-        if (comparison) add(comparison.success !== e.success ? pick(['And yet another attempt I remember ended differently. Which part are we leaving out? ', 'But I have seen it go the other way, so something here is missing. ']) : pick(['Another account returns to the same result, but agreement alone cannot tell me why. ', 'It went the same way again, and still I could not say why. ']), comparison.id);
-        else add(pick(['There is a difference between what happened and the sense I make of it now. ', 'What happened and what I make of it are not the same thing. ']), e.id);
+        if (comparison) add(comparison.success !== e.success ? pick(['And yet another attempt I remember ended differently. Which part are we leaving out? ', 'But I have seen it go the other way, so something here is missing. ']) : pick(['Another time it went the same way, and that still does not tell me why. ', 'It went the same way again, and still I could not say why. ']), comparison.id);
+        else add(pick(['What happened is one thing; what I make of it now is another. ', 'What happened and what I make of it are not the same thing. ']), e.id);
         break;
-      case 'hermeneutical': add(pick(!story.explanationHeld ? ['Perhaps what survived was the way of telling, rather than what first made it necessary. ', 'Maybe all that came down to me is the habit, not the need behind it. '] : ['Each time I return to it, I notice how much the teller shapes what I take from it. ', 'It changes a little every time I tell it. ']), e.id); uncertainty = true; break;
+      case 'hermeneutical': add(pick(!story.explanationHeld ? ['Maybe we only kept the habit and forgot the need behind it. ', 'Maybe all I was handed was the habit, not the reason. '] : ['Every time I hear it, it depends on who is telling it. ', 'It changes a little every time I tell it. ']), e.id); uncertainty = true; break;
     }
     // Reconstructive agency is a hypothetical transformation, never a new witness or event.
     if (lens.beta / 4 > r() && m === 'dialectical' && posit && posit.aboutId !== p.id) {
-      add('Sometimes I imagine '); person(posit.aboutId); add(' meant the difference, rather than stumbled into it. That is a suspicion I add, not something I saw. ', posit.id);
+      add('Sometimes I imagine '); person(posit.aboutId); add(' meant to do it, and did not just stumble on it. I did not see that; I only suspect it. ', posit.id);
     }
     if (lens.beta / 4 > r() && m === 'hermeneutical' && why) {
-      add('In a more fanciful telling, '); add(embodiedReferentPhrase(w, p.id, e.referent, concept), e.referent);
-      add(' seems to insist on its own way. I give it a will in the story; I cannot prove it has one. ');
+      add('When I tell it to the young, '); add(e.referent.startsWith('life:') ? referentName(w, p, e.referent, false, r) : embodiedReferentPhrase(w, p.id, e.referent, concept), e.referent);
+      add(' has a mind of its own and wants things its way. I know it does not, really. ');
     }
   }
   if (!sore && r() < 0.55) add(lines.close);
@@ -272,6 +273,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   else if (r() < 0.35) add(pick(bite > 0.5 ? ['That is all I will say on it. ', 'Make of it what you like. '] : trust > 0.6 ? ['Ask me again some time; it comes out differently. ', 'There, that is how I have it. '] : ['That is how I remember it, anyway. ', 'Or near enough. ']));
   // Preserve boundaries of clickable fragments while using the shared grammar cleanup.
   const clean = segments.map(s => ({ ...s, text: (/^\s/.test(s.text) ? ' ' : '') + cohereResponse(s.text) + (/\s$/.test(s.text) ? ' ' : '') }));
+  for (let i = 1; i < clean.length; i++) if (/[.!?,;:]$/.test(clean[i - 1]!.text) && /^[^\s.,;:!?]/.test(clean[i]!.text)) clean[i] = { ...clean[i]!, text: ' ' + clean[i]!.text };
+  for (let i = 0, said = ''; i < clean.length; said += clean[i]!.text, i++) if ((!said.trim() || /[.!?]\s*$/.test(said)) && /^\s*[a-z]/.test(clean[i]!.text)) clean[i] = { ...clean[i]!, text: clean[i]!.text.replace(/[a-z]/, c => c.toUpperCase()) };
   return { text: clean.map(s => s.text).join('').trim(), segments: clean, episode: e, game, actor, listener, referent, where,
     reading: { focus, stance, affect: voice.affect.type, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...deltas.flatMap(d => d.sourceIds)])] },
     repertoire: p.stories.length };
