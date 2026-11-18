@@ -2,6 +2,7 @@ import { ArrowLeft, BookOpen, GitBranch, Save, Activity, StepForward, RotateCw }
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { nativeAside } from '@/lib/native-voice';
+import { basinsOf, PULL_WORDS } from '@/lib/native-basins';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
@@ -65,6 +66,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const goPerson = (id: string) => { setAside(null); setPersonId(id); setStoryId(''); setRecordId(''); setTelling(0); setMemoryPage(0); };
   const concepts = useMemo(() => nativeConcepts(world), [world]);
   const held = useMemo(() => person ? personConcepts(world, person) : [], [world, person]);
+  const basins = useMemo(() => basinsOf(world), [world.ticks, world.people.length]), leans = Object.entries(basins);
   const [conceptFilter, setConceptFilter] = useState('');
   const [picked, setPicked] = useState<string[]>([]), [crafted, setCrafted] = useState('');
   const craftable = person ? [...concepts.values()].filter(c => ['organism', 'remains', 'ground', 'tool'].includes(c.kind) && c.siteIds.includes(person.siteId)).slice(0, 18) : [];
@@ -93,6 +95,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
     {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
     {<div className="native-layout">
       {worldMap && <section aria-label="Terrain"><Button variant="ghost" onClick={() => setTerrain(t => !t)}>{terrain ? 'Hide terrain' : 'Show terrain'}</Button>{worldMap && terrain && <Button variant="ghost" onClick={() => setOldAtlas(a => !a)}>{oldAtlas ? 'Hide old atlas' : 'Old atlas'}</Button>}{terrain && <IsoTerrain map={worldMap} world={world} personId={personId} onPerson={id => { setNaturalHistory(false); setDirectory(false); setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }} />}</section>}
+      {leans.some(([, l]) => l.length) && <details aria-label="What pulls at each place" className="mt-2"><summary>What pulls at each place</summary><ul>{world.sites.filter(x => leans.some(([id, l]) => id === x.id && l.length)).map(x => <li key={x.id}>{g_(x.name)}: {(basins[x.id] ?? []).slice(0, 2).map(l => PULL_WORDS[l.pull]).join(', ')}</li>)}</ul></details>}
       <section aria-label="Inhabited atlas" className="native-atlas">{(!worldMap || !terrain || oldAtlas) && <WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: id => { setNaturalHistory(false); setDirectory(false); setPersonId(id); setStoryId(''); setRecordId(''); setNotebook(false); }, onRecord: id => { setRecordId(id); setNotebook(false); }, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} />}{(!worldMap || !terrain || oldAtlas) && <div className="native-residents">{world.sites.map(site => <div key={site.id}><h2>{g_(site.name)}</h2><div className="flex flex-wrap gap-2">{peopleAt(site.id).map(p => <Button variant={p.id === personId ? 'default' : 'outline'} key={p.id} onClick={() => { setPersonId(p.id); setStoryId(''); setRecordId(''); setNotebook(false); }}>{g_(p.name)}</Button>)}</div></div>)}</div>}
         {person && <div className="native-craft" aria-label="Craft"><h2>Shape with {g_(person.name)}</h2>
           <p className="native-subtitle">Choose two or three things at {g_(world.sites.find(x => x.id === person.siteId)?.name ?? '')}.</p>
