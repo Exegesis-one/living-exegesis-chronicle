@@ -176,8 +176,15 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
   for (const q of props) {
     const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, rnd(q.seed, 1) * 6.28, q.seed);
-    if (q.kind === 'tree') { m.cyl(0, 0, 0, 0.5 * sc, 0.3 * sc, 4.2 * sc, [96, 70, 44], 5); m.blob(0, 5.2 * sc, 0, 2.6 * sc, 1.9 * sc, 2.6 * sc, c, 0.22, 6, 3, 1); m.blob(1.3 * sc, 4.4 * sc, 0.6 * sc, 1.7 * sc, 1.3 * sc, 1.7 * sc, mix(c, 0.9), 0.22, 6, 3, 2); if (q.fruit) m.blob(-0.8 * sc, 4.6 * sc, 1.5 * sc, 0.35, 0.35, 0.35, [196, 70, 52], 0.1, 5, 2, 3); }
-    else if (q.kind === 'bush') { m.blob(0, 0.9 * sc, 0, 1.5 * sc, 1.0 * sc, 1.5 * sc, c, 0.24, 6, 3, 1); m.blob(0.9 * sc, 0.7 * sc, 0.5 * sc, 1.0 * sc, 0.7 * sc, 1.0 * sc, mix(c, 1.1), 0.24, 6, 3, 2); if (q.fruit) m.blob(0.2, 1.3 * sc, 1.2 * sc, 0.3, 0.3, 0.3, [214, 160, 60], 0.1, 5, 2, 3); }
+    if (q.kind === 'tree') {
+      // A trunk with a lean, and a canopy of several lumps heaped in tiers: how wide and how many follow how branched the kind is, each lump lighter toward the top, so the light reads in steps.
+      const br = q.shape ?? 0.5, lx = (rnd(q.seed, 20) - 0.5) * 0.9 * sc, lz = (rnd(q.seed, 21) - 0.5) * 0.9 * sc, n = 4 + Math.round(3 * br);
+      m.limb([0, 0, 0], [lx, 4.6 * sc, lz], 0.55 * sc, 0.3 * sc, [96, 70, 44], 5); m.limb([lx, 4.6 * sc, lz], [lx * 1.6, 6.0 * sc, lz * 1.6], 0.3 * sc, 0.18 * sc, [88, 64, 40], 5);
+      for (let k = 0; k < n; k++) { const a = 6.283 * k / n + rnd(q.seed, 30 + k) * 0.7, tier = k % 3, r = (0.6 + (1.1 + 1.5 * br) * rnd(q.seed, 40 + k)) * sc * (tier === 2 ? 0.5 : 1), h = (4.1 + 1.0 * tier + 0.5 * rnd(q.seed, 50 + k)) * sc, z = (1.35 + 0.75 * rnd(q.seed, 60 + k)) * sc;
+        m.blob(lx + Math.cos(a) * r, h, lz + Math.sin(a) * r, z, z * 0.72, z, mix(c, 0.82 + 0.13 * tier), 0.3, 6, 3, 1 + k); }
+      m.blob(lx * 1.5, 6.5 * sc, lz * 1.5, 1.5 * sc, 1.05 * sc, 1.5 * sc, mix(c, 1.08), 0.28, 6, 3, 20);
+      if (q.fruit) m.blob(-0.8 * sc, 4.6 * sc, 1.5 * sc, 0.35, 0.35, 0.35, [196, 70, 52], 0.1, 5, 2, 3); }
+    else if (q.kind === 'bush') { const n = 3 + Math.round(2 * (q.shape ?? 0.5)); for (let k = 0; k < n; k++) { const a = 6.283 * k / n + rnd(q.seed, 70 + k) * 0.8, r = (0.5 + 0.8 * rnd(q.seed, 80 + k)) * sc, z = (0.8 + 0.5 * rnd(q.seed, 90 + k)) * sc; m.blob(Math.cos(a) * r, 0.7 * sc + 0.3 * k * 0.3 * sc, Math.sin(a) * r, z, z * 0.7, z, mix(c, 0.86 + 0.07 * (k % 3)), 0.3, 6, 3, 1 + k); } if (q.fruit) m.blob(0.2, 1.3 * sc, 1.2 * sc, 0.3, 0.3, 0.3, [214, 160, 60], 0.1, 5, 2, 3); }
     else if (q.kind === 'tuft') for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(q.seed, i); m.cyl(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 0.18, 0.02, (1.3 + 0.6 * rnd(q.seed, i + 5)) * sc, mix(c, 0.9 + 0.3 * rnd(q.seed, i + 9)), 4); }
     else if (q.kind === 'reed') for (let i = 0; i < 3; i++) m.cyl(i * 0.35 - 0.3, 0, (i % 2) * 0.3, 0.1, 0.03, (2.6 + i * 0.5) * sc, c, 4);
     else if (q.kind === 'rock') m.blob(0, 0.5 * sc, 0, 1.4 * sc, 0.9 * sc, 1.2 * sc, c, 0.24, 6, 3, 1);
