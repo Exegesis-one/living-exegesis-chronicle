@@ -16,6 +16,7 @@ import { loadWorldManifest, type WorldManifest } from '@/lib/static-worlds';
 import { ScholarNotebook } from './ScholarNotebook';
 import { familiesOf } from '@/lib/native-families';
 import { PersonHistory } from './PersonHistory';
+import { openingOf } from '@/lib/native-opening';
 import { combineMaterials, injectArtifact } from '@/lib/crafting-engine';
 import { settlementTensions, tensionWord } from '@/lib/settlement-tension';
 import { saveNativeWorld } from '@/lib/native-storage';
@@ -53,8 +54,9 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
   const glossForm = (units: readonly string[]) => rawGlossForm(units, profile);
   const [storyId, setStoryId] = useState(''), [recordId, setRecordId] = useState(''), [notebook, setNotebook] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
   const person = world.people.find(p => p.id === personId), story = person?.stories.find(s => s.id === storyId) ?? person?.stories.filter(s => s.kind === 'witnessed').at(-1);
-  const [telling, setTelling] = useState(0), [memoryPage, setMemoryPage] = useState(0), [aside, setAside] = useState<{ id: string; n: number; from?: string } | null>(null);
+  const [stage, setStage] = useState(0), [telling, setTelling] = useState(0), [memoryPage, setMemoryPage] = useState(0), [aside, setAside] = useState<{ id: string; n: number; from?: string } | null>(null);
   const reply = useMemo(() => person && aside ? nativeAside(world, person, aside.id, aside.n, aside.from) : null, [world, person, aside]);
+  const opening = useMemo(() => person ? openingOf(world, person, telling) : null, [world, person, telling]);
   const account = useMemo(() => person && story ? nativeAccount(world, person, story, telling) : null, [world, person, story, telling]);
   const record = world.records.find(n => n.id === recordId) ?? world.descent.records.find(n => n.id === recordId);
   const episode = world.episodes.find(e => e.id === recordId);
@@ -70,7 +72,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
   const nameOf = (id: string) => world.people.find(p => p.id === id)?.name ?? world.descent.lexicon.find(l => l.referent === id)?.form.units.join(' ') ?? id;
   const positHit = world.people.flatMap(h => (h.posits ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
   const etioHit = world.people.flatMap(h => (h.etiologies ?? []).map(x => ({ h, x }))).find(({ x }) => x.id === recordId);
-  const goPerson = (id: string) => { setAside(null); setPersonId(id); setStoryId(''); setRecordId(''); setTelling(0); setMemoryPage(0); };
+  const goPerson = (id: string) => { setStage(0); setAside(null); setPersonId(id); setStoryId(''); setRecordId(''); setTelling(0); setMemoryPage(0); };
   const concepts = useMemo(() => nativeConcepts(world), [world]);
   const held = useMemo(() => person ? personConcepts(world, person) : [], [world, person]);
   const basins: Record<string, Lean[]> = useMemo(() => basinsOf(world), [world.ticks, world.people.length]), leans: [string, Lean[]][] = Object.entries(basins);
@@ -142,6 +144,10 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
           </div> : reply && aside ? <div aria-label="Reply"><Button variant="ghost" onClick={() => setAside(null)}><ArrowLeft size={15} /> Back to the telling</Button>
             <p className="native-speech">{reply.segments.map((seg, i) => seg.target && seg.target !== person.id ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => setAside({ id: seg.target ?? '', n: 0, ...(aside ? { from: aside.id } : {}) })}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setAside(a => a && { ...a, n: a.n + 1 })}><RotateCw size={14} /> Ask more</Button>{world.people.some(o => o.id === aside.id && o.id !== person.id) && <Button variant="ghost" onClick={() => goPerson(aside.id)}>Listen to them instead</Button>}<Button variant="ghost" onClick={() => { setRecordId(aside.id); setAside(null); }}><GitBranch size={14} /> Examine evidence</Button></div></div>
+          : opening && !opening.skipped && !storyId && stage < 2 ? <div aria-label="Opening" className="grid gap-3">
+            <p className="native-speech">{[...opening.probe, ...(stage >= 1 ? opening.segments : [])].map((seg, i) => seg.target ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0 }); }}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
+            <div className="flex flex-wrap gap-2">{stage === 0 ? <><Button variant="outline" onClick={() => setStage(1)}>Answer them</Button><Button variant="ghost" onClick={() => setStage(2)}>Say nothing, ask about the work</Button></> : <><Button variant="outline" onClick={() => setStage(2)}>Ask what they know</Button><Button variant="ghost" onClick={() => { setStage(0); setTelling(n => n + 1); }}><RotateCw size={14} /> Start again</Button></>}</div>
+          </div>
           : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0, ...(aside ? { from: aside.id } : {}) }); }}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button><Button variant="ghost" onClick={() => setTelling(n => n + 1)}><RotateCw size={14} /> Tell me another way</Button></div>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
