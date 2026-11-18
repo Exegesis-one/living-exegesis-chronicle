@@ -112,6 +112,14 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
 export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void }) {
   const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number } | null>(null);
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
+  // Opens close in on the most populated settlement, so only that ground has to load; "Whole world" widens it again.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !world) return; const pts: { tx: number; ty: number }[] = folk.length ? folk : stands.map(x => x.shelter); if (!pts.length) return;
+    opened.current = true; let best = pts, top = 0;
+    for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
+    setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length) });
+  }, [world, folk, stands]);
   const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
     {place ? <TerritoryView map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}

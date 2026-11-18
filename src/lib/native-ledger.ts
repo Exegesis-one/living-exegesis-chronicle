@@ -19,6 +19,7 @@ export function pickWorthy<T extends string>(xs: readonly T[], p: NativePerson, 
   const ws = xs.map(k => BASE + (1 - CURIOUS.shift * cur) * worthOf(p, k) + CURIOUS.shift * cur * 0.4 * Math.log1p(p.ledger?.[k]?.n ?? 0)); let x = u * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
+import { noteFirst } from './native-journey';
 export const ledgerOf = (p: NativePerson) => (p.ledger ??= {});
 export const cloneLedger = (l: Record<string, Seen> | undefined) => l && Object.fromEntries(Object.entries(l).map(([k, s]) => [k, { ...s, at: { ...s.at } }]));
 
@@ -29,6 +30,7 @@ export function sense(w: NativeCivilization, site: string, env: readonly string[
     if (!here(p)) continue; const led = ledgerOf(p), took = p.id === e.actor || p.id === e.listener;
     for (const k of env) {
       if (goneSet.has(k)) continue; const s = (led[k] ??= { n: 0, t0: w.ticks, t1: w.ticks, at: {}, fed: 0, work: 0, ok: 0 });
+      if (s.at[site] === undefined) noteFirst(w, p, site, k);
       s.n++; s.t1 = w.ticks; s.at[site] = (s.at[site] ?? 0) + 1;
       if (took) { if (fed && fareSet.has(k)) s.fed++; if (k === e.referent) { s.work++; if (e.success) s.ok++; } }
     }

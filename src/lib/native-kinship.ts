@@ -11,6 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
+import { journeyStep } from './native-journey';
 import { shapeAttachment, fadeCharacter, attachOf } from './native-psyche';
 import { TAKINGS_ENABLED, LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, noteLife, craftOf, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
@@ -96,7 +97,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   const rp = w.descent.reproduction; if (!rp) return;
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
   const a = stateOf(w, A), b = stateOf(w, B), day = dayOf(w), liv = living(w), here = (id: string) => liv.filter(x => x.siteId === id).length;
-  stepEcology(w); enforceBudget(w);
+  stepEcology(w); enforceBudget(w); journeyStep(w);
   const er = rng(hash(`${w.descent.seed}:eco:${w.ticks}`));
   hungerSlights(w, a, b, e, er); confront(w, a, b, e, er);
   if (e.success) wearByUse(w, a, b, e.referent, er);
