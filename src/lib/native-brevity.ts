@@ -3,6 +3,7 @@
 //  - Confusion: two people of one place whose names are near enough to be mistaken are told apart: the one less spoken of takes a marker from whom they came (their parent's first unit).
 // A change holds only if it does not make the name too like another's at the place; each is recorded, with what the name was. Bounded engine posits; draws from their own stream; nothing is assigned.
 import { hash } from './library';
+import { numeral } from './native-counting';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 
 export const BREVITY = { on: false, CLIP: 0.05, TELL: 0.25, SAME: 0.78, ASK: 8, MAX: 4 };
@@ -36,6 +37,9 @@ export function stepBrevity(w: NativeCivilization, tick: number) {
   for (const mates of bySite.values()) {
     const others = (p: NativePerson, to: string[]) => mates.filter(q => q.id !== p.id).reduce((a, q) => Math.max(a, nameLikeness(to, units(q.name))), 0);
     // Economy
+    // Counting: once the people can say a number, a name that is a run of one unit said over is said as the unit and how many.
+    for (const p of mates) { const us = units(p.name); let i = 0; while (i < us.length && us[i] === us[0]) i++; if (i < 3 || us.length !== i) continue; const num = numeral(w, i); if (!num || 1 + num.length >= i || u(seed, 'cnt', p.id, tick) >= 0.5) continue;
+      const to = [us[0]!, ...num]; if (!taken.has(to.join(' ')) && others(p, to) < BREVITY.SAME) change(p, to, 'shortened'); }
     for (const p of mates) { const us = units(p.name); if (us.length < 3) continue; const n = spoken(p), press = (n / (n + BREVITY.ASK)) * Math.min(1, (us.length - 2) / 2 + 0.3);
       if (u(seed, 'clip', p.id, tick) >= BREVITY.CLIP * press * 4) continue; const to = us.filter((_, i) => i !== dropIndex(us, u(seed, 'clipat', p.id, tick))); if (to.length < 2 || taken.has(to.join(' ')) || others(p, to) >= BREVITY.SAME) continue; change(p, to, 'shortened'); }
     // Confusion
