@@ -5,5 +5,6 @@ import { PREP } from './native-preparation';
 import { INTOX } from './native-intoxicant';
 import { FLORA } from './native-flora';
 import { SHELTER } from './native-shelter';
+import { APPEAR } from './native-appearance';
 /** Switch on the rich radiation and every ecology system (foraging, fire, preparation, intoxicants, flora, shelter). Worlds baked with them carry `systems: true`. */
-export function enableSystems() { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; }
+export function enableSystems() { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; }

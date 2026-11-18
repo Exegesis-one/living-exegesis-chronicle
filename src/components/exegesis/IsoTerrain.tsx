@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { GlobeTerrain } from './GlobeTerrain';
@@ -30,7 +31,7 @@ export function useWorldMap(seed: number) {
 
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
 export interface Stand { shelter: Shelter; features: string[] }
-export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter }
+export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance }
 const stateAt = (w: NativeCivilization, t: number) => {
   const when = new Map<string, number>(); for (const r of w.records) if (r.process.includes(' made at a ')) when.set(r.id, r.step);
   const out: Stand[] = []; for (const s of Object.values(w.shelters?.at ?? {})) { if (s.since > t) continue; out.push({ shelter: s, features: s.features.filter(f => (when.get(`${s.id}:${f}`) ?? 0) <= t) }); }
@@ -70,10 +71,10 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
   const stands: Stand[] = useMemo(() => world ? stateAt(world, T) : [], [world, T]);
   const folk: Folk[] = useMemo(() => {
     if (!world) return [];
-    const sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
+    const looks = looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
     return world.people.filter(p => (p.bornAt ?? 0) <= T && (p.diedAt === undefined || p.diedAt > T)).flatMap(p => {
       const home: Shelter | undefined = p.home ? sh.get(p.home) : undefined, at: { tx: number; ty: number } | undefined = home ?? site.get(p.siteId); if (!at) return [];
-      return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, ...(home ? { home } : {}) }];
+      return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, app: lookAt(p, looks.get(p.id), T), ...(home ? { home } : {}) }];
     });
   }, [world, stands, map, T]);
   return { stands, folk };

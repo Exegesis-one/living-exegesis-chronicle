@@ -1,11 +1,12 @@
 import type { Territory } from './native-territory';
 import type { Shelter } from './native-shelter';
+import { PAINT, skinColour, coatColour, type Appearance } from './native-appearance';
 // The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
 // Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
 // Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
 type V3 = [number, number, number]; type RGB = [number, number, number];
 export interface PlaceIn { shelter: Shelter; features: string[] }
-export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter }
+export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance }
 export interface Models { pos: Float32Array; col: Uint8Array; count: number; people: { id: string; gx: number; gy: number; gz: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
@@ -57,14 +58,27 @@ class Mesh {
 
 const STONE: RGB = [128, 124, 118], TIMBER: RGB = [128, 92, 56], EARTH: RGB = [158, 118, 78], THATCH: RGB = [196, 164, 82], BOUND: RGB = [110, 80, 52], DARK: RGB = [14, 12, 10], LEAF: RGB = [58, 112, 46];
 
-function person(m: Mesh, id: string, scale = 1) {
-  const r = (i: number) => rnd(id, i), skin: RGB = mix([226, 178, 140], 0.62 + 0.55 * r(1)), hair: RGB = mix([70, 48, 30], 0.35 + 1.6 * r(2)), tunic: RGB = mix([[150, 120, 80], [110, 120, 90], [140, 90, 70], [120, 110, 130], [170, 150, 100]][Math.floor(r(3) * 5)] as RGB, 0.85 + 0.3 * r(4)), legs: RGB = mix([90, 70, 52], 0.8 + 0.4 * r(5)), H = 3.1 * scale * (0.92 + 0.16 * r(6));
-  const u = H / 3.1;
-  m.box(-0.5 * u, 0, -0.22 * u, -0.06 * u, 1.45 * u, 0.22 * u, legs); m.box(0.06 * u, 0, -0.22 * u, 0.5 * u, 1.45 * u, 0.22 * u, legs);
-  m.box(-0.58 * u, 1.45 * u, -0.3 * u, 0.58 * u, 2.5 * u, 0.3 * u, tunic);
-  m.box(-0.9 * u, 1.55 * u, -0.18 * u, -0.58 * u, 2.45 * u, 0.18 * u, mix(tunic, 0.9)); m.box(0.58 * u, 1.55 * u, -0.18 * u, 0.9 * u, 2.45 * u, 0.18 * u, mix(tunic, 0.9));
+/** One person: body surface from their heredity, coat cut or grown, marks, and only the dress their world's ways have reached. Nothing is chosen here; it is all read from the record (native-appearance.ts). */
+function person(m: Mesh, id: string, app?: Appearance) {
+  const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, length: 1, paint: undefined, wear: undefined }, H = 3.1 * (0.97 + 0.06 * rnd(id, 6)), u = H / 3.1;
+  const skin = skinColour(A.pigment), coatC = coatColour(A.tone), body: RGB = [skin[0] + (coatC[0] - skin[0]) * Math.max(0, A.coat - 0.45) * 1.4, skin[1] + (coatC[1] - skin[1]) * Math.max(0, A.coat - 0.45) * 1.4, skin[2] + (coatC[2] - skin[2]) * Math.max(0, A.coat - 0.45) * 1.4];
+  const paint = A.paint ? PAINT[A.paint] : undefined, wear = A.wear;
+  const cloth: RGB = wear === 'hide wrap' ? [118, 84, 56] : wear === 'bark wrap' ? [112, 88, 62] : wear === 'woven mantle' ? [176, 150, 98] : [190, 160, 100];
+  m.box(-0.5 * u, 0, -0.22 * u, -0.06 * u, 1.45 * u, 0.22 * u, body); m.box(0.06 * u, 0, -0.22 * u, 0.5 * u, 1.45 * u, 0.22 * u, body);
+  m.box(-0.58 * u, 1.45 * u, -0.3 * u, 0.58 * u, 2.5 * u, 0.3 * u, body);
+  m.box(-0.9 * u, 1.55 * u, -0.18 * u, -0.58 * u, 2.45 * u, 0.18 * u, mix(body, 0.94)); m.box(0.58 * u, 1.55 * u, -0.18 * u, 0.9 * u, 2.45 * u, 0.18 * u, mix(body, 0.94));
   m.box(-0.12 * u, 2.5 * u, -0.12 * u, 0.12 * u, 2.65 * u, 0.12 * u, skin);
-  m.blob(0, 2.95 * u, 0, 0.4 * u, 0.42 * u, 0.4 * u, skin, 0.05, 7, 4, 1); m.blob(0, 3.08 * u, -0.05 * u, 0.43 * u, 0.34 * u, 0.43 * u, hair, 0.08, 7, 3, 2);
+  // Dress: only what the world has come to.
+  if (wear === 'hide wrap' || wear === 'bark wrap') { m.box(-0.64 * u, 1.1 * u, -0.34 * u, 0.64 * u, 2.2 * u, 0.34 * u, cloth); m.box(-0.64 * u, 2.0 * u, -0.34 * u, 0.2 * u, 2.5 * u, 0.34 * u, mix(cloth, 0.9)); }
+  else if (wear === 'fibre skirt') { m.cyl(0, 0.85 * u, 0, 0.78 * u, 0.58 * u, 0.7 * u, cloth, 8); }
+  else if (wear === 'woven mantle') { m.box(-0.7 * u, 1.4 * u, -0.38 * u, 0.7 * u, 2.55 * u, 0.38 * u, cloth); for (let i = 0; i < 4; i++) m.box(-0.71 * u, (1.55 + i * 0.28) * u, -0.39 * u, 0.71 * u, (1.65 + i * 0.28) * u, 0.39 * u, mix(cloth, 0.62)); m.box(-0.4 * u, 0.7 * u, -0.28 * u, 0.4 * u, 1.4 * u, 0.28 * u, mix(cloth, 0.9)); }
+  // Marks on the skin, in what the ground gave.
+  if (paint) { m.box(-0.59 * u, 2.1 * u, 0.29 * u, 0.59 * u, 2.2 * u, 0.32 * u, paint); m.box(-0.35 * u, 0.2 * u, 0.2 * u, -0.1 * u, 0.55 * u, 0.24 * u, paint); m.box(0.1 * u, 0.2 * u, 0.2 * u, 0.35 * u, 0.55 * u, 0.24 * u, paint); }
+  m.blob(0, 2.95 * u, 0, 0.4 * u, 0.42 * u, 0.4 * u, skin, 0.05, 7, 4, 1);
+  if (paint) m.box(-0.38 * u, 2.9 * u, 0.3 * u, 0.38 * u, 3.0 * u, 0.42 * u, paint);
+  // The coat on the head: how much the lineage grew, how long since it was cut, how tightly it curls.
+  const grown = A.coat * A.length; if (grown > 0.08) { const hair = coatC, j = 0.06 + 0.3 * A.curl; m.blob(0, 3.08 * u, -0.04 * u, (0.43 + 0.22 * A.curl * grown) * u, (0.2 + 0.28 * grown) * u, (0.43 + 0.2 * A.curl * grown) * u, hair, j, 7, 3, 2);
+    if (grown > 0.45 && A.curl < 0.6) m.box(-0.34 * u, (2.95 - 1.0 * grown) * u, -0.42 * u, 0.34 * u, 3.05 * u, -0.2 * u, mix(hair, 0.9)); }
 }
 
 function dim(s: Shelter) { const w = Math.min(11, 5.5 + s.room * 0.55); return { w, d: Math.max(4.2, w * 0.78) }; }
@@ -150,7 +164,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     if (home) { const d = home.d / 2 + 2.4 + (c % 3) * 1.4, spread = (c - 1) * 1.6; gx = home.gx + Math.sin(home.yaw) * d + Math.cos(home.yaw) * spread; gz = home.gz + Math.cos(home.yaw) * d - Math.sin(home.yaw) * spread; yaw = home.yaw + Math.PI + (rnd(q.id, 3) - 0.5) * 0.8; }
     else { const [cx, cz] = tileOf(q), [ox, oz] = spiral(c + 1, 2.6); gx = cx + ox; gz = cz + oz; yaw = rnd(q.id, 3) * Math.PI * 2; }
     if (!inside(gx, gz)) continue; let y = ground(gx, gz); if (y < sea + 0.2) { const [cx, cz] = home ? [home.gx, home.gz] : tileOf(q); gx = cx + (gx - cx) * 0.4; gz = cz + (gz - cz) * 0.4; y = ground(gx, gz); }
-    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); person(m, q.id); peopleOut.push({ id: q.id, gx, gy: y, gz });
+    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); person(m, q.id, q.app); peopleOut.push({ id: q.id, gx, gy: y, gz });
   }
   return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), count: m.pos.length / 6, people: peopleOut, places };
 }
