@@ -9,8 +9,8 @@ import { startFlow, stepFlow, PROLOGUE_SECONDS } from './primordial-flow';
 import { settleTerrain, placeLineages, foundSiteCells, type Terrain, type TerrainCell } from './world-canvas';
 import { planGeology, terrainAt } from './geology';
 import { hash } from './library';
-import { drain, erode } from './native-erosion';
-import { climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
+import { EROS, drain, erode } from './native-erosion';
+import { CLIM, climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
 import type { NativeCivilization } from './native-civilization';
 
 export const MAP = { size: 96, riverAt: 0.012, blend: 3, erode: true };
@@ -37,6 +37,28 @@ export const LAYERS: readonly Layer[] = ['soil', 'clay', 'sand', 'gravel', 'bedr
 const cache = new WeakMap<object, WorldMap>();
 const groundOf = (w: NativeCivilization): Terrain => { const seed = w.descent.seed; let f = startFlow(seed); while (f.time < PROLOGUE_SECONDS) f = stepFlow(f, 1 / 30); return terrainAt(settleTerrain(f), planGeology(settleTerrain(f), w.descent.pav, seed), 1); };
 
+function fineClimate(c: { n: number; S: number; height: Float32Array; sea: Uint8Array; seaLevel: number; seed: number; pav: unknown }) {
+  const { n, S, height, sea } = c, m = n / S, M = m * m, hC = new Float32Array(M), seaC = new Uint8Array(M);
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { let h = 0, sc = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = (j * S + y) * n + i * S + x; h += height[k]!; sc += sea[k]!; } hC[j * m + i] = h / (S * S); seaC[j * m + i] = sc * 2 > S * S ? 1 : 0; }
+  const base = climateOf({ n: m, height: hC, sea: seaC, seaLevel: c.seaLevel, seed: c.seed, pav: c.pav as never }), N = n * n;
+  const up = (a: Float32Array, i: number, j: number) => { const fu = (i + 0.5) / S - 0.5, fv = (j + 0.5) / S - 0.5, x0 = Math.max(0, Math.min(m - 1, Math.floor(fu))), y0 = Math.max(0, Math.min(m - 1, Math.floor(fv))), x1 = Math.min(m - 1, x0 + 1), y1 = Math.min(m - 1, y0 + 1), tx = Math.max(0, Math.min(1, fu - x0)), ty = Math.max(0, Math.min(1, fv - y0));
+    return a[y0 * m + x0]! * (1 - tx) * (1 - ty) + a[y0 * m + x1]! * tx * (1 - ty) + a[y1 * m + x0]! * (1 - tx) * ty + a[y1 * m + x1]! * tx * ty; };
+  let lo = Infinity, hi = -Infinity; for (let k = 0; k < M; k++) if (!seaC[k]) { lo = Math.min(lo, hC[k]!); hi = Math.max(hi, hC[k]!); } const bs = seaC.some(v => v) ? Math.min(lo, c.seaLevel) : lo;
+  const alt = new Float32Array(N), temp = new Float32Array(N), rain = new Float32Array(N), aridity = new Float32Array(N), swing = new Float32Array(N);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, a = sea[k] ? 0 : Math.max(0, Math.min(1, (height[k]! - bs) / Math.max(1e-6, hi - bs))), a0 = up(base.alt, i, j);
+    alt[k] = a; temp[k] = Math.max(0, Math.min(1, up(base.temp, i, j) - CLIM.LAPSE * (a - a0))); rain[k] = up(base.rain, i, j); aridity[k] = sea[k] ? 1 : up(base.aridity, i, j); swing[k] = up(base.swing, i, j); }
+  return { alt, temp, swing, rain, aridity, windDeg: base.windDeg, dir: base.dir };
+}
+
+/** Relief finer than the cells: octaves of value noise whose size and sharpness follow the rock (hard and uplifted rock is steep and ridged, soft rock gentle). Deterministic in the seed and the position. */
+const vn = (seed: number, x: number, y: number, o: number) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), h = (a: number, b: number) => (hash(`${seed}:r${o}:${a}:${b}`) % 10007) / 10007;
+  return h(xi, yi) * (1 - sx) * (1 - sy) + h(xi + 1, yi) * sx * (1 - sy) + h(xi, yi + 1) * (1 - sx) * sy + h(xi + 1, yi + 1) * sx * sy; };
+function reliefAt(seed: number, u: number, v: number, c: TerrainCell, S: number): number {
+  const hard = c.substrate?.hardness ?? 0.4, lift = c.rock === 'orogen' || c.rock === 'volcano' ? 1 : 0, amp = 0.006 + 0.022 * hard + 0.03 * lift, ridge = 0.3 + 0.7 * hard;
+  let sum = 0, a = 1, f = 0.9; for (let o = 0; o < 6 && f <= Math.max(1.2, S / 3); o++) { const n = vn(seed, u * f, v * f, o), r = 1 - Math.abs(2 * n - 1); sum += a * ((1 - ridge) * (n - 0.5) * 2 + ridge * (r - 0.5) * 2); a *= 0.52; f *= 2.1; }
+  return amp * sum * 0.6;
+}
+
 export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const hit = cache.get(w.descent.radiation.nodes); if (hit && hit.w === size) return hit;
   const t = groundOf(w), cells = t.cells, n = size, N = n * n, seed = w.descent.seed;
@@ -46,21 +68,28 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const eMin = Math.min(...cells.map(c => c.elev)), eMax = Math.max(...cells.map(c => c.elev)), ev = (c: TerrainCell) => (c.elev - eMin) / Math.max(1e-9, eMax - eMin);
   // Height and wetness blend the nearest cells by closeness, so ground rolls between them instead of stepping; the cell nearest owns the tile.
   const near: { c: TerrainCell; d: number }[] = [];
+  // Finer than the simulation's own map: look only at cells near each tile (a bucket grid), and add fine relief whose roughness follows the rock.
+  const S = n / MAP.size, fine = S > 1, rMax = Math.max(...cells.map(c => c.r)), gx = Math.max(1, Math.ceil((x1 - x0) / rMax)), gy = Math.max(1, Math.ceil((y1 - y0) / rMax)), grid: TerrainCell[][] = fine ? Array.from({ length: gx * gy }, () => []) : [];
+  const bucket = (x: number, y: number) => [Math.max(0, Math.min(gx - 1, Math.floor((x - x0) / rMax))), Math.max(0, Math.min(gy - 1, Math.floor((y - y0) / rMax)))] as const;
+  if (fine) for (const c of cells) { const [bx, by] = bucket(c.x, c.y); grid[by * gx + bx]!.push(c); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const px = x0 + (i + 0.5) * sx, py = y0 + (j + 0.5) * sy; near.length = 0;
-    for (const c of cells) { const d = Math.hypot(px - c.x, py - c.y) / c.r; near.push({ c, d }); }
+    if (fine) { const [bx, by] = bucket(px, py); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const gxx = bx + dx, gyy = by + dy; if (gxx < 0 || gyy < 0 || gxx >= gx || gyy >= gy) continue; for (const c of grid[gyy * gx + gxx]!) near.push({ c, d: Math.hypot(px - c.x, py - c.y) / c.r }); } }
+    if (near.length < MAP.blend) { near.length = 0; for (const c of cells) { const d = Math.hypot(px - c.x, py - c.y) / c.r; near.push({ c, d }); } }
     near.sort((a, b) => a.d - b.d); const k = near.slice(0, MAP.blend); let wsum = 0, hh = 0, ww = 0, sea = 0;
     for (const { c, d } of k) { const wt = 1 / (0.15 + d * d); wsum += wt; hh += wt * ev(c); ww += wt * c.moist; sea += wt * (c.sea ? 1 : 0); }
     const o = near[0]!, idx = j * n + i, noise = ((hash(`${seed}:tile:${i}:${j}`) % 1000) / 1000 - 0.5) * 0.02;
-    height[idx] = Math.max(0, Math.min(1, hh / wsum + noise)); wet[idx] = ww / wsum; cellA[idx] = o.c.id; seaA[idx] = sea / wsum > 0.5 ? 1 : 0;
+    const rel = fine ? reliefAt(seed, i / S, j / S, o.c, S) : 0; height[idx] = Math.max(0, Math.min(1, hh / wsum + noise + rel)); wet[idx] = ww / wsum; cellA[idx] = o.c.id; seaA[idx] = sea / wsum > 0.5 ? 1 : 0;
   }
   const seaLevel = (() => { const sorted = [...height].filter((_, i) => seaA[i]).sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length * 0.9)]! : 0; })();
   // The ground is worn by water over time (native-erosion.ts): valleys cut, ranges held up, hard rock left in faces, silt laid on low flat ground and at river mouths.
   const hard = new Float32Array(N), upl = new Uint8Array(N), rainA = new Float32Array(N); for (let i = 0; i < N; i++) { const c = cells[cellA[i]!]!; hard[i] = c.substrate?.hardness ?? 0.4; upl[i] = c.rock === 'orogen' || c.rock === 'volcano' ? 1 : 0; rainA[i] = Math.min(1, 0.3 + c.moist); }
-  const eroded = MAP.erode ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA }) : undefined;
+  const eroded = MAP.erode ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA, scale: Math.sqrt(S), steps: Math.round(EROS.steps * Math.sqrt(S)) }) : undefined;
   const dr = drain(height, seaA, n), filled = dr.filled, accA = dr.acc;
   const maxAcc = Math.max(...accA);
-  const clim = climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
+  // Climate is a large-scale thing: on a finer grid it is worked out on the 96-tile map from block-averaged ground, then spread smoothly over the fine tiles, with each tile's own height
+  // adjusting its temperature and altitude. (Moisture swept tile by tile would change with the tile count, and noise peaks would drag every altitude down.)
+  const clim = fine ? fineClimate({ n, S, height, sea: seaA, seaLevel, seed, pav: w.descent.pav }) : climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
   const brine = (w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation === 'evaporite-brine';
   for (let i = 0; i < N; i++) {
     const c = cells[cellA[i]!]!, flowW = Math.min(1, Math.log1p(accA[i]!) / Math.log1p(maxAcc)), lake = filled[i]! - height[i]! > 0.004;

@@ -23,19 +23,20 @@ export function drain(height: Float32Array, sea: Uint8Array, n: number): Drain {
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (to[i]! >= 0) acc[to[i]!]! += acc[i]!; }
   return { filled, to, order, acc };
 }
-export interface ErosionIn { n: number; height: Float32Array; sea: Uint8Array; hardness: Float32Array; uplift: Uint8Array; rain: Float32Array }
+/** `scale` is how many tiles here make one tile of the 96-tile map the rates were set for: slopes are read per coarse tile and flow counts per coarse area, so a finer grid wears the same way, not less. */
+export interface ErosionIn { n: number; height: Float32Array; sea: Uint8Array; hardness: Float32Array; uplift: Uint8Array; rain: Float32Array; scale?: number; steps?: number }
 export interface Eroded { carved: Float32Array; laid: Float32Array; cliff: Uint8Array; steps: number }
 /** Wear `height` in place. Returns what was cut, what was laid down, and where hard rock stands in a face. */
 export function erode(c: ErosionIn): Eroded {
-  const { n, height, sea, hardness, uplift, rain } = c, N = n * n, carved = new Float32Array(N), laid = new Float32Array(N), start = Float32Array.from(height);
+  const { n, height, sea, hardness, uplift, rain } = c, S = c.scale ?? 1, steps = c.steps ?? EROS.steps, N = n * n, carved = new Float32Array(N), laid = new Float32Array(N), start = Float32Array.from(height);
   const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-  for (let step = 0; step < EROS.steps; step++) {
+  for (let step = 0; step < steps; step++) {
     const d = drain(height, sea, n), sed = new Float32Array(N), dh = new Float32Array(N);
     // stream power cuts the bed; the cut rock becomes sediment carried downstream
     for (let k = d.order.length - 1; k >= 0; k--) {
       const i = d.order[k]!, j = d.to[i]!; if (sea[i] || j < 0) continue;
-      const slope = Math.max(0, height[i]! - height[j]!), soft = 1 - 0.8 * hardness[i]!, cut = Math.min(slope * 0.5, EROS.K * soft * Math.pow(d.acc[i]! / 40, EROS.M) * (0.4 + 0.6 * rain[i]!) * slope * 6);
-      dh[i]! -= cut; carved[i]! += cut; sed[i]! += cut;
+      const slope = Math.max(0, height[i]! - height[j]!) * S, soft = 1 - 0.8 * hardness[i]!, cut = Math.min(slope * 0.5, EROS.K * soft * Math.pow(d.acc[i]! / (40 * S * S), EROS.M) * (0.4 + 0.6 * rain[i]!) * slope * 6);
+      const cutH = cut / S; dh[i]! -= cutH; carved[i]! += cutH; sed[i]! += cutH;
       // sediment already arriving is laid down where the water slows (little slope) or reaches the sea
       const inflow = sed[i]!, settle = sea[j] ? 1 : Math.max(0, 1 - slope / 0.04);
       if (j >= 0) { const drop = inflow * EROS.DEPOSIT * settle; dh[i]! += drop; laid[i]! += drop; sed[j]! += (inflow - drop); }
@@ -43,13 +44,14 @@ export function erode(c: ErosionIn): Eroded {
     // slump what is steeper than the rock holds; creep the rest smooth
     for (let i = 0; i < N; i++) {
       if (sea[i]) continue; const x = i % n, y = (i / n) | 0, crit = EROS.CRIT0 + EROS.CRIT1 * hardness[i]!, soft = 1 - 0.7 * hardness[i]!;
-      for (const [ox, oy] of nb) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; const j = ny * n + nx, s = height[i]! - height[j]!; if (s <= 0) continue;
-        const move = s > crit ? 0.5 * (s - crit) + EROS.D * soft * crit : EROS.D * soft * s; if (!sea[j]) { dh[i]! -= move; dh[j]! += move; carved[i]! += move; laid[j]! += move; } else dh[i]! -= move * 0.5; }
+      // (on a fine grid four neighbours may not each take half the drop, or the ground flips every step: the cap below)
+      for (const [ox, oy] of nb) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; const j = ny * n + nx, s = (height[i]! - height[j]!) * S; if (s <= 0) continue;
+        const move = Math.min((s > crit ? 0.5 * (s - crit) + EROS.D * soft * crit : EROS.D * soft * s) / S, S > 1 ? 0.2 * (height[i]! - height[j]!) : Infinity); if (!sea[j]) { dh[i]! -= move; dh[j]! += move; carved[i]! += move; laid[j]! += move; } else dh[i]! -= move * 0.5; }
     }
-    for (let i = 0; i < N; i++) { height[i]! += dh[i]!; if (uplift[i]) height[i]! += EROS.UPLIFT; if (!sea[i]) height[i] = Math.max(0, Math.min(1.2, height[i]!)); }
+    for (let i = 0; i < N; i++) { height[i]! += dh[i]!; if (uplift[i]) height[i]! += EROS.UPLIFT / S; if (!sea[i]) height[i] = Math.max(0, Math.min(1.2, height[i]!)); }
   }
   void start;
   const cliff = new Uint8Array(N);
-  for (let i = 0; i < N; i++) { if (sea[i] || hardness[i]! < 0.5) continue; const x = i % n, y = (i / n) | 0; let m = 0; for (const [ox, oy] of nb) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; m = Math.max(m, height[i]! - height[ny * n + nx]!); } if (m > EROS.CLIFF) cliff[i] = 1; }
-  return { carved, laid, cliff, steps: EROS.steps };
+  for (let i = 0; i < N; i++) { if (sea[i] || hardness[i]! < 0.5) continue; const x = i % n, y = (i / n) | 0; let m = 0; for (const [ox, oy] of nb) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; m = Math.max(m, (height[i]! - height[ny * n + nx]!) * S); } if (m > EROS.CLIFF) cliff[i] = 1; }
+  return { carved, laid, cliff, steps };
 }
