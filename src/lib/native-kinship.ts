@@ -52,7 +52,7 @@ export const INBREEDING_COST = 0.8;
 export const OVERSHOOT = 1.4;
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
-export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3;
+export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
 /** Weather at a site on a given day, -1 (hard) .. 1 (fair): smooth over spells of ~4 days, world-wide harshness. */
@@ -102,7 +102,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   for (const p of [a, b]) {
     const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
-    p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * (wx * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
+    p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * ((wx < 0 ? wx * exposureLeft(w, p) : wx) * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
     if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * exposureLeft(w, p) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
@@ -179,8 +179,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
-  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) { bear([a, b], r() < 0.5 ? 'female' : 'male', {}); return; }
-  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= BUDDING_STORE && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
+  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) { bear([a, b], r() < 0.5 ? 'female' : 'male', {}); return; }
+  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
 }
