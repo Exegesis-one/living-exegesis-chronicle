@@ -2,10 +2,11 @@ import { canEnterNativeWorld, growNativeCivilization, nativeReadiness, type Nati
 import { enableSystems } from './native-systems';
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from './native-storage';
 import { fetchStaticWorld } from './static-worlds';
+import { mapSnapshot } from './native-map';
 import { chunkWorld, type Chunk } from './world-chunks';
 // The world lives here. Reading the saved copy, fetching a baked one, growing it, saving it: none of it happens on the page. The page gets it back in small pieces (world-chunks.ts).
 let held: NativeCivilization | undefined;
-type In = { type: 'open'; seed: number | null; fallback: number } | { type: 'init'; world: NativeCivilization } | { type: 'advance'; ticks?: number } | { type: 'enter' } | { type: 'clear' };
+type In = { type: 'open'; seed: number | null; fallback: number } | { type: 'init'; world: NativeCivilization } | { type: 'advance'; ticks?: number } | { type: 'enter' } | { type: 'clear' } | { type: 'map' };
 // Pieces go over in messages of about 150 KB each (one page task to parse each), not one message per piece.
 const send = (w: NativeCivilization, head: Record<string, unknown>) => {
   self.postMessage({ ...head, type: 'begin' });
@@ -18,6 +19,7 @@ self.onmessage = async (event: MessageEvent<In>) => {
   const m = event.data;
   try {
     if (m.type === 'init') { held = m.world; self.postMessage({ type: 'ready' }); return; }
+    if (m.type === 'map') { if (!held) { self.postMessage({ type: 'error' }); return; } self.postMessage({ type: 'map', map: mapSnapshot(held) }); return; }
     if (m.type === 'clear') { held = undefined; await clearNativeWorld().catch(() => {}); self.postMessage({ type: 'cleared' }); return; }
     if (m.type === 'enter') { if (!held) { self.postMessage({ type: 'error' }); return; } held = { ...held, replayComplete: true }; await saveNativeWorld(held); self.postMessage({ type: 'entered' }); return; }
     if (m.type === 'advance') {

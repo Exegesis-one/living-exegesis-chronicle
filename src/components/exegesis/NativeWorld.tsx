@@ -25,7 +25,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: Native
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
   useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
-  const worldMap = useWorldMap(initial.descent.seed), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
+  const worldMap = useWorldMap(initial.descent.seed, initial), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
   const [naturalHistory, setNaturalHistory] = useState(false), [directory, setDirectory] = useState(false);
   // The world lives in one background worker (world-host.ts): advancing grows and saves it there and returns it in small pieces, so the controls keep answering.
   // A world the worker does not hold yet (one just generated on this page) crosses to it once.

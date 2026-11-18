@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
+import { hostHolds, hostInit, hostMap } from '@/lib/world-host';
 import { GlobeTerrain } from './GlobeTerrain';
 import { TerritoryList } from './TerritoryList';
 import { TerritoryView } from './TerritoryView';
@@ -23,9 +24,17 @@ export function useDetail(seed: number | undefined) {
       .then(x => { if (live && x) setD(x); }).catch(() => {}); return () => { live = false; }; }, [seed]);
   return d;
 }
-export function useWorldMap(seed: number) {
+/** The world's tile map: the baked file if this seed has one, else made from the world itself in the background worker (a world generated on this page). */
+export function useWorldMap(seed: number, world?: NativeCivilization) {
   const [map, setMap] = useState<Snap | null>(null);
-  useEffect(() => { let live = true; fetch(`/worlds/map-${seed}.json`).then(r => r.ok ? r.json() : null).then(j => { if (live) setMap(j as Snap | null); }).catch(() => {}); return () => { live = false; }; }, [seed]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/worlds/map-${seed}.json`).then(r => r.ok ? r.json() : null).catch(() => null).then(async j => {
+      if (!live) return; if (j) { setMap(j as Snap); return; }
+      if (!world) return; try { if (!hostHolds(world) && !(await hostInit(world))) return; const m = await hostMap<Snap>(); if (live && m) setMap(m); } catch { /* no map: the old atlas stays */ }
+    });
+    return () => { live = false; };
+  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   return map;
 }
 

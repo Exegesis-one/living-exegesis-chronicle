@@ -2,7 +2,7 @@ import type { NativeCivilization } from './native-civilization';
 import { WorldBuilder, type Chunk } from './world-chunks';
 // The page's side of world-host-worker.ts: one worker for the whole page, holding the current world.
 let worker: Worker | undefined, holds: NativeCivilization | null = null;
-type Out = { type: string; ratio?: number; chunks?: Chunk[]; source?: string; saved?: boolean };
+type Out = { type: string; ratio?: number; chunks?: Chunk[]; source?: string; saved?: boolean; map?: unknown };
 const failed = new Set<() => void>();
 /** Called when a save the worker did after replying did not go through. Returns the way to stop listening. */
 export const hostOnSaveFailed = (f: () => void) => { failed.add(f); return () => { failed.delete(f); }; };
@@ -30,3 +30,5 @@ export const hostAdvance = () => request<{ world: NativeCivilization; saved: boo
 export const hostInit = (world: NativeCivilization) => request<boolean>({ type: 'init', world }, undefined, o => o.type === 'ready' ? (holds = world, true) : undefined);
 export const hostEnter = (next: NativeCivilization) => request<boolean>({ type: 'enter' }, undefined, o => o.type === 'entered' ? (holds = next, true) : undefined);
 export const hostClear = () => request<boolean>({ type: 'clear' }, undefined, o => o.type === 'cleared' ? (holds = null, true) : undefined);
+/** The tile map of the world the worker holds (for a world made on this page, which has no baked map file). */
+export const hostMap = <T,>() => request<T>({ type: 'map' }, undefined, o => o.type === 'map' ? (o.map as T) : undefined);
