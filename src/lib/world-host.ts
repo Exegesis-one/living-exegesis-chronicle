@@ -3,7 +3,10 @@ import { WorldBuilder, type Chunk } from './world-chunks';
 // The page's side of world-host-worker.ts: one worker for the whole page, holding the current world.
 let worker: Worker | undefined, holds: NativeCivilization | null = null;
 type Out = { type: string; ratio?: number; chunks?: Chunk[]; source?: string; saved?: boolean };
-const get = () => worker ??= new Worker(new URL('./world-host-worker.ts', import.meta.url), { type: 'module' });
+const failed = new Set<() => void>();
+/** Called when a save the worker did after replying did not go through. Returns the way to stop listening. */
+export const hostOnSaveFailed = (f: () => void) => { failed.add(f); return () => { failed.delete(f); }; };
+const get = () => { if (!worker) { worker = new Worker(new URL('./world-host-worker.ts', import.meta.url), { type: 'module' }); worker.addEventListener('message', (e: MessageEvent<Out>) => { if (e.data.type === 'saveFailed') failed.forEach(f => f()); }); } return worker; };
 export const hostHolds = (w: NativeCivilization) => holds === w;
 /** Run one request; `onWorld` receives a world rebuilt from pieces (each piece parsed in its own task, so the page's controls keep answering). */
 function request<T>(msg: unknown, on?: { progress?: ((r: number) => void) | undefined }, finish?: (o: Out, w: NativeCivilization | null) => T | undefined): Promise<T | null> {

@@ -23,8 +23,9 @@ self.onmessage = async (event: MessageEvent<In>) => {
     if (m.type === 'advance') {
       if (!held) { self.postMessage({ type: 'error' }); return; }
       if (held.systems) enableSystems();
-      held = growNativeCivilization(held, m.ticks ?? 100, false); let saved = true; try { await saveNativeWorld(held); } catch { saved = false; }
-      send(held, { saved }); return;
+      held = growNativeCivilization(held, m.ticks ?? 100, false);
+      // The page gets the new history first; writing it to disk (tens of MB) happens after, and a failure is reported afterwards.
+      send(held, { saved: true }); const keep = held; saveNativeWorld(keep).catch(() => self.postMessage({ type: 'saveFailed' })); return;
     }
     // open: the saved world if it is the wanted seed and can be entered; else a baked one; else nothing (the page falls back to generating).
     const saved = await loadNativeWorld().catch(() => null), wanted = m.seed ?? saved?.descent.seed ?? m.fallback;

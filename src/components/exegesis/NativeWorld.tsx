@@ -8,7 +8,7 @@ import { ConsultationTelemetry } from './ConsultationTelemetry';
 import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { WorldCanvas } from './WorldCanvas';
 import { IsoTerrain, useWorldMap } from './IsoTerrain';
-import { hostAdvance, hostHolds, hostInit } from '@/lib/world-host';
+import { hostAdvance, hostHolds, hostInit, hostOnSaveFailed } from '@/lib/world-host';
 import { HumanoidPlate } from './HumanoidPlate';
 import { ScholarNotebook } from './ScholarNotebook';
 import { familiesOf } from '@/lib/native-families';
@@ -23,6 +23,7 @@ const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' :
 
 export function NativeWorld({ initial, onReplay, onNewWorld }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void }) {
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
+  useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
   const worldMap = useWorldMap(initial.descent.seed), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
   const [naturalHistory, setNaturalHistory] = useState(false), [directory, setDirectory] = useState(false);
