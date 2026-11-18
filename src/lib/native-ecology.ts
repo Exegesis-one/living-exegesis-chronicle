@@ -25,6 +25,7 @@ import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet
 import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
+import { noteLearnt, passOn, type LearntHow } from './native-craft';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -88,8 +89,8 @@ export const flags = { skills: true };
 export const skillRef = (k: AccessKind) => `skill:${k}`;
 export const travelFactor = (w: NativeCivilization, p: NativePerson) => 1 + (holds(p, 'float') && hasAccess(w, p.siteId, 'float') ? 0.5 : 0) + (holds(p, 'ride') && hasAccess(w, p.siteId, 'ride') ? 1.0 : 0) + (holds(p, 'carry') && hasAccess(w, p.siteId, 'carry') ? 0.2 : 0);
 export const holds = (p: NativePerson, k: AccessKind) => !!p.skills?.includes(k);
-export function learnSkill(w: NativeCivilization, p: NativePerson, k: AccessKind): boolean {
-  if (holds(p, k)) return false; p.skills = [...(p.skills ?? []), k]; touch(w, p, skillRef(k), SAL_FIRST); return true;
+export function learnSkill(w: NativeCivilization, p: NativePerson, k: AccessKind, how?: LearntHow, from?: string): boolean {
+  if (holds(p, k)) return false; p.skills = [...(p.skills ?? []), k]; touch(w, p, skillRef(k), SAL_FIRST); if (how) noteLearnt(p, k, w.ticks, how, from); return true;
 }
 export const knowers = (w: NativeCivilization, siteId: string, k: AccessKind) => w.people.filter(p => p.diedAt === undefined && p.siteId === siteId && holds(p, k));
 /** The practice has been devised at this site and someone living there still knows how. */
@@ -251,7 +252,7 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
   if (!open.length) return;
   const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
   e.access = e.access.filter(a => a.kind !== kind); // a practice that had gone idle is found again
-  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind);
+  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind, 'devised');
   noteThing(w, `thing:${kind}:${p.siteId}`, tool?.id ?? `practice:${kind}`, kind, { kind: 'shaped', by: p.id, site: p.siteId });
   e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
@@ -264,7 +265,7 @@ export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: 
   const from = eco.sites[visitor.siteId], to = eco.sites[host.siteId]; if (!from || !to) return;
   for (const a of from.access) if (holds(visitor, a.kind) && !hasAccess(w, host.siteId, a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
     if (!to.access.some(x => x.kind === a.kind)) to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
-    learnSkill(w, host, a.kind);
+    learnSkill(w, host, a.kind, 'shown', visitor.id);
     noteThing(w, `thing:${a.kind}:${visitor.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'taught', by: visitor.id, site: host.siteId, to: host.id }); noteThing(w, `thing:${a.kind}:${host.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'shaped', by: host.id, site: host.siteId });
     w.records.push({ id: `water:${a.kind}:${host.siteId}`, parents: [host.siteId, visitor.siteId], step: w.ticks, domain: 'usage', process: `adopted: ${a.kind}`, parts: ['tether'], values: {}, reason: 'A visitor from another settlement showed how it is done, and the host found it could do the same.' });
   }
@@ -276,7 +277,7 @@ export function shareSkill(w: NativeCivilization, a: NativePerson, b: NativePers
   if (a.siteId !== b.siteId || !flags.skills) return;
   for (const [t, l] of [[a, b], [b, a]] as const) for (const k of t.skills ?? []) {
     if (holds(l, k) || !hasAccess(w, l.siteId, k)) continue;
-    if (r() < DO_LEARN * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k);
+    const po = passOn(w, t, l); if (r() < DO_LEARN * po.mult * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k, po.how, t.id);
   }
   for (const q of [a, b]) for (const k of q.skills ?? []) if (hasAccess(w, q.siteId, k)) touch(w, q, skillRef(k), 0.05); // practising it keeps it
 }

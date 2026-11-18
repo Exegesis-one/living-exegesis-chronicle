@@ -1,14 +1,17 @@
 import type { Territory } from './native-territory';
 import { nativeConcepts, type NativeCivilization } from './native-civilization';
+import { craftLineage } from './native-craft';
+import { hasAccess } from './native-ecology';
 // The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
 //   plants   each living grower's abundance on each tile (the flora the world kept), drawn by its own size and branching, coloured by its own id
 //   fruit    where the world kept fruit on that tile
 //   stone    bare rock where the ground is hard and steep
 //   reeds    along the rivers
 //   animals  the herbivores' and hunters' density at a settlement (what the ecology recorded), shaped from the creature's own traits
+//   kept     what a practice the people still keep has left standing: beds where plants are tended, jars where a vessel is made, a ring of stones where a well is dug, a pen where the herd is held; more of it and better made the more hands it has passed through (native-craft.ts)
 //   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
 // Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
-export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast';
+export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast' | 'plot' | 'jar' | 'well' | 'pen';
 export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 const MAX = 2200;
@@ -58,6 +61,16 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
       for (let i = 0; i < Math.min(3, Math.ceil(cnt / 4)) && cnt > 0; i++) {
         const a = (wi * 1.25 + i * 0.7) + hash(`${siteId}:${kind}:${i}`) * 0.4, r = 14 + wi * 2.2 + i * 3;
         const gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r; if (dry(gx, gz)) out.push({ kind, gx, gz, s: 1, col: [150, 110, 70], seed: `${siteId}:${kind}:${i}` });
+      }
+    });
+    // What the practices they keep have left: only where someone living still knows how, as many as the keepers and the hands it has passed through allow.
+    ([['tending', 'plot'], ['vessel', 'jar'], ['well', 'well'], ['herding', 'pen']] as [string, PropKind][]).forEach(([k, kind], ki) => {
+      if (!hasAccess(w, siteId, k as never)) return; const L = craftLineage(w, siteId, k), cnt = 1 + Math.min(3, Math.floor(L.keepers / 3) + Math.floor(L.hands / 2));
+      for (let i = 0; i < cnt; i++) {
+        // Nothing is dug or planted in water or on a bank: if the first spot is wet, turn about the settlement until a dry one turns up.
+        const a0 = 3.9 + ki * 1.3 + i * 0.75 + hash(`${siteId}:${kind}:${i}:a`) * 0.3, r = 10 + ki * 2.6 + i * 3.4; let gx = 0, gz = 0, ok = false;
+        for (let tr = 0; tr < 8 && !ok; tr++) { const a = a0 + tr * 0.8; gx = cx + Math.cos(a) * r; gz = cz + Math.sin(a) * r; ok = dry(gx, gz); }
+        if (ok) out.push({ kind, gx, gz, s: 0.85 + 0.1 * Math.min(5, L.hands), col: [150, 110, 70], seed: `${siteId}:${kind}:${i}`, shape: Math.min(1, L.hands / 6) });
       }
     });
     // Growth about the settlement: the growers its people have met here, as thick as the ecology kept the ground there (its `plants`), as tall and branched as each is.

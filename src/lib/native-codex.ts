@@ -245,7 +245,7 @@ function hearLore(w: NativeCivilization, h: NativePerson, t: CodexText, r: () =>
   if (holds(h, k)) { touch(w, h, skillRef(k), SAL_TEXT); return 0; }
   if (!w.eco?.sites[h.siteId]?.access.some(a => a.kind === k)) return 0; // nothing here to do it with
   const lens = lensOf(w, h);
-  return r() < LORE_LEARN * (0.5 + 0.5 * lens.credulity + (juvenile(h, w.ticks) ? 0.2 : 0)) && learnSkill(w, h, k) ? 1 : 0;
+  return r() < LORE_LEARN * (0.5 + 0.5 * lens.credulity + (juvenile(h, w.ticks) ? 0.2 : 0)) && learnSkill(w, h, k, 'told') ? 1 : 0;
 }
 /** A person who knows a practice that works where she lives may tell how it is done (once for each practice at a settlement). */
 function composeLore(w: NativeCivilization, a: NativePerson, r: () => number): CodexText | undefined {

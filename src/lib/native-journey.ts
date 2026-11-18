@@ -50,6 +50,11 @@ export function journeyOf(w: NativeCivilization, p: NativePerson): Journey {
   // What they built or devised: practices that came into use at a place by their hand, and the shelters they raised.
   for (const [site, se] of Object.entries(w.eco?.sites ?? {})) for (const a of se.access) if (a.by === p.id) knots.push({ t: a.tick, site, kind: 'craft', ref: `skill:${a.kind}`, id: `made:${a.kind}:${site}`, citable: cited.has(`skill:${a.kind}`) });
   for (const [site, sh] of Object.entries(w.shelters?.at ?? {})) if (sh.by.includes(p.id)) knots.push({ t: sh.since, site, kind: 'craft', ref: `shelter:${sh.kind}`, id: `shelter:${site}`, citable: false });
+  // Craft handed on: what they learned and from whom, and what they passed to others (native-craft.ts writes each when it happens).
+  const HOW: Record<string, string> = { raised: 'raised into it by', worked: 'worked it out beside', shown: 'was shown by', told: 'heard how from' };
+  const pname = (id: string) => id === p.id ? 'I' : (w.people.find(q => q.id === id)?.name ?? 'someone');
+  for (const [k, l] of Object.entries(p.learnt ?? {})) if (l.how !== 'devised') knots.push({ t: l.tick, site: siteAt(l.tick), kind: 'craft', ref: `skill:${k}`, id: `learnt:${k}:${l.tick}`, citable: cited.has(`skill:${k}`), ...(l.from ? { other: l.from } : {}), text: `${l.from ? `${HOW[l.how] ?? 'learned from'} ${pname(l.from)}: ` : ''}${k} (learned)` });
+  for (const q of w.people) for (const [k, l] of Object.entries(q.learnt ?? {})) if (l.from === p.id && l.how !== 'told') knots.push({ t: l.tick, site: siteAt(l.tick), kind: 'craft', ref: `skill:${k}`, id: `taught:${k}:${q.id}`, citable: false, other: q.id, text: `${k}: passed to ${pname(q.id)} (${l.how === 'raised' ? 'raised into it' : l.how === 'shown' ? 'shown' : 'worked beside'})` });
   // The lives of things they took a part in: each event on a thing they handled, as it was written when it happened.
   const nm = (id: string) => id === p.id ? 'I' : (w.people.find(q => q.id === id)?.name ?? 'someone');
   for (const th of w.things ?? []) for (const e of th.log) if (e.by === p.id || e.to === p.id) knots.push({ t: e.tick, site: e.site, kind: 'craft', ref: th.ref, id: `${th.id}:${e.tick}:${e.kind}`, citable: false, ...(e.to ? { other: e.to === p.id ? e.by : e.to } : {}), text: `${eventText(w, th, e, nm)} (${th.label})` });
