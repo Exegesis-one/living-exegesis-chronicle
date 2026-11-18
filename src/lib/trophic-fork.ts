@@ -18,7 +18,7 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 /** Smallest trait distance at which two lineages of one niche count as different kinds (engine posit). */
 const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
-export const RADIATE = { rich: false, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
+export const RADIATE = { rich: false, /** What remembering where the good ground is is worth on dry land, where food and water lie in patches: memory x mobility x how far onto land (0 = off, as the baked worlds were grown) */ RETURN: 0, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
 /** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
 export const LAND = 0.7;
 const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
@@ -63,7 +63,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // Being eaten: the standing eaters' pressure on this lineage falls with its size (shelter) and its own speed and watchfulness (escape); a large body also stands taller over rivals for light or reach.
     const shelter = RADIATE.rich ? RADIATE.SIZE_GAIN * t.size * (niche === 'harvester' ? t.harvest : 1) - RADIATE.PRED * predP * Math.max(0, 1 - 0.8 * t.size) * (1 - 0.5 * t.mobility * t.sensing) * (niche === 'ingestor' ? 0.5 : 1) : 0;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
-    const ingestion = RADIATE.rich ? t.ingestion * food * (0.3 + t.mobility * (0.25 + RADIATE.SENSE * t.sensing)) * (1 + RADIATE.BP * t.memory * t.manipulation * (0.02 + 3 * preyShare)) : t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
+    const ingestion = RADIATE.rich ? t.ingestion * food * (0.3 + t.mobility * (0.25 + RADIATE.SENSE * t.sensing)) * (1 + RADIATE.BP * t.memory * t.manipulation * (0.02 + 3 * preyShare) + RADIATE.RETURN * t.memory * t.mobility * hab) : t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
     const repair = t.cohesion * s.fidelity * 0.12;
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * (RADIATE.rich ? RADIATE.CO : 0.18);
