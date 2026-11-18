@@ -13,12 +13,14 @@ import { mapOf, LAYERS } from './native-map';
 import { materialsAt } from './native-shelter';
 import { hasAccess } from './native-ecology';
 import { disposition } from './native-temperament';
+import { LEARNING_PERIOD } from './native-power';
 
 export const APPEAR = { on: false, TRY: 0.012, TAKE: 0.35, GROW: 80, RECUT: 0.12, COLD: 0.32 };
 export type WayKind = 'cut' | 'paint' | 'wear';
 export interface Way { id: string; kind: WayKind; what: string; since: number; by: string; /** person id -> the tick they took it up */ holders: Record<string, number> }
 export interface Groom { cut?: number; paint?: { what: string; at: number }; wear?: { what: string; at: number } }
-export interface Look { pigment: number; coat: number; curl: number; tone: number }
+/** Surface loci (pigment, coat, curl, tone) and build loci (stature, girth, reach: how tall, how broad, how long in the limb), all inherited the same way. */
+export interface Look { pigment: number; coat: number; curl: number; tone: number; stature: number; girth: number; reach: number }
 
 const u = (seed: number, tag: string, id: string, t: number) => (hash(`${seed}:${tag}:${id}:${t}`) % 100000) / 100000;
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
@@ -34,14 +36,16 @@ export function looksOf(w: NativeCivilization, at?: ClimateAt): Map<string, Look
   const out = new Map<string, Look>(), m: ClimateAt = at ?? mapOf(w), spread = clamp(0.18 + wander(w) * 1.2, 0.18, 0.6), seed = w.descent.seed, byId = new Map(w.people.map(p => [p.id, p]));
   const founder = (p: NativePerson): Look => {
     const site = m.sites.find(s => s.id === p.siteId), t = site ? m.temp[site.ty * m.w + site.tx] ?? 0.5 : 0.5, v = (tag: string) => (u(seed, `look:${tag}`, p.id, 0) + u(seed, `look:${tag}2`, p.id, 0) - 1) * spread;
-    return { pigment: clamp(0.2 + 0.6 * t + v('pig')), coat: clamp(0.15 + 0.7 * (1 - t) + v('coat')), curl: clamp(0.5 + v('curl') * 1.3), tone: clamp(0.5 + v('tone') * 1.3) };
+    return { pigment: clamp(0.2 + 0.6 * t + v('pig')), coat: clamp(0.15 + 0.7 * (1 - t) + v('coat')), curl: clamp(0.5 + v('curl') * 1.3), tone: clamp(0.5 + v('tone') * 1.3),
+      // Build: cold ground favours the broad and short-limbed, warm the long-limbed and lean (Bergmann, Allen); height is left to standing variation.
+      stature: clamp(0.5 + v('stat') * 2.4), girth: clamp(0.3 + 0.4 * (1 - t) + v('girth') * 1.6), reach: clamp(0.3 + 0.4 * t + v('reach') * 1.6) };
   };
   const of = (p: NativePerson, depth = 0): Look => {
     const have = out.get(p.id); if (have) return have;
     const ps = (p.parentIds ?? []).map(id => byId.get(id)).filter((x): x is NativePerson => !!x); let l: Look;
     if (!ps.length || depth > 40) l = founder(p);
     else { const a = of(ps[0]!, depth + 1), b = ps[1] ? of(ps[1], depth + 1) : a, err = wander(w), step = (tag: string) => (u(seed, `look:${tag}`, p.id, 1) - 0.5) * 2 * spread * (ps[1] ? 0.5 : 1) * (u(seed, `look:${tag}f`, p.id, 1) < err * 2 ? 1 : 0.25);
-      const mixl = (k: keyof Look) => clamp((a[k] + b[k]) / 2 + step(k)); l = { pigment: mixl('pigment'), coat: mixl('coat'), curl: mixl('curl'), tone: mixl('tone') }; }
+      const mixl = (k: keyof Look) => clamp((a[k] + b[k]) / 2 + step(k)); l = { pigment: mixl('pigment'), coat: mixl('coat'), curl: mixl('curl'), tone: mixl('tone'), stature: mixl('stature'), girth: mixl('girth'), reach: mixl('reach') }; }
     out.set(p.id, l); return l;
   };
   for (const p of w.people) of(p);
@@ -99,7 +103,9 @@ export function stepAppearance(w: NativeCivilization, tick: number) {
 
 /** What a person wears, shows and how long the coat is at tick T. Hair length: how long since it was cut (or full, if never). */
 export function lookAt(p: NativePerson, look: Look | undefined, T: number) {
-  const g = p.groom ?? {}, base = look ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5 }, cutAt = g.cut !== undefined && g.cut <= T ? g.cut : undefined;
-  return { ...base, length: cutAt === undefined ? 1 : clamp(0.12 + (T - cutAt) / APPEAR.GROW * 0.88, 0.12, 1), paint: g.paint && g.paint.at <= T ? g.paint.what : undefined, wear: g.wear && g.wear.at <= T ? g.wear.what : undefined };
+  const g = p.groom ?? {}, base = look ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5 }, cutAt = g.cut !== undefined && g.cut <= T ? g.cut : undefined;
+  // Expression of the build: the young are not yet grown, and the unwell fall short of what their loci allow.
+  const grown = p.bornAt === undefined ? 1 : clamp(0.55 + 0.45 * (T - p.bornAt) / LEARNING_PERIOD, 0.55, 1), hale = clamp(p.health ?? 1, 0.2, 1);
+  return { ...base, grown, hale, length: cutAt === undefined ? 1 : clamp(0.12 + (T - cutAt) / APPEAR.GROW * 0.88, 0.12, 1), paint: g.paint && g.paint.at <= T ? g.paint.what : undefined, wear: g.wear && g.wear.at <= T ? g.wear.what : undefined };
 }
 export type Appearance = ReturnType<typeof lookAt>;

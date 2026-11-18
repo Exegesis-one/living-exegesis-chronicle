@@ -72,13 +72,13 @@ const STONE: RGB = [128, 124, 118], TIMBER: RGB = [128, 92, 56], EARTH: RGB = [1
 
 /** One person: body surface from their heredity, coat cut or grown, marks, and only the dress their world's ways have reached. Nothing is chosen here; it is all read from the record (native-appearance.ts). */
 function person(m: Mesh, id: string, app?: Appearance) {
-  const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, length: 1, paint: undefined, wear: undefined }, H = 3.1 * (0.97 + 0.06 * rnd(id, 6)), u = H / 3.1;
+  const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5, grown: 1, hale: 1, length: 1, paint: undefined, wear: undefined }, u = (0.84 + 0.32 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = 0.85 + 0.3 * A.girth * (0.9 + 0.1 * A.hale), lr = 0.92 + 0.16 * A.reach; // height from the stature locus, growth and health; breadth from girth; legs from reach
   const skin = skinColour(A.pigment), coatC = coatColour(A.tone), body: RGB = [skin[0] + (coatC[0] - skin[0]) * Math.max(0, A.coat - 0.45) * 1.4, skin[1] + (coatC[1] - skin[1]) * Math.max(0, A.coat - 0.45) * 1.4, skin[2] + (coatC[2] - skin[2]) * Math.max(0, A.coat - 0.45) * 1.4];
   const paint = A.paint ? PAINT[A.paint] : undefined, wear = A.wear;
   const cloth: RGB = wear === 'hide wrap' ? [118, 84, 56] : wear === 'bark wrap' ? [112, 88, 62] : wear === 'woven mantle' ? [176, 150, 98] : [190, 160, 100];
   // A body that is round and jointed, standing with its weight on one leg and a little different from the next person: stride, lean and the swing of the arms come from who they are.
-  const st = (rnd(id, 11) - 0.5) * 0.5 * u, lean = (rnd(id, 12) - 0.5) * 0.16 * u, sw = (rnd(id, 13) - 0.5) * 0.5 * u, sh = 0.52 * u, br = 0.3 * u; // stride, lean, arm swing, half-shoulder, half-breadth
-  const hip = 1.5 * u, nk = 2.52 * u, lx = 0.22 * u;
+  const st = (rnd(id, 11) - 0.5) * 0.5 * u, lean = (rnd(id, 12) - 0.5) * 0.16 * u, sw = (rnd(id, 13) - 0.5) * 0.5 * u, sh = 0.52 * u * gw, br = 0.3 * u * gw; // stride, lean, arm swing, half-shoulder, half-breadth
+  const hip = 1.5 * u * lr, nk = 2.52 * u, lx = 0.22 * u * gw; if (m.pitch) m.pivot = hip;
   m.limb([-lx, hip, 0], [-lx - 0.04 * u, 0.62 * u, st], 0.2 * u, 0.15 * u, body); m.limb([-lx - 0.04 * u, 0.62 * u, st], [-lx, 0.06 * u, st * 1.25], 0.15 * u, 0.1 * u, mix(body, 0.96)); m.blob(-lx, 0.04 * u, st * 1.45 + 0.1 * u, 0.12 * u, 0.06 * u, 0.2 * u, mix(body, 0.85), 0.05, 6, 3, 3);
   m.limb([lx, hip, 0], [lx + 0.04 * u, 0.62 * u, -st], 0.2 * u, 0.15 * u, body); m.limb([lx + 0.04 * u, 0.62 * u, -st], [lx, 0.06 * u, -st * 1.25], 0.15 * u, 0.1 * u, mix(body, 0.96)); m.blob(lx, 0.04 * u, -st * 1.45 + 0.1 * u, 0.12 * u, 0.06 * u, 0.2 * u, mix(body, 0.85), 0.05, 6, 3, 4);
   m.limb([0, hip - 0.05 * u, 0], [lean, nk - 0.05 * u, 0], 0.4 * u, 0.5 * u, body, 7); // trunk, narrow at the waist
