@@ -62,28 +62,28 @@
    "ticks": 4608,
    "people": 58,
    "file": "seed-3.world",
-   "sizeBytes": 5780742
+   "sizeBytes": 5785898
   },
   {
    "seed": 13,
    "ticks": 4608,
    "people": 38,
    "file": "seed-13.world",
-   "sizeBytes": 4755831
+   "sizeBytes": 4759920
   },
   {
    "seed": 53,
    "ticks": 5120,
    "people": 22,
    "file": "seed-53.world",
-   "sizeBytes": 4354112
+   "sizeBytes": 4356763
   },
   {
    "seed": 23,
    "ticks": 14336,
    "people": 15,
    "file": "seed-23.world",
-   "sizeBytes": 5541115
+   "sizeBytes": 5543217
   }
  ]
 }
