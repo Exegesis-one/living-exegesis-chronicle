@@ -60,7 +60,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const keep = (a: { tx: number; ty: number }) => { const g = at(a); return !!g && view.visible(g.gx, g.gz); };
     const base = (x: number, y: number): [number, number] => { const g = at({ tx: x, ty: y }); const q = g && view.project(g.gx, ground(g.gx, g.gz), g.gz); return q ? [q[0], q[1]] : [-99, -99]; };
     const depth = (x: number, y: number) => { const g = at({ tx: x, ty: y }); const q = g && view.project(g.gx, ground(g.gx, g.gz), g.gz); return q ? -q[2] : 0; };
-    k = Math.max(0.2, 0.8 * (W / 1100) * (200 / view.eyeDist));
+    const k = Math.max(0.2, 0.8 * (W / 1100) * (200 / view.eyeDist));
     const mine = folk.filter(keep); shapes.current = mine.map(q => { const b = base(q.tx, q.ty); return { id: q.id, x: b[0], y: b[1] }; });
     drawPlaces(ctx, stands.filter(s => keep(s.shelter)), mine, personId, base, k, depth);
   }, [t, cam, stands, folk, personId, size]);
