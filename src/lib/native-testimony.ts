@@ -1,6 +1,6 @@
 import { referentName } from './native-musing';
 import type { AccountSegment, NativeCivilization, NativePerson, NativeReceipt, NativeStory } from './native-civilization';
-import { embodiedReferentPhrase, etiologyPhrase, nativeConcepts } from './native-civilization';
+import { embodiedReferentPhrase, etiologyPhrase, nativeConcepts, plainThing } from './native-civilization';
 import { observedOperatorCandidates, OPERATORS, type InterpretiveOperator } from './interpretive-operators';
 import { readEventThroughLens } from './compression-signature';
 import { cognitiveRuntime, equilibrium, planetInputs, regulationW, type Expression } from './grn';
@@ -180,7 +180,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const A = e.actor, L = e.listener;
   const sayName = (id: string, obj = false) => { if (id === p.id) add(obj ? 'me' : 'I'); else person(id); };
   const thingFull = e.referent.startsWith('life:') ? referentName(w, p, e.referent, true, r) : embodiedReferentPhrase(w, p.id, e.referent, concept);
-  const thingShort = e.referent.startsWith('life:') ? referentName(w, p, e.referent, false, r) : thingFull;
+  const thingShort = e.referent.startsWith('life:') ? referentName(w, p, e.referent, false, r) : plainThing(thingFull);
   const T = story.retainedForm.length ? `"${story.retainedForm.join(' ')}"` : thingShort;
   const heardAs = e.received?.length ? `"${e.received.join(' ')}"` : '', sameWord = !!heardAs && !!story.retainedForm.length && heardAs === T;
   const first = (id: string) => (id === p.id ? 'I' : name(id)), they = heard ? 'They' : 'We', them = heard ? 'them' : 'us';
@@ -205,11 +205,11 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     if (e.outcome < 0) { sayName(L); add(' came away worse for it. ', e.id); }
   }
   const mine = (index.byPerson.get(heard ? partner : p.id) ?? []).filter(q => q.gameId === e.gameId && q.tick <= e.tick).length;
-  if (mine > 1 && r() < 0.6) add(`${heard ? 'They' : 'I'} had tried to get ${thingShort} across ${mine === 2 ? 'twice' : `${mine} times`} by then. `, e.id);
+  if (mine > 1 && r() < 0.6) add(`${heard ? 'They' : first(A) === 'I' ? 'I' : 'We'} had tried it ${mine === 2 ? 'twice' : `${mine} times`} by then. `, e.id);
   // What the one listening should do with this.
   if (story.retainedForm.length) {
     if (e.success) { add(`To ask for ${thingShort}, say ${T} to `); sayName(L, true); if (site) { add(' at '); add(site.name, site.ecologyId); } add('. ', e.id); }
-    else { add(`Do not say ${T} to `); sayName(L, true); add(sameWord ? ' until they have been shown the thing itself. ' : ` until they stop hearing ${heardAs || 'something else'}. `, e.id); }
+    else { add(`Do not say ${T} to `); sayName(L, true); add(sameWord ? ` until ${L === p.id ? 'I have' : 'they have'} been shown the thing itself. ` : ` until ${L === p.id ? 'I stop' : 'they stop'} hearing ${heardAs || 'something else'}. `, e.id); }
   }
   }
   const gone = index.people.get(partner)?.diedAt;
@@ -235,7 +235,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     }
   }
   const why = (p.etiologies ?? []).find(x => x.practiceId === e.gameId && x.grounds.length && x.grounds.every(id => index.episodes.has(id)));
-  if (!story.explanationHeld) add(pick(['I was shown how, but never why. ', 'Why it was first done that way, nobody told me. ']), e.id);
+  if (!story.explanationHeld && !why) add(pick(['I was shown how, but never why. ', 'Why it was first done that way, nobody told me. ']), e.id);
   if (why) { const phrase = etiologyPhrase(w, why); if (r() < 0.5) { add(pick(['If you want my reason: ', 'My own answer, for what it is worth: '])); add(phrase.replace(/^because /, ''), why.id); } else { add(pick(['I say it is done that way ', 'To my mind it goes like that '])); add(/^because /.test(phrase) ? phrase : `because ${phrase}`, why.id); } add('. '); }
   // Only personally accessible comparison events enter a recursive reading. No omniscient rival lookup.
   const comparisonIds = [...new Set(p.stories.map(s => s.episodeId))].filter(id => id !== e.id && index.episodes.get(id)?.referent === e.referent);

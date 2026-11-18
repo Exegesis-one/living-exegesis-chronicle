@@ -553,9 +553,11 @@ const STATE: Record<PositState, string> = {
 export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: NativePosit, pronoun = false) => p.aboutId === holder.id
   ? `I ${p.state === 'kept-other-way' ? 'was holding to the form I first learned' : 'was not attending'}; I say of myself what I learned to say of others.`
   : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${pronoun ? STATE[p.state].replace(/^was /, 'were ') : STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
+/** A thing named for a second time: the maker's note and any "which ..." clause are dropped, so it reads as the plain name. */
+export const plainThing = (s: string) => s.replace(/, made by hands like ours/g, '').replace(/, which I have felt give and resist in the [^,.;]+/g, '');
 export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
-  : x.causeKind === 'organism' ? `because ${({ harvester: 'the growers', recycler: 'the rot-eaters', ingestor: 'the beasts', microbe: 'the scum on the water' } as Record<string, string>)[w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? ''] ?? 'what lives'} where we are will not give us anything otherwise`
+  : x.causeKind === 'organism' ? `because ${({ harvester: 'the growers here give nothing without it', recycler: 'the rot-eaters here spoil what we lay by without it', ingestor: 'the beasts here take what we lay by without it', microbe: 'the scum on the water here makes us ill without it' } as Record<string, string>)[w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? ''] ?? 'what lives here gives us nothing without it'}`
   : `because the ${w.descent.lexicon.find(l => l.referent === x.causeId)?.form.units.join(' ') ?? 'material'} gives way without it`;
 
 // Embodied wording for testimony. Every phrase is read from recorded world facts (PAV fields,

@@ -1,5 +1,5 @@
 import type { AccountSegment, NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
-import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
+import { embodiedReferentPhrase, nativeConcepts, plainThing } from './native-civilization';
 import { attachOf, resentOf } from './native-psyche';
 import { reproductiveMorphology } from './reproductive-morphology';
 import { hash, rng } from './library';
@@ -134,7 +134,7 @@ export function disappointedTelling(w: NativeCivilization, p: NativePerson, v: V
 export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids: string[], pick: <T>(xs: readonly T[]) => T): AccountSegment[] {
   const l = [...v.lessons].reverse().find(s => ids.includes(s.referent) || ids.includes(s.partnerId) || ids.includes(s.targetId));
   if (!l) return [];
-  const it = thingName(w, p, l.referent);
+  const it = plainThing(thingName(w, p, l.referent));
   if (l.type === 'elated') return [{ text: pick(['I still remember when ', 'There was a day ']) }, { text: it, target: l.referent }, { text: pick([' surprised us all by working. ', ' came out better than anyone hoped. ']) }, { text: 'Since then I give it more chances than I should. ', target: l.episodeId }];
   return [{ text: pick(['Others still go after ', 'People keep trying ']) }, { text: it, target: l.referent },
     { text: pick([', though I learned the hard way it does not forgive a careless hand. ', '; I learned what it costs, and I go slower now. ', '. Once was enough for me. ']), target: l.episodeId }];
