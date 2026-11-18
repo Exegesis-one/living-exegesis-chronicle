@@ -1,0 +1,80 @@
+// A person drawn from the body their world's lineage actually has (native-bodyplan.ts), not from a human outline: sections of trunk in a row, a pair of limbs to a section, each limb as many
+// joints as its lineage grew, arms and their fingers on the raised front section, a head with as many eyes as the lineage has, the world's own mouth, and the extra organs its genes left on
+// other parts. One person differs from the next by their own loci: build (stature, girth, reach), size, how much they show of the species' display and brood organs, age and health.
+// Local axes: +z is forward, +y up. Visual only.
+import type { Mesh } from './territory-models';
+import { rnd, mix } from './territory-models';
+import type { BodyPlan } from './native-bodyplan';
+import { PAINT, type Appearance } from './native-appearance';
+
+type V3 = [number, number, number]; type RGB = [number, number, number];
+const hsl = (h: number, s: number, l: number): RGB => { const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [255 * f(0), 255 * f(8), 255 * f(4)]; };
+export interface Show { display: number; investment: number; organ?: string | undefined; care?: string | undefined; female: boolean }
+
+export function creature(m: Mesh, id: string, app: Appearance | undefined, plan: BodyPlan, show: Show, size: number) {
+  const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5, grown: 1, hale: 1, length: 1, paint: undefined, wear: undefined };
+  const u = (0.55 + 0.6 * size) * (0.9 + 0.2 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = 0.85 + 0.3 * A.girth * (0.9 + 0.1 * A.hale), lr = 0.92 + 0.16 * A.reach;
+  const base = hsl(plan.hue, plan.sat + 0.15 * A.coat, 0.7 - 0.42 * A.pigment), belly = mix(base, 1.18) as RGB, back = mix(base, 0.78) as RGB, accent = hsl((plan.hue + 150) % 360, 0.55, 0.55), dark: RGB = [26, 22, 22], paint = A.paint ? PAINT[A.paint] : undefined;
+  const n = plan.trunk, upright = plan.limbs <= 2, segLen = 1.45 * u, segR = 0.6 * u * gw * (0.85 + 0.15 * plan.cohesion), joints = plan.joints, Hleg = (0.75 + 0.3 * joints) * u * lr;
+  // The spine: sections from the rear to the front; the front one is raised when there are arms to use.
+  const rise = plan.arms > 0 ? 1.0 * u : 0.15 * u, sp: V3[] = [];
+  for (let i = 0; i < n; i++) { const f = n > 1 ? i / (n - 1) : 1; sp.push(upright ? [0, Hleg + i * segLen * 0.85, 0] : [0, Hleg + 0.55 * u + rise * f * f, (i - (n - 1) / 2) * segLen * 1.05]); }
+  sp.forEach((p, i) => { const r = segR * (i === 0 && n > 1 ? 0.88 : 1); m.blob(p[0], p[1], p[2], r, r * 0.88, upright ? r : segLen * 0.62, i === n - 1 ? base : mix(back, 1 + i * 0.04) as RGB, 0.1, 8, 4, 10 + i); if (i > 0) m.limb(sp[i - 1]!, p, segR * 0.7, segR * 0.7, back, 7); m.blob(p[0], p[1] - r * 0.45, p[2], r * 0.8, r * 0.4, upright ? r * 0.8 : segLen * 0.5, belly, 0.08, 7, 3, 40 + i); });
+  const F = sp[n - 1]!;
+  // Limbs, a pair to a section, each of as many joints as the lineage has; the gait puts alternate legs forward.
+  for (let j = 0; j < plan.limbs; j++) {
+    const s = upright ? 0 : Math.min(n - 1, j >> 1), side = j % 2 ? 1 : -1, P = sp[s]!, ax = side * segR * 0.78, ay = P[1] - segR * 0.2, az = P[2], fwd = (((j >> 1) + j) % 2 ? 1 : -1) * 0.28 * u, reachX = (0.6 + 0.12 * joints) * u * lr;
+    const pts: V3[] = [[ax, ay, az]]; for (let i = 1; i < joints; i++) { const t = i / joints; pts.push([side * (segR * 0.78 + reachX * (0.55 * Math.sin(Math.PI * t) + 0.6 * t)), ay * (1 - t) + 0.06 * t + 0.08 * u * (i % 2 ? 1 : -1), az + fwd * t + 0.22 * u * (i % 2 ? 1 : -1)]); }
+    pts.push([side * (segR * 0.78 + reachX), 0.05, az + fwd]);
+    for (let i = 0; i < pts.length - 1; i++) { const t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1); m.limb(pts[i]!, pts[i + 1]!, (0.2 - 0.11 * t0) * u * gw, (0.2 - 0.11 * t1) * u * gw, mix(base, 0.92 - 0.1 * t1) as RGB, 6); if (i > 0) m.blob(pts[i]![0], pts[i]![1], pts[i]![2], 0.13 * u, 0.13 * u, 0.13 * u, back, 0.1, 5, 3, 60 + j * 4 + i); }
+    const ft = pts[pts.length - 1]!; m.blob(ft[0] + side * 0.05 * u, 0.06 * u, ft[2] + 0.09 * u, 0.17 * u, 0.07 * u, 0.24 * u, mix(back, 0.8) as RGB, 0.1, 6, 3, 90 + j);
+  }
+  // Head, and eyes where the lineage grew them.
+  const hr = (0.3 + 0.12 * plan.sensing) * u, H: V3 = plan.head ? [0, F[1] + (upright ? 0.55 : 0.5) * u, F[2] + (upright ? 0.1 : 0.8) * u] : F;
+  if (plan.head) {
+    m.limb([F[0], F[1] + 0.1 * u, F[2] + 0.2 * u], H, segR * 0.5, hr * 0.7, back, 6); m.blob(H[0], H[1], H[2], hr, hr * 0.9, hr * 1.15, base, 0.08, 8, 4, 120);
+    const er = (plan.darkSight ? 0.12 : 0.085) * u, spots: V3[] = [[-hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [0, H[1] + hr * 0.82, H[2] + hr * 0.3], [0, H[1] + hr * 0.1, H[2] + hr * 1.0]];
+    for (let e = 0; e < Math.min(4, plan.eyes); e++) { const q = spots[e]!; m.blob(q[0], q[1], q[2], er, er, er, plan.darkSight ? mix(accent, 0.6) as RGB : [236, 232, 214], 0.03, 6, 3, 130 + e); m.blob(q[0], q[1], q[2] + er * 0.55, er * 0.5, er * 0.5, er * 0.45, dark, 0.02, 5, 2, 140 + e); }
+    // The mouth the world's body recorded.
+    const mz = H[2] + hr * 1.05, my = H[1] - hr * 0.3, bill = mix(accent, 0.9) as RGB;
+    if (plan.mouth === 'beak') m.limb([0, my + 0.06 * u, mz - 0.1 * u], [0, my - 0.06 * u, mz + 0.55 * u], 0.17 * u, 0.02 * u, bill, 5);
+    else if (plan.mouth === 'proboscis') m.limb([0, my, mz - 0.1 * u], [0, my - 0.2 * u, mz + 0.95 * u], 0.07 * u, 0.025 * u, bill, 5);
+    else if (plan.mouth === 'mandible') for (const sd of [-1, 1]) m.limb([sd * 0.12 * u, my, mz - 0.1 * u], [sd * 0.04 * u, my - 0.05 * u, mz + 0.5 * u], 0.07 * u, 0.015 * u, bill, 4);
+    else if (plan.mouth === 'filter') m.blob(0, my, mz + 0.05 * u, 0.34 * u, 0.05 * u, 0.2 * u, bill, 0.05, 6, 2, 150);
+    else { m.blob(0, my - 0.05 * u, mz, 0.2 * u, 0.1 * u, 0.2 * u, mix(base, 0.7) as RGB, 0.06, 6, 3, 150); if (plan.mouth === 'teeth') for (const sd of [-1, 1]) m.cyl(sd * 0.1 * u, my - 0.2 * u, mz + 0.1 * u, 0.025 * u, 0.0, 0.14 * u, [240, 236, 224], 4); }
+    // Display organs: a crest, throat folds or fans, as strong as this person shows.
+    if (show.display > 0.05 && plan.ornaments > 0) {
+      const oc = show.organ === 'resonance folds' ? 0 : plan.ornaments;
+      if (show.organ === 'resonance folds') m.blob(0, H[1] - hr * 0.9, H[2] + hr * 0.4, hr * (0.5 + 0.7 * show.display), hr * (0.4 + 0.6 * show.display), hr * 0.6, mix(accent, 1.1) as RGB, 0.08, 7, 3, 160);
+      else for (let o = 0; o < oc; o++) { const a = (o - (oc - 1) / 2) * 0.45; m.limb([Math.sin(a) * hr * 0.3, H[1] + hr * 0.75, H[2] - hr * 0.3], [Math.sin(a) * hr * 1.6, H[1] + hr * 0.9 + (0.5 + 1.2 * show.display) * u, H[2] - hr * 1.2 - 0.3 * u], 0.07 * u, 0.015 * u, accent, 4); }
+    }
+  }
+  // Arms and their fingers, from the raised front section.
+  for (let a = 0; a < plan.arms; a++) {
+    const side = a % 2 ? 1 : -1, mid = a === 2, sx = mid ? 0 : side * segR * 0.85, sy = F[1] + (mid ? -0.1 : 0.25) * u, sz = F[2] + 0.35 * u, bendF = 0.4 * u;
+    const el: V3 = [sx + (mid ? 0 : side * 0.3 * u), sy - 0.2 * u, sz + 0.35 * u], hd: V3 = [sx + (mid ? 0 : side * 0.18 * u), sy - 0.15 * u, sz + 0.35 * u + 0.7 * u * (0.8 + 0.2 * A.reach) + bendF * 0.2];
+    m.limb([sx, sy, sz], el, 0.12 * u, 0.09 * u, base, 5); m.limb(el, hd, 0.09 * u, 0.065 * u, mix(base, 0.92) as RGB, 5); m.blob(hd[0], hd[1], hd[2], 0.1 * u, 0.08 * u, 0.1 * u, mix(back, 0.9) as RGB, 0.08, 5, 3, 170 + a);
+    for (let f = 0; f < plan.fingers; f++) { const sp2 = (f - (plan.fingers - 1) / 2) * 0.32; m.limb(hd, [hd[0] + Math.sin(sp2) * 0.34 * u, hd[1] - 0.04 * u + (mid ? 0 : 0), hd[2] + Math.cos(sp2) * 0.32 * u], 0.035 * u, 0.012 * u, mix(back, 0.8) as RGB, 4); }
+  }
+  // Brood organs: where the young are carried or sheltered, as much as this person's own investment.
+  if (show.investment > 0.15 && plan.stores > 0 && show.care) {
+    const mid = sp[Math.floor((n - 1) / 2)]!, k = 0.5 + show.investment;
+    if (show.care === 'brood folds' || show.care === 'bud seam') m.blob(mid[0], mid[1] - segR * 0.7, mid[2], segR * 0.85 * k, segR * 0.5 * k, segLen * 0.4, mix(belly, 1.05) as RGB, 0.06, 7, 3, 180);
+    else if (show.care === 'clutch cradle') m.blob(sp[0]![0], sp[0]![1] - segR * 0.6, sp[0]![2] - segLen * 0.2, segR * 0.8, segR * 0.45 * k, segLen * 0.4, mix(belly, 1.05) as RGB, 0.06, 7, 3, 181);
+    else for (let r = 0; r < 4; r++) m.blob(mid[0], mid[1] + segR * 0.85, mid[2] + (r - 1.5) * segLen * 0.22, segR * 0.25, 0.1 * u * k, segLen * 0.1, accent, 0.05, 5, 2, 182 + r);
+  }
+  // Extra organs: genes beyond the canonical slots, each a part on whatever part its lineage had where the gene arose; shape by host.
+  plan.grafts.slice(0, 8).forEach((g, gi) => {
+    const sz = (0.18 + 0.5 * Math.min(1, g.w)) * u, r = (k: number) => rnd(g.id, k), col = mix(accent, 0.8 + 0.4 * r(1)) as RGB;
+    if (g.host === 'limb') { const j = Math.min(plan.limbs - 1, g.index), side = j % 2 ? 1 : -1, P = sp[upright ? 0 : Math.min(n - 1, j >> 1)]!; m.limb([side * (segR + 0.5 * u), P[1] - 0.5 * u, P[2]], [side * (segR + 0.5 * u + 0.4 * sz / u * u), P[1] - 0.35 * u, P[2] + 0.1 * u], 0.07 * u, 0.012 * u, col, 4); }
+    else if (g.host === 'trunk') { const P = sp[Math.min(n - 1, g.index)]!; m.limb([0, P[1] + segR * 0.8, P[2] - 0.2 * u], [0, P[1] + segR * 0.8 + sz * 1.6, P[2] - 0.05 * u], 0.2 * u, 0.02 * u, col, 4); }
+    else if (g.host === 'eye' && plan.head) m.limb([(g.index % 2 ? 1 : -1) * hr * 0.82, H[1] + hr * 0.4, H[2] + hr * 0.5], [(g.index % 2 ? 1 : -1) * hr * 0.9, H[1] + hr * 0.4 + sz * 1.2, H[2] + hr * 0.35], 0.05 * u, 0.01 * u, col, 4);
+    else if (g.host === 'mouth' && plan.head) for (const sd of [-1, 1]) m.limb([sd * 0.1 * u, H[1] - hr * 0.5, H[2] + hr], [sd * 0.18 * u, H[1] - hr * 0.5 - sz * 0.9, H[2] + hr * 1.1], 0.03 * u, 0.008 * u, col, 3);
+    else if (g.host === 'arm' && plan.arms) m.limb([0, F[1] + 0.1 * u, F[2] + 0.3 * u], [0.1 * u * (gi % 2 ? 1 : -1), F[1] + 0.1 * u + sz, F[2] + 0.5 * u], 0.06 * u, 0.01 * u, col, 4);
+    else m.limb([0, sp[0]![1] + segR * 0.4, sp[0]![2] - segLen * 0.5], [0, sp[0]![1] + segR * 0.2 + sz * 0.4, sp[0]![2] - segLen * 0.5 - sz * 1.6], 0.14 * u, 0.02 * u, col, 4); // a hanging organ at the rear
+  });
+  // Dress and marks, only what the person's world has come to.
+  const wear = A.wear, cloth: RGB = wear === 'hide wrap' ? [118, 84, 56] : wear === 'bark wrap' ? [112, 88, 62] : wear === 'woven mantle' ? [176, 150, 98] : [190, 160, 100];
+  if (wear) { const mid = sp[Math.floor(n / 2)] ?? F; m.blob(mid[0], mid[1], mid[2], segR * 1.1, segR * (wear === 'fibre skirt' ? 0.7 : 0.92), segLen * 0.32, cloth, 0.05, 8, 3, 200); }
+  if (paint) for (let i = 0; i < Math.min(n, 3); i++) { const P = sp[i]!; m.blob(P[0], P[1] + segR * 0.82, P[2], segR * 0.6, segR * 0.1, segLen * 0.4, paint, 0.03, 6, 2, 210 + i); }
+}

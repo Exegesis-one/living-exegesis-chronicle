@@ -5,6 +5,8 @@ import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
 import { createTerritoryGL, shadeTerritory, ZV, type Cam } from '@/lib/territory-gl';
 import { buildModels, type Models } from '@/lib/territory-models';
+import { bodyPlanOf } from '@/lib/native-bodyplan';
+import { reproductiveMorphology } from '@/lib/reproductive-morphology';
 import { sceneryOf, workOf } from '@/lib/territory-scenery';
 import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
@@ -64,7 +66,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
   useEffect(() => {
     const R = renderer.current; if (!R || !t || !field) return;
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + 0.5 - t.x0) * t.S, gz: (a.ty + 0.5 - t.y0) * t.S }), anchors = world ? stands.map(p => ({ ...tile(p.shelter), siteId: world.people.find(q => q.siteId && q.home === p.shelter.id)?.siteId })).concat(folk.map(q => ({ ...tile(q), siteId: world.people.find(o => o.id === q.id)?.siteId }))) : [], props = world ? sceneryOf(world, map.w, t, anchors, field.ground, t.seaLevel * ZV) : [];
-    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id); return k ? { ...q, work: k } : q; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
+    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female' } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
     if (pts.length && !framed.current) { framed.current = true; const fx = pts.reduce((a, q) => a + q.gx, 0) / pts.length, fz = pts.reduce((a, q) => a + q.gz, 0) / pts.length; setCam(c => ({ ...c, fx, fz, dist: 95 })); } else setCam(c => ({ ...c }));

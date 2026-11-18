@@ -1,0 +1,44 @@
+// The body this world's people have, read off their own descent rather than assumed: bodyParts() (body-parts.ts) already accounts for every part of a lineage from its traits and genes and
+// says which ancestor first had it. This turns that ledger, with the world's recorded body (mouth, how it senses in the dark, how the young are reared) and the planetary affordance vector,
+// into a plan a model can be built from: how many sections of trunk, how many limbs and how many joints in each, arms and the fingers on them, eyes, the mouth, the extra organs (grafts)
+// that genes beyond a family's canonical slots left on some other part, and the colour range the world's mineral chemistry allows.
+// Nothing here is a species table: a world whose lineage never grew a part never gets it. Posits (stated): the hue ranges per mineral regime, and the host-to-shape mapping for grafts.
+import type { NativeCivilization } from './native-civilization';
+import { bodyParts } from './body-parts';
+import { hash } from './library';
+
+export type GraftHost = 'limb' | 'trunk' | 'eye' | 'mouth' | 'arm' | 'head' | 'other';
+export interface Graft { id: string; host: GraftHost; index: number; w: number; arose: string; originGen: number }
+export interface BodyPlan {
+  nodeId: string; trunk: number; head: boolean; limbs: number; joints: number; arms: number; fingers: number; eyes: number; mouth: string; grafts: Graft[];
+  ornaments: number; stores: number; buds: number; size: number; mobility: number; sensing: number; manipulation: number; cohesion: number; ingestion: number;
+  darkSight: boolean; hue: number; sat: number; /** how much of each part is inherited rather than new in this lineage */ inherited: number; why: string[];
+}
+const HUES: Record<string, [number, number]> = { 'carbon-neutral': [70, 150], 'silica-heavy': [185, 245], 'ferrous-alkaline': [0, 40], 'evaporite-brine': [270, 330] };
+const memo = new WeakMap<object, Map<string, BodyPlan>>();
+
+export function bodyPlanOf(w: NativeCivilization, ancestorId: string): BodyPlan | undefined {
+  const nodes = w.descent.radiation.nodes, n = nodes.find(x => x.id === ancestorId); if (!n) return undefined;
+  const m = memo.get(nodes) ?? memo.set(nodes, new Map()).get(nodes)!, hit = m.get(ancestorId); if (hit) return hit;
+  const byId = new Map(nodes.map(x => [x.id, x] as const)), parts = bodyParts(n, byId), count = (k: string) => parts.filter(p => p.kind === k).length;
+  const limbs = count('limb'), segments = count('segment'), arms = count('arm'), fingers = count('finger'), pav = w.descent.pav, body = w.descent.body, t = n.traits;
+  const kindOf = (id: string): GraftHost => { const k = id.split('/')[1]?.split(':')[0]; return k === 'limb' || k === 'trunk' || k === 'eye' || k === 'mouth' || k === 'arm' || k === 'head' ? k : 'other'; };
+  const grafts: Graft[] = parts.filter(p => p.kind === 'graft').map(p => ({ id: p.id, host: kindOf(p.parent ?? ''), index: Number((p.parent ?? '').split(':').pop()) || 0, w: Math.abs(n.genome?.find(g => g.id === p.gene?.id)?.w ?? 0.3), arose: p.gene?.arose ?? '', originGen: p.originGeneration }));
+  const range = HUES[pav?.mineralPrecipitation ?? ''] ?? [0, 360], hue = range[0] + (range[1] - range[0]) * (hash(`${w.descent.seed}:hue:${n.id}`) % 1000) / 1000;
+  const plan: BodyPlan = {
+    nodeId: n.id, trunk: Math.max(1, count('trunk')), head: count('head') > 0, limbs, joints: limbs ? Math.max(1, Math.round(segments / limbs)) : 1, arms, fingers: arms ? Math.max(1, Math.round(fingers / arms)) : 0, eyes: count('eye'),
+    mouth: count('mouth') ? body?.mouth ?? 'jaw' : 'none', grafts, ornaments: count('ornament'), stores: count('store'), buds: count('bud'), size: t.size, mobility: t.mobility, sensing: t.sensing, manipulation: t.manipulation, cohesion: t.cohesion, ingestion: t.ingestion,
+    darkSight: !!body?.darkSight, hue, sat: 0.25 + 0.3 * (t.sensing * 0.5 + 0.5 * t.flexibility), inherited: parts.length ? parts.filter(p => p.inherited).length / parts.length : 1, why: [],
+  };
+  const gen = (k: string) => { const ps = parts.filter(p => p.kind === k); return ps.length ? `, first grown at generation ${Math.min(...ps.map(p => p.originGeneration))}` : ''; };
+  plan.why = [
+    `${plan.trunk} sections of trunk (cohesion ${t.cohesion.toFixed(2)})${gen('trunk')}`,
+    `${limbs} limbs of ${plan.joints} joints each (mobility ${t.mobility.toFixed(2)}; ${segments} segment chunks)${gen('limb')}`,
+    `${arms} arms with ${plan.fingers} fingers each (manipulation ${t.manipulation.toFixed(2)})${gen('arm')}`,
+    `${plan.eyes} eyes (sensing ${t.sensing.toFixed(2)})${plan.darkSight ? `; ${body?.sightBy ?? 'sees by what the dark leaves'}` : ''}`,
+    plan.mouth === 'none' ? 'no mouth recorded' : `mouth: ${plan.mouth} (the world's recorded body)`,
+    ...(grafts.length ? [`${grafts.length} extra organs from genes beyond the canonical slots: ${grafts.map(g => `${g.host}:${g.index}`).join(', ')}`] : []),
+    `colour range from ${pav?.mineralPrecipitation ?? 'unknown'} chemistry (an engine posit)`,
+  ];
+  m.set(ancestorId, plan); return plan;
+}

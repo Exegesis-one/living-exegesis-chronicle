@@ -2,19 +2,21 @@ import type { Territory } from './native-territory';
 import type { Shelter } from './native-shelter';
 import type { Prop } from './territory-scenery';
 import { PAINT, skinColour, coatColour, type Appearance } from './native-appearance';
+import type { BodyPlan } from './native-bodyplan';
+import { creature, type Show } from './territory-creature';
 // The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
 // Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
 // Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
 type V3 = [number, number, number]; type RGB = [number, number, number];
 export interface PlaceIn { shelter: Shelter; features: string[] }
-export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance; work?: string }
+export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance; work?: string; /** the body this world's lineage has (native-bodyplan.ts), and how much of its display and brood organs this person shows; absent: the old human outline */ plan?: BodyPlan; show?: Show; size?: number }
 export interface Models { pos: Float32Array; col: Uint8Array; count: number; people: { id: string; gx: number; gy: number; gz: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
 
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
-const rnd = (s: string, i: number) => hash(`${s}#${i}`);
-const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+export const rnd = (s: string, i: number) => hash(`${s}#${i}`);
+export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
-class Mesh {
+export class Mesh {
   pos: number[] = []; col: number[] = []; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
   at(x: number, y: number, z: number, yaw: number, seed: string) { this.ox = x; this.oy = y; this.oz = z; this.yaw = yaw; this.seed = seed; }
   /** Everything above `pivot` leans forward by `pitch` (a person bent to their work); below it, untouched. */
@@ -215,7 +217,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     if (q.work) { let best: Prop | undefined, bd = 1e9; for (const o of props) if (o.kind === q.work) { const d = Math.hypot(o.gx - gx, o.gz - gz); if (d < bd) { bd = d; best = o; } }
       if (best && bd < 60) { const k = used.get('w:' + best.seed) ?? 0; used.set('w:' + best.seed, k + 1); const a = rnd(q.id, 4) * 6.283 + k * 2.1, r = 2.1 + 0.5 * k; gx = best.gx + Math.cos(a) * r; gz = best.gz + Math.sin(a) * r; yaw = Math.atan2(best.gx - gx, best.gz - gz); bend = q.work === 'post' ? 0.12 : 0.55; } }
     if (!inside(gx, gz)) continue; let y = ground(gx, gz); if (y < sea + 0.2) { const [cx, cz] = home ? [home.gx, home.gz] : tileOf(q); gx = cx + (gx - cx) * 0.4; gz = cz + (gz - cz) * 0.4; y = ground(gx, gz); }
-    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); m.pitch = bend; m.pivot = 1.5; person(m, q.id, q.app); m.pitch = 0; peopleOut.push({ id: q.id, gx, gy: y, gz });
+    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); m.pitch = bend; m.pivot = 1.5; if (q.plan) creature(m, q.id, q.app, q.plan, q.show ?? { display: 0, investment: 0, female: false }, q.size ?? q.plan.size); else person(m, q.id, q.app); m.pitch = 0; peopleOut.push({ id: q.id, gx, gy: y, gz });
   }
   return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), count: m.pos.length / 6, people: peopleOut, places };
 }
