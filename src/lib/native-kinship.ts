@@ -22,6 +22,7 @@ import { howNamed } from './native-naming';
 import { FORAGE } from './native-foraging';
 import { rite } from './native-intoxicant';
 import { exposureLeft } from './native-shelter';
+import { stepRelief, tellPlaces } from './native-relief';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -101,6 +102,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   if (e.success) wearByUse(w, a, b, e.referent, er);
   for (const p of [a, b]) {
     const wx = weatherOf(w, p.siteId, day), soc = express(w, p, 'cohesion'), res = express(w, p, 'flexibility'), mob = express(w, p, 'mobility'), app = (express(w, p, 'harvest') + express(w, p, 'ingestion')) / 2, vol = express(w, p, 'sensing'), skill = express(w, p, 'manipulation'), size = express(w, p, 'size');
+    const h0 = p.health;
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * ((wx < 0 ? wx * exposureLeft(w, p) : wx) * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
@@ -119,6 +121,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
     relax(p); p.health = Math.min(p.health, healthCeiling(p));
+    stepRelief(w, p, h0, er);
     // Death: wounds or hunger that a body could not mend.
     const aged = senesce(w, p, er);
     if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
@@ -127,6 +130,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }
   }
+  tellPlaces(a, b);
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
   for (const { learner, model } of learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks)) noteLife(w, 'craft', learner, craftOf(learner), model.id);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).

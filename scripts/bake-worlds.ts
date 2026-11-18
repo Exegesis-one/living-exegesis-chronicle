@@ -19,10 +19,11 @@ import { SHELTER } from '../src/lib/native-shelter';
 import { APPEAR } from '../src/lib/native-appearance';
 import { BREVITY } from '../src/lib/native-brevity';
 import { COUNT } from '../src/lib/native-counting';
+import { RELIEF } from '../src/lib/native-relief';
 import { mapSnapshot } from '../src/lib/native-map';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
-if (ALL) { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; }
+if (ALL) { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; }
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;

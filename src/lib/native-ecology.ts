@@ -167,9 +167,6 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   const src = source(w, p.siteId);
   if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) harmed(w, p, 0.2, 'thirst');
-    // Thirst sends a body to where water is: a person who is thirsty at a dry place and can walk goes to the nearest place that has some.
-    if (FORAGE.real && r() < 0.12 * (0.5 + express(w, p, 'mobility'))) { const here = w.sites.find(x => x.id === p.siteId), wet = w.sites.filter(x => x.id !== p.siteId && w.eco!.sites[x.id] && source(w, x.id)).sort((x, y) => Math.hypot(x.x - (here?.x ?? 0), x.y - (here?.y ?? 0)) - Math.hypot(y.x - (here?.x ?? 0), y.y - (here?.y ?? 0)))[0];
-      if (wet) { const from = p.siteId; p.siteId = wet.id; w.records.push({ id: `went:${p.id}:${w.ticks}`, parents: [p.id], step: w.ticks, domain: 'body', process: 'went to where there was water', parts: ['template'], values: { thirst: 1 }, reason: `${p.name} was thirsty at ${w.sites.find(x => x.id === from)?.name ?? 'a dry place'} and went to ${wet.name}.` }); } }
     return; }
   const q = c01(src.q);
   if (r() < ILL_RATE * (1 - q) ** 1.5 * 10 * (1 - guardOf(p, 'foul water'))) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); harmed(w, p, 0.2, 'foul water'); }
