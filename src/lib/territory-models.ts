@@ -1,5 +1,6 @@
 import type { Territory } from './native-territory';
 import type { Shelter } from './native-shelter';
+import type { Prop } from './territory-scenery';
 import { PAINT, skinColour, coatColour, type Appearance } from './native-appearance';
 // The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
 // Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
@@ -132,7 +133,7 @@ function plant(m: Mesh, s: Shelter) {
 const spiral = (i: number, step: number): [number, number] => { const a = i * 2.39996, r = step * Math.sqrt(i); return [Math.cos(a) * r, Math.sin(a) * r]; };
 
 /** All the places and people of a territory as one mesh. `ground(gx, gz)` is the height of the land there; `sea` the water's height. */
-export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], ground: (gx: number, gz: number) => number, sea: number, groundCol: (gx: number, gz: number) => RGB): Models {
+export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], ground: (gx: number, gz: number) => number, sea: number, groundCol: (gx: number, gz: number) => RGB, props: readonly Prop[] = []): Models {
   const m = new Mesh(), n = t.n, S = t.S, inside = (gx: number, gz: number) => gx > 6 && gz > 6 && gx < n - 6 && gz < n - 6;
   const tileOf = (a: { tx: number; ty: number }): [number, number] => [(a.tx + 0.5 - t.x0) * S, (a.ty + 0.5 - t.y0) * S];
   // Places stand at their tile; several made at one tile (a settlement) spread outward in the order they were made, the oldest at the middle.
@@ -155,6 +156,22 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     else if (sl.kind === 'overhang' || sl.kind === 'cave') { m.at(a.gx, y - 1.2, a.gz, a.yaw, sl.id); rock(m, sl); }
     else { m.at(a.gx, y - 0.4, a.gz, a.yaw, sl.id); plant(m, sl); }
     places.push({ id: sl.id, gx: a.gx, gy: y + 2, gz: a.gz });
+  }
+  // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
+  for (const q of props) {
+    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, rnd(q.seed, 1) * 6.28, q.seed);
+    if (q.kind === 'tree') { m.cyl(0, 0, 0, 0.5 * sc, 0.3 * sc, 4.2 * sc, [96, 70, 44], 5); m.blob(0, 5.2 * sc, 0, 2.6 * sc, 1.9 * sc, 2.6 * sc, c, 0.22, 6, 3, 1); m.blob(1.3 * sc, 4.4 * sc, 0.6 * sc, 1.7 * sc, 1.3 * sc, 1.7 * sc, mix(c, 0.9), 0.22, 6, 3, 2); if (q.fruit) m.blob(-0.8 * sc, 4.6 * sc, 1.5 * sc, 0.35, 0.35, 0.35, [196, 70, 52], 0.1, 5, 2, 3); }
+    else if (q.kind === 'bush') { m.blob(0, 0.9 * sc, 0, 1.5 * sc, 1.0 * sc, 1.5 * sc, c, 0.24, 6, 3, 1); m.blob(0.9 * sc, 0.7 * sc, 0.5 * sc, 1.0 * sc, 0.7 * sc, 1.0 * sc, mix(c, 1.1), 0.24, 6, 3, 2); if (q.fruit) m.blob(0.2, 1.3 * sc, 1.2 * sc, 0.3, 0.3, 0.3, [214, 160, 60], 0.1, 5, 2, 3); }
+    else if (q.kind === 'tuft') for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(q.seed, i); m.cyl(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 0.18, 0.02, (1.3 + 0.6 * rnd(q.seed, i + 5)) * sc, mix(c, 0.9 + 0.3 * rnd(q.seed, i + 9)), 4); }
+    else if (q.kind === 'reed') for (let i = 0; i < 3; i++) m.cyl(i * 0.35 - 0.3, 0, (i % 2) * 0.3, 0.1, 0.03, (2.6 + i * 0.5) * sc, c, 4);
+    else if (q.kind === 'rock') m.blob(0, 0.5 * sc, 0, 1.4 * sc, 0.9 * sc, 1.2 * sc, c, 0.24, 6, 3, 1);
+    else if (q.kind === 'fire') { for (let i = 0; i < 7; i++) { const a = i * 0.9; m.blob(Math.cos(a) * 1.5, 0.3, Math.sin(a) * 1.5, 0.45, 0.35, 0.45, STONE, 0.2, 5, 2, i); } m.cyl(0, 0, 0, 0.9, 0.2, 1.4, [230, 120, 40], 6); m.cyl(0, 0, 0, 0.5, 0.1, 2, [250, 190, 70], 5); m.box(-0.9, 0, -0.2, 0.9, 0.25, 0.2, [50, 36, 26]); }
+    else if (q.kind === 'rack') { for (const x of [-2, 2]) m.cyl(x, 0, 0, 0.18, 0.14, 3.2, TIMBER, 5); m.box(-2.1, 3, -0.12, 2.1, 3.2, 0.12, TIMBER); for (let i = 0; i < 6; i++) m.box(-1.8 + i * 0.7, 1.9, -0.05, -1.65 + i * 0.7, 3, 0.05, [186, 136, 74]); }
+    else if (q.kind === 'mortar') { m.blob(0, 0.6, 0, 1.2, 0.8, 1.2, mix(STONE, 0.9), 0.14, 7, 3, 1); m.blob(0, 1.2, 0, 0.7, 0.3, 0.7, DARK, 0.05, 6, 2, 2); m.cyl(1.4, 0, 0.4, 0.2, 0.2, 1.6, mix(STONE, 1.1), 5); }
+    else if (q.kind === 'trough') { m.box(-1.6, 0, -0.7, 1.6, 0.7, 0.7, TIMBER); m.box(-1.4, 0.45, -0.5, 1.4, 0.75, 0.5, [60, 88, 110]); }
+    else if (q.kind === 'mound') { m.blob(0, 0.4, 0, 2.0, 0.9, 1.7, EARTH, 0.18, 7, 3, 1); m.cyl(1.2, 0.8, 0.2, 0.1, 0.1, 1.2, TIMBER, 4); }
+    else if (q.kind === 'post') { m.cyl(0, 0, 0, 0.3, 0.26, 4.2, TIMBER, 5); for (let i = 0; i < 6; i++) m.box(-0.34, 1 + i * 0.5, 0.2, 0.34, 1.12 + i * 0.5, 0.34, DARK); }
+    else if (q.kind === 'beast') { const z = sc; m.blob(0, 1.5 * z, 0, 1.8 * z, 1.0 * z, 0.9 * z, c, 0.14, 7, 3, 1); m.blob(1.9 * z, 2.0 * z, 0, 0.7 * z, 0.6 * z, 0.55 * z, mix(c, 0.9), 0.12, 6, 3, 2); for (const [lx, lz] of [[-1, -0.45], [-1, 0.45], [1, -0.45], [1, 0.45]] as const) m.cyl(lx * z, 0, lz * z, 0.2 * z, 0.14 * z, 1.3 * z, mix(c, 0.7), 4); }
   }
   // People stand at their own door, or about the settlement's tile if they have no place of their own.
   const peopleOut: Models['people'] = [], used = new Map<string, number>();

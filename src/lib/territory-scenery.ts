@@ -1,0 +1,85 @@
+import type { Territory } from './native-territory';
+import { nativeConcepts, type NativeCivilization } from './native-civilization';
+// The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
+//   plants   each living grower's abundance on each tile (the flora the world kept), drawn by its own size and branching, coloured by its own id
+//   fruit    where the world kept fruit on that tile
+//   stone    bare rock where the ground is hard and steep
+//   reeds    along the rivers
+//   animals  the herbivores' and hunters' density at a settlement (what the ecology recorded), shaped from the creature's own traits
+//   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
+// Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
+export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast';
+export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number }
+const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+const MAX = 2200;
+
+export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anchors: { gx: number; gz: number; siteId?: string | undefined }[], ground: (gx: number, gz: number) => number, sea: number): Prop[] {
+  const out: Prop[] = [], n = t.n, S = t.S, nodes = new Map(w.descent.radiation.nodes.map(x => [x.id, x]));
+  const fineAt = (gx: number, gz: number) => Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx)));
+  const nearBuilt = (gx: number, gz: number, r: number) => anchors.some(a => Math.hypot(a.gx - gx, a.gz - gz) < r);
+  const dry = (gx: number, gz: number) => gx > 5 && gz > 5 && gx < n - 5 && gz < n - 5 && ground(gx, gz) > sea + 0.4 && !t.sea[fineAt(gx, gz)] && !t.river[fineAt(gx, gz)];
+  const flora = w.flora, x0 = Math.floor(t.x0), y0 = Math.floor(t.y0), cols = Math.ceil(t.span) + 1;
+  if (flora) {
+    const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
+    for (let cy = y0; cy < y0 + cols; cy++) for (let cx = x0; cx < x0 + cols; cx++) {
+      if (cx < 0 || cy < 0 || cx >= mapW || cy >= mapW) continue; const idx = cy * mapW + cx;
+      const here = live.map(id => ({ id, a: (flora.ab[id] as unknown as Record<number, number>)[idx] ?? 0, f: (flora.fruit[id] as unknown as Record<number, number> | undefined)?.[idx] ?? 0 })).filter(x => x.a > 0.1).sort((p, q) => q.a - p.a).slice(0, 3);
+      for (const sp of here) {
+        const nd = nodes.get(sp.id)!, size = nd.traits.size ?? 0.5, branch = nd.traits.branching ?? 0.5, hv = hash(sp.id), count = Math.round(2 + sp.a * 9 * (S / 6));
+        const col: [number, number, number] = [44 + 50 * hv, 92 + 60 * hash(sp.id + 'g'), 34 + 40 * hash(sp.id + 'b')];
+        const shape = size > 0.7 && branch > 0.45 ? 0 : size > 0.3 ? 1 : 2;
+        for (let i = 0; i < count && out.length < MAX; i++) {
+          const gx = (cx - t.x0 + hash(`${sp.id}:${cx}:${cy}:${i}:x`)) * S, gz = (cy - t.y0 + hash(`${sp.id}:${cx}:${cy}:${i}:z`)) * S;
+          if (!dry(gx, gz) || nearBuilt(gx, gz, 7)) continue;
+          out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx, gz, s: 0.6 + 0.8 * size * (0.7 + 0.6 * hash(`${sp.id}:${i}:${cx}:s`)), col, seed: `${sp.id}:${cx}:${cy}:${i}`, fruit: sp.f > 0.2 && i % 2 === 0, shape: branch });
+        }
+      }
+    }
+  }
+  // Stone where the ground is hard and steep; reeds along rivers.
+  for (let k = 0; k < 900 && out.length < MAX + 300; k++) {
+    const gx = 6 + hash(`${w.descent.seed}:r:${k}:x`) * (n - 12), gz = 6 + hash(`${w.descent.seed}:r:${k}:z`) * (n - 12), i = fineAt(gx, gz);
+    if (nearBuilt(gx, gz, 6) || t.sea[i]) continue;
+    if (t.river[i]) out.push({ kind: 'reed', gx, gz, s: 0.8 + hash(`${k}:s`), col: [96, 124, 60], seed: `reed:${k}` });
+    else if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
+  }
+  // What the people of each settlement have set up, from what they do.
+  const sites = new Map<string, { gx: number; gz: number; n: number }>(); for (const a of anchors) if (a.siteId) { const s = sites.get(a.siteId) ?? { gx: 0, gz: 0, n: 0 }; s.gx += a.gx; s.gz += a.gz; s.n++; sites.set(a.siteId, s); }
+  // A site founded after the ecology was measured takes the reading of the nearest measured one.
+  const nearestEco = (site: { x: number; y: number } | undefined) => { const ids = Object.keys(w.eco?.sites ?? {}); const best = site ? ids.map(id => w.sites.find(x => x.id === id)).filter(Boolean).sort((a, b) => Math.hypot(a!.x - site.x, a!.y - site.y) - Math.hypot(b!.x - site.x, b!.y - site.y))[0] : undefined; return best ? w.eco!.sites[best.id] : undefined; };
+  for (const [siteId, c] of sites) {
+    const cx = c.gx / c.n, cz = c.gz / c.n, folk = w.people.filter(p => p.siteId === siteId && p.diedAt === undefined), did = (m: string) => folk.filter(p => Object.keys(p.prep ?? {}).some(k => k.endsWith(`|${m}`))).length;
+    const works: [PropKind, number][] = [['fire', did('heat')], ['rack', did('dry')], ['mortar', did('pound')], ['trough', did('leach')], ['mound', did('bury')]];
+    if (w.counting?.tally?.medium === 'notches' && folk.some(p => w.counting!.tally!.holders[p.id] !== undefined)) works.push(['post', 1]);
+    works.forEach(([kind, cnt], wi) => {
+      for (let i = 0; i < Math.min(3, Math.ceil(cnt / 4)) && cnt > 0; i++) {
+        const a = (wi * 1.25 + i * 0.7) + hash(`${siteId}:${kind}:${i}`) * 0.4, r = 14 + wi * 2.2 + i * 3;
+        const gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r; if (dry(gx, gz)) out.push({ kind, gx, gz, s: 1, col: [150, 110, 70], seed: `${siteId}:${kind}:${i}` });
+      }
+    });
+    // Growth about the settlement: the growers its people have met here, as thick as the ecology kept the ground there (its `plants`), as tall and branched as each is.
+    const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number; herb?: number; pred?: number } | undefined, cover = Math.min(1, Math.max(0.15, eco0?.plants ?? 0.4));
+    const present = [...nativeConcepts(w).values()].filter(cc => cc.kind === 'organism' && (cc.siteIds.includes(siteId) || (site && cc.siteIds.includes(site.ecologyId)))).map(cc => nodes.get(cc.id)).filter(nd => nd && nd.extinctAt === undefined && nd.niche === 'harvester');
+    const growers = present.length ? present : w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'harvester' && (nd.habitat ?? 0) > 0.5).slice(0, 3);
+    growers.forEach((nd, gi) => {
+      if (!nd) return; const size = nd.traits.size ?? 0.5, branch = nd.traits.branching ?? 0.5, shape = size > 0.7 && branch > 0.45 ? 0 : size > 0.3 ? 1 : 2, hv = hash(nd.id);
+      const col: [number, number, number] = [44 + 50 * hv, 92 + 60 * hash(nd.id + 'g'), 34 + 40 * hash(nd.id + 'b')], count = Math.round((40 + 460 * cover) / Math.max(1, growers.length) * (shape === 2 ? 2.2 : shape === 1 ? 1.2 : 0.6));
+      for (let i = 0; i < count && out.length < MAX; i++) {
+        const a = hash(`${nd.id}:${siteId}:${i}:a`) * 6.283, r = 8 + Math.sqrt(hash(`${nd.id}:${siteId}:${i}:r`)) * 105, gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r;
+        if (!dry(gx, gz) || nearBuilt(gx, gz, 6)) continue;
+        out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx, gz, s: 0.6 + 0.8 * size * (0.7 + 0.6 * hash(`${nd.id}:${i}:${gi}:s`)), col, seed: `${nd.id}:${siteId}:${i}`, fruit: (flora?.fruit[nd.id] ? true : false) && i % 3 === 0, shape: branch });
+      }
+    });
+    // Animals: the herbivores and hunters the ecology kept at this site, drawn from creatures this world has.
+    const eco = eco0;
+    if (eco) {
+      const beasts = w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'ingestor' && (nd.traits.mobility ?? 0) > 0.25 && (nd.habitat ?? 0) > 0.5).sort((p, q) => (p.id < q.id ? -1 : 1));
+      const cnt = Math.min(10, Math.round((eco.herb ?? 0) * 12 + (eco.pred ?? 0) * 6));
+      for (let i = 0; i < cnt && beasts.length; i++) {
+        const nd = beasts[Math.floor(hash(`${siteId}:beast:${i}`) * beasts.length)]!, a = hash(`${siteId}:b:${i}:a`) * 6.28, r = 24 + hash(`${siteId}:b:${i}:r`) * 40, gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r;
+        if (dry(gx, gz)) out.push({ kind: 'beast', gx, gz, s: 0.6 + 1.1 * (nd.traits.size ?? 0.4), col: [90 + 80 * hash(nd.id), 72 + 50 * hash(nd.id + 'g'), 52 + 40 * hash(nd.id + 'b')], seed: `${nd.id}:${siteId}:${i}`, shape: nd.traits.sensing ?? 0.3 });
+      }
+    }
+  }
+  return out;
+}
