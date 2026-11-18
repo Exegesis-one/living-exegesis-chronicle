@@ -45,6 +45,10 @@ void main(){
   // cel bands: three hard tones of light, the shadow one cool, with a narrow soft edge so it does not shimmer
   float b1=smoothstep(0.52,0.58,lit), b2=smoothstep(0.86,0.92,lit); float light=mix(mix(0.62,0.92,b1),1.12,b2);
   col=vc*grain*light; col*=mix(vec3(0.90,0.94,1.06),vec3(1.0),b1); col=mix(col,col*vec3(1.06,1.0,0.90),b2);
+  // ink on the silhouette: surfaces turning edge-on to the eye (ridges, bluffs, bank lips) get a dark cool line, a little wider up close
+  vec3 vv=normalize(eyef-vw); float ndv=dot(n,vv); float rim=1.0-smoothstep(0.07,0.20,ndv); col=mix(col,vec3(0.11,0.14,0.22),rim*0.62*(1.0-smoothstep(half_*0.9,half_*2.2,vd)));
+  // aerial haze: a cool blue wash that steps in with distance, thicker over what lies lower than the eye
+  float lowr=clamp((eyef.y-vw.y)/(half_*0.45)+0.25,0.0,1.0); float hz=smoothstep(half_*0.35,half_*1.9,vd)*lowr; hz=floor(hz*4.0+0.5)/4.0; col=mix(col,vec3(0.50,0.68,0.86),hz*0.34);
   float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); col=mix(col,fogc,max(fog*0.9,edge)); gl_FragColor=vec4(col,1.0); }`;
 
 const mul = (a: number[], b: number[]) => { const o = new Array<number>(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!; return o; };
