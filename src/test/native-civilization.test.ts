@@ -81,7 +81,7 @@ describe('native civilization entry and historical webs', { timeout: 240000 }, (
   it('saves native testimony separately and restores the exact world', async () => {
     const saved = { ...w, replayComplete: true, notebook: [{ personId: w.people[0]?.id ?? '', storyId: w.people[0]?.stories[0]?.id ?? '' }] };
     await saveNativeWorld(saved);
-    expect(await loadNativeWorld()).toEqual(saved);
+    expect(await loadNativeWorld()).toEqual({ ...saved, format: 2 });
   });
   it('is deterministic and different physical histories produce different native communities', () => {
     expect(execute(11)).toEqual(w);

@@ -3,6 +3,7 @@
 // --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
 import { gzipSync } from 'zlib';
 import { packWorld } from '../src/lib/world-pack';
+import { stamp } from '../src/lib/world-migrate';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
@@ -38,7 +39,7 @@ for (const seed of seeds) {
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
-  const gz = gzipSync(Buffer.from(JSON.stringify(packWorld(w)))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
+  const gz = gzipSync(Buffer.from(JSON.stringify(stamp(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);
   manifest.seeds = [...manifest.seeds.filter(s => s.seed !== seed), { seed, ticks: w.ticks, people: w.people.length, file, sizeBytes: gz.length }];
   writeFileSync(mpath, JSON.stringify(manifest, null, 1));

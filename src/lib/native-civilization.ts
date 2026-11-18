@@ -102,7 +102,7 @@ export interface NativePosit { id: string; aboutId: string; state: PositState; e
 export interface NativeEtiology { id: string; practiceId: string; causeKind: 'teller' | 'organism' | 'material'; causeId: string; grounds: string[] }
 export interface NativeSite { id: string; name: string; parentIds: string[]; ecologyId: string; x: number; y: number }
 export interface NativeCivilization {
-  version: 1; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
+  version: 1; /** The shape of the saved file (world-migrate.ts); absent in worlds made before it was kept. */ format?: number | undefined; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
   ticks: number; replayComplete: boolean; /** Baked and grown with the rich radiation and every ecology system on (native-systems.ts): whoever grows it again must switch them on too. */ systems?: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
