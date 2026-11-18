@@ -7,7 +7,7 @@ import { PAINT, skinColour, coatColour, type Appearance } from './native-appeara
 // Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
 type V3 = [number, number, number]; type RGB = [number, number, number];
 export interface PlaceIn { shelter: Shelter; features: string[] }
-export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance }
+export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance; work?: string }
 export interface Models { pos: Float32Array; col: Uint8Array; count: number; people: { id: string; gx: number; gy: number; gz: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
@@ -15,9 +15,10 @@ const rnd = (s: string, i: number) => hash(`${s}#${i}`);
 const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 class Mesh {
-  pos: number[] = []; col: number[] = []; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = '';
+  pos: number[] = []; col: number[] = []; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
   at(x: number, y: number, z: number, yaw: number, seed: string) { this.ox = x; this.oy = y; this.oz = z; this.yaw = yaw; this.seed = seed; }
-  private w(p: V3): V3 { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
+  /** Everything above `pivot` leans forward by `pitch` (a person bent to their work); below it, untouched. */
+  private w(q: V3): V3 { let p = q; if (this.pitch && q[1] > this.pivot) { const d = q[1] - this.pivot; p = [q[0], this.pivot + Math.cos(this.pitch) * d, q[2] + Math.sin(this.pitch) * d]; } const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
   /** One triangle, its normal turned to face away from the shape's own centre (set by centre()), so lighting is right whichever way it was wound. */
   tri(a: V3, b: V3, c: V3, rgb: RGB) {
     const A = this.w(a), B = this.w(b), C = this.w(c), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
@@ -200,11 +201,14 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   const peopleOut: Models['people'] = [], used = new Map<string, number>();
   for (const q of folk) {
     const home = q.home ? at.get(q.home.id) : undefined, key = home ? q.home!.id : `${q.tx}:${q.ty}`, c = used.get(key) ?? 0; used.set(key, c + 1);
-    let gx: number, gz: number, yaw: number;
+    let gx: number, gz: number, yaw: number, bend = 0;
     if (home) { const d = home.d / 2 + 2.4 + (c % 3) * 1.4, spread = (c - 1) * 1.6; gx = home.gx + Math.sin(home.yaw) * d + Math.cos(home.yaw) * spread; gz = home.gz + Math.cos(home.yaw) * d - Math.sin(home.yaw) * spread; yaw = home.yaw + Math.PI + (rnd(q.id, 3) - 0.5) * 0.8; }
     else { const [cx, cz] = tileOf(q), [ox, oz] = spiral(c + 1, 2.6); gx = cx + ox; gz = cz + oz; yaw = rnd(q.id, 3) * Math.PI * 2; }
+    // Someone whose own record shows a way of working stands at the nearest work of that kind, facing it, bent to it, a little apart from whoever else works there.
+    if (q.work) { let best: Prop | undefined, bd = 1e9; for (const o of props) if (o.kind === q.work) { const d = Math.hypot(o.gx - gx, o.gz - gz); if (d < bd) { bd = d; best = o; } }
+      if (best && bd < 60) { const k = used.get('w:' + best.seed) ?? 0; used.set('w:' + best.seed, k + 1); const a = rnd(q.id, 4) * 6.283 + k * 2.1, r = 2.1 + 0.5 * k; gx = best.gx + Math.cos(a) * r; gz = best.gz + Math.sin(a) * r; yaw = Math.atan2(best.gx - gx, best.gz - gz); bend = q.work === 'post' ? 0.12 : 0.55; } }
     if (!inside(gx, gz)) continue; let y = ground(gx, gz); if (y < sea + 0.2) { const [cx, cz] = home ? [home.gx, home.gz] : tileOf(q); gx = cx + (gx - cx) * 0.4; gz = cz + (gz - cz) * 0.4; y = ground(gx, gz); }
-    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); person(m, q.id, q.app); peopleOut.push({ id: q.id, gx, gy: y, gz });
+    m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9); m.at(gx, y, gz, yaw, q.id); m.pitch = bend; m.pivot = 1.5; person(m, q.id, q.app); m.pitch = 0; peopleOut.push({ id: q.id, gx, gy: y, gz });
   }
   return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), count: m.pos.length / 6, people: peopleOut, places };
 }

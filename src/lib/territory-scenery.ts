@@ -86,3 +86,11 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   }
   return out;
 }
+
+/** The kind of work a person's own record shows them doing most: what they have actually put to the fire, dried, pounded, soaked or buried (the same methods the works about a settlement are read from). */
+const WORK_OF: Record<string, PropKind> = { heat: 'fire', dry: 'rack', pound: 'mortar', leach: 'trough', bury: 'mound' };
+export function workOf(w: NativeCivilization, id: string): PropKind | undefined {
+  const p = w.people.find(q => q.id === id); if (!p?.prep) return undefined; const tally: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p.prep)) { const kind = WORK_OF[k.split('|').pop() ?? '']; if (kind) tally[kind] = (tally[kind] ?? 0) + v.work; }
+  return (Object.entries(tally).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0]) as PropKind | undefined;
+}
