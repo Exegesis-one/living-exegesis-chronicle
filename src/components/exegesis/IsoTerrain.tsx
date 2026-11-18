@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeCivilization } from '@/lib/native-civilization';
+import { GlobeTerrain } from './GlobeTerrain';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
 
 /** The world's tile map (scripts/bake-worlds.ts, ALL=1 writes /worlds/map-<seed>.json), drawn isometrically. Read-only: nothing here is evidence, it is a view of the baked ground. */
-interface Snap { w: number; h: number; seaLevel: number; covers: string[]; layers: string[]; height: number[]; cover: number[]; river: number[]; cliff: number[]; strata: number[]; sea: number[]; wet: number[]; temp: number[]; rain: number[];
+export interface Snap { w: number; h: number; seaLevel: number; covers: string[]; layers: string[]; height: number[]; cover: number[]; river: number[]; cliff: number[]; strata: number[]; sea: number[]; wet: number[]; temp: number[]; rain: number[];
   sites: { id: string; tx: number; ty: number; name?: string }[]; people: { id: string; site: string; tx: number; ty: number }[] }
-const COL: Record<string, [number, number, number]> = { sea: [40, 84, 140], ice: [235, 240, 245], tundra: [150, 160, 140], boreal: [40, 90, 70], forest: [50, 120, 55], grass: [130, 170, 70], steppe: [180, 170, 95], shrub: [150, 140, 80], savanna: [190, 170, 70], rainforest: [15, 90, 40], desert: [220, 195, 130], saltflat: [235, 230, 220], rock: [120, 115, 110], alpine: [190, 190, 200], wetland: [70, 130, 150], barrens: [70, 60, 60] };
-const SPR = 2.3; // sprites are drawn larger than a tile so people and shelters read at the same zoom as the ground
-const shade = (c: [number, number, number], k: number) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+export const COL: Record<string, [number, number, number]> = { sea: [40, 84, 140], ice: [235, 240, 245], tundra: [150, 160, 140], boreal: [40, 90, 70], forest: [50, 120, 55], grass: [130, 170, 70], steppe: [180, 170, 95], shrub: [150, 140, 80], savanna: [190, 170, 70], rainforest: [15, 90, 40], desert: [220, 195, 130], saltflat: [235, 230, 220], rock: [120, 115, 110], alpine: [190, 190, 200], wetland: [70, 130, 150], barrens: [70, 60, 60] };
+export const SPR = 2.3; // sprites are drawn larger than a tile so people and shelters read at the same zoom as the ground
+export const shade = (c: [number, number, number], k: number) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
 
 export function useWorldMap(seed: number) {
   const [map, setMap] = useState<Snap | null>(null);
@@ -17,23 +18,71 @@ export function useWorldMap(seed: number) {
 }
 
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
-interface Stand { shelter: Shelter; features: string[] }
+export interface Stand { shelter: Shelter; features: string[] }
+export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter }
 const stateAt = (w: NativeCivilization, t: number) => {
   const when = new Map<string, number>(); for (const r of w.records) if (r.process.includes(' made at a ')) when.set(r.id, r.step);
   const out: Stand[] = []; for (const s of Object.values(w.shelters?.at ?? {})) { if (s.since > t) continue; out.push({ shelter: s, features: s.features.filter(f => (when.get(`${s.id}:${f}`) ?? 0) <= t) }); }
   return out;
 };
-export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void }) {
-  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0;
+/** Draws the places and people the same way on the flat view and the globe: `base` gives a tile's ground point on screen, `k` the size of one tile there, `depth` orders far to near. */
+export function drawPlaces(ctx: CanvasRenderingContext2D, stands: Stand[], folk: Folk[], personId: string | undefined, base: (tx: number, ty: number) => [number, number], k: number, depth: (tx: number, ty: number) => number) {
+    // Places first, back to front, so nearer ones cover farther.
+  const order = [...stands].sort((a, b) => depth(a.shelter.tx, a.shelter.ty) - depth(b.shelter.tx, b.shelter.ty));
+  for (const { shelter: sl, features } of order) {
+    const [x, y] = base(sl.tx, sl.ty), u = k * SPR, has = (f: string) => features.includes(f);
+    if (sl.kind === 'overhang') { ctx.fillStyle = '#55504a'; ctx.beginPath(); ctx.moveTo(x - 5 * u, y); ctx.lineTo(x - 4 * u, y - 5 * u); ctx.lineTo(x + 6 * u, y - 3.5 * u); ctx.lineTo(x + 5 * u, y); ctx.fill(); ctx.fillStyle = '#17140f'; ctx.fillRect(x - 3 * u, y - 2.6 * u, 7 * u, 2.6 * u); }
+    else if (sl.kind === 'cave') { ctx.fillStyle = '#6d675f'; ctx.beginPath(); ctx.moveTo(x - 6 * u, y); ctx.lineTo(x - 3 * u, y - 7 * u); ctx.lineTo(x + 4 * u, y - 7 * u); ctx.lineTo(x + 6 * u, y); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.beginPath(); ctx.ellipse(x, y - 1.8 * u, 2.6 * u, 3.4 * u, 0, 0, 7); ctx.fill(); }
+    else if (sl.kind === 'hollow') { ctx.fillStyle = '#4a3a28'; ctx.fillRect(x - 1.7 * u, y - 7 * u, 3.4 * u, 7 * u); ctx.fillStyle = '#2f6b34'; ctx.beginPath(); ctx.arc(x, y - 8.5 * u, 4.2 * u, 0, 7); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.fillRect(x - 0.7 * u, y - 3.6 * u, 1.4 * u, 2 * u); }
+    else if (sl.kind === 'burrow') { ctx.fillStyle = '#7a5f3c'; ctx.beginPath(); ctx.ellipse(x, y - 0.8 * u, 4 * u, 2.2 * u, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.beginPath(); ctx.arc(x, y - 0.8 * u, 1 * u, 0, 7); ctx.fill(); }
+    else if (sl.kind === 'thicket') { ctx.fillStyle = '#3d6a2c'; for (const [dx, dy] of [[-2, 0], [1.5, -1], [0, -2.6]] as const) { ctx.beginPath(); ctx.arc(x + dx * u, y + dy * u - 1.5 * u, 2.4 * u, 0, 7); ctx.fill(); } }
+    else if (!has('wall') && !has('roof')) { ctx.strokeStyle = '#7c6a4a'; ctx.lineWidth = Math.max(1, u * 0.7); ctx.beginPath(); ctx.moveTo(x - 4 * u, y - 0.5 * u); ctx.lineTo(x - 2 * u, y - 3 * u); ctx.lineTo(x + 1 * u, y - 0.8 * u); ctx.lineTo(x + 3 * u, y - 3.2 * u); ctx.stroke(); }
+    // What has been made over the place, in the order it was made.
+    if (sl.kind !== 'built' && has('windbreak')) { ctx.strokeStyle = '#7c6a4a'; ctx.lineWidth = Math.max(1, u * 0.7); ctx.beginPath(); ctx.moveTo(x - 7 * u, y + 0.5 * u); ctx.lineTo(x + 7 * u, y + 0.5 * u); ctx.stroke(); }
+    if (has('bedding')) { ctx.fillStyle = '#d9c98a'; ctx.beginPath(); ctx.ellipse(x, y + 1.2 * u, 3.2 * u, 1.2 * u, 0, 0, 7); ctx.fill(); }
+    if (has('wall')) { const stone = sl.materials.includes('stone'); ctx.fillStyle = stone ? '#8a8479' : '#8c6a3f'; ctx.fillRect(x - 4.5 * u, y - 5 * u, 9 * u, 5 * u); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x + 0.5 * u, y - 3.2 * u, 2 * u, 3.2 * u); }
+    if (has('roof')) { ctx.fillStyle = sl.materials.includes('thatch') ? '#b99a4e' : '#6b4f33'; ctx.beginPath(); ctx.moveTo(x - 6 * u, y - 5 * u); ctx.lineTo(x, y - 10 * u); ctx.lineTo(x + 6 * u, y - 5 * u); ctx.fill(); }
+    if (has('hearth')) { ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.arc(x + 6 * u, y + 0.4 * u, 1.3 * u, 0, 7); ctx.fill(); }
+  }
+  // People stand in front of their own door; several at one place stand side by side.
+  const seen = new Map<string, number>();
+  for (const q of folk) {
+    const key = `${q.tx}:${q.ty}`, c = seen.get(key) ?? 0; seen.set(key, c + 1);
+    const [x0, y0] = base(q.tx, q.ty), u = k * SPR, x = x0 + (c % 4 - 1.5) * 3 * u + (q.home ? 0 : 0), y = y0 + 2.2 * u + Math.floor(c / 4) * 2.4 * u, me = q.id === personId;
+    if (me) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 3 * u, 4 * u, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = '#f2e3b8'; ctx.strokeStyle = '#2a2216'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y - 4.6 * u, 1.1 * u, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 3.4 * u); ctx.lineTo(x, y - 0.8 * u); ctx.moveTo(x - 1.2 * u, y - 2.6 * u); ctx.lineTo(x + 1.2 * u, y - 2.6 * u); ctx.stroke();
+  }
+}
+
+/** What stood and who lived there at tick T, from the world record. */
+export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: number) {
   const stands: Stand[] = useMemo(() => world ? stateAt(world, T) : [], [world, T]);
-  const folk = useMemo(() => {
-    if (!world) return [] as { id: string; name: string; tx: number; ty: number; home?: Shelter }[];
+  const folk: Folk[] = useMemo(() => {
+    if (!world) return [];
     const sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
     return world.people.filter(p => (p.bornAt ?? 0) <= T && (p.diedAt === undefined || p.diedAt > T)).flatMap(p => {
       const home: Shelter | undefined = p.home ? sh.get(p.home) : undefined, at: { tx: number; ty: number } | undefined = home ?? site.get(p.siteId); if (!at) return [];
       return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, ...(home ? { home } : {}) }];
     });
   }, [world, stands, map, T]);
+  return { stands, folk };
+}
+
+/** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
+export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void }) {
+  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false);
+  const { stands, folk } = usePlaces(map, world, T);
+  const props = { map, stands, folk, ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
+  return <div className="w-full">
+    {flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
+    <Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button>
+    {world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
+      <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}
+  </div>;
+}
+
+export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[] }
+function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ rot: 0, zoom: 1, ox: 0, oy: 0 }), [tip, setTip] = useState('');
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -61,31 +110,7 @@ export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; worl
     const mark = (tx: number, ty: number, r: number, fill: string) => { const [i, j] = toGrid(tx, ty, view.rot), [x, y] = px(i, j, ground(ty * n + tx) + 6), h = TH / 2 * k; ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y + h, r * k, 0, 7); ctx.fill(); };
     const base = (tx: number, ty: number): [number, number] => { const [i, j] = toGrid(tx, ty, view.rot), [x, y] = px(i, j, ground(ty * n + tx)); return [x, y + TH / 2 * k]; };
     if (!world) { for (const st of map.sites) mark(st.tx, st.ty, 4.5, '#f05a4a'); for (const q of map.people) mark(q.tx, q.ty, 2, '#ffe35a'); return; }
-    // Places first, back to front, so nearer ones cover farther.
-    const order = [...stands].sort((a, b) => { const [ai, aj] = toGrid(a.shelter.tx, a.shelter.ty, view.rot), [bi, bj] = toGrid(b.shelter.tx, b.shelter.ty, view.rot); return ai + aj - (bi + bj); });
-    for (const { shelter: sl, features } of order) {
-      const [x, y] = base(sl.tx, sl.ty), u = k * SPR, has = (f: string) => features.includes(f);
-      if (sl.kind === 'overhang') { ctx.fillStyle = '#55504a'; ctx.beginPath(); ctx.moveTo(x - 5 * u, y); ctx.lineTo(x - 4 * u, y - 5 * u); ctx.lineTo(x + 6 * u, y - 3.5 * u); ctx.lineTo(x + 5 * u, y); ctx.fill(); ctx.fillStyle = '#17140f'; ctx.fillRect(x - 3 * u, y - 2.6 * u, 7 * u, 2.6 * u); }
-      else if (sl.kind === 'cave') { ctx.fillStyle = '#6d675f'; ctx.beginPath(); ctx.moveTo(x - 6 * u, y); ctx.lineTo(x - 3 * u, y - 7 * u); ctx.lineTo(x + 4 * u, y - 7 * u); ctx.lineTo(x + 6 * u, y); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.beginPath(); ctx.ellipse(x, y - 1.8 * u, 2.6 * u, 3.4 * u, 0, 0, 7); ctx.fill(); }
-      else if (sl.kind === 'hollow') { ctx.fillStyle = '#4a3a28'; ctx.fillRect(x - 1.7 * u, y - 7 * u, 3.4 * u, 7 * u); ctx.fillStyle = '#2f6b34'; ctx.beginPath(); ctx.arc(x, y - 8.5 * u, 4.2 * u, 0, 7); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.fillRect(x - 0.7 * u, y - 3.6 * u, 1.4 * u, 2 * u); }
-      else if (sl.kind === 'burrow') { ctx.fillStyle = '#7a5f3c'; ctx.beginPath(); ctx.ellipse(x, y - 0.8 * u, 4 * u, 2.2 * u, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#0b0a08'; ctx.beginPath(); ctx.arc(x, y - 0.8 * u, 1 * u, 0, 7); ctx.fill(); }
-      else if (sl.kind === 'thicket') { ctx.fillStyle = '#3d6a2c'; for (const [dx, dy] of [[-2, 0], [1.5, -1], [0, -2.6]] as const) { ctx.beginPath(); ctx.arc(x + dx * u, y + dy * u - 1.5 * u, 2.4 * u, 0, 7); ctx.fill(); } }
-      else if (!has('wall') && !has('roof')) { ctx.strokeStyle = '#7c6a4a'; ctx.lineWidth = Math.max(1, u * 0.7); ctx.beginPath(); ctx.moveTo(x - 4 * u, y - 0.5 * u); ctx.lineTo(x - 2 * u, y - 3 * u); ctx.lineTo(x + 1 * u, y - 0.8 * u); ctx.lineTo(x + 3 * u, y - 3.2 * u); ctx.stroke(); }
-      // What has been made over the place, in the order it was made.
-      if (sl.kind !== 'built' && has('windbreak')) { ctx.strokeStyle = '#7c6a4a'; ctx.lineWidth = Math.max(1, u * 0.7); ctx.beginPath(); ctx.moveTo(x - 7 * u, y + 0.5 * u); ctx.lineTo(x + 7 * u, y + 0.5 * u); ctx.stroke(); }
-      if (has('bedding')) { ctx.fillStyle = '#d9c98a'; ctx.beginPath(); ctx.ellipse(x, y + 1.2 * u, 3.2 * u, 1.2 * u, 0, 0, 7); ctx.fill(); }
-      if (has('wall')) { const stone = sl.materials.includes('stone'); ctx.fillStyle = stone ? '#8a8479' : '#8c6a3f'; ctx.fillRect(x - 4.5 * u, y - 5 * u, 9 * u, 5 * u); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x + 0.5 * u, y - 3.2 * u, 2 * u, 3.2 * u); }
-      if (has('roof')) { ctx.fillStyle = sl.materials.includes('thatch') ? '#b99a4e' : '#6b4f33'; ctx.beginPath(); ctx.moveTo(x - 6 * u, y - 5 * u); ctx.lineTo(x, y - 10 * u); ctx.lineTo(x + 6 * u, y - 5 * u); ctx.fill(); }
-      if (has('hearth')) { ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.arc(x + 6 * u, y + 0.4 * u, 1.3 * u, 0, 7); ctx.fill(); }
-    }
-    // People stand in front of their own door; several at one place stand side by side.
-    const seen = new Map<string, number>();
-    for (const q of folk) {
-      const key = `${q.tx}:${q.ty}`, c = seen.get(key) ?? 0; seen.set(key, c + 1);
-      const [x0, y0] = base(q.tx, q.ty), u = k * SPR, x = x0 + (c % 4 - 1.5) * 3 * u + (q.home ? 0 : 0), y = y0 + 2.2 * u + Math.floor(c / 4) * 2.4 * u, me = q.id === personId;
-      if (me) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 3 * u, 4 * u, 0, 7); ctx.stroke(); }
-      ctx.fillStyle = '#f2e3b8'; ctx.strokeStyle = '#2a2216'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y - 4.6 * u, 1.1 * u, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 3.4 * u); ctx.lineTo(x, y - 0.8 * u); ctx.moveTo(x - 1.2 * u, y - 2.6 * u); ctx.lineTo(x + 1.2 * u, y - 2.6 * u); ctx.stroke();
-    }
+    drawPlaces(ctx, stands, folk, personId, base, k, (tx, ty) => { const [i, j] = toGrid(tx, ty, view.rot); return i + j; });
   }, [map, view, world, stands, folk, personId]);
   // Opens on the people: the view centres on where they and their shelters are, close enough to read them.
   const focus = () => {
@@ -128,7 +153,5 @@ export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; worl
       {world && <Button variant="ghost" onClick={focus}>People</Button>}
       <span className="min-w-0 truncate opacity-80">{tip}</span>
     </div>
-    {world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
-      <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}
   </div>;
 }
