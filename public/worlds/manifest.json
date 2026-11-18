@@ -2,34 +2,6 @@
  "canonicalSeed": 3,
  "seeds": [
   {
-   "seed": 3,
-   "ticks": 4096,
-   "people": 27,
-   "file": "seed-3.world",
-   "sizeBytes": 4431703
-  },
-  {
-   "seed": 17,
-   "ticks": 4608,
-   "people": 26,
-   "file": "seed-17.world",
-   "sizeBytes": 2876456
-  },
-  {
-   "seed": 23,
-   "ticks": 4608,
-   "people": 47,
-   "file": "seed-23.world",
-   "sizeBytes": 5398446
-  },
-  {
-   "seed": 26,
-   "ticks": 4096,
-   "people": 45,
-   "file": "seed-26.world",
-   "sizeBytes": 4741574
-  },
-  {
    "seed": 38,
    "ticks": 5120,
    "people": 74,
@@ -91,6 +63,34 @@
    "people": 70,
    "file": "seed-13.world",
    "sizeBytes": 4452060
+  },
+  {
+   "seed": 3,
+   "ticks": 4096,
+   "people": 25,
+   "file": "seed-3.world",
+   "sizeBytes": 4434423
+  },
+  {
+   "seed": 17,
+   "ticks": 4096,
+   "people": 17,
+   "file": "seed-17.world",
+   "sizeBytes": 2612228
+  },
+  {
+   "seed": 23,
+   "ticks": 4096,
+   "people": 52,
+   "file": "seed-23.world",
+   "sizeBytes": 4821734
+  },
+  {
+   "seed": 26,
+   "ticks": 4096,
+   "people": 43,
+   "file": "seed-26.world",
+   "sizeBytes": 4695631
   }
  ]
 }
