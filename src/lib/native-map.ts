@@ -86,7 +86,7 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const hard = new Float32Array(N), upl = new Uint8Array(N), rainA = new Float32Array(N); for (let i = 0; i < N; i++) { const c = cells[cellA[i]!]!; hard[i] = c.substrate?.hardness ?? 0.4; upl[i] = c.rock === 'orogen' || c.rock === 'volcano' ? 1 : 0; rainA[i] = Math.min(1, 0.3 + c.moist); }
   const eroded = MAP.erode ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA, scale: Math.sqrt(S), steps: Math.round(EROS.steps * Math.sqrt(S)) }) : undefined;
   const dr = drain(height, seaA, n), filled = dr.filled, accA = dr.acc;
-  const maxAcc = Math.max(...accA);
+  let maxAcc = 0; for (let i = 0; i < accA.length; i++) if (accA[i]! > maxAcc) maxAcc = accA[i]!;
   // Climate is a large-scale thing: on a finer grid it is worked out on the 96-tile map from block-averaged ground, then spread smoothly over the fine tiles, with each tile's own height
   // adjusting its temperature and altitude. (Moisture swept tile by tile would change with the tile count, and noise peaks would drag every altitude down.)
   const clim = fine ? fineClimate({ n, S, height, sea: seaA, seaLevel, seed, pav: w.descent.pav }) : climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
