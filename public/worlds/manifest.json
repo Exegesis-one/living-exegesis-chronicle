@@ -2,95 +2,95 @@
  "canonicalSeed": 3,
  "seeds": [
   {
-   "seed": 13,
+   "seed": 2804323123,
    "ticks": 4096,
-   "people": 70,
-   "file": "seed-13.world",
-   "sizeBytes": 4453408
+   "people": 22,
+   "file": "seed-2804323123.world",
+   "sizeBytes": 3466285
   },
   {
    "seed": 3,
    "ticks": 4096,
-   "people": 25,
+   "people": 23,
    "file": "seed-3.world",
-   "sizeBytes": 4435327
+   "sizeBytes": 4260079
+  },
+  {
+   "seed": 13,
+   "ticks": 4096,
+   "people": 71,
+   "file": "seed-13.world",
+   "sizeBytes": 4972684
   },
   {
    "seed": 17,
-   "ticks": 4096,
-   "people": 17,
+   "ticks": 14336,
+   "people": 71,
    "file": "seed-17.world",
-   "sizeBytes": 2612831
+   "sizeBytes": 7140901
   },
   {
    "seed": 23,
-   "ticks": 4096,
-   "people": 52,
+   "ticks": 5632,
+   "people": 91,
    "file": "seed-23.world",
-   "sizeBytes": 4822337
+   "sizeBytes": 5259282
   },
   {
    "seed": 26,
    "ticks": 4096,
    "people": 43,
    "file": "seed-26.world",
-   "sizeBytes": 4696933
+   "sizeBytes": 4901410
   },
   {
    "seed": 38,
    "ticks": 5120,
-   "people": 71,
+   "people": 72,
    "file": "seed-38.world",
-   "sizeBytes": 4855385
+   "sizeBytes": 4836981
   },
   {
    "seed": 48,
    "ticks": 4096,
-   "people": 65,
+   "people": 78,
    "file": "seed-48.world",
-   "sizeBytes": 4227675
+   "sizeBytes": 4762086
   },
   {
    "seed": 50,
    "ticks": 4096,
-   "people": 68,
+   "people": 71,
    "file": "seed-50.world",
-   "sizeBytes": 3709828
+   "sizeBytes": 3814240
   },
   {
    "seed": 52,
    "ticks": 4096,
-   "people": 63,
+   "people": 66,
    "file": "seed-52.world",
-   "sizeBytes": 4895487
+   "sizeBytes": 4921413
   },
   {
    "seed": 53,
-   "ticks": 12288,
-   "people": 187,
+   "ticks": 4096,
+   "people": 60,
    "file": "seed-53.world",
-   "sizeBytes": 11134028
+   "sizeBytes": 3813278
   },
   {
    "seed": 55,
    "ticks": 4096,
-   "people": 51,
+   "people": 54,
    "file": "seed-55.world",
-   "sizeBytes": 3531527
+   "sizeBytes": 3450414
   },
   {
    "seed": 2256171197,
    "ticks": 4096,
-   "people": 39,
+   "people": 46,
    "file": "seed-2256171197.world",
-   "sizeBytes": 2971860
-  },
-  {
-   "seed": 2804323123,
-   "ticks": 4096,
-   "people": 22,
-   "file": "seed-2804323123.world",
-   "sizeBytes": 3466285
+   "sizeBytes": 3228886
   }
  ]
 }
