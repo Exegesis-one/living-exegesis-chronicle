@@ -1,5 +1,6 @@
 import type { Territory } from './native-territory';
 import { nativeConcepts, type NativeCivilization } from './native-civilization';
+import { standOf } from './territory-stand';
 import { craftLineage } from './native-craft';
 import { hasAccess } from './native-ecology';
 // The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
@@ -12,7 +13,7 @@ import { hasAccess } from './native-ecology';
 //   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
 // Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
 export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast' | 'plot' | 'jar' | 'well' | 'pen';
-export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number }
+export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; lean?: [number, number]; crown?: [number, number]; forks?: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 const MAX = 2200;
 
@@ -27,20 +28,18 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   const flora = w.flora, x0 = Math.floor(t.x0), y0 = Math.floor(t.y0), cols = Math.ceil(t.span) + 1;
   if (flora) {
     const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
-    for (let cy = y0; cy < y0 + cols; cy++) for (let cx = x0; cx < x0 + cols; cx++) {
-      if (cx < 0 || cy < 0 || cx >= mapW || cy >= mapW) continue; const idx = cy * mapW + cx;
-      const here = live.map(id => ({ id, a: (flora.ab[id] as unknown as Record<number, number>)[idx] ?? 0, f: (flora.fruit[id] as unknown as Record<number, number> | undefined)?.[idx] ?? 0 })).filter(x => x.a > 0.1).sort((p, q) => q.a - p.a).slice(0, 3);
-      for (const sp of here) {
-        const nd = nodes.get(sp.id)!, size = nd.traits.size ?? 0.5, branch = nd.traits.branching ?? 0.5, hv = hash(sp.id), count = Math.round(2 + sp.a * 9 * (S / 6));
-        const col: [number, number, number] = [44 + 50 * hv, 92 + 60 * hash(sp.id + 'g'), 34 + 40 * hash(sp.id + 'b')];
-        const shape = size > 0.7 && branch > 0.45 ? 0 : size > 0.3 ? 1 : 2;
-        for (let i = 0; i < count && out.length < MAX; i++) {
-          const gx = (cx - t.x0 + hash(`${sp.id}:${cx}:${cy}:${i}:x`)) * S, gz = (cy - t.y0 + hash(`${sp.id}:${cx}:${cy}:${i}:z`)) * S;
-          if (!dry(gx, gz) || nearBuilt(gx, gz, 7)) continue;
-          out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx, gz, s: 0.6 + 0.8 * size * (0.7 + 0.6 * hash(`${sp.id}:${i}:${cx}:s`)), col, seed: `${sp.id}:${cx}:${cy}:${i}`, fruit: sp.f > 0.2 && i % 2 === 0, shape: branch });
-        }
-      }
-    }
+    // Dampness: how near each tile is to water (a distance felt out from every wet tile), for what seeds take and how well a plant grows.
+    const dist = new Float32Array(n * n).fill(60); for (let k = 0; k < n * n; k++) if (wet[k]) dist[k] = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) dist[k] = Math.min(dist[k]!, dist[k - 1]! + 1); if (j > 0) dist[k] = Math.min(dist[k]!, dist[k - n]! + 1); }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) dist[k] = Math.min(dist[k]!, dist[k + 1]! + 1); if (j < n - 1) dist[k] = Math.min(dist[k]!, dist[k + n]! + 1); }
+    const kinds = live.map(id => { const nd = nodes.get(id)!; return { id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora.reach[id] ?? 0.3) }; });
+    const arr = (m: Record<string, Float32Array> | undefined, id: string, cx: number, cy: number) => (m?.[id] as unknown as Record<number, number> | undefined)?.[cy * mapW + cx] ?? 0;
+    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.ab, id, cx, cy), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
+    const kindOf = new Map(kinds.map(k => [k.id, k]));
+    plants.forEach((pl, i) => {
+      if (nearBuilt(pl.gx, pl.gz, 7) || out.length >= MAX) return; const k = kindOf.get(pl.kind)!, hv = hash(pl.kind), shape = k.size > 0.7 && k.branch > 0.45 ? 0 : k.size > 0.3 ? 1 : 2;
+      out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx: pl.gx, gz: pl.gz, s: (0.5 + 0.9 * k.size) * (0.35 + 0.65 * pl.grown), col: [44 + 50 * hv, 92 + 60 * hash(pl.kind + 'g'), 34 + 40 * hash(pl.kind + 'b')], seed: `${pl.kind}:g:${i}`, fruit: pl.fruit, shape: k.branch, age: pl.age, lean: pl.lean, crown: pl.crown, forks: pl.forks });
+    });
   }
   // Stone where the ground is hard and steep; reeds along rivers.
   for (let k = 0; k < 900 && out.length < MAX + 300; k++) {
