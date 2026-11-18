@@ -10,6 +10,7 @@ export interface GlossedToken { surfaceForm: string; rawChannelForm: string; nod
 const C = ['k', 'l', 's', 't', 'm', 'n', 'r', 'v', 'd', 'h', 'b', 'z'];
 const V = ['a', 'i', 'o', 'e', 'u', 'ai', 'ou'];
 function h(s: string): number { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; }
+const channel_of = (u: string) => /^[ʘǀǃǁ]$/.test(u) ? 'click' : u.includes('@') ? 'gesture' : 'voice';
 const CLICK: Record<string, string> = { 'ʘ': 'bo', 'ǀ': 'na', 'ǃ': 'ko', 'ǁ': 'tla' };
 export const isNativeUnit = (w: string) => /^(?:[a-z]+@[a-z]+|[ʘǀǃǁ])$/i.test(w);
 export function deriveGlossProfile(d: DescentWorld): NativeGlossProfile {
@@ -24,8 +25,10 @@ export function deriveGlossProfile(d: DescentWorld): NativeGlossProfile {
   }
   // Ensure each actual channel unit has a distinct romanized unit; do not silently merge contrasts.
   const used = new Set<string>();
-  for (const unit of Object.keys(units).sort()) {
+  for (const unit of Object.keys(units).sort((x, y) => (channel_of(x) === 'gesture' ? 1 : 0) - (channel_of(y) === 'gesture' ? 1 : 0) || (x < y ? -1 : 1))) {
     let surface = units[unit] ?? unit;
+    // A clash is settled by moving to the next free consonant+vowel pair, never by stretching the vowel ("Maaa"), so syllables stay short and distinct.
+    if (used.has(surface) && channel_of(unit) === 'gesture') { const c0 = h(`c:${d.seed}:${unit.split('@')[0]}`), v0 = h(`v:${unit.split('@')[1]}`); for (let k = 1; k < C.length * vowels.length && used.has(surface); k++) surface = `${C[(c0 + k) % C.length]}${vowels[(v0 + Math.floor(k / C.length) + (k % 2)) % vowels.length]}`; }
     while (used.has(surface)) surface += vowels[used.size % vowels.length] ?? 'a';
     units[unit] = surface; used.add(surface);
   }
