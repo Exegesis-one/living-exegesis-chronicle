@@ -10,7 +10,8 @@ import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { WorldCanvas } from './WorldCanvas';
 import { IsoTerrain, useWorldMap } from './IsoTerrain';
 import { hostAdvance, hostHolds, hostInit, hostOnSaveFailed } from '@/lib/world-host';
-import { HumanoidPlate } from './HumanoidPlate';
+import { PersonPortrait } from './PersonPortrait';
+import { eldestOf, looksOf, lookAt } from '@/lib/native-appearance';
 import { JourneyPanel } from './JourneyPanel';
 import { loadWorldManifest, type WorldManifest } from '@/lib/static-worlds';
 import { ScholarNotebook } from './ScholarNotebook';
@@ -31,10 +32,11 @@ const edge = (t: string): [string, string, string] => { const m = /^(\s*)([\s\S]
 export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { initial: NativeCivilization; onReplay?: () => void; onNewWorld?: () => void; onOpenSeed?: (seed: number) => void }) {
   const [baked, setBaked] = useState<WorldManifest['seeds']>([]);
   useEffect(() => { let live = true; loadWorldManifest().then(m => { if (live && m) setBaked(m.seeds.slice().sort((a, b) => a.seed - b.seed)); }); return () => { live = false; }; }, []);
-  const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(initial.people[0]?.id ?? '');
+  const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(eldestOf(initial)?.id ?? initial.people[0]?.id ?? '');
   useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
   const worldMap = useWorldMap(initial.descent.seed, initial), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
+  const looks = useMemo(() => worldMap ? looksOf(world, worldMap as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }) : undefined, [world, worldMap]), appOf = (p: NativePerson) => looks ? lookAt(p, looks.get(p.id), world.ticks) : undefined;
   const [naturalHistory, setNaturalHistory] = useState(false), [directory, setDirectory] = useState(false);
   // The world lives in one background worker (world-host.ts): advancing grows and saves it there and returns it in small pieces, so the controls keep answering.
   // A world the worker does not hold yet (one just generated on this page) crosses to it once.
@@ -116,7 +118,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
       </section>
       <section className="native-conversation" aria-label="Resident accounts">
         {directory ? <div aria-label="People by family"><h2>People by family</h2>{familiesOf(world).map(f => <section key={f.rootId} className="mt-4"><h3 className="border-b border-ink pb-1 font-display">Line of {g_(nameOf(f.rootId))} · {f.members.length}</h3><ul className="mt-1">{f.members.map(p => <li key={p.id}><Button variant="link" className="h-auto px-0" onClick={() => { goPerson(p.id); setDirectory(false); setNaturalHistory(false); setNotebook(false); }}>{g_(p.name)}</Button> <span className="label">{p.bornAt === undefined ? 'founder' : (p.parentIds ?? []).length ? `child of ${(p.parentIds ?? []).map(id => g_(nameOf(id))).join(' & ')}` : 'budded'} · {g_(world.sites.find(x => x.id === p.siteId)?.name ?? '')}{p.diedAt !== undefined ? ' · dead' : ''}</span></li>)}</ul></section>)}</div> : naturalHistory ? <NativeNaturalHistory world={world} /> : notebook ? <><ScholarNotebook world={world} nameOf={nameOf} g_={g_} onOpen={(r, pid) => { if (pid) setPersonId(pid); const rememberedSource = world.people.flatMap(p => p.stories).find(s => s.id === r); setRecordId(rememberedSource?.episodeId ?? r); setNotebook(false); }} /><h2>Saved accounts</h2>{world.notebook.map(n => { const p = world.people.find(p => p.id === n.personId), s = p?.stories.find(s => s.id === n.storyId); return p && s ? <div className="native-notebook-entry" key={`${n.personId}:${n.storyId}:${n.telling ?? 0}`}><Button variant="link" onClick={() => { setPersonId(p.id); inspectStory(s); setTelling(n.telling ?? 0); }}>{g_(p.name)}</Button><p>{g_(n.text ?? nativeAccount(world, p, s, n.telling ?? 0)?.text ?? '')}</p><span className="genesis-seed">{s.episodeId}</span></div> : null; })}</>
-        : person && <><div className="native-person-heading"><h2>{g_(person.name)}</h2><HumanoidPlate world={world} person={person} /></div>
+        : person && <><div className="native-person-heading"><h2>{g_(person.name)}</h2><PersonPortrait world={world} person={person} app={appOf(person)} /></div>
           <div><Button variant="ghost" onClick={() => setJourney(j => !j)} aria-expanded={journey}>{journey ? 'Hide journey and knot map' : 'Show journey and knot map'}</Button></div>
           <div className="flex flex-wrap gap-2 native-games">{[...person.games].sort((a, b) => (world.practices.find(g => g.id === b)?.successes ?? 0) - (world.practices.find(g => g.id === a)?.successes ?? 0)).slice(0, 10).map(id => { const g = world.practices.find(g => g.id === id); return g ? <Button key={id} variant="outline" onClick={() => { const s = person.stories.find(s => g.usages.includes(s.episodeId)); if (s) inspectStory(s); }}><GitBranch size={13} /> {glossForm(g.sequence)} · {g.criterion === 'repetition' ? 'repeating' : 'working'}</Button> : null; })}</div>
           <PersonHistory world={world} person={person} nameOf={nameOf} g_={g_} onPerson={goPerson} />

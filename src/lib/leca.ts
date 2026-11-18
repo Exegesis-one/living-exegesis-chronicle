@@ -5,6 +5,7 @@ import { synthesize } from './abiogenesis';
 import type { Cascade } from './glob-cascade';
 import type { CellOrigin, DescentRecord, GeneralizedCell } from './descent-types';
 import { firstCells } from './first-cell';
+import { BASIN, originBasin } from './origin-basin';
 
 export function deriveLECA(c: Cascade): CellOrigin {
   const chemistry = synthesize(c), records: DescentRecord[] = [], faults: string[] = [];
@@ -39,9 +40,12 @@ export function deriveLECA(c: Cascade): CellOrigin {
     metabolism: { throughput: integration, harvest: norm(q.catalysts), ingestion: s.coupling * (1 - s.stick) },
     organization: { compartments, coupling: integration * s.coupling }, genes: [...cells.host, ...cells.organelle],
     parts: ['template', 'envelope', 'catalyst', 'compartment', 'tether', 'axis'] };
+  const basin = BASIN.on ? originBasin(c) : undefined; if (basin) ancestor.capacity = basin.capacity;
   records.push({ id: ancestor.id, parents: ancestor.parents, step: 259, domain: 'cell', process: 'generalized compartmentalized common ancestor', parts: ancestor.parts,
     values: { throughput: integration, harvest: ancestor.metabolism.harvest, ingestion: ancestor.metabolism.ingestion, flexibility: ancestor.boundary.flexibility }, reason: 'One inherited chassis retains both external-energy harvesting and flexible uptake potentials; plant-like and animal-like are later ecological strategies.' });
   records.push({ id: 'genome:luca', parents: [microbialId], step: 193, domain: 'cell', process: 'first genome', parts: ['template', 'catalyst', 'envelope'], values: { genes: cells.sizes.luca, limit: cells.limit }, reason: cells.events[0]?.note ?? '' },
     { id: 'genome:leca', parents: [ancestor.id], step: 259, domain: 'cell', process: 'first compartmentalized genome', parts: ['template', 'compartment'], values: { host: cells.sizes.host, organelle: cells.sizes.organelle, moved: cells.events.filter(e => e.kind === 'relocate').length }, reason: cells.events.filter(e => e.kind === 'engulf' || e.kind === 'compartments').map(e => e.note).join('; ') });
-  return { chemistry, records, ancestor, cells, faults };
+  if (basin) records.push({ id: 'basin:origin', parents: [ancestor.id], step: 259, domain: 'cell', process: 'basin of the first cells', parts: ['template', 'compartment'],
+    values: { width: basin.width, depth: basin.depth, capacity: basin.capacity, dead: basin.dead, replicator: basin.replicator, compartmented: basin.compartmented }, reason: `From ${basin.runs} nearby starts (spread ${basin.spread.toFixed(2)}): ${basin.compartmented} end as a host that has taken its partner in, ${basin.replicator} stay enclosed copiers, ${basin.dead} never enclose; the ones that compartment land ${basin.depth.toFixed(2)} of the way to two orders of magnitude past the thresholds.` });
+  return { chemistry, records, ancestor, cells, faults, ...(basin ? { basin } : {}) };
 }

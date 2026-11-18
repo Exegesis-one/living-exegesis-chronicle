@@ -17,10 +17,10 @@ export interface GeneralizedCell {
   id: string; parents: string[]; core: { fidelity: number; redundancy: number };
   boundary: { retention: number; permeability: number; flexibility: number };
   metabolism: { throughput: number; harvest: number; ingestion: number };
-  organization: { compartments: number; coupling: number }; parts: Primitive[];
+  organization: { compartments: number; coupling: number }; parts: Primitive[]; /** What the origin can carry forward (origin-basin.ts); absent where the basin was not run. */ capacity?: number;
   /** The ancestor's gene set (first-cell.ts): host genes plus the organelle's. */ genes?: CellGene[];
 }
-export interface CellOrigin { chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; cells?: FirstCells; faults: string[] }
+export interface CellOrigin { basin?: import('./origin-basin').OriginBasin; chemistry: ChemistryResult; records: DescentRecord[]; ancestor?: GeneralizedCell; cells?: FirstCells; faults: string[] }
 export interface OrganismTraits { harvest: number; ingestion: number; mobility: number; branching: number; cohesion: number; sensing: number; memory: number; manipulation: number; flexibility: number; size: number }
 /** The heritable reproductive loci of a lineage (mating-strategy.ts): how elaborate its mate signal is, how much each young is provisioned, how far its gametes or young are sent. Each is copied with error and selected through the lineage's mating term. */
 export interface Repro { display: number; provision: number; dispersal: number }

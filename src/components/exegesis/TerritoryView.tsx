@@ -69,7 +69,9 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female' } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
-    if (pts.length && !framed.current) { framed.current = true; const fx = pts.reduce((a, q) => a + q.gx, 0) / pts.length, fz = pts.reduce((a, q) => a + q.gz, 0) / pts.length; setCam(c => ({ ...c, fx, fz, dist: 95 })); } else setCam(c => ({ ...c }));
+    const me = personId ? mdl.people.find(q => q.id === personId) : undefined;
+    if (me && !framed.current) { framed.current = true; setCam(c => ({ ...c, fx: me.gx, fz: me.gz, dist: 26, tilt: 0.3, yaw: me.yaw + Math.PI })); setTip((() => { const q = folk.find(f => f.id === me.id); return q ? `${q.name}${q.home ? ` · lives in a ${describeShelter(q.home)}` : ''}` : ''; })()); } // facing them
+    else if (pts.length && !framed.current) { framed.current = true; const fx = pts.reduce((a, q) => a + q.gx, 0) / pts.length, fz = pts.reduce((a, q) => a + q.gz, 0) / pts.length; setCam(c => ({ ...c, fx, fz, dist: 95 })); } else setCam(c => ({ ...c }));
   }, [t, field, stands, folk]);
 
   useEffect(() => {

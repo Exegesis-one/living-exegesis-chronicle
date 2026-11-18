@@ -5,13 +5,15 @@ import { rng, hash } from './library';
 import type { Cascade } from './glob-cascade';
 import type { ChemicalState, ChemistryResult, DescentRecord } from './descent-types';
 
-export function synthesize(c: Cascade, steps = 192): ChemistryResult {
-  const s = c.substrate, g = c.bioSeed;
-  let state: ChemicalState = { feedstock: 1, monomers: 0, polymers: 0, templates: 0, catalysts: 0, boundaries: 0, storedEnergy: g.heat / g.mass };
+/** A start the world could have had instead (origin-basin.ts): how much feedstock and stored energy it began with, how much of the energy supply and the decay reached it, and how much the supply wobbled step to step. Absent: the world's own path. */
+export interface Start { feed: number; energy: number; decay: number; wobble: number; stream: string }
+export function synthesize(c: Cascade, steps = 192, start?: Start): ChemistryResult {
+  const s = c.substrate, g = c.bioSeed, X = start ?? { feed: 1, energy: 1, decay: 1, wobble: 0, stream: '' };
+  let state: ChemicalState = { feedstock: X.feed, monomers: 0, polymers: 0, templates: 0, catalysts: 0, boundaries: 0, storedEnergy: X.energy * g.heat / g.mass };
   let suppliedMatter = 1, suppliedEnergy = state.storedEnergy, dissipatedEnergy = 0, spentEnergy = 0;
   const records: DescentRecord[] = []; let protocell: string | undefined;
   for (let step = 1; step <= steps; step++) {
-    const feed = 0.08 + s.accretion, energy = s.inject(step, rng(hash(`${g.id}:chem:${step}`)));
+    const feed = 0.08 + s.accretion, energy = s.inject(step, rng(hash(`${g.id}:chem:${step}`))) * X.energy * (X.wobble ? 1 + X.wobble * (rng(hash(`${g.id}:${X.stream}:${step}`))() * 2 - 1) : 1);
     suppliedMatter += feed; suppliedEnergy += energy;
     state = { ...state, feedstock: state.feedstock + feed, storedEnergy: state.storedEnergy + energy };
     // All reaction transfers preserve matter (one unit of each pool is the same abstract mass).
@@ -28,7 +30,7 @@ export function synthesize(c: Cascade, steps = 192): ChemistryResult {
     const retained = Math.min(1, state.boundaries / (0.2 + state.templates));
     react('monomers', 'templates', state.templates * s.fidelity * retained * Math.min(1, state.catalysts) * 0.12, 0.3);
     for (const pool of ['polymers', 'templates', 'catalysts', 'boundaries'] as const) {
-      const decay = state[pool] * s.cooling * 0.035 * (1 - retained * 0.7);
+      const decay = state[pool] * s.cooling * 0.035 * X.decay * (1 - retained * 0.7);
       state[pool] -= decay; state.feedstock += decay;
     }
     const lost = state.storedEnergy * s.cooling; state.storedEnergy -= lost; dissipatedEnergy += lost;

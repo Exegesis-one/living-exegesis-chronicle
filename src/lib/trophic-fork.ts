@@ -3,6 +3,7 @@
 // (2003). These dimensionless fitness functions are hypotheses, not calibrated biological laws.
 import { hash, rng } from './library';
 import type { Cascade } from './glob-cascade';
+import { BASIN } from './origin-basin';
 import { synthesizeTelos, TELOS_KEYS } from './telos-synthesis';
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { ancestralGenome, capture, express as expressGenes, mutateGenome } from './genome-lineage';
@@ -59,7 +60,8 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
     // Leaving the liquid dries a body unless it holds itself together; a body in liquid is held up (cheaper to be large); open ground has fewer rivals and more light/air.
     const habitat = RADIATE.rich ? RADIATE.GROUND * hab * (1 - hab * 0.5) - RADIATE.DRY * hab * hab * Math.max(0, 1 - 1.4 * t.cohesion) : 0;
-    const upkeep = RADIATE.rich ? 0.08 * (t.mobility + t.size * (1 - RADIATE.BUOY * (1 - hab))) + RADIATE.BRAIN * (t.memory + t.manipulation + t.sensing) + 0.05 * t.branching + 0.04 * t.cohesion : 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching;
+    const price = BASIN.on && cell.capacity !== undefined ? 1 + BASIN.PRICE * (1 - cell.capacity) : 1;
+    const upkeep = price * (RADIATE.rich ? 0.08 * (t.mobility + t.size * (1 - RADIATE.BUOY * (1 - hab))) + RADIATE.BRAIN * (t.memory + t.manipulation + t.sensing) + 0.05 * t.branching + 0.04 * t.cohesion : 0.08 * (t.mobility + t.memory + t.manipulation + t.size) + 0.05 * t.branching);
     // Being eaten: the standing eaters' pressure on this lineage falls with its size (shelter) and its own speed and watchfulness (escape); a large body also stands taller over rivals for light or reach.
     const shelter = RADIATE.rich ? RADIATE.SIZE_GAIN * t.size * (niche === 'harvester' ? t.harvest : 1) - RADIATE.PRED * predP * Math.max(0, 1 - 0.8 * t.size) * (1 - 0.5 * t.mobility * t.sensing) * (niche === 'ingestor' ? 0.5 : 1) : 0;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);

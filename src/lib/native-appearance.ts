@@ -109,3 +109,10 @@ export function lookAt(p: NativePerson, look: Look | undefined, T: number) {
   return { ...base, grown, hale, length: cutAt === undefined ? 1 : clamp(0.12 + (T - cutAt) / APPEAR.GROW * 0.88, 0.12, 1), paint: g.paint && g.paint.at <= T ? g.paint.what : undefined, wear: g.wear && g.wear.at <= T ? g.wear.what : undefined };
 }
 export type Appearance = ReturnType<typeof lookAt>;
+
+/** The oldest person living at the time asked (the world's own end when none is given): the one born earliest, a founder (no recorded birth) before anyone born. Ties go to the first in the world's order. */
+export function eldestOf(w: NativeCivilization, at = w.ticks): NativePerson | undefined {
+  let best: NativePerson | undefined, b = Infinity;
+  for (const p of w.people) { if ((p.bornAt ?? -1) > at || (p.diedAt !== undefined && p.diedAt <= at)) continue; const born = p.bornAt ?? -1; if (born < b) { b = born; best = p; } }
+  return best;
+}

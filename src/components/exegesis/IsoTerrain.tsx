@@ -116,7 +116,9 @@ export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; worl
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !world) return; const pts: { tx: number; ty: number }[] = folk.length ? folk : stands.map(x => x.shelter); if (!pts.length) return;
-    opened.current = true; let best = pts, top = 0;
+    opened.current = true; const first = personId ? folk.find(q => q.id === personId) : undefined;
+    if (first) { setPlace({ tx: first.tx, ty: first.ty }); return; } // the person already chosen (at the start, the eldest) is the ground to open on
+    let best = pts, top = 0;
     for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
     setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length) });
   }, [world, folk, stands]);
