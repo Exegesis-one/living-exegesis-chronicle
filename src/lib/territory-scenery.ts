@@ -17,7 +17,10 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   const out: Prop[] = [], n = t.n, S = t.S, nodes = new Map(w.descent.radiation.nodes.map(x => [x.id, x]));
   const fineAt = (gx: number, gz: number) => Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx)));
   const nearBuilt = (gx: number, gz: number, r: number) => anchors.some(a => Math.hypot(a.gx - gx, a.gz - gz) < r);
-  const dry = (gx: number, gz: number) => gx > 5 && gz > 5 && gx < n - 5 && gz < n - 5 && ground(gx, gz) > sea + 0.4 && !t.sea[fineAt(gx, gz)] && !t.river[fineAt(gx, gz)];
+  // Nothing grows in water or on the bank it is cut into: a tile is kept clear if there is water on it or within a few tiles, and if the ground there is low enough to be wet.
+  const wet = new Uint8Array(n * n); for (let k = 0; k < n * n; k++) if (t.sea[k] || t.river[k] || !Number.isNaN(t.water[k]!)) wet[k] = 1;
+  const near = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (!wet[j * n + i]) continue; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const x = i + u, y = j + v; if (x >= 0 && y >= 0 && x < n && y < n && u * u + v * v <= 10) near[y * n + x] = 1; } }
+  const dry = (gx: number, gz: number) => gx > 5 && gz > 5 && gx < n - 5 && gz < n - 5 && ground(gx, gz) > sea + 0.4 && !near[fineAt(gx, gz)];
   const flora = w.flora, x0 = Math.floor(t.x0), y0 = Math.floor(t.y0), cols = Math.ceil(t.span) + 1;
   if (flora) {
     const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
@@ -39,8 +42,8 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   // Stone where the ground is hard and steep; reeds along rivers.
   for (let k = 0; k < 900 && out.length < MAX + 300; k++) {
     const gx = 6 + hash(`${w.descent.seed}:r:${k}:x`) * (n - 12), gz = 6 + hash(`${w.descent.seed}:r:${k}:z`) * (n - 12), i = fineAt(gx, gz);
-    if (nearBuilt(gx, gz, 6) || t.sea[i]) continue;
-    if (t.river[i]) out.push({ kind: 'reed', gx, gz, s: 0.8 + hash(`${k}:s`), col: [96, 124, 60], seed: `reed:${k}` });
+    if (nearBuilt(gx, gz, 6) || wet[i]) continue;
+    if (near[i] && hash(`${k}:reedp`) < 0.6) out.push({ kind: 'reed', gx, gz, s: 0.8 + hash(`${k}:s`), col: [96, 124, 60], seed: `reed:${k}` });
     else if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
   }
   // What the people of each settlement have set up, from what they do.
