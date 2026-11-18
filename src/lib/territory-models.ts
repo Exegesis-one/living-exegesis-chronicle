@@ -176,7 +176,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   }
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
   for (const q of props) {
-    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, rnd(q.seed, 1) * 6.28, q.seed);
+    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
     if (q.kind === 'tree') {
       // A trunk with a lean, and a canopy of several lumps heaped in tiers: how wide and how many follow how branched the kind is, each lump lighter toward the top, so the light reads in steps.
       const br = q.shape ?? 0.5, grown = !!q.lean, cl = (v: number) => Math.max(-1.4, Math.min(1.4, v)),
@@ -202,7 +202,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     else if (q.kind === 'jar') { for (let i = 0; i < 3; i++) { const x = (i - 1) * 1.3 * sc, z = (i % 2) * 0.8 * sc; m.blob(x, 0.8 * sc, z, 0.7 * sc, 0.85 * sc, 0.7 * sc, [176, 116, 78], 0.06, 7, 3, i + 1); m.cyl(x, 1.55 * sc, z, 0.38 * sc, 0.34 * sc, 0.14 * sc, DARK, 6); } }
     else if (q.kind === 'well') { for (let i = 0; i < 9; i++) { const a = i * 0.698; m.blob(Math.cos(a) * 1.3 * sc, 0.4 * sc, Math.sin(a) * 1.3 * sc, 0.55 * sc, 0.45 * sc, 0.55 * sc, mix(STONE, 0.9 + 0.2 * rnd(q.seed, 100 + i)), 0.16, 5, 2, i); } m.cyl(0, 0.2 * sc, 0, 1.0 * sc, 1.0 * sc, 0.1, [28, 44, 58], 8); }
     else if (q.kind === 'pen') { const R = 3.6 * sc, N = 12; for (let i = 0; i < N; i++) { const a = i * 6.283 / N, b = (i + 1) * 6.283 / N; m.cyl(Math.cos(a) * R, 0, Math.sin(a) * R, 0.16, 0.12, 1.7 * sc, TIMBER, 5); if (i !== 3) m.limb([Math.cos(a) * R, 1.15 * sc, Math.sin(a) * R], [Math.cos(b) * R, 1.15 * sc, Math.sin(b) * R], 0.07, 0.07, TIMBER, 4); } }
-    else if (q.kind === 'beast') { const z = sc; m.blob(0, 1.5 * z, 0, 1.8 * z, 1.0 * z, 0.9 * z, c, 0.14, 7, 3, 1); m.blob(1.9 * z, 2.0 * z, 0, 0.7 * z, 0.6 * z, 0.55 * z, mix(c, 0.9), 0.12, 6, 3, 2); for (const [lx, lz] of [[-1, -0.45], [-1, 0.45], [1, -0.45], [1, 0.45]] as const) m.cyl(lx * z, 0, lz * z, 0.2 * z, 0.14 * z, 1.3 * z, mix(c, 0.7), 4); }
+    else if (q.kind === 'beast') { const z = sc; const h = q.role === 'hunt'; m.blob(0, (h ? 1.7 : 1.5) * z, 0, 1.8 * z, (h ? 0.85 : 1.0) * z, (h ? 0.65 : 0.9) * z, c, 0.14, 7, 3, 1); m.blob((h ? 2.1 : 1.9) * z, (h ? 1.9 : 2.0) * z, 0, (h ? 0.8 : 0.7) * z, (h ? 0.5 : 0.6) * z, (h ? 0.45 : 0.55) * z, mix(c, 0.9), 0.12, 6, 3, 2); for (const [lx, lz] of [[-1, -0.45], [-1, 0.45], [1, -0.45], [1, 0.45]] as const) m.cyl(lx * z, 0, lz * z, 0.2 * z, 0.14 * z, 1.3 * z, mix(c, 0.7), 4); }
   }
   // People stand at their own door, or about the settlement's tile if they have no place of their own.
   const peopleOut: Models['people'] = [], used = new Map<string, number>();

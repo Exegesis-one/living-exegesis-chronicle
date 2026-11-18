@@ -1,6 +1,7 @@
 import type { Territory } from './native-territory';
 import { nativeConcepts, type NativeCivilization } from './native-civilization';
 import { standOf } from './territory-stand';
+import { herdsOf, type HerdIn } from './territory-herd';
 import { craftLineage } from './native-craft';
 import { hasAccess } from './native-ecology';
 // The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
@@ -13,7 +14,7 @@ import { hasAccess } from './native-ecology';
 //   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
 // Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
 export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast' | 'plot' | 'jar' | 'well' | 'pen';
-export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; lean?: [number, number]; crown?: [number, number]; forks?: number }
+export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; heading?: number; role?: 'herb' | 'hunt'; lean?: [number, number]; crown?: [number, number]; forks?: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 const MAX = 2200;
 
@@ -36,12 +37,12 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
     const growers = (present.length ? present : w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'harvester' && (nd.habitat ?? 0) > 0.5).slice(0, 3)).filter((x): x is NonNullable<typeof x> => !!x);
     return { gx: c.gx / c.n, gz: c.gz / c.n, r: 105, ids: new Set(growers.map(g => g.id)), nodes: growers, ab: 0.1 + 0.04 * cover };
   });
+  const dist = new Float32Array(n * n).fill(60); for (let k = 0; k < n * n; k++) if (wet[k]) dist[k] = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) dist[k] = Math.min(dist[k]!, dist[k - 1]! + 1); if (j > 0) dist[k] = Math.min(dist[k]!, dist[k - n]! + 1); }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) dist[k] = Math.min(dist[k]!, dist[k + 1]! + 1); if (j < n - 1) dist[k] = Math.min(dist[k]!, dist[k + n]! + 1); }
   if (flora) {
     const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
     // Dampness: how near each tile is to water (a distance felt out from every wet tile), for what seeds take and how well a plant grows.
-    const dist = new Float32Array(n * n).fill(60); for (let k = 0; k < n * n; k++) if (wet[k]) dist[k] = 0;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) dist[k] = Math.min(dist[k]!, dist[k - 1]! + 1); if (j > 0) dist[k] = Math.min(dist[k]!, dist[k - n]! + 1); }
-    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) dist[k] = Math.min(dist[k]!, dist[k + 1]! + 1); if (j < n - 1) dist[k] = Math.min(dist[k]!, dist[k + n]! + 1); }
     const ids = new Set(live); for (const pt of patches) for (const g of pt.nodes) ids.add(g.id);
     const kinds = [...ids].map(id => { const nd = nodes.get(id)!; return { id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora.reach[id] ?? 0.3) }; });
     // Cells about a settlement carry at least what its patch says of the growers there.
@@ -83,15 +84,21 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
       }
     });
     const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number; herb?: number; pred?: number } | undefined;
-    // Animals: the herbivores and hunters the ecology kept at this site, drawn from creatures this world has.
+    // Animals: the herds and packs the ecology kept at this site, drawn from creatures this world has, each moved through several years of seasons (territory-herd.ts).
     const eco = eco0;
     if (eco) {
       const beasts = w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'ingestor' && (nd.traits.mobility ?? 0) > 0.25 && (nd.habitat ?? 0) > 0.5).sort((p, q) => (p.id < q.id ? -1 : 1));
-      const cnt = Math.min(10, Math.round((eco.herb ?? 0) * 12 + (eco.pred ?? 0) * 6));
-      for (let i = 0; i < cnt && beasts.length; i++) {
-        const nd = beasts[Math.floor(hash(`${siteId}:beast:${i}`) * beasts.length)]!, a = hash(`${siteId}:b:${i}:a`) * 6.28, r = 24 + hash(`${siteId}:b:${i}:r`) * 40, gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r;
-        if (dry(gx, gz)) out.push({ kind: 'beast', gx, gz, s: 0.6 + 1.1 * (nd.traits.size ?? 0.4), col: [90 + 80 * hash(nd.id), 72 + 50 * hash(nd.id + 'g'), 52 + 40 * hash(nd.id + 'b')], seed: `${nd.id}:${siteId}:${i}`, shape: nd.traits.sensing ?? 0.3 });
-      }
+      const grazers = beasts.filter(nd => (nd.traits.harvest ?? 0) >= 0.5), hunters = beasts.filter(nd => (nd.traits.harvest ?? 0) < 0.5);
+      const spec: HerdIn[] = [], nh = Math.min(4, Math.round((eco.herb ?? 0) * 8)), np = Math.min(2, Math.round((eco.pred ?? 0) * 10));
+      const mk = (role: 'herb' | 'hunt', pool: typeof beasts, i: number) => { const nd = pool[Math.floor(hash(`${siteId}:${role}:${i}`) * pool.length)]!, a = hash(`${siteId}:b:${role}:${i}:a`) * 6.28, r = 24 + hash(`${siteId}:b:${role}:${i}:r`) * 40, coh = nd.traits.cohesion ?? 0.5;
+        spec.push({ id: nd.id, role, n: role === 'herb' ? 2 + Math.round(coh * 5) : 1 + Math.round(coh * 2), cohesion: coh, size: nd.traits.size ?? 0.4, sensing: nd.traits.sensing ?? 0.3, at: [cx + Math.cos(a) * r, cz + Math.sin(a) * r], col: [90 + 80 * hash(nd.id), 72 + 50 * hash(nd.id + 'g'), 52 + 40 * hash(nd.id + 'b')] }); };
+      for (let i = 0; i < nh; i++) { const pool = grazers.length ? grazers : beasts; if (pool.length) mk('herb', pool, i); }
+      for (let i = 0; i < np; i++) { const pool = hunters.length ? hunters : beasts; if (pool.length) mk('hunt', pool, i); }
+      const sumAb = (gx: number, gz: number) => { const cx0 = Math.floor(gx / S + t.x0), cy0 = Math.floor(gz / S + t.y0); if (cx0 < 0 || cy0 < 0 || cx0 >= mapW || cy0 >= mapW) return 0; let a = 0; for (const id of Object.keys(flora?.ab ?? {})) a += (flora!.ab[id] as unknown as Record<number, number>)[cy0 * mapW + cx0] ?? 0; return Math.min(1, a / 1.5); };
+      const stems = out.filter(q => q.kind === 'tree' || q.kind === 'rock'); // a herd stands between the trees, not in them
+      const folkHere = anchors.filter(q => q.siteId === siteId).map(q => ({ gx: q.gx, gz: q.gz }));
+      for (const b of herdsOf({ seed: w.descent.seed, ticks: w.ticks, food: sumAb, water: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 15), elev: ground, land: (gx, gz) => gx > 6 && gz > 6 && gx < n - 6 && gz < n - 6 && ground(gx, gz) > sea + 0.3 && !wet[fineAt(gx, gz)] && !stems.some(q => Math.hypot(q.gx - gx, q.gz - gz) < 1.4 * q.s + 1), people: folkHere }, spec))
+        out.push({ kind: 'beast', gx: b.gx, gz: b.gz, s: b.s, col: b.col, seed: b.id, shape: b.sensing, heading: b.heading, role: b.role, age: b.calf ? 1 : 9 });
     }
   }
   return out;
