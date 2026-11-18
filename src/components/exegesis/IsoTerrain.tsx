@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { GlobeTerrain } from './GlobeTerrain';
+import { TerritoryList } from './TerritoryList';
 import { TerritoryView } from './TerritoryView';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ export function IsoTerrain({ map, world, personId, onPerson }: { map: Snap; worl
   const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
     {place ? <TerritoryView map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
-    {!place && <Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button>}
+    {!place && <div className="flex flex-wrap items-start gap-2"><Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button><TerritoryList map={map} onEnter={(tx, ty) => setPlace({ tx, ty })} /></div>}
     {world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
       <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}
   </div>;
