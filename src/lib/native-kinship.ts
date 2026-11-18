@@ -93,6 +93,9 @@ function senesce(w: NativeCivilization, p: NativePerson, er: () => number): bool
   const H = (SENESCENCE.A / SENESCENCE.B) * (Math.exp(SENESCENCE.B * a1) - Math.exp(SENESCENCE.B * a0));
   return er() < 1 - Math.exp(-H);
 }
+/** Fisher (1930): where one sex is the rarer, a parent who bears the rarer sex has more grandchildren, so selection pulls the sex ratio of births back toward whichever sex the living are short of. Off, a birth is an even draw. */
+export const SEXRATIO = { on: false, PULL: 1.6 };
+const femaleOdds = (w: NativeCivilization) => { if (!SEXRATIO.on) return 0.5; let f = 0, m = 0; for (const p of w.people) if (p.diedAt === undefined) { if (p.sex === 'female') f++; else if (p.sex === 'male') m++; } const share = f + m ? f / (f + m) : 0.5; return Math.max(0.12, Math.min(0.88, 0.5 + SEXRATIO.PULL * (0.5 - share))); };
 export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: string, listenerId: string, e: NativeReceipt, r: () => number) {
   const rp = w.descent.reproduction; if (!rp) return;
   const A = w.people.find(p => p.id === actorId), B = w.people.find(p => p.id === listenerId); if (!A || !B) return;
@@ -184,7 +187,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
-  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) { bear([a, b], r() < 0.5 ? 'female' : 'male', {}); return; }
+  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) { bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return; }
   for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }

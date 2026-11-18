@@ -2,11 +2,18 @@
  "canonicalSeed": 3,
  "seeds": [
   {
+   "seed": 2804323123,
+   "ticks": 4096,
+   "people": 21,
+   "file": "seed-2804323123.world",
+   "sizeBytes": 3988182
+  },
+  {
    "seed": 3,
    "ticks": 4096,
-   "people": 27,
+   "people": 29,
    "file": "seed-3.world",
-   "sizeBytes": 3990796
+   "sizeBytes": 4149477
   },
   {
    "seed": 13,
