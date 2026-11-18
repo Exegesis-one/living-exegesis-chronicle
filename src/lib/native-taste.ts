@@ -14,6 +14,7 @@ import { qualityOf } from './native-preparation';
 import { roleOf, quarryOf } from './native-foraging';
 import { standingOf } from './native-power';
 import { lensOf } from './native-inner';
+import { noteThing } from './native-things';
 
 export const TASTE = { on: false, LEARN: 0.04, KEEP: 0.995, CRAVE_AT: 0.22, WAIT: 500, MARGIN: 0.08, EXPIRE: 900, CUSTOM_AT: 3 };
 export const DIMS = ['salty', 'bitter', 'tough', 'fatty'] as const; export type Dim = typeof DIMS[number];
@@ -87,6 +88,8 @@ export function stepTaste(w: NativeCivilization, p: NativePerson, r: () => numbe
 export function arrived(w: NativeCivilization, p: NativePerson, siteId: string) {
   const s = p.sent; if (!TASTE.on || !s || s.site !== siteId) return;
   const d = w.demands?.find(x => x.id === s.id), by = w.people.find(q => q.id === s.by); delete p.sent; if (!d || !by) return;
+  const ks = [...kindsAt(w, d.site, 'plant'), ...kindsAt(w, d.site, 'quarry')].sort((a, b) => qualityDim(w, b, d.dim) - qualityDim(w, a, d.dim) || (a < b ? -1 : 1)), ref = ks[0];
+  if (ref) { const id = `thing:${d.id}`, lab = `a load for ${DIM_WORD[d.dim]}`; noteThing(w, id, ref, lab, { kind: 'taken', by: p.id, site: d.site }); noteThing(w, id, ref, lab, { kind: 'carried', by: p.id, site: d.from }); noteThing(w, id, ref, lab, { kind: 'given', by: p.id, site: d.from, to: by.id }); }
   d.done = w.ticks; (by.hadAt ??= {})[s.dim] = w.ticks; by.store = Math.min(3, (by.store ?? 0) + 0.15);
   const k = `${p.id}>${by.id}`, a = w.affinity ?? {}, was = a[k] ?? 0; a[k] = was + (was >= 0 ? 0.15 : -0.2); // the willing are warmed by being useful, the unwilling resent it
   if (w.affinity) w.affinity = a;

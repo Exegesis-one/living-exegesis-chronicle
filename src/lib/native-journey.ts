@@ -8,6 +8,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { LENS_FACETS, lensOf } from './native-inner';
 import { caredFor } from './native-musing';
+import { eventText } from './native-things';
 
 export const JOURNEY = { on: false, LENS_EVERY: 128, MAX_FIRSTS: 1200 };
 export type Trail = [number, string, string?][]; export type First = [number, string, string]; export type LensSample = number[];
@@ -31,7 +32,7 @@ export function noteFirst(w: NativeCivilization, p: NativePerson, site: string, 
 }
 
 export type KnotKind = 'sensed' | 'contact' | 'witnessed' | 'wound' | 'warned' | 'recalled' | 'deed' | 'grievance' | 'craft' | 'other';
-export interface Knot { t: number; site: string; kind: KnotKind; ref: string; other?: string; value?: number; id: string; /** A telling this person could give can point to it. */ citable: boolean; /** Why they were there, where the engine recorded it. */ why?: string; /** Who sent them, when that was why. */ by?: string }
+export interface Knot { t: number; site: string; kind: KnotKind; ref: string; other?: string; value?: number; id: string; /** A telling this person could give can point to it. */ citable: boolean; /** Why they were there, where the engine recorded it. */ why?: string; /** Who sent them, when that was why. */ by?: string; /** What happened, in words, where the record is of a thing's life. */ text?: string }
 export interface Journey { path: { t: number; site: string; visit?: boolean; why?: string }[]; knots: Knot[]; lens: { t: number; v: Record<string, number> }[]; ends: number }
 
 const KIND: Record<string, KnotKind> = { witness: 'witnessed', wound: 'wound', warn: 'warned', recall: 'recalled', deed: 'deed', grievance: 'grievance', craft: 'craft' };
@@ -49,6 +50,9 @@ export function journeyOf(w: NativeCivilization, p: NativePerson): Journey {
   // What they built or devised: practices that came into use at a place by their hand, and the shelters they raised.
   for (const [site, se] of Object.entries(w.eco?.sites ?? {})) for (const a of se.access) if (a.by === p.id) knots.push({ t: a.tick, site, kind: 'craft', ref: `skill:${a.kind}`, id: `made:${a.kind}:${site}`, citable: cited.has(`skill:${a.kind}`) });
   for (const [site, sh] of Object.entries(w.shelters?.at ?? {})) if (sh.by.includes(p.id)) knots.push({ t: sh.since, site, kind: 'craft', ref: `shelter:${sh.kind}`, id: `shelter:${site}`, citable: false });
+  // The lives of things they took a part in: each event on a thing they handled, as it was written when it happened.
+  const nm = (id: string) => id === p.id ? 'I' : (w.people.find(q => q.id === id)?.name ?? 'someone');
+  for (const th of w.things ?? []) for (const e of th.log) if (e.by === p.id || e.to === p.id) knots.push({ t: e.tick, site: e.site, kind: 'craft', ref: th.ref, id: `${th.id}:${e.tick}:${e.kind}`, citable: false, ...(e.to ? { other: e.to === p.id ? e.by : e.to } : {}), text: `${eventText(w, th, e, nm)} (${th.label})` });
   knots.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
   const lens = (p.lensLog ?? []).map(s => ({ t: s[0]!, v: Object.fromEntries(LENS_FACETS.map((f, i) => [f, (s[i + 1] ?? 0) / 100])) }));
   return { path, knots, lens, ends: p.diedAt ?? w.ticks };

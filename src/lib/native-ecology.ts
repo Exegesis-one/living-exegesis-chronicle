@@ -24,6 +24,7 @@ import { prepare, PREP } from './native-preparation';
 import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
+import { noteThing } from './native-things';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -251,6 +252,7 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
   const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
   e.access = e.access.filter(a => a.kind !== kind); // a practice that had gone idle is found again
   e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind);
+  noteThing(w, `thing:${kind}:${p.siteId}`, tool?.id ?? `practice:${kind}`, kind, { kind: 'shaped', by: p.id, site: p.siteId });
   e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
     parts: ['tether', 'compartment'], values: { soil: e.soil, dirt: e.dirt, plants: e.plants, herd: e.herb }, reason: WHY[kind] });
@@ -263,6 +265,7 @@ export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: 
   for (const a of from.access) if (holds(visitor, a.kind) && !hasAccess(w, host.siteId, a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
     if (!to.access.some(x => x.kind === a.kind)) to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
     learnSkill(w, host, a.kind);
+    noteThing(w, `thing:${a.kind}:${visitor.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'taught', by: visitor.id, site: host.siteId, to: host.id }); noteThing(w, `thing:${a.kind}:${host.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'shaped', by: host.id, site: host.siteId });
     w.records.push({ id: `water:${a.kind}:${host.siteId}`, parents: [host.siteId, visitor.siteId], step: w.ticks, domain: 'usage', process: `adopted: ${a.kind}`, parts: ['tether'], values: {}, reason: 'A visitor from another settlement showed how it is done, and the host found it could do the same.' });
   }
 }
