@@ -136,6 +136,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     }).filter((t): t is NonNullable<typeof t> => t !== null);
     const plants = ink.patches.flatMap(p => {
       const n = placed.get(p.lineageId)?.node, cell = terrain.cells[p.cell]; if (!n || !cell || p.cover < 0.025) return [];
+      if (n.niche === 'harvester' && n.traits.size >= 0.3 && (cell.sea || (cell.surfaceWater ?? 0) > 0.3)) return []; // nothing tree-sized roots in open water
       const h = hash(p.id), x = cell.x + ((h % 100) / 100 - 0.5) * cell.r * 0.5, y = cell.y + (((h >>> 7) % 100) / 100 - 0.5) * cell.r * 0.5;
       return [{ id: p.id, nid: n.id, niche: n.niche, x, y, r: cell.r, s: cell.r * (0.35 + n.traits.size * 0.55) * Math.sqrt(p.cover), growth: Math.min(1, p.cover * 2), cls: '', color: pigmentToken(n, world?.descent.pav) }];
     });

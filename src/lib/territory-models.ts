@@ -48,6 +48,16 @@ class Mesh {
       this.quad([x + Math.cos(a) * r0, y0, z + Math.sin(a) * r0], [x + Math.cos(b) * r0, y0, z + Math.sin(b) * r0], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], mix(rgb, k));
       if (r1 > 0.01) this.tri([x, y0 + h, z], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], mix(rgb, 1.1)); }
   }
+  /** A tapered limb between two points (a leg, an arm, a neck): round, not a slab. */
+  limb(a: V3, b: V3, r0: number, r1: number, rgb: RGB, seg = 6) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, ax = dx / L, ay = dy / L, az = dz / L;
+    // two directions across the limb
+    let ux = ay, uy = -ax, uz = 0; if (Math.hypot(ux, uy) < 0.1) { ux = 0; uy = az; uz = -ay; } const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    const vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
+    this.centre((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    const ring = (c: V3, r: number, i: number): V3 => { const t = 2 * Math.PI * i / seg; return [c[0] + r * (Math.cos(t) * ux + Math.sin(t) * vx), c[1] + r * (Math.cos(t) * uy + Math.sin(t) * vy), c[2] + r * (Math.cos(t) * uz + Math.sin(t) * vz)]; };
+    for (let i = 0; i < seg; i++) { const k = 0.88 + 0.2 * rnd(this.seed, i + 7000 + Math.round(a[1] * 10)); this.quad(ring(a, r0, i), ring(a, r0, i + 1), ring(b, r1, i + 1), ring(b, r1, i), mix(rgb, k)); }
+  }
   /** A pitched roof over a rectangle, ridge running along x. */
   gable(x0: number, z0: number, x1: number, z1: number, yEave: number, yRidge: number, rgb: RGB) {
     const zm = (z0 + z1) / 2; this.centre((x0 + x1) / 2, (yEave + yRidge) / 2, zm);
@@ -65,10 +75,16 @@ function person(m: Mesh, id: string, app?: Appearance) {
   const skin = skinColour(A.pigment), coatC = coatColour(A.tone), body: RGB = [skin[0] + (coatC[0] - skin[0]) * Math.max(0, A.coat - 0.45) * 1.4, skin[1] + (coatC[1] - skin[1]) * Math.max(0, A.coat - 0.45) * 1.4, skin[2] + (coatC[2] - skin[2]) * Math.max(0, A.coat - 0.45) * 1.4];
   const paint = A.paint ? PAINT[A.paint] : undefined, wear = A.wear;
   const cloth: RGB = wear === 'hide wrap' ? [118, 84, 56] : wear === 'bark wrap' ? [112, 88, 62] : wear === 'woven mantle' ? [176, 150, 98] : [190, 160, 100];
-  m.box(-0.5 * u, 0, -0.22 * u, -0.06 * u, 1.45 * u, 0.22 * u, body); m.box(0.06 * u, 0, -0.22 * u, 0.5 * u, 1.45 * u, 0.22 * u, body);
-  m.box(-0.58 * u, 1.45 * u, -0.3 * u, 0.58 * u, 2.5 * u, 0.3 * u, body);
-  m.box(-0.9 * u, 1.55 * u, -0.18 * u, -0.58 * u, 2.45 * u, 0.18 * u, mix(body, 0.94)); m.box(0.58 * u, 1.55 * u, -0.18 * u, 0.9 * u, 2.45 * u, 0.18 * u, mix(body, 0.94));
-  m.box(-0.12 * u, 2.5 * u, -0.12 * u, 0.12 * u, 2.65 * u, 0.12 * u, skin);
+  // A body that is round and jointed, standing with its weight on one leg and a little different from the next person: stride, lean and the swing of the arms come from who they are.
+  const st = (rnd(id, 11) - 0.5) * 0.5 * u, lean = (rnd(id, 12) - 0.5) * 0.16 * u, sw = (rnd(id, 13) - 0.5) * 0.5 * u, sh = 0.52 * u, br = 0.3 * u; // stride, lean, arm swing, half-shoulder, half-breadth
+  const hip = 1.5 * u, nk = 2.52 * u, lx = 0.22 * u;
+  m.limb([-lx, hip, 0], [-lx - 0.04 * u, 0.62 * u, st], 0.2 * u, 0.15 * u, body); m.limb([-lx - 0.04 * u, 0.62 * u, st], [-lx, 0.06 * u, st * 1.25], 0.15 * u, 0.1 * u, mix(body, 0.96)); m.blob(-lx, 0.04 * u, st * 1.45 + 0.1 * u, 0.12 * u, 0.06 * u, 0.2 * u, mix(body, 0.85), 0.05, 6, 3, 3);
+  m.limb([lx, hip, 0], [lx + 0.04 * u, 0.62 * u, -st], 0.2 * u, 0.15 * u, body); m.limb([lx + 0.04 * u, 0.62 * u, -st], [lx, 0.06 * u, -st * 1.25], 0.15 * u, 0.1 * u, mix(body, 0.96)); m.blob(lx, 0.04 * u, -st * 1.45 + 0.1 * u, 0.12 * u, 0.06 * u, 0.2 * u, mix(body, 0.85), 0.05, 6, 3, 4);
+  m.limb([0, hip - 0.05 * u, 0], [lean, nk - 0.05 * u, 0], 0.4 * u, 0.5 * u, body, 7); // trunk, narrow at the waist
+  m.blob(lean, 2.15 * u, 0, br * 1.5, 0.45 * u, 0.3 * u, mix(body, 1.04), 0.05, 7, 4, 5); // chest
+  m.limb([-sh, nk - 0.08 * u, 0], [-sh - 0.16 * u, 1.85 * u, sw], 0.14 * u, 0.11 * u, mix(body, 0.97)); m.limb([-sh - 0.16 * u, 1.85 * u, sw], [-sh - 0.1 * u, 1.22 * u, sw * 1.8], 0.11 * u, 0.08 * u, mix(body, 0.95)); m.blob(-sh - 0.1 * u, 1.17 * u, sw * 1.8, 0.1 * u, 0.1 * u, 0.1 * u, skin, 0.05, 6, 3, 6);
+  m.limb([sh, nk - 0.08 * u, 0], [sh + 0.16 * u, 1.85 * u, -sw], 0.14 * u, 0.11 * u, mix(body, 0.97)); m.limb([sh + 0.16 * u, 1.85 * u, -sw], [sh + 0.1 * u, 1.22 * u, -sw * 1.8], 0.11 * u, 0.08 * u, mix(body, 0.95)); m.blob(sh + 0.1 * u, 1.17 * u, -sw * 1.8, 0.1 * u, 0.1 * u, 0.1 * u, skin, 0.05, 6, 3, 7);
+  m.limb([lean, nk - 0.05 * u, 0], [lean, 2.72 * u, 0.02 * u], 0.12 * u, 0.1 * u, skin); // neck
   // Dress: only what the world has come to.
   if (wear === 'hide wrap' || wear === 'bark wrap') { m.box(-0.64 * u, 1.1 * u, -0.34 * u, 0.64 * u, 2.2 * u, 0.34 * u, cloth); m.box(-0.64 * u, 2.0 * u, -0.34 * u, 0.2 * u, 2.5 * u, 0.34 * u, mix(cloth, 0.9)); }
   else if (wear === 'fibre skirt') { m.cyl(0, 0.85 * u, 0, 0.78 * u, 0.58 * u, 0.7 * u, cloth, 8); }
