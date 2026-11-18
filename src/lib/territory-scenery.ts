@@ -26,15 +26,28 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   const near = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (!wet[j * n + i]) continue; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const x = i + u, y = j + v; if (x >= 0 && y >= 0 && x < n && y < n && u * u + v * v <= 10) near[y * n + x] = 1; } }
   const dry = (gx: number, gz: number) => gx > 5 && gz > 5 && gx < n - 5 && gz < n - 5 && ground(gx, gz) > sea + 0.4 && !near[fineAt(gx, gz)];
   const flora = w.flora, x0 = Math.floor(t.x0), y0 = Math.floor(t.y0), cols = Math.ceil(t.span) + 1;
+  const sites = new Map<string, { gx: number; gz: number; n: number }>(); for (const a of anchors) if (a.siteId) { const s = sites.get(a.siteId) ?? { gx: 0, gz: 0, n: 0 }; s.gx += a.gx; s.gz += a.gz; s.n++; sites.set(a.siteId, s); }
+  // A site founded after the ecology was measured takes the reading of the nearest measured one.
+  const nearestEco = (site: { x: number; y: number } | undefined) => { const ids = Object.keys(w.eco?.sites ?? {}); const best = site ? ids.map(id => w.sites.find(x => x.id === id)).filter(Boolean).sort((a, b) => Math.hypot(a!.x - site.x, a!.y - site.y) - Math.hypot(b!.x - site.x, b!.y - site.y))[0] : undefined; return best ? w.eco!.sites[best.id] : undefined; };
+  // About each settlement: the growers its people have met there, as thick as the ecology kept the ground there (its `plants`); they are grown with the rest, not planted.
+  const patches = [...sites].map(([siteId, c]) => {
+    const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number } | undefined, cover = Math.min(1, Math.max(0.15, eco0?.plants ?? 0.4));
+    const present = [...nativeConcepts(w).values()].filter(cc => cc.kind === 'organism' && (cc.siteIds.includes(siteId) || (site && cc.siteIds.includes(site.ecologyId)))).map(cc => nodes.get(cc.id)).filter(nd => nd && nd.extinctAt === undefined && nd.niche === 'harvester');
+    const growers = (present.length ? present : w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'harvester' && (nd.habitat ?? 0) > 0.5).slice(0, 3)).filter((x): x is NonNullable<typeof x> => !!x);
+    return { gx: c.gx / c.n, gz: c.gz / c.n, r: 105, ids: new Set(growers.map(g => g.id)), nodes: growers, ab: 0.1 + 0.04 * cover };
+  });
   if (flora) {
     const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
     // Dampness: how near each tile is to water (a distance felt out from every wet tile), for what seeds take and how well a plant grows.
     const dist = new Float32Array(n * n).fill(60); for (let k = 0; k < n * n; k++) if (wet[k]) dist[k] = 0;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) dist[k] = Math.min(dist[k]!, dist[k - 1]! + 1); if (j > 0) dist[k] = Math.min(dist[k]!, dist[k - n]! + 1); }
     for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) dist[k] = Math.min(dist[k]!, dist[k + 1]! + 1); if (j < n - 1) dist[k] = Math.min(dist[k]!, dist[k + n]! + 1); }
-    const kinds = live.map(id => { const nd = nodes.get(id)!; return { id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora.reach[id] ?? 0.3) }; });
+    const ids = new Set(live); for (const pt of patches) for (const g of pt.nodes) ids.add(g.id);
+    const kinds = [...ids].map(id => { const nd = nodes.get(id)!; return { id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora.reach[id] ?? 0.3) }; });
+    // Cells about a settlement carry at least what its patch says of the growers there.
+    const patchAb = (id: string, cx: number, cy: number) => { let a = 0; for (const pt of patches) if (pt.ids.has(id) && Math.hypot((cx + 0.5 - t.x0) * S - pt.gx, (cy + 0.5 - t.y0) * S - pt.gz) < pt.r) a = Math.max(a, pt.ab); return a; };
     const arr = (m: Record<string, Float32Array> | undefined, id: string, cx: number, cy: number) => (m?.[id] as unknown as Record<number, number> | undefined)?.[cy * mapW + cx] ?? 0;
-    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.ab, id, cx, cy), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
+    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : Math.max(arr(flora.ab, id, cx, cy), patchAb(id, cx, cy)), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
     const kindOf = new Map(kinds.map(k => [k.id, k]));
     plants.forEach((pl, i) => {
       if (nearBuilt(pl.gx, pl.gz, 7) || out.length >= MAX) return; const k = kindOf.get(pl.kind)!, hv = hash(pl.kind), shape = k.size > 0.7 && k.branch > 0.45 ? 0 : k.size > 0.3 ? 1 : 2;
@@ -49,9 +62,6 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
     else if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
   }
   // What the people of each settlement have set up, from what they do.
-  const sites = new Map<string, { gx: number; gz: number; n: number }>(); for (const a of anchors) if (a.siteId) { const s = sites.get(a.siteId) ?? { gx: 0, gz: 0, n: 0 }; s.gx += a.gx; s.gz += a.gz; s.n++; sites.set(a.siteId, s); }
-  // A site founded after the ecology was measured takes the reading of the nearest measured one.
-  const nearestEco = (site: { x: number; y: number } | undefined) => { const ids = Object.keys(w.eco?.sites ?? {}); const best = site ? ids.map(id => w.sites.find(x => x.id === id)).filter(Boolean).sort((a, b) => Math.hypot(a!.x - site.x, a!.y - site.y) - Math.hypot(b!.x - site.x, b!.y - site.y))[0] : undefined; return best ? w.eco!.sites[best.id] : undefined; };
   for (const [siteId, c] of sites) {
     const cx = c.gx / c.n, cz = c.gz / c.n, folk = w.people.filter(p => p.siteId === siteId && p.diedAt === undefined), did = (m: string) => folk.filter(p => Object.keys(p.prep ?? {}).some(k => k.endsWith(`|${m}`))).length;
     const works: [PropKind, number][] = [['fire', did('heat')], ['rack', did('dry')], ['mortar', did('pound')], ['trough', did('leach')], ['mound', did('bury')]];
@@ -72,19 +82,7 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
         if (ok) out.push({ kind, gx, gz, s: 0.85 + 0.1 * Math.min(5, L.hands), col: [150, 110, 70], seed: `${siteId}:${kind}:${i}`, shape: Math.min(1, L.hands / 6) });
       }
     });
-    // Growth about the settlement: the growers its people have met here, as thick as the ecology kept the ground there (its `plants`), as tall and branched as each is.
-    const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number; herb?: number; pred?: number } | undefined, cover = Math.min(1, Math.max(0.15, eco0?.plants ?? 0.4));
-    const present = [...nativeConcepts(w).values()].filter(cc => cc.kind === 'organism' && (cc.siteIds.includes(siteId) || (site && cc.siteIds.includes(site.ecologyId)))).map(cc => nodes.get(cc.id)).filter(nd => nd && nd.extinctAt === undefined && nd.niche === 'harvester');
-    const growers = present.length ? present : w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'harvester' && (nd.habitat ?? 0) > 0.5).slice(0, 3);
-    growers.forEach((nd, gi) => {
-      if (!nd) return; const size = nd.traits.size ?? 0.5, branch = nd.traits.branching ?? 0.5, shape = size > 0.7 && branch > 0.45 ? 0 : size > 0.3 ? 1 : 2, hv = hash(nd.id);
-      const col: [number, number, number] = [44 + 50 * hv, 92 + 60 * hash(nd.id + 'g'), 34 + 40 * hash(nd.id + 'b')], count = Math.round((40 + 460 * cover) / Math.max(1, growers.length) * (shape === 2 ? 2.2 : shape === 1 ? 1.2 : 0.6));
-      for (let i = 0; i < count && out.length < MAX; i++) {
-        const a = hash(`${nd.id}:${siteId}:${i}:a`) * 6.283, r = 8 + Math.sqrt(hash(`${nd.id}:${siteId}:${i}:r`)) * 105, gx = cx + Math.cos(a) * r, gz = cz + Math.sin(a) * r;
-        if (!dry(gx, gz) || nearBuilt(gx, gz, 6)) continue;
-        out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx, gz, s: 0.6 + 0.8 * size * (0.7 + 0.6 * hash(`${nd.id}:${i}:${gi}:s`)), col, seed: `${nd.id}:${siteId}:${i}`, fruit: (flora?.fruit[nd.id] ? true : false) && i % 3 === 0, shape: branch });
-      }
-    });
+    const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number; herb?: number; pred?: number } | undefined;
     // Animals: the herbivores and hunters the ecology kept at this site, drawn from creatures this world has.
     const eco = eco0;
     if (eco) {
