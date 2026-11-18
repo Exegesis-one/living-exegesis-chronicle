@@ -1,4 +1,5 @@
 import type { NativeCivilization } from './native-civilization';
+import { unpackWorld } from './world-pack';
 
 /** Pre-baked worlds shipped under /worlds/ (see scripts/bake-worlds.ts). Fetched one at a time, never bundled. */
 export type WorldManifest = { canonicalSeed: number; seeds: { seed: number; ticks: number; people: number; file: string; sizeBytes: number }[] };
@@ -18,7 +19,7 @@ export async function fetchStaticWorld(seed: number, onProgress?: (ratio: number
     let loaded = 0;
     const track = new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, c) { loaded += chunk.length; onProgress?.(Math.min(1, loaded / entry.sizeBytes)); c.enqueue(chunk); } });
     const text = await new Response(res.body.pipeThrough(track).pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>)).text();
-    const world = JSON.parse(text) as NativeCivilization;
+    const world = unpackWorld(JSON.parse(text) as NativeCivilization);
     return world.descent?.seed === seed ? world : null;
   } catch { return null; }
 }
