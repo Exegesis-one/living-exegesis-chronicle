@@ -9,5 +9,6 @@ import { APPEAR } from './native-appearance';
 import { BREVITY } from './native-brevity';
 import { COUNT } from './native-counting';
 import { RELIEF } from './native-relief';
+import { MUSING } from './native-musing';
 /** Switch on the rich radiation and every ecology system (foraging, fire, preparation, intoxicants, flora, shelter). Worlds baked with them carry `systems: true`. */
-export function enableSystems() { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; }
+export function enableSystems() { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 300; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; }

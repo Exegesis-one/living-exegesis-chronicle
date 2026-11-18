@@ -3,7 +3,7 @@
 // --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
 import { gzipSync } from 'zlib';
 import { packWorld } from '../src/lib/world-pack';
-import { stamp } from '../src/lib/world-migrate';
+import { stampPacked } from '../src/lib/world-migrate';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
@@ -20,10 +20,11 @@ import { APPEAR } from '../src/lib/native-appearance';
 import { BREVITY } from '../src/lib/native-brevity';
 import { COUNT } from '../src/lib/native-counting';
 import { RELIEF } from '../src/lib/native-relief';
+import { MUSING } from '../src/lib/native-musing';
 import { mapSnapshot } from '../src/lib/native-map';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
-if (ALL) { RADIATE.rich = true; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; }
+if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 300; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; }
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;
@@ -42,7 +43,7 @@ for (const seed of seeds) {
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
-  const gz = gzipSync(Buffer.from(JSON.stringify(stamp(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
+  const gz = gzipSync(Buffer.from(JSON.stringify(stampPacked(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);
   manifest.seeds = [...manifest.seeds.filter(s => s.seed !== seed), { seed, ticks: w.ticks, people: w.people.length, file, sizeBytes: gz.length }];
   writeFileSync(mpath, JSON.stringify(manifest, null, 1));

@@ -21,7 +21,7 @@ export interface Quality { toxin: number; type: Toxin; fiber: number; spoil: num
 export type Method = 'raw' | 'leach' | 'pound' | 'dry' | 'bury' | 'heat';
 export const METHODS: Method[] = ['raw', 'leach', 'pound', 'dry', 'bury', 'heat'];
 /** How well each method deals with each toxin, with tough fibre, and with spoiling. */
-const EFFECT: Record<Method, { tox: Partial<Record<Toxin, number>>; fiber: number; spoil: number }> = {
+export const EFFECT: Record<Method, { tox: Partial<Record<Toxin, number>>; fiber: number; spoil: number }> = {
   raw: { tox: {}, fiber: 0, spoil: 0 }, leach: { tox: { soluble: 0.85, surface: 0.2 }, fiber: 0, spoil: 0 }, pound: { tox: { surface: 0.5 }, fiber: 0.6, spoil: 0 },
   dry: { tox: { labile: 0.3 }, fiber: 0, spoil: 0.8 }, bury: { tox: { soluble: 0.5, labile: 0.3 }, fiber: 0.2, spoil: 0.3 }, heat: { tox: { labile: 0.9, soluble: 0.3 }, fiber: 0.6, spoil: 0.6 },
 };
@@ -68,6 +68,7 @@ export function prepare(w: NativeCivilization, p: NativePerson, kind: string, r:
   // At a mild dose of something that changes how one feels, the sickness that would have come is a high instead.
   const fx = sick || p.use?.[kind] ? effectOf(w, kind, q.toxin) : undefined; if (fx && (sick || r() < 0.5)) sick = !take(w, p, kind, fx);
   const s = ((p.prep ??= {})[key(kind, m)] ??= { work: 0, ok: 0 }); s.work++; if (!sick) s.ok++;
+  (p.lastMeal ??= {})[kind] = { tick: w.ticks, method: m, sick, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber), spoil: q.spoil * (1 - ef.spoil) };
   return { method: m, sick, dose, mult: 1 - 0.4 * q.fiber * (1 - ef.fiber) };
 }
 export const preparationReport = (w: NativeCivilization) => {

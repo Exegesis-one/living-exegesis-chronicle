@@ -18,7 +18,7 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 /** Smallest trait distance at which two lineages of one niche count as different kinds (engine posit). */
 const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
-export const RADIATE = { rich: false, /** What remembering where the good ground is is worth on dry land, where food and water lie in patches: memory x mobility x how far onto land (0 = off, as the baked worlds were grown) */ RETURN: 0, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
+export const RADIATE = { rich: false, /** What remembering where the good ground is is worth on dry land, where food and water lie in patches: memory x mobility x how far onto land (0 = off, as the baked worlds were grown) */ RETURN: 0, /** Generations a lineage that meets the sapience criterion keeps evolving before the world takes it (0: at once, as the first baked worlds were) */ SETTLE: 0, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
 /** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
 export const LAND = 0.7;
 const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
@@ -47,7 +47,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined);
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
-  let standing = [initial]; let sapientId: string | undefined;
+  let standing = [initial]; let sapientId: string | undefined, foundAt: number | undefined;
   const pushes: Record<string, number> = {};
   // Reproductive establishment is read once per trait set; ranking sorts call quality repeatedly.
   const reproMemo = new WeakMap<OrganismTraits, Partial<Record<EcologicalNode['niche'], number>>>();
@@ -74,7 +74,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   };
   // Descent continues past the base horizon until a lineage meets the conjunction or the ceiling.
   for (let gen = 1; gen <= maxGenerations; gen++) {
-    if (gen > generations && standing.some(n => n.niche === 'ingestor' && isSapient(n))) break;
+    if (gen > generations && standing.some(n => n.niche === 'ingestor' && isSapient(n))) { foundAt ??= gen; if (gen - foundAt >= RADIATE.SETTLE) break; }
     // Mobile eaters standing are what a sessile line's carrier-borne gametes can ride; makers that provision their young leave more to eat.
     carriersNow = standing.some(n => n.niche === 'ingestor' && n.traits.mobility > 0.2); lifeMemo = new WeakMap();
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population * (1 + 0.5 * (n.repro?.provision ?? 0)), 0) / Math.max(1, standing.length);

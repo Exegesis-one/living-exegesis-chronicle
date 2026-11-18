@@ -3,6 +3,7 @@ import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
 import { attachOf, resentOf } from './native-psyche';
 import { reproductiveMorphology } from './reproductive-morphology';
 import { hash, rng } from './library';
+import { musing } from './native-musing';
 
 /* Read-time projection of how a native life speaks: acute affect from real prediction errors,
  * consolidated lessons, outcome-reinforced speech acts ("language games") and a motive stance
@@ -136,7 +137,7 @@ export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids
 }
 
 /** In-character answer when the listener asks about something named in testimony. */
-export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
+export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0, from?: string): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
   const r = rng(hash(`${w.descent.seed}:${p.id}:aside:${targetId}:${variant}`));
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
   const v = voiceOf(w, p), stance = pickStance(v, r), segs: AccountSegment[] = [], src: string[] = [];
@@ -173,9 +174,11 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
     const ep = w.episodes.find(e => e.id === targetId);
     const ref = ep?.referent ?? targetId;
     const on = mine.filter(e => e.referent === ref), good = on.filter(e => e.success).length;
+    const reasoned = musing(w, p, ref, from, variant);
     const known = p.known[ref], heard = known?.heard;
     const it = thing(w, p, ref);
-    if (!on.length && !known) { add(pick(['That? I have nothing to tell of it. ', 'I have never met it. Ask someone who has. ', 'No. That is beyond what I know. ']), targetId); }
+    if (reasoned) { for (const x of reasoned.segments) segs.push(x); for (const l of reasoned.links) src.push(l); }
+    else if (!on.length && !known) { add(pick(['That? I have nothing to tell of it. ', 'I have never met it. Ask someone who has. ', 'No. That is beyond what I know. ']), targetId); }
     else {
       add(`${it.charAt(0).toUpperCase()}${it.slice(1)}. `, ref);
       if (heard && !on.length) { const s = p.stories.find(s => s.referent === ref && s.kind === 'received'); add('I only have it by telling, from '); if (s) add(nameIn(w, s.fromId), s.fromId); add(pick(['. I cannot vouch for it. ', '. I tell it the way it came. '])); }
