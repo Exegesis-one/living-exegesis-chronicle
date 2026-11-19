@@ -26,4 +26,4 @@ const lean = (w: NativeCivilization, siteId: string, k: 'taking' | 'telling') =>
 /** How much tighter (positive) or looser (negative) a place is for its pull toward taking, 0..±0.4. */
 export const tightenOf = (w: NativeCivilization, siteId: string) => !COUPLING.on ? 0 : Math.max(-0.4, Math.min(0.4, 0.25 * gainsOf(w).close * Math.min(2, lean(w, siteId, 'taking'))));
 /** Share of a person's own turns of phrase that a place's telling holds fixed, 0..0.8. */
-export const holdOf = (w: NativeCivilization, siteId: string) => !COUPLING.on ? 0 : Math.max(0, Math.min(0.8, 0.3 * gainsOf(w).hold * Math.min(2, lean(w, siteId, 'telling'))));
+export const holdOf = (w: NativeCivilization, siteId: string) => !(COUPLING.on || (w as { systems?: boolean }).systems) ? 0 : Math.max(0, Math.min(0.8, 0.3 * gainsOf(w).hold * Math.min(2, lean(w, siteId, 'telling'))));

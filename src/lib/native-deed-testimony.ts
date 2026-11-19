@@ -6,7 +6,7 @@ import { hash } from './library';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
-import { ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
+import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
 import { CONCEPTS, conceptsOf, sayConcept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
@@ -15,6 +15,7 @@ const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put 
 const NOT: Record<DeedKind, string> = { befoul: 'foul the water', poison: 'put poison in anyone\'s food', infect: 'go among the well while sick', take: 'take another\'s mate', accuse: 'name one for sickness without knowing', steal: 'take what another has stored', injure: 'raise a hand against another' };
 const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill', need: 'out of need', rank: 'to be above the rest' };
 const MET: Record<string, string> = { ridicule: 'made light of it until it was felt', shun: 'turned their backs and none would sit with the doer', repair: 'made the doer put it right', expel: 'put the doer out', hide: 'kept it quiet among themselves', accuse: 'laid it on one they held against' };
+const met = (w: NativeCivilization, p: NativePerson, k: string) => turn(w, p, `met:${k}`, MET_POOL[k] ?? [MET[k] ?? ''], 0);
 const nameOf = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone whose name I no longer have';
 const siteOf = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
 function closing(w: NativeCivilization, p: NativePerson, r: number): string {
@@ -29,17 +30,17 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
     const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], who = nameOf(w, d.actor), cl = closing(w, p, r(d.id));
     if (d.actor === p.id) {
-      if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + MET.accuse + '.' : ''} ${cl}` });
+      if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + met(w, p, 'accuse') + '.' : ''} ${cl}` });
       else if (!d.found && !d.hidden) out.push({ id: d.id, role: 'doer', text: r(d.id + 'c') < 0.5 ? `I ${NOT[d.kind] ? NOT[d.kind].replace(/^(\w+)/, '$1') : ''}${d.motive ? ', ' + (WHY[d.motive] ?? '') : ''}, at ${at}, and no one has asked me about it. I do not mean to say.` : `Something was done at ${at}, and I will not say by whom.` });
       else if (d.hidden && !d.found) out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}. Those who knew kept it quiet. It has not been spoken of since, and I have not spoken of it either.` });
       else if (d.response === 'expel') out.push({ id: d.id, role: 'put-out', text: `I was put out of ${at} for it. ${ren(w, p, 'I', d.kind, undefined, d.motive)}. ${cl}` });
-      else out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}, and it was found out. They ${MET[d.response ?? 'ridicule']}. ${cl}` });
+      else out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}, and it was found out. They ${met(w, p, d.response ?? 'ridicule')}. ${cl}` });
     } else if (d.victims.includes(p.id)) {
-      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${ren(w, p, who, d.kind, at)}, and it fell on me. Those around me knew and said nothing. ${cl}` : `${ren(w, p, who, d.kind, at)}, and it fell on me. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : 'No one has answered for it.'} ${cl}` });
+      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. Those around me knew and said nothing. ${cl}` : `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. ${d.found ? `The place ${met(w, p, d.response ?? 'ridicule')}.` : 'No one has answered for it.'} ${cl}` });
     } else if (d.victims.some(v => kin(w.people.find(x => x.id === v))) && d.kind !== 'infect') {
-      out.push({ id: d.id, role: 'kin', text: `${ren(w, p, who, d.kind, at)}, and it fell on one of mine. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
+      out.push({ id: d.id, role: 'kin', text: `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellkin', FELL_KIN, r(d.id + 'fk'))}. ${d.found ? `The place ${met(w, p, d.response ?? 'ridicule')}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
     } else if (d.found && d.siteId === p.siteId && d.kind !== 'infect' && actor && r(d.id + 's') < 0.6) {
-      out.push({ id: d.id, role: 'saw', text: `I saw how it went at ${at} when ${ren(w, p, who, d.kind, undefined, undefined, true)}. The place ${MET[d.response ?? 'ridicule']}. ${cl}` });
+      out.push({ id: d.id, role: 'saw', text: `${turn(w, p, 'sawopen', SAW_OPEN, r(d.id + 'so'))(at)} ${ren(w, p, who, d.kind, undefined, undefined, true)}. The place ${met(w, p, d.response ?? 'ridicule')}. ${cl}` });
     }
   }
   for (const n of md.norms) {
@@ -101,6 +102,6 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
 
 /** What her days have come to mean to her, said in her own qualities (native-concepts.ts): the symbol chains, and what each stands for. */
 function conceptAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
-  if (!CONCEPTS.on || p.diedAt !== undefined) return [];
+  if (!(CONCEPTS.on || (w as { systems?: boolean }).systems) || p.diedAt !== undefined) return [];
   return conceptsOf(w, p).sort((x, y) => (y.level ?? 0) - (x.level ?? 0) || y.w - x.w).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: c.level ? `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. ${c.level === 2 ? 'I weigh the one against the other and have one word for it' : 'I no longer say it in full'}: ${c.gloss}.` : `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. That is how I hold it: ${c.gloss}.` }));
 }

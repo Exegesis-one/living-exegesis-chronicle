@@ -38,9 +38,20 @@ export const CLOSE: Record<string, string[]> = {
   hermeneutical: ['So it is told, and so we keep it.', 'I give it as it was given to me.', 'This is how it was handed down.', 'It is in the telling that it lives.', 'I say it the way I heard it said.', 'Hold it as I hold it, and pass it on.', 'What it means is in how we tell it.', 'The old ones told it so, and I do not change their words.'],
 };
 export const NORM_FRAME: ((at: string, neg: string, bare: string) => string)[] = [
-  (at, neg) => `At ${at} we ${neg}.`, (at, _n, bare) => `Here at ${at}, none of us will ${bare}.`, (at, _n, bare) => `It is not done at ${at}, to ${bare}.`,
-  (at, _n, bare) => `At ${at}, to ${bare} is left undone.`, (at, _n, bare) => `Among us at ${at}: no ${bare}.`, (at, _n, bare) => `To ${bare}, at ${at}? No.`,
+  (at, neg) => `At ${at} we ${neg}.`, (at, _n, bare) => `Here at ${at}, none of us will ${bare}.`, (at, _n, bare) => `It is not done at ${at}: ${bare}.`,
+  (at, _n, bare) => `At ${at}, to ${bare} is left undone.`, (at, _n, bare) => `Among us at ${at}: no ${bare}.`, (at, _n, bare) => `${at}: ${bare}? Never.`,
 ];
+export const MET_POOL: Record<string, string[]> = {
+  ridicule: ['made light of it until it was felt', 'laughed at the doer until it stung', 'mocked the doer until the shame set in', 'teased it into shame'],
+  shun: ['turned their backs and none would sit with the doer', 'left the doer to eat alone', 'would not speak to the doer or share a fire', 'closed the circle against the doer'],
+  repair: ['made the doer put it right', 'set the doer to mend what was done', 'would not rest until the doer had made it good', 'had the doer pay it back'],
+  expel: ['put the doer out', 'drove the doer from the place', 'sent the doer away with nothing', 'would not have the doer among them'],
+  hide: ['kept it quiet among themselves', 'spoke of it to no one outside', 'buried it in silence', 'let it lie unsaid'],
+  accuse: ['laid it on one they held against', 'named the one they already disliked', 'put it on a person none would defend', 'found someone to carry it'],
+};
+export const FELL_ME = ['and it fell on me', 'and I bore it', 'and it was I who paid', 'and it landed on me'];
+export const FELL_KIN = ['and it fell on one of mine', 'and one of my own bore it', 'and it landed on my kin', 'and my kin paid for it'];
+export const SAW_OPEN: ((at: string) => string)[] = [at => `I saw how it went at ${at} when`, at => `I was at ${at} when`, at => `I watched at ${at} as`, at => `I stood by at ${at} when`];
 export const NORM_STRONG = ['No one here would think of it.', 'It does not cross anyone\'s mind.', 'A child knows it before she can walk.', 'It is simply not a thing.', 'We would sooner not speak of the doing.'];
 export const NORM_WEAK = ['Most keep to it.', 'Mostly it holds.', 'It is kept, though not by all.', 'The most of us keep it, and the rest are watched.', 'It holds when people remember it.'];
 export const NORM_FORGOTTEN = ['Why, no one now living saw it begin; we keep it because it is kept.', 'Nobody remembers the start of it. It was here before us.', 'It is older than any of us can say.', 'The beginning is gone; the custom stayed.', 'Ask why and you will get a shrug and the same answer: it is done.'];
@@ -65,7 +76,7 @@ export const PROCS: Record<Kind, string[]> = {
   infect: ['a spreading of sickness among the near', 'a sickness passing close by', 'a carrying of illness to the next fire'], take: ['a drawing-away of a bond', 'a taking of the pairing', 'a winning of one already joined'],
   steal: ['a lifting of what was laid by', 'a taking from the store', 'a carrying-off of the keeping'], injure: ['a striking down', 'a hurting among us', 'a laying low'],
 };
-export const ORDERS = ['SOV', 'SOV', 'SOV', 'SOV', 'SVO', 'SVO', 'SVO', 'SVO', 'VSO', 'VSO', 'VOS', 'OVS', 'OSV'];
+export const ORDERS = ['SOV', 'SOV', 'SOV', 'SOV', 'SOV', 'SVO', 'SVO', 'SVO', 'SVO', 'SVO', 'VSO', 'VSO', 'VSO'];
 export interface Gram { proc: boolean; order: string; objFirst: boolean; neg: number; drop: number; place: number; why: number }
 export function gramOf(w: NativeCivilization, p: NativePerson): Gram {
   const order = ORDERS[idiom(w, p, 'order', ORDERS.length)]!; return { proc: idiom(w, p, 'proc', 8) === 0, order, objFirst: order.indexOf('O') < order.indexOf('V'), neg: idiom(w, p, 'neg', 4), drop: idiom(w, p, 'drop', 3), place: idiom(w, p, 'place', 2), why: idiom(w, p, 'why', 2) };
@@ -92,5 +103,5 @@ export function negVp(w: NativeCivilization, p: NativePerson, kind: string, fall
   const g = gramOf(w, p); if (g.proc) { const pool = PROCS[kind as Kind]; return { neg: `let there be no ${pool[idiom(w, p, `proc:${kind}`, pool.length)]!.replace(/^an? /, '')}`, bare: '' }; }
   const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[0], o = wordOf(w, p, kind as Kind, 'o') as string, bare = g.objFirst ? `${o} ${v}` : `${v} ${o}`;
   const neg = g.objFirst ? `${o} ${v} not` : [`do not ${v} ${o}`, `never ${v} ${o}`, `${v} not ${o}`, `will not ${v} ${o}`][g.neg]!;
-  return { neg, bare };
+  return { neg, bare: g.objFirst ? '' : bare };
 }
