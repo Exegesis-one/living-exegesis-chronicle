@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
 import { nativeAside } from '@/lib/native-voice';
 import { basinsOf, PULL_WORDS, type Lean } from '@/lib/native-basins';
+import { deedAccounts } from '@/lib/native-deed-testimony';
 import { etiologyPhrase, nativeAccount, nativeConcepts, nativeOntology, personConcepts, positPhrase } from '@/lib/native-civilization';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
@@ -59,6 +60,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
   const [stage, setStage] = useState(0), [telling, setTelling] = useState(0), [memoryPage, setMemoryPage] = useState(0), [aside, setAside] = useState<{ id: string; n: number; from?: string } | null>(null);
   const reply = useMemo(() => person && aside ? nativeAside(world, person, aside.id, aside.n, aside.from) : null, [world, person, aside]);
   const opening = useMemo(() => person ? openingOf(world, person, telling) : null, [world, person, telling]);
+  const deedTales = useMemo(() => person ? deedAccounts(world, person) : [], [world, person]);
   const account = useMemo(() => person && story ? nativeAccount(world, person, story, telling) : null, [world, person, story, telling]);
   const record = world.records.find(n => n.id === recordId) ?? world.descent.records.find(n => n.id === recordId);
   const episode = world.episodes.find(e => e.id === recordId);
@@ -153,6 +155,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
           : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0, ...(aside ? { from: aside.id } : {}) }); }}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button><Button variant="ghost" onClick={() => setTelling(n => n + 1)}><RotateCw size={14} /> Tell me another way</Button></div>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>}
+          {deedTales.length > 0 && <div className="native-deeds" aria-label="Deeds and customs"><h3>What {g_(person.name)} says of deeds and customs · {deedTales.length}</h3>{deedTales.slice(0, 8).map(a => <p key={a.id + a.role} className="native-speech"><span className="genesis-eyebrow">{a.role}</span> {a.text}</p>)}</div>}
           <div className="native-concepts" aria-label="Things this person can tell of"><div className="flex flex-wrap items-center gap-2"><h3>Things {g_(person.name)} can tell of · {held.length}</h3>
             {(['', 'organism', 'remains', 'ground', 'tool', 'body'] as const).map(k => <Button key={k || 'all'} size="sm" variant={conceptFilter === k ? 'default' : 'ghost'} onClick={() => setConceptFilter(k)}>{k ? { organism: 'living', remains: 'remains', ground: 'ground', tool: 'tools', body: 'body' }[k] : 'all'}</Button>)}</div>
             <div className="native-concept-grid">{shown.slice(0, 240).map(id => <Button key={id} variant="outline" size="sm" onClick={() => setRecordId(id)} title={concepts.get(id)?.describe}>{glossForm(person.known[id]?.form ?? [])}</Button>)}</div></div>

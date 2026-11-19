@@ -1,0 +1,49 @@
+// What a person says of the deeds and customs of her place, in her own position to them: she did it (kept it quiet, owned it, was shamed, shunned, made to put it right, put out), it was done to her, to her kin, she saw it or was told, or she was brought up under the custom it left.
+// Everything said is read off the record (the deed, its motive, how the place met it, whether it was kept quiet) and the person's own lens; nothing is invented about what happened.
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import { testimonyLens } from './native-testimony';
+import { hash } from './library';
+import type { Deed, DeedKind, Norm } from './native-deeds';
+
+export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
+const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness' };
+const NOT: Record<DeedKind, string> = { befoul: 'foul the water', poison: 'put poison in anyone\'s food', infect: 'go among the well while sick', take: 'take another\'s mate', accuse: 'name one for sickness without knowing' };
+const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill' };
+const MET: Record<string, string> = { ridicule: 'made light of it until it was felt', shun: 'turned their backs and none would sit with the doer', repair: 'made the doer put it right', expel: 'put the doer out', hide: 'kept it quiet among themselves', accuse: 'laid it on one they held against' };
+const nameOf = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone whose name I no longer have';
+const siteOf = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
+function closing(w: NativeCivilization, p: NativePerson, r: number): string {
+  const m = testimonyLens(w, p).methods, top = (Object.entries(m) as [string, number][]).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const lines: Record<string, string[]> = { skeptical: ['I say only what I saw.', 'I would not swear to more than that.'], synthetic: ['It fits with the rest of what has happened here.'], dialectical: ['Some say it was right and some wrong, and I have held both.'], necessitarian: ['Such a thing could only end so.'], questioning: ['I still do not know why it was done.'], harmonizing: ['It is well that it ended as it did.'], hermeneutical: ['So it is told, and so we keep it.'] };
+  const xs = lines[top ?? 'harmonizing'] ?? lines['harmonizing']!; return xs[Math.floor(r * xs.length)]!;
+}
+/** What this person has to say of deeds and customs, from where she stands to them. */
+export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  const md = w.mores, out: DeedAccount[] = []; if (!md) return out;
+  const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
+  for (const d of md.deeds) {
+    if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
+    const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], who = nameOf(w, d.actor), cl = closing(w, p, r(d.id));
+    if (d.actor === p.id) {
+      if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + MET.accuse + '.' : ''} ${cl}` });
+      else if (!d.found && !d.hidden) out.push({ id: d.id, role: 'doer', text: r(d.id + 'c') < 0.5 ? `I ${NOT[d.kind] ? NOT[d.kind].replace(/^(\w+)/, '$1') : ''}${d.motive ? ', ' + (WHY[d.motive] ?? '') : ''}, at ${at}, and no one has asked me about it. I do not mean to say.` : `Something was done at ${at}, and I will not say by whom.` });
+      else if (d.hidden && !d.found) out.push({ id: d.id, role: 'doer', text: `I ${what} at ${at}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}. Those who knew kept it quiet. It has not been spoken of since, and I have not spoken of it either.` });
+      else if (d.response === 'expel') out.push({ id: d.id, role: 'put-out', text: `I was put out of ${at} for it. I ${what}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}. ${cl}` });
+      else out.push({ id: d.id, role: 'doer', text: `I ${what} at ${at}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}, and it was found out. They ${MET[d.response ?? 'ridicule']}. ${cl}` });
+    } else if (d.victims.includes(p.id)) {
+      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${who} ${what} at ${at}, and it fell on me. Those around me knew and said nothing. ${cl}` : `${who} ${what} at ${at}, and it fell on me. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : 'No one has answered for it.'} ${cl}` });
+    } else if (d.victims.some(v => kin(w.people.find(x => x.id === v))) && d.kind !== 'infect') {
+      out.push({ id: d.id, role: 'kin', text: `${who} ${what} at ${at}, and it fell on one of mine. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
+    } else if (d.found && d.siteId === p.siteId && d.kind !== 'infect' && actor && r(d.id + 's') < 0.6) {
+      out.push({ id: d.id, role: 'saw', text: `I saw how it went at ${at} when ${who} ${what}. The place ${MET[d.response ?? 'ridicule']}. ${cl}` });
+    }
+  }
+  for (const n of md.norms) {
+    if (n.siteId !== p.siteId || n.strength < 0.25) continue; const young = p.bornAt !== undefined && n.since > p.bornAt, elder = !young;
+    const first = w.people.find(x => x.id === n.by);
+    out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${first ? (young ? `I was told it began with ${first.name}. ` : `It began in my time, with ${first.name}. `) : ''}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
+    void elder;
+  }
+  return out;
+}
+export type { Deed, Norm };
