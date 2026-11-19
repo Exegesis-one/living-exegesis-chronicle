@@ -11,16 +11,16 @@ import { express } from './native-temperament';
 
 export const CONCEPTS = { on: false, CHUNK_AT: 3.0 };
 export const IMPRINT = { EVERY: 60, MAX: 8, KEEP: 0.3, HELD: 0.75 };
-export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion'] as const;
+export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion', 'bound'] as const;
 export type Axis = typeof AXES[number];
-const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'] };
+const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'], bound: ['porous', 'sealed'] };
 export type Rel = 'cause' | 'kin' | 'give' | 'oppose' | 'make' | 'hold';
 export const REL_WORDS: Record<Rel, string> = { cause: 'leads to', kin: 'is bound to', give: 'feeds', oppose: 'strikes at', make: 'turns into', hold: 'holds' };
 export interface Symbol { ref: string; q: number[] }
 /** level 0: a chain said in full; 1: a chain that has hardened into one symbol (chunk); 2: two chunks that bear on each other, fused into a further symbol. */
 export interface Concept { a: string; r: Rel; b: string; v: number; w: number; gloss: string; level?: 0 | 1 | 2; name?: string }
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
-const PRIOR: Record<string, Partial<Record<Axis, number>>> = { 'trouble:bitter': { bitter: 0.9, heat: -0.2 }, 'trouble:stringy': { weight: 0.6, motion: -0.5, edge: -0.3 }, 'trouble:spoils': { bitter: 0.5, wet: 0.7, heat: 0.4 }, 'trouble:hunted': { edge: 0.8, motion: 0.8, light: -0.4 }, self: { heat: 0.6, weight: 0.1 }, hurt: { hollow: 0.8, heat: -0.5 } };
+const PRIOR: Record<string, Partial<Record<Axis, number>>> = { 'trouble:bitter': { bitter: 0.9, heat: -0.2 }, 'trouble:stringy': { weight: 0.6, motion: -0.5, edge: -0.3 }, 'trouble:spoils': { bitter: 0.5, wet: 0.7, heat: 0.4 }, 'trouble:hunted': { edge: 0.8, motion: 0.8, light: -0.4 }, self: { heat: 0.6, weight: 0.1, bound: 0.6 }, hurt: { hollow: 0.8, heat: -0.5 } };
 /** What she feels now colours how a thing feels: hunger hollows, a held-back wish to pay back sharpens, a good mood warms and a bad one sours, guilt weighs. */
 export function tintNow(p: NativePerson): number[] {
   const hungry = 1 - (p.store ?? 0) / ((p.store ?? 0) + 2), mood = p.mood ?? 0, t: Partial<Record<Axis, number>> = { hollow: 0.35 * hungry, edge: 0.4 * (p.pent?.revenge ?? 0), heat: 0.3 * mood, bitter: 0.3 * Math.max(0, -mood), weight: 0.4 * (p.guilt ?? 0) };
@@ -28,12 +28,12 @@ export function tintNow(p: NativePerson): number[] {
 }
 /** For one thing: mostly what she felt when it first took hold of her (kept), a little of what she feels now. A thing that never took hold is felt as she feels today. */
 export function tintFor(p: NativePerson, ref: string): number[] {
-  const now = tintNow(p), kept = p.felt?.[ref]; return kept ? now.map((x, i) => IMPRINT.HELD * (kept.q[i]! / 100) + (1 - IMPRINT.HELD) * x) : now;
+  const now = tintNow(p), kept = p.felt?.[ref]; return kept ? now.map((x, i) => IMPRINT.HELD * ((kept.q[i] ?? 0) / 100) + (1 - IMPRINT.HELD) * x) : now;
 }
 /** The first time a concern takes hold, her state is kept with it; each later time it is met a little of the new state is mixed in. Called on a slow cycle. */
 export function imprint(w: NativeCivilization, p: NativePerson, ref: string) {
   const now = tintNow(p).map(x => Math.round(x * 100)); if (!now.some(x => Math.abs(x) >= 10) && !p.felt?.[ref]) return;
-  const old = p.felt?.[ref], next = old ? { n: old.n + 1, t: old.t, q: old.q.map((x, i) => Math.round(x * (1 - IMPRINT.KEEP) + now[i]! * IMPRINT.KEEP)) } : { n: 1, t: w.ticks, q: now };
+  const old = p.felt?.[ref], next = old ? { n: old.n + 1, t: old.t, q: now.map((n, i) => Math.round((old.q[i] ?? 0) * (1 - IMPRINT.KEEP) + n * IMPRINT.KEEP)) } : { n: 1, t: w.ticks, q: now };
   const all = { ...(p.felt ?? {}), [ref]: next }, keys = Object.keys(all); if (keys.length > IMPRINT.MAX) { const drop = keys.filter(k => k !== ref).sort((a, b) => all[a]!.n - all[b]!.n || all[a]!.t - all[b]!.t)[0]; if (drop) delete all[drop]; }
   p.felt = all;
 }
@@ -47,12 +47,25 @@ export function stepImprints(w: NativeCivilization, tick: number) {
 }
 
 /** How many of the eight qualities this body can sense at all (a lightless people have no bright or dim). */
-function sensed(w: NativeCivilization, p: NativePerson): boolean[] { const plan = p.ancestorId ? bodyPlanOf(w, p.ancestorId) : undefined; const eyes = plan ? plan.eyes ?? (plan as any).eye ?? 1 : 1; return AXES.map(a => a !== 'light' || eyes > 0); }
+/** How sharply each quality is felt, from the body this lineage grew. Every body here has eyes, a mouth and reach (the founders' senses all run at full), so what differs between worlds is how much of each: more eyes and a dark-seeing eye sharpen light; fingers and arms sharpen edge and sealed-or-porous; a beak tastes less than teeth; limbs sharpen motion. The sharper a quality, the more it marks a thing, so a world with many fingers calls things "sharp" and "sealed" where one with few calls them "quick" and "bitter". */
+export function acuityOf(w: NativeCivilization, p: NativePerson): number[] {
+  const plan = p.ancestorId ? bodyPlanOf(w, p.ancestorId) : undefined; if (!plan) return AXES.map(() => 1);
+  const c = (x: number) => Math.max(0.5, Math.min(1.5, x)), touch = plan.fingers + plan.arms;
+  const g: Record<Axis, number> = { heat: c(0.6 + 0.4 * plan.sensing), edge: c(0.5 + 0.08 * touch), weight: c(0.7 + 0.1 * plan.trunk + 0.05 * plan.limbs), wet: c(0.6 + 0.4 * plan.sensing), hollow: 1, light: c(0.5 + 0.2 * plan.eyes + (plan.darkSight ? 0.2 : 0)), bitter: plan.mouth === 'none' ? 0.5 : plan.mouth === 'beak' ? 0.75 : 1.15, motion: c(0.5 + 0.12 * plan.limbs), bound: c(0.5 + 0.08 * touch) };
+  return AXES.map(a => g[a]);
+}
+/** Which qualities a body can feel at all, from the body this lineage grew (native-bodyplan): a thing is felt along an axis only if some sense of hers reaches it. Eyes give light; a mouth gives bitter; limbs and arms give touch (edge, sealed or porous) and motion; any sensing at all gives heat and wet; hunger and weight are felt by every body. A body can never have fewer than four, so a world is never mute. */
+export function sensedAxes(w: NativeCivilization, p: NativePerson): boolean[] {
+  const plan = p.ancestorId ? bodyPlanOf(w, p.ancestorId) : undefined; if (!plan) return AXES.map(() => true);
+  const touch = plan.arms + plan.limbs > 0 || plan.fingers > 0, sees = plan.eyes > 0 || plan.darkSight, tastes = plan.mouth !== 'none';
+  const has: Record<Axis, boolean> = { heat: plan.sensing >= 0.2, edge: touch || tastes, weight: true, wet: plan.sensing >= 0.3 || tastes, hollow: true, light: sees, bitter: tastes, motion: sees || plan.mobility >= 0.2 || plan.limbs > 0, bound: touch };
+  const out = AXES.map(a => has[a]); if (out.filter(Boolean).length < 4) for (const a of ['heat', 'wet', 'motion', 'edge'] as Axis[]) out[AXES.indexOf(a)] = true; return out;
+}
 /** A thing seen through the world's own qualities: a small prior for what the body knows (bitter is bitter), the rest a world's arbitrary embodiment. */
 export function symbolOf(w: NativeCivilization, p: NativePerson, ref: string): Symbol {
-  const pri = PRIOR[ref] ?? PRIOR[ref.split(':').slice(0, 2).join(':')] ?? {}, can = sensed(w, p), s = w.descent.seed;
+  const pri = PRIOR[ref] ?? PRIOR[ref.split(':').slice(0, 2).join(':')] ?? {}, can = sensedAxes(w, p), s = w.descent.seed;
   const known = Object.keys(pri).length > 0; // what the body already knows of a thing pins its qualities; the rest of a thing's feel is the world's own embodiment, weaker where a prior holds
-  const base = AXES.map((a, i) => !can[i] ? 0 : pri[a] ?? (known ? 0.3 : 1) * (2 * u(s, 'q', ref, a) - 1));
+  const acute = acuityOf(w, p), base = AXES.map((a, i) => !can[i] ? 0 : (pri[a] ?? (known ? 0.3 : 1) * (2 * u(s, 'q', ref, a) - 1)) * acute[i]!);
   // each person's own bent: the same thing feels a little different to each, more so to the less exact
   const fuzz = 0.5 * (0.75 - 0.5 * express(w, p, 'flexibility'));
   const tint = tintFor(p, ref);
@@ -121,6 +134,6 @@ export function figurativeOdds(w: NativeCivilization, p: NativePerson): number {
 /** A deed as ONE symbol of hers: what the deed feels like joined to whom it fell on, named as a blow, a road or a gift would be ("the sharp running blow"). */
 export function deedSymbolName(w: NativeCivilization, p: NativePerson, kind: string, onMe: boolean): string | undefined {
   if (!DEED_Q[kind]) return undefined;
-  const base = symbolOf(w, p, `deed:${kind}`), can = sensed(w, p), tint = tintFor(p, `deed:${kind}`), q = AXES.map((a, i) => !can[i] ? 0 : Math.max(-1, Math.min(1, (DEED_Q[kind]![a] ?? base.q[i]! * 0.3) + (tint[i] ?? 0)))), r = DEED_REL[kind]!;
+  const base = symbolOf(w, p, `deed:${kind}`), can = sensedAxes(w, p), tint = tintFor(p, `deed:${kind}`), q = AXES.map((a, i) => !can[i] ? 0 : Math.max(-1, Math.min(1, (DEED_Q[kind]![a] ?? base.q[i]! * 0.3) + (tint[i] ?? 0)))), r = DEED_REL[kind]!;
   return nameFused(fuse({ ref: `deed:${kind}`, q }, symbolOf(w, p, onMe ? 'self' : 'hurt'), r), NOUN[r]);
 }
