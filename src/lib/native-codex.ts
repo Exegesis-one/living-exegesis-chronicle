@@ -23,6 +23,7 @@ import { settle, formRules, composeLaw, hearLaw, habitOf } from './native-argume
 import { COMPOUND_AT, MARKER_AT, OVERHEAR, learnOrder, orderHabit, juvenile, keyOf } from './native-grammar';
 
 /** Engineering safety ceilings only (storage and run time); the real limit on a story is the teller's memory, below. */
+import { KEEP, steadied } from './native-keeps';
 export const ELABORATE = 0.12, MAX_LINES = 400;
 /** Switch for experiments: with `lore` off nobody tells how a practice is done. */
 export const flags: { lore: boolean; gather?: boolean; themes?: boolean; fables?: boolean; retell?: boolean } = { lore: true, fables: true, retell: true };
@@ -112,7 +113,7 @@ function compose(w: NativeCivilization, a: NativePerson, kinds: Map<string, stri
 
 /** A copy made in performing: someone other than the author may say an episode the other way round, or swap two episodes (the plot is scrambled a little). */
 function slip(w: NativeCivilization, t: CodexText, performer: NativePerson, r: () => number): CodexText {
-  if (t.kind === 'law' || t.kind === 'lore' || !t.lines.length || performer.id === t.author || (w.codex?.length ?? 0) >= TEXT_CAP || r() >= CORRUPT) return t;
+  if (t.kind === 'law' || t.kind === 'lore' || !t.lines.length || performer.id === t.author || (w.codex?.length ?? 0) >= TEXT_CAP || r() >= CORRUPT * (steadied(w, t.kind, t.siteId, id => (w.people.find(x => x.id === id)?.diedAt === undefined)) ? KEEP.STEADY : 1)) return t;
   const lines = t.lines.map(l => ({ ...l })), i = Math.floor(r() * lines.length);
   if (lines.length > 1 && r() < 0.5) { const j = (i + 1) % lines.length; [lines[i], lines[j]] = [lines[j]!, lines[i]!]; } else lines[i]!.order = lines[i]!.order === 'agent-first' ? 'agent-second' : 'agent-first';
   const v: CodexText = { id: textId(w, performer.id), kind: t.kind, author: performer.id, tick: w.ticks, ...(t.siteId ? { siteId: t.siteId } : {}), lines, parentId: t.id, performed: 0, taught: 0 };
