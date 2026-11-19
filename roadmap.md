@@ -491,3 +491,14 @@
 - [x] 3D polyhedral substrate + longer opening buffer
 - [x] Packed tessellation buffer (SoA typed arrays + 16-entry archetype LUT)
 - [x] Tiered world loading: saved copy, baked snapshot, live worker
+
+## Concepts, stories and the ladder (EXEGESIS native layer)
+- [x] Affect imprints; Boundary axis and per-world sharpness; taint/contain relations.
+- [x] Theory (native-theory.ts) and stories of items by stage (native-story.ts); ladder and six forms as read-time classifiers (native-ladder.ts, native-forms.ts) with audits.
+- [ ] Rebake sexual seeds after the conception-rate change; recalibrate ladder/forms on fresh data.
+- [ ] Mimetic/present-tense telling for the earliest and least-linguistic tellers; landmark-bound ur-stories.
+- [ ] Guilt-triggered operator swap in testimony (scapegoat pun, protective rationalization).
+- [ ] Gate process ontology (gramOf().proc) on substrate, not a 1-in-8 draw.
+- [ ] Story text through the idiom/grammar layer; crisis fallback to earliest exemplar; name erosion on customs.
+- [ ] Shared operator table for crafting (recursive crafted ingredients, depth-capped).
+- [ ] Later, once thinkers exist: Philosophical Tree. Each Level 10 form branches when its own operators are turned inward (meta-operators on symbols and films), at a collision of two forms or when anomalies crack a laden frame; schools split inside a settlement. Read-time classifier first, like the ladder; needs genius/chunking thinkers and concepts-about-concepts beyond level 2.
