@@ -2,6 +2,7 @@
 // Nothing here is stored: concepts are read off her record at the time (her concerns, deeds, fears), like the settlement pulls. Which qualities exist depends on the body (a people without eyes have no bright or dim), and what a thing's qualities are is each world's own arbitrary embodiment (hashed from the world), so two worlds name the same hunger differently.
 // The relations are the engine's own record types, not a list of logical operators: a trouble leads to a hurt (cause), kin are bound (kin), a store is given (give), a grudge strikes at (oppose), a craft turns one thing into another (make), a house holds its people (hold).
 // Stage one: symbols, relations, valence, read-time concepts and how they are said. Chunking a repeated chain into a new symbol, and mapping a structure across domains, come after this.
+import { homeOf } from './native-shelter';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash } from './library';
 import { concernsOf } from './native-basins';
@@ -14,13 +15,13 @@ export const IMPRINT = { EVERY: 60, MAX: 8, KEEP: 0.3, HELD: 0.75 };
 export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion', 'bound'] as const;
 export type Axis = typeof AXES[number];
 const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'], bound: ['porous', 'sealed'] };
-export type Rel = 'cause' | 'kin' | 'give' | 'oppose' | 'make' | 'hold';
-export const REL_WORDS: Record<Rel, string> = { cause: 'leads to', kin: 'is bound to', give: 'feeds', oppose: 'strikes at', make: 'turns into', hold: 'holds' };
+export type Rel = 'cause' | 'kin' | 'give' | 'oppose' | 'make' | 'hold' | 'taint' | 'contain';
+export const REL_WORDS: Record<Rel, string> = { cause: 'leads to', kin: 'is bound to', give: 'feeds', oppose: 'strikes at', taint: 'seeps into', contain: 'shelters', make: 'turns into', hold: 'holds' };
 export interface Symbol { ref: string; q: number[] }
 /** level 0: a chain said in full; 1: a chain that has hardened into one symbol (chunk); 2: two chunks that bear on each other, fused into a further symbol. */
 export interface Concept { a: string; r: Rel; b: string; v: number; w: number; gloss: string; level?: 0 | 1 | 2; name?: string }
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
-const PRIOR: Record<string, Partial<Record<Axis, number>>> = { 'trouble:bitter': { bitter: 0.9, heat: -0.2 }, 'trouble:stringy': { weight: 0.6, motion: -0.5, edge: -0.3 }, 'trouble:spoils': { bitter: 0.5, wet: 0.7, heat: 0.4 }, 'trouble:hunted': { edge: 0.8, motion: 0.8, light: -0.4 }, self: { heat: 0.6, weight: 0.1, bound: 0.6 }, hurt: { hollow: 0.8, heat: -0.5 } };
+const PRIOR: Record<string, Partial<Record<Axis, number>>> = { 'trouble:bitter': { bitter: 0.9, heat: -0.2 }, 'trouble:stringy': { weight: 0.6, motion: -0.5, edge: -0.3 }, 'trouble:spoils': { bitter: 0.5, wet: 0.7, heat: 0.4 }, 'trouble:hunted': { edge: 0.8, motion: 0.8, light: -0.4 }, self: { heat: 0.6, weight: 0.1, bound: 0.6 }, hurt: { hollow: 0.8, heat: -0.5 }, 'deed:befoul': { wet: 0.6, bitter: 0.7, bound: -0.6 }, 'deed:poison': { bitter: 0.8, hollow: 0.4, bound: -0.4 }, 'deed:infect': { heat: 0.6, motion: 0.5, bound: -0.5 } };
 /** What she feels now colours how a thing feels: hunger hollows, a held-back wish to pay back sharpens, a good mood warms and a bad one sours, guilt weighs. */
 export function tintNow(p: NativePerson): number[] {
   const hungry = 1 - (p.store ?? 0) / ((p.store ?? 0) + 2), mood = p.mood ?? 0, t: Partial<Record<Axis, number>> = { hollow: 0.35 * hungry, edge: 0.4 * (p.pent?.revenge ?? 0), heat: 0.3 * mood, bitter: 0.3 * Math.max(0, -mood), weight: 0.4 * (p.guilt ?? 0) };
@@ -95,11 +96,17 @@ function conceptsUncached(w: NativeCivilization, p: NativePerson): Concept[] {
     else if (c.kind === 'grudge') out.push({ a: `person:${c.ref}`, r: 'oppose', b: 'self', v: -Math.min(1, c.weight), w: c.weight, gloss: `${w.people.find(x => x.id === c.ref)?.name ?? 'one who wronged me'}, who wronged me` });
     else if (c.kind === 'kin') out.push({ a: 'self', r: 'hold', b: `person:${c.ref}`, v: 0.7, w: c.weight, gloss: 'my young' });
   }
+  // What seeps and what shelters (Douglas: pollution is matter out of place; a shelter is what keeps the inside in). A deed that fouled, poisoned or infected, met as its victim or as its doer, and the shelter she sleeps in, and what she has put by.
+  const POLLUTES = ['befoul', 'poison', 'infect'], mine = (w.mores?.deeds ?? []).filter(d => POLLUTES.includes(d.kind) && (d.victims.includes(p.id) || d.actor === p.id)).sort((x, y) => y.tick - x.tick);
+  for (const k of POLLUTES) { const ds = mine.filter(d => d.kind === k); if (!ds.length) continue; const d = ds[0]!, victim = d.victims.includes(p.id);
+    out.push({ a: `deed:${k}`, r: 'taint', b: 'self', v: victim ? -0.8 : -0.5, w: victim ? 1.2 + 0.7 * ds.length : 0.6 + 1.5 * (p.guilt ?? 0), gloss: victim ? `what was done to me at ${siteName(w, d.siteId)}, and it has not left` : `what I did at ${siteName(w, d.siteId)}, and it will not wash off` }); }
+  const shel = homeOf(w, p), wounded = Object.values(p.hurt ?? {}).some(x => x > 0.2); if (shel && shel.quality >= 0.6 && wounded) out.push({ a: `place:${p.siteId}`, r: 'contain', b: 'hurt', v: Math.min(1, shel.quality), w: 0.6 + shel.quality, gloss: `${siteName(w, p.siteId)}, the shelter that keeps the hurt out` }); // only one who has been hurt knows what a shelter is for
+  const fed = out.find(o => o.r === 'give'); if (p.lessons?.spoils && (p.store ?? 0) > 1 && fed) out.push({ a: 'self', r: 'contain', b: fed.a, v: 0.5, w: 0.9, gloss: 'what I put by against the lean days' });
   for (const f of w.fixations ?? []) if (f.holders[p.id] !== undefined && f.kind === 'fear') out.push({ a: `place:${f.siteId}`, r: 'cause', b: 'hurt', v: -Math.min(1, f.strength), w: f.strength * 2, gloss: `${siteName(w, f.siteId)}, where ${f.origin}` });
   return harden(w, p, out.sort((x, y) => y.w - x.w).slice(0, 6));
 }
-const RELF: Record<Rel, Partial<Record<Axis, number>>> = { cause: { motion: 0.5 }, kin: { heat: 0.5 }, give: { hollow: -0.5, heat: 0.3 }, oppose: { edge: 0.6, heat: -0.2 }, make: { motion: 0.3, wet: 0.3 }, hold: { weight: 0.5, hollow: 0.3 } };
-const NOUN: Record<Rel, string> = { cause: 'road', kin: 'tie', give: 'gift', oppose: 'blow', make: 'turning', hold: 'keeping' };
+const RELF: Record<Rel, Partial<Record<Axis, number>>> = { cause: { motion: 0.5 }, kin: { heat: 0.5 }, give: { hollow: -0.5, heat: 0.3 }, oppose: { edge: 0.6, heat: -0.2 }, make: { motion: 0.3, wet: 0.3 }, hold: { weight: 0.5, hollow: 0.3 }, taint: { bitter: 0.4, wet: 0.3, bound: -0.5 }, contain: { bound: 0.6, hollow: -0.2, heat: 0.2 } };
+const NOUN: Record<Rel, string> = { cause: 'road', kin: 'tie', give: 'gift', oppose: 'blow', make: 'turning', hold: 'keeping', taint: 'seeping', contain: 'shelter' };
 /** Two symbols and the relation between them taken as ONE: the qualities they share are sharpened, and the relation leaves its own mark. */
 export function fuse(a: Symbol, b: Symbol, r: Rel): Symbol { return { ref: `chunk:${a.ref}.${r}.${b.ref}`, q: a.q.map((x, i) => Math.max(-1, Math.min(1, +((x + b.q[i]!) / 2 * 1.3 + (RELF[r][AXES[i]!] ?? 0)).toFixed(2)))) }; }
 const nameFused = (sym: Symbol, noun: string) => nameOf(sym).replace(/ thing$/, ` ${noun}`);
@@ -124,7 +131,7 @@ export function sayConcept(w: NativeCivilization, p: NativePerson, c: Concept): 
 export const fuzzinessOf = (w: NativeCivilization, p: NativePerson) => 0.75 - 0.5 * express(w, p, 'flexibility');
 
 // ---- Telling a deed through one's own symbols --------------------------------------------------------------------------------
-const DEED_Q: Record<string, Partial<Record<Axis, number>>> = { befoul: { wet: 0.6, bitter: 0.7 }, poison: { bitter: 0.8, hollow: 0.4 }, infect: { heat: 0.6, motion: 0.5, wet: 0.3 }, take: { heat: 0.5, motion: 0.5 }, steal: { hollow: 0.7, edge: 0.3 }, injure: { edge: 0.8, weight: 0.5 } };
+const DEED_Q: Record<string, Partial<Record<Axis, number>>> = { befoul: { wet: 0.6, bitter: 0.7, bound: -0.6 }, poison: { bitter: 0.8, hollow: 0.4 }, infect: { heat: 0.6, motion: 0.5, wet: 0.3 }, take: { heat: 0.5, motion: 0.5 }, steal: { hollow: 0.7, edge: 0.3 }, injure: { edge: 0.8, weight: 0.5 } };
 const DEED_REL: Record<string, Rel> = { befoul: 'cause', poison: 'oppose', infect: 'cause', take: 'oppose', steal: 'oppose', injure: 'oppose' };
 /** How likely she is to put a deed in her own symbols and not the plain thing: more where her own chains have hardened, and more the more flexible her mind. */
 export function figurativeOdds(w: NativeCivilization, p: NativePerson): number {
