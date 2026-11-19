@@ -64,6 +64,8 @@ import { speak } from './native-grammar';
 export interface NativePerson {
   /** Recent acts, decayed: what she keeps doing (gather, hunt, make:<want>, keep, lead…); the leading share is her occupation. */
   work?: Record<string, number> | undefined;
+  /** What she has turned to lately (gather, hunt, make:<want>, keep, build), chosen from what her place wants and what she is drawn to. */
+  pursuit?: string | undefined;
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];

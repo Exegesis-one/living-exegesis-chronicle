@@ -21,7 +21,7 @@ import { stepCounting } from './native-counting';
 import { stepSplits } from './native-naming';
 import { stepKeeps } from './native-keeps';
 import { stepPolity } from './native-polity';
-import { stepWorks, noteAct, leanHunt, useFor, WORKS, ACT } from './native-works';
+import { stepWorks, noteAct, leanHunt, useFor, WORKS, WANT, ACT } from './native-works';
 import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
@@ -188,13 +188,13 @@ function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: nu
 /** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const v = forage0(w, p, r); if (!WORKS.on || v <= 0.05) return v;
-  return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather'));
+  return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) * (p.pursuit && p.pursuit !== 'gather' && p.pursuit !== 'hunt' ? WANT.TIME : 1); // her time goes elsewhere
 }
 function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
-  if (WORKS.on) noteAct(p, hunter ? 'hunt' : 'gather');
+  if (WORKS.on && (!p.pursuit || p.pursuit === 'gather' || p.pursuit === 'hunt')) noteAct(p, hunter ? 'hunt' : 'gather');
   const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire'), nightLeft(w, p)) : undefined;
   if (th && r() >= guardOf(p, th.id)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
