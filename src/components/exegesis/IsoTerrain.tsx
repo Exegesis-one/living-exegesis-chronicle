@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
+import { looksOf, lookAt, type Appearance, contrastLooks } from '@/lib/native-appearance';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { hostHolds, hostInit, hostMap } from '@/lib/world-host';
@@ -102,7 +102,7 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
   const stands: Stand[] = useMemo(() => world ? stateAt(world, T) : [], [world, T]);
   const folk: Folk[] = useMemo(() => {
     if (!world) return [];
-    const looks = looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
+    const looks = contrastLooks(looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] })), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
     return world.people.filter(p => (p.bornAt ?? 0) <= T && (p.diedAt === undefined || p.diedAt > T)).flatMap(p => {
       const home: Shelter | undefined = p.home ? sh.get(p.home) : undefined, at: { tx: number; ty: number } | undefined = home ?? site.get(p.siteId); if (!at) return [];
       return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, app: lookAt(p, looks.get(p.id), T), ...(home ? { home } : {}) }];

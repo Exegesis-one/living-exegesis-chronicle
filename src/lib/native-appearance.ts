@@ -52,6 +52,12 @@ export function looksOf(w: NativeCivilization, at?: ClimateAt): Map<string, Look
   return out;
 }
 
+/** The same looks with each person's difference from the world's own average widened (gain about 2), so that people who differ by a tenth of the range read as different people on screen; the world's average, and so how worlds differ from one another, is kept. Display only. */
+export function contrastLooks(looks: Map<string, Look>, gain = 2.2): Map<string, Look> {
+  const vs = [...looks.values()]; if (!vs.length) return looks; const keys = Object.keys(vs[0]!) as (keyof Look)[], mean = Object.fromEntries(keys.map(k => [k, vs.reduce((t, v) => t + v[k], 0) / vs.length])) as Record<keyof Look, number>;
+  return new Map([...looks].map(([id, v]) => [id, Object.fromEntries(keys.map(k => [k, clamp(mean[k] + gain * (v[k] - mean[k]))])) as unknown as Look]));
+}
+
 /** The skin's colour, from pigment. */
 export const skinColour = (pigment: number): [number, number, number] => [236 - 150 * pigment, 196 - 130 * pigment, 160 - 110 * pigment];
 /** The coat's colour: tone from pale to dark. */

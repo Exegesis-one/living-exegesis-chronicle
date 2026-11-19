@@ -58,7 +58,11 @@ const countUncached = (n: EcologicalNode, kind: PartKind): number => {
   const t = n.traits, genes = n.genome?.length ?? Math.round(8 + t.size * 6), captured = n.genome?.filter(g => g.origin.startsWith('capture')).length ?? 0;
   switch (n.niche) {
     case 'harvester': return ({ stalk: 1, branch: 1 + Math.round(t.branching * 4), leaf: 1 + Math.round(t.branching * 4), crown: 1, root: 1, module: captured } as Partial<Record<PartKind, number>>)[kind] ?? 0;
-    case 'ingestor': return ({ trunk: 1 + Math.round(t.cohesion * 2), head: t.sensing > 0.15 || t.memory > 0.25 ? 1 : 0, limb: Math.round(t.mobility * 6), eye: Math.round(t.sensing * 3), arm: Math.round(t.manipulation * 3), mouth: t.ingestion > 0.3 ? 1 : 0 } as Partial<Record<PartKind, number>>)[kind] ?? 0;
+    case 'ingestor': if (n.genome) { // a lineage with a recorded genome has the number of each organ its own history gave it: the genes of the family it carries (every sapient lineage saturates the traits, so counting from traits made every body the same)
+      const fg = (f: keyof EcologicalNode['traits']) => famGenes(n, f).length, lg = (x: number) => Math.log2(Math.max(1, x));
+      const by: Partial<Record<PartKind, number>> = { trunk: Math.max(1, Math.min(4, 1 + Math.round(lg(fg('cohesion')) / 2))), head: t.sensing > 0.15 || t.memory > 0.25 ? 1 : 0, limb: t.mobility < 0.15 ? 0 : Math.max(2, Math.min(8, fg('mobility'))), eye: t.sensing < 0.15 ? 0 : Math.max(1, Math.min(6, Math.round(1 + lg(fg('sensing'))))), arm: t.manipulation < 0.15 ? 0 : Math.max(1, Math.min(6, fg('manipulation'))), mouth: t.ingestion > 0.3 ? 1 : 0 };
+      if (by[kind] !== undefined) return by[kind]!; }
+      return ({ trunk: 1 + Math.round(t.cohesion * 2), head: t.sensing > 0.15 || t.memory > 0.25 ? 1 : 0, limb: Math.round(t.mobility * 6), eye: Math.round(t.sensing * 3), arm: Math.round(t.manipulation * 3), mouth: t.ingestion > 0.3 ? 1 : 0 } as Partial<Record<PartKind, number>>)[kind] ?? 0;
     case 'recycler': return ({ filament: 5 + Math.round(t.size * 6), spore: 3 + Math.round(genes / 8) } as Partial<Record<PartKind, number>>)[kind] ?? 0;
     default: return ({ envelope: 1, nucleus: n.parts.includes('compartment') ? 1 : 0, bead: Math.min(14, genes) } as Partial<Record<PartKind, number>>)[kind] ?? 0;
   }

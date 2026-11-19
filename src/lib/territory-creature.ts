@@ -13,7 +13,7 @@ export interface Show { display: number; investment: number; organ?: string | un
 
 export function creature(m: Mesh, id: string, app: Appearance | undefined, plan: BodyPlan, show: Show, size: number) {
   const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5, grown: 1, hale: 1, length: 1, paint: undefined, wear: undefined };
-  const u = (0.55 + 0.6 * size) * (0.9 + 0.2 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = 0.85 + 0.3 * A.girth * (0.9 + 0.1 * A.hale), lr = 0.92 + 0.16 * A.reach;
+  const u = (0.55 + 0.6 * size) * (0.8 + 0.4 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = 0.75 + 0.5 * A.girth * (0.9 + 0.1 * A.hale), lr = 0.85 + 0.3 * A.reach;
   const base = hsl(plan.hue, plan.sat + 0.15 * A.coat, 0.7 - 0.42 * A.pigment), belly = mix(base, 1.18) as RGB, back = mix(base, 0.78) as RGB, accent = hsl((plan.hue + 150) % 360, 0.55, 0.55), dark: RGB = [26, 22, 22], paint = A.paint ? PAINT[A.paint] : undefined;
   const n = plan.trunk, upright = plan.limbs <= 2, segLen = 1.45 * u, segR = 0.6 * u * gw * (0.85 + 0.15 * plan.cohesion), joints = plan.joints, Hleg = (0.75 + 0.3 * joints) * u * lr;
   // The spine: sections from the rear to the front; the front one is raised when there are arms to use.
@@ -33,8 +33,8 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
   const hr = (0.3 + 0.12 * plan.sensing) * u, H: V3 = plan.head ? [0, F[1] + (upright ? 0.55 : 0.5) * u, F[2] + (upright ? 0.1 : 0.8) * u] : F;
   if (plan.head) {
     m.limb([F[0], F[1] + 0.1 * u, F[2] + 0.2 * u], H, segR * 0.5, hr * 0.7, back, 6); m.blob(H[0], H[1], H[2], hr, hr * 0.9, hr * 1.15, base, 0.08, 8, 4, 120);
-    const er = (plan.darkSight ? 0.12 : 0.085) * u, spots: V3[] = [[-hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [0, H[1] + hr * 0.82, H[2] + hr * 0.3], [0, H[1] + hr * 0.1, H[2] + hr * 1.0]];
-    for (let e = 0; e < Math.min(4, plan.eyes); e++) { const q = spots[e]!; m.blob(q[0], q[1], q[2], er, er, er, plan.darkSight ? mix(accent, 0.6) as RGB : [236, 232, 214], 0.03, 6, 3, 130 + e); m.blob(q[0], q[1], q[2] + er * 0.55, er * 0.5, er * 0.5, er * 0.45, dark, 0.02, 5, 2, 140 + e); }
+    const er = (plan.darkSight ? 0.12 : 0.085) * u, spots: V3[] = [[-hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [0, H[1] + hr * 0.82, H[2] + hr * 0.3], [0, H[1] + hr * 0.1, H[2] + hr * 1.0], [-hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85], [hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85]];
+    for (let e = 0; e < Math.min(6, plan.eyes); e++) { const q = spots[e]!; m.blob(q[0], q[1], q[2], er, er, er, plan.darkSight ? mix(accent, 0.6) as RGB : [236, 232, 214], 0.03, 6, 3, 130 + e); m.blob(q[0], q[1], q[2] + er * 0.55, er * 0.5, er * 0.5, er * 0.45, dark, 0.02, 5, 2, 140 + e); }
     // The mouth the world's body recorded.
     const mz = H[2] + hr * 1.05, my = H[1] - hr * 0.3, bill = mix(accent, 0.9) as RGB;
     if (plan.mouth === 'beak') m.limb([0, my + 0.06 * u, mz - 0.1 * u], [0, my - 0.06 * u, mz + 0.55 * u], 0.17 * u, 0.02 * u, bill, 5);
@@ -51,7 +51,7 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
   }
   // Arms and their fingers, from the raised front section.
   for (let a = 0; a < plan.arms; a++) {
-    const side = a % 2 ? 1 : -1, mid = a === 2, sx = mid ? 0 : side * segR * 0.85, sy = F[1] + (mid ? -0.1 : 0.25) * u, sz = F[2] + 0.35 * u, bendF = 0.4 * u;
+    const pair = a >> 1, side = a % 2 ? 1 : -1, mid = a === plan.arms - 1 && plan.arms % 2 === 1 && plan.arms > 1, sx = mid ? 0 : side * segR * 0.85, sy = F[1] + (mid ? -0.1 : 0.25) * u - pair * 0.34 * u, sz = F[2] + 0.35 * u - pair * 0.2 * u, bendF = 0.4 * u; // arms in pairs down the front, an odd one in the middle
     const el: V3 = [sx + (mid ? 0 : side * 0.3 * u), sy - 0.2 * u, sz + 0.35 * u], hd: V3 = [sx + (mid ? 0 : side * 0.18 * u), sy - 0.15 * u, sz + 0.35 * u + 0.7 * u * (0.8 + 0.2 * A.reach) + bendF * 0.2];
     m.limb([sx, sy, sz], el, 0.12 * u, 0.09 * u, base, 5); m.limb(el, hd, 0.09 * u, 0.065 * u, mix(base, 0.92) as RGB, 5); m.blob(hd[0], hd[1], hd[2], 0.1 * u, 0.08 * u, 0.1 * u, mix(back, 0.9) as RGB, 0.08, 5, 3, 170 + a);
     for (let f = 0; f < plan.fingers; f++) { const sp2 = (f - (plan.fingers - 1) / 2) * 0.32; m.limb(hd, [hd[0] + Math.sin(sp2) * 0.34 * u, hd[1] - 0.04 * u + (mid ? 0 : 0), hd[2] + Math.cos(sp2) * 0.32 * u], 0.035 * u, 0.012 * u, mix(back, 0.8) as RGB, 4); }
