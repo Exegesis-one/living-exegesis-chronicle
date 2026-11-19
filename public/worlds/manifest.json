@@ -100,55 +100,6 @@
    "sizeBytes": 4201695
   },
   {
-   "seed": 19,
-   "ticks": 16384,
-   "people": 220,
-   "file": "seed-19.world",
-   "sizeBytes": 9162742
-  },
-  {
-   "seed": 15,
-   "ticks": 16384,
-   "people": 197,
-   "file": "seed-15.world",
-   "sizeBytes": 9732966
-  },
-  {
-   "seed": 35,
-   "ticks": 16384,
-   "people": 146,
-   "file": "seed-35.world",
-   "sizeBytes": 8667998
-  },
-  {
-   "seed": 27,
-   "ticks": 16384,
-   "people": 152,
-   "file": "seed-27.world",
-   "sizeBytes": 8055669
-  },
-  {
-   "seed": 5,
-   "ticks": 16384,
-   "people": 215,
-   "file": "seed-5.world",
-   "sizeBytes": 12161428
-  },
-  {
-   "seed": 23,
-   "ticks": 16384,
-   "people": 221,
-   "file": "seed-23.world",
-   "sizeBytes": 10990690
-  },
-  {
-   "seed": 37,
-   "ticks": 16384,
-   "people": 229,
-   "file": "seed-37.world",
-   "sizeBytes": 9306849
-  },
-  {
    "seed": 11,
    "ticks": 19456,
    "people": 84,
@@ -156,25 +107,74 @@
    "sizeBytes": 8112997
   },
   {
+   "seed": 19,
+   "ticks": 16384,
+   "people": 241,
+   "file": "seed-19.world",
+   "sizeBytes": 9896419
+  },
+  {
+   "seed": 15,
+   "ticks": 16384,
+   "people": 193,
+   "file": "seed-15.world",
+   "sizeBytes": 9699434
+  },
+  {
+   "seed": 35,
+   "ticks": 16384,
+   "people": 177,
+   "file": "seed-35.world",
+   "sizeBytes": 10341340
+  },
+  {
+   "seed": 27,
+   "ticks": 16384,
+   "people": 170,
+   "file": "seed-27.world",
+   "sizeBytes": 8206235
+  },
+  {
+   "seed": 5,
+   "ticks": 16384,
+   "people": 218,
+   "file": "seed-5.world",
+   "sizeBytes": 13518159
+  },
+  {
+   "seed": 23,
+   "ticks": 16384,
+   "people": 203,
+   "file": "seed-23.world",
+   "sizeBytes": 10686598
+  },
+  {
+   "seed": 37,
+   "ticks": 16384,
+   "people": 233,
+   "file": "seed-37.world",
+   "sizeBytes": 9587020
+  },
+  {
    "seed": 16,
    "ticks": 16384,
    "people": 82,
    "file": "seed-16.world",
-   "sizeBytes": 8217513
+   "sizeBytes": 8217460
   },
   {
    "seed": 21,
    "ticks": 18432,
    "people": 75,
    "file": "seed-21.world",
-   "sizeBytes": 7085027
+   "sizeBytes": 7085134
   },
   {
    "seed": 31,
    "ticks": 16384,
    "people": 67,
    "file": "seed-31.world",
-   "sizeBytes": 6842652
+   "sizeBytes": 6844341
   }
  ]
 }
