@@ -21,6 +21,7 @@ import { stepCounting } from './native-counting';
 import { stepSplits } from './native-naming';
 import { stepKeeps } from './native-keeps';
 import { stepPolity } from './native-polity';
+import { stepDeeds } from './native-deeds';
 import { stepWorks, noteAct, leanHunt, useFor, WORKS, WANT, ACT } from './native-works';
 import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
@@ -131,7 +132,7 @@ export function stepEcology(w: NativeCivilization) {
     eco.tick += ECO_STEP;
     for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
-    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepWorks(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
+    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepWorks(w, eco.tick); stepDeeds(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
