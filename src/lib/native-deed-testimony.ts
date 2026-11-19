@@ -6,6 +6,7 @@ import { hash } from './library';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
+import { turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
@@ -16,9 +17,8 @@ const MET: Record<string, string> = { ridicule: 'made light of it until it was f
 const nameOf = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone whose name I no longer have';
 const siteOf = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
 function closing(w: NativeCivilization, p: NativePerson, r: number): string {
-  const m = testimonyLens(w, p).methods, top = (Object.entries(m) as [string, number][]).sort((a, b) => b[1] - a[1])[0]?.[0];
-  const lines: Record<string, string[]> = { skeptical: ['I say only what I saw.', 'I would not swear to more than that.'], synthetic: ['It fits with the rest of what has happened here.'], dialectical: ['Some say it was right and some wrong, and I have held both.'], necessitarian: ['Such a thing could only end so.'], questioning: ['I still do not know why it was done.'], harmonizing: ['It is well that it ended as it did.'], hermeneutical: ['So it is told, and so we keep it.'] };
-  const xs = lines[top ?? 'harmonizing'] ?? lines['harmonizing']!; return xs[Math.floor(r * xs.length)]!;
+  const m = testimonyLens(w, p).methods, top = (Object.entries(m) as [string, number][]).sort((x, y) => y[1] - x[1])[0]?.[0] ?? 'harmonizing';
+  if (!closes(w, p, (r * 7.13) % 1)) return ''; return turn(w, p, `close:${top}`, CLOSE[top] ?? CLOSE.harmonizing!, (r * 3.71) % 1);
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
@@ -44,10 +44,10 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
   for (const n of md.norms) {
     if (n.siteId !== p.siteId || n.strength < 0.25) continue; const young = p.bornAt !== undefined && n.since > p.bornAt, elder = !young;
     const first = w.people.find(x => x.id === n.by);
-    const g = genealogyOf(w, n), kept = g.forgotten ? `Why, no one now living saw it begin; we keep it because it is kept. ` : first ? (young ? `I was told it began with ${first.name}. ` : `It began in my time, with ${first.name}. `) : '';
+    const g = genealogyOf(w, n), kept = g.forgotten ? turn(w, p, 'forgot', NORM_FORGOTTEN, r(n.id + 'f')) + ' ' : first ? (young ? `I was told it began with ${first.name}. ` : `It began in my time, with ${first.name}. `) : '';
     const shift = g.eras.length > 1 && g.eras[0]!.function && g.eras[g.eras.length - 1]!.function && g.eras[0]!.function !== g.eras[g.eras.length - 1]!.function ? `It was once ${g.eras[0]!.function}; now it is ${g.eras[g.eras.length - 1]!.function}. ` : '';
-    const inner = (p.guilt ?? 0) > 0.25 ? 'I do not need them to tell me. ' : '';
-    out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${kept}${shift}${inner}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
+    const inner = (p.guilt ?? 0) > 0.25 ? turn(w, p, 'inner', NORM_INNER, r(n.id + 'i')) + ' ' : '';
+    out.push({ id: n.id, role: young ? 'raised' : 'told', text: `${turn(w, p, 'normframe', NORM_FRAME, r(n.id + 'n'))(siteOf(w, n.siteId), NOT[n.kind]!)} ${kept}${shift}${inner}${n.strength > 0.6 ? turn(w, p, 'strong', NORM_STRONG, r(n.id + 's')) : turn(w, p, 'weak', NORM_WEAK, r(n.id + 'w'))} ${closing(w, p, r(n.id))}`.replace(/ +/g, ' ').trim() });
     void elder;
   }
   return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p)];
@@ -81,7 +81,7 @@ function desireAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   const here = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), adults = here.filter(q => q.bornAt === undefined || w.ticks - q.bornAt > 600), wants = desiresOf(w, p, here, adults), pull = pullOf(p, wants), r = (hash(`${w.descent.seed}:${p.id}:want`) % 1000) / 1000;
   const lead = DESIRES.reduce((b, d) => (pull[d] > pull[b] ? d : b), DESIRES[0]!), held = DESIRES.find(d => (p.pent?.[d] ?? 0) > 0.1);
   if (wants[lead] < 0.25) return [];
-  const text = held ? `What I want is ${WANT[held]}, and I have kept it down, and it has not gone. ${closing(w, p, r)}` : `What I want most is ${WANT[lead]}. I do not say so to everyone. ${closing(w, p, r)}`;
+  const text = (held ? turn(w, p, 'wantheld', WANT_HELD, r)(WANT[held]) : turn(w, p, 'want', WANT_FRAME, r)(WANT[lead])) + ' ' + closing(w, p, r);
   return [{ id: `want:${p.id}`, role: 'told', text }];
 }
 
