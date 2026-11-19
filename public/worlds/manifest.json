@@ -72,13 +72,6 @@
    "sizeBytes": 4084244
   },
   {
-   "seed": 19,
-   "ticks": 4608,
-   "people": 72,
-   "file": "seed-19.world",
-   "sizeBytes": 4640788
-  },
-  {
    "seed": 15,
    "ticks": 16896,
    "people": 268,
@@ -140,6 +133,13 @@
    "people": 62,
    "file": "seed-48.world",
    "sizeBytes": 4201695
+  },
+  {
+   "seed": 19,
+   "ticks": 16384,
+   "people": 233,
+   "file": "seed-19.world",
+   "sizeBytes": 9441772
   }
  ]
 }
