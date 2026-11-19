@@ -56,7 +56,7 @@ export const INBREEDING_COST = 0.8;
 export const OVERSHOOT = 1.4;
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
-export const CONCEIVE = 0.004, CONCEIVE_DAYS_MAX = 120;
+export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
 export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
