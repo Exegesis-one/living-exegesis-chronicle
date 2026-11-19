@@ -39,7 +39,7 @@ import { occasion, PRIOR_CARE } from './native-expect';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
-export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number }
+export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number; tried?: number }
 export const CLIMATE_LAND = 0.9, CLIMATE_LAT = 0.3;
 /** Coefficient of relationship between two people from the recorded tree: for each common ancestor, 1/2 to the power of the steps through it from each (parent and child 1/2, full siblings 1/2, half siblings 1/4, cousins 1/8). Founders have no recorded ancestors, so they are unrelated. */
 export function relatedness(w: NativeCivilization, aId: string, bId: string, depth = 6): number {
@@ -56,6 +56,7 @@ export const INBREEDING_COST = 0.8;
 export const OVERSHOOT = 1.4;
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
+export const CONCEIVE = 0.004, CONCEIVE_DAYS_MAX = 120;
 export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
@@ -189,7 +190,10 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
-  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < 0.06 * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) { bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return; }
+  // A pair who live together are together between the days the sampler happens to pick them: the chance is per day shared since they were last tried (CONCEIVE per day), so a bonded pair is not starved by how rarely its contact is drawn.
+  const since = open ? Math.min(CONCEIVE_DAYS_MAX, w.ticks - (open.tried ?? open.tick)) : 0; if (open) open.tried = w.ticks;
+  const conceives = 1 - (1 - CONCEIVE * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) ** Math.max(1, since);
+  if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < conceives) { bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return; }
   for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
