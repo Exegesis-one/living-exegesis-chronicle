@@ -4,6 +4,7 @@
 // she names a cause, and sometimes the one who did it. Where it is found out, those it touched hold a grudge, tell it, and the place condemns it: the condemnation is a norm, which strengthens each time the
 // deed is found again and fades when it is not; enough of it and the doer is put out. Norms travel with bonds and kin between places, so a first deed, and how a place took it, sets what comes after and parts one
 // settlement from the next. The drives, the discovery chances and every rate are engine posits (stated), bounded; the occasions, the doers and the places are read off the world.
+import { tightenOf } from './native-coupling';
 import { CLAIMS, answer, noteClaim } from './native-claims';
 import { desiresOf, leadOf, pullOf, held, eased, fadePent } from './native-desire';
 import { hash } from './library';
@@ -85,7 +86,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
     }
     // The character of the place, from what presses on it and what its people are like (tight where threat is high, and where its people are cautious and bound to one another).
     const threat = c01(0.5 * c01(e.pain / 3) + 0.3 * c01(2 * e.pred) + 0.4 * c01(2 * here.filter(sick).length / Math.max(1, here.length))), mean = (l: 'cohesion' | 'memory' | 'sensing') => here.length ? here.reduce((t, q) => t + express(w, q, l), 0) / here.length : 0.5;
-    const tight = c01(0.5 * threat + 0.25 * mean('cohesion') + 0.25 * (mean('memory') + mean('sensing')) / 2);
+    const tight = c01(0.5 * threat + 0.25 * mean('cohesion') + 0.25 * (mean('memory') + mean('sensing')) / 2 + tightenOf(w, siteId));
     // An outbreak no one can trace, in a place that is tight and afraid: someone is blamed, the one most held against by the rest.
     const lately = md.deeds.filter(d => d.siteId === siteId && tick - d.tick < ECO_FIND_WINDOW);
     if (here.filter(sick).length >= 2 && !lately.some(d => d.found) && tight > 0.45 && u(seed, 'scape', siteId, tick) < DEEDS.SCAPE * tight && !lately.some(d => d.kind === 'accuse')) {

@@ -2,6 +2,7 @@
 // The pools are the possible turns of phrase (an authored stock, like the lexicon's sounds); which turns a world keeps is its own.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash } from './library';
+import { holdOf } from './native-coupling';
 
 const memo = new WeakMap<NativeCivilization, { n: number; by: Map<string, NativePerson>; founder: Map<string, string> }>();
 function index(w: NativeCivilization) {
@@ -17,7 +18,7 @@ export function idiom(w: NativeCivilization, p: NativePerson, slot: string, n: n
   if (n <= 1) return 0; const m = index(w), roll = unit(w, `${p.id}:${slot}:src`);
   const parents = (p.parentIds ?? []).map(id => m.by.get(id)).filter((x): x is NativePerson => !!x);
   if (parents.length && roll < 0.55 && depth < 12) return idiom(w, parents[Math.floor(unit(w, `${p.id}:${slot}:par`) * parents.length)]!, slot, n, depth + 1);
-  if (roll < 0.8) { const f = m.by.get(m.founder.get(p.siteId) ?? ''); return Math.floor(unit(w, `${f?.id ?? p.siteId}:${slot}:own`) * n); }
+  if (roll < 0.8 + 0.2 * holdOf(w, p.siteId)) { const f = m.by.get(m.founder.get(p.siteId) ?? ''); return Math.floor(unit(w, `${f?.id ?? p.siteId}:${slot}:own`) * n); }
   return Math.floor(unit(w, `${p.id}:${slot}:own`) * n);
 }
 /** A turn from the pool: her habitual one, or its neighbour when the mood takes her (r in 0..1 is the occasion). */
