@@ -11,6 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
+import { bequeath } from './native-property';
 import { journeyStep, noteMove } from './native-journey';
 import { shapeAttachment, fadeCharacter, attachOf } from './native-psyche';
 import { TAKINGS_ENABLED, LEARNING_PERIOD, shareFactor, contest, HUNGRY_BELOW, meetTrial, noteLife, craftOf, fadeTrial, healthCeiling, inheritScars, learnCraft, craftYield, craftShelter } from './native-power';
@@ -129,7 +130,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     // Death: wounds or hunger that a body could not mend.
     const aged = senesce(w, p, er);
     if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
-      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds';
+      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; bequeath(w, p);
       for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }

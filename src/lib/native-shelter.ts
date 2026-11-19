@@ -17,7 +17,7 @@ import { noteAct } from './native-works';
 
 export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, BUILD: 0.12, JITTER: 3, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
 export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built';
-export interface Shelter { id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number }
+export interface Shelter { id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number; owner?: string }
 export interface Shelters { tick: number; at: Record<string, Shelter> }
 export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by] }])) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
@@ -97,7 +97,7 @@ export function stepShelter(w: NativeCivilization, tick: number) {
     if (!mats.length || (!crowded && u(w.descent.seed, 'mk', p.id, tick) > 0.3)) continue;
     const jx = Math.round((u(w.descent.seed, 'jx', p.id, tick) - 0.5) * 2 * SHELTER.JITTER), jy = Math.round((u(w.descent.seed, 'jy', p.id, tick) - 0.5) * 2 * SHELTER.JITTER), bx = Math.max(1, Math.min(m.w - 2, site.tx + jx)), by = Math.max(1, Math.min(m.h - 2, site.ty + jy));
     if (m.sea[by * m.w + bx] || m.river[by * m.w + bx]) continue;
-    const id = `shelter:built:${p.id}:${tick}`; sh.at[id] = { id, kind: 'built', tx: bx, ty: by, quality: BASE.built.q, room: BASE.built.room, opening: Math.min(1, mySize(w) + 0.1), features: [], materials: [], by: [p.id], since: tick }; p.home = id; noteAct(p, 'build');
+    const id = `shelter:built:${p.id}:${tick}`; sh.at[id] = { owner: p.id, id, kind: 'built', tx: bx, ty: by, quality: BASE.built.q, room: BASE.built.room, opening: Math.min(1, mySize(w) + 0.1), features: [], materials: [], by: [p.id], since: tick }; p.home = id; noteAct(p, 'build');
   }
   // Improve what is occupied.
   for (const s of Object.values(sh.at)) {
