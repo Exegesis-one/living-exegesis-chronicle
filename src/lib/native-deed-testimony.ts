@@ -20,7 +20,7 @@ function closing(w: NativeCivilization, p: NativePerson, r: number): string {
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
-  const md = w.mores, out: DeedAccount[] = []; if (!md) return out;
+  const md = w.mores, out: DeedAccount[] = []; if (!md) return fixationAccounts(w, p);
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
@@ -48,6 +48,16 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${kept}${shift}${inner}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
     void elder;
   }
-  return out;
+  return [...out, ...fixationAccounts(w, p)];
 }
 export type { Deed, Norm };
+
+/** What a person holds from a fear or a rite her place took up, and what she knows of how it began (nothing, if no one living saw it). */
+function fixationAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  const out: DeedAccount[] = []; for (const f of w.fixations ?? []) {
+    if (f.holders[p.id] === undefined) continue;
+    const at = siteOf(w, f.siteId), r = (hash(`${w.descent.seed}:${p.id}:${f.id}`) % 1000) / 1000, saw = f.by.some(id => w.people.some(q => q.id === id && q.diedAt === undefined)) && f.by.includes(p.id), start = f.by.map(id => w.people.find(q => q.id === id)).find(Boolean);
+    const why = f.kind === 'fear' ? (saw ? `I was there when ${f.origin}, and I have not forgotten.` : 'Many died here once, I was told, and since then it has been so.') : (saw ? 'It began with me, after a good season; I have not dared stop.' : start && start.diedAt === undefined ? `It began with ${start.name}, after a good season.` : 'No one now living knows why; it was always done.');
+    out.push({ id: f.id, role: 'told', text: `At ${at} we ${f.response}. ${why} ${closing(w, p, r)}` });
+  } return out;
+}

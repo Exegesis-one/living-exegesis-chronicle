@@ -13,7 +13,7 @@ import { mapOf, LAYERS } from './native-map';
 import { materialsAt } from './native-shelter';
 import { hasAccess } from './native-ecology';
 import { disposition } from './native-temperament';
-import { LEARNING_PERIOD } from './native-power';
+import { LEARNING_PERIOD, standingOf } from './native-power';
 
 export const APPEAR = { on: false, TRY: 0.012, TAKE: 0.35, GROW: 80, RECUT: 0.12, COLD: 0.32 };
 export type WayKind = 'cut' | 'paint' | 'wear';
@@ -76,6 +76,9 @@ export function stepAppearance(w: NativeCivilization, tick: number) {
   const m = mapOf(w), seed = w.descent.seed, ways = (w.ways ??= []), alive = w.people.filter(p => p.diedAt === undefined), looks = looksOf(w), edge = yieldOf(w, 'separating') >= 0.2;
   const groundOf = (p: NativePerson): Ground | undefined => { const s = m.sites.find(x => x.id === p.siteId); if (!s) return undefined; const i = s.ty * m.w + s.tx; return { mats: materialsAt(m, s.tx, s.ty), temp: m.temp[i] ?? 0.5, layer: LAYERS[m.strata[i]!] ?? '' }; };
   const siteMates = new Map<string, NativePerson[]>(); for (const p of alive) (siteMates.get(p.siteId) ?? siteMates.set(p.siteId, []).get(p.siteId)!).push(p);
+  // Who is copied counts by standing (prestige bias, Henrich and Gil-White): a way held by the one others look up to spreads faster than one held by many nobodies.
+  const standCache = new Map<string, number>(), prestige = (q: NativePerson) => { let v = standCache.get(q.id); if (v === undefined) { v = 0.5 + 2 * standingOf(w, q); standCache.set(q.id, v); } return v; };
+  const near = (mates: NativePerson[], way: Way) => { let h = 0, t = 0; for (const q of mates) { const wt = prestige(q); t += wt; if (way.holders[q.id] !== undefined) h += wt; } return t > 0 ? Math.min(1, h / t) : 0; };
   const adopt = (p: NativePerson, way: Way) => { way.holders[p.id] = tick; const g = (p.groom ??= {}); if (way.kind === 'cut') g.cut = tick; else if (way.kind === 'paint') g.paint = { what: way.what, at: tick }; else g.wear = { what: way.what, at: tick }; };
   const found = (p: NativePerson, kind: WayKind, what: string, reason: string) => { const way: Way = { id: `way:${kind}:${what}`, kind, what, since: tick, by: p.id, holders: {} }; ways.push(way); adopt(p, way);
     w.records.push({ id: way.id, parents: [p.id], step: tick, domain: 'usage', process: `${what} taken up as a way of ${kind === 'cut' ? 'cutting the coat' : kind === 'paint' ? 'marking the skin' : 'covering the body'}`, parts: ['tether'], values: {}, reason }); };
@@ -85,18 +88,20 @@ export function stepAppearance(w: NativeCivilization, tick: number) {
     const cutWay = ways.find(x => x.kind === 'cut');
     if (cutWay && cutWay.holders[p.id] !== undefined && tick - (p.groom?.cut ?? 0) > APPEAR.GROW && u(seed, 'recut', p.id, tick) < APPEAR.RECUT) p.groom!.cut = tick;
     else if (edge && coat >= 0.3 && !(cutWay && cutWay.holders[p.id] !== undefined)) {
-      if (!cutWay && u(seed, 'cut', p.id, tick) < APPEAR.TRY * (0.4 + g.temp) * (0.5 + hands)) found(p, 'cut', 'cutting', `Her coat was long and she had an edge; ${g.temp > 0.5 ? 'the heat made it a burden' : 'it caught on everything'}.`);
-      else if (cutWay) { const near = mates.filter(q => cutWay.holders[q.id] !== undefined).length / Math.max(1, mates.length); if (u(seed, 'tcut', p.id, tick) < APPEAR.TAKE * near) adopt(p, cutWay); } }
+      const lead = !cutWay ? mates.filter(q => q.id !== p.id && (looks.get(q.id)?.coat ?? 0.5) < 0.2 && standingOf(w, q) > 0.4).sort((a, b) => standingOf(w, b) - standingOf(w, a))[0] : undefined; // one who is looked up to and bare by nature: to be like her is to cut it all
+      if (lead && u(seed, 'cutlead', p.id, tick) < APPEAR.TRY * 8 * (0.4 + sociable)) found(p, 'cut', 'cutting', `${lead.name} was looked up to, and bare; to be like ${lead.name} was to cut it all away.`);
+      else if (!cutWay && u(seed, 'cut', p.id, tick) < APPEAR.TRY * (0.4 + g.temp) * (0.5 + hands)) found(p, 'cut', 'cutting', `Her coat was long and she had an edge; ${g.temp > 0.5 ? 'the heat made it a burden' : 'it caught on everything'}.`);
+      else if (cutWay) { if (u(seed, 'tcut', p.id, tick) < APPEAR.TAKE * near(mates, cutWay)) adopt(p, cutWay); } }
     // Mark: what the ground gives (clay, ash, earth, sand), or char where there is fire.
     if (!p.groom?.paint) { const opts = marks(w, g, p.siteId);
       if (opts.length) { const pick = opts[Math.floor(u(seed, 'pk', p.id, tick) * opts.length)]!, same = ways.find(x => x.kind === 'paint' && x.what === pick);
         if (!same && u(seed, 'paint', p.id, tick) < APPEAR.TRY * (0.3 + sociable)) found(p, 'paint', pick, `It was at hand, and it showed.`);
-        else if (same) { const near = mates.filter(q => same.holders[q.id] !== undefined).length / Math.max(1, mates.length); if (near > 0 && u(seed, 'tpaint', p.id, tick) < APPEAR.TAKE * near) adopt(p, same); } } }
+        else if (same) { const nr = near(mates, same); if (nr > 0 && u(seed, 'tpaint', p.id, tick) < APPEAR.TAKE * nr) adopt(p, same); } } }
     // Cover: only what the means and the cold allow.
     if (!p.groom?.wear) { const opts = garments(w, g, p.siteId);
       if (opts.length) { const pick = opts[opts.length - 1]!, same = ways.find(x => x.kind === 'wear' && x.what === pick);
         if (!same && u(seed, 'wear', p.id, tick) < APPEAR.TRY * (0.5 + (1 - g.temp))) found(p, 'wear', pick, `${1 - g.temp >= APPEAR.COLD ? 'The cold bit' : 'It was easy to make'}, and the means were at hand.`);
-        else if (same) { const near = mates.filter(q => same.holders[q.id] !== undefined).length / Math.max(1, mates.length); if (near > 0 && u(seed, 'twear', p.id, tick) < APPEAR.TAKE * near) adopt(p, same); } } }
+        else if (same) { const nr = near(mates, same); if (nr > 0 && u(seed, 'twear', p.id, tick) < APPEAR.TAKE * nr) adopt(p, same); } } }
     // A child is first dressed as those it lives with are: nothing is handed down, but what the household does is what it grows up in.
   }
 }
