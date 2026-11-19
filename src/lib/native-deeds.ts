@@ -111,7 +111,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
     }
   }
   // Debts weigh on those who owe them; a conscience that has grown heavy pays them unasked.
-  for (const db of md.debts ?? []) { if (db.paid >= db.owed) continue; const d = by.get(db.debtor); if (!d) continue; const cons = (express(w, d, 'cohesion') + express(w, d, 'memory')) / 2; d.guilt = c01((d.guilt ?? 0) + 0.004 * cons * (db.owed - db.paid));
+  for (const db of md.debts ?? []) { if (db.paid >= db.owed) continue; const d = by.get(db.debtor); if (!d) continue; const cons = (express(w, d, 'cohesion') + express(w, d, 'memory')) / 2; d.guilt = c01((d.guilt ?? 0) + 0.03 * cons * (db.owed - db.paid));
     if ((d.guilt ?? 0) > 0.5 && u(seed, 'conscience', db.id, tick) < 0.1) { db.paid = db.owed; db.by = 'conscience'; d.guilt = (d.guilt ?? 0) * 0.5; if (w.eco?.sites[d.siteId] && md.deeds.find(x => x.id === db.deedId)?.kind === 'befoul') w.eco.sites[d.siteId]!.dirt = c01(w.eco.sites[d.siteId]!.dirt - 0.15);
       w.records.push({ id: `${db.id}:paid`, parents: [db.debtor, db.creditor], step: tick, domain: 'usage', process: 'a debt paid unasked', parts: ['tether'], values: { owed: db.owed }, reason: `${d.name} put right what she owed ${w.people.find(x => x.id === db.creditor)?.name ?? 'one she had wronged'}, though none had made her.` }); } }
   for (const p of alive) if (p.guilt) { p.guilt *= 0.985; if (p.guilt < 0.01) p.guilt = undefined; else p.mood = Math.max(-1, (p.mood ?? 0) - 0.006 * p.guilt); }

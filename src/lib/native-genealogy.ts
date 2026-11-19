@@ -28,7 +28,7 @@ export function genealogyOf(w: NativeCivilization, n: Norm): CustomGenealogy {
   for (const c of ch) if (c.resp) uses[c.resp] = (uses[c.resp] ?? 0) + 1;
   const found = ch.filter(c => c.e === 'found'), thirds = [0, 1, 2].map(i => found.slice(Math.floor(i * found.length / 3), Math.floor((i + 1) * found.length / 3)));
   const eras: Era[] = thirds.filter(x => x.length).map((xs, i) => { const u: Partial<Record<Response, number>> = {}; for (const c of xs) if (c.resp) u[c.resp] = (u[c.resp] ?? 0) + 1; const top = (Object.entries(u) as [Response, number][]).sort((a, b) => b[1] - a[1])[0]?.[0]; return { span: ['at first', 'then', 'lately'][i] ?? '', uses: u, function: top ? FUNCTION[top] : '' }; });
-  const alive = w.people.filter(p => p.diedAt === undefined), witness = org ? alive.some(p => p.bornAt !== undefined && p.bornAt < org.t - 200) : true;
+  const alive = w.people.filter(p => p.diedAt === undefined), witness = org ? alive.some(p => p.bornAt !== undefined && p.bornAt < org.t) : true;
   const total = Object.values(uses).reduce((a, b) => a + b, 0) || 1, share = (r: Response) => (uses[r] ?? 0) / total, debts = (w.mores?.debts ?? []).filter(d => w.mores?.deeds.find(x => x.id === d.deedId)?.siteId === n.siteId);
   const paid = debts.length ? debts.filter(d => d.paid >= d.owed).length / debts.length : 0, here = alive.filter(p => p.siteId === n.siteId);
   const accounts: { account: Account; weight: number }[] = ([

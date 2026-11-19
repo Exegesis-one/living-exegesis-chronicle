@@ -43,7 +43,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     if (n.siteId !== p.siteId || n.strength < 0.25) continue; const young = p.bornAt !== undefined && n.since > p.bornAt, elder = !young;
     const first = w.people.find(x => x.id === n.by);
     const g = genealogyOf(w, n), kept = g.forgotten ? `Why, no one now living saw it begin; we keep it because it is kept. ` : first ? (young ? `I was told it began with ${first.name}. ` : `It began in my time, with ${first.name}. `) : '';
-    const shift = g.eras.length > 1 && g.eras[0]!.function && g.eras[g.eras.length - 1]!.function && g.eras[0]!.function !== g.eras[g.eras.length - 1]!.function ? `It was once to ${g.eras[0]!.function}; now it is to ${g.eras[g.eras.length - 1]!.function}. ` : '';
+    const shift = g.eras.length > 1 && g.eras[0]!.function && g.eras[g.eras.length - 1]!.function && g.eras[0]!.function !== g.eras[g.eras.length - 1]!.function ? `It was once ${g.eras[0]!.function}; now it is ${g.eras[g.eras.length - 1]!.function}. ` : '';
     const inner = (p.guilt ?? 0) > 0.25 ? 'I do not need them to tell me. ' : '';
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${kept}${shift}${inner}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
     void elder;
