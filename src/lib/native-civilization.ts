@@ -76,6 +76,8 @@ export interface NativePerson {
   heired?: number | undefined;
   /** Desires that led but were held back, built up and still pulling (native-desire.ts). */
   pent?: Partial<Record<import('./native-desire').Desire, number>> | undefined;
+  /** What her state was when a concern first took hold of her, kept as eight small numbers per concern (native-concepts.ts): old griefs keep their colour. */
+  felt?: Record<string, { n: number; t: number; q: number[] }> | undefined;
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];
