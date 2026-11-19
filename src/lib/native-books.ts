@@ -16,9 +16,9 @@ export type MediumKind = 'pigment' | 'notch' | 'knot';
 export interface Medium { kind: MediumKind; readBy: 'sight' | 'touch'; /** How many generations a mark lasts here. */ lasts: number; /** How many marks one item holds. */ capacity: number; why: string }
 const LASTS: Record<string, [number, number, number]> = { 'rapid-weathering': [1, 6, 2], 'mineralizing-preservation': [40, 200, 30], 'glass-static': [500, 1000, 300] }; // [pigment, notch, knot], generations
 const CAP: Record<MediumKind, number> = { pigment: 60, notch: 24, knot: 12 };
-export function mediaOf(w: NativeCivilization): Medium[] {
+export function mediaOf(w: NativeCivilization, potential = false): Medium[] {
   const d = w.descent, b = d.body; if (!b) return [];
-  const ways = new Set((w.ways ?? []).map(x => x.kind as string)), car = carryingOf(d.pav), touch = b.channels.includes('touch'), L = LASTS[d.pav.dissipationRate] ?? [1, 6, 2], out: Medium[] = [];
+  const ways = new Set(potential ? ['paint', 'cut', 'wear'] : (w.ways ?? []).map(x => x.kind as string)), car = carryingOf(d.pav), touch = b.channels.includes('touch'), L = LASTS[d.pav.dissipationRate] ?? [1, 6, 2], out: Medium[] = [];
   if (ways.has('paint') && car.sight) out.push({ kind: 'pigment', readBy: 'sight', lasts: L[0], capacity: CAP.pigment, why: 'a pigment they make, read by light' });
   if (ways.has('cut') && touch) out.push({ kind: 'notch', readBy: 'touch', lasts: L[1], capacity: CAP.notch, why: 'a cut they make, read by touch' });
   if (ways.has('wear') && touch) out.push({ kind: 'knot', readBy: 'touch', lasts: L[2], capacity: CAP.knot, why: 'a fibre they work, knotted, read by touch' });
