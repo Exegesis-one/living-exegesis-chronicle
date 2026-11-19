@@ -14,7 +14,7 @@ const u = (seed: number, tag: string, id: string, t: number) => (hash(`${seed}:$
 
 export function stepKeeps(w: NativeCivilization, tick: number) {
   if (!KEEP.on) return;
-  const seed = w.descent.seed, alive = w.people.filter(p => p.diedAt === undefined), keeps = w.keeps ??= [];
+  const seed = w.descent.seed, alive = w.people.filter(p => p.diedAt === undefined), live = new Set(alive.map(p => p.id)), keeps = w.keeps ??= [];
   // Lapse: a record is gone when its medium has worn away.
   for (let i = keeps.length - 1; i >= 0; i--) if (keeps[i]!.expires <= tick) keeps.splice(i, 1);
   // Reading spreads among those who live with a record.
@@ -26,15 +26,16 @@ export function stepKeeps(w: NativeCivilization, tick: number) {
   const bb = bookBasin(w); if (!bb.forms.length) return;
   for (const [siteId, mates] of bySite) {
     if (mates.length < 2) continue;
+    const rule = (w.followings ?? []).find(g => g.siteId === siteId && g.until === undefined); // a following sets its people to keeping what its leader holds
     for (const f of bb.forms) {
       if (keeps.some(k => k.siteId === siteId && k.medium === f.medium && k.content === f.content)) continue;
       if (f.content !== 'count' && !(w.codex ?? []).some(t => t.kind === f.content && t.siteId === siteId)) continue;
-      if (u(seed, 'keep', `${siteId}:${f.medium}:${f.content}`, tick) >= Math.min(0.5, KEEP.P * f.pull)) continue;
+      if (u(seed, 'keep', `${siteId}:${f.medium}:${f.content}`, tick) >= Math.min(0.5, KEEP.P * f.pull * (rule ? 1.5 : 1))) continue;
       const lawText = f.content === 'law' ? (w.codex ?? []).find(t => t.kind === 'law' && t.siteId === siteId && !keeps.some(k => k.content === 'law' && k.rule === t.rule && k.siteId === siteId)) : undefined;
       if (f.content === 'law' && !lawText) continue;
       const author = lawText ? mates.find(p => p.id === lawText.author) : undefined, maker = author ?? mates.reduce((a, p) => disposition(p, 'manipulation') + disposition(p, 'memory') > disposition(a, 'manipulation') + disposition(a, 'memory') ? p : a, mates[0]!);
       const m = bb.media.find(x => x.kind === f.medium)!, id = `keep:${siteId}:${f.medium}:${f.content}:${tick}`;
-      keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
+      keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick, ...(rule && live.has(rule.leader) ? { [rule.leader]: tick } : {}) }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
       w.records.push({ id, parents: [maker.id], step: tick, domain: 'usage', process: 'a record kept', parts: ['hand'], values: { marks: f.items * f.marksPerLine, pull: f.pull },
         reason: `${maker.name} put the ${f.content === 'count' ? 'count' : f.content + 's of this place'} in ${m.why}: ${f.why}` });
       break;

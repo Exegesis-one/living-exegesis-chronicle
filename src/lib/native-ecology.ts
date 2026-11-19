@@ -20,6 +20,7 @@ import { stepBrevity } from './native-brevity';
 import { stepCounting } from './native-counting';
 import { stepSplits } from './native-naming';
 import { stepKeeps } from './native-keeps';
+import { stepPolity } from './native-polity';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
@@ -125,7 +126,7 @@ export function stepEcology(w: NativeCivilization) {
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
     if (FLORA.on) stepFlora(w, eco.tick);
-    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepBrevity(w, eco.tick);
+    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepBrevity(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
