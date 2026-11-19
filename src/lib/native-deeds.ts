@@ -17,7 +17,7 @@ import { juvenile } from './native-grammar';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow' };
 const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down' };
-export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.004, STEAL: 0.004, INJURE: 0.003, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
+export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.012, STEAL: 0.004, INJURE: 0.01, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
 export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure';
 export type Motive = 'spite' | 'careless' | 'want' | 'illness' | 'need' | 'rank';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
