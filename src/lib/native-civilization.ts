@@ -72,6 +72,8 @@ export interface NativePerson {
   guilt?: number | undefined;
   /** Worth that came to her by inheritance, cumulative (native-property.ts). */
   heired?: number | undefined;
+  /** Desires that led but were held back, built up and still pulling (native-desire.ts). */
+  pent?: Partial<Record<import('./native-desire').Desire, number>> | undefined;
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];

@@ -4,6 +4,7 @@
 // she names a cause, and sometimes the one who did it. Where it is found out, those it touched hold a grudge, tell it, and the place condemns it: the condemnation is a norm, which strengthens each time the
 // deed is found again and fades when it is not; enough of it and the doer is put out. Norms travel with bonds and kin between places, so a first deed, and how a place took it, sets what comes after and parts one
 // settlement from the next. The drives, the discovery chances and every rate are engine posits (stated), bounded; the occasions, the doers and the places are read off the world.
+import { desiresOf, leadOf, pullOf, held, eased, fadePent } from './native-desire';
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express, disposition } from './native-temperament';
@@ -14,9 +15,11 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 
-export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.004, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
-export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse';
-export type Motive = 'spite' | 'careless' | 'want' | 'illness';
+const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow' };
+const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down' };
+export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.004, STEAL: 0.004, INJURE: 0.003, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
+export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure';
+export type Motive = 'spite' | 'careless' | 'want' | 'illness' | 'need' | 'rank';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
 export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string }
 export interface Link { t: number; e: 'origin' | 'found' | 'carried'; resp?: Response; actor?: string; by?: string[] }
@@ -36,7 +39,8 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
   if (!DEEDS.on || !w.eco) return;
   const seed = w.descent.seed, md = (w.mores ??= { deeds: [], norms: [], exiled: 0 }), alive = w.people.filter(p => p.diedAt === undefined), by = new Map(alive.map(p => [p.id, p]));
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
-  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0 }[kind]; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
+  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0, steal: 0.4, injure: 0.35 }[kind]; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
+  for (const p of alive) fadePent(p);
   for (const [siteId, here] of bySite) {
     const e = w.eco.sites[siteId]; if (!e) continue; const adults = here.filter(p => !juvenile(p, tick));
     // Sickness among those who live close: a body that is ill gives it to those who share a home or a bond, the more where cleanliness is not kept (hygiene is a matter of attention and memory).
@@ -44,22 +48,39 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       if (!near) continue; const care = (express(w, p, 'sensing') + express(w, p, 'memory')) / 2, chance = DEEDS.INFECT * (1 - 0.8 * care) * (1 - restraint(w, p, 'infect')) * 0.2;
       if (u(seed, 'inf', `${p.id}:${q.id}`, tick) < chance) { q.health = Math.max(0.05, (q.health ?? 1) - 0.15); const d = act('infect', p, [q], 'illness'); harmed(w, q, 0.2, `person:${p.id}`); void d; } }
     for (const p of adults) {
+      const wants = desiresOf(w, p, here, adults), lead = leadOf(p, wants), pull = pullOf(p, wants);
       const worst = Math.max(0, ...here.filter(q => q.id !== p.id).map(q => grudgeOf(p, q.id))), spite = c01(worst + 0.5 * (p.resent ?? 0));
       // Befouling the water: from spite, or carelessness; the more where water is scarce, where it would be felt.
       if (e.surface > 0.03 && u(seed, 'bf', p.id, tick) < DEEDS.BEFOUL * (spite + 0.3 * (1 - express(w, p, 'sensing'))) * (1 - restraint(w, p, 'befoul'))) { e.dirt = c01(e.dirt + 0.25); act('befoul', p, here.filter(q => q.id !== p.id), spite > 0.3 ? 'spite' : 'careless'); }
       // Poison for someone she holds a grudge against, once she has seen what hurts; she needs the will.
-      if (worst > 0.35 && e.pain > 0.5 && u(seed, 'po', p.id, tick) < DEEDS.POISON * willOf(w, p) * worst * (1 - restraint(w, p, 'poison'))) {
+      const poisonRoll = worst > 0.35 && e.pain > 0.5 && lead === 'revenge' ? u(seed, 'po', p.id, tick) : 1, poisonBase = DEEDS.POISON * willOf(w, p) * pull.revenge;
+      if (poisonRoll < poisonBase && poisonRoll >= poisonBase * (1 - restraint(w, p, 'poison'))) held(p, 'revenge', 0.05 * wants.revenge);
+      if (poisonRoll < poisonBase * (1 - restraint(w, p, 'poison'))) {
         const tgt = here.filter(q => q.id !== p.id).sort((a, b) => grudgeOf(p, b.id) - grudgeOf(p, a.id))[0]; if (tgt && grudgeOf(p, tgt.id) > 0.35) { tgt.health = Math.max(0.05, (tgt.health ?? 1) - 0.3); act('poison', p, [tgt], 'spite'); harmed(w, tgt, 0.35, `person:${p.id}`); } }
       // Taking: someone without a bond, where her sex outnumbers the other, takes another's mate or a young woman from among her kin.
       const bonded = (id: string) => (w.bonds ?? []).some(b => !b.endedAt && (b.a === id || b.b === id));
       if (p.sex && p.sex !== 'clone' && !bonded(p.id)) {
         const mine = adults.filter(q => q.sex === p.sex).length, theirs = adults.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex).length, crowd = c01((mine - theirs) / Math.max(2, adults.length));
-        if (crowd > 0 && u(seed, 'tk', p.id, tick) < DEEDS.TAKE * crowd * (0.3 + willOf(w, p)) * (1.2 - express(w, p, 'cohesion')) * (1 - restraint(w, p, 'take'))) {
+        const takeRoll = crowd > 0 && lead === 'mate' ? u(seed, 'tk', p.id, tick) : 1, takeBase = DEEDS.TAKE * (0.5 * crowd + 0.5 * pull.mate) * (0.3 + willOf(w, p)) * (1.2 - express(w, p, 'cohesion'));
+        if (takeRoll < takeBase && takeRoll >= takeBase * (1 - restraint(w, p, 'take'))) held(p, 'mate', 0.05 * wants.mate);
+        if (takeRoll < takeBase * (1 - restraint(w, p, 'take'))) { eased(p, 'mate');
           const cands = here.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex && q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && (!juvenile(q, tick) || tick - q.bornAt > 350));
           const tgt = cands.map(q => ({ q, v: (bonded(q.id) ? 1 : 0.4) + u(seed, 'tkc', `${p.id}:${q.id}`, tick) })).sort((a, b) => b.v - a.v)[0]?.q;
           if (tgt) { const old = (w.bonds ?? []).find(b => !b.endedAt && (b.a === tgt.id || b.b === tgt.id)), kin = here.filter(q => q.id !== p.id && (q.parentIds?.includes(tgt.id) || tgt.parentIds?.includes(q.id) || (old && (q.id === old.a || q.id === old.b))));
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
             const d = act('take', p, kin.length ? kin : [tgt], 'want'); for (const k of kin) slight(w, k, p.id, 0.45, d.id); } } }
+      // Stealing: someone in want, or covetous of what another holds, takes from the best-stocked who is not her own; only if she can face them.
+      const stealBase = DEEDS.STEAL * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
+      if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
+      if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
+        const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
+        if (tgt) { const take = Math.min(1.5, 0.3 * (tgt.store ?? 0)); tgt.store = (tgt.store ?? 0) - take; p.store = Math.min(8, (p.store ?? 0) + take); eased(p, 'goods'); const d = act('steal', p, [tgt], (p.store ?? 0) < 0.4 ? 'need' : 'want'); slight(w, tgt, p.id, 0.2 + 0.3 * c01(take), d.id); } }
+      // Striking: from a grudge or a wish to stand above, at one she can beat (by standing); it hurts, and who she hurt does not forget.
+      const strikeBase = DEEDS.INJURE * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
+      if (strikeRoll < strikeBase && strikeRoll >= strikeBase * (1 - restraint(w, p, 'injure'))) held(p, lead, 0.05 * wants[lead]);
+      if (strikeRoll < strikeBase * (1 - restraint(w, p, 'injure'))) {
+        const mine = standingOf(w, p), tgt = here.filter(q => q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && standingOf(w, q) < mine + 0.05).sort((a, b) => (lead === 'revenge' ? grudgeOf(p, b.id) - grudgeOf(p, a.id) : standingOf(w, b) - standingOf(w, a)))[0];
+        if (tgt && (lead === 'standing' || grudgeOf(p, tgt.id) > 0.2)) { tgt.health = Math.max(0.05, (tgt.health ?? 1) - 0.3 * (0.5 + c01(mine - standingOf(w, tgt)))); eased(p, lead); const d = act('injure', p, [tgt], lead === 'revenge' ? 'spite' : 'rank'); harmed(w, tgt, 0.4, `person:${p.id}`); slight(w, tgt, p.id, 0.4, d.id); } }
     }
     // The character of the place, from what presses on it and what its people are like (tight where threat is high, and where its people are cautious and bound to one another).
     const threat = c01(0.5 * c01(e.pain / 3) + 0.3 * c01(2 * e.pred) + 0.4 * c01(2 * here.filter(sick).length / Math.max(1, here.length))), mean = (l: 'cohesion' | 'memory' | 'sensing') => here.length ? here.reduce((t, q) => t + express(w, q, l), 0) / here.length : 0.5;
@@ -89,10 +110,10 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       let n = md.norms.find(x => x.siteId === siteId && x.kind === d.kind);
       const care = watchers.length ? watchers.reduce((t, q) => t + express(w, q, 'cohesion'), 0) / watchers.length : 0.5;
       if (!n) { n = { id: `norm:${siteId}:${d.kind}`, siteId, kind: d.kind, since: tick, by: touched[0]?.id ?? d.actor, strength: 0, times: 0, chain: [{ t: tick, e: 'origin', actor: d.actor, by: touched.map(x => x.id).slice(0, 4) }] }; md.norms.push(n);
-        w.records.push({ id: `${n.id}:${tick}`, parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: `the first ${d.kind === 'befoul' ? 'fouling of the water' : d.kind === 'poison' ? 'poisoning' : d.kind === 'infect' ? 'sickness carried' : 'taking of a mate'} found out`, parts: ['tether', 'envelope'], values: { found: 1 },
-          reason: `${actor.name} ${d.kind === 'befoul' ? 'fouled the water' : d.kind === 'poison' ? 'put poison in another\'s food' : d.kind === 'infect' ? 'carried sickness to those who lived close' : 'took another\'s mate'} at ${w.sites.find(s => s.id === siteId)?.name ?? siteId}, and it was found out, and what was said of it then is where the place's custom began.` }); }
+        w.records.push({ id: `${n.id}:${tick}`, parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: `the first ${FIRST[d.kind]} found out`, parts: ['tether', 'envelope'], values: { found: 1 },
+          reason: `${actor.name} ${DOES[d.kind]} at ${w.sites.find(s => s.id === siteId)?.name ?? siteId}, and it was found out, and what was said of it then is where the place's custom began.` }); }
       // How it is met: shame first where the place is loose and the doer ordinary, shunning where it is tight, putting right where it can be, putting out where it has gone far.
-      const serious = d.kind === 'poison' || d.kind === 'take' || n.strength >= 0.5, cohe = mean('cohesion');
+      const serious = d.kind === 'poison' || d.kind === 'take' || d.kind === 'injure' || n.strength >= 0.5, cohe = mean('cohesion');
       const options: [Response, number][] = [['ridicule', (0.5 * (1 - tight) + 0.3 * (1 - rank) + 0.1) * (serious ? 0.4 : 1)], ['shun', 0.4 * tight + 0.2 * cohe + 0.05], ['repair', d.kind === 'befoul' || d.kind === 'take' ? 0.3 * cohe + 0.3 * mean('memory') + 0.05 : 0], ['expel', serious ? 0.6 * tight * (0.3 + n.strength) * (1 - rank) : 0.02]];
       const tot = options.reduce((t, o) => t + o[1], 0); let x = u(seed, 'resp', d.id, tick) * tot, resp: Response = 'ridicule'; for (const [k, v] of options) { x -= v; if (x <= 0) { resp = k; break; } }
       d.response = resp; let gain = DEEDS.CONDEMN * (0.4 + care); (n.chain ??= []).push({ t: tick, e: 'found', resp, actor: d.actor }); if (n.chain.length > 60) n.chain.splice(1, 1);
