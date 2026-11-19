@@ -102,5 +102,5 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
 /** What her days have come to mean to her, said in her own qualities (native-concepts.ts): the symbol chains, and what each stands for. */
 function conceptAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   if (!CONCEPTS.on || p.diedAt !== undefined) return [];
-  return conceptsOf(w, p).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. That is how I hold it: ${c.gloss}.` }));
+  return conceptsOf(w, p).sort((x, y) => (y.level ?? 0) - (x.level ?? 0) || y.w - x.w).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: c.level ? `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. ${c.level === 2 ? 'I weigh the one against the other and have one word for it' : 'I no longer say it in full'}: ${c.gloss}.` : `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. That is how I hold it: ${c.gloss}.` }));
 }

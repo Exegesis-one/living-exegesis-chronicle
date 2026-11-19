@@ -9,14 +9,15 @@ import { worthOf } from './native-ledger';
 import { bodyPlanOf } from './native-bodyplan';
 import { express } from './native-temperament';
 
-export const CONCEPTS = { on: false };
+export const CONCEPTS = { on: false, CHUNK_AT: 3.0 };
 export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion'] as const;
 export type Axis = typeof AXES[number];
 const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'] };
 export type Rel = 'cause' | 'kin' | 'give' | 'oppose' | 'make' | 'hold';
 export const REL_WORDS: Record<Rel, string> = { cause: 'leads to', kin: 'is bound to', give: 'feeds', oppose: 'strikes at', make: 'turns into', hold: 'holds' };
 export interface Symbol { ref: string; q: number[] }
-export interface Concept { a: string; r: Rel; b: string; v: number; w: number; gloss: string }
+/** level 0: a chain said in full; 1: a chain that has hardened into one symbol (chunk); 2: two chunks that bear on each other, fused into a further symbol. */
+export interface Concept { a: string; r: Rel; b: string; v: number; w: number; gloss: string; level?: 0 | 1 | 2; name?: string }
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const PRIOR: Record<string, Partial<Record<Axis, number>>> = { 'trouble:bitter': { bitter: 0.9, heat: -0.2 }, 'trouble:stringy': { weight: 0.6, motion: -0.5, edge: -0.3 }, 'trouble:spoils': { bitter: 0.5, wet: 0.7, heat: 0.4 }, 'trouble:hunted': { edge: 0.8, motion: 0.8, light: -0.4 }, self: { heat: 0.6, weight: 0.1 }, hurt: { hollow: 0.8, heat: -0.5 } };
 /** How many of the eight qualities this body can sense at all (a lightless people have no bright or dim). */
@@ -50,10 +51,27 @@ export function conceptsOf(w: NativeCivilization, p: NativePerson): Concept[] {
     else if (c.kind === 'kin') out.push({ a: 'self', r: 'hold', b: `person:${c.ref}`, v: 0.7, w: c.weight, gloss: 'my young' });
   }
   for (const f of w.fixations ?? []) if (f.holders[p.id] !== undefined && f.kind === 'fear') out.push({ a: `place:${f.siteId}`, r: 'cause', b: 'hurt', v: -Math.min(1, f.strength), w: f.strength * 2, gloss: `${siteName(w, f.siteId)}, where ${f.origin}` });
-  return out.sort((x, y) => y.w - x.w).slice(0, 6);
+  return harden(w, p, out.sort((x, y) => y.w - x.w).slice(0, 6));
+}
+const RELF: Record<Rel, Partial<Record<Axis, number>>> = { cause: { motion: 0.5 }, kin: { heat: 0.5 }, give: { hollow: -0.5, heat: 0.3 }, oppose: { edge: 0.6, heat: -0.2 }, make: { motion: 0.3, wet: 0.3 }, hold: { weight: 0.5, hollow: 0.3 } };
+const NOUN: Record<Rel, string> = { cause: 'road', kin: 'tie', give: 'gift', oppose: 'blow', make: 'turning', hold: 'keeping' };
+/** Two symbols and the relation between them taken as ONE: the qualities they share are sharpened, and the relation leaves its own mark. */
+export function fuse(a: Symbol, b: Symbol, r: Rel): Symbol { return { ref: `chunk:${a.ref}.${r}.${b.ref}`, q: a.q.map((x, i) => Math.max(-1, Math.min(1, +((x + b.q[i]!) / 2 * 1.3 + (RELF[r][AXES[i]!] ?? 0)).toFixed(2)))) }; }
+const nameFused = (sym: Symbol, noun: string) => nameOf(sym).replace(/ thing$/, ` ${noun}`);
+/** Chains she has met often enough harden into a single symbol of her own; two hardened chains that bear on each other (a gift against a blow) fuse again. Each is one token in place of two or four. */
+function harden(w: NativeCivilization, p: NativePerson, cs: Concept[]): Concept[] {
+  const sym = (c: Concept) => fuse(symbolOf(w, p, c.a), symbolOf(w, p, c.b), c.r);
+  const out = cs.map(c => c.w >= CONCEPTS.CHUNK_AT ? { ...c, level: 1 as const, name: nameFused(sym(c), NOUN[c.r]) } : { ...c, level: 0 as const });
+  const hard = out.filter(c => c.level === 1);
+  for (let i = 0; i < hard.length; i++) for (let j = i + 1; j < hard.length; j++) {
+    const x = hard[i]!, y = hard[j]!; if (x.v * y.v >= 0) continue; // only a gift against a blow, a warmth against a wound
+    const f = fuse(sym(x), sym(y), 'oppose'); out.push({ a: x.name!, r: 'oppose', b: y.name!, v: (x.v + y.v) / 2, w: Math.min(x.w, y.w), gloss: `${x.gloss}, set against ${y.gloss}`, level: 2, name: nameFused(f, 'weighing') }); return out.sort((m, n) => n.w - m.w).slice(0, 7);
+  }
+  return out;
 }
 /** How she would say it, in the idiom of her own qualities: the symbols named by what they feel like, joined by the relation. */
 export function sayConcept(w: NativeCivilization, p: NativePerson, c: Concept): string {
+  if (c.name) return c.name;
   const a = symbolOf(w, p, c.a), b = symbolOf(w, p, c.b), tone = c.v > 0.5 ? 'gladly ' : c.v < -0.5 ? 'without mercy ' : '';
   return `${nameOf(a)} ${tone}${REL_WORDS[c.r]} ${nameOf(b)}`;
 }
