@@ -16,6 +16,7 @@ import { note } from './native-log';
 import { willOf, resentOf } from './native-psyche';
 import { slight } from './native-grievance';
 
+import { lawKept } from './native-keeps';
 export const LOGIC = ['defer', 'cite', 'count'] as const, RHETORIC = ['tell', 'ethos', 'pathos', 'coalition'] as const, MOVES = [...LOGIC, ...RHETORIC] as const;
 export const isRhetoric = (m: string) => (RHETORIC as readonly string[]).includes(m);
 export const DISCOVER = 0.35, RULE_SHARE = 0.6, RULE_RATE = 0.5, RULE_USES = 12, RULE_END_SHARE = 0.3, RULE_EVERY = 32, CHAIN_AT = 1;
@@ -154,7 +155,7 @@ export function formRules(w: NativeCivilization) {
     for (const m of moves) {
       const hold = here.filter(p => (p.argue?.[m]?.n ?? 0) >= 3), n = hold.reduce((a, p) => a + p.argue![m]!.n, 0), ok = hold.reduce((a, p) => a + p.argue![m]!.ok, 0), share = hold.length / here.length;
       const cur = rules.find(x => x.siteId === s.id && x.move === m && !x.until);
-      if (cur && share < RULE_END_SHARE) cur.until = w.ticks;
+      if (cur && share < RULE_END_SHARE && !lawKept(w, s.id, m)) cur.until = w.ticks;
       else if (!cur && share >= RULE_SHARE && n >= RULE_USES && ok / n >= RULE_RATE) {
         rules.push({ id: `rule:${w.ticks}:${s.id}:${m}`, move: m, siteId: s.id, tick: w.ticks, uses: 0, ok: 0 });
         w.records.push({ id: `rule:${w.ticks}:${s.id}:${m}`, parents: [s.id, ...hold.slice(0, 3).map(p => p.id)], step: w.ticks, domain: 'usage', process: `a way of settling disputes over texts became a rule (${m})`,
@@ -175,7 +176,7 @@ export function composeLaw(w: NativeCivilization, a: NativePerson, r: () => numb
 /** Hearing a law: the way goes into the hearer's own repertoire with a little standing, as far as they trust it. */
 export function hearLaw(w: NativeCivilization, h: NativePerson, t: CodexText, r: () => number): number {
   const lens = lensOf(w, h); bump(w, h, 'law', h.bornAt !== undefined ? 2 : 1);
-  if (!t.rule || r() >= 0.5 + 0.5 * lens.credulity) return 0;
+  if (!t.rule || r() >= (lawKept(w, h.siteId, t.rule) ? 1 : 0.5 + 0.5 * lens.credulity)) return 0;
   const g = repertoire(h); let taught = 0;
   for (const m of t.rule.split('+')) if (!g[m]) { game(w, h, m, 2, 1); taught++; }
   return taught;

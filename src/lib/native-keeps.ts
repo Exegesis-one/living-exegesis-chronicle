@@ -9,7 +9,7 @@ import { disposition } from './native-temperament';
 import { LEARNING_PERIOD } from './native-power';
 
 export const KEEP = { on: false, P: 0.08, LEARN: 0.3, STEADY: 0.3 };
-export interface Keep { id: string; siteId: string; medium: MediumKind; content: ContentKind; by: string; tick: number; marks: number; readers: Record<string, number>; expires: number }
+export interface Keep { id: string; siteId: string; medium: MediumKind; content: ContentKind; by: string; tick: number; marks: number; /** for a law: the rule it sets down */ rule?: string; readers: Record<string, number>; expires: number }
 const u = (seed: number, tag: string, id: string, t: number) => (hash(`${seed}:${tag}:${id}:${t}`) % 100000) / 100000;
 
 export function stepKeeps(w: NativeCivilization, tick: number) {
@@ -30,9 +30,11 @@ export function stepKeeps(w: NativeCivilization, tick: number) {
       if (keeps.some(k => k.siteId === siteId && k.medium === f.medium && k.content === f.content)) continue;
       if (f.content !== 'count' && !(w.codex ?? []).some(t => t.kind === f.content && t.siteId === siteId)) continue;
       if (u(seed, 'keep', `${siteId}:${f.medium}:${f.content}`, tick) >= Math.min(0.5, KEEP.P * f.pull)) continue;
-      const maker = mates.reduce((a, p) => disposition(p, 'manipulation') + disposition(p, 'memory') > disposition(a, 'manipulation') + disposition(a, 'memory') ? p : a, mates[0]!);
+      const lawText = f.content === 'law' ? (w.codex ?? []).find(t => t.kind === 'law' && t.siteId === siteId && !keeps.some(k => k.content === 'law' && k.rule === t.rule && k.siteId === siteId)) : undefined;
+      if (f.content === 'law' && !lawText) continue;
+      const author = lawText ? mates.find(p => p.id === lawText.author) : undefined, maker = author ?? mates.reduce((a, p) => disposition(p, 'manipulation') + disposition(p, 'memory') > disposition(a, 'manipulation') + disposition(a, 'memory') ? p : a, mates[0]!);
       const m = bb.media.find(x => x.kind === f.medium)!, id = `keep:${siteId}:${f.medium}:${f.content}:${tick}`;
-      keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
+      keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
       w.records.push({ id, parents: [maker.id], step: tick, domain: 'usage', process: 'a record kept', parts: ['hand'], values: { marks: f.items * f.marksPerLine, pull: f.pull },
         reason: `${maker.name} put the ${f.content === 'count' ? 'count' : f.content + 's of this place'} in ${m.why}: ${f.why}` });
       break;
@@ -43,4 +45,11 @@ export function stepKeeps(w: NativeCivilization, tick: number) {
 export function steadied(w: NativeCivilization, kind: string, siteId: string | undefined, present: (id: string) => boolean): boolean {
   if (!KEEP.on || !siteId) return false;
   return (w.keeps ?? []).some(k => k.siteId === siteId && k.content === kind && Object.keys(k.readers).some(present));
+}
+
+/** A law kept at its place, with someone living there who can read it: the rule it names is held by the record and not only by what most people there happen to do. */
+export function lawKept(w: NativeCivilization, siteId: string, rule?: string): boolean {
+  if (!KEEP.on) return false;
+  const live = new Set(w.people.filter(p => p.diedAt === undefined).map(p => p.id));
+  return (w.keeps ?? []).some(k => k.siteId === siteId && k.content === 'law' && (!rule || !k.rule || k.rule === rule) && Object.keys(k.readers).some(id => live.has(id)));
 }

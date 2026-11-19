@@ -28,7 +28,7 @@ export type ContentKind = 'count' | TextKind;
 export interface Content { kind: ContentKind; items: number; lines: number; /** How much it is performed and taught: what the people turn to it for. */ use: number; /** 0..1: how much of it is lost or mended in the retelling, and how long it has been handed down (in generations). */ risk: number; span: number }
 export function contentsOf(w: NativeCivilization): Content[] {
   const out: Content[] = [], cx = w.codex ?? [], gen = Math.max(1, LEARNING_PERIOD), by = new Map<TextKind, CodexAgg>();
-  for (const t of cx) { const a = by.get(t.kind) ?? { items: 0, lines: 0, use: 0, lost: 0, first: t.tick }; a.items++; a.lines += t.lines.length; a.use += t.performed + t.taught; a.lost += (t.rev?.dropped ?? 0) + (t.rev?.mend ?? 0) + (t.disputed ?? 0); a.first = Math.min(a.first, t.tick); by.set(t.kind, a); }
+  for (const t of cx) { const a = by.get(t.kind) ?? { items: 0, lines: 0, use: 0, lost: 0, first: t.tick }; a.items++; a.lines += t.kind === 'law' ? 1 : t.lines.length; a.use += t.performed + t.taught; a.lost += (t.rev?.dropped ?? 0) + (t.rev?.mend ?? 0) + (t.disputed ?? 0) + (t.kind === 'law' && (w.rules ?? []).some(x => x.move === t.rule && x.siteId === t.siteId && x.until) ? 1 : 0); a.first = Math.min(a.first, t.tick); by.set(t.kind, a); }
   for (const [kind, a] of by) out.push({ kind, items: a.items, lines: a.lines, use: a.use, risk: Math.min(1, a.lost / Math.max(1, a.lines)), span: (w.ticks - a.first) / gen });
   if (w.counting?.tally) out.push({ kind: 'count', items: Object.keys(w.counting.words).length, lines: Object.keys(w.counting.words).length, use: Object.keys(w.counting.tally.holders).length * 20, risk: 0.3, span: (w.ticks - w.counting.tally.since) / gen });
   return out;

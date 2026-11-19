@@ -22,7 +22,8 @@ export function standingOf(w: NativeCivilization, p: NativePerson): number {
   const kin = new Set<string>(); for (const b of w.bonds ?? []) if (!b.endedAt) { if (b.a === p.id) kin.add(b.b); else if (b.b === p.id) kin.add(b.a); }
   for (const q of w.people) if (alive(q) && (q.parentIds?.includes(p.id))) kin.add(q.id);
   let warm = 0, n = 0; for (const q of w.people) if (alive(q) && q.id !== p.id) { warm += Math.max(0, Math.min(1, (aff[`${q.id}>${p.id}`] ?? 0) / 2)); n++; }
-  return 0.4 * (store / (store + 2)) + 0.2 * health + 0.2 * Math.min(kin.size, 5) / 5 + 0.2 * (n ? warm / n : 0);
+  const keeper = (w.keeps ?? []).some(k => k.content === 'law' && k.readers[p.id] !== undefined && k.siteId === p.siteId) ? 0.1 : 0; // one who can read the record of the law where they live is who others come to
+  return keeper + 0.4 * (store / (store + 2)) + 0.2 * health + 0.2 * Math.min(kin.size, 5) / 5 + 0.2 * (n ? warm / n : 0);
 }
 /** A site's yield multiplier for one person: above 1 for the strong when crowded, below 1 for the weak; exactly 1 when uncrowded or alone. */
 export function shareFactor(w: NativeCivilization, p: NativePerson, crowd: number): number {
