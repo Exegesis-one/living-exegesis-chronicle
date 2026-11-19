@@ -25,7 +25,7 @@ export interface WorldMap {
   /** What the water cut from each tile, what it laid there, and where hard rock stands in a face. */
   carved: Float32Array; laid: Float32Array; cliff: Uint8Array;
   covers: readonly Cover[]; layers: readonly Layer[]; temp: Float32Array; rain: Float32Array; climate: Climate;
-  sites: MapSite[]; kinds: MapKind[];
+  sites: MapSite[]; /** how many settlements the world had when this was made */ nsites?: number; kinds: MapKind[];
   at: (x: number, y: number) => { tx: number; ty: number };
 }
 export const COVERS: readonly Cover[] = BIOMES;
@@ -60,7 +60,7 @@ function reliefAt(seed: number, u: number, v: number, c: TerrainCell, S: number)
 }
 
 export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
-  const hit = cache.get(w.descent.radiation.nodes); if (hit && hit.w === size) return hit;
+  const hit = cache.get(w.descent.radiation.nodes); if (hit && hit.w === size && hit.nsites === w.sites.length) return hit; // settlements bud off as a people grow: a map built before they stood is built again
   const t = groundOf(w), cells = t.cells, n = size, N = n * n, seed = w.descent.seed;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const c of cells) { x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); y0 = Math.min(y0, c.y - c.r); y1 = Math.max(y1, c.y + c.r); }
   const sx = (x1 - x0) / n, sy = (y1 - y0) / n, at = (x: number, y: number) => ({ tx: Math.max(0, Math.min(n - 1, Math.floor((x - x0) / sx))), ty: Math.max(0, Math.min(n - 1, Math.floor((y - y0) / sy))) });
@@ -106,7 +106,7 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const landNear = (p: { tx: number; ty: number }) => { if (!seaA[p.ty * n + p.tx]) return p; for (let r = 1; r < n; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = p.tx + dx, y = p.ty + dy; if (x >= 0 && y >= 0 && x < n && y < n && !seaA[y * n + x]) return { tx: x, ty: y }; } return p; };
   const sites: MapSite[] = w.sites.flatMap((s, i) => { const k = cellsFor[i], c = k === undefined ? undefined : cells[k]; if (!c) return []; const p = landNear(at(c.x, c.y)); return [{ id: s.id, name: s.name, tx: p.tx, ty: p.ty, cell: c.id }]; });
   const kinds: MapKind[] = [...placed.values()].filter(p => p.node.extinctAt === undefined).map(p => { const q = at(p.x, p.y); return { id: p.node.id, niche: p.node.niche, tx: q.tx, ty: q.ty, cell: p.cell }; });
-  const map: WorldMap = { w: n, h: n, seaLevel, height, wet, acc: accA, cell: cellA, cover, sea: seaA, river, strata, carved: eroded?.carved ?? new Float32Array(N), laid: eroded?.laid ?? new Float32Array(N), cliff: eroded?.cliff ?? new Uint8Array(N), covers: COVERS, layers: LAYERS, temp: clim.temp, rain: clim.rain, climate: clim, sites, kinds, at };
+  const map: WorldMap = { nsites: w.sites.length, w: n, h: n, seaLevel, height, wet, acc: accA, cell: cellA, cover, sea: seaA, river, strata, carved: eroded?.carved ?? new Float32Array(N), laid: eroded?.laid ?? new Float32Array(N), cliff: eroded?.cliff ?? new Uint8Array(N), covers: COVERS, layers: LAYERS, temp: clim.temp, rain: clim.rain, climate: clim, sites, kinds, at };
   cache.set(w.descent.radiation.nodes, map); return map;
 }
 

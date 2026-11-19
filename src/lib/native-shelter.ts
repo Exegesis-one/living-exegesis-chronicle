@@ -14,7 +14,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf, LAYERS, WOODED, SCRUBBY, GRASSY, coverAt, type WorldMap } from './native-map';
 import { hasAccess } from './native-ecology';
 
-export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
+export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, BUILD: 0.12, JITTER: 3, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
 export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built';
 export interface Shelter { id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number }
 export interface Shelters { tick: number; at: Record<string, Shelter> }
@@ -88,10 +88,15 @@ export function stepShelter(w: NativeCivilization, tick: number) {
     const cands = [...naturalNear(w, m, site.tx, site.ty), ...Object.values(sh.at).filter(s => dist(s, site.tx, site.ty) <= SHELTER.R)];
     const score = (s: Shelter) => { const have = sh.at[s.id] ?? s, kin = alive.filter(q => q.home === s.id && q.id !== p.id && ((w.affinity?.[`${p.id}>${q.id}`] ?? 0) > 0.2 || q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id))).length; return (have.quality * fits(w, s)) - 0.02 * dist(s, site.tx, site.ty) + 0.08 * Math.min(2, kin) - (occ(s.id) >= s.room ? 1 : 0); };
     const ranked = cands.sort((a, b) => score(b) - score(a)), pick = u(w.descent.seed, 'try', p.id, tick) < SHELTER.EXPLORE ? ranked[Math.floor(u(w.descent.seed, 'tryi', p.id, tick) * Math.min(ranked.length, 4))] : ranked[0];
-    if (pick && score(pick) > 0.1) { const s = (sh.at[pick.id] ??= { ...pick, since: tick }); p.home = s.id; if (!s.by.includes(p.id)) s.by.push(p.id); continue; }
-    // Nothing fit to settle in: she piles and props what she can where she is, if she has the hands for it.
-    const mats = materialsAt(m, site.tx, site.ty); if (!mats.length || u(w.descent.seed, 'mk', p.id, tick) > 0.3) continue;
-    const id = `shelter:built:${p.id}:${tick}`; sh.at[id] = { id, kind: 'built', tx: site.tx, ty: site.ty, quality: BASE.built.q, room: BASE.built.room, opening: Math.min(1, mySize(w) + 0.1), features: [], materials: [], by: [p.id], since: tick }; p.home = id;
+    // Crowded or poor: where the best she can find is full or draughty, she may make her own beside it, if there is something to make it of; the more edge and binding the people have, the likelier.
+    const mats = materialsAt(m, site.tx, site.ty), have = pick ? (sh.at[pick.id] ?? pick) : undefined, crowded = !have || occ(have.id) >= have.room || have.quality < 0.4;
+    const hands = 0.35 + 0.35 * Math.min(1, yieldOf(w, 'separating') / 0.4) + 0.3 * Math.min(1, yieldOf(w, 'interlaced') / 0.4);
+    if (pick && score(pick) > 0.1 && !(crowded && mats.length && u(w.descent.seed, 'bld', p.id, tick) < SHELTER.BUILD * hands)) { const s = (sh.at[pick.id] ??= { ...pick, since: tick }); p.home = s.id; if (!s.by.includes(p.id)) s.by.push(p.id); continue; }
+    // Nothing fit to settle in, or nothing with room: she piles and props what she can, a little way off, so a settlement spreads over the ground.
+    if (!mats.length || (!crowded && u(w.descent.seed, 'mk', p.id, tick) > 0.3)) continue;
+    const jx = Math.round((u(w.descent.seed, 'jx', p.id, tick) - 0.5) * 2 * SHELTER.JITTER), jy = Math.round((u(w.descent.seed, 'jy', p.id, tick) - 0.5) * 2 * SHELTER.JITTER), bx = Math.max(1, Math.min(m.w - 2, site.tx + jx)), by = Math.max(1, Math.min(m.h - 2, site.ty + jy));
+    if (m.sea[by * m.w + bx] || m.river[by * m.w + bx]) continue;
+    const id = `shelter:built:${p.id}:${tick}`; sh.at[id] = { id, kind: 'built', tx: bx, ty: by, quality: BASE.built.q, room: BASE.built.room, opening: Math.min(1, mySize(w) + 0.1), features: [], materials: [], by: [p.id], since: tick }; p.home = id;
   }
   // Improve what is occupied.
   for (const s of Object.values(sh.at)) {
