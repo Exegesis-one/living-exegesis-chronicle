@@ -29,7 +29,9 @@ export function symbolOf(w: NativeCivilization, p: NativePerson, ref: string): S
   const base = AXES.map((a, i) => !can[i] ? 0 : pri[a] ?? (known ? 0.3 : 1) * (2 * u(s, 'q', ref, a) - 1));
   // each person's own bent: the same thing feels a little different to each, more so to the less exact
   const fuzz = 0.5 * (0.75 - 0.5 * express(w, p, 'flexibility'));
-  return { ref, q: base.map((x, i) => !can[i] ? 0 : +Math.max(-1, Math.min(1, x + fuzz * (u(p.id, 'bent', ref, AXES[i]!) - 0.5))).toFixed(2)) };
+  // what she feels colours how everything feels to her: hunger hollows, a held-back wish to pay back sharpens, a good mood warms and a bad one sours, guilt weighs
+  const hungry = 1 - (p.store ?? 0) / ((p.store ?? 0) + 2), mood = p.mood ?? 0, tint: Partial<Record<Axis, number>> = { hollow: 0.35 * hungry, edge: 0.4 * (p.pent?.revenge ?? 0), heat: 0.3 * mood, bitter: 0.3 * Math.max(0, -mood), weight: 0.4 * (p.guilt ?? 0) };
+  return { ref, q: base.map((x, i) => !can[i] ? 0 : +Math.max(-1, Math.min(1, x + (tint[AXES[i]!] ?? 0) + fuzz * (u(p.id, 'bent', ref, AXES[i]!) - 0.5))).toFixed(2)) };
 }
 /** Two qualities that mark a symbol most, as the words a person would use ("the cold still thing"). */
 export function nameOf(sym: Symbol): string {
