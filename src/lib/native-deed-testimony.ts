@@ -5,6 +5,8 @@ import { testimonyLens } from './native-testimony';
 import { hash } from './library';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
+import { ruleOf } from './native-property';
+import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
 const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness', steal: 'took what another had stored', injure: 'struck another down' };
@@ -20,7 +22,7 @@ function closing(w: NativeCivilization, p: NativePerson, r: number): string {
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
-  const md = w.mores, out: DeedAccount[] = []; if (!md) return fixationAccounts(w, p);
+  const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p)];
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
@@ -48,7 +50,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${kept}${shift}${inner}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
     void elder;
   }
-  return [...out, ...fixationAccounts(w, p)];
+  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p)];
 }
 export type { Deed, Norm };
 
@@ -60,4 +62,25 @@ function fixationAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[]
     const why = f.kind === 'fear' ? (saw ? `I was there when ${f.origin}, and I have not forgotten.` : 'Many died here once, I was told, and since then it has been so.') : (saw ? 'It began with me, after a good season; I have not dared stop.' : start && start.diedAt === undefined ? `It began with ${start.name}, after a good season.` : 'No one now living knows why; it was always done.');
     out.push({ id: f.id, role: 'told', text: `At ${at} we ${f.response}. ${why} ${closing(w, p, r)}` });
   } return out;
+}
+
+const GROUND: Record<string, string> = { eldest: 'to the eldest', youngest: 'to the youngest', sameSex: 'from like to like', mate: 'to the mate', carer: 'to the one who cared', household: 'to the household', commons: 'among the living', grave: 'with the dead' };
+/** What she knows of what the dead left: what came to her, what she was passed over for, and how her place passes things on. */
+function inheritanceAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  const out: DeedAccount[] = [], est = w.property?.estates ?? [], r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000;
+  const got = [...est].reverse().find(e => e.heirs.some(h => h.id === p.id)), passed = [...est].reverse().find(e => e.contested?.includes(p.id)), rule = ruleOf(w, p.siteId);
+  if (got) out.push({ id: got.id + ':got', role: 'told', text: `When ${nameOf(w, got.from)} died, what ${got.from === p.id ? 'I' : 'they'} held came ${got.ground === 'grave' ? 'to no one' : got.heirs.length > 1 ? 'to several of us, and I had a share' : 'to me'}, ${GROUND[got.ground]}. ${closing(w, p, r(got.id))}` });
+  if (passed) out.push({ id: passed.id + ':passed', role: 'hurt', text: `When ${nameOf(w, passed.from)} died I was as near as the one who was given it, and I was passed over. I have not forgotten who it went to. ${closing(w, p, r(passed.id))}` });
+  if (rule && rule.n >= 3 && !got && !passed) out.push({ id: `rule:${p.siteId}`, role: 'told', text: `At ${siteOf(w, p.siteId)} what a person leaves goes ${rule.label}. It was not decided; it is what was done each time, and so it is done. ${closing(w, p, r('rule'))}` });
+  return out;
+}
+const WANT: Record<Desire, string> = { mate: 'a mate of my own', goods: 'more than I have', revenge: 'to pay back what was done to me', standing: 'to be above the rest', belong: 'to be among them and not put out' };
+/** What she wants most now, and what she has held back that has not gone away. */
+function desireAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  if (p.diedAt !== undefined) return [];
+  const here = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), adults = here.filter(q => q.bornAt === undefined || w.ticks - q.bornAt > 600), wants = desiresOf(w, p, here, adults), pull = pullOf(p, wants), r = (hash(`${w.descent.seed}:${p.id}:want`) % 1000) / 1000;
+  const lead = DESIRES.reduce((b, d) => (pull[d] > pull[b] ? d : b), DESIRES[0]!), held = DESIRES.find(d => (p.pent?.[d] ?? 0) > 0.1);
+  if (wants[lead] < 0.25) return [];
+  const text = held ? `What I want is ${WANT[held]}, and I have kept it down, and it has not gone. ${closing(w, p, r)}` : `What I want most is ${WANT[lead]}. I do not say so to everyone. ${closing(w, p, r)}`;
+  return [{ id: `want:${p.id}`, role: 'told', text }];
 }
