@@ -36,9 +36,9 @@ export const CLOSE: Record<string, string[]> = {
   harmonizing: ['It is well that it ended as it did.', 'In the end it settled, and that is good.', 'We are whole again, more or less.', 'It came out gently enough.', 'Things are mended, and I am glad.', 'Let it lie now; it has found its place.', 'What is done has made peace with itself.', 'We have come through it together.'],
   hermeneutical: ['So it is told, and so we keep it.', 'I give it as it was given to me.', 'This is how it was handed down.', 'It is in the telling that it lives.', 'I say it the way I heard it said.', 'Hold it as I hold it, and pass it on.', 'What it means is in how we tell it.', 'The old ones told it so, and I do not change their words.'],
 };
-export const NORM_FRAME: ((at: string, not: string) => string)[] = [
-  (at, not) => `At ${at} we do not ${not}.`, (at, not) => `Here at ${at}, none of us will ${not}.`, (at, not) => `It is not done at ${at}, to ${not}.`,
-  (at, not) => `We of ${at} leave off ${not.replace(/^(\w+)/, '$1ing')}.`, (at, not) => `${at} does not ${not}, and that is all.`, (at, not) => `To ${not}, at ${at}? No.`,
+export const NORM_FRAME: ((at: string, neg: string, bare: string) => string)[] = [
+  (at, neg) => `At ${at} we ${neg}.`, (at, _n, bare) => `Here at ${at}, none of us will ${bare}.`, (at, _n, bare) => `It is not done at ${at}, to ${bare}.`,
+  (at, _n, bare) => `At ${at}, to ${bare} is left undone.`, (at, _n, bare) => `Among us at ${at}: no ${bare}.`, (at, _n, bare) => `To ${bare}, at ${at}? No.`,
 ];
 export const NORM_STRONG = ['No one here would think of it.', 'It does not cross anyone\'s mind.', 'A child knows it before she can walk.', 'It is simply not a thing.', 'We would sooner not speak of the doing.'];
 export const NORM_WEAK = ['Most keep to it.', 'Mostly it holds.', 'It is kept, though not by all.', 'The most of us keep it, and the rest are watched.', 'It holds when people remember it.'];
@@ -46,3 +46,50 @@ export const NORM_FORGOTTEN = ['Why, no one now living saw it begin; we keep it 
 export const NORM_INNER = ['I do not need them to tell me.', 'It is in me already.', 'I would stop myself before anyone spoke.', 'I carry the watching inside.'];
 export const WANT_FRAME: ((x: string) => string)[] = [x => `What I want most is ${x}. I do not say so to everyone.`, x => `${x[0]!.toUpperCase()}${x.slice(1)}: that is what I would have. I keep it close.`, x => `If I am asked, I do not say it, but I want ${x}.`, x => `There is one thing I want, ${x}, and I tell few.`, x => `Under everything else is wanting ${x}.`, x => `I would give much for ${x}. I do not say so.`];
 export const WANT_HELD: ((x: string) => string)[] = [x => `What I want is ${x}, and I have kept it down, and it has not gone.`, x => `I have pressed down the wish for ${x}. It does not stay pressed.`, x => `${x[0]!.toUpperCase()}${x.slice(1)}. I put it away and it comes back each season.`, x => `Wanting ${x} did not leave when I told it to.`];
+
+// ---- Clause grammar: word choice and order, per place and lineage -------------------------------------------------------------
+// A telling of a deed is built from parts (who, did, to what, where, why) and arranged the way THIS person's people arrange them: which word they use for the doing and the thing, whether the doer or the deed comes first, whether the verb sits before or after what it acts on, how a refusal is marked, whether "I" is dropped, whether the place comes first. Each is a habit that passes down like the sayings above, so settlements and lineages come to speak differently even in the same language, as dialects do. The rendering is English because the page is; the arrangement is the people's own.
+type Kind = 'befoul' | 'poison' | 'infect' | 'take' | 'steal' | 'injure';
+export const VERBS: Record<Kind, { v: [string, string][]; o: string[] }> = {
+  befoul: { v: [['foul', 'fouled'], ['spoil', 'spoiled'], ['dirty', 'dirtied'], ['sour', 'soured'], ['taint', 'tainted']], o: ['the water', 'the drinking-water', 'what all drink', 'the place we draw from'] },
+  poison: { v: [['poison', 'poisoned'], ['spike', 'spiked'], ['dose', 'dosed'], ['sicken', 'sickened']], o: ['another\'s food', 'another\'s bowl', 'a neighbour\'s meal', 'what another would eat'] },
+  infect: { v: [['carry sickness to', 'carried sickness to'], ['bring sickness among', 'brought sickness among'], ['spread the sickness to', 'spread the sickness to'], ['sicken', 'sickened']], o: ['those who live close', 'the well ones', 'the next household', 'everyone nearby'] },
+  take: { v: [['take', 'took'], ['lure away', 'lured away'], ['win', 'won'], ['steal', 'stole']], o: ['another\'s mate', 'one already bonded', 'what was another\'s by bond', 'a partner not free'] },
+  steal: { v: [['take', 'took'], ['lift', 'lifted'], ['carry off', 'carried off'], ['pocket', 'pocketed'], ['help oneself to', 'helped themselves to']], o: ['what another had stored', 'another\'s store', 'the stored food of another', 'what was laid by'] },
+  injure: { v: [['strike down', 'struck down'], ['hurt', 'hurt'], ['beat', 'beat'], ['wound', 'wounded'], ['lay low', 'laid low']], o: ['another', 'a neighbour', 'one of us', 'someone near'] },
+};
+/** A people whose speech has few thing-words: the deed is an event with a doer as one of its causes. */
+export const PROCS: Record<Kind, string[]> = {
+  befoul: ['a fouling of the drinking', 'a souring where the water runs', 'a spoiling of what is drunk'], poison: ['a sickening in the eating', 'a dosing of the meal', 'a spiking of what is eaten'],
+  infect: ['a spreading of sickness among the near', 'a sickness passing close by', 'a carrying of illness to the next fire'], take: ['a drawing-away of a bond', 'a taking of the pairing', 'a winning of one already joined'],
+  steal: ['a lifting of what was laid by', 'a taking from the store', 'a carrying-off of the keeping'], injure: ['a striking down', 'a hurting among us', 'a laying low'],
+};
+export const ORDERS = ['SOV', 'SOV', 'SOV', 'SOV', 'SVO', 'SVO', 'SVO', 'SVO', 'VSO', 'VSO', 'VOS', 'OVS', 'OSV'];
+export interface Gram { proc: boolean; order: string; objFirst: boolean; neg: number; drop: number; place: number; why: number }
+export function gramOf(w: NativeCivilization, p: NativePerson): Gram {
+  const order = ORDERS[idiom(w, p, 'order', ORDERS.length)]!; return { proc: idiom(w, p, 'proc', 8) === 0, order, objFirst: order.indexOf('O') < order.indexOf('V'), neg: idiom(w, p, 'neg', 4), drop: idiom(w, p, 'drop', 3), place: idiom(w, p, 'place', 2), why: idiom(w, p, 'why', 2) };
+}
+const cap = (s: string) => s.replace(/^\S/, c => c.toUpperCase());
+const WHYS: Record<string, string[]> = { spite: ['out of spite', 'from spite', 'in spite'], careless: ['out of carelessness', 'for lack of care', 'carelessly'], want: ['for want of a mate', 'wanting a mate', 'from the want of a mate'], need: ['out of need', 'from need', 'being in need'], rank: ['to be above the rest', 'to stand over the others', 'for standing'] };
+const wordOf = (w: NativeCivilization, p: NativePerson, kind: Kind, k: 'v' | 'o'): any => { const pool = VERBS[kind][k] as any[]; return pool[idiom(w, p, `${k}:${kind}`, pool.length)]; };
+/** A deed as this person's people would put it: "I fouled the water at X, out of spite" in her order and words. mid: a clause inside a sentence (no capital). */
+export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: string, at?: string, motive?: string, mid = false): string {
+  if (!(kind in VERBS)) return `${who} did something at ${at ?? 'here'}`;
+  const g = gramOf(w, p);
+  if (g.proc) { const pool = PROCS[kind as Kind], ev = pool[idiom(w, p, `proc:${kind}`, pool.length)]!; const t = `there was ${ev}${at ? ` at ${at}` : ''}, through ${who === 'I' ? 'me' : who}`; return mid ? t : cap(t); }
+  const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[1], o = wordOf(w, p, kind as Kind, 'o') as string;
+  const subj = who === 'I' && g.drop === 2 ? '' : who, parts: Record<string, string> = { S: subj, V: v, O: o };
+  let s = g.order.split('').map(c => parts[c]).filter(Boolean).join(' ');
+  const why = motive && WHYS[motive] ? WHYS[motive]![idiom(w, p, `whyw:${motive}`, WHYS[motive]!.length)]! : '';
+  if (at) s = g.place === 1 ? `at ${at}, ${s}` : `${s} at ${at}`;
+  if (why) s = g.why === 1 ? `${why}, ${s}` : `${s}, ${why}`;
+  return mid ? s : cap(s);
+}
+/** What a place does not do, in a person's own arrangement: [full negated phrase after "we", the bare phrase]. */
+export function negVp(w: NativeCivilization, p: NativePerson, kind: string, fallback: string): { neg: string; bare: string } {
+  if (!(kind in VERBS)) return { neg: `do not ${fallback}`, bare: fallback };
+  const g = gramOf(w, p); if (g.proc) { const pool = PROCS[kind as Kind]; return { neg: `let there be no ${pool[idiom(w, p, `proc:${kind}`, pool.length)]!.replace(/^an? /, '')}`, bare: '' }; }
+  const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[0], o = wordOf(w, p, kind as Kind, 'o') as string, bare = g.objFirst ? `${o} ${v}` : `${v} ${o}`;
+  const neg = g.objFirst ? `${o} ${v} not` : [`do not ${v} ${o}`, `never ${v} ${o}`, `${v} not ${o}`, `will not ${v} ${o}`][g.neg]!;
+  return { neg, bare };
+}

@@ -6,7 +6,7 @@ import { hash } from './library';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
-import { turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
+import { ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
@@ -30,15 +30,15 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     if (d.actor === p.id) {
       if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + MET.accuse + '.' : ''} ${cl}` });
       else if (!d.found && !d.hidden) out.push({ id: d.id, role: 'doer', text: r(d.id + 'c') < 0.5 ? `I ${NOT[d.kind] ? NOT[d.kind].replace(/^(\w+)/, '$1') : ''}${d.motive ? ', ' + (WHY[d.motive] ?? '') : ''}, at ${at}, and no one has asked me about it. I do not mean to say.` : `Something was done at ${at}, and I will not say by whom.` });
-      else if (d.hidden && !d.found) out.push({ id: d.id, role: 'doer', text: `I ${what} at ${at}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}. Those who knew kept it quiet. It has not been spoken of since, and I have not spoken of it either.` });
-      else if (d.response === 'expel') out.push({ id: d.id, role: 'put-out', text: `I was put out of ${at} for it. I ${what}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}. ${cl}` });
-      else out.push({ id: d.id, role: 'doer', text: `I ${what} at ${at}${d.motive && d.motive !== 'illness' ? ', ' + WHY[d.motive] : ''}, and it was found out. They ${MET[d.response ?? 'ridicule']}. ${cl}` });
+      else if (d.hidden && !d.found) out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}. Those who knew kept it quiet. It has not been spoken of since, and I have not spoken of it either.` });
+      else if (d.response === 'expel') out.push({ id: d.id, role: 'put-out', text: `I was put out of ${at} for it. ${ren(w, p, 'I', d.kind, undefined, d.motive)}. ${cl}` });
+      else out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}, and it was found out. They ${MET[d.response ?? 'ridicule']}. ${cl}` });
     } else if (d.victims.includes(p.id)) {
-      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${who} ${what} at ${at}, and it fell on me. Those around me knew and said nothing. ${cl}` : `${who} ${what} at ${at}, and it fell on me. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : 'No one has answered for it.'} ${cl}` });
+      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${ren(w, p, who, d.kind, at)}, and it fell on me. Those around me knew and said nothing. ${cl}` : `${ren(w, p, who, d.kind, at)}, and it fell on me. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : 'No one has answered for it.'} ${cl}` });
     } else if (d.victims.some(v => kin(w.people.find(x => x.id === v))) && d.kind !== 'infect') {
-      out.push({ id: d.id, role: 'kin', text: `${who} ${what} at ${at}, and it fell on one of mine. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
+      out.push({ id: d.id, role: 'kin', text: `${ren(w, p, who, d.kind, at)}, and it fell on one of mine. ${d.found ? `The place ${MET[d.response ?? 'ridicule']}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
     } else if (d.found && d.siteId === p.siteId && d.kind !== 'infect' && actor && r(d.id + 's') < 0.6) {
-      out.push({ id: d.id, role: 'saw', text: `I saw how it went at ${at} when ${who} ${what}. The place ${MET[d.response ?? 'ridicule']}. ${cl}` });
+      out.push({ id: d.id, role: 'saw', text: `I saw how it went at ${at} when ${ren(w, p, who, d.kind, undefined, undefined, true)}. The place ${MET[d.response ?? 'ridicule']}. ${cl}` });
     }
   }
   for (const n of md.norms) {
@@ -47,7 +47,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     const g = genealogyOf(w, n), kept = g.forgotten ? turn(w, p, 'forgot', NORM_FORGOTTEN, r(n.id + 'f')) + ' ' : first ? (young ? `I was told it began with ${first.name}. ` : `It began in my time, with ${first.name}. `) : '';
     const shift = g.eras.length > 1 && g.eras[0]!.function && g.eras[g.eras.length - 1]!.function && g.eras[0]!.function !== g.eras[g.eras.length - 1]!.function ? `It was once ${g.eras[0]!.function}; now it is ${g.eras[g.eras.length - 1]!.function}. ` : '';
     const inner = (p.guilt ?? 0) > 0.25 ? turn(w, p, 'inner', NORM_INNER, r(n.id + 'i')) + ' ' : '';
-    out.push({ id: n.id, role: young ? 'raised' : 'told', text: `${turn(w, p, 'normframe', NORM_FRAME, r(n.id + 'n'))(siteOf(w, n.siteId), NOT[n.kind]!)} ${kept}${shift}${inner}${n.strength > 0.6 ? turn(w, p, 'strong', NORM_STRONG, r(n.id + 's')) : turn(w, p, 'weak', NORM_WEAK, r(n.id + 'w'))} ${closing(w, p, r(n.id))}`.replace(/ +/g, ' ').trim() });
+    out.push({ id: n.id, role: young ? 'raised' : 'told', text: `${(() => { const v = negVp(w, p, n.kind, NOT[n.kind]!); return (v.bare ? turn(w, p, 'normframe', NORM_FRAME, r(n.id + 'n')) : NORM_FRAME[0]!)(siteOf(w, n.siteId), v.neg, v.bare); })()} ${kept}${shift}${inner}${n.strength > 0.6 ? turn(w, p, 'strong', NORM_STRONG, r(n.id + 's')) : turn(w, p, 'weak', NORM_WEAK, r(n.id + 'w'))} ${closing(w, p, r(n.id))}`.replace(/ +/g, ' ').trim() });
     void elder;
   }
   return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p)];
