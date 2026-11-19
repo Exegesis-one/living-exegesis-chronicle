@@ -1,19 +1,1068 @@
 {
  "from": 1,
- "to": 8,
+ "to": 40,
  "viable": [
   1,
   2,
   3,
   4,
   5,
+  6,
   7,
-  8
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40
  ],
- "rejected": [
-  {
-   "seed": 6,
-   "why": "No ingestor lineage met the joint sensing, memory, manipulation and coordination criterion."
+ "rejected": [],
+ "substrate": {
+  "1": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "2": {
+   "hands": 0.3333333333333333,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.5444904217144163,
+   "fingers": 2,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "3": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.5167953615205345,
+   "room": 0.8333333333333333,
+   "score": 0.6947124315496892,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "4": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.7888743227637838,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "5": {
+   "hands": 1,
+   "senses": 0.6666666666666666,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.7245968784355373,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "6": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 135,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "7": {
+   "hands": 0.25,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.4983001883127487,
+   "fingers": 3,
+   "arms": 1,
+   "channels": [
+    "voice",
+    "sign",
+    "touch"
+   ],
+   "syllables": 60,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "8": {
+   "hands": 0.5,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.6851601597031488,
+   "fingers": 2,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "9": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "10": {
+   "hands": 0.75,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.8262721672938308,
+   "fingers": 3,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "11": {
+   "hands": 0.6666666666666666,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.7245968784355373,
+   "fingers": 4,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "12": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.8730533902472529,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "13": {
+   "hands": 0.6666666666666666,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.5167953615205345,
+   "room": 0.8333333333333333,
+   "score": 0.6414793373677843,
+   "fingers": 4,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "14": {
+   "hands": 0.5,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.6851601597031488,
+   "fingers": 2,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "15": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "16": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.7888743227637838,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "17": {
+   "hands": 0.3333333333333333,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.5444904217144163,
+   "fingers": 2,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "18": {
+   "hands": 0.75,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.7962259066649642,
+   "fingers": 3,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "19": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "20": {
+   "hands": 0.5,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.6851601597031488,
+   "fingers": 2,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "21": {
+   "hands": 0.75,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.7962259066649642,
+   "fingers": 3,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "22": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.8730533902472529,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "23": {
+   "hands": 0.5,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.6588078458684123,
+   "fingers": 2,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 135,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "24": {
+   "hands": 0.3333333333333333,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.5892556509887896,
+   "fingers": 2,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "25": {
+   "hands": 0.6666666666666666,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.7505553499465134,
+   "fingers": 4,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "26": {
+   "hands": 0.25,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.5181262984168156,
+   "fingers": 1,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "27": {
+   "hands": 1,
+   "senses": 0.6666666666666666,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.7794228634059948,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "28": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 135,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "29": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.5167953615205345,
+   "room": 0.8333333333333333,
+   "score": 0.6947124315496892,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "30": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "31": {
+   "hands": 0.16666666666666666,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.4898979485566356,
+   "fingers": 1,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "32": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.8730533902472529,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "33": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.5167953615205345,
+   "room": 0.8333333333333333,
+   "score": 0.6947124315496892,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "34": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "35": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.8730533902472529,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
+  },
+  "36": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.5167953615205345,
+   "room": 0.8333333333333333,
+   "score": 0.6947124315496892,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "37": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 1,
+   "room": 0.8333333333333333,
+   "score": 0.904233868470369,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "38": {
+   "hands": 0.5,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.6588078458684123,
+   "fingers": 3,
+   "arms": 2,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 1000,
+   "founders": 8,
+   "sites": 3,
+   "regime": "glass-static"
+  },
+  "39": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.6834620281872013,
+   "room": 0.8333333333333333,
+   "score": 0.7888743227637838,
+   "fingers": 5,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 99,
+   "mediaKinds": [
+    "pigment",
+    "notch",
+    "knot"
+   ],
+   "lasts": 6,
+   "founders": 8,
+   "sites": 3,
+   "regime": "rapid-weathering"
+  },
+  "40": {
+   "hands": 1,
+   "senses": 1,
+   "voice": 1,
+   "media": 0.8333333333333333,
+   "room": 0.8333333333333333,
+   "score": 0.8730533902472529,
+   "fingers": 4,
+   "arms": 3,
+   "channels": [
+    "voice",
+    "click",
+    "sign",
+    "touch"
+   ],
+   "syllables": 153,
+   "mediaKinds": [
+    "notch",
+    "knot"
+   ],
+   "lasts": 200,
+   "founders": 8,
+   "sites": 3,
+   "regime": "mineralizing-preservation"
   }
- ]
+ }
 }
