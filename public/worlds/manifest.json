@@ -102,44 +102,44 @@
   {
    "seed": 19,
    "ticks": 16384,
-   "people": 222,
+   "people": 271,
    "file": "seed-19.world",
-   "sizeBytes": 9061357
+   "sizeBytes": 10316486
   },
   {
    "seed": 15,
    "ticks": 16384,
-   "people": 265,
+   "people": 223,
    "file": "seed-15.world",
-   "sizeBytes": 11391496
+   "sizeBytes": 9637070
   },
   {
    "seed": 35,
    "ticks": 16384,
-   "people": 158,
+   "people": 179,
    "file": "seed-35.world",
-   "sizeBytes": 7681124
+   "sizeBytes": 9237323
   },
   {
    "seed": 27,
    "ticks": 16384,
-   "people": 170,
+   "people": 73,
    "file": "seed-27.world",
-   "sizeBytes": 7756688
+   "sizeBytes": 9951641
   },
   {
    "seed": 5,
    "ticks": 16384,
-   "people": 206,
+   "people": 265,
    "file": "seed-5.world",
-   "sizeBytes": 8034155
+   "sizeBytes": 14463364
   },
   {
    "seed": 23,
    "ticks": 16384,
-   "people": 226,
+   "people": 210,
    "file": "seed-23.world",
-   "sizeBytes": 11197414
+   "sizeBytes": 11559056
   }
  ]
 }
