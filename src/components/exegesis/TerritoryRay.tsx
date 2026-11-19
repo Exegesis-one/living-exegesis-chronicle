@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import '@/lib/wheel-lock';
+import { installWheelLock } from '@/lib/wheel-lock';
+installWheelLock();
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';

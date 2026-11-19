@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import '@/lib/wheel-lock';
+import { installWheelLock } from '@/lib/wheel-lock';
+installWheelLock();
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { SPR, drawPlaces, type TerrainProps } from './IsoTerrain';
