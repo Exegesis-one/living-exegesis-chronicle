@@ -130,23 +130,23 @@
   {
    "seed": 19,
    "ticks": 16384,
-   "people": 242,
+   "people": 225,
    "file": "seed-19.world",
-   "sizeBytes": 10309702
+   "sizeBytes": 9559596
   },
   {
    "seed": 15,
    "ticks": 16384,
-   "people": 242,
+   "people": 245,
    "file": "seed-15.world",
-   "sizeBytes": 11359038
+   "sizeBytes": 11660805
   },
   {
    "seed": 35,
    "ticks": 16384,
-   "people": 125,
+   "people": 83,
    "file": "seed-35.world",
-   "sizeBytes": 11368056
+   "sizeBytes": 10595165
   }
  ]
 }
