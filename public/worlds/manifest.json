@@ -91,6 +91,20 @@
    "people": 36,
    "file": "seed-17.world",
    "sizeBytes": 2620645
+  },
+  {
+   "seed": 1,
+   "ticks": 4096,
+   "people": 26,
+   "file": "seed-1.world",
+   "sizeBytes": 4084244
+  },
+  {
+   "seed": 19,
+   "ticks": 4608,
+   "people": 72,
+   "file": "seed-19.world",
+   "sizeBytes": 4640788
   }
  ]
 }
