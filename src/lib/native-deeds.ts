@@ -4,6 +4,7 @@
 // she names a cause, and sometimes the one who did it. Where it is found out, those it touched hold a grudge, tell it, and the place condemns it: the condemnation is a norm, which strengthens each time the
 // deed is found again and fades when it is not; enough of it and the doer is put out. Norms travel with bonds and kin between places, so a first deed, and how a place took it, sets what comes after and parts one
 // settlement from the next. The drives, the discovery chances and every rate are engine posits (stated), bounded; the occasions, the doers and the places are read off the world.
+import { CLAIMS, answer, noteClaim } from './native-claims';
 import { desiresOf, leadOf, pullOf, held, eased, fadePent } from './native-desire';
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
@@ -21,7 +22,7 @@ export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TA
 export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure';
 export type Motive = 'spite' | 'careless' | 'want' | 'illness' | 'need' | 'rank';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
-export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string }
+export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string; /** what the doer said when found out, and a lie that was believed and may come out */ said?: 'confessed' | 'denied' | 'blamed' | 'caught'; lie?: true; blamed?: string }
 export interface Link { t: number; e: 'origin' | 'found' | 'carried'; resp?: Response; actor?: string; by?: string[] }
 export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number; /** the custom's own history: the deed it began with and each time it was met (native-genealogy.ts reads this) */ chain?: Link[] }
 /** What a deed leaves owing: the doer to those it fell on (Nietzsche, Second Essay: guilt begins in debt). Paid by putting right, or by her own conscience. */
@@ -106,6 +107,16 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       // Kept quiet: where the doer's kin are many or her standing high, a place that would rather not know closes over it; the hurt keep it, and it may come out later.
       if (!d.hidden && u(seed, 'hide', d.id, tick) < c01(0.15 + 0.5 * kinShare + 0.3 * rank) * (1 - 0.6 * tight) * 0.9) { d.hidden = true; d.response = 'hide';
         w.records.push({ id: d.id + ':hid', parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: 'a deed kept quiet', parts: ['envelope'], values: { kin: kinShare, standing: rank }, reason: `Those who knew of what ${actor.name} had done kept it among themselves, her kin being many or her word weighing, and the place did not speak of it.` }); continue; }
+      // What she says: own it, deny it, or lay it on another; believed or not by how far her word has held with those who hear it. A lie that was believed may come out, and then it is worse for her.
+      let owed = 1; const serious0 = d.kind === 'poison' || d.kind === 'take' || d.kind === 'injure';
+      if (CLAIMS.on) {
+        if (d.lie) { d.said = 'caught'; owed = 1.5; noteClaim(w, watchers, d.actor, false, 2); const cleared = d.blamed ? by.get(d.blamed) : undefined; if (cleared) { noteClaim(w, watchers, cleared.id, true, 1); slight(w, cleared, d.actor, 0.3, d.id); } }
+        else { const a = answer(w, d.id, actor, watchers, keen, tight, serious0);
+          if (a.said === 'confessed') { d.said = 'confessed'; owed = 0.8; noteClaim(w, watchers, d.actor, true, 1); }
+          else if (a.believed) { d.said = a.said; d.lie = true; d.hidden = true; if (a.target) { d.blamed = a.target.id; a.target.mood = Math.max(-1, (a.target.mood ?? 0) - 0.25); const aff = (w.affinity ??= {}); for (const q of watchers) aff[`${q.id}>${a.target.id}`] = (aff[`${q.id}>${a.target.id}`] ?? 0) - 0.4; slight(w, a.target, d.actor, 0.3, d.id); }
+            w.records.push({ id: d.id + ':said', parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: a.said === 'denied' ? 'a deed denied and believed' : 'a deed laid on another and believed', parts: ['envelope'], values: { believed: 1 }, reason: `${actor.name} ${a.said === 'denied' ? 'said it was not so' : `said it was ${a.target?.name ?? 'another'}`}, and those who heard her believed it.` }); continue; }
+          else { d.said = a.said; owed = a.said === 'blamed' ? 1.6 : 1.4; noteClaim(w, watchers, d.actor, false, a.said === 'blamed' ? 2 : 1); } }
+      }
       d.found = true; d.foundAt = tick;
       let n = md.norms.find(x => x.siteId === siteId && x.kind === d.kind);
       const care = watchers.length ? watchers.reduce((t, q) => t + express(w, q, 'cohesion'), 0) / watchers.length : 0.5;
@@ -116,7 +127,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       const serious = d.kind === 'poison' || d.kind === 'take' || d.kind === 'injure' || n.strength >= 0.5, cohe = mean('cohesion');
       const options: [Response, number][] = [['ridicule', (0.5 * (1 - tight) + 0.3 * (1 - rank) + 0.1) * (serious ? 0.4 : 1)], ['shun', 0.4 * tight + 0.2 * cohe + 0.05], ['repair', d.kind === 'befoul' || d.kind === 'take' ? 0.3 * cohe + 0.3 * mean('memory') + 0.05 : 0], ['expel', serious ? 0.6 * tight * (0.3 + n.strength) * (1 - rank) : 0.02]];
       const tot = options.reduce((t, o) => t + o[1], 0); let x = u(seed, 'resp', d.id, tick) * tot, resp: Response = 'ridicule'; for (const [k, v] of options) { x -= v; if (x <= 0) { resp = k; break; } }
-      d.response = resp; let gain = DEEDS.CONDEMN * (0.4 + care); (n.chain ??= []).push({ t: tick, e: 'found', resp, actor: d.actor }); if (n.chain.length > 60) n.chain.splice(1, 1);
+      d.response = resp; let gain = DEEDS.CONDEMN * (0.4 + care) * owed; (n.chain ??= []).push({ t: tick, e: 'found', resp, actor: d.actor }); if (n.chain.length > 60) n.chain.splice(1, 1);
       // Outlets blocked: where she cannot answer back or leave (tight, and her kin and bonds are here), what is done to her turns inward as bad conscience (Nietzsche, Second Essay).
       if (resp === 'ridicule' || resp === 'shun') { const kinHere = here.filter(q => actor.parentIds?.includes(q.id) || q.parentIds?.includes(actor.id)).length + ((w.bonds ?? []).some(b => !b.endedAt && (b.a === actor.id || b.b === actor.id)) ? 1 : 0), trapped = tight * c01(kinHere / 3); actor.guilt = c01((actor.guilt ?? 0) + 0.3 * trapped); }
       if (resp === 'repair') for (const db of md.debts ?? []) if (db.deedId === d.id && db.paid < db.owed) { db.paid = db.owed; db.by = 'repair'; }

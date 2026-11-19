@@ -50,7 +50,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `At ${siteOf(w, n.siteId)} we do not ${NOT[n.kind]}. ${kept}${shift}${inner}${n.strength > 0.6 ? 'No one here would think of it.' : 'Most keep to it.'} ${closing(w, p, r(n.id))}` });
     void elder;
   }
-  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p)];
+  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p)];
 }
 export type { Deed, Norm };
 
@@ -83,4 +83,17 @@ function desireAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   if (wants[lead] < 0.25) return [];
   const text = held ? `What I want is ${WANT[held]}, and I have kept it down, and it has not gone. ${closing(w, p, r)}` : `What I want most is ${WANT[lead]}. I do not say so to everyone. ${closing(w, p, r)}`;
   return [{ id: `want:${p.id}`, role: 'told', text }];
+}
+
+/** What was said when a deed was put to the doer, and whether it was believed: told by the doer, the one blamed, and those who heard. */
+function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  const out: DeedAccount[] = [], r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000;
+  for (const d of w.mores?.deeds ?? []) {
+    if (!d.said || d.said === 'confessed') continue;
+    const doer = nameOf(w, d.actor), fate = d.said === 'caught' ? 'caught' : d.lie ? 'believed' : 'doubted', cl = closing(w, p, r(d.id + 'say'));
+    if (d.actor === p.id) out.push({ id: d.id + ':say', role: 'doer', text: `When it was put to me I ${d.blamed ? `said it was ${nameOf(w, d.blamed)}` : 'said it was not me'}. ${fate === 'caught' ? 'They believed me, and then they learned it was a lie, and it went harder for me than if I had owned it.' : fate === 'believed' ? 'They believed me.' : 'They did not believe me, and it went harder for me.'} ${cl}` });
+    else if (d.blamed === p.id) out.push({ id: d.id + ':say', role: 'hurt', text: `${doer} said it was I who ${DO[d.kind]}, and it was not. ${fate === 'caught' ? 'It came out in the end that it was not I.' : 'I was held to it.'} ${cl}` });
+    else if (d.siteId === p.siteId && p.diedAt === undefined && out.length < 2) out.push({ id: d.id + ':say', role: 'saw', text: `${doer} said it was ${d.blamed ? nameOf(w, d.blamed) : 'not so'}, and ${fate === 'caught' ? 'we believed it, and then we learned it was so; I look at what ' + doer + ' says differently now' : fate === 'believed' ? 'we took it as said' : 'we did not believe it'}. ${cl}` });
+  }
+  return out;
 }
