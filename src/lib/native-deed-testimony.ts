@@ -7,6 +7,7 @@ import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
 import { ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
+import { CONCEPTS, conceptsOf, sayConcept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
@@ -22,7 +23,7 @@ function closing(w: NativeCivilization, p: NativePerson, r: number): string {
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
-  const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p)];
+  const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...conceptAccounts(w, p)];
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
@@ -50,7 +51,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `${(() => { const v = negVp(w, p, n.kind, NOT[n.kind]!); return (v.bare ? turn(w, p, 'normframe', NORM_FRAME, r(n.id + 'n')) : NORM_FRAME[0]!)(siteOf(w, n.siteId), v.neg, v.bare); })()} ${kept}${shift}${inner}${n.strength > 0.6 ? turn(w, p, 'strong', NORM_STRONG, r(n.id + 's')) : turn(w, p, 'weak', NORM_WEAK, r(n.id + 'w'))} ${closing(w, p, r(n.id))}`.replace(/ +/g, ' ').trim() });
     void elder;
   }
-  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p)];
+  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p), ...conceptAccounts(w, p)];
 }
 export type { Deed, Norm };
 
@@ -96,4 +97,10 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
     else if (d.siteId === p.siteId && p.diedAt === undefined && out.length < 2) out.push({ id: d.id + ':say', role: 'saw', text: `${doer} said it was ${d.blamed ? nameOf(w, d.blamed) : 'not so'}, and ${fate === 'caught' ? 'we believed it, and then we learned it was so; I look at what ' + doer + ' says differently now' : fate === 'believed' ? 'we took it as said' : 'we did not believe it'}. ${cl}` });
   }
   return out;
+}
+
+/** What her days have come to mean to her, said in her own qualities (native-concepts.ts): the symbol chains, and what each stands for. */
+function conceptAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  if (!CONCEPTS.on || p.diedAt !== undefined) return [];
+  return conceptsOf(w, p).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. That is how I hold it: ${c.gloss}.` }));
 }
