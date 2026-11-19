@@ -128,6 +128,11 @@ function building(m: Mesh, s: Shelter, features: string[]) {
     m.box(-hw + 0.5, 0, -hd + 0.5, hw - 0.5, 0.15, hd - 0.5, mix(EARTH, 0.6)); // floor
     if (has('roof')) m.gable(-hw - 0.6, -hd - 0.7, hw + 0.35, hd + 0.4, H, H + hd * 0.7, thatch ? THATCH : BOUND);
   }
+  // A record kept here (native-keeps.ts): a marked post (pigment), a notched stone (notch), or a knotted cord on a peg (knot), standing by the door.
+  for (const f of features) if (f.startsWith('keep:')) { const k = f.slice(5), px = -hw - 1.2, pz = hd * 0.4;
+    if (k === 'pigment') { m.box(px - 0.12, 0, pz - 0.12, px + 0.12, 1.6, pz + 0.12, TIMBER); m.box(px - 0.14, 0.7, pz - 0.14, px + 0.14, 1.3, pz + 0.14, [176, 64, 48]); }
+    else if (k === 'notch') { m.box(px - 0.35, 0, pz - 0.25, px + 0.35, 1.1, pz + 0.25, STONE); for (let i = 0; i < 5; i++) m.box(px - 0.3 + i * 0.14, 0.5, pz + 0.25, px - 0.24 + i * 0.14, 0.95, pz + 0.28, DARK); }
+    else { m.box(px - 0.06, 0, pz - 0.06, px + 0.06, 1.4, pz + 0.06, TIMBER); for (let i = 0; i < 4; i++) m.box(px + 0.06, 1.3 - i * 0.3, pz - 0.04, px + 0.14, 1.36 - i * 0.3, pz + 0.04, BOUND); } }
   if (has('bedding')) m.blob(-hw * 0.4, 0.15, 0, 1.6, 0.25, 1.0, [214, 196, 128], 0.1, 7, 2, 3);
   if (has('hearth')) { const fx = hw + 1.8, fz = hd * 0.2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; m.blob(fx + Math.cos(a) * 0.8, 0.25, fz + Math.sin(a) * 0.8, 0.28, 0.25, 0.28, mix(STONE, 0.8 + 0.4 * rnd(s.id, 90 + i)), 0.2, 5, 2, 10 + i); } m.cyl(fx, 0.1, fz, 0.5, 0.05, 1.1, [255, 150, 40], 6); }
 }

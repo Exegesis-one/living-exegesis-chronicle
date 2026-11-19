@@ -43,9 +43,11 @@ export function useWorldMap(seed: number, world?: NativeCivilization) {
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
 export interface Stand { shelter: Shelter; features: string[] }
 export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance }
+/** Records kept by someone who lives in this shelter, as of tick t (native-keeps.ts): shown as a prop standing by the door. */
+const keepsAt = (w: NativeCivilization, shelterId: string, t: number): string[] => [...new Set((w.keeps ?? []).filter(k => k.tick <= t && w.people.find(p => p.id === k.by)?.home === shelterId).map(k => `keep:${k.medium}`))];
 const stateAt = (w: NativeCivilization, t: number) => {
   const when = new Map<string, number>(); for (const r of w.records) if (r.process.includes(' made at a ')) when.set(r.id, r.step);
-  const out: Stand[] = []; for (const s of Object.values(w.shelters?.at ?? {})) { if (s.since > t) continue; out.push({ shelter: s, features: s.features.filter(f => (when.get(`${s.id}:${f}`) ?? 0) <= t) }); }
+  const out: Stand[] = []; for (const s of Object.values(w.shelters?.at ?? {})) { if (s.since > t) continue; out.push({ shelter: s, features: [...s.features.filter(f => (when.get(`${s.id}:${f}`) ?? 0) <= t), ...keepsAt(w, s.id, t)] }); }
   return out;
 };
 /** Draws the places and people the same way on the flat view and the globe: `base` gives a tile's ground point on screen, `k` the size of one tile there, `depth` orders far to near. */
