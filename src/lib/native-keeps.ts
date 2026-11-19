@@ -6,6 +6,7 @@ import type { NativeCivilization } from './native-civilization';
 import { bookBasin } from './native-books';
 import type { ContentKind, MediumKind } from './native-books';
 import { disposition } from './native-temperament';
+import { noteAct } from './native-works';
 import { LEARNING_PERIOD } from './native-power';
 
 export const KEEP = { on: false, P: 0.08, LEARN: 0.3, STEADY: 0.3 };
@@ -35,7 +36,7 @@ export function stepKeeps(w: NativeCivilization, tick: number) {
       if (f.content === 'law' && !lawText) continue;
       const author = lawText ? mates.find(p => p.id === lawText.author) : undefined, maker = author ?? mates.reduce((a, p) => disposition(p, 'manipulation') + disposition(p, 'memory') > disposition(a, 'manipulation') + disposition(a, 'memory') ? p : a, mates[0]!);
       const m = bb.media.find(x => x.kind === f.medium)!, id = `keep:${siteId}:${f.medium}:${f.content}:${tick}`;
-      keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick, ...(rule && live.has(rule.leader) ? { [rule.leader]: tick } : {}) }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
+      noteAct(maker, 'keep'); keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick, ...(rule && live.has(rule.leader) ? { [rule.leader]: tick } : {}) }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
       w.records.push({ id, parents: [maker.id], step: tick, domain: 'usage', process: 'a record kept', parts: ['hand'], values: { marks: f.items * f.marksPerLine, pull: f.pull },
         reason: `${maker.name} put the ${f.content === 'count' ? 'count' : f.content + 's of this place'} in ${m.why}: ${f.why}` });
       break;

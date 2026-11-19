@@ -21,6 +21,7 @@ import { stepCounting } from './native-counting';
 import { stepSplits } from './native-naming';
 import { stepKeeps } from './native-keeps';
 import { stepPolity } from './native-polity';
+import { stepWorks, noteAct, leanHunt, useFor, WORKS, ACT } from './native-works';
 import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
@@ -127,7 +128,7 @@ export function stepEcology(w: NativeCivilization) {
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
     if (FLORA.on) stepFlora(w, eco.tick);
-    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
+    stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepWorks(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
@@ -176,15 +177,21 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
   if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) harmed(w, p, 0.2, 'thirst');
     return; }
   const q = c01(src.q);
-  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10 * (1 - guardOf(p, 'foul water'))) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); harmed(w, p, 0.2, 'foul water'); }
+  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10 * (1 - guardOf(p, 'foul water')) * (1 - (WORKS.on ? 0.4 * useFor(w, p, 'draw') : 0))) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); harmed(w, p, 0.2, 'foul water'); }
 }
 
 /** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
 function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); }
+/** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
+  const v = forage0(w, p, r); if (!WORKS.on || v <= 0.05) return v;
+  return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather'));
+}
+function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
-  const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man, 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
+  const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
+  if (WORKS.on) noteAct(p, hunter ? 'hunt' : 'gather');
   const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire'), nightLeft(w, p)) : undefined;
   if (th && r() >= guardOf(p, th.id)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
