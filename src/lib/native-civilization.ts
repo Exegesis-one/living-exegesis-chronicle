@@ -4,6 +4,7 @@
 import { MUSING, richTellings } from './native-musing';
 import { RADIATE } from './trophic-fork';
 import { sense, cloneLedger, pickWorthy, curiosity, CURIOUS } from './native-ledger';
+import { IMPORT, importanceOf } from './native-importance';
 import { howNamed, flags as namingFlags } from './native-naming';
 import { HUNGRY_BELOW } from './native-power';
 import type { DescentWorld, DescentRecord } from './descent-types';
@@ -362,7 +363,8 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const materials = env.filter(k => concepts.get(k)?.kind === 'tool' || concepts.get(k)?.kind === 'ground');
   const referentPool = soft.materialAttention > 0.5 && materials.length && r() < 0.1 ? materials : scene;
   const L0 = lensOf(w, actor), cur = curiosity(L0.openness, L0.security, (actor.store ?? 0) >= HUNGRY_BELOW);
-  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) - CURIOUS.teach * cur && teach.length ? pickWorthy(teach, actor, r()) : roll < 0.78 + CURIOUS.novel * cur && novel.length ? pickWorthy(novel, actor, r(), cur) : pickWorthy(referentPool, actor, r())) ?? site.ecologyId;
+  const importance = IMPORT.on ? (k: string) => IMPORT.W * importanceOf(w, k) : undefined;
+  const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) - CURIOUS.teach * cur && teach.length ? pickWorthy(teach, actor, r(), 0, importance) : roll < 0.78 + CURIOUS.novel * cur && novel.length ? pickWorthy(novel, actor, r(), cur, importance) : pickWorthy(referentPool, actor, r(), 0, importance)) ?? site.ecologyId;
   const id = `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
