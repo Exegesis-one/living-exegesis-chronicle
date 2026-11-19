@@ -45,7 +45,7 @@ export function bequeath(w: NativeCivilization, d: NativePerson) {
   const pr = (w.property ??= { custom: {}, estates: [] }), cu = customOf(w, d.siteId), here = w.people.filter(p => alive(p) && p.id !== d.id && p.siteId === d.siteId);
   const cands = here.map(q => ({ q, kin: kinDegree(w, d, q), warm: c01(((w.affinity ?? {})[`${q.id}>${d.id}`] ?? 0) / 2), house: d.home !== undefined && q.home === d.home })).filter(x => x.kin > 0 || x.warm > 0.3 || x.house);
   const order = [...cands].sort((a, b) => born(a.q) - born(b.q)), rank = (x: typeof cands[number]) => cands.length > 1 ? order.indexOf(x) / (cands.length - 1) : 0.5;
-  const feat = (x: typeof cands[number]): Record<Ground, number> => ({ eldest: 1 - rank(x), youngest: rank(x), sameSex: x.q.sex !== undefined && x.q.sex === d.sex ? 1 : 0, mate: x.kin === 0.8 ? 1 : 0, carer: x.warm, household: x.house ? 1 : 0, commons: 0, grave: 0 });
+  const feat = (x: typeof cands[number]): Record<Ground, number> => ({ eldest: 1 - rank(x), youngest: rank(x), sameSex: x.q.sex !== undefined && x.q.sex !== 'clone' && x.q.sex === d.sex ? 1 : 0, mate: x.kin === 0.8 ? 1 : 0, carer: x.warm, household: x.house ? 1 : 0, commons: 0, grave: 0 });
   const seed = w.descent.seed, W = cu.weights, tot = GROUNDS.reduce((t, g) => t + W[g], 0);
   let ground: Ground, heirs: { id: string; share: number }[] = [], contested: string[] = [];
   const roll = u(seed, 'estate', d.id, w.ticks);
@@ -57,8 +57,8 @@ export function bequeath(w: NativeCivilization, d: NativePerson) {
     heirs = win.map(y => ({ id: y.x.q.id, share: 1 / k }));
     ground = gs.reduce((b, g) => (W[g] * top.f[g] > W[b] * top.f[b] ? g : b), gs[0]!);
     const rival = scored[k]; if (rival && rival.s >= PROPERTY.CONTEST * top.s && k === 1) { contested = [rival.x.q.id]; slight(w, rival.x.q, top.x.q.id, PROPERTY.GRUDGE * Math.min(1, value / 2), `estate:${d.id}`); for (const g of gs) if (rival.f[g] > 0.5 && top.f[g] < 0.5) W[g] *= 0.95; }
-    for (const g of GROUNDS) W[g] *= PROPERTY.DRIFT; for (const g of gs) if (top.f[g] > 0.8) W[g] = Math.min(PROPERTY.CAP, W[g] * PROPERTY.WIN);
-    cu.split = c01(cu.split + (k > 1 && value / k < PROPERTY.SMALL ? -0.1 : 0) + (contested.length && k === 1 ? 0.05 : 0));
+    for (const g of GROUNDS) W[g] *= PROPERTY.DRIFT; for (const g of gs) { const mean = scored.reduce((t, y) => t + y.f[g], 0) / scored.length; if (top.f[g] > 0.8 && top.f[g] - mean > 0.2) W[g] = Math.min(PROPERTY.CAP, W[g] * PROPERTY.WIN); } // only a ground that told the winner from the rest is learned from
+    cu.split = c01(cu.split + (k > 1 && value / k < PROPERTY.SMALL ? -0.1 : 0) + (contested.length && k === 1 ? 0.05 : 0) + (k === 1 && !contested.length ? -0.03 : 0));
   }
   if (ground === 'grave' || ground === 'commons') { W[ground] = Math.min(PROPERTY.CAP, W[ground] * PROPERTY.WIN); if (contested.length) W.commons *= 1.0; }
   cu.n++;
