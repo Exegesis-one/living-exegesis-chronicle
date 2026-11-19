@@ -103,13 +103,15 @@ export const hasAccess = (w: NativeCivilization, siteId: string, k: AccessKind) 
 /** Devised but nobody living at the site knows how: it lies idle until someone is shown it again. */
 export const idle = (w: NativeCivilization, siteId: string) => (w.eco?.sites[siteId]?.access ?? []).filter(a => !hasAccess(w, siteId, a.kind)).map(a => a.kind);
 
+/** The water, plants and animals a settlement starts with, from the lineages near its own ecology. */
+function siteEco(w: NativeCivilization, s: NativeCivilization['sites'][number]): SiteEco {
+  const b = biotaOf(w, s.ecologyId), elev = elevOf(w, s);
+  const kp = c01(0.25 + 1.2 * b.prod, 1), kh = c01(0.15 + 1.4 * b.graze, 1), kq = c01(0.1 + 1.2 * b.hunt, 0.8);
+  return { elev: r4(elev), soil: 0.4, surface: 0.3, dirt: 0.1, plants: r4(0.5 * kp), herb: r4(0.3 * kh), pred: r4(0.15 * kq), kp: r4(kp), kh: r4(kh), kq: r4(kq), seeds: r4(b.seed), pain: 0, gathered: 0, hunted: 0, access: [] };
+}
 function begin(w: NativeCivilization): Ecology {
   const sites: Record<string, SiteEco> = {};
-  for (const s of w.sites) {
-    const b = biotaOf(w, s.ecologyId), elev = elevOf(w, s);
-    const kp = c01(0.25 + 1.2 * b.prod, 1), kh = c01(0.15 + 1.4 * b.graze, 1), kq = c01(0.1 + 1.2 * b.hunt, 0.8);
-    sites[s.id] = { elev: r4(elev), soil: 0.4, surface: 0.3, dirt: 0.1, plants: r4(0.5 * kp), herb: r4(0.3 * kh), pred: r4(0.15 * kq), kp: r4(kp), kh: r4(kh), kq: r4(kq), seeds: r4(b.seed), pain: 0, gathered: 0, hunted: 0, access: [] };
-  }
+  for (const s of w.sites) sites[s.id] = siteEco(w, s);
   return { tick: 0, sites, stats: { thirst: 0, ill: 0, gathers: 0, hunts: 0, hurts: 0, hungry: 0 } };
 }
 export function cloneEco(e: Ecology | undefined): Ecology | undefined {
@@ -127,6 +129,7 @@ export function stepEcology(w: NativeCivilization) {
   const eco = w.eco, seed = w.descent.seed, wet = wetnessOf(w);
   while (w.ticks - eco.tick >= ECO_STEP) {
     eco.tick += ECO_STEP;
+    for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
     stepShelter(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepWorks(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
