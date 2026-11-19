@@ -19,21 +19,24 @@ export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse';
 export type Motive = 'spite' | 'careless' | 'want' | 'illness';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
 export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string }
-export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number }
-export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number }
-export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { exiled: m.exiled, deeds: m.deeds.map(d => ({ ...d, victims: [...d.victims] })), norms: m.norms.map(n => ({ ...n })) };
+export interface Link { t: number; e: 'origin' | 'found' | 'carried'; resp?: Response; actor?: string; by?: string[] }
+export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number; /** the custom's own history: the deed it began with and each time it was met (native-genealogy.ts reads this) */ chain?: Link[] }
+/** What a deed leaves owing: the doer to those it fell on (Nietzsche, Second Essay: guilt begins in debt). Paid by putting right, or by her own conscience. */
+export interface Debt { id: string; deedId: string; debtor: string; creditor: string; owed: number; paid: number; tick: number; by?: 'repair' | 'conscience' }
+export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number; debts?: Debt[] }
+export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { exiled: m.exiled, deeds: m.deeds.map(d => ({ ...d, victims: [...d.victims] })), norms: m.norms.map(n => ({ ...n, ...(n.chain ? { chain: n.chain.map(c => ({ ...c, ...(c.by ? { by: [...c.by] } : {}) })) } : {}) })), ...(m.debts ? { debts: m.debts.map(d => ({ ...d })) } : {}) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const normAt = (w: NativeCivilization, siteId: string, kind: DeedKind) => w.mores?.norms.find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
 /** How much a person holds back: what her place holds against it, as far as she is one to heed it. */
-const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2);
+const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => Math.min(0.95, normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2) + 0.5 * (p.guilt ?? 0)); // what her place holds against it, as far as she heeds it, and what she holds against herself
 const sick = (p: NativePerson) => (p.health ?? 1) < DEEDS.SICK;
 
 export function stepDeeds(w: NativeCivilization, tick: number) {
   if (!DEEDS.on || !w.eco) return;
   const seed = w.descent.seed, md = (w.mores ??= { deeds: [], norms: [], exiled: 0 }), alive = w.people.filter(p => p.diedAt === undefined), by = new Map(alive.map(p => [p.id, p]));
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
-  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); return d; };
+  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0 }[kind]; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
   for (const [siteId, here] of bySite) {
     const e = w.eco.sites[siteId]; if (!e) continue; const adults = here.filter(p => !juvenile(p, tick));
     // Sickness among those who live close: a body that is ill gives it to those who share a home or a bond, the more where cleanliness is not kept (hygiene is a matter of attention and memory).
@@ -85,14 +88,17 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       d.found = true; d.foundAt = tick;
       let n = md.norms.find(x => x.siteId === siteId && x.kind === d.kind);
       const care = watchers.length ? watchers.reduce((t, q) => t + express(w, q, 'cohesion'), 0) / watchers.length : 0.5;
-      if (!n) { n = { id: `norm:${siteId}:${d.kind}`, siteId, kind: d.kind, since: tick, by: touched[0]?.id ?? d.actor, strength: 0, times: 0 }; md.norms.push(n);
+      if (!n) { n = { id: `norm:${siteId}:${d.kind}`, siteId, kind: d.kind, since: tick, by: touched[0]?.id ?? d.actor, strength: 0, times: 0, chain: [{ t: tick, e: 'origin', actor: d.actor, by: touched.map(x => x.id).slice(0, 4) }] }; md.norms.push(n);
         w.records.push({ id: `${n.id}:${tick}`, parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: `the first ${d.kind === 'befoul' ? 'fouling of the water' : d.kind === 'poison' ? 'poisoning' : d.kind === 'infect' ? 'sickness carried' : 'taking of a mate'} found out`, parts: ['tether', 'envelope'], values: { found: 1 },
           reason: `${actor.name} ${d.kind === 'befoul' ? 'fouled the water' : d.kind === 'poison' ? 'put poison in another\'s food' : d.kind === 'infect' ? 'carried sickness to those who lived close' : 'took another\'s mate'} at ${w.sites.find(s => s.id === siteId)?.name ?? siteId}, and it was found out, and what was said of it then is where the place's custom began.` }); }
       // How it is met: shame first where the place is loose and the doer ordinary, shunning where it is tight, putting right where it can be, putting out where it has gone far.
       const serious = d.kind === 'poison' || d.kind === 'take' || n.strength >= 0.5, cohe = mean('cohesion');
       const options: [Response, number][] = [['ridicule', (0.5 * (1 - tight) + 0.3 * (1 - rank) + 0.1) * (serious ? 0.4 : 1)], ['shun', 0.4 * tight + 0.2 * cohe + 0.05], ['repair', d.kind === 'befoul' || d.kind === 'take' ? 0.3 * cohe + 0.3 * mean('memory') + 0.05 : 0], ['expel', serious ? 0.6 * tight * (0.3 + n.strength) * (1 - rank) : 0.02]];
       const tot = options.reduce((t, o) => t + o[1], 0); let x = u(seed, 'resp', d.id, tick) * tot, resp: Response = 'ridicule'; for (const [k, v] of options) { x -= v; if (x <= 0) { resp = k; break; } }
-      d.response = resp; let gain = DEEDS.CONDEMN * (0.4 + care);
+      d.response = resp; let gain = DEEDS.CONDEMN * (0.4 + care); (n.chain ??= []).push({ t: tick, e: 'found', resp, actor: d.actor }); if (n.chain.length > 60) n.chain.splice(1, 1);
+      // Outlets blocked: where she cannot answer back or leave (tight, and her kin and bonds are here), what is done to her turns inward as bad conscience (Nietzsche, Second Essay).
+      if (resp === 'ridicule' || resp === 'shun') { const kinHere = here.filter(q => actor.parentIds?.includes(q.id) || q.parentIds?.includes(actor.id)).length + ((w.bonds ?? []).some(b => !b.endedAt && (b.a === actor.id || b.b === actor.id)) ? 1 : 0), trapped = tight * c01(kinHere / 3); actor.guilt = c01((actor.guilt ?? 0) + 0.3 * trapped); }
+      if (resp === 'repair') for (const db of md.debts ?? []) if (db.deedId === d.id && db.paid < db.owed) { db.paid = db.owed; db.by = 'repair'; }
       if (resp === 'ridicule') { actor.mood = Math.max(-1, (actor.mood ?? 0) - 0.25); gain *= 0.6; }
       else if (resp === 'shun') { const aff = (w.affinity ??= {}); for (const q of watchers) aff[`${q.id}>${actor.id}`] = (aff[`${q.id}>${actor.id}`] ?? 0) - 0.6; gain *= 1.1; }
       else if (resp === 'repair') { if (d.kind === 'befoul') e.dirt = c01(e.dirt - 0.3); else { const give = Math.min(actor.store, 0.5 * actor.store); actor.store -= give; const to = touched[0]; if (to) to.store += give; } noteLife(w, 'deed', actor, 0.1, undefined, d.id); gain *= 0.7; }
@@ -104,12 +110,17 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       else w.records.push({ id: `${d.id}:${resp}`, parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: `a deed met with ${resp}`, parts: ['tether'], values: { tight, strength: n.strength }, reason: resp === 'ridicule' ? `The place made light of ${actor.name} for it until she felt it.` : resp === 'shun' ? `The place turned its back on ${actor.name}, and none would sit with her.` : `${actor.name} was made to put right what she had done.` });
     }
   }
+  // Debts weigh on those who owe them; a conscience that has grown heavy pays them unasked.
+  for (const db of md.debts ?? []) { if (db.paid >= db.owed) continue; const d = by.get(db.debtor); if (!d) continue; const cons = (express(w, d, 'cohesion') + express(w, d, 'memory')) / 2; d.guilt = c01((d.guilt ?? 0) + 0.004 * cons * (db.owed - db.paid));
+    if ((d.guilt ?? 0) > 0.5 && u(seed, 'conscience', db.id, tick) < 0.1) { db.paid = db.owed; db.by = 'conscience'; d.guilt = (d.guilt ?? 0) * 0.5; if (w.eco?.sites[d.siteId] && md.deeds.find(x => x.id === db.deedId)?.kind === 'befoul') w.eco.sites[d.siteId]!.dirt = c01(w.eco.sites[d.siteId]!.dirt - 0.15);
+      w.records.push({ id: `${db.id}:paid`, parents: [db.debtor, db.creditor], step: tick, domain: 'usage', process: 'a debt paid unasked', parts: ['tether'], values: { owed: db.owed }, reason: `${d.name} put right what she owed ${w.people.find(x => x.id === db.creditor)?.name ?? 'one she had wronged'}, though none had made her.` }); } }
+  for (const p of alive) if (p.guilt) { p.guilt *= 0.985; if (p.guilt < 0.01) p.guilt = undefined; else p.mood = Math.max(-1, (p.mood ?? 0) - 0.006 * p.guilt); }
   // A custom is kept up by being re-found and fades when it is not; it travels with those who go between places (bonds and kin carry what their place holds).
   for (const n of md.norms) n.strength *= DEEDS.FADE;
   md.norms = md.norms.filter(n => n.strength > 0.03);
   for (const b of w.bonds ?? []) { if (b.endedAt) continue; const x = by.get(b.a), y = by.get(b.b); if (!x || !y || x.siteId === y.siteId) continue;
     for (const [from, to] of [[x, y], [y, x]] as const) for (const n of md.norms.filter(q => q.siteId === from.siteId)) if (u(seed, 'carry', `${n.id}:${to.id}`, tick) < DEEDS.CARRY && normAt(w, to.siteId, n.kind) < n.strength * 0.6) {
-      const t = md.norms.find(q => q.siteId === to.siteId && q.kind === n.kind); if (t) t.strength = c01(t.strength + 0.1 * n.strength); else md.norms.push({ id: `norm:${to.siteId}:${n.kind}`, siteId: to.siteId, kind: n.kind, since: tick, by: from.id, strength: 0.5 * n.strength, times: 0 }); } }
+      const t = md.norms.find(q => q.siteId === to.siteId && q.kind === n.kind); if (t) t.strength = c01(t.strength + 0.1 * n.strength); else md.norms.push({ id: `norm:${to.siteId}:${n.kind}`, siteId: to.siteId, kind: n.kind, since: tick, by: from.id, strength: 0.5 * n.strength, times: 0, chain: [{ t: tick, e: 'carried', by: [from.id] }] }); } }
   md.deeds = md.deeds.filter(d => tick - d.tick < 4000 || d.found).slice(-600);
 }
 const ECO_FIND_WINDOW = 400;

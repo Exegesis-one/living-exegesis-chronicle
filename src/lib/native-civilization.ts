@@ -67,6 +67,8 @@ export interface NativePerson {
   work?: Record<string, number> | undefined;
   /** What she has turned to lately (gather, hunt, make:<want>, keep, build), chosen from what her place wants and what she is drawn to. */
   pursuit?: string | undefined;
+  /** Bad conscience: what is done to her, and what she owes, turned inward (native-deeds.ts). */
+  guilt?: number | undefined;
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
   originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
   stories: NativeStory[]; games: string[];
