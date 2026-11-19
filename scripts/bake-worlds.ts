@@ -17,6 +17,7 @@ import { CLAIMS } from '../src/lib/native-claims';
 import { FIX } from '../src/lib/native-fixation';
 import { MATING } from '../src/lib/native-mating';
 import { PROPERTY } from '../src/lib/native-property';
+import { HOSTING } from '../src/lib/native-hosting';
 import { DEEDS } from '../src/lib/native-deeds';
 import { WORKS, WANT } from '../src/lib/native-works';
 import { POLITY } from '../src/lib/native-polity';

@@ -6,6 +6,7 @@ import { CLAIMS } from './native-claims';
 import { FIX } from './native-fixation';
 import { MATING } from './native-mating';
 import { PROPERTY } from './native-property';
+import { HOSTING } from './native-hosting';
 import { DEEDS } from './native-deeds';
 import { WORKS, WANT } from './native-works';
 import { POLITY } from './native-polity';
