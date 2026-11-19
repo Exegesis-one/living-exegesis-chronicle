@@ -28,9 +28,10 @@ import { feedingSyllable } from './sapient-body';
 import { evolveLineage, type Fitness, type Lineage } from './lineage';
 import { telosOf } from './caf/telos';
 import { readWorld, type WorldReading } from './caf/world-reading';
-import { CHANNELS, channelUnits, viableChannels, type Channel } from './signal-channels';
+import { ARTIC, CHANNELS, channelUnits, viableChannels, type Channel } from './signal-channels';
 import type { SapientBody } from './sapient-body';
 import { frameSyllables } from './vocal-frame';
+import { syllablesOf } from './articulation';
 
 export interface Form { channel: Channel; units: string[] }
 export type Want = 'short' | 'long' | 'carry' | 'apart' | `channel:${Channel}`;
@@ -41,12 +42,15 @@ export type Features = Record<string, string>;
 // Pure in (body, channel, unit) and asked millions of times by the word descents, so each answer is kept (callers only read it).
 const featureMemo = new WeakMap<object, Map<string, Features>>();
 const syllableMemo = new WeakMap<object, ReturnType<typeof frameSyllables>>();
+const byUnitMemo = new WeakMap<object, Map<string, ReturnType<typeof syllablesOf>[number]>>();
+const syllableByUnit = (a: object & Parameters<typeof syllablesOf>[0]) => byUnitMemo.get(a) ?? byUnitMemo.set(a, new Map(syllablesOf(a).map(x => [x.spelled, x] as const))).get(a)!;
 export const featuresOf = (body: SapientBody, channel: Channel, unit: string): Features => {
   const m = featureMemo.get(body) ?? featureMemo.set(body, new Map()).get(body)!, key = `${channel}|${unit}`, hit = m.get(key);
   if (hit) return hit; const f = featuresUncached(body, channel, unit); m.set(key, f); return f;
 };
 const featuresUncached = (body: SapientBody, channel: Channel, unit: string): Features => {
   if (channel === 'voice') {
+    if (ARTIC.on) { const a = syllableByUnit(body.apparatus).get(unit); return a ? { place: a.c.place, manner: a.c.manner, voicing: a.c.voicing, height: a.v.height, back: a.v.back } : { unit }; }
     const sy = syllableMemo.get(body.apparatus) ?? syllableMemo.set(body.apparatus, frameSyllables(body.apparatus)).get(body.apparatus)!, s = sy.find(x => x.spelled === unit);
     return s ? { place: s.consonant.place, manner: s.consonant.manner, height: s.vowel.height, back: s.vowel.backness } : { unit };
   }
@@ -55,11 +59,11 @@ const featuresUncached = (body: SapientBody, channel: Channel, unit: string): Fe
   return { shape: shape ?? unit, place: place ?? '' };
 };
 /** Effort of making a unit: marked values cost more (least effort). Approximate. */
-const COST: Record<string, number> = { dorsal: 0.3, nasal: 0.1, close: 0.1, back: 0.1, space: 0.2, head: 0.1, spread: 0.1, point: 0.1, fist: 0.05, click: 0.3 };
+const COST: Record<string, number> = { dorsal: 0.3, nasal: 0.1, close: 0.1, back: 0.1, central: 0.1, trill: 0.25, lateral: 0.15, fricative: 0.1, voiced: 0.04, space: 0.2, head: 0.1, spread: 0.1, point: 0.1, fist: 0.05, click: 0.3 };
 export const costOf = (f: Features) => Object.values(f).reduce((n, v) => n + (COST[v] ?? 0), 0) + (f['click'] ? COST['click']! : 0);
 /** How well a unit carries to a listener at a distance, 0..1. `dense`: low sounds travel far in a dense medium. */
 export function carryOf(channel: Channel, f: Features, dense: boolean): number {
-  if (channel === 'voice') return Math.min(1, (f['height'] === 'open' ? 0.5 : 0.2) + (f['manner'] === 'plosive' ? 0.3 : dense ? 0.4 : 0.1) + (f['back'] === 'back' && dense ? 0.1 : 0));
+  if (channel === 'voice') return Math.min(1, (f['height'] === 'open' ? 0.5 : f['height'] === 'mid' ? 0.35 : 0.2) + (f['manner'] === 'plosive' ? 0.3 : dense ? 0.4 : 0.1) + (f['back'] === 'back' && dense ? 0.1 : 0));
   if (channel === 'click') return 0.7;
   if (channel === 'sign') return (({ space: 1, head: 0.6, chest: 0.3 } as Record<string, number>)[f['place'] ?? ''] ?? 0.3) * 0.5 + (({ spread: 1, flat: 0.7, point: 0.5, fist: 0.3 } as Record<string, number>)[f['shape'] ?? ''] ?? 0.3) * 0.5;
   return 0; // touch needs contact: it cannot reach across a distance

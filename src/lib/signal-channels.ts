@@ -27,6 +27,7 @@
 // which still binds voiced first words only.
 import type { PlanetaryAffordanceVector } from './planetary-affordance';
 import { frameSyllables, type VocalApparatus } from './vocal-frame';
+import { syllablesOf } from './articulation';
 
 export type Channel = 'voice' | 'click' | 'sign' | 'touch';
 export const CHANNELS: readonly Channel[] = ['voice', 'click', 'sign', 'touch'];
@@ -38,6 +39,8 @@ export interface SignalBody { apparatus: VocalApparatus; hands: boolean; darkSig
   grip?: { arms: number; fingers: number }; regions?: string[] }
 /** on: handshapes, places and contacts follow this lineage's own grip and body regions instead of the one human stock (off: the worlds as first baked). */
 export const GRIP = { on: false };
+/** on: the voice pool is the whole articulatory space of the body (articulation.ts) instead of the jaw-cycle frame syllables alone. */
+export const ARTIC = { on: false };
 
 const HANDSHAPES = ['fist', 'flat', 'spread', 'point'] as const;
 const SIGN_PLACES = ['space', 'head', 'chest'] as const;
@@ -48,7 +51,7 @@ const TOUCH_PLACES = ['hand', 'arm', 'back'] as const;
 export function channelUnits(body: SignalBody, channel: Channel): string[] {
   const a = body.apparatus;
   switch (channel) {
-    case 'voice': return frameSyllables(a).map(s => s.spelled);
+    case 'voice': return ARTIC.on ? syllablesOf(a).map(s => s.spelled) : frameSyllables(a).map(s => s.spelled);
     case 'click': return a.tongueBody ? [...(a.lips ? ['ʘ'] : []), ...(a.tongueTip ? ['ǀ', 'ǃ', 'ǁ'] : [])] : [];
     case 'sign': { if (!body.hands) return []; const g = GRIP.on ? body.grip : undefined; if (!g) return HANDSHAPES.flatMap(h => SIGN_PLACES.map(p => `${h}@${p}`));
       // Handshapes: closed, open, spread, and each number of digits held out that this grip has; places: space, then the regions of this body.

@@ -5,34 +5,38 @@
 // Pure, deterministic, read-time, nothing saved. Engine posits (stated): the number of histories, the coarse signature that counts two systems as one attractor.
 import { phonemeLineage, type Repertoire } from './phoneme-lineage';
 import { CHANNELS, channelUnits, type Channel } from './signal-channels';
+import { consonantsOf, segmentsOf, vowelsOf } from './articulation';
 import type { DescentWorld } from './descent-types';
 
 export interface Attractor { signature: string; share: number; score: number; example: Repertoire; units: Record<Channel, string[]> }
 export interface PhonemeBasin {
   runs: number;
-  /** Every unit the body can make in a channel that carries here. */
-  possible: Record<Channel, string[]>;
-  /** Units every history ends with, and units only some do. */
-  core: Record<Channel, string[]>; contingent: Record<Channel, string[]>;
+  /** Segments the body can make (consonants and vowels), and the other channels' units, in channels that carry here. */
+  possible: { consonants: string[]; vowels: string[] } & Record<Exclude<Channel, 'voice'>, string[]>;
+  /** Segments every history keeps, and those only some do. */
+  core: { consonants: string[]; vowels: string[] }; contingent: { consonants: string[]; vowels: string[] };
   attractors: Attractor[];
-  /** The share of histories that end where this world's own did (by signature), and how wide that is against the broadest. */
-  own: { signature: string; share: number; rank: number };
+  /** Where this world's own descent (the seed it was made with) ended: its attractor, how many histories reach it, and its rank by breadth. */
+  own: { shape: string; share: number; rank: number; example: Repertoire };
 }
-const sigOf = (r: Repertoire) => CHANNELS.map(c => `${c[0]}${r.inventory[c].length}`).join('') + ':' + [...new Set(Object.values(r.forms).map(f => f.channel))].sort().join('+');
+/** Two systems are one attractor when they have the same shape: as many consonants and vowels (counted as segments, not syllables) and the same channels in use. */
+export const shapeOf = (d: DescentWorld, r: Repertoire) => { const seg = segmentsOf(d.body!.apparatus, r.inventory.voice);
+  return `C${seg.c.length}V${seg.v.length}:` + [...new Set(Object.values(r.forms).map(f => f.channel))].sort().join('+'); };
 
 export function phonemeBasin(d: DescentWorld, runs = 16): PhonemeBasin | undefined {
   const body = d.body, signals = d.signals; if (!body || !signals) return undefined;
   const names = signals.needs.filter(n => n.id.startsWith('name-')).length, gens = signals.lineage.nodes.reduce((a, n) => Math.max(a, n.generation), 0);
-  const ours = sigOf(signals.best), seen = new Map<string, { n: number; score: number; ex: Repertoire }>(), count: Record<Channel, Map<string, number>> = { voice: new Map(), click: new Map(), sign: new Map(), touch: new Map() };
-  const all: Repertoire[] = [signals.best];
-  for (let k = 0; k < runs; k++) { const p = phonemeLineage(`${d.seed}:${body.ancestorId}:basin:${k}`, body, d.pav, body.channels, undefined, gens, names); all.push(p.best);
-    const sig = sigOf(p.best), at = seen.get(sig); if (at) { at.n++; at.score = Math.max(at.score, p.lineage.survivors[0]!.fitness.score); } else seen.set(sig, { n: 1, score: p.lineage.survivors[0]!.fitness.score, ex: p.best }); }
-  const own = seen.get(ours); if (!own) seen.set(ours, { n: 0, score: signals.lineage.survivors[0]!.fitness.score, ex: signals.best });
-  for (const r of all) for (const c of CHANNELS) for (const u of r.inventory[c]) count[c].set(u, (count[c].get(u) ?? 0) + 1);
-  const possible = Object.fromEntries(CHANNELS.map(c => [c, body.channels.includes(c) ? channelUnits(body, c) : []])) as Record<Channel, string[]>;
-  const core = Object.fromEntries(CHANNELS.map(c => [c, [...count[c]].filter(([, n]) => n === all.length).map(([u]) => u).sort()])) as Record<Channel, string[]>;
-  const contingent = Object.fromEntries(CHANNELS.map(c => [c, [...count[c]].filter(([, n]) => n < all.length).map(([u]) => u).sort()])) as Record<Channel, string[]>;
-  const attractors = [...seen].map(([signature, v]) => ({ signature, share: v.n / runs, score: v.score, example: v.ex, units: v.ex.inventory })).sort((a, b) => b.share - a.share || b.score - a.score);
-  const rank = attractors.findIndex(a => a.signature === ours) + 1;
-  return { runs, possible, core, contingent, attractors, own: { signature: ours, share: (seen.get(ours)?.n ?? 0) / runs, rank } };
+  const go = (key: string) => phonemeLineage(key, body, d.pav, body.channels, undefined, gens, names);
+  const mine = go(`${d.seed}:${body.ancestorId}`), all: Repertoire[] = [mine.best], scores = [mine.lineage.survivors[0]!.fitness.score];
+  for (let k = 0; k < runs; k++) { const p = go(`${d.seed}:${body.ancestorId}:basin:${k}`); all.push(p.best); scores.push(p.lineage.survivors[0]!.fitness.score); }
+  const seen = new Map<string, { n: number; score: number; ex: Repertoire }>();
+  all.forEach((r, i) => { const sig = shapeOf(d, r), at = seen.get(sig); if (at) { at.n++; at.score = Math.max(at.score, scores[i]!); } else seen.set(sig, { n: 1, score: scores[i]!, ex: r }); });
+  const segs = all.map(r => segmentsOf(body.apparatus, r.inventory.voice)), tally = (k: 'c' | 'v') => { const m = new Map<string, number>(); for (const g of segs) for (const x of g[k]) m.set(x, (m.get(x) ?? 0) + 1); return m; };
+  const tc = tally('c'), tv = tally('v'), split = (m: Map<string, number>) => ({ core: [...m].filter(([, n]) => n === all.length).map(([x]) => x).sort(), some: [...m].filter(([, n]) => n < all.length).map(([x]) => x).sort() });
+  const sc = split(tc), sv = split(tv), a = body.apparatus;
+  const attractors = [...seen].map(([signature, v]) => ({ signature, share: v.n / all.length, score: v.score, example: v.ex, units: v.ex.inventory })).sort((x, y) => y.share - x.share || y.score - x.score);
+  const ours = shapeOf(d, mine.best), others = (['click', 'sign', 'touch'] as const).map(c => [c, body.channels.includes(c) ? channelUnits(body, c) : []] as const);
+  return { runs: all.length, possible: { consonants: consonantsOf(a).map(c => c.letter), vowels: vowelsOf(a).map(v => v.letter), ...Object.fromEntries(others) } as PhonemeBasin['possible'],
+    core: { consonants: sc.core, vowels: sv.core }, contingent: { consonants: sc.some, vowels: sv.some }, attractors,
+    own: { shape: ours, share: (seen.get(ours)?.n ?? 0) / all.length, rank: attractors.findIndex(x => x.signature === ours) + 1, example: mine.best } };
 }
