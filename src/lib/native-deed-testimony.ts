@@ -36,7 +36,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
       else if (d.response === 'expel') out.push({ id: d.id, role: 'put-out', text: `I was put out of ${at} for it. ${ren(w, p, 'I', d.kind, undefined, d.motive)}. ${cl}` });
       else out.push({ id: d.id, role: 'doer', text: `${ren(w, p, 'I', d.kind, at, d.motive)}, and it was found out. They ${met(w, p, d.response ?? 'ridicule')}. ${cl}` });
     } else if (d.victims.includes(p.id)) {
-      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. Those around me knew and said nothing. ${cl}` : `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. ${d.found ? `The place ${met(w, p, d.response ?? 'ridicule')}.` : 'No one has answered for it.'} ${cl}` });
+      out.push({ id: d.id, role: 'hurt', text: d.hidden && !d.found ? `${ren(w, p, who, d.kind, at, undefined, false, true)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. Those around me knew and said nothing. ${cl}` : `${ren(w, p, who, d.kind, at, undefined, false, true)}, ${turn(w, p, 'fellme', FELL_ME, r(d.id + 'fm'))}. ${d.found ? `The place ${met(w, p, d.response ?? 'ridicule')}.` : 'No one has answered for it.'} ${cl}` });
     } else if (d.victims.some(v => kin(w.people.find(x => x.id === v))) && d.kind !== 'infect') {
       out.push({ id: d.id, role: 'kin', text: `${ren(w, p, who, d.kind, at)}, ${turn(w, p, 'fellkin', FELL_KIN, r(d.id + 'fk'))}. ${d.found ? `The place ${met(w, p, d.response ?? 'ridicule')}.` : d.hidden ? 'Everyone knew and the place kept it quiet.' : ''} ${cl}` });
     } else if (d.found && d.siteId === p.siteId && d.kind !== 'infect' && actor && r(d.id + 's') < 0.6) {

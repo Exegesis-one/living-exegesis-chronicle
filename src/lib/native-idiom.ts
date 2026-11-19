@@ -3,6 +3,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash } from './library';
 import { holdOf } from './native-coupling';
+import { figurativeOdds, deedSymbolName } from './native-concepts';
 
 const memo = new WeakMap<NativeCivilization, { n: number; by: Map<string, NativePerson>; founder: Map<string, string> }>();
 function index(w: NativeCivilization) {
@@ -85,8 +86,10 @@ const cap = (s: string) => s.replace(/^\S/, c => c.toUpperCase());
 const WHYS: Record<string, string[]> = { spite: ['out of spite', 'from spite', 'in spite'], careless: ['out of carelessness', 'for lack of care', 'carelessly'], want: ['for want of a mate', 'wanting a mate', 'from the want of a mate'], need: ['out of need', 'from need', 'being in need'], rank: ['to be above the rest', 'to stand over the others', 'for standing'] };
 const wordOf = (w: NativeCivilization, p: NativePerson, kind: Kind, k: 'v' | 'o'): any => { const pool = VERBS[kind][k] as any[]; return pool[idiom(w, p, `${k}:${kind}`, pool.length)]; };
 /** A deed as this person's people would put it: "I fouled the water at X, out of spite" in her order and words. mid: a clause inside a sentence (no capital). */
-export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: string, at?: string, motive?: string, mid = false): string {
+export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: string, at?: string, motive?: string, mid = false, onMe = false): string {
   if (!(kind in VERBS)) return `${who} did something at ${at ?? 'here'}`;
+  const sym = (w as { systems?: boolean }).systems ? deedSymbolName(w, p, kind, onMe) : undefined;
+  if (sym && unit(w, `${p.id}:fig:${kind}:${who}:${at ?? ''}`) < figurativeOdds(w, p)) { const t = `${at ? `at ${at} ` : ''}it was ${sym}, through ${who === 'I' ? 'me' : who}`; const plain = `${who === 'I' ? 'I' : who} ${(wordOf(w, p, kind as Kind, 'v') as [string, string])[1]} ${wordOf(w, p, kind as Kind, 'o') as string}`; return `${mid ? t : cap(t)} [she means: ${plain}]`; }
   const g = gramOf(w, p);
   if (g.proc) { const pool = PROCS[kind as Kind], ev = pool[idiom(w, p, `proc:${kind}`, pool.length)]!; const t = `there was ${ev}${at ? ` at ${at}` : ''}, through ${who === 'I' ? 'me' : who}`; return mid ? t : cap(t); }
   const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[1], o = wordOf(w, p, kind as Kind, 'o') as string;

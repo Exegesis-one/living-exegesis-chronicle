@@ -40,7 +40,12 @@ export function nameOf(sym: Symbol): string {
 export function likeness(a: Symbol, b: Symbol): number { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.q.length; i++) { d += a.q[i]! * b.q[i]!; na += a.q[i]! ** 2; nb += b.q[i]! ** 2; } return na && nb ? d / Math.sqrt(na * nb) : 0; }
 const siteName = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'that place';
 /** What her days have joined, as concepts: each from something in her own record. Strongest first, at most six. */
+const ccache = new WeakMap<object, { t: number; n: number; m: Map<string, Concept[]> }>();
 export function conceptsOf(w: NativeCivilization, p: NativePerson): Concept[] {
+  let c = ccache.get(w); if (!c || c.t !== w.ticks || c.n !== w.people.length) { c = { t: w.ticks, n: w.people.length, m: new Map() }; ccache.set(w, c); }
+  const hit = c.m.get(p.id); if (hit) return hit; const r = conceptsUncached(w, p); c.m.set(p.id, r); return r;
+}
+function conceptsUncached(w: NativeCivilization, p: NativePerson): Concept[] {
   const out: Concept[] = [];
   for (const c of concernsOf(w, p)) {
     if (c.kind === 'food') out.push({ a: c.ref, r: 'give', b: 'self', v: Math.min(1, worthOf(p, c.ref) / 3), w: c.weight, gloss: 'what has fed me' });
@@ -77,3 +82,18 @@ export function sayConcept(w: NativeCivilization, p: NativePerson, c: Concept): 
 }
 /** Her own sense of how loose a likeness may be before she will not accept it (used when concepts are blended). */
 export const fuzzinessOf = (w: NativeCivilization, p: NativePerson) => 0.75 - 0.5 * express(w, p, 'flexibility');
+
+// ---- Telling a deed through one's own symbols --------------------------------------------------------------------------------
+const DEED_Q: Record<string, Partial<Record<Axis, number>>> = { befoul: { wet: 0.6, bitter: 0.7 }, poison: { bitter: 0.8, hollow: 0.4 }, infect: { heat: 0.6, motion: 0.5, wet: 0.3 }, take: { heat: 0.5, motion: 0.5 }, steal: { hollow: 0.7, edge: 0.3 }, injure: { edge: 0.8, weight: 0.5 } };
+const DEED_REL: Record<string, Rel> = { befoul: 'cause', poison: 'oppose', infect: 'cause', take: 'oppose', steal: 'oppose', injure: 'oppose' };
+/** How likely she is to put a deed in her own symbols and not the plain thing: more where her own chains have hardened, and more the more flexible her mind. */
+export function figurativeOdds(w: NativeCivilization, p: NativePerson): number {
+  const cs = conceptsOf(w, p), hard = cs.length ? cs.filter(c => c.level).length / cs.length : 0;
+  return Math.min(0.85, 0.1 + 0.5 * hard + 0.3 * express(w, p, 'flexibility'));
+}
+/** A deed as ONE symbol of hers: what the deed feels like joined to whom it fell on, named as a blow, a road or a gift would be ("the sharp running blow"). */
+export function deedSymbolName(w: NativeCivilization, p: NativePerson, kind: string, onMe: boolean): string | undefined {
+  if (!DEED_Q[kind]) return undefined;
+  const base = symbolOf(w, p, `deed:${kind}`), can = sensed(w, p), q = AXES.map((a, i) => !can[i] ? 0 : DEED_Q[kind]![a] ?? base.q[i]! * 0.3), r = DEED_REL[kind]!;
+  return nameFused(fuse({ ref: `deed:${kind}`, q }, symbolOf(w, p, onMe ? 'self' : 'hurt'), r), NOUN[r]);
+}
