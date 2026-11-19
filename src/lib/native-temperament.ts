@@ -43,8 +43,10 @@ export function founderGenerations(w: NativeCivilization): number {
   return Math.max(1, sapientOf(w)?.generation ?? 24);
 }
 /** Founders: the lineage's vector after standing variation (the lineage's depth in copy generations of its own errors). */
+export const FOUNDER_SPREAD = 0.14;
 export function ensureGenome(w: NativeCivilization, p: NativePerson) {
   if (!p.genes) { const err = copyError(w), K = founderGenerations(w); p.genes = lineageGenome(w).map((g, i) => { let v = g; for (let k = 0; k < K; k++) v = copyLocus(v, `${w.descent.seed}:founder:${p.id}:${i}:${k}`, err).v; return v; }); }
+  if (!p.plastic && p.bornAt === undefined) { const e = w.eco?.sites[p.siteId], stress = e ? Math.min(1, e.pred + e.pain + e.dirt) : 0.3, s = w.descent.seed; p.plastic = LOCI.map((_, i) => +((hash(`${s}:early:${p.id}:${i}`) % 2000 / 1000 - 1) * FOUNDER_SPREAD * (0.3 + stress)).toFixed(3)); } // a founder's early life: what pressed on the place she grew in, and her own luck of it (engine posit: bounded spread)
   p.plastic ??= LOCI.map(() => 0);
   return p as NativePerson & { genes: number[]; plastic: number[] };
 }
