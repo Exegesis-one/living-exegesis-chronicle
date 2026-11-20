@@ -82,7 +82,10 @@ export function companyOf(w: NativeCivilization, p: NativePerson, ref: string, n
 export function explainThing(w: NativeCivilization, p: NativePerson, ref: string, name: string): string | undefined {
   const c = companyOf(w, p, ref, name), lk = ref.startsWith('life:') ? lookOf(w, p, ref) : undefined;
   const look = lk?.clauses.length ? `${lk.sure < 0.45 ? 'I have only seen it a few times, so take this loosely. ' : lk.sure < 0.7 ? 'As well as I know it: ' : ''}${lk.clauses.map(x => x.replace(/\.$/, '')).join('. ')}.${lk.heedful ? ' I may have some of that wrong; I am telling it in your words, not mine.' : ''}` : '';
-  return c || look ? `${cap(name)} — you will not know it. ${look}${look && c ? ' ' : ''}${c ?? ''}` : undefined;
+  // What it is like, from the ideas she holds of your world's tales and books, by mapping structure (native-analogy.ts): what they share, and what is theirs alone.
+  const like = lk?.clauses.length ? likeWhat(w, p, lk.clauses.join('. ')) : undefined, shared = like?.pairs.filter(x => x.r === 1).map(x => x.mine) ?? [];
+  const sim = like ? `You may know ${/^[aeiou]/.test(like.idea.focal) ? 'an' : 'a'} ${like.idea.focal} from your own world. This is something like that, in going with ${list(shared)}${like.theirsOnly.length ? `, though yours goes with ${list(like.theirsOnly.slice(0, 2))}, which this does not` : ''}.` : '';
+  return c || look ? `${cap(name)} — you will not know it. ${look}${look && sim ? ' ' : ''}${sim}${(look || sim) && c ? ' ' : ''}${c ?? ''}` : undefined;
 }
 
 // ── What it looks like, smells like and is good for, as she tells it ────────────────────────────────────────────────────────────────
@@ -93,6 +96,7 @@ export function explainThing(w: NativeCivilization, p: NativePerson, ref: string
 import { phenotypeOf, STATES, type Char, type Phenotype } from './organism-phenotype';
 import { varietyOf, varietyDiff } from './organism-population';
 import { lensOf } from './native-inner';
+import { likeWhat } from './native-analogy';
 
 const MINERAL: Record<string, string> = { 'silica-heavy': 'glassy-hard', 'ferrous-alkaline': 'iron-hard', 'evaporite-brine': 'salt-crusted', 'carbon-neutral': 'woody' };
 /** [plain, technical word she might know it by, what you might compare it to]. */
@@ -134,7 +138,7 @@ export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Loo
   put(`${cap(`${form ?? (maker ? 'a plant' : 'a beast')}`)}, ${sizeWord(w, ph)}${seen('surface') ? `, ${word('surface', state('surface'))} and ${MINERAL[w.descent.pav.mineralPrecipitation] ?? 'hard'}` : ''}`);
   if (maker) {
     if (seen('branching')) put(`${cap(word('branching', state('branching'))!)}`);
-    if (seen('head')) { const st = state('head'), e = SAY.head![st]!; put(`${cap(e[0])}${e[2] && lens.openness > 0.45 ? `, a little like your ${e[2]}` : ''}`); }
+    if (seen('head')) { const st = state('head'), e = SAY.head![st]!; put(cap(e[0])); }
     if (seen('spread')) put(cap(word('spread', state('spread'))!));
     if (seen('store')) { const x = word('store', state('store')); if (x) put(`It keeps ${x}`); }
     if (seen('fruit')) { const x = word('fruit', state('fruit')); if (x) put(`It bears ${x}`); }

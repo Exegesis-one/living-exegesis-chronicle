@@ -597,3 +597,12 @@ Carroll, Chesterton x3, Milton, Shakespeare x3, Whitman, Edgeworth, Bryant, Burg
 native-reading.ts: per person, a retention-limited set of held ideas (retention, book affinity widened by openness, idea strength) and a
 blended form of telling (affinity cubed). NOT yet wired into testimony: next is structure-mapping (her constellation <-> a held idea), the
 narrative schemas (opening, order, address, closure) she uses, and an audit that no testimony shares a run of words with any text.
+
+### Update: structure mapping (native-analogy.ts)
+Her account of a thing (the words of what she told, errors and all) is aligned one-to-one onto each idea she holds from reading, by
+how near words stand in English (lexicon associations: definitions, book usage, usage web; weighted Jaccard, capped below identity). An idea
+qualifies only with >=3 pairs, two of them the very same word (the footing); the open reach, the doubtful hold back. She says what they
+share and what is the idea's alone ("though yours goes with weed and tulip, which this does not"). Recall is low on purpose (8 of 76 accounts
+on seed 19) and the matches that fire are plausible (plants in rows with seed -> a garden); size words and colour words are excluded from the
+footing. Replaces the hand-written broccoli comparison. Open: only things (not people/deeds/events) are mapped; the contrast is crude (first
+unmatched members); account words are few so most accounts map to nothing; first call builds a large association cache (slow in the browser).
