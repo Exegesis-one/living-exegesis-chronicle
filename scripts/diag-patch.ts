@@ -2,7 +2,7 @@
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { RADIATE } from '../src/lib/trophic-fork'; import { PATCH } from '../src/lib/trophic-fork';
-RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO;
+RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO; if (process.env.RAD) Object.assign(RADIATE, JSON.parse(process.env.RAD)); if (process.env.PATCHCFG) Object.assign(PATCH, JSON.parse(process.env.PATCHCFG));
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 for (const seed of process.argv.slice(2)) {
   const d: any = buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: +seed } as any, true), nodes = (d.descent ?? d).radiation.nodes as any[];
