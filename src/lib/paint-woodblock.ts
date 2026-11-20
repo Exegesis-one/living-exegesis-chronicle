@@ -4,7 +4,13 @@ import type { PrintInk, WoodblockPlate } from './person-woodblock';
 export function woodblockInks(plate: WoodblockPlate): Record<PrintInk,string> {
   const css=getComputedStyle(document.documentElement), token=(name:string)=>css.getPropertyValue(name).trim();
   const ink=token('--ink'), paper=token('--paper'), red=token('--vermilion'), blue=token('--indigo');
-  return { ink,paper,flesh:`color-mix(in srgb, ${ink} ${12+plate.pigment*40}%, ${paper})`,coat:`color-mix(in srgb, ${ink} ${40+plate.tone*45}%, ${paper})`,garment:plate.wear?.includes('woven')?blue:ink,tool:ink,mark:plate.paint==='red clay'?red:plate.paint==='white ash'?paper:ink };
+  // Resolve the same semantic pigment tokens as SVG, not a second raw palette.
+  const probe=document.createElement('span');probe.className='person-woodblock';
+  probe.style.setProperty('--print-hue',String(plate.hue));probe.style.setProperty('--print-chroma',`${35+plate.saturation*45}%`);probe.style.setProperty('--print-light',`${79-plate.pigment*28}%`);
+  probe.style.setProperty('--print-tone',`${40+plate.tone*45}%`);document.body.append(probe);
+  const resolved=(name:string)=>{probe.style.color=`var(--block-${name})`;return getComputedStyle(probe).color;};
+  const flesh=resolved('flesh'),coat=resolved('coat'),tool=resolved('tool');probe.remove();
+  return { ink,paper,flesh,coat,garment:plate.wear?.includes('woven')?blue:token('--illumination-gold'),tool,mark:plate.paint==='red clay'?red:plate.paint==='white ash'?paper:ink };
 }
 export function paintWoodblock(ctx:CanvasRenderingContext2D,W:number,H:number,plate:WoodblockPlate) {
   const inks=woodblockInks(plate),s=Math.min(W/plate.width,H/plate.height);

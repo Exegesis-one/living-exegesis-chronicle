@@ -4,11 +4,33 @@ import { lookAt, looksOf } from '../lib/native-appearance';
 import { portraitState } from '../lib/native-portrait-state';
 import type { BodyPlan } from '../lib/native-bodyplan';
 import type { NativeCivilization, NativePerson } from '../lib/native-civilization';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { migrateWorld } from '../lib/world-migrate';
+import { bodyPlanOf } from '../lib/native-bodyplan';
 
 const p: NativePerson={id:'p',name:'P',siteId:'s',ancestorId:'a',nameParents:[],originEpisodeId:'o',known:{},stories:[],games:[],bornAt:0};
 const plan:BodyPlan={nodeId:'a',trunk:2,head:true,limbs:3,joints:2,arms:4,fingers:5,eyes:5,mouth:'jaw',grafts:[],ornaments:2,stores:1,buds:1,size:.5,mobility:.5,sensing:.5,manipulation:.5,cohesion:.5,ingestion:.5,darkSight:false,hue:100,sat:.3,inherited:1,why:[]};
 const appearance=lookAt(p,{pigment:.4,coat:0,curl:.3,tone:.7,stature:.3,girth:.4,reach:.6},2000);
 describe('emergent planar person blocks',()=>{
+  it('carries the actual ancestral hue rather than replacing every world with grey flesh',()=>{
+    const plate=woodblockPair({...plan,hue:215,sat:.45},appearance,{aged:0}).body;
+    expect(plate.hue).toBe(215);expect(plate.saturation).toBe(.45);
+  });
+  it('distinguishes retained shell covering from hair and teeth from a generic mouth',()=>{
+    const form={headWidth:1,headHeight:1,trunkWidth:1,limbReach:1,jaw:1,cover:'shell',sourceIds:['origin']};
+    const b=woodblockPair({...plan,mouth:'teeth',form},{...appearance,coat:.9},{aged:0}).body.blocks;
+    expect(b.some(x=>x.feature==='shell-covering')).toBe(true);
+    expect(b.some(x=>x.feature==='hair')).toBe(false);
+    expect(b.some(x=>x.feature==='teeth')).toBe(true);
+  });
+  it('does not force a multi-limbed spine into the two-legged standing composition',()=>{
+    const horizontal=woodblockPair(plan,appearance,{aged:0});
+    const upright=woodblockPair({...plan,limbs:2},appearance,{aged:0});
+    expect(horizontal.body.blocks.find(b=>b.feature==='body')?.cuts).not.toEqual(upright.body.blocks.find(b=>b.feature==='body')?.cuts);
+    expect(horizontal.body.blocks.find(b=>b.feature==='face')?.x).toBe(80);
+    expect(upright.body.blocks.find(b=>b.feature==='face')?.x).toBe(45);
+  });
   it('keeps exactly the recorded eyes, arms, limbs and fingers, not a stock humanoid',()=>{
     const b=woodblockPair(plan,appearance,{aged:0}).body.blocks;
     expect(b.filter(x=>x.feature==='eye')).toHaveLength(5);
@@ -63,5 +85,19 @@ describe('emergent planar person blocks',()=>{
     expect(old.face?.blocks.find(b=>b.feature==='age')?.cuts.length).toBe(6);
     expect(JSON.stringify(plan)).toBe(before);
     expect(woodblockPair({...plan,head:false},appearance,{aged:0}).face).toBeNull();
+  });
+});
+
+describe('real cross-world ancestry remains visible',()=>{
+  const load=(seed:number)=>{const w=migrateWorld<NativeCivilization>(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));if(!w)throw new Error('Invalid saved world');const id=w.descent.radiation.sapientId;if(!id)throw new Error('Missing sapient ancestor');const plan=bodyPlanOf(w,id);if(!plan)throw new Error('Missing anatomical plan');return {w,plan};};
+  it('preserves seed 35 and 26’s genuinely different cell origins, mouths and coverings',()=>{
+    const a=load(35),b=load(26);
+    expect(a.w.descent.origin.ancestor?.genes).toHaveLength(700);
+    expect(b.w.descent.origin.ancestor?.genes).toHaveLength(30);
+    expect(a.plan.mouth).toBe('teeth');expect(b.plan.mouth).toBe('beak');
+    expect(a.plan.form?.cover).toBe('none');expect(b.plan.form?.cover).toBe('shell');
+    expect(a.plan.form?.headWidth).not.toBe(b.plan.form?.headWidth);
+    expect(a.plan.form?.sourceIds.every(id=>a.w.descent.radiation.nodes.some(n=>n.id===id))).toBe(true);
+    expect(woodblockPair(a.plan,appearance,{aged:0}).face?.blocks).not.toEqual(woodblockPair(b.plan,appearance,{aged:0}).face?.blocks);
   });
 });

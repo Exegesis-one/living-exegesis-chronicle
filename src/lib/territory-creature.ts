@@ -14,7 +14,7 @@ export interface Show { display: number; investment: number; organ?: string | un
 
 export function creature(m: Mesh, id: string, app: Appearance | undefined, plan: BodyPlan, show: Show, size: number) {
   const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5, grown: 1, hale: 1, length: 1, paint: undefined, wear: undefined };
-  const u = (0.55 + 0.6 * size) * (0.8 + 0.4 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = 0.75 + 0.5 * A.girth * (0.9 + 0.1 * A.hale), lr = 0.85 + 0.3 * A.reach;
+  const u = (0.55 + 0.6 * size) * (0.8 + 0.4 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = (0.75 + 0.5 * A.girth * (0.9 + 0.1 * A.hale))*(plan.form?.trunkWidth??1), lr = (0.85 + 0.3 * A.reach)*(plan.form?.limbReach??1);
   const base = hsl(plan.hue, plan.sat + 0.15 * A.coat, 0.7 - 0.42 * A.pigment), belly = mix(base, 1.18) as RGB, back = mix(base, 0.78) as RGB, accent = hsl((plan.hue + 150) % 360, 0.55, 0.55), dark: RGB = [26, 22, 22], paint = A.paint ? PAINT[A.paint] : undefined;
   const n = plan.trunk, upright = plan.limbs <= 2, segLen = 1.45 * u, segR = 0.6 * u * gw * (0.85 + 0.15 * plan.cohesion), joints = plan.joints, Hleg = (0.75 + 0.3 * joints) * u * lr;
   const aged = show.aged ?? 0;
@@ -38,7 +38,7 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
     m.limb([F[0], F[1] + 0.1 * u, F[2] + 0.2 * u], H, segR * 0.5, hr * 0.7, back, 6);
     // Display posits, not new genetic loci: the same parent-inherited girth,
     // stature and reach shape the vault, cheek and jaw in both illustrations.
-    const vault = hr * (0.56 + 0.82 * A.girth), height = hr * (0.65 + 0.65 * A.stature), projection = hr * (0.72 + 0.85 * A.reach);
+    const vault = hr * (0.56 + 0.82 * A.girth)*(plan.form?.headWidth??1), height = hr * (0.65 + 0.65 * A.stature)*(plan.form?.headHeight??1), projection = hr * (0.72 + 0.85 * A.reach)*(plan.form?.jaw??1);
     m.blob(H[0], H[1], H[2], vault, height, projection, base, show.detail ? 0 : 0.08, 8, 4, 120);
     m.blob(0, H[1] - height * 0.46, H[2] + projection * 0.37, hr * (0.35 + 0.65 * A.girth), hr * (0.34 + 0.23 * A.stature + 0.08 * aged), projection * 0.78, mix(base, 0.96) as RGB, 0, 10, 5, 121);
     const er = (plan.darkSight ? 0.12 : 0.085) * u, spots: V3[] = [[-hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [0, H[1] + hr * 0.82, H[2] + hr * 0.3], [0, H[1] + hr * 0.1, H[2] + hr * 1.0], [-hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85], [hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85]];

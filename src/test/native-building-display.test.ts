@@ -5,6 +5,8 @@ import { buildModels } from '@/lib/territory-models';
 import { homeOf, isCivic, type Shelter } from '@/lib/native-shelter';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import type { Territory } from '@/lib/native-territory';
+import { migrateWorld } from '@/lib/world-migrate';
+import { bodyPlanOf } from '@/lib/native-bodyplan';
 
 const territory: Territory = { n: 64, span: 4, S: 16, x0: 0, y0: 0, seaLevel: 0,
   height: new Float32Array(4096).fill(1), sea: new Uint8Array(4096), river: new Uint8Array(4096),
@@ -14,6 +16,17 @@ const shelter = (kind: Shelter['kind'], features: string[]): Shelter => ({ id: '
 const draw = (s: Shelter) => buildModels(territory, [{ shelter: s, features: s.features }], [], () => 4, 0, () => [128, 124, 118]);
 
 describe('recorded construction reaches the territory mesh', () => {
+  it('draws the real 3D ancestral creature in terrain while keeping its selectable identity', () => {
+    const w=migrateWorld<NativeCivilization>(JSON.parse(gunzipSync(readFileSync('public/worlds/seed-26.world')).toString()));
+    const ancestor=w?.descent.radiation.sapientId;if(!w||!ancestor)throw new Error('Missing real ancestry');
+    const plan=bodyPlanOf(w,ancestor);if(!plan)throw new Error('Missing plan');
+    const person={id:'resident',name:'R',tx:1,ty:1,plan};
+    const solid=buildModels(territory,[],[person],()=>4,0,()=>[128,124,118]);
+    const flat=buildModels(territory,[],[{...person,planar:true}],()=>4,0,()=>[128,124,118]);
+    expect(solid.people).toEqual(flat.people);
+    expect(solid.count).toBeGreaterThan(flat.count+100);
+    expect(Array.from(solid.pos).every(Number.isFinite)).toBe(true);
+  });
   it('keeps a planar resident’s real selectable anchor without creating a second 3D body', () => {
     const resident = { id: 'resident', name: 'R', tx: 1, ty: 1 };
     const flat = buildModels(territory, [], [{ ...resident, planar: true }], () => 4, 0, () => [128,124,118]);

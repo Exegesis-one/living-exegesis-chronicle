@@ -13,6 +13,9 @@ export interface BodyPlan {
   nodeId: string; trunk: number; head: boolean; limbs: number; joints: number; arms: number; fingers: number; eyes: number; mouth: string; grafts: Graft[];
   ornaments: number; stores: number; buds: number; size: number; mobility: number; sensing: number; manipulation: number; cohesion: number; ingestion: number;
   darkSight: boolean; hue: number; sat: number; /** how much of each part is inherited rather than new in this lineage */ inherited: number; why: string[];
+  /** Display dimensions from retained gene-family dosage and inherited chunk tuning,
+   * not saturated trait sums or fresh cosmetic dice. Mappings are graphic posits. */
+  form?: { headWidth: number; headHeight: number; trunkWidth: number; limbReach: number; jaw: number; cover: string; sourceIds: string[] };
 }
 const HUES: Record<string, [number, number]> = { 'carbon-neutral': [70, 150], 'silica-heavy': [185, 245], 'ferrous-alkaline': [0, 40], 'evaporite-brine': [270, 330] };
 const memo = new WeakMap<object, Map<string, BodyPlan>>();
@@ -25,10 +28,20 @@ export function bodyPlanOf(w: NativeCivilization, ancestorId: string): BodyPlan 
   const kindOf = (id: string): GraftHost => { const k = id.split('/')[1]?.split(':')[0]; return k === 'limb' || k === 'trunk' || k === 'eye' || k === 'mouth' || k === 'arm' || k === 'head' ? k : 'other'; };
   const grafts: Graft[] = parts.filter(p => p.kind === 'graft').map(p => ({ id: p.id, host: kindOf(p.parent ?? ''), index: Number((p.parent ?? '').split(':').pop()) || 0, w: Math.abs(n.genome?.find(g => g.id === p.gene?.id)?.w ?? 0.3), arose: p.gene?.arose ?? '', originGen: p.originGeneration }));
   const range = HUES[pav?.mineralPrecipitation ?? ''] ?? [0, 360], hue = range[0] + (range[1] - range[0]) * (hash(`${w.descent.seed}:hue:${n.id}`) % 1000) / 1000;
+  const genes = n.genome ?? [], total = genes.reduce((s,g)=>s+Math.abs(g.w),0);
+  const dose = (family: keyof typeof t) => total > 0 ? genes.filter(g=>g.family===family).reduce((s,g)=>s+Math.abs(g.w),0)/total*10 : 1;
+  const tuned = (kind:string) => { const ps=parts.filter(p=>p.kind===kind); return ps.length?ps.reduce((s,p)=>s+p.scale,0)/ps.length:1; };
+  // Dosage sums alone also converge near sapience. Retained copy multiplicity is
+  // distinct: many small modules and few large ones must not draw the same contour.
+  const dimension = (family:keyof typeof t,kind:string) => {
+    const copies=genes.filter(g=>g.family===family).length;
+    return Math.max(.6,Math.min(1.65,(.55+.16*Math.log2(1+copies)+.12*Math.sqrt(dose(family)))*tuned(kind)));
+  };
+  const form = { headWidth:dimension('sensing','eye'),headHeight:dimension('memory','head'),trunkWidth:dimension('cohesion','trunk'),limbReach:dimension('mobility','limb'),jaw:dimension('ingestion','mouth'),cover:w.descent.reproduction?.free.find(f=>f.id==='cover')?.value ?? 'unrecorded',sourceIds:[...new Set(parts.map(p=>p.origin))] };
   const plan: BodyPlan = {
     nodeId: n.id, trunk: Math.max(1, count('trunk')), head: count('head') > 0, limbs, joints: limbs ? Math.max(1, Math.round(segments / limbs)) : 1, arms, fingers: arms ? Math.max(1, Math.round(fingers / arms)) : 0, eyes: count('eye'),
     mouth: count('mouth') ? body?.mouth ?? 'jaw' : 'none', grafts, ornaments: count('ornament'), stores: count('store'), buds: count('bud'), size: t.size, mobility: t.mobility, sensing: t.sensing, manipulation: t.manipulation, cohesion: t.cohesion, ingestion: t.ingestion,
-    darkSight: !!body?.darkSight, hue, sat: 0.25 + 0.3 * (t.sensing * 0.5 + 0.5 * t.flexibility), inherited: parts.length ? parts.filter(p => p.inherited).length / parts.length : 1, why: [],
+    darkSight: !!body?.darkSight, hue, sat: 0.25 + 0.3 * (t.sensing * 0.5 + 0.5 * t.flexibility), inherited: parts.length ? parts.filter(p => p.inherited).length / parts.length : 1, form, why: [],
   };
   const gen = (k: string) => { const ps = parts.filter(p => p.kind === k); return ps.length ? `, first grown at generation ${Math.min(...ps.map(p => p.originGeneration))}` : ''; };
   plan.why = [

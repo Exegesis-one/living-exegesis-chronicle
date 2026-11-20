@@ -1,3 +1,8 @@
+## Colored ancestral prints and 3D terrain people — current request
+- [x] Restore real 3D WebGL terrain anatomy and add ancestral colored pigment washes, grain, overlapping registration and ink bleed to planar portraits.
+- [x] Trace cross-world similarity: the renderer ignored recorded shell/none/hide, ancestral hue and gene multiplicity, imposed one vertical torso, and used saturated trait sums. Project retained gene dosage/copy counts/tuned chunks and multi-limbed spine instead; preserve personal inheritance and historical evolution.
+- [x] 35 targeted tests passed; populated seeds 35 and 26 visibly differ in head, eyes, covering, mouth, pigment and body proportions; both terrain views finished, phone fits without overflow or page errors; preview build OK.
+- Boundary: this corrects visual projection of existing descent, not the entire evolutionary generator. Sapience selection still converges several trait sums toward 1; wider developmental body organizations require separately verified evolution work. No cosmetic species or saved ancestry rewritten.
 ## Emergent two-dimensional person prints — current request
 - [x] Replace projected meshes with separate planar anatomy, face, covering, garment and held-tool blocks, sharing causal inputs across portrait, manuscript, globe/flat, CPU and WebGL scene prints. WebGL retains terrain and selectable anchors, not a second solid person.
 - [x] Verify personal lineage, anatomical counts, age and historical adoption boundaries; populated seed 23 showed two different residents, two SVG prints and no portrait canvas; terrain completed and phone fit without overflow or page errors. 26 focused tests passed; preview build OK.
