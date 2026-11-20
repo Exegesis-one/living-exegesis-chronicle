@@ -671,3 +671,6 @@ unmatched members); account words are few so most accounts map to nothing; first
 - First-taker record (native-firsts.ts): animals 5.6 → 7.8 links per subject; beat kinds flat at 3.3. Next: lapsed-function and closed-keeper classifiers for symbolic uses.
 
 - Likeness (native-likeness.ts, LIKE switch): fossils 6.9→9.9 links, 1.6→3.6 beat kinds; animals 7.8→9.6 / 3.3→4.9; plants 18.1→20.8 / 3.4→6.1. Part of the kind gain is the rename of the first-taker beat from "first" to "priority" (no longer merged with personal firsts). No LIKE-off control run yet.
+
+## Chunk diagnostic (seed 19)
+- scripts/diag-chunks.ts: 177 candidate pair-bundles (kind, site, kept use) over 1,844 person×kind rows; 30 beat their best part by ≥0.08 at z>2, against 2.9 (max 7) for shuffled outcomes. 19 of 30 involve a kept use. Confound untested: keepers of uses may simply be more experienced people.
