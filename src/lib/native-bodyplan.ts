@@ -3,9 +3,11 @@
 // into a plan a model can be built from: how many sections of trunk, how many limbs and how many joints in each, arms and the fingers on them, eyes, the mouth, the extra organs (grafts)
 // that genes beyond a family's canonical slots left on some other part, and the colour range the world's mineral chemistry allows.
 // Nothing here is a species table: a world whose lineage never grew a part never gets it. Posits (stated): the hue ranges per mineral regime, and the host-to-shape mapping for grafts.
-import type { NativeCivilization } from './native-civilization';
+import type { NativeCivilization, NativePerson } from './native-civilization';
 import { bodyParts } from './body-parts';
 import { hash } from './library';
+import { phenotypeOf, growPhenotype, genesOf, type Phenotype } from './organism-phenotype';
+import { LOCI } from './native-temperament';
 
 export type GraftHost = 'limb' | 'trunk' | 'eye' | 'mouth' | 'arm' | 'head' | 'other';
 export interface Graft { id: string; host: GraftHost; index: number; w: number; arose: string; originGen: number }
@@ -16,13 +18,15 @@ export interface BodyPlan {
   /** Display dimensions from retained gene-family dosage and inherited chunk tuning,
    * not saturated trait sums or fresh cosmetic dice. Mappings are graphic posits. */
   form?: { headWidth: number; headHeight: number; trunkWidth: number; limbReach: number; jaw: number; cover: string; sourceIds: string[] };
+  /** The existing first-cell-to-lineage phenotype, not a cosmetic species preset. */
+  phenotype?: Phenotype;
 }
 const HUES: Record<string, [number, number]> = { 'carbon-neutral': [70, 150], 'silica-heavy': [185, 245], 'ferrous-alkaline': [0, 40], 'evaporite-brine': [270, 330] };
 const memo = new WeakMap<object, Map<string, BodyPlan>>();
 
 export function bodyPlanOf(w: NativeCivilization, ancestorId: string): BodyPlan | undefined {
   const nodes = w.descent.radiation.nodes, n = nodes.find(x => x.id === ancestorId); if (!n) return undefined;
-  const m = memo.get(nodes) ?? memo.set(nodes, new Map()).get(nodes)!, hit = m.get(ancestorId); if (hit) return hit;
+  let m = memo.get(nodes); if (!m) { m = new Map(); memo.set(nodes, m); } const hit = m.get(ancestorId); if (hit) return hit;
   const byId = new Map(nodes.map(x => [x.id, x] as const)), parts = bodyParts(n, byId), count = (k: string) => parts.filter(p => p.kind === k).length;
   const limbs = count('limb'), segments = count('segment'), arms = count('arm'), fingers = count('finger'), pav = w.descent.pav, body = w.descent.body, t = n.traits;
   const kindOf = (id: string): GraftHost => { const k = id.split('/')[1]?.split(':')[0]; return k === 'limb' || k === 'trunk' || k === 'eye' || k === 'mouth' || k === 'arm' || k === 'head' ? k : 'other'; };
@@ -53,5 +57,44 @@ export function bodyPlanOf(w: NativeCivilization, ancestorId: string): BodyPlan 
     ...(grafts.length ? [`${grafts.length} extra organs from genes beyond the canonical slots: ${grafts.map(g => `${g.host}:${g.index}`).join(', ')}`] : []),
     `colour range from ${pav?.mineralPrecipitation ?? 'unknown'} chemistry (an engine posit)`,
   ];
-  m.set(ancestorId, plan); return plan;
+  const phenotype = phenotypeOf(w, n.id);
+  const expressed = phenotype ? phenotypePlan(plan, phenotype) : plan;
+  m.set(ancestorId, expressed); return expressed;
+}
+
+/** Graphic mapping of the already evolved phenotype. The mouth names are aliases
+ * for one structure, not independent biological inventions. */
+function phenotypePlan(base: BodyPlan, p: Phenotype): BodyPlan {
+  const mouths: Record<string, string> = { jaws: 'jaw', probe: 'proboscis', beak: 'beak', filter: 'filter' };
+  const f = base.form;
+  const hue = p.chem ? [100, 48, 8, 285, 28][p.chem.hue] ?? base.hue : base.hue;
+  return { ...base, phenotype: p, limbs: p.limbs, eyes: p.eyes,
+    mouth: base.mouth === 'none' ? 'none' : mouths[p.s.organ] ?? base.mouth, hue,
+    ...(f ? { form: { ...f, cover: p.s.surface } } : {}),
+    why: [...base.why, `Phenotype ${p.id}: ${p.s.form}, ${p.s.support}, ${p.s.surface}, ${p.s.organ}; inherited from this world's first cell`] };
+}
+
+const personalMemo = new WeakMap<NativePerson, { nodes: object; genes: number[] | undefined; plan: BodyPlan }>();
+/** Project saved resident loci onto their own ancestral gene families. Their
+ * recombination and copy errors already happened at birth (native-kinship.ts).
+ * This is a bounded expression posit: no new facial alleles, founder dice,
+ * retrospective births, genome edits or plastic mood changes. */
+export function personBodyPlanOf(w: NativeCivilization, person: NativePerson): BodyPlan | undefined {
+  const nodes = w.descent.radiation.nodes, hit = personalMemo.get(person);
+  if (hit?.nodes === nodes && hit.genes === person.genes) return hit.plan;
+  const base = bodyPlanOf(w, person.ancestorId), n = nodes.find(x => x.id === person.ancestorId);
+  if (!base || !n || !base.phenotype || !person.genes) return base;
+  const traits = { ...n.traits };
+  for (let i = 0; i < LOCI.length; i++) { const family = LOCI[i], value = person.genes[i]; if (family && value !== undefined) traits[family] = Math.max(0, Math.min(1, value)); }
+  const genes = genesOf(n).map(g => ({ ...g, w: g.w * (n.traits[g.family] > 0 ? traits[g.family] / n.traits[g.family] : 1) }));
+  const phenotype = growPhenotype(w, { ...n, traits }, genes, base.phenotype);
+  const plan = phenotypePlan(base, phenotype), f = plan.form;
+  // Continuous family dosage also changes proportions when categorical states
+  // remain in the same basin. Identical inherited loci give identical anatomy.
+  const ratio = (family: typeof LOCI[number]) => Math.max(.65, Math.min(1.45, 1 + (traits[family] - n.traits[family]) * 1.6));
+  if (f) plan.form = { ...f, headWidth: f.headWidth * ratio('sensing'), headHeight: f.headHeight * ratio('memory'),
+    trunkWidth: f.trunkWidth * ratio('cohesion'), limbReach: f.limbReach * ratio('mobility'), jaw: f.jaw * ratio('ingestion') };
+  plan.why.push(`Personal dosage from ${person.id}'s saved inherited loci; recorded parents: ${(person.parentIds ?? []).join(', ') || 'unknown'}`);
+  personalMemo.set(person, { nodes, genes: person.genes, plan });
+  return plan;
 }

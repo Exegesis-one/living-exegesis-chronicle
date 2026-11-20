@@ -1,3 +1,8 @@
+## Evolved and personally inherited anatomy — current request
+- [x] Connect sapient phenotype to shared body plans and personal saved genetic loci, without rewriting ancestry or births.
+- [x] Replace stock face and body cuts with phenotype-driven organization, mouth, covering and displays; retain recorded clothing/tools.
+- [x] 39 genetics/portrait tests and seven terrain-model checks passed; populated worlds 19/35/26 showed different ancestral prints. Seed 19 rendered 3D terrain, selected a different inherited genome and read its follow-up testimony; phone had no overflow or page errors; preview build OK.
+- Boundary: existing ten family loci govern personal expression; no independently segregating cranial alleles or rewritten biological history were invented. Seed 19's many clones still share several identical saturated loci, so corresponding features honestly remain similar. The pre-existing saved-building fixture expects seven houses but the unchanged shipped snapshot contains four; its count assertion fails, while all seven mesh/construction checks pass. Localized scars/tattoos remain blocked by missing location records as below.
 ## Colored ancestral prints and 3D terrain people — current request
 - [x] Restore real 3D WebGL terrain anatomy and add ancestral colored pigment washes, grain, overlapping registration and ink bleed to planar portraits.
 - [x] Trace cross-world similarity: the renderer ignored recorded shell/none/hide, ancestral hue and gene multiplicity, imposed one vertical torso, and used saturated trait sums. Project retained gene dosage/copy counts/tuned chunks and multi-limbed spine instead; preserve personal inheritance and historical evolution.

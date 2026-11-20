@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import { lookAt, looksOf, type Appearance } from '@/lib/native-appearance';
-import { bodyPlanOf } from '@/lib/native-bodyplan';
+import { personBodyPlanOf } from '@/lib/native-bodyplan';
 import { reproductiveMorphology } from '@/lib/reproductive-morphology';
 import { woodblockPair } from '@/lib/person-woodblock';
 import { PersonWoodblock } from './PersonWoodblock';
@@ -9,7 +9,7 @@ import { portraitState } from '@/lib/native-portrait-state';
 
 /** An interpretation in planar carved blocks, never a rotating model or new history. */
 export function PersonPortrait({ world, person, app, compact = false }: { world: NativeCivilization; person: NativePerson; app?: Appearance | undefined; compact?: boolean }) {
-  const plan = useMemo(() => bodyPlanOf(world, person.ancestorId), [world, person.ancestorId]);
+  const plan = useMemo(() => personBodyPlanOf(world, person), [world, person]);
   const state = useMemo(() => portraitState(world, person), [world, person]);
   const inherited = useMemo(() => app ?? lookAt(person, looksOf(world).get(person.id), state.at), [app, world, person, state.at]);
   const pair = useMemo(() => { if (!plan) return null; const rm = reproductiveMorphology(world, person); return woodblockPair(plan, inherited, { display: rm?.display ?? 0, investment: rm?.investment ?? 0, ...(rm ? { organ: rm.organ, care: rm.care } : {}), aged: state.aged, ...(state.tool ? { tool: state.tool } : {}) }); }, [world, person, plan, inherited, state]);

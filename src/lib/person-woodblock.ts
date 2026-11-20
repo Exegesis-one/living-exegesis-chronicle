@@ -16,14 +16,24 @@ const block = (feature: string, source: string, cuts: Cut[], x = 0, y = 0, scale
 
 function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
   if (!plan.head) return [];
-  const w = (26 + 17*a.girth)*(plan.form?.headWidth??1), h = (35 + 14*a.stature)*(plan.form?.headHeight??1), jaw = w*(.4+.3*a.girth+.18*(plan.form?.jaw??1)), bridge = (6+8*a.reach)*(plan.form?.jaw??1);
-  const contour = `M100,${70-h}C${100+w},${67-h} ${104+w},68 ${100+w*.82},86Q${100+jaw},${70+h} 100,${73+h}Q${100-jaw},${70+h} ${100-w*.82},86C${96-w},68 ${100-w},${67-h} 100,${70-h}Z`;
+  const ph=plan.phenotype, form=ph?.s.form, surface=ph?.s.surface, hard=ph?.s.support==='mineralised';
+  const stretch=form==='burrowing'?1.4:form==='swimming'?1.25:form==='flying'?.8:1;
+  const w = (26 + 17*a.girth)*stretch*(plan.form?.headWidth??1), h = (35 + 14*a.stature)*(plan.form?.headHeight??1), jaw = w*(.4+.3*a.girth+.18*(plan.form?.jaw??1)), bridge = (6+8*a.reach)*(plan.form?.jaw??1);
+  const oval = `M100,${70-h}C${100+w},${67-h} ${104+w},68 ${100+w*.82},86Q${100+jaw},${70+h} 100,${73+h}Q${100-jaw},${70+h} ${100-w*.82},86C${96-w},68 ${100-w},${67-h} 100,${70-h}Z`;
+  // Mineral support keeps angular plates; soft envelopes retain a continuous cut.
+  const contour=hard?`M${100-w*.6},${70-h}L${100+w*.6},${70-h}L${100+w},${70-h*.25}L${100+w*.75},${70+h*.7}L100,${70+h}L${100-w*.75},${70+h*.7}L${100-w},${70-h*.25}Z`:oval;
   const out = [block('face', plan.nodeId, [cut(contour,'flesh',true,1.35)])];
   // Separate eye blocks, not a stock pair: all recorded eyes are retained.
   for (let i=0; i<plan.eyes; i++) {
     const cols = Math.min(3,plan.eyes), row=Math.floor(i/cols), inRow=Math.min(cols,plan.eyes-row*cols);
     const x=100+(i%cols-(inRow-1)/2)*(w*1.22/Math.max(1,inRow-1)), y=64+row*11;
     const ew=(6+3*a.reach)/Math.max(1,cols/2), eh=2.4+2.1*(1-a.girth), slant=(a.curl-.5)*4;
+    if(ph) {
+      // Apertures are planar sensory patches; no universal human eyelid or brow.
+      const aperture=hard?`M${x-ew},${y}l${ew},${-eh*1.8}l${ew},${eh*1.8}l${-ew},${eh*1.8}Z`:ellipse(x,y,ew,eh*(surface==='smooth'?1.8:1.2));
+      out.push(block('eye',`${plan.nodeId}/eye:${i}`,[cut(aperture,'paper',true,.85),cut(ellipse(x,y,ew*(.22+.2*a.tone),eh*.8),'ink',true,.3)]));
+      continue;
+    }
     out.push(block('eye',`${plan.nodeId}/eye:${i}`,[
       cut(`M${x-ew},${y+slant}Q${x},${y-eh*2} ${x+ew},${y-slant}Q${x},${y+eh*1.6} ${x-ew},${y+slant}Z`,'paper',true,.9),
       cut(ellipse(x,y,1.2+1.1*a.tone,eh*.7),'ink',true,.2),
@@ -31,7 +41,7 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
     ]));
   }
   // Bridge and cheek incisions interpret cranial contour; they add no new organ.
-  out.push(block('facial-contour',plan.nodeId,[
+  if(!ph) out.push(block('facial-contour',plan.nodeId,[
     cut(`M${100-bridge*.35},74q${-2-a.girth*3},10 0,15m${bridge*.7},-15q${2+a.girth*3},10 0,15`, 'ink',false,.65,.75),
     cut(`M${100-w*.72},86q4,7 ${w*.26},8M${100+w*.72},86q-4,7 ${-w*.26},8`,'ink',false,.55,.6)
   ]));
@@ -45,12 +55,13 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
     out.push(block('mouth',`${plan.nodeId}/mouth`,[cut(d,plan.mouth==='beak'?'tool':'ink',plan.mouth==='beak',.95)]));
     if(plan.mouth==='teeth') out.push(block('teeth',`${plan.nodeId}/mouth`,[cut(`M${100-mw*.65},${my}v5l3,-1v-4M${100+mw*.65},${my}v5l-3,-1v-4`,'paper',true,.6)]));
   }
-  if(plan.form?.cover==='shell') {
+  if(plan.form?.cover==='shell'||surface==='crusted') {
     const cuts:Cut[]=[cut(`M${100-w*.88},${70-h*.48}Q100,${70-h*.2} ${100+w*.88},${70-h*.48}M${100-w*.9},88Q100,98 ${100+w*.9},88`,'coat',false,1,.7)];
     for(let i=0;i<5;i++)cuts.push(cut(`M${100+(i-2)*w*.3},${70-h*.65}q${(i-2)*3},18 0,25`,'coat',false,.7,.6));
     out.push(block('shell-covering',plan.nodeId,cuts));
   }
-  const cover=plan.form?.cover==='shell'?0:a.coat*a.length;
+  if(surface==='scaled'||surface==='ridged') { const cuts:Cut[]=[]; for(let j=0;j<7;j++) for(let i=0;i<5;i++) { const x=100+(i-2)*w*.3,y=47+j*8; if(Math.abs(x-100)<w*.8) cuts.push(cut(surface==='scaled'?`M${x-4},${y}q4,6 8,0`:`M${x},${y}q2,4 0,7`,'coat',false,.65,.55)); } out.push(block('inherited-surface',plan.nodeId,cuts)); }
+  const cover=(ph?surface==='furred':plan.form?.cover!=='shell')?a.coat*a.length:0;
   if(cover>.08) {
     const fringe=6+cover*13, hair=`M${100-w},68Q${89-w},${65-h-fringe} 100,${67-h-fringe}Q${111+w},${65-h-fringe} ${100+w},68L${100+w*.8},${48+cover*28}Q100,${37+cover*18} ${100-w*.8},${48+cover*28}Z`;
     const cuts=[cut(hair,'coat',true,1.15,.8-life.aged*.28)];
@@ -69,56 +80,73 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
   return out;
 }
 
-/** Both compositions reuse the same carved facial elements, not a cropped 3D plate. */
+/** A continuous spine cut, not a humanoid/quadruped template. Orientation,
+ * envelope stiffness, taper and segment swelling interpret the evolved states.
+ * This is a printer's layout convention, not additional physical anatomy. */
 export function woodblockPair(plan: BodyPlan, a: Appearance, life: PrintLife) {
-  const face=faceBlocks(plan,a,life), blocks: Block[]=[], bw=(22+19*a.girth)*(.85+.15*a.hale)*(plan.form?.trunkWidth??1), grown=a.grown, hip=169+32*a.stature, shoulder=91, leg=65*(.7+.5*a.reach)*grown*(plan.form?.limbReach??1), upright=plan.limbs<=2;
-  const torso=upright?`M${100-bw},${shoulder}Q100,${80-6*a.hale} ${100+bw},${shoulder}L${100+bw*.85},${hip}Q100,${hip+9} ${100-bw*.85},${hip}Z`:
-    `M40,${160-bw*.45}Q${75-bw*.15},${120-bw*.45} 140,${126-bw*.4}Q${150+bw*.2},142 146,162Q105,${175+bw*.35} 51,${183+bw*.25}Q31,178 40,${160-bw*.45}Z`;
+  const face=faceBlocks(plan,a,life), blocks:Block[]=[], ph=plan.phenotype;
+  const form=ph?.s.form, surface=ph?.s.surface ?? plan.form?.cover;
+  const upright=form?form==='walking'||form==='upright':plan.limbs<=2;
+  const bw=(18+17*a.girth)*(plan.form?.trunkWidth??1)*(.85+.15*a.hale);
+  const span=95+Math.min(45,Math.log2(1+(ph?.length??.2))*24)+18*a.stature;
+  const lean=form==='burrowing'?-.3:form==='flying'?.35:form==='swimming'?-.12:.18;
+  const point=(t:number):[number,number]=>upright?[100+Math.sin(t*Math.PI)*8*(1-a.hale),205-span*t]:[35+130*t,166-span*lean*t+Math.sin(t*Math.PI)*12*(1-a.hale)];
+  const normal:[number,number]=upright?[1,0]:[lean,-1];
+  const at=(t:number,side:number,dist:number):[number,number]=>{const q=point(t);return [q[0]+normal[0]*side*dist,q[1]+normal[1]*side*dist];};
+  const section=(t:number)=>bw*(.58+.42*Math.sin(Math.PI*(.12+.75*t)))*(1+(ph?.s.support==='mineralised'?.1:.025)*Math.cos(t*Math.PI*2*plan.trunk));
+  const edge=(side:number)=>Array.from({length:17},(_,i)=>{const t=i/16;return at(t,side,section(t));});
+  const outline=[...edge(1),...edge(-1).reverse()];
+  const torso=outline.map((p,i)=>`${i?'L':'M'}${p[0]},${p[1]}`).join('')+'Z';
+  const leg=42*(.7+.6*a.reach)*a.grown*(plan.form?.limbReach??1);
   for(let i=0;i<plan.limbs;i++) {
-    const t=plan.limbs===1?0:i/(plan.limbs-1)*2-1, x=upright?100+t*bw*.65:48+i/Math.max(1,plan.limbs-1)*90, root=upright?hip:185-i/Math.max(1,plan.limbs-1)*26, end=upright?100+t*(bw+14*a.reach):x-12+(i%2)*18, bottom=upright?hip+leg:root+leg*.75;
-    const d=`M${x-5},${root-3}Q${x-4},${root+leg*.4} ${end-4},${bottom}l-6,4q9,4 17,0L${end+5},${bottom-2}Q${x+8},${root+leg*.4} ${x+5},${root-3}Z`;
-    const cuts=[cut(d,'flesh',true,1)];
-    for(let j=1;j<plan.joints;j++)cuts.push(cut(`M${x-3+(end-x)*j/plan.joints},${root+(bottom-root)*j/plan.joints}q4,2 8,0`,'ink',false,.6,.6));
+    const side=i%2?1:-1, t=upright?.03:.12+.68*Math.floor(i/2)/Math.max(1,Math.ceil(plan.limbs/2)-1), root=at(t,side,section(t)*.7);
+    const x=root[0],y=root[1],endX=x+side*(14+leg*.35),endY=upright?y+leg:y+leg*.65+side*5;
+    const cuts=[cut(`M${x-4},${y}Q${x+side*leg*.3},${y+leg*.25} ${endX-4},${endY}q4,5 9,0Q${x+side*leg*.45},${y+leg*.2} ${x+4},${y}Z`,'flesh',true,1)];
+    for(let j=1;j<plan.joints;j++)cuts.push(cut(`M${x+(endX-x)*j/plan.joints-3},${y+(endY-y)*j/plan.joints}q4,2 7,0`,'ink',false,.6,.6));
     blocks.push(block('limb',`${plan.nodeId}/limb:${i}`,cuts));
   }
   blocks.push(block('body',plan.nodeId,[cut(torso,'flesh',true,1.3)]));
-  if(plan.head) blocks.push(block('neck',plan.nodeId,[cut(upright?`M90,64L89,94Q100,100 111,94L110,64Z`:'M126,108L122,132Q137,143 146,133L144,108Z','flesh',true,.9)]));
-  for(let i=1;i<plan.trunk;i++) blocks.push(block('trunk-section',`${plan.nodeId}/trunk:${i}`,[cut(upright?`M${100-bw*.87},${shoulder+(hip-shoulder)*i/plan.trunk}Q100,${shoulder+(hip-shoulder)*i/plan.trunk+5} ${100+bw*.87},${shoulder+(hip-shoulder)*i/plan.trunk}`:`M${42+i/plan.trunk*94},${140-bw*.4-i*4}q-6,20 9,${32+bw*.4}`,'ink',false,.6,.65)]));
+  for(let i=1;i<plan.trunk;i++) {const t=i/plan.trunk,q=at(t,-1,section(t)),r=at(t,1,section(t));blocks.push(block('trunk-section',`${plan.nodeId}/trunk:${i}`,[cut(`M${q[0]},${q[1]}Q${point(t)[0]+4},${point(t)[1]+4} ${r[0]},${r[1]}`,'ink',false,.65,.55)]));}
+  let hand:[number,number]|undefined;
   for(let i=0;i<plan.arms;i++) {
-    const sd=i%2?-1:1, tier=Math.floor(i/2), sy=upright?shoulder+7+tier*14:133+tier*9, hx=upright?100+sd*(bw+20+12*a.reach):163+sd*14, hy=upright?145+tier*16:173+tier*12, sx=upright?100+sd*(bw-3):137+sd*7;
-    blocks.push(block('arm',`${plan.nodeId}/arm:${i}`,[cut(`M${sx},${sy}Q${hx+sd*4},${sy+16} ${hx},${hy}q${-sd*5},5 ${-sd*9},1Q${hx-sd*3},${sy+22} ${sx-6},${sy+5}Z`,'flesh',true,.95)]));
-    const fingers: Cut[]=[];for(let j=0;j<plan.fingers;j++) fingers.push(cut(`M${hx-sd*3},${hy}q${sd*(j-1)*1.6},5 ${sd*(j-1)*2},${7+Math.sin(j/Math.max(1,plan.fingers-1)*Math.PI)*3}`,'ink',false,.65));
+    const side=i%2?-1:1,t=.86-.12*Math.floor(i/2),root=at(t,side,section(t)*.75),x=root[0]+side*(22+15*a.reach),y=root[1]+27;
+    if(i===0)hand=[x,y];
+    blocks.push(block('arm',`${plan.nodeId}/arm:${i}`,[cut(`M${root[0]},${root[1]}Q${x+side*5},${root[1]+7} ${x},${y}q${-side*5},4 ${-side*8},0Q${x-side*3},${root[1]+16} ${root[0]-5},${root[1]+4}Z`,'flesh',true,.95)]));
+    const fingers:Cut[]=[];for(let j=0;j<plan.fingers;j++)fingers.push(cut(`M${x-side*3},${y}q${side*(j-1)*1.6},5 ${side*(j-1)*2},${7+Math.sin(j/Math.max(1,plan.fingers-1)*Math.PI)*3}`,'ink',false,.65));
     blocks.push(block('fingers',`${plan.nodeId}/arm:${i}`,fingers));
   }
-  if(plan.form?.cover==='shell') {const cuts:Cut[]=[];for(let i=0;i<plan.trunk+2;i++)cuts.push(cut(`M${100-bw*.8},${100+i*18}Q100,${110+i*18} ${100+bw*.8},${100+i*18}`,'coat',false,1,.8));blocks.push(block('body-shell',plan.nodeId,cuts));}
-  else if(a.coat>.42) { const cuts: Cut[]=[];for(let i=0;i<10;i++)cuts.push(cut(`M${100-bw*.6+(i%4)*bw*.4},${105+Math.floor(i/4)*21}q${3*a.curl},5 0,8`,'coat',false,.7,.6));blocks.push(block('body-covering',plan.nodeId,cuts)); }
+  const coat:Cut[]=[];
+  if(surface==='shell'||surface==='crusted'||surface==='scaled'||surface==='ridged'||surface==='furred') {
+    for(let j=0;j<14;j++)for(let i=0;i<5;i++) {const t=.08+j*.06,q=at(t,(i-2)/2,section(t)*.75);
+      const d=surface==='furred'?`M${q[0]},${q[1]}q${3*a.curl},4 0,7`:surface==='scaled'?`M${q[0]-4},${q[1]}q4,6 8,0`:surface==='ridged'?`M${q[0]},${q[1]}l${normal[0]*5},${normal[1]*5}`:`M${q[0]-4},${q[1]-3}l8,0l2,5l-7,3Z`;
+      coat.push(cut(d,'coat',false,.65,.55));
+    }
+    blocks.push(block(surface==='shell'||surface==='crusted'?'body-shell':'body-covering',plan.nodeId,coat));
+  } else if(!ph&&a.coat>.42) blocks.push(block('body-covering',plan.nodeId,[cut('M85,120q3,8 0,12M110,150q3,8 0,12','coat',false,.7,.6)]));
   if(a.wear) {
-    const skirt=a.wear==='fibre skirt', mantle=a.wear==='woven mantle', top=skirt?155:92, hem=skirt?211:mantle?220:192;
-    const d=upright?`M${100-bw},${top}Q100,${top+8} ${100+bw},${top}L${100+bw+9},${hem}Q100,${hem-5} ${100-bw-9},${hem}Z`:`M40,${158-bw*.4}Q90,${120-bw*.4} 142,${129-bw*.4}L153,${mantle?200:178}Q95,${mantle?217:194} 39,${mantle?208:187}Z`;
-    const cuts=[cut(d,'garment',true,1.15,.76),cut(`M${100-bw},${top}Q100,${top+13} ${100+bw},${top}`,'ink',false,1)];
-    for(let i=0;i<5;i++) { const x=100+(i-2)*bw*.32;cuts.push(cut(`M${x},${top+15}q${(i-2)*2},${(hem-top)*.4} ${(i-2)*3},${hem-top-20}`,'ink',false,.65,.65)); }
-    if(a.wear.includes('fibre')||a.wear.includes('woven'))for(let i=0;i<8;i++)cuts.push(cut(`M${100-bw+3},${top+20+i*(hem-top-25)/8}l${bw*1.8},4`,'paper',false,.6,.4));
+    // A recorded garment drapes across this spine rather than assuming shoulders.
+    const from=a.wear==='fibre skirt'?.1:0,to=a.wear==='fibre skirt'?.5:.88;
+    const left=Array.from({length:9},(_,i)=>at(from+(to-from)*i/8,-1,section(from+(to-from)*i/8)+6));
+    const right=Array.from({length:9},(_,i)=>at(from+(to-from)*i/8,1,section(from+(to-from)*i/8)+6)).reverse();
+    const d=[...left,...right].map((q,i)=>`${i?'L':'M'}${q[0]},${q[1]}`).join('')+'Z',cuts=[cut(d,'garment',true,1.15,.76)];
+    for(let i=0;i<5;i++){const q=at(from,-1+i*.5,section(from)*.9),r=at(to,-1+i*.5,section(to)*.9);cuts.push(cut(`M${q[0]},${q[1]}Q${(q[0]+r[0])/2+3},${(q[1]+r[1])/2} ${r[0]},${r[1]}`,'ink',false,.65,.65));}
     blocks.push(block('clothing',a.wear,cuts));
   }
-  if(life.care&&(life.investment??0)>.1) blocks.push(block('care',life.care,[cut(`M${100-bw*.75},172Q100,${180+10*(life.investment??0)} ${100+bw*.75},172`,'ink',false,.7,.6)]));
-  if(life.organ&&(life.display??0)>.1) { const z=10*(life.display??0),x=upright?100:135,y=upright?35:94;blocks.push(block('display',life.organ,[cut(life.organ==='display crest'?`M${x-10},${y}Q${x},${y-15-z} ${x+10},${y}`:`M${x-bw*.4},${y+22}Q${x},${y+26+z} ${x+bw*.4},${y+22}`,'flesh',false,1)])); }
-  for(const g of plan.grafts) {
-    const sd=g.index%2?-1:1, head=g.host==='head'||g.host==='eye'||g.host==='mouth', x=head?(upright?100:135)+sd*16:100+sd*(g.host==='limb'?bw*.5:bw), y=head?(upright?48:105):g.host==='limb'?218:g.host==='arm'?115:150, z=3+8*Math.min(1,g.w);
-    blocks.push(block('graft',g.id,[cut(`M${x},${y}q${sd*z*2},${-z} ${sd*z},${-z*2}q${-sd*z},${z*.2} ${-sd*z},${z*2}Z`,'flesh',true,.7)]));
-  }
-  for(let i=0;i<plan.ornaments;i++) {const x=100+(i-(plan.ornaments-1)/2)*7;blocks.push(block('ornament',`${plan.nodeId}/ornament:${i}`,[cut(`M${x-3},84q3,-9 6,0`,'flesh',false,.85)]));}
-  for(let i=0;i<plan.stores;i++) {const x=100+(i-(plan.stores-1)/2)*8;blocks.push(block('store',`${plan.nodeId}/store:${i}`,[cut(`M${x-4},167q-2,9 4,10q6,-1 4,-10`,'flesh',false,.65,.6)]));}
-  for(let i=0;i<plan.buds;i++) {const x=100+(i-(plan.buds-1)/2)*9;blocks.push(block('bud',`${plan.nodeId}/bud:${i}`,[cut(`M${x-3},179q-3,8 3,9q6,-1 3,-9`,'flesh',true,.65)]));}
-  if(life.tool&&plan.arms>0) {
-    const t=life.tool,x=upright?100+bw+20+12*a.reach:177,y=upright?145:173,len=12+30*t.traits.reach;
-    let d=`M${x-2},${y+8}l0,${-len}q3,-3 5,0l0,${len}Z`;
-    if(t.traits.hold>t.traits.edge&&t.traits.hold>t.traits.reach)d=`M${x-9},${y-6}q-6,24 4,24h12q10,0 4,-24Z`;
-    else if(t.traits.edge>.3)d+=`M${x},${y-len+4}l${9+14*t.traits.edge},-6l-4,16L${x},${y-len+8}Z`;
-    blocks.push(block('held-tool',t.id,[cut(d,'tool',true,.9),cut(`M${x-3},${y}l9,2`,'ink',false,1.7)]));
-  }
-  blocks.push(...face.map(b=>({...b,x:upright?45:80,y:upright?5:65,scale:.55})));
+  for(const g of plan.grafts) {const q=at(g.host==='head'||g.host==='eye'||g.host==='mouth'?.95:.2+(g.index%5)*.12,g.index%2?1:-1,bw*.85),z=3+8*Math.min(1,g.w);blocks.push(block('graft',g.id,[cut(`M${q[0]},${q[1]}q${z*2},${-z} ${z},${-z*2}q${-z},${z*.2} ${-z},${z*2}Z`,'flesh',true,.7)]));}
+  for(const [feature,count,t] of [['ornament',plan.ornaments,.95],['store',plan.stores,.35],['bud',plan.buds,.2]] as const)for(let i=0;i<count;i++){const q=at(t,(i-(count-1)/2)/Math.max(1,count/2),bw*.7);blocks.push(block(feature,`${plan.nodeId}/${feature}:${i}`,[cut(ellipse(q[0],q[1],3,5),'flesh',false,.75)]));}
+  const front=point(1),fx=ph?front[0]-55:upright?45:80,fy=ph?front[1]-43:upright?5:65;
+  if(plan.head)blocks.push(block('neck',plan.nodeId,[cut(`M${front[0]-7},${front[1]}L${fx+48},${fy+44}L${fx+62},${fy+44}L${front[0]+7},${front[1]}Z`,'flesh',true,.9)]));
+  if(life.tool&&hand){const t=life.tool,x=hand[0],y=hand[1],len=12+30*t.traits.reach;let d=`M${x-2},${y+8}l0,${-len}q3,-3 5,0l0,${len}Z`;if(t.traits.hold>t.traits.edge&&t.traits.hold>t.traits.reach)d=`M${x-9},${y-6}q-6,24 4,24h12q10,0 4,-24Z`;else if(t.traits.edge>.3)d+=`M${x},${y-len+4}l${9+14*t.traits.edge},-6l-4,16L${x},${y-len+8}Z`;blocks.push(block('held-tool',t.id,[cut(d,'tool',true,.9)]));}
+  blocks.push(...face.map(b=>({...b,x:fx,y:fy,scale:.55})));
+  // Existing reproductive structures remain separate from the evolved display.
+  if(life.organ&&(life.display??0)>.1&&plan.ornaments>0)blocks.push(block('display',life.organ,[cut(`M${front[0]-8},${front[1]}q8,${-8-12*(life.display??0)} 16,0`,'flesh',false,1)]));
+  if(life.care&&(life.investment??0)>.1&&plan.stores>0){const q=point(.4);blocks.push(block('care',life.care,[cut(`M${q[0]-bw*.6},${q[1]}q${bw*.6},${8*(life.investment??0)} ${bw*1.2},0`,'ink',false,.7,.6)]));}
+  const display=ph?.s.display;
+  if(display&&display!=='none') {const cuts:Cut[]=[];for(let i=0;i<Math.max(1,plan.ornaments);i++){const x=100+(i-(Math.max(1,plan.ornaments)-1)/2)*9,y=28;cuts.push(cut(display==='knobs'||display==='clusters'?ellipse(x,y,4,5):`M${x-3},${y+5}Q${x},${y-12} ${x+3},${y+5}`,'coat',true,.7));}const b=block('inherited-display',plan.nodeId,cuts);face.push(b);blocks.push({...b,x:fx,y:fy,scale:.55});}
   const common={pigment:a.pigment,tone:a.tone,hue:plan.hue,saturation:plan.sat,...(a.paint?{paint:a.paint}:{}),...(a.wear?{wear:a.wear}:{})};
-  const body: WoodblockPlate={width:200,height:Math.max(300,hip+leg+16),blocks,...common};
-  const bust: WoodblockPlate|null=plan.head?{width:200,height:200,blocks:[block('shoulders',plan.nodeId,[cut(`M30,195Q32,153 76,144L84,${105+15*a.stature}H116L124,144Q168,153 170,195Z`,a.wear?'garment':'flesh',true,1.2,.52),...(a.wear?[cut('M76,144Q100,167 124,144M58,162Q74,169 77,193M142,162Q126,169 123,193','ink',false,.85,.7)]:[])]),...face],...common}:null;
+  const body:WoodblockPlate={width:220,height:300,blocks,...common};
+  // Anterior detail uses the same cuts, not an invented humanoid bust.
+  const base=ph?`M45,195Q38,${160-bw} 65,145L135,145Q162,${160-bw} 155,195Z`:`M30,195Q32,153 76,144L84,${105+15*a.stature}H116L124,144Q168,153 170,195Z`;
+  const bust:WoodblockPlate|null=plan.head?{width:200,height:200,blocks:[...(!ph?[block('shoulders',plan.nodeId,[cut(base,a.wear?'garment':'flesh',true,1.2,.52)])]:[]),...face],...common}:null;
   return {body,face:bust};
 }

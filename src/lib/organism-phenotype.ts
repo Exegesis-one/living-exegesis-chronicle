@@ -100,7 +100,7 @@ function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): 
   // Each locus is one enzyme; its activity is its genes' summed weight (copies add; a negative weight represses it), saturating at 0.25.
   const dose = new Map<string, number>(); for (const g of genes) { const k = locusKey(g, genes); dose.set(k, (dose.get(k) ?? 0) + g.w); }
   const enz = [...dose].filter(([, d]) => d > 0.02).map(([key, d]) => { const a = Math.floor(u(sd, key, 'from') * N_CMP); let b = Math.floor(u(sd, key, 'to') * N_CMP); if (b === a) b = (b + 1) % N_CMP; return { a, b, w: Math.min(1, d / 0.25) }; });
-  if (!maker) for (let k = 0; k < 3; k++) conc[Math.floor(u(sd, 'eat', k) * N_CMP)] += 0.5; // an eater takes in a few of the makers' compounds
+  if (!maker) for (let k = 0; k < 3; k++) { const i = Math.floor(u(sd, 'eat', k) * N_CMP); conc[i] = (conc[i] ?? 0) + 0.5; } // an eater takes in a few of the makers' compounds
   const eaters = new Float64Array(N_CMP); for (const e of enz) eaters[e.a]! += e.w;
   for (let round = 0; round < 8; round++) { const add = new Float64Array(N_CMP); for (const e of enz) if (conc[e.a]! > 0.01) add[e.b]! += 0.5 * (e.w / Math.max(1, eaters[e.a]!)) * conc[e.a]!; for (let i = 0; i < N_CMP; i++) conc[i] = Math.min(2, conc[i]! * 0.85 + add[i]!); }
   const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;

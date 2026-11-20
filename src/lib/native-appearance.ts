@@ -14,6 +14,7 @@ import { materialsAt } from './native-shelter';
 import { hasAccess } from './native-ecology';
 import { disposition } from './native-temperament';
 import { LEARNING_PERIOD, standingOf } from './native-power';
+import { LOCI } from './native-temperament';
 
 export const APPEAR = { on: true, TRY: 0.012, TAKE: 0.35, GROW: 80, RECUT: 0.12, COLD: 0.32 };
 export type WayKind = 'cut' | 'paint' | 'wear';
@@ -42,6 +43,16 @@ export function looksOf(w: NativeCivilization, at?: ClimateAt): Map<string, Look
   };
   const of = (p: NativePerson, depth = 0): Look => {
     const have = out.get(p.id); if (have) return have;
+    if (p.genes) {
+      // Saved birth loci already contain actual parental recombination and copy
+      // error. Read them, never re-roll a cosmetic genome from a name or site.
+      // These family-to-surface mappings are graphic expression posits, not
+      // independently invented facial alleles. An unmutated clone stays alike.
+      const gene = (family: typeof LOCI[number]) => clamp(p.genes?.[LOCI.indexOf(family)] ?? .5);
+      const l: Look = { pigment: gene('harvest'), coat: gene('flexibility'), curl: gene('branching'), tone: gene('ingestion'),
+        stature: gene('size'), girth: gene('cohesion'), reach: gene('mobility') };
+      out.set(p.id, l); return l;
+    }
     const ps = (p.parentIds ?? []).map(id => byId.get(id)).filter((x): x is NativePerson => !!x); let l: Look;
     if (!ps.length || depth > 40) l = founder(p);
     else { const first = ps[0]; if (!first) return founder(p); const a = of(first, depth + 1), b = ps[1] ? of(ps[1], depth + 1) : a, err = wander(w), step = (tag: string) => (u(seed, `look:${tag}`, p.id, 1) - 0.5) * 2 * spread * (ps[1] ? 0.5 : 1) * (u(seed, `look:${tag}f`, p.id, 1) < err * 2 ? 1 : 0.25);

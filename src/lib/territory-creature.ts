@@ -16,13 +16,28 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
   const A = app ?? { pigment: 0.5, coat: 0.5, curl: 0.5, tone: 0.5, stature: 0.5, girth: 0.5, reach: 0.5, grown: 1, hale: 1, length: 1, paint: undefined, wear: undefined };
   const u = (0.55 + 0.6 * size) * (0.8 + 0.4 * A.stature) * A.grown * (0.94 + 0.06 * A.hale), gw = (0.75 + 0.5 * A.girth * (0.9 + 0.1 * A.hale))*(plan.form?.trunkWidth??1), lr = (0.85 + 0.3 * A.reach)*(plan.form?.limbReach??1);
   const base = hsl(plan.hue, plan.sat + 0.15 * A.coat, 0.7 - 0.42 * A.pigment), belly = mix(base, 1.18) as RGB, back = mix(base, 0.78) as RGB, accent = hsl((plan.hue + 150) % 360, 0.55, 0.55), dark: RGB = [26, 22, 22], paint = A.paint ? PAINT[A.paint] : undefined;
-  const n = plan.trunk, upright = plan.limbs <= 2, segLen = 1.45 * u, segR = 0.6 * u * gw * (0.85 + 0.15 * plan.cohesion), joints = plan.joints, Hleg = (0.75 + 0.3 * joints) * u * lr;
+  const form = plan.phenotype?.s.form, surface = plan.phenotype?.s.surface;
+  const n = plan.trunk, upright = form ? form === 'walking' || form === 'upright' : plan.limbs <= 2,
+    segLen = (1.1 + Math.min(.8, Math.log2(1 + (plan.phenotype?.length ?? .3)))) * u,
+    segR = 0.6 * u * gw * (0.85 + 0.15 * plan.cohesion), joints = plan.joints,
+    Hleg = (plan.limbs ? (form === 'burrowing' ? .35 : form === 'crawling' ? .55 : .75) + .3 * joints : .15) * u * lr;
   const aged = show.aged ?? 0;
   // The spine: sections from the rear to the front; the front one is raised when there are arms to use.
-  const rise = (plan.arms > 0 ? 1.0 * u : 0.15 * u) * (1 - 0.18 * aged), sp: V3[] = [];
+  const rise = (upright ? 1 : form === 'burrowing' || form === 'swimming' ? .05 : .2 + .25 * plan.manipulation) * u * (1 - 0.18 * aged), sp: V3[] = [];
   for (let i = 0; i < n; i++) { const f = n > 1 ? i / (n - 1) : 1; sp.push(upright ? [0, Hleg + i * segLen * 0.85, 0] : [0, Hleg + 0.55 * u + rise * f * f, (i - (n - 1) / 2) * segLen * 1.05]); }
   sp.forEach((p, i) => { const r = segR * (i === 0 && n > 1 ? 0.88 : 1); m.blob(p[0], p[1], p[2], r, r * 0.88, upright ? r : segLen * 0.62, i === n - 1 ? base : mix(back, 1 + i * 0.04) as RGB, 0.1, 8, 4, 10 + i); if (i > 0) m.limb(sp[i - 1]!, p, segR * 0.7, segR * 0.7, back, 7); m.blob(p[0], p[1] - r * 0.45, p[2], r * 0.8, r * 0.4, upright ? r * 0.8 : segLen * 0.5, belly, 0.08, 7, 3, 40 + i); });
   const F = sp[n - 1]!;
+  // Surface structures are inherited phenotype, not a universal skin/hair cap.
+  // Bounded meshing conventions interpret those states without growing genes.
+  if (surface && surface !== 'smooth') for (let i = 0; i < sp.length; i++) {
+    const p = sp[i]; if (!p) continue;
+    for (let k = 0; k < 8; k++) {
+      const angle = k / 8 * Math.PI * 2, x = p[0] + Math.cos(angle) * segR * .94, y = p[1] + Math.sin(angle) * segR * .82;
+      if (surface === 'furred') m.limb([x,y,p[2]], [x+Math.cos(angle)*.14*u,y+Math.sin(angle)*.14*u,p[2]-.25*u*A.length], .055*u, .006*u, mix(back,.8+.2*A.tone) as RGB, 4);
+      else if (surface === 'crusted' || surface === 'scaled') m.blob(x,y,p[2],segR*.26,segR*.12,segLen*.24,mix(base,.88+k*.015) as RGB,0, surface==='crusted'?5:7,2,300+i*8+k);
+      else if (surface === 'ridged') m.limb([x,y,p[2]-segLen*.35],[x,y,p[2]+segLen*.35],.035*u,.035*u,back,4);
+    }
+  }
   // Limbs, a pair to a section, each of as many joints as the lineage has; the gait puts alternate legs forward.
   for (let j = 0; j < plan.limbs; j++) {
     const s = upright ? 0 : Math.min(n - 1, j >> 1), side = j % 2 ? 1 : -1, P = sp[s]!, ax = side * segR * 0.78, ay = P[1] - segR * 0.2, az = P[2], fwd = (((j >> 1) + j) % 2 ? 1 : -1) * 0.28 * u, reachX = (0.6 + 0.12 * joints) * u * lr;
@@ -56,7 +71,7 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
     // The mouth the world's body recorded.
     const mz = H[2] + projection * 1.05, my = H[1] - height * 0.3, bill = mix(accent, 0.9) as RGB;
     if (plan.mouth === 'jaw' || plan.mouth === 'teeth') {
-      m.blob(0, H[1] - height * 0.02, H[2] + projection * 0.94, hr * (0.10 + 0.18 * A.girth), height * (0.2 + 0.2 * A.stature), hr * (0.12 + 0.38 * A.reach), base, 0, 10, 5, 148);
+      if (!plan.phenotype) m.blob(0, H[1] - height * 0.02, H[2] + projection * 0.94, hr * (0.10 + 0.18 * A.girth), height * (0.2 + 0.2 * A.stature), hr * (0.12 + 0.38 * A.reach), base, 0, 10, 5, 148);
       m.blob(0, my - hr * 0.28, mz - hr * 0.05, hr * (0.28 + 0.3 * A.girth), hr * 0.17, hr * 0.22, mix(base, 1.06) as RGB, 0, 10, 5, 149);
     }
     if (plan.mouth === 'beak') m.limb([0, my + 0.06 * u, mz - 0.1 * u], [0, my - 0.06 * u, mz + 0.55 * u], 0.17 * u, 0.02 * u, bill, 5);
@@ -75,7 +90,7 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
           m.limb([x0, y, surface(x0)], [x1, y, surface(x1)], hr * 0.003, hr * 0.003, mix(base, 0.93) as RGB, 4);
         }
       }
-      const grownCoat = A.coat * A.length;
+      const grownCoat = (!plan.phenotype || surface === 'furred') ? A.coat * A.length : 0;
       if (grownCoat > 0.08) {
         const hair = mix(base, 0.45 + 0.35 * A.tone) as RGB;
         const grey = hair.map(c => c * (1 - aged * 0.55) + 205 * aged * 0.55) as RGB;

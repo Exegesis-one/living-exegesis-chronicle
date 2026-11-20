@@ -94,8 +94,8 @@ describe('real cross-world ancestry remains visible',()=>{
     const a=load(35),b=load(26);
     expect(a.w.descent.origin.ancestor?.genes).toHaveLength(700);
     expect(b.w.descent.origin.ancestor?.genes).toHaveLength(30);
-    expect(a.plan.mouth).toBe('teeth');expect(b.plan.mouth).toBe('beak');
-    expect(a.plan.form?.cover).toBe('none');expect(b.plan.form?.cover).toBe('shell');
+    expect(a.plan.phenotype?.s).not.toEqual(b.plan.phenotype?.s);
+    expect(a.plan.form?.cover).toBe(a.plan.phenotype?.s.surface);expect(b.plan.form?.cover).toBe(b.plan.phenotype?.s.surface);
     expect(a.plan.form?.headWidth).not.toBe(b.plan.form?.headWidth);
     expect(a.plan.form?.sourceIds.every(id=>a.w.descent.radiation.nodes.some(n=>n.id===id))).toBe(true);
     expect(woodblockPair(a.plan,appearance,{aged:0}).face?.blocks).not.toEqual(woodblockPair(b.plan,appearance,{aged:0}).face?.blocks);

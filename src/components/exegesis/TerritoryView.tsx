@@ -10,7 +10,7 @@ import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
 import { createTerritoryGL, shadeTerritory, ZV, type Cam } from '@/lib/territory-gl';
 import { buildModels, type Models } from '@/lib/territory-models';
-import { bodyPlanOf } from '@/lib/native-bodyplan';
+import { personBodyPlanOf } from '@/lib/native-bodyplan';
 import { reproductiveMorphology } from '@/lib/reproductive-morphology';
 import { portraitState } from '@/lib/native-portrait-state';
 import { sceneryOf, workOf } from '@/lib/territory-scenery';
@@ -74,7 +74,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const R = renderer.current; if (!R || !t || !field) return;
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + 0.5 - t.x0) * t.S, gz: (a.ty + 0.5 - t.y0) * t.S }), anchors = world ? stands.map(p => ({ ...tile(p.shelter), siteId: world.people.find(q => q.siteId && q.home === p.shelter.id)?.siteId })).concat(folk.map(q => ({ ...tile(q), siteId: world.people.find(o => o.id === q.id)?.siteId }))) : [], props = world ? sceneryOf(world, map.w, t, anchors, field.ground, t.seaLevel * ZV) : [];
     const mdl = buildModels(t, stands, folk.map(q => {
-      const k = world ? workOf(world, q.id) : undefined, me = world?.people.find(p=>p.id===q.id), plan = world && me ? bodyPlanOf(world,me.ancestorId) : undefined;
+      const k = world ? workOf(world, q.id) : undefined, me = world?.people.find(p=>p.id===q.id), plan = world && me ? personBodyPlanOf(world,me) : undefined;
       const rm = world && me ? reproductiveMorphology(world,me) : null, state = world && me ? portraitState(world,me) : undefined;
       return {...q,...(k?{work:k}:{}),...(plan?{plan,show:{display:rm?.display??0,investment:rm?.investment??0,organ:rm?.organ,care:rm?.care,female:me?.sex==='female',aged:state?.aged??0,...(state?.tool?{tool:state.tool}:{})}}:{})};
     }), field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
