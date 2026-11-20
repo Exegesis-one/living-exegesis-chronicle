@@ -21,7 +21,7 @@ const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
 export const RADIATE = { rich: false, /** What remembering where the good ground is is worth on dry land, where food and water lie in patches: memory x mobility x how far onto land (0 = off, as the baked worlds were grown) */ RETURN: 0, /** Generations a lineage that meets the sapience criterion keeps evolving before the world takes it (0: at once, as the first baked worlds were) */ SETTLE: 0, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
 /** Patchy, persistent food (engine posits): the food an eater can reach is split among K patches whose levels persist from one generation to the next with chance RHO and are redrawn otherwise. An eater only sees how rich a patch is as far as it senses (noise falls as sensing rises), remembers last generation's levels as far as memory goes (worth RHO of what it recalls), and reaches more of the patches the more mobile it is; it goes to the best patch it perceives. Nothing here says which trait wins: sensing, memory and mobility pay exactly as far as the patches are readable, persistent and reachable. Off: one shared food number, as before. */
-export const PATCH = { on: false, K: 5, RHO: 0.7, /** share of the food that sits in patches */ SHARE: 0.8 };
+export const PATCH = { on: false, K: 8, RHO: 0.7, /** share of the food that sits in patches */ SHARE: 0.8, /** time to move between patches for a body that cannot move, as a share of feeding time; the share of time a body will spend looking; how far a bad sense misreads a patch */ TRAVEL: 0.4, LOOK: 0.5, NOISE: 1.2 };
 /** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
 export const LAND = 0.7;
 const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
@@ -60,14 +60,15 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   let predP = 0, preyShare = 0.5;
   let patchRaw: number[] = [], patchNow: number[] = [], patchPrev: number[] = [], patchGen = 0; const patchMemo = new Map<string, number>(), pu = (tag: string) => (hash(`${c.bioSeed.id}:patch:${tag}`) % 100000) / 100000;
-  /** How much of the food this body gets, relative to an even share (1): the richness of the best patch it perceives and can reach. */
+  /** How much of the food this body gets, relative to an even share (1). It begins at a patch and sees only that one. Going to look at another costs time off feeding, less the more mobile it is; it looks first at the places it remembers (as many as its memory holds) in the order they were richest last time, which is worth something only as far as patches persist; it reads each as accurately as it senses; then it feeds at the best it saw. */
   const patchGain = (t: OrganismTraits) => {
     if (!PATCH.on || !patchNow.length) return 1;
     const q = (x: number) => Math.round(x * 10), key = `${q(t.sensing)}:${q(t.memory)}:${q(t.mobility)}`, hit = patchMemo.get(key); if (hit !== undefined) return hit;
-    const K = PATCH.K, reach = Math.max(1, Math.min(K, 1 + Math.round(t.mobility * (K - 1)))), order = patchNow.map((_, j) => [pu(`${patchGen}:${key}:order:${j}`), j] as const).sort((a, b) => a[0] - b[0]).slice(0, reach);
-    let best = -1, pick = 0;
-    for (const [, j] of order) { const seen = t.sensing * patchNow[j]! + t.memory * PATCH.RHO * (patchPrev[j] ?? 1) + (1 - t.sensing) * (pu(`${patchGen}:${key}:noise:${j}`) * 2 - 1) * 1.2; if (seen > best) { best = seen; pick = j; } }
-    const g = (1 - PATCH.SHARE) + PATCH.SHARE * patchNow[pick]!; patchMemo.set(key, g); return g;
+    const K = PATCH.K, tm = PATCH.TRAVEL / (1 + 4 * t.mobility), looks = Math.min(K - 1, Math.floor(PATCH.LOOK / tm)), perm = patchNow.map((_, j) => [pu(`${patchGen}:${key}:order:${j}`), j] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const start = perm[0]!, rest = perm.slice(1), M = Math.round(t.memory * K), known = rest.slice(0, M).sort((a, b) => (patchPrev[b] ?? 1) - (patchPrev[a] ?? 1)), unknown = rest.slice(M), seq = [start, ...known, ...unknown].slice(0, looks + 1);
+    let best = -Infinity, pick = start;
+    for (const j of seq) { const seen = patchNow[j]! + (1 - t.sensing) * (pu(`${patchGen}:${key}:noise:${j}`) * 2 - 1) * PATCH.NOISE; if (seen > best) { best = seen; pick = j; } }
+    const g = ((1 - PATCH.SHARE) + PATCH.SHARE * patchNow[pick]!) * (1 - tm * looks); patchMemo.set(key, g); return g;
   };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
     // Leaving the liquid dries a body unless it holds itself together; a body in liquid is held up (cheaper to be large); open ground has fewer rivals and more light/air.

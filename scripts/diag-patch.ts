@@ -7,6 +7,6 @@ const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.lengt
 for (const seed of process.argv.slice(2)) {
   const d: any = buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: +seed } as any, true), nodes = (d.descent ?? d).radiation.nodes as any[];
   const live = nodes.filter(n => n.extinctAt === undefined && n.niche === 'ingestor'), hv = nodes.filter(n => n.extinctAt === undefined && n.niche === 'harvester');
-  const f = (k: string) => mean(live.map(n => n.traits[k])).toFixed(2);
+  const f = (k: string) => { const a = live.map(n => n.traits[k] as number), m = mean(a); return `${m.toFixed(2)}±${Math.sqrt(mean(a.map(x => (x - m) ** 2))).toFixed(2)}`; };
   console.log(`seed ${seed} patch=${PATCH.on}: ${nodes.length} nodes, ${live.length} eaters, ${hv.length} makers | sensing ${f('sensing')} memory ${f('memory')} mobility ${f('mobility')} manip ${f('manipulation')} size ${f('size')} | gens ${Math.max(...nodes.map(n => n.generation))}`);
 }
