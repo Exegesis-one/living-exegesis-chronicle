@@ -586,3 +586,14 @@ reads it: the more is tended the stronger the pull on the site's segregating loc
 (toxic, weighted by the harm rate) and bitter, and toward size. qualityOf(w, id, siteId) is the variety tended there, and prepare() uses it,
 so the loop closes: sickness -> selection -> milder variety -> less sickness. Rates (TEND .6, TEND_SCALE 60) are uncalibrated posits.
 Needs a rebake: baked histories predate both per-site quality and tending.
+
+## Books as ideas, not phrases (reading.json, native-reading.ts)
+Residents know a shelf of texts the way they form concepts: ideas, not sentences. scripts/build-reading.sh cuts each text into ~120-word
+scenes, takes content words (Webster headwords, names excluded) as foci, and their members by lift over chance, with how the scenes lean
+(harm/warning/wrong/deed); it also reads the form of telling as rates (I/you/he, aloud, questions, tense, sentence length, commas). Output
+(src/lib/corpus/reading.json) carries no sentence and no 3-word run from any text, so it can be shipped though a private manuscript cannot.
+Shelf: the six bundled excerpt books (three replaced by fuller texts), NLTK's Gutenberg sample (full Moby-Dick, Blake, KJV Bible, Austen x3,
+Carroll, Chesterton x3, Milton, Shakespeare x3, Whitman, Edgeworth, Bryant, Burgess) and the author's own Rumavai (read from a path).
+native-reading.ts: per person, a retention-limited set of held ideas (retention, book affinity widened by openness, idea strength) and a
+blended form of telling (affinity cubed). NOT yet wired into testimony: next is structure-mapping (her constellation <-> a held idea), the
+narrative schemas (opening, order, address, closure) she uses, and an audit that no testimony shares a run of words with any text.
