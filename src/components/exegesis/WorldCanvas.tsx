@@ -18,12 +18,14 @@ import { GroundCanvas } from './GroundCanvas';
 import { packedWorldOf } from '@/lib/polyhedral-tessellation';
 import { polyPath, shrink } from '@/lib/unified-substrate';
 import { motifsOf } from '@/lib/cellular-patterns';
+import type { OrganismDrawing } from '@/lib/organism-drawing';
+import { OrganismCuts } from './EvolvedOrganism';
 
 /** Each lineage's body, drawn once from its part ledger (body-parts.ts) and referenced by every individual of it, so a thousand plants cost a thousand <use>s. */
 /** Bodies render as a Voronoi foam of their grown cells (the same tiling rule as ground and settlements), each tile kept inside its cell's reach. */
-type LandscapeBody = { id: string; cells: BodyCell[]; paths: string[] };
+type LandscapeBody = { id: string; cells: BodyCell[]; paths: string[]; drawing?: OrganismDrawing };
 const BodyDefs = React.memo(function BodyDefs({ bodies }: { bodies: LandscapeBody[] }) {
-  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.cells.map((x, i) => <path key={i} d={b.paths[i]} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.12)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>)}</defs>;});
+  return <defs>{bodies.map(b => <g key={b.id} id={`bb-${b.id}`}>{b.drawing?<OrganismCuts drawing={b.drawing}/>:b.cells.map((x, i) => <path key={i} d={b.paths[i]} fill={x.fill} stroke={x.stroke} strokeWidth={Math.max(0.3, x.r * 0.12)} fillOpacity={x.inner ? 1 : 0.85} />)}</g>)}</defs>;});
 const BASE: Record<string, number> = { harvester: 46, ingestor: 24, recycler: 6, microbe: 0, person: 40 };
 type Cam = { x: number; y: number; width: number };
 
@@ -178,7 +180,7 @@ export function WorldCanvas({ seed, frames, index, paused, speed, world, prologu
     const worker = new Worker(new URL('../../lib/landscape-bodies-worker.ts', import.meta.url), { type: 'module' });
     bodyWorker.current = worker; requestedBodies.current.clear(); setBodyCache(new Map());
     worker.onmessage = (event: MessageEvent<LandscapeBody>) => setBodyCache(old => new Map(old).set(event.data.id, event.data));
-    worker.postMessage({ nodes: radiation.nodes });
+    worker.postMessage({ nodes: radiation.nodes, ...(world?{world:{descent:{seed:world.descent.seed,pav:world.descent.pav,origin:world.descent.origin,radiation}}}:{}) });
     return () => { worker.terminate(); bodyWorker.current = null; };
   }, [radiation]);
   const wantedBodies = [...new Set([...(life?.plants ?? []).filter(p => visible(p.x, p.y, 40)).map(p => p.nid), ...(life?.trails ?? []).map(t => t.p.node.id)])].sort().join('|');

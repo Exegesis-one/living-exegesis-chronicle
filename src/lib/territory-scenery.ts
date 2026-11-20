@@ -4,6 +4,7 @@ import { standOf } from './territory-stand';
 import { herdsOf, type HerdIn } from './territory-herd';
 import { craftLineage } from './native-craft';
 import { hasAccess } from './native-ecology';
+import { organismExpression, organismPigment, type OrganismExpression } from './organism-expression';
 // The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
 //   plants   each living grower's abundance on each tile (the flora the world kept), drawn by its own size and branching, coloured by its own id
 //   fruit    where the world kept fruit on that tile
@@ -14,7 +15,7 @@ import { hasAccess } from './native-ecology';
 //   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
 // Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
 export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast' | 'plot' | 'jar' | 'well' | 'pen';
-export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; heading?: number; role?: 'herb' | 'hunt'; lean?: [number, number]; crown?: [number, number]; forks?: number }
+export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; organism?: OrganismExpression; crop?: OrganismExpression; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; heading?: number; role?: 'herb' | 'hunt'; lean?: [number, number]; crown?: [number, number]; forks?: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 const MAX = 2200;
 
@@ -40,27 +41,29 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
   const dist = new Float32Array(n * n).fill(60); for (let k = 0; k < n * n; k++) if (wet[k]) dist[k] = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i > 0) dist[k] = Math.min(dist[k]!, dist[k - 1]! + 1); if (j > 0) dist[k] = Math.min(dist[k]!, dist[k - n]! + 1); }
   for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; if (i < n - 1) dist[k] = Math.min(dist[k]!, dist[k + 1]! + 1); if (j < n - 1) dist[k] = Math.min(dist[k]!, dist[k + n]! + 1); }
-  if (flora) {
-    const live = Object.keys(flora.ab).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined; });
+  if (flora || patches.length) {
+    const live = Object.keys(flora?.ab??{}).filter(id => { const nd = nodes.get(id); return nd && nd.extinctAt === undefined && nd.niche==='harvester'; });
     // Dampness: how near each tile is to water (a distance felt out from every wet tile), for what seeds take and how well a plant grows.
     const ids = new Set(live); for (const pt of patches) for (const g of pt.nodes) ids.add(g.id);
-    const kinds = [...ids].map(id => { const nd = nodes.get(id)!; return { id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora.reach[id] ?? 0.3) }; });
+    const kinds = [...ids].flatMap(id => { const nd = nodes.get(id); return nd?[{ id, size: nd.traits.size ?? 0.5, branch: nd.traits.branching ?? 0.5, reach: Math.min(1, flora?.reach[id] ?? 0.3) }]:[]; });
     // Cells about a settlement carry at least what its patch says of the growers there.
     const patchAb = (id: string, cx: number, cy: number) => { let a = 0; for (const pt of patches) if (pt.ids.has(id) && Math.hypot((cx + 0.5 - t.x0) * S - pt.gx, (cy + 0.5 - t.y0) * S - pt.gz) < pt.r) a = Math.max(a, pt.ab); return a; };
     const arr = (m: Record<string, Float32Array> | undefined, id: string, cx: number, cy: number) => (m?.[id] as unknown as Record<number, number> | undefined)?.[cy * mapW + cx] ?? 0;
-    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : Math.max(arr(flora.ab, id, cx, cy), patchAb(id, cx, cy)), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
+    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : Math.max(arr(flora?.ab, id, cx, cy), patchAb(id, cx, cy)), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora?.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
     const kindOf = new Map(kinds.map(k => [k.id, k]));
     plants.forEach((pl, i) => {
-      if (nearBuilt(pl.gx, pl.gz, 7) || out.length >= MAX) return; const k = kindOf.get(pl.kind)!, hv = hash(pl.kind), shape = k.size > 0.7 && k.branch > 0.45 ? 0 : k.size > 0.3 ? 1 : 2;
-      out.push({ kind: shape === 0 ? 'tree' : shape === 1 ? 'bush' : 'tuft', gx: pl.gx, gz: pl.gz, s: (0.5 + 0.9 * k.size) * (0.35 + 0.65 * pl.grown), col: [44 + 50 * hv, 92 + 60 * hash(pl.kind + 'g'), 34 + 40 * hash(pl.kind + 'b')], seed: `${pl.kind}:g:${i}`, fruit: pl.fruit, shape: k.branch, age: pl.age, lean: pl.lean, crown: pl.crown, forks: pl.forks });
+      if (nearBuilt(pl.gx, pl.gz, 7) || out.length >= MAX) return; const k = kindOf.get(pl.kind), organism=organismExpression(w,pl.kind); if(!k || !organism) return;
+      const form=organism.phenotype.s.form;
+      out.push({ kind: form==='upright'||form==='climbing'?'tree':form==='tufted'?'bush':'tuft', gx: pl.gx, gz: pl.gz, s: (0.5 + 0.9 * k.size) * (0.35 + 0.65 * pl.grown), col: organismPigment(organism.phenotype), organism, seed: `${pl.kind}:g:${i}`, fruit: pl.fruit && organism.phenotype.s.fruit!=='none', shape: k.branch, age: pl.age, lean: pl.lean, crown: pl.crown, forks: pl.forks });
     });
   }
   // Stone where the ground is hard and steep; reeds along rivers.
   for (let k = 0; k < 900 && out.length < MAX + 300; k++) {
     const gx = 6 + hash(`${w.descent.seed}:r:${k}:x`) * (n - 12), gz = 6 + hash(`${w.descent.seed}:r:${k}:z`) * (n - 12), i = fineAt(gx, gz);
     if (nearBuilt(gx, gz, 6) || wet[i]) continue;
-    if (near[i] && hash(`${k}:reedp`) < 0.6) out.push({ kind: 'reed', gx, gz, s: 0.8 + hash(`${k}:s`), col: [96, 124, 60], seed: `reed:${k}` });
-    else if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
+    // A river is not evidence that a reed lineage evolved here. Only retained
+    // growers produce vegetation above; never add unnamed Earth plants.
+    if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
   }
   // What the people of each settlement have set up, from what they do.
   for (const [siteId, c] of sites) {
@@ -80,25 +83,31 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
         // Nothing is dug or planted in water or on a bank: if the first spot is wet, turn about the settlement until a dry one turns up.
         const a0 = 3.9 + ki * 1.3 + i * 0.75 + hash(`${siteId}:${kind}:${i}:a`) * 0.3, r = 10 + ki * 2.6 + i * 3.4; let gx = 0, gz = 0, ok = false;
         for (let tr = 0; tr < 8 && !ok; tr++) { const a = a0 + tr * 0.8; gx = cx + Math.cos(a) * r; gz = cz + Math.sin(a) * r; ok = dry(gx, gz); }
-        if (ok) out.push({ kind, gx, gz, s: 0.85 + 0.1 * Math.min(5, L.hands), col: [150, 110, 70], seed: `${siteId}:${kind}:${i}`, shape: Math.min(1, L.hands / 6) });
+        const tended=kind==='plot'?Object.entries(w.eco?.sites[siteId]?.tend??{}).filter(([id,v])=>v.e>0&&nodes.get(id)?.niche==='harvester').sort((a,b)=>b[1].e-a[1].e)[0]?.[0]:undefined;
+        const crop=tended?organismExpression(w,tended):undefined;
+        if (ok) out.push({ kind, gx, gz, s: 0.85 + 0.1 * Math.min(5, L.hands), col: [150, 110, 70], seed: `${siteId}:${kind}:${i}`, shape: Math.min(1, L.hands / 6),...(crop?{crop}:{}) });
       }
     });
     const site = w.sites.find(x => x.id === siteId), eco0 = (w.eco?.sites?.[siteId] ?? w.eco?.sites?.[site?.ecologyId ?? ''] ?? nearestEco(site)) as { plants?: number; herb?: number; pred?: number } | undefined;
     // Animals: the herds and packs the ecology kept at this site, drawn from creatures this world has, each moved through several years of seasons (territory-herd.ts).
     const eco = eco0;
     if (eco) {
-      const beasts = w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.niche === 'ingestor' && (nd.traits.mobility ?? 0) > 0.25 && (nd.habitat ?? 0) > 0.5).sort((p, q) => (p.id < q.id ? -1 : 1));
+      const beasts = w.descent.radiation.nodes.filter(nd => nd.extinctAt === undefined && nd.population>0 && nd.niche === 'ingestor' && nd.id!==w.descent.radiation.sapientId).sort((p, q) => (p.id < q.id ? -1 : 1));
       const grazers = beasts.filter(nd => (nd.traits.harvest ?? 0) >= 0.5), hunters = beasts.filter(nd => (nd.traits.harvest ?? 0) < 0.5);
       const spec: HerdIn[] = [], nh = Math.min(4, Math.round((eco.herb ?? 0) * 8)), np = Math.min(2, Math.round((eco.pred ?? 0) * 10));
-      const mk = (role: 'herb' | 'hunt', pool: typeof beasts, i: number) => { const nd = pool[Math.floor(hash(`${siteId}:${role}:${i}`) * pool.length)]!, a = hash(`${siteId}:b:${role}:${i}:a`) * 6.28, r = 24 + hash(`${siteId}:b:${role}:${i}:r`) * 40, coh = nd.traits.cohesion ?? 0.5;
-        spec.push({ id: nd.id, role, n: role === 'herb' ? 2 + Math.round(coh * 5) : 1 + Math.round(coh * 2), cohesion: coh, size: nd.traits.size ?? 0.4, sensing: nd.traits.sensing ?? 0.3, at: [cx + Math.cos(a) * r, cz + Math.sin(a) * r], col: [90 + 80 * hash(nd.id), 72 + 50 * hash(nd.id + 'g'), 52 + 40 * hash(nd.id + 'b')] }); };
+      const mk = (role: 'herb' | 'hunt', pool: typeof beasts, i: number) => { const nd = pool[Math.floor(hash(`${siteId}:${role}:${i}`) * pool.length)]; if(!nd) return; const organism=organismExpression(w,nd.id);if(!organism) return;
+        const a = hash(`${siteId}:b:${role}:${i}:a`) * 6.28, r = 24 + hash(`${siteId}:b:${role}:${i}:r`) * 40, coh = nd.traits.cohesion ?? 0.5;
+        spec.push({ id: nd.id, role, n: role === 'herb' ? 2 + Math.round(coh * 5) : 1 + Math.round(coh * 2), cohesion: coh, size: nd.traits.size ?? 0.4, sensing: nd.traits.sensing ?? 0.3, at: [cx + Math.cos(a) * r, cz + Math.sin(a) * r], col: organismPigment(organism.phenotype) }); };
       for (let i = 0; i < nh; i++) { const pool = grazers.length ? grazers : beasts; if (pool.length) mk('herb', pool, i); }
       for (let i = 0; i < np; i++) { const pool = hunters.length ? hunters : beasts; if (pool.length) mk('hunt', pool, i); }
       const sumAb = (gx: number, gz: number) => { const cx0 = Math.floor(gx / S + t.x0), cy0 = Math.floor(gz / S + t.y0); if (cx0 < 0 || cy0 < 0 || cx0 >= mapW || cy0 >= mapW) return 0; let a = 0; for (const id of Object.keys(flora?.ab ?? {})) a += (flora!.ab[id] as unknown as Record<number, number>)[cy0 * mapW + cx0] ?? 0; return Math.min(1, a / 1.5); };
       const stems = out.filter(q => q.kind === 'tree' || q.kind === 'rock'); // a herd stands between the trees, not in them
       const folkHere = anchors.filter(q => q.siteId === siteId).map(q => ({ gx: q.gx, gz: q.gz }));
-      for (const b of herdsOf({ seed: w.descent.seed, ticks: w.ticks, food: sumAb, water: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 15), elev: ground, land: (gx, gz) => gx > 6 && gz > 6 && gx < n - 6 && gz < n - 6 && ground(gx, gz) > sea + 0.3 && !wet[fineAt(gx, gz)] && !stems.some(q => Math.hypot(q.gx - gx, q.gz - gz) < 1.4 * q.s + 1), people: folkHere }, spec))
-        out.push({ kind: 'beast', gx: b.gx, gz: b.gz, s: b.s, col: b.col, seed: b.id, shape: b.sensing, heading: b.heading, role: b.role, age: b.calf ? 1 : 9 });
+      const inBounds=(gx:number,gz:number)=>gx>6&&gz>6&&gx<n-6&&gz<n-6;
+      for (const b of herdsOf({ seed: w.descent.seed, ticks: w.ticks, food: sumAb, water: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 15), elev: ground, land: (gx, gz) => inBounds(gx,gz) && ground(gx, gz) > sea + 0.3 && !wet[fineAt(gx, gz)] && !stems.some(q => Math.hypot(q.gx - gx, q.gz - gz) < 1.4 * q.s + 1), habitable:(h,gx,gz)=>{const form=organismExpression(w,h.id)?.phenotype.s.form;return form==='swimming'||form==='drifting'?inBounds(gx,gz)&&!!wet[fineAt(gx,gz)]:inBounds(gx,gz)&&ground(gx,gz)>sea+.3&&!wet[fineAt(gx,gz)]&&!stems.some(q=>Math.hypot(q.gx-gx,q.gz-gz)<1.4*q.s+1);}, people: folkHere }, spec)) {
+        const organism=organismExpression(w,b.lineageId);if(!organism) continue;
+        out.push({ kind: 'beast', gx: b.gx, gz: b.gz, s: b.s, col: b.col, organism, seed: b.id, shape: b.sensing, heading: b.heading, role: b.role, age: b.calf ? 1 : 9 });
+      }
     }
   }
   return out;

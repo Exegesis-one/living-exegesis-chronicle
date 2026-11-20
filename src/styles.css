@@ -14,6 +14,20 @@
 .compendium-plate-sketch svg line,
 .compendium-plate-sketch svg rect { display: none; }
 
+/* Same enzyme-derived pigment role for each lineage in every illustration. */
+.organism-print {
+  --organism-body: color-mix(in oklab, var(--organism-pigment, var(--indigo)) 78%, var(--paper));
+  --organism-support: color-mix(in oklab, var(--organism-pigment, var(--indigo)) 65%, var(--ink));
+  --organism-organ: color-mix(in oklab, var(--organism-pigment, var(--indigo)) 85%, var(--paper));
+  --organism-display: color-mix(in oklab, var(--organism-pigment, var(--indigo)) 62%, var(--vermilion));
+}
+.organism-cut { stroke: var(--ink); stroke-width: .38; stroke-linejoin: round; fill-opacity: .8; }
+.organism-body { fill: var(--organism-body); }
+.organism-support { fill: var(--organism-support); }
+.organism-organ { fill: var(--organism-organ); }
+.organism-display { fill: var(--organism-display); }
+.organism-eye { fill: var(--ink); fill-opacity: 1; }
+
 /* EXEGESIS — woodblock manuscript design system.
  * Four inks only: washi paper, sumi black, indigo, vermilion. */
 

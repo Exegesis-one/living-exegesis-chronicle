@@ -2,6 +2,7 @@ import type { EcologicalNode } from './descent-types';
 import type { NativeCivilization } from './native-civilization';
 import { glossForm } from './native-gloss';
 import { bodyParts } from './body-parts';
+import { phenotypeOf, type PhenotypeWorld } from './organism-phenotype';
 
 /** Display projections only: names need held forms, records need exact referents. */
 export function specimenNames(w: NativeCivilization): Map<string, string> {
@@ -35,7 +36,12 @@ export function specimenRecords(w: NativeCivilization, id: string) {
   });
 }
 
-export function specimenAppearance(n: EcologicalNode, nodes: readonly EcologicalNode[]): string {
+export function specimenAppearance(n: EcologicalNode, nodes: readonly EcologicalNode[], world?: PhenotypeWorld): string {
+  const ph=world&&phenotypeOf(world,n.id);
+  if(ph) {
+    const size=ph.length<.01?`${(ph.length*1000).toFixed(2)} mm`:`${ph.length.toFixed(2)} m`;
+    return `A ${ph.s.form} form with ${ph.s.support} support and a ${ph.s.surface} surface, about ${size} long. ${n.niche==='ingestor'?`${ph.limbs} supporting limbs and ${ph.eyes} sensory eyes; ${ph.s.organ} feeding organs.`:`${ph.s.branching} branching with ${ph.s.organ} organs.`}${ph.s.display!=='none'?` Displays: ${ph.s.display}.`:''}${n.niche==='harvester'&&ph.s.fruit!=='none'?` ${ph.s.fruit} fruit; ${ph.s.store} storage.`:''}`;
+  }
   const parts = bodyParts(n, new Map(nodes.map(x => [x.id, x])));
   const count = (kind: string) => parts.filter(p => p.kind === kind).length;
   const details: string[] = [];

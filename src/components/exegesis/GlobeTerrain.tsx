@@ -129,6 +129,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Globe" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#0c0f16]"
+      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv)return;const r=cv.getBoundingClientRect(),{R,cx,cy}=geometry(r.width,r.height,view),nx=(e.clientX-r.left-cx)/R,ny=(cy-e.clientY+r.top)/R,r2=nx*nx+ny*ny;if(r2>=1)return;const nz=Math.sqrt(1-r2),cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),ya=ny*cp+nz*sp,za=-ny*sp+nz*cp;flyTo(Math.atan2(nx,za)+view.yaw,Math.asin(Math.max(-1,Math.min(1,ya))),Math.min(30,view.zoom*1.8));}}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => {
         const last = pointers.current.get(e.pointerId); if (!last) return;

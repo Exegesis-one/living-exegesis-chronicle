@@ -8,8 +8,8 @@
 // not that real taxa look so. The English for them (stoloniferous, corymb...) is what a speaker who has the whole dictionary would
 // reach for; it lives in native-explain.ts, which also says how well a given person perceived it.
 import { hash } from './library';
-import type { NativeCivilization } from './native-civilization';
-import type { EcologicalNode, OrganismTraits } from './descent-types';
+import type { DescentWorld, EcologicalNode, OrganismTraits } from './descent-types';
+export type PhenotypeWorld = { descent: Pick<DescentWorld, 'seed' | 'pav' | 'origin' | 'radiation'> };
 
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 export const STATES = {
@@ -43,7 +43,7 @@ const PALETTE: Record<string, readonly string[]> = {
   'high-periodic': ['green', 'yellow', 'red', 'violet', 'brown'], 'steady-thermal': ['dark red', 'black', 'bronze', 'amber', 'rust'],
   'chaotic-flaring': ['pale', 'silver', 'white', 'grey-blue', 'ash'], 'low-geothermal': ['pallid', 'ochre', 'orange', 'pink', 'clear'],
 };
-type Ctx = { n: EcologicalNode; t: OrganismTraits; hab: number; has: (p: string) => boolean; pav: NativeCivilization['descent']['pav'] };
+type Ctx = { n: EcologicalNode; t: OrganismTraits; hab: number; has: (p: string) => boolean; pav: PhenotypeWorld['descent']['pav'] };
 type Fam = keyof OrganismTraits;
 // ── Genotype → phenotype ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A gene is a locus: its identity is where it came from (an ancestral or first-cell gene is shared by every lineage; a duplicate is its
@@ -85,7 +85,7 @@ const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as con
 export interface Compound { i: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
 const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
 const compoundsCache = new WeakMap<object, Compound[]>();
-export function compoundsOf(w: NativeCivilization): Compound[] {
+export function compoundsOf(w: PhenotypeWorld): Compound[] {
   let c = compoundsCache.get(w.descent.pav); if (c) return c; const sd = w.descent.seed, tilt = TILT[w.descent.pav.fluidMedium] ?? {};
   c = Array.from({ length: N_CMP }, (_, i) => {
     const r = u(sd, 'cmp', i, 'odor') * (ODORS.length + Object.values(tilt).reduce((a, x) => a + (x ?? 0), 0)); let odor: Compound['odor'] = ODORS[Math.floor(u(sd, 'cmp', i, 'odor0') * ODORS.length)]!, acc = 0;
@@ -94,7 +94,7 @@ export function compoundsOf(w: NativeCivilization): Compound[] {
   }); compoundsCache.set(w.descent.pav, c); return c;
 }
 export interface Chem { toxType: Compound['stab']; scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
-function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): Chem {
+function chemistry(w: PhenotypeWorld, genes: readonly G[], maker: boolean): Chem {
   const sd = w.descent.seed, cs = compoundsOf(w), conc = new Float64Array(N_CMP), mat = w.descent.pav.mineralPrecipitation;
   for (let k = 0; k < 4; k++) conc[Math.floor(u(sd, 'feed', k, mat) * N_CMP)] = 1; // what the environment supplies
   // Each locus is one enzyme; its activity is its genes' summed weight (copies add; a negative weight represses it), saturating at 0.25.
@@ -111,14 +111,14 @@ function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): 
 
 const cache = new WeakMap<object, Map<string, Phenotype>>();
 /** The root phenotype, from the first cell. Its make-up is what every lineage starts from. */
-function rootOf(w: NativeCivilization): Phenotype {
+export function rootPhenotypeOf(w: PhenotypeWorld): Phenotype {
   const a = w.descent.origin.ancestor, pav = w.descent.pav, sd = w.descent.seed;
   const s = {} as Record<Char, string>; for (const ch of CHARS) s[ch] = STATES[ch][0];
   s.support = (a?.boundary.flexibility ?? 0.4) > 0.5 ? 'soft' : 'fibrous'; s.surface = (a?.boundary.retention ?? 0.5) > 0.65 ? 'crusted' : 'smooth'; s.form = 'film'; s.cycle = 'brief';
   return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
 }
 /** Grow one body from a genome (its lineage's, or a local variety's), starting from the parent's states. */
-function grow(w: NativeCivilization, n: EcologicalNode, genes: G[], pp: Phenotype): Phenotype {
+function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype): Phenotype {
   const sd = w.descent.seed, pav = w.descent.pav, t = n.traits;
   const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav };
   // One pass over the genome: each locus's push on each state of each character it touches, summed at the gene's weight.
@@ -144,14 +144,16 @@ const genesOf = (n: EcologicalNode): G[] => (n.genome as G[] | undefined) ?? (Ob
 const CK = ['bitter', 'sweet', 'toxic', 'nutrient'] as const;
 const medians = new WeakMap<object, Map<string, Record<typeof CK[number], number>>>();
 /** A reading is how a lineage stands against the living of its world, so it is centred on that world's median and widened. */
-export function centre(w: NativeCivilization, p: Phenotype): Phenotype {
+export function centre(w: PhenotypeWorld, p: Phenotype): Phenotype {
   const r = medians.get(w.descent.radiation.nodes)?.get(p.niche === 'harvester' ? 'maker' : 'other'); if (!r || !p.chem) return p;
   const c = { ...p.chem }; for (const k of CK) c[k] = Math.max(0, Math.min(1, 0.5 + 3 * (c[k] - r[k]))); return { ...p, chem: c };
 }
-export function phenotypes(w: NativeCivilization): Map<string, Phenotype> {
+export function phenotypes(w: PhenotypeWorld): Map<string, Phenotype> {
   const nodes = w.descent.radiation.nodes; let m = cache.get(nodes); if (m) return m;
-  m = new Map(); const root = rootOf(w), byId = new Map(nodes.map(n => [n.id, n]));
-  for (const n of nodes) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root)); }
+  m = new Map(); const root = rootPhenotypeOf(w), byId = new Map(nodes.map(n => [n.id, n]));
+  // Loading/inspection may reorder the retained array. Resolve the real primary
+  // parent first, never silently start a later descendant from LECA again.
+  for (const n of [...nodes].sort((a, b) => a.generation - b.generation)) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root)); }
   // Raw mixes are near each other (most loci are shared). Medians are taken over the living of each kind (makers, others).
   const med = new Map<string, Record<typeof CK[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
   for (const g of ['maker', 'other']) { const r = {} as Record<typeof CK[number], number>; for (const k of CK) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }
@@ -161,4 +163,4 @@ export function phenotypes(w: NativeCivilization): Map<string, Phenotype> {
 }
 export { grow as growPhenotype, genesOf, locusKey };
 export type { G };
-export const phenotypeOf = (w: NativeCivilization, id: string) => phenotypes(w).get(id);
+export const phenotypeOf = (w: PhenotypeWorld, id: string) => phenotypes(w).get(id);

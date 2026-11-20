@@ -11,6 +11,7 @@ import type { PlanetaryAffordanceVector } from '@/lib/planetary-affordance';
 import { geometryOf } from '@/lib/polyhedral-substrate';
 import { placeLineages, settlePolyhedral } from '@/lib/world-canvas';
 import { lineageCues } from '@/lib/polyhedral-tessellation';
+import type { PhenotypeWorld } from '@/lib/organism-phenotype';
 
 /** How elaborate a lineage is: how much its traits add up to and how many genes it carries (drives how large it is drawn). */
 const complexity = (n: TrackRow['node']) => Math.min(1, (Object.values(n.traits).reduce((a, v) => a + v, 0) / 6 + (n.genome?.length ?? 10) / 60) / 1.6);
@@ -19,7 +20,7 @@ const complexity = (n: TrackRow['node']) => Math.min(1, (Object.values(n.traits)
  * The split screen, with no words: first the first cells (LUCA, then the host that takes a partner in, LECA), straight from the model's gene events;
  * then every lineage that has stood, in the order it appeared, drawn from its own traits and genes and larger as it gets more elaborate.
  */
-export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body, lineages, sapient, seed, pav }: { pav?: PlanetaryAffordanceVector | undefined; seed?: number | undefined; cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined; lineages?: readonly EcologicalNode[] | undefined; sapient?: EcologicalNode | undefined }) {
+export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = [], index = 0, body, lineages, sapient, seed, pav, world }: { world?: PhenotypeWorld | undefined; pav?: PlanetaryAffordanceVector | undefined; seed?: number | undefined; cells?: FirstCells | undefined; tracked: TrackRow[]; speed: number; paused: boolean; resetKey: number; frames?: GenesisFrame[]; index?: number; body?: PositedBody | undefined; lineages?: readonly EcologicalNode[] | undefined; sapient?: EcologicalNode | undefined }) {
   // Each lineage reads the ground cell it stands on (same placement as the world canvas): Murray exponent, sphericity, twist, rigidity.
   const cues = useMemo(() => { if (seed === undefined || !lineages?.length) return undefined;
     const placed = placeLineages(settlePolyhedral(geometryOf(seed, pav, 90)), lineages.filter(n => n.niche !== 'virus'), seed);
@@ -42,10 +43,10 @@ export function BiologyPane({ cells, tracked, speed, paused, resetKey, frames = 
       : <div className="genesis-bio-grid" ref={grid} onScroll={onScroll}>
         {rows.map((t, i) => { const c = complexity(t.node), px = Math.round(40 + 60 * c);
           if (i < rows.length - FULL && !t.fresh) return <div key={t.id} className={`genesis-bio-plate${t.gone ? ' gone' : ''}`} style={{ width: 28, height: 28 }}><svg viewBox="-1 -1 2 2" aria-hidden><path d={t.sign} fill="none" stroke="currentColor" strokeWidth="0.12" strokeLinecap="round" /></svg></div>;
-          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate seed={seed} cues={cues?.get(t.node.id)} node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
+          return <div key={t.id} className={`genesis-bio-plate${t.fresh ? ' fresh' : ''}${t.gone ? ' gone' : ''}`} style={{ width: px, height: px }}><OrganismPlate world={world} seed={seed} cues={cues?.get(t.node.id)} node={t.node} nodes={lineages} animate={t.fresh} /></div>; })}
         {culture && <>
           <hr className="genesis-bio-rule" />
-          {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate seed={seed} cues={cues?.get(sapient.id)} node={sapient} nodes={lineages} upright animate budget={170} ms={5000} className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
+          {(sapient || body) && <div className="culture-body">{sapient ? <OrganismPlate world={world} seed={seed} cues={cues?.get(sapient.id)} node={sapient} nodes={lineages} upright animate budget={170} ms={5000} className="culture-humanoid" /> : body ? <Humanoid body={body} /> : null}</div>}
           {made.map((f, i, a) => <div key={f.id} className={`genesis-bio-plate culture${i === a.length - 1 ? ' fresh' : ''}`} style={{ width: 64, height: 64 }}><CulturePlate frame={f} /></div>)}
         </>}
         <div ref={end} />

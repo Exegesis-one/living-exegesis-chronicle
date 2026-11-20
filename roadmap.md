@@ -1,3 +1,8 @@
+## Evolved flora and wildlife — current request
+- [ ] Double-click terrain to zoom into the clicked ground position (additional request).
+- [ ] Share first-cell-to-descendant phenotypes across native organism plates, opening/world illustrations and terrain plants/animals.
+- [ ] Replace stock vegetation and four-legged wildlife with phenotype form, support, surface, organs and inherited anatomy; retain actual abundance and ancestry.
+- [ ] Verify ancestral continuity, environmental limits, old saves and populated desktop/phone natural-history and terrain views.
 ## Evolved and personally inherited anatomy — current request
 - [x] Connect sapient phenotype to shared body plans and personal saved genetic loci, without rewriting ancestry or births.
 - [x] Replace stock face and body cuts with phenotype-driven organization, mouth, covering and displays; retain recorded clothing/tools.

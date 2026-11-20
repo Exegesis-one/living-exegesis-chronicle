@@ -52,6 +52,7 @@ export function NativeNaturalHistory({ world }: { world: NativeCivilization }) {
     </div>
     <label className="mb-6 flex max-w-md items-center gap-3 border-b border-ink pb-2"><Search size={17} className="shrink-0 text-indigo" /><input className="w-full min-w-0 bg-transparent outline-none" aria-label="Search plants and animals" placeholder="Find a local name…" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} /></label>
     <div className="flex items-center justify-between border-b border-ink/30 py-2"><span className="label">Descent</span><span className="label">Generation</span></div>
+    {world.descent.origin.ancestor && <div className="border-b border-indigo/30 py-4"><h3 className="font-display text-lg">Common cellular ancestor · LECA</h3><p className="mt-1 break-all font-mono text-xs text-indigo">{world.descent.origin.ancestor.id}</p><p className="mt-2 text-sm">{world.descent.origin.ancestor.organization.compartments} retained compartments · {world.descent.origin.ancestor.genes?.length ?? 0} recorded genes</p></div>}
     <div role="tree" aria-label="Evolutionary tree">
       {rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(({ node, depth, childCount }) => <div key={node.id} role="treeitem" aria-level={depth + 1} aria-expanded={childCount ? !collapsed.has(node.id) : undefined} className={`flex min-h-12 min-w-0 items-center border-b border-ink/10 ${matching.has(node.id) ? '' : 'opacity-55'}`}>
         <div className="flex shrink-0" aria-hidden="true">{Array.from({ length: Math.min(depth, 7) }, (_, i) => <span key={i} className="h-12 w-2 border-l border-indigo/20 sm:w-5" />)}</div>
@@ -69,10 +70,11 @@ export function NativeNaturalHistory({ world }: { world: NativeCivilization }) {
           <DialogTitle className="pr-8 font-display text-3xl font-normal leading-tight">{name(open.id)}</DialogTitle>
           <DialogDescription className="font-mono text-xs">{open.id}</DialogDescription>
           <div className="grid min-w-0 gap-7 md:grid-cols-2">
-            <figure className="flex min-w-0 flex-col items-center justify-start border-y border-ink/30 py-4"><WoodblockSpecimen key={open.id} node={open} nodes={nodes} name={name(open.id)} seed={world.descent.seed} /><figcaption className="label mt-3">Exterior form</figcaption></figure>
+            <figure className="flex min-w-0 flex-col items-center justify-start border-y border-ink/30 py-4"><WoodblockSpecimen key={open.id} world={world} node={open} nodes={nodes} name={name(open.id)} seed={world.descent.seed} /><figcaption className="label mt-3">Exterior form</figcaption></figure>
             <div className="min-w-0 space-y-6">
-              <div><h3 className="label mb-2 text-indigo">At a glance</h3><p className="text-lg leading-relaxed">{specimenAppearance(open, nodes)}</p></div>
+              <div><h3 className="label mb-2 text-indigo">At a glance</h3><p className="text-lg leading-relaxed">{specimenAppearance(open, nodes, world)}</p></div>
               {open.parents.some(id => names.has(id)) && <div><h3 className="label mb-1 text-indigo">Ancestry</h3><div className="flex flex-wrap gap-2">{open.parents.filter(id => names.has(id)).map(id => <Button key={id} variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => select(id)}><GitBranch size={13} />{name(id)}</Button>)}</div></div>}
+              {open.parents.includes(world.descent.origin.ancestor?.id??'') && <div><h3 className="label mb-1 text-indigo">Ancestry</h3><p>Common cellular ancestor · LECA</p><p className="break-all font-mono text-xs text-muted-foreground">{world.descent.origin.ancestor?.id}</p></div>}
               <div><h3 className="label mb-2 text-indigo">Retained evolutionary records</h3>{records.length ? records.map(r => <article key={r.id} className="mb-3 border-l border-indigo/40 pl-3"><p>{r.process}</p><p className="mt-1 text-sm text-muted-foreground">{r.reason}</p><p className="mt-1 break-all font-mono text-[10px] text-indigo">{r.id}</p></article>) : <p className="text-muted-foreground">No detailed record of this form survives.</p>}</div>
             </div>
           </div>

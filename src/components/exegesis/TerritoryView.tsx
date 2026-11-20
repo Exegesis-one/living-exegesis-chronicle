@@ -17,6 +17,7 @@ import { sceneryOf, workOf } from '@/lib/territory-scenery';
 import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
 import type { NativeCivilization } from '@/lib/native-civilization';
+import { terrainFocus, focusedDistance } from '@/lib/terrain-focus';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
  * One finger turns the view round the place, up and down tilts it, pinch or wheel moves in and out. Without WebGL the older CPU view (TerritoryRay) is used. */
@@ -111,6 +112,8 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <div className="territory-surface relative h-[34rem] w-full touch-none cursor-grab overflow-hidden rounded border border-ink bg-background"
+      data-camera-distance={cam.dist} data-focus-x={cam.fx} data-focus-z={cam.fz}
+      onDoubleClick={e=>{e.preventDefault();const cv=glRef.current,R=renderer.current;if(!cv||!R||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.visible);if(spot)setCam(c=>({...c,fx:spot.gx,fz:spot.gz,dist:focusedDistance(c.dist)}));}}
       onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }

@@ -7,11 +7,16 @@
 import type { EcologicalNode } from './descent-types';
 import { hash } from './library';
 import { lineageColor } from './world-palette';
+import type { PhenotypeWorld } from './organism-phenotype';
+import { organismExpression } from './organism-expression';
+import { organismDrawing } from './organism-drawing';
 
 export type Shape = { t: 'path'; d: string; fill?: string; stroke?: string; w?: number } | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; w?: number };
 const f = (x: number) => x.toFixed(1);
 
-export function organismArt(n: EcologicalNode): Shape[] {
+export function organismArt(n: EcologicalNode, world?: PhenotypeWorld): Shape[] {
+  const e=world&&organismExpression(world,n.id);
+  if(e) return organismDrawing(e).cuts.map(c=>({t:'path',d:c.d,fill:c.ink==='eye'?'var(--ink)':'var(--organism-body, var(--indigo))',stroke:'var(--ink)',w:.38}));
   const t = n.traits, col = lineageColor(n), h = hash(`art:${n.id}`), out: Shape[] = [];
   const captured = n.genome?.some(g => g.origin.startsWith('capture')) ?? false, genes = n.genome?.length ?? Math.round(8 + t.size * 6);
   const wob = (k: number) => (((h >>> (k % 24)) & 15) - 7.5) / 7.5;

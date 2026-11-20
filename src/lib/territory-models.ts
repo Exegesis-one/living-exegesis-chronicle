@@ -4,6 +4,7 @@ import type { Prop } from './territory-scenery';
 import { PAINT, skinColour, coatColour, type Appearance } from './native-appearance';
 import type { BodyPlan } from './native-bodyplan';
 import { creature, type Show } from './territory-creature';
+import { meshOrganism } from './territory-organism';
 // The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
 // Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
 // Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
@@ -194,7 +195,8 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
   for (const q of props) {
     const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
-    if (q.kind === 'tree') {
+    if(q.organism) { meshOrganism(m,q.organism,sc,q.lean,q.fruit??true); }
+    else if (q.kind === 'tree') {
       // A trunk with a lean, and a canopy of several lumps heaped in tiers: how wide and how many follow how branched the kind is, each lump lighter toward the top, so the light reads in steps.
       const br = q.shape ?? 0.5, grown = !!q.lean, cl = (v: number) => Math.max(-1.4, Math.min(1.4, v)),
         lx = (grown ? cl(q.lean![0] * 1.2) : (rnd(q.seed, 20) - 0.5) * 0.9) * sc, lz = (grown ? cl(q.lean![1] * 1.2) : (rnd(q.seed, 21) - 0.5) * 0.9) * sc, // a grown tree leans the way the wind that grew it blew
@@ -215,11 +217,11 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     else if (q.kind === 'trough') { m.box(-1.6, 0, -0.7, 1.6, 0.7, 0.7, TIMBER); m.box(-1.4, 0.45, -0.5, 1.4, 0.75, 0.5, [60, 88, 110]); }
     else if (q.kind === 'mound') { m.blob(0, 0.4, 0, 2.0, 0.9, 1.7, EARTH, 0.18, 7, 3, 1); m.cyl(1.2, 0.8, 0.2, 0.1, 0.1, 1.2, TIMBER, 4); }
     else if (q.kind === 'post') { m.cyl(0, 0, 0, 0.3, 0.26, 4.2, TIMBER, 5); for (let i = 0; i < 6; i++) m.box(-0.34, 1 + i * 0.5, 0.2, 0.34, 1.12 + i * 0.5, 0.34, DARK); }
-    else if (q.kind === 'plot') { for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 1.5 * sc, z = (r - 0.5) * 2.0 * sc; m.blob(x, 0.22 * sc, z, 0.8 * sc, 0.32 * sc, 0.62 * sc, mix(EARTH, 0.85), 0.1, 6, 3, r * 4 + i); for (let j = 0; j < 3; j++) m.cyl(x + (j - 1) * 0.3 * sc, 0.4 * sc, z + (j % 2) * 0.2 * sc, 0.1, 0.02, (0.9 + 0.7 * (q.shape ?? 0)) * sc, [96, 150, 62], 4); } }
+    else if (q.kind === 'plot') { for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 1.5 * sc, z = (r - 0.5) * 2.0 * sc; m.blob(x, 0.22 * sc, z, 0.8 * sc, 0.32 * sc, 0.62 * sc, mix(EARTH, 0.85), 0.1, 6, 3, r * 4 + i); if(q.crop){m.at(q.gx+x,y+.25*sc,q.gz+z,0,q.seed);meshOrganism(m,q.crop,sc*.3,undefined,false);m.at(q.gx,y-.1,q.gz,0,q.seed);} } }
     else if (q.kind === 'jar') { for (let i = 0; i < 3; i++) { const x = (i - 1) * 1.3 * sc, z = (i % 2) * 0.8 * sc; m.blob(x, 0.8 * sc, z, 0.7 * sc, 0.85 * sc, 0.7 * sc, [176, 116, 78], 0.06, 7, 3, i + 1); m.cyl(x, 1.55 * sc, z, 0.38 * sc, 0.34 * sc, 0.14 * sc, DARK, 6); } }
     else if (q.kind === 'well') { for (let i = 0; i < 9; i++) { const a = i * 0.698; m.blob(Math.cos(a) * 1.3 * sc, 0.4 * sc, Math.sin(a) * 1.3 * sc, 0.55 * sc, 0.45 * sc, 0.55 * sc, mix(STONE, 0.9 + 0.2 * rnd(q.seed, 100 + i)), 0.16, 5, 2, i); } m.cyl(0, 0.2 * sc, 0, 1.0 * sc, 1.0 * sc, 0.1, [28, 44, 58], 8); }
     else if (q.kind === 'pen') { const R = 3.6 * sc, N = 12; for (let i = 0; i < N; i++) { const a = i * 6.283 / N, b = (i + 1) * 6.283 / N; m.cyl(Math.cos(a) * R, 0, Math.sin(a) * R, 0.16, 0.12, 1.7 * sc, TIMBER, 5); if (i !== 3) m.limb([Math.cos(a) * R, 1.15 * sc, Math.sin(a) * R], [Math.cos(b) * R, 1.15 * sc, Math.sin(b) * R], 0.07, 0.07, TIMBER, 4); } }
-    else if (q.kind === 'beast') { const z = sc; const h = q.role === 'hunt'; m.blob(0, (h ? 1.7 : 1.5) * z, 0, 1.8 * z, (h ? 0.85 : 1.0) * z, (h ? 0.65 : 0.9) * z, c, 0.14, 7, 3, 1); m.blob((h ? 2.1 : 1.9) * z, (h ? 1.9 : 2.0) * z, 0, (h ? 0.8 : 0.7) * z, (h ? 0.5 : 0.6) * z, (h ? 0.45 : 0.55) * z, mix(c, 0.9), 0.12, 6, 3, 2); for (const [lx, lz] of [[-1, -0.45], [-1, 0.45], [1, -0.45], [1, 0.45]] as const) m.cyl(lx * z, 0, lz * z, 0.2 * z, 0.14 * z, 1.3 * z, mix(c, 0.7), 4); }
+    // A beast without retained biology stays unresolved, never a stock dog.
   }
   // People stand at their own door, or about the settlement's tile if they have no place of their own.
   const peopleOut: Models['people'] = [], used = new Map<string, number>();

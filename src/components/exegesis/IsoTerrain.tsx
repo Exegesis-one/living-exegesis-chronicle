@@ -198,6 +198,7 @@ function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainPr
   };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Isometric terrain" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#12161e]"
+      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;setView(v=>{const zoom=Math.min(12,v.zoom*1.8),ratio=zoom/v.zoom,from=frame(r.width,r.height,v.zoom),to=frame(r.width,r.height,zoom);return {...v,zoom,ox:r.width/2-(px-r.width/2-v.ox)*ratio,oy:r.height/2-to.top-(py-from.top-v.oy)*ratio};});}}
       onPointerDown={e => { moved.current = 0; drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
       onPointerMove={e => { if (drag.current) { const d = drag.current; drag.current = { x: e.clientX, y: e.clientY }; moved.current += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); setView(v => ({ ...v, ox: v.ox + e.clientX - d.x, oy: v.oy + e.clientY - d.y })); } else pick(e); }}
       onPointerUp={e => { drag.current = null; if (moved.current < 6) tap(e); }}

@@ -6,10 +6,13 @@ import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
 import { COL, drawPlaces, type Folk, type Stand, type Snap } from './IsoTerrain';
 import type { NativeCivilization } from '@/lib/native-civilization';
+import { sceneryOf } from '@/lib/territory-scenery';
+import { organismDrawing } from '@/lib/organism-drawing';
+import { terrainFocus, focusedDistance } from '@/lib/terrain-focus';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a true 3D heightfield with the sun's shadows, the people and shelters standing on it.
  * One finger turns the view round the place, pinch or wheel moves in and out, two fingers tilt. */
-interface Cam { yaw: number; tilt: number; dist: number }
+interface Cam { yaw: number; tilt: number; dist: number; fx?:number; fz?:number }
 const Z = 34; // height exaggeration: one unit of height is this many tiles
 const FAR = 320;
 
@@ -59,7 +62,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
     const sky0 = [150, 190, 235], sky1 = [214, 226, 240]; const focal = ow * 0.9, horizon = oh / 2 - Math.tan(cam.tilt) * focal; // the eye looks at the centre of the territory, so the horizon rides up as it tilts down
     for (let y = 0; y < oh; y++) { const f = Math.max(0, Math.min(1, y / Math.max(1, Math.max(horizon, oh * 0.5)))), r = sky0[0]! + (sky1[0]! - sky0[0]!) * f, g = sky0[1]! + (sky1[1]! - sky0[1]!) * f, b = sky0[2]! + (sky1[2]! - sky0[2]!) * f; const px = (255 << 24) | (b << 16) | (g << 8) | r; for (let x = 0; x < ow; x++) out[y * ow + x] = px; }
     // The eye circles the centre of the territory.
-    const cxm = n / 2, cym = n / 2, fx = Math.sin(cam.yaw), fy = -Math.cos(cam.yaw), ex = cxm - fx * cam.dist, ey = cym - fy * cam.dist, ground = (x: number, y: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), yi = Math.max(0, Math.min(n - 1, Math.round(y))); return h[yi * n + xi]! * Z; };
+    const cxm = cam.fx??n / 2, cym = cam.fz??n / 2, fx = Math.sin(cam.yaw), fy = -Math.cos(cam.yaw), ex = cxm - fx * cam.dist, ey = cym - fy * cam.dist, ground = (x: number, y: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), yi = Math.max(0, Math.min(n - 1, Math.round(y))); return h[yi * n + xi]! * Z; };
     const eyeH = Math.max(ground(ex, ey) + 6, ground(cxm, cym) + cam.dist * Math.tan(cam.tilt));
     const top = new Int32Array(ow).fill(oh);
     for (let z = 1; z < FAR; z += 1 + z / 90) {
@@ -75,6 +78,23 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
       }
     }
     octx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(oc, 0, 0, W, H);
+    if(world) {
+      const tile=(a:{tx:number;ty:number})=>({gx:(a.tx+.5-t.x0)*t.S,gz:(a.ty+.5-t.y0)*t.S});
+      const anchors=folk.map(q=>({...tile(q),siteId:world.people.find(p=>p.id===q.id)?.siteId}));
+      const props=sceneryOf(world,map.w,t,anchors,ground,t.seaLevel*Z);
+      for(const prop of [...props].sort((a,b)=>b.gz-a.gz)) {
+        if(!prop.organism)continue;
+        const rx=prop.gx-ex,ry=prop.gz-ey,zc=rx*fx+ry*fy,side=rx*-fy+ry*fx;if(zc<2)continue;
+        const sx=ow*(.5+side/(zc*1.2)),sy=(eyeH-ground(prop.gx,prop.gz))/zc*focal+horizon;
+        if(sx<0||sx>=ow||sy<0||sy>=oh)continue;
+        const terrainDepth=depth[Math.round(sy)*ow+Math.round(sx)]??0;if(terrainDepth<zc-3)continue;
+        const drawing=organismDrawing(prop.organism),s0=focal/zc/sc*prop.s/10,base=prop.kind==='beast'?24:46;
+        ctx.save();ctx.translate(sx/sc,sy/sc);ctx.scale(s0,s0);ctx.translate(0,-base);
+        ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();ctx.lineWidth=.4;
+        for(const cut of drawing.cuts) {if(prop.fruit===false&&cut.kind.startsWith('fruit:'))continue;ctx.fillStyle=`rgb(${drawing.pigment.map(v=>v*(cut.ink==='support'?.7:cut.ink==='eye'?.2:1)).join(' ')})`;const path=new Path2D(cut.d);ctx.fill(path);ctx.stroke(path);}
+        ctx.restore();
+      }
+    }
     // People and shelters: placed at their coarse tile's centre, tested against the ground in front of them.
     const proj = (tx2: number, ty2: number): [number, number, number] | null => {
       const gx = (tx2 + 0.5 - t.x0) * t.S, gy = (ty2 + 0.5 - t.y0) * t.S; if (gx < 0 || gy < 0 || gx >= n || gy >= n) return null;
@@ -88,11 +108,12 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
     const k = 0.55 * (W / 1100) * (150 / cam.dist);
     shapes.current = folk.filter(keep).map(q => { const p = proj(q.tx, q.ty)!; return { id: q.id, x: p[0], y: p[1] }; });
     drawPlaces(ctx, stands.filter(s => keep(s.shelter)), folk.filter(keep), personId, base, k, (x, y) => -zOf(x, y));
-  }, [t, cam, stands, folk, personId]);
+  }, [t, cam, stands, folk, personId, world, map]);
 
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Territory" className="territory-surface h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#d6e2f0]"
+      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv||!t)return;const rect=cv.getBoundingClientRect(),cx=cam.fx??t.n/2,cz=cam.fz??t.n/2,fx=Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),ex=cx-fx*cam.dist,ez=cz-fz*cam.dist,ground=(x:number,z:number)=>(t.height[Math.max(0,Math.min(t.n-1,Math.round(z)))*t.n+Math.max(0,Math.min(t.n-1,Math.round(x)))]??0)*Z,eye=Math.max(ground(ex,ez)+6,ground(cx,cz)+cam.dist*Math.tan(cam.tilt)),focal=rect.width*.9,horizon=rect.height/2-Math.tan(cam.tilt)*focal;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>{const rx=x-ex,rz=z-ez,d=rx*fx+rz*fz;if(d<2)return null;return [rect.width*(.5+(rx*-fz+rz*fx)/(d*1.2)),(eye-ground(x,z))/d*focal+horizon,d];},()=>true);if(spot)setCam(c=>({...c,fx:spot.gx,fz:spot.gz,dist:focusedDistance(c.dist)}));}}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
