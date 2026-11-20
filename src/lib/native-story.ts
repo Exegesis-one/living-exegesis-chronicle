@@ -32,7 +32,7 @@ const VERB: Record<string, string> = { raw: 'eat it as it comes', leach: 'soak i
 const PAST: Record<string, string> = { befoul: 'fouled the water', poison: 'poisoned what others ate', infect: 'brought sickness', take: 'took what was not theirs', steal: 'stole a store', injure: 'hurt someone' };
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 const link = (ref: string, label: string): Link => ({ ref, label });
-const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref.startsWith('person:') ? who(w, ref.slice(7)) : ref.startsWith('place:') ? siteOf(w, ref.slice(6)) : ref;
+export const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref.startsWith('person:') ? who(w, ref.slice(7)) : ref.startsWith('place:') ? siteOf(w, ref.slice(6)) : ref;
 
 /** A plain clause arranged the way her people arrange one: the order of doer, doing and thing; the place before or after; the doer left out where her speech leaves it out; and her own choice among the words for the doing. */
 const LEX: Record<string, string[]> = {
@@ -62,8 +62,8 @@ function pressing(p: NativePerson, now: number): { hurt: number; hunger: number;
     grudge: 1 + 2 * grief + 1.2 * hurt, theirs: 1 + 1.2 * guilt + 0.8 * hurt, deed: 1 + 1.4 * hurt + 1.6 * guilt + 1.2 * grief, harm: 1 + 1.6 * hurt + 1.5 * hunger, fear: 1 + 1.4 * hurt, where: 1 + 1.2 * hurt + 0.8 * tie } };
 }
 /** She knows the listener is not from here, so she stops and unpacks the name out of her own materials: how it sounds in her symbols, what the symbol means to her, what passed between them. Nothing here is a kin word of ours. */
-const OPEN: ((n: string) => string)[] = [n => `${n} — yes, excuse me, you would not know`, n => `I forget you are not from here. You would not know ${n}`, n => `${n}. How would you know that name? I will say who it is`, n => `${n} — let me say who, since you cannot know`];
-function introPerson(w: NativeCivilization, p: NativePerson, id: string): string {
+const OPEN: ((n: string) => string)[] = [n => `${n} — yes, excuse me, you would not know that name`, n => `I forget you are not from here. You would not know ${n}`, n => `${n}. How would you know that name? I will say who it is`, n => `${n} — let me say who, since you cannot know`];
+export function introPerson(w: NativeCivilization, p: NativePerson, id: string): string {
   const o = w.people.find(x => x.id === id); if (!o) return '';
   const name = cap(o.name), ref = `person:${id}`, c = conceptsOf(w, p).filter(x => x.a === ref || x.b === ref).sort((a, b) => b.w - a.w)[0], verb = (k: string) => LEX[k]![idiom(w, p, `lex:${k}`, LEX[k]!.length)]!;
   const did: string[] = [];
@@ -76,11 +76,11 @@ function introPerson(w: NativeCivilization, p: NativePerson, id: string): string
   const rel = did.length ? `${name} is ${did.slice(0, 2).join(', and ')}.` : '';
   const dd = deed ? `${name} is the one of whom this is told: ${ren(w, p, name, deed.kind, siteOf(w, deed.siteId), deed.motive)}.` : '';
   const pl = `${name} ${o.diedAt !== undefined ? 'is dead; they slept at' : 'sleeps at'} ${siteOf(w, o.siteId)}.`;
-  const chosen = how === 'presume' ? '' : how === 'symbol' ? sym || rel : how === 'deed' ? dd || rel || sym : how === 'place' ? pl : rel || sym;
+  const chosen = (how === 'presume' ? '' : how === 'symbol' ? sym || rel : how === 'deed' ? dd || rel || sym : how === 'place' ? pl : rel || sym) || pl;
   const open = how === 'presume' ? `${name}` : turn(w, p, 'intro:open', OPEN, 0)(name);
   return `${open}.${chosen ? ` ${chosen}` : ''}`.replace(/\.\./g, '.');
 }
-export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
+export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opts: { all?: boolean } = {}): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
   const blamed = (said: string, truth: string) => said.startsWith('place:') ? { f: 'place' as Frame, l: link(said, siteOf(w, said.slice(6))), t: `the ground at ${siteOf(w, said.slice(6))}` } : said.startsWith('person:') ? { f: 'person' as Frame, l: link(said, who(w, said.slice(7))), t: who(w, said.slice(7)) } : { f: 'cause' as Frame, l: undefined, t: `the ${truth.replace(/^food:/, '').startsWith('life:') ? 'food itself' : truth}` };
   if (ref.startsWith('life:')) {
@@ -136,7 +136,7 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): St
   const scored = beats.map(b => ({ b, s: b.weight * (1 + (b.frame ? th.share[b.frame] : 0.3)) * (P.kind[b.kind] ?? 1) * (b.tick > 0 ? 1 + 1.2 * Math.exp(-Math.max(0, now - b.tick) / 600) : 1) * (0.85 + 0.3 * ((hash(`${p.id}:${ref}:${b.kind}:${b.tick}`) % 100) / 100)) })).sort((x, y) => y.s - x.s);
   // what presses decides how much she says: the aroused fix on the one thing; the easy range over several
   const cap_ = ref.startsWith('person:') ? 5 : 4, keep = Math.max(1, Math.round(cap_ - arousal * (cap_ - 1.5))), top = scored[0]?.s ?? 1;
-  const ranked = scored.filter((x, i) => i < keep && (i === 0 || x.s > 0.45 * top)).map(x => x.b);
+  const ranked = opts.all ? scored.map(x => x.b) : scored.filter((x, i) => i < keep && (i === 0 || x.s > 0.45 * top)).map(x => x.b);
   const links = [...new Map(ranked.flatMap(b => b.links ?? []).map(l => [l.ref, l] as const)).values()];
   return { ref, title: refName(w, p, ref), beats: ranked, links, frame: th.frame };
 }
@@ -147,6 +147,8 @@ const EXPLAIN: Record<Frame, ((n: string, kind: string) => string)[]> = {
   person: [(n) => `Someone was near ${n}, and I ask who`, (n) => `Harm by ${n} did not come by itself; someone's hand or someone's neglect is in it`],
 };
 const STRAIN: [string, string][] = [[' There were times I took care and was hurt anyway, and I do not know what to make of that.', ' There were times I took care and was hurt anyway; those do not count against it.'], [' I was careful once and it did no good, and I have not forgotten that.', ' Once I was careful and was hurt; that was the exception.'], [' Care has failed me, and I keep that by me.', ' Care failed me at times, and I put that down to chance.']];
+/** One beat as she would say it at her stage of life (a child's concrete version, an elder's rule). */
+export const beatText = (w: NativeCivilization, p: NativePerson, b: Beat): string => { const stage = stageOf(w, p); return cap((stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text); };
 /** The story as she would tell it: its beats, then her theory applied; a belief of hers that has failed is doubted if her frame is young, explained away if it is laden. */
 export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): string {
   const th = theoryOf(w, p), stage = stageOf(w, p), r = (hash(`${p.id}:${st.ref}:explain`) % 100) / 100, body = st.beats.map((b, i) => { const t = cap((stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text); return st.ref.startsWith('person:') && NEG.has(b.kind) && i > 0 && st.beats.slice(0, i).every(x => !NEG.has(x.kind)) && st.beats.slice(0, i).some(x => ['bond', 'taught', 'fed', 'kids'].includes(x.kind)) ? `Yet ${t.replace(/^(?!I\b)[A-Z]/, c => c.toLowerCase())}` : t; }).join('. ');

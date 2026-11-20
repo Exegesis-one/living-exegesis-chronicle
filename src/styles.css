@@ -676,3 +676,9 @@ body { isolation:isolate; background-image:none; }
   .native-focus .native-person-heading h2 { font-size:23px; }
   .native-focus .native-speech { font-size:19px; margin:8px 0; }
 }
+
+/* Words in a telling that can be asked about */
+.native-askable { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.native-askable:hover, .native-askable:focus-visible { text-decoration-style: solid; }
+.native-ask-q { background: none; border: 0; padding: 0.1rem 0; font: inherit; cursor: pointer; text-align: left; opacity: 0.85; }
+.native-ask-q:hover, .native-ask-q:focus-visible { opacity: 1; text-decoration: underline; }
