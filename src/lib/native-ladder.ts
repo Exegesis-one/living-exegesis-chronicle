@@ -16,9 +16,9 @@ import type { NativeCivilization } from './native-civilization';
 import { LEARNING_PERIOD } from './native-power';
 import { theoryOf } from './native-theory';
 
-export const LADDER = { LORE_HOLDERS: 3, LORE_HARMS: 3, GOSSIP_RESIDENTS: 4, MISREAD: 0.3, MISREAD_N: 3, GUILT: 0.1, NORM_TIMES: 3, ETIOLOGY: 2, EPIC_SITES: 3 };
+export const LADDER = { NEED: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 2, 7: 1 } as Record<number, number>, LORE_HOLDERS: 3, LORE_HARMS: 3, GOSSIP_RESIDENTS: 4, MISREAD: 0.3, MISREAD_N: 3, GUILT: 0.1, NORM_TIMES: 3, ETIOLOGY: 2, EPIC_SITES: 3 };
 export const LEVELS = ['alarm trace', 'mimetic re-enactment', 'landmark lore', 'reputation gossip', 'face-saving rationalization', 'ancestral exemplar', 'normative parable', 'etiological myth', 'heroic cycle', 'epic'] as const;
-export interface Rung { siteId: string; crossed: number[]; why: Record<number, string> }
+export interface Rung { siteId: string; crossed: number[]; why: Record<number, string>; need: Record<number, number> }
 export function ladderOf(w: NativeCivilization): { sites: Rung[]; world: number[] } {
   const living = w.people.filter(p => p.diedAt === undefined), out: Rung[] = [];
   const woundsAt = new Map<string, number>(); for (const e of w.lifeEvents ?? []) if (e.kind === 'wound') woundsAt.set(e.siteId, (woundsAt.get(e.siteId) ?? 0) + 1);
@@ -26,18 +26,28 @@ export function ladderOf(w: NativeCivilization): { sites: Rung[]; world: number[
   for (const s of w.sites) {
     const here = living.filter(p => p.siteId === s.id); if (!here.length) continue;
     const why: Record<number, string> = {}, ok = (n: number, t: string) => { why[n] = t; }, fx = (w.fixations ?? []).filter(f => f.kind === 'fear' && f.siteId === s.id), wounds = woundsAt.get(s.id) ?? 0;
-    if (fx.length || wounds) ok(1, `${wounds} wounds, ${fx.length} fears`);
-    if ((fx.length || wounds) && here.some(p => Object.values(p.learnt ?? {}).some(l => l.from || l.how === 'told'))) ok(2, 'a way learned from another beside a harm');
-    const held = Math.max(0, ...fx.map(f => Object.keys(f.holders).length)), aged = fx.some(f => w.ticks - f.since > LEARNING_PERIOD);
-    if (held >= LADDER.LORE_HOLDERS && aged) ok(3, `a fear held by ${held}, a generation old`);
-    const deeds = (w.mores?.deeds ?? []).filter(d => d.siteId === s.id); if (deeds.some(d => d.found) && here.length >= LADDER.GOSSIP_RESIDENTS) ok(4, `${deeds.filter(d => d.found).length} deeds found out among ${here.length}`);
+    // A form is crossed when events here NEED it: something the lower form cannot carry. Each need is a count of such events.
+    const need: Record<number, number> = {}, deeds = (w.mores?.deeds ?? []).filter(d => d.siteId === s.id), alive = (id: string) => here.some(p => p.id === id);
+    need[1] = fx.length + wounds;
+    // 2: a lesson that must reach someone who was not there (born after the harm, or told it)
+    need[2] = fx.reduce((n, f) => n + Object.keys(f.holders).filter(id => !f.by.includes(id) && (w.people.find(p => p.id === id)?.bornAt ?? -1) > f.since).length, 0);
+    // 3: a fear that outlives everyone who saw its cause, still held by several
+    need[3] = fx.filter(f => w.ticks - f.since > LEARNING_PERIOD && !f.by.some(alive) && Object.keys(f.holders).filter(alive).length >= 2).length;
+    // 4: a doer who has done before and was found out, among more living here than saw it
+    const prior = new Map<string, number>(); let repeats = 0; for (const d of [...deeds].sort((x, y) => x.tick - y.tick)) { if (d.found && (prior.get(d.actor) ?? 0) >= 1) repeats++; prior.set(d.actor, (prior.get(d.actor) ?? 0) + 1); }
+    need[4] = here.length >= LADDER.GOSSIP_RESIDENTS ? repeats : 0;
+    // 5: the doer defending themselves (denied, blamed, lied) with guilt about, and wounds read as the wrong cause
     const ws = here.flatMap(p => theoryOf(w, p).wounds), mis = ws.filter(x => x.frame !== 'cause').length, guilty = here.filter(p => (p.guilt ?? 0) > LADDER.GUILT).length;
-    if (ws.length >= LADDER.MISREAD_N && mis / ws.length >= LADDER.MISREAD && guilty) ok(5, `${mis}/${ws.length} wounds misread, ${guilty} guilty`);
-    const heirs = w.people.filter(p => p.diedAt !== undefined && p.siteId === s.id && p.heired).length; if (heirs) ok(6, `${heirs} died leaving heirs`);
-    const norms = (w.mores?.norms ?? []).filter(n => n.siteId === s.id && n.times >= LADDER.NORM_TIMES); if (norms.length) ok(7, `${norms.length} customs met ${LADDER.NORM_TIMES}+ times`);
+    need[5] = guilty ? deeds.filter(d => d.said === 'denied' || d.said === 'blamed' || d.lie).length + (ws.length >= LADDER.MISREAD_N && mis / ws.length >= LADDER.MISREAD ? 1 : 0) : 0;
+    // 6: the dead leaving a claim to a child who lives here
+    need[6] = w.people.filter(p => p.diedAt !== undefined && p.siteId === s.id && p.heired && w.people.some(c => c.parentIds?.includes(p.id) && c.diedAt === undefined && c.siteId === s.id)).length;
+    // 7: a custom that has been tested: kept three times and the same deed done again and answered
+    const norms = (w.mores?.norms ?? []).filter(n => n.siteId === s.id && n.times >= LADDER.NORM_TIMES && deeds.filter(d => d.kind === n.kind && d.tick > n.since && d.response).length >= 2);
+    need[7] = norms.length;
+    for (const [n, t] of Object.entries(LADDER.NEED)) if ((need[+n] ?? 0) >= t) ok(+n, `${need[+n]} events call for it`);
     const etiN = new Map<string, number>(); for (const p of here) for (const e of p.etiologies ?? []) etiN.set(e.practiceId, (etiN.get(e.practiceId) ?? 0) + 1); const shared = [...etiN.values()].filter(n => n >= 2).length; if (shared >= LADDER.ETIOLOGY) ok(8, `${shared} practices whose cause is told the same by two or more`);
     if (crossedSites.has(s.id) || (w.mores?.exiled ?? 0) > 0 && deeds.some(d => d.response === 'expel')) ok(9, 'a deed crossed settlements or someone was put out');
-    out.push({ siteId: s.id, crossed: Object.keys(why).map(Number), why });
+    out.push({ siteId: s.id, crossed: Object.keys(why).map(Number), why, need });
   }
   const n7 = out.filter(r => r.crossed.includes(7)).length, any9 = out.some(r => r.crossed.includes(9));
   return { sites: out, world: n7 >= LADDER.EPIC_SITES && any9 ? [10] : [] };
