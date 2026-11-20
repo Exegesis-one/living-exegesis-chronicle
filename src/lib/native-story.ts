@@ -10,7 +10,7 @@ import { referentName } from './native-musing';
 import { troublesOf } from './native-preparation';
 import { grudgeOf } from './native-grievance';
 import { theoryOf, type Frame } from './native-theory';
-import { turn } from './native-idiom';
+import { turn, gramOf, idiom, ren } from './native-idiom';
 import { hash } from './library';
 import { juvenile } from './native-grammar';
 
@@ -30,13 +30,28 @@ const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
 const link = (ref: string, label: string): Link => ({ ref, label });
 const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref.startsWith('person:') ? who(w, ref.slice(7)) : ref.startsWith('place:') ? siteOf(w, ref.slice(6)) : ref;
 
+/** A plain clause arranged the way her people arrange one: the order of doer, doing and thing; the place before or after; the doer left out where her speech leaves it out; and her own choice among the words for the doing. */
+const LEX: Record<string, string[]> = {
+  first: ['first came upon', 'first found', 'first met with', 'first took up'], sleep: ['sleep', 'lie down', 'keep my bed'], raised: ['raised', 'reared', 'brought up', 'kept and fed'],
+  taught: ['showed', 'taught'], chose: ['chose to live among one another', 'took up one hearth', 'set up together', 'agreed to share a fire'],
+  get: ['get', 'fetch', 'take', 'gather'],
+};
+function say(w: NativeCivilization, p: NativePerson, key: string, c: { S?: string; V?: string; O?: string; at?: string }): string {
+  const g = gramOf(w, p), pool = LEX[key], V = pool ? pool[idiom(w, p, `lex:${key}`, pool.length)]! : c.V ?? key;
+  const parts: Record<string, string> = { S: c.S === 'I' && g.drop === 2 ? '' : c.S ?? '', V, O: c.O ?? '' };
+  let t = g.order.split('').map(k => parts[k]).filter(Boolean).join(' ');
+  if (c.at) t = g.place === 1 ? `at ${c.at}, ${t}` : `${t} at ${c.at}`;
+  return t;
+}
+const cap = (t: string) => t.replace(/^\S/, c => c.toUpperCase());
+
 export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
   const blamed = (said: string, truth: string) => said.startsWith('place:') ? { f: 'place' as Frame, l: link(said, siteOf(w, said.slice(6))), t: `the ground at ${siteOf(w, said.slice(6))}` } : said.startsWith('person:') ? { f: 'person' as Frame, l: link(said, who(w, said.slice(7))), t: who(w, said.slice(7)) } : { f: 'cause' as Frame, l: undefined, t: `the ${truth.replace(/^food:/, '').startsWith('life:') ? 'food itself' : truth}` };
   if (ref.startsWith('life:')) {
     const led = p.ledger?.[ref], name = refName(w, p, ref), first = p.firsts?.find(f => f[2] === ref), top = led && Object.entries(led.at).sort((a, b) => b[1] - a[1])[0]?.[0];
     const same = first && top === first[1];
-    if (first) add({ tick: first[0], kind: 'first', text: `I first came upon ${name} at ${siteOf(w, first[1])}${same && led && led.n >= 5 ? `, and have had it ${led.n} times since, nearly always there` : ''}`, weight: 1, frame: 'place', links: [link(`place:${first[1]}`, siteOf(w, first[1]))] });
+    if (first) add({ tick: first[0], kind: 'first', text: `${cap(say(w, p, 'first', { S: 'I', O: name, at: siteOf(w, first[1]) }))}${same && led && led.n >= 5 ? `; ${led.n} times since, nearly always there` : ''}`, weight: 1, frame: 'place', links: [link(`place:${first[1]}`, siteOf(w, first[1]))] });
     if (led && led.n >= 5 && !same) add({ tick: led.t1, kind: 'habit', text: `I have had it ${led.n} times${top ? `, nearly all at ${siteOf(w, top)}` : ''}`, weight: 0.8, frame: 'place', links: top ? [link(`place:${top}`, siteOf(w, top))] : [] });
     const tr = troublesOf(w, ref)[0]; if (tr && (p.lessons?.[tr.t]?.on === ref || !name.includes(tr.t === 'spoils' ? 'soft' : tr.t))) { const les = p.lessons?.[tr.t], by = les?.on === ref ? p.learnt?.[les.m]?.from : undefined;
       add({ tick: les?.at ?? 0, kind: 'trouble', text: les?.on === ref ? `I learned to ${VERB[les.m] ?? les.m}${by ? `, from ${who(w, by)}` : ''}, for it is ${ARE[tr.t] ?? tr.t}` : `It is ${ARE[tr.t] ?? tr.t}`, weight: 1.2, frame: 'cause', links: by ? [link(`person:${by}`, who(w, by))] : [] }); }
@@ -45,21 +60,21 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): St
       add({ tick: last.tick, kind: 'harm', text: `It has made me ill ${times(ill.length)}${b.f === 'cause' ? ', and I knew it was the food itself' : `, and I put it down to ${b.t}`}`, weight: 1.5 + ill.length * 0.2, frame: b.f, links: b.l ? [b.l] : [], alt: { child: `It made me ill ${times(ill.length)}, and I do not know why`, elder: th.frame === 'cause' ? 'It sickens, as such things do' : th.frame === 'place' ? 'It sickens where it is gathered' : 'It sickens by whoever handles it' } }); }
   } else if (ref.startsWith('place:')) {
     const id = ref.slice(6), name = siteOf(w, id), mine = th.wounds.filter(x => x.siteId === id);
-    if (p.siteId === id) add({ tick: p.bornAt ?? 0, kind: 'home', text: `I sleep at ${name}`, weight: 0.8, frame: 'place' });
+    if (p.siteId === id) add({ tick: p.bornAt ?? 0, kind: 'home', text: cap(say(w, p, 'sleep', { S: 'I', at: name })), weight: 0.8, frame: 'place' });
     if (mine.length) { const by = mine.reduce<Record<string, number>>((a, x) => (a[x.truth] = (a[x.truth] ?? 0) + 1, a), {}), top = Object.entries(by).sort((a, b) => b[1] - a[1])[0]![0], last = mine[mine.length - 1]!, b = blamed(last.said, last.truth);
       add({ tick: last.tick, kind: 'harm', text: `I have been hurt there ${times(mine.length)}, most by ${top.replace(/^food:life:\d+/, 'what I ate')}${b.f === 'place' ? ', and I say it is the place' : b.f === 'person' ? `, and I say it was ${b.t}` : ', and I say it was the thing itself, not the ground'}`, weight: 1.4 + mine.length * 0.15, frame: b.f, links: b.l ? [b.l] : [], alt: { child: `I was hurt there ${times(mine.length)}, and I do not know why`, elder: th.frame === 'cause' ? `Harm comes there from ${top.replace(/^food:life:\d+/, 'what is eaten')}` : th.frame === 'place' ? `The place holds harm; I have been hurt there ${times(mine.length)}` : 'Harm there comes by someone\'s hand' } }); }
     const fx = (w.fixations ?? []).find(f => f.kind === 'fear' && f.siteId === id && f.holders[p.id] !== undefined); if (fx) add({ tick: fx.since, kind: 'fear', text: `${fx.origin.replace(/^./, c => c.toUpperCase())} there, and we ${fx.response}`, weight: 1.3, frame: 'place' });
     const foods = Object.entries(p.ledger ?? {}).filter(([k, v]) => k.startsWith('life:') && (v.at[id] ?? 0) >= 5).sort((a, b) => (b[1].at[id] ?? 0) - (a[1].at[id] ?? 0)).slice(0, 2);
-    if (foods.length) add({ tick: 0, kind: 'foods', text: `I get ${foods.map(([k]) => refName(w, p, k)).join(' and ')} there`, weight: 0.9, frame: 'cause', links: foods.map(([k]) => link(k, refName(w, p, k))) });
+    if (foods.length) add({ tick: 0, kind: 'foods', text: cap(say(w, p, 'get', { S: 'I', O: foods.map(([k]) => refName(w, p, k)).join(' and '), at: 'there' }).replace(/ at there/, ' there').replace(/^at there, /, 'there, ')), weight: 0.9, frame: 'cause', links: foods.map(([k]) => link(k, refName(w, p, k))) });
     const d = [...(w.mores?.deeds ?? [])].filter(x => x.siteId === id && PAST[x.kind]).sort((a, b) => b.tick - a.tick)[0];
-    if (d) { const heard = d.actor !== p.id && (p.bornAt ?? 0) > d.tick; add({ tick: d.tick, kind: 'deed', text: `${d.actor === p.id ? 'I' : heard ? `I am told that ${who(w, d.actor)}` : who(w, d.actor)} ${PAST[d.kind]} there`, weight: 1.2, frame: 'person', links: d.actor === p.id ? [] : [link(`person:${d.actor}`, who(w, d.actor))], alt: { child: `${d.actor === p.id ? 'I' : `They say ${who(w, d.actor)}`} ${PAST[d.kind]} there`, ...(heard ? { elder: `Someone, before my time, ${PAST[d.kind]} there` } : {}) } }); }
+    if (d) { const heard = d.actor !== p.id && (p.bornAt ?? 0) > d.tick; add({ tick: d.tick, kind: 'deed', text: `${heard && d.actor !== p.id ? 'I am told that ' : ''}${ren(w, p, d.actor === p.id ? 'I' : who(w, d.actor), d.kind, undefined, d.motive, heard && d.actor !== p.id)}`, weight: 1.2, frame: 'person', links: d.actor === p.id ? [] : [link(`person:${d.actor}`, who(w, d.actor))], alt: { child: `${d.actor === p.id ? 'I' : `They say ${who(w, d.actor)}`} ${PAST[d.kind]} there`, ...(heard ? { elder: `Someone, before my time, ${PAST[d.kind]} there` } : {}) } }); }
   } else if (ref.startsWith('person:')) {
     const id = ref.slice(7), name = who(w, id), o = w.people.find(x => x.id === id);
-    if (p.parentIds?.includes(id)) add({ tick: p.bornAt ?? 0, kind: 'kin', text: `${name} raised me`, weight: 1.3, frame: 'person' });
+    if (p.parentIds?.includes(id)) add({ tick: p.bornAt ?? 0, kind: 'kin', text: cap(say(w, p, 'raised', { S: name, O: 'me' })), weight: 1.3, frame: 'person' });
     else if (o?.parentIds?.includes(p.id)) add({ tick: o.bornAt ?? 0, kind: 'kin', text: `${name} is my child`, weight: 1.3, frame: 'person' });
-    const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id)); if (bond) add({ tick: bond.tick, kind: 'bond', text: `${name} and I chose to live among one another${bond.endedAt ? ', and it ended' : ''}`, weight: 1.1, frame: 'person' });
+    const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id)); if (bond) add({ tick: bond.tick, kind: 'bond', text: `${cap(say(w, p, 'chose', { S: `${name} and I` }))}${bond.endedAt ? ', and it ended' : ''}`, weight: 1.1, frame: 'person' });
     const g = grudgeOf(p, id); if (g > 0.1) add({ tick: 0, kind: 'grudge', text: `I hold something against ${name} and have not put it down`, weight: 1 + g, frame: 'person' });
-    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) add({ tick: 0, kind: 'taught', text: `${name} showed me ${taught.slice(0, 2).join(' and ')}`, weight: 1, frame: 'person' });
+    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) add({ tick: 0, kind: 'taught', text: cap(say(w, p, 'taught', { S: name, O: `me ${taught.slice(0, 2).join(' and ')}` })), weight: 1, frame: 'person' });
     if (o) add({ tick: o.diedAt ?? 0, kind: 'where', text: o.diedAt !== undefined ? `${name} is dead${o.cause ? `, of ${o.cause === 'age' ? 'old age' : o.cause}` : ''}, and I was ${p.siteId === o.siteId ? 'there' : 'not there'}` : `${name} sleeps at ${siteOf(w, o.siteId)}`, weight: o.diedAt !== undefined ? 1.4 : 0.6, frame: 'person', links: [link(`place:${o.siteId}`, siteOf(w, o.siteId))] });
     const d = (w.mores?.deeds ?? []).filter(x => PAST[x.kind] && ((x.actor === id && x.victims.includes(p.id)) || (x.actor === p.id && x.victims.includes(id)))).sort((a, b) => b.tick - a.tick)[0];
     if (d) add({ tick: d.tick, kind: 'deed', text: d.actor === id ? `${name} ${PAST[d.kind]}, and it fell on me` : `I ${PAST[d.kind]}, and it fell on ${name}`, weight: 1.5, frame: 'person', links: [link(`place:${d.siteId}`, siteOf(w, d.siteId))] });

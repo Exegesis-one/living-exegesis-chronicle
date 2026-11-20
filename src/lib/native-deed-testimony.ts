@@ -7,7 +7,7 @@ import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
 import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
-import { CONCEPTS, conceptsOf, sayConcept } from './native-concepts';
+import { CONCEPTS, conceptsOf, sayConcept, AXES, type Axis } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
@@ -18,9 +18,18 @@ const MET: Record<string, string> = { ridicule: 'made light of it until it was f
 const met = (w: NativeCivilization, p: NativePerson, k: string) => turn(w, p, `met:${k}`, MET_POOL[k] ?? [MET[k] ?? ''], 0);
 const nameOf = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone whose name I no longer have';
 const siteOf = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
-function closing(w: NativeCivilization, p: NativePerson, r: number): string {
-  const m = testimonyLens(w, p).methods, top = (Object.entries(m) as [string, number][]).sort((x, y) => y[1] - x[1])[0]?.[0] ?? 'harmonizing';
-  if (!closes(w, p, (r * 7.13) % 1)) return ''; return turn(w, p, `close:${top}`, CLOSE[top] ?? CLOSE.harmonizing!, (r * 3.71) % 1);
+/** How she ends a telling: by what it did to her. The state she was in when this thing took hold of her (kept as an imprint, native-concepts.ts) decides whether she says anything and what. Hunger hollows, a held-back wish to pay back cuts, guilt weighs, a sour mood turns bitter; contentment says nothing, so most tellings end plainly. */
+const FEEL: Partial<Record<Axis, { at: number; say: string[] }>> = {
+  hollow: { at: 0.3, say: ['It left me hollow.', 'Something went out of me then.', 'I came away emptier.', 'There is a space in me where that was.'] },
+  edge: { at: 0.1, say: ['It cut, and it has not healed over.', 'The edge of it is in me yet.', 'I have not forgotten whose doing it was.', 'I keep it sharp.'] },
+  weight: { at: 0.08, say: ['I carry it heavy.', 'It sits on me still.', 'It lies on me like a stone.', 'I have not been able to put it down.'] },
+  bitter: { at: 0.05, say: ['It has a sour taste in me.', 'The bitterness of it has not left.', 'I taste it yet.', 'It soured what came after.'] },
+};
+function closing(w: NativeCivilization, p: NativePerson, r: number, ref?: string): string {
+  const kept = ref ? p.felt?.[ref] : undefined; if (!kept) return ''; // only what took hold of her is ended by what it did to her
+  const v = kept.q.map(x => x / 100); let best: Axis | undefined, top = 1;
+  for (const a of Object.keys(FEEL) as Axis[]) { const x = (v[AXES.indexOf(a)] ?? 0) / FEEL[a]!.at; if (x > top) { top = x; best = a; } }
+  return best ? turn(w, p, `feel:${best}`, FEEL[best]!.say, r) : '';
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
@@ -28,7 +37,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
-    const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], who = nameOf(w, d.actor), cl = closing(w, p, r(d.id));
+    const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], who = nameOf(w, d.actor), cl = closing(w, p, r(d.id), `deed:${d.kind}`);
     if (d.actor === p.id) {
       if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + met(w, p, 'accuse') + '.' : ''} ${cl}` });
       else if (!d.found && !d.hidden) out.push({ id: d.id, role: 'doer', text: r(d.id + 'c') < 0.5 ? `I ${NOT[d.kind] ? NOT[d.kind].replace(/^(\w+)/, '$1') : ''}${d.motive ? ', ' + (WHY[d.motive] ?? '') : ''}, at ${at}, and no one has asked me about it. I do not mean to say.` : `Something was done at ${at}, and I will not say by whom.` });
@@ -62,7 +71,7 @@ function fixationAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[]
     if (f.holders[p.id] === undefined) continue;
     const at = siteOf(w, f.siteId), r = (hash(`${w.descent.seed}:${p.id}:${f.id}`) % 1000) / 1000, saw = f.by.some(id => w.people.some(q => q.id === id && q.diedAt === undefined)) && f.by.includes(p.id), start = f.by.map(id => w.people.find(q => q.id === id)).find(Boolean);
     const why = f.kind === 'fear' ? (saw ? `I was there when ${f.origin}, and I have not forgotten.` : 'Many died here once, I was told, and since then it has been so.') : (saw ? 'It began with me, after a good season; I have not dared stop.' : start && start.diedAt === undefined ? `It began with ${start.name}, after a good season.` : 'No one now living knows why; it was always done.');
-    out.push({ id: f.id, role: 'told', text: `At ${at} we ${f.response}. ${why} ${closing(w, p, r)}` });
+    out.push({ id: f.id, role: 'told', text: `At ${at} we ${f.response}. ${why} ${closing(w, p, r, `place:${f.siteId}`)}` });
   } return out;
 }
 
@@ -71,8 +80,8 @@ const GROUND: Record<string, string> = { eldest: 'to the eldest', youngest: 'to 
 function inheritanceAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   const out: DeedAccount[] = [], est = w.property?.estates ?? [], r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000;
   const got = [...est].reverse().find(e => e.heirs.some(h => h.id === p.id)), passed = [...est].reverse().find(e => e.contested?.includes(p.id)), rule = ruleOf(w, p.siteId);
-  if (got) out.push({ id: got.id + ':got', role: 'told', text: `When ${nameOf(w, got.from)} died, what ${got.from === p.id ? 'I' : 'they'} held came ${got.ground === 'grave' ? 'to no one' : got.heirs.length > 1 ? 'to several of us, and I had a share' : 'to me'}, ${GROUND[got.ground]}. ${closing(w, p, r(got.id))}` });
-  if (passed) out.push({ id: passed.id + ':passed', role: 'hurt', text: `When ${nameOf(w, passed.from)} died I was as near as the one who was given it, and I was passed over. I have not forgotten who it went to. ${closing(w, p, r(passed.id))}` });
+  if (got) out.push({ id: got.id + ':got', role: 'told', text: `When ${nameOf(w, got.from)} died, what ${got.from === p.id ? 'I' : 'they'} held came ${got.ground === 'grave' ? 'to no one' : got.heirs.length > 1 ? 'to several of us, and I had a share' : 'to me'}, ${GROUND[got.ground]}. ${closing(w, p, r(got.id), `person:${got.from}`)}` });
+  if (passed) out.push({ id: passed.id + ':passed', role: 'hurt', text: `When ${nameOf(w, passed.from)} died I was as near as the one who was given it, and I was passed over. I have not forgotten who it went to. ${closing(w, p, r(passed.id), `person:${passed.from}`)}` });
   if (rule && rule.n >= 3 && !got && !passed) out.push({ id: `rule:${p.siteId}`, role: 'told', text: `At ${siteOf(w, p.siteId)} what a person leaves goes ${rule.label}. It was not decided; it is what was done each time, and so it is done. ${closing(w, p, r('rule'))}` });
   return out;
 }
@@ -92,7 +101,7 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   const out: DeedAccount[] = [], r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000;
   for (const d of w.mores?.deeds ?? []) {
     if (!d.said || d.said === 'confessed') continue;
-    const doer = nameOf(w, d.actor), fate = d.said === 'caught' ? 'caught' : d.lie ? 'believed' : 'doubted', cl = closing(w, p, r(d.id + 'say'));
+    const doer = nameOf(w, d.actor), fate = d.said === 'caught' ? 'caught' : d.lie ? 'believed' : 'doubted', cl = closing(w, p, r(d.id + 'say'), `deed:${d.kind}`);
     if (d.actor === p.id) out.push({ id: d.id + ':say', role: 'doer', text: `When it was put to me I ${d.blamed ? `said it was ${nameOf(w, d.blamed)}` : 'said it was not me'}. ${fate === 'caught' ? 'They believed me, and then they learned it was a lie, and it went harder for me than if I had owned it.' : fate === 'believed' ? 'They believed me.' : 'They did not believe me, and it went harder for me.'} ${cl}` });
     else if (d.blamed === p.id) out.push({ id: d.id + ':say', role: 'hurt', text: `${doer} said it was I who ${DO[d.kind]}, and it was not. ${fate === 'caught' ? 'It came out in the end that it was not I.' : 'I was held to it.'} ${cl}` });
     else if (d.siteId === p.siteId && p.diedAt === undefined && out.length < 2) out.push({ id: d.id + ':say', role: 'saw', text: `${doer} said it was ${d.blamed ? nameOf(w, d.blamed) : 'not so'}, and ${fate === 'caught' ? 'we believed it, and then we learned it was so; I look at what ' + doer + ' says differently now' : fate === 'believed' ? 'we took it as said' : 'we did not believe it'}. ${cl}` });
