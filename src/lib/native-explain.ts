@@ -172,5 +172,6 @@ export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Loo
   if (maker && seen('cycle')) put(cap(word('cycle', state('cycle'))!));
   // How long a window she says it can be taken: she is rarely exact about it unless she has done the taking.
   if ((maker || ph.s.fruit !== 'none') && (handled > 0.2 || seen('fruit'))) { const wk = Math.max(1, Math.round(ph.window * 52 * (1 + (u('win') - 0.5) * 0.6 * (1 - handled)))); put(`${maker ? 'It can be taken' : 'It can be hunted'} only for about ${wk} ${wk === 1 ? 'week' : 'weeks'} of the year, as you count time`); }
-  return { clauses: out, sure: Math.min(1, 0.2 + 0.5 * handled + 0.3 * lens.acuity), heedful: lens.skepticism > 0.45 || lens.reflexivity > 0.5 };
+  const sure = Math.min(1, 0.2 + 0.5 * handled + 0.3 * lens.acuity); // she hedges when she is unsure of this account, or now and then when she is the kind to
+  return { clauses: out, sure, heedful: (lens.skepticism > 0.45 || lens.reflexivity > 0.5) && (sure < 0.7 || hash(`${p.id}:hedge:${ref}`) % 5 === 0) };
 }

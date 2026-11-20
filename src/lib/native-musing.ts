@@ -12,6 +12,7 @@ import { worthOf } from './native-ledger';
 import { qualityOf, EFFECT, METHODS, troublesOf, type Method, type Trouble } from './native-preparation';
 export { troublesOf };
 import { roleOf } from './native-foraging';
+import { phenotypeOf } from './organism-phenotype';
 import { concernsOf } from './native-basins';
 import { express } from './native-temperament';
 import { resentOf, willOf } from './native-psyche';
@@ -27,6 +28,14 @@ const nodeCache = new WeakMap<object, Map<string, NativeCivilization['descent'][
 const nodeOf = (w: NativeCivilization, id: string) => { const ns = w.descent.radiation.nodes; let m = nodeCache.get(ns); if (!m) { m = new Map(ns.map(n => [n.id, n])); nodeCache.set(ns, m); } return m.get(id); };
 const METAPHOR: Record<string, string[]> = { mobility: ['the one that runs like water', 'the one you only ever see leaving'], size: ['the walking hill', 'the one that blocks out the sky'], sensing: ['the watcher', 'the one that hears you before you see it'],
   branching: ['the many-armed one', 'the one that is everywhere at once'], cohesion: ['the one that keeps to its own', 'the clump that will not be parted'], harvest: ['the sun-drinker', 'the one that lives on light'], ingestion: ['the hungry mouth', 'the one that eats everything'], memory: ['the one that remembers where it buried things'], manipulation: ['the clever-limbed one'], flexibility: ['the one that bends and does not break'] };
+/** What the ground keeps of an extinct kind, from its own body: hard parts last, soft ones leave a print, and size tells one from another. */
+function remainsOf(w: NativeCivilization, id: string): string {
+  const ph = phenotypeOf(w, id); if (!ph) return 'bones';
+  const L = ph.length, size = L < 0.01 ? 'tiny ' : L < 0.1 ? 'small ' : L < 1 ? '' : L < 3 ? 'great ' : 'huge ', sk = ph.s.skeleton, sup = ph.s.support;
+  const kept = ph.niche === 'harvester' ? (sup === 'mineralised' ? 'stone stems' : sup === 'fibrous' ? 'black strands in the seam' : 'pressed film in the clay')
+    : sk === 'shell' ? 'shells' : sk === 'jointed' ? 'jointed husks' : sk === 'internal' ? (L < 0.1 ? 'fine bones' : 'long bones') : 'faint prints in the stone';
+  return `${size}${kept}`;
+}
 /** What a person calls a thing in plain words. What they have handled they name plainly, by what it is and is like and where they get it; what is out of their reach they can only say by likeness, from the one thing about it that stands out. */
 export function referentName(w: NativeCivilization, p: NativePerson, id: string, first = true, r: () => number = Math.random): string {
   const n = nodeOf(w, id), word = p.known[id]?.form?.join(' ') ?? '', led = p.ledger?.[id];
@@ -40,7 +49,7 @@ export function referentName(w: NativeCivilization, p: NativePerson, id: string,
     const home = Object.entries(led!.at).sort((a, b) => b[1] - a[1])[0]?.[0], st = w.sites.find(x => x.id === home);
     return `${base}${st ? ` from ${st.name}` : ''}`;
   }
-  if (n.extinctAt !== undefined) return `the bones left in the ground by ${noun}s that are gone`;
+  if (n.extinctAt !== undefined) return `the ${remainsOf(w, id)} left in the ground by ${noun}s that are gone`;
   const top = (Object.entries(n.traits) as [string, number][]).filter(([k]) => METAPHOR[k]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? 'size', m = METAPHOR[top]!, pickM = m[Math.floor(r() * m.length)]!;
   return first && word ? `${word}, ${pickM}` : pickM;
 }
