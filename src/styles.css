@@ -542,7 +542,7 @@
 .native-atlas { position:sticky; top:0; align-self:start; }
 .native-conversation { max-height:calc(100svh - 145px); overflow:auto; }
 .native-person-heading { flex-direction:column; align-items:flex-start; }
-.person-portrait { width:100%; margin:0; }.person-portrait canvas { width:100%; height:340px; display:block; background:linear-gradient(var(--paper) 0%, var(--paper-deep) 100%); border:1px solid var(--border); }.person-portrait figcaption { font-size:12px; opacity:.75; padding-top:4px; }
+.person-portrait { width:100%; margin:0; }.person-portrait canvas { width:100%; height:340px; display:block; background:transparent; border:0; mix-blend-mode:multiply; }.person-portrait figcaption { font-size:12px; opacity:.75; padding-top:4px; }
 .portrait-flesh { fill:var(--paper-deep); }
 .portrait-garment { fill:var(--paper-deep); }
 .portrait-interlaced-vest { fill:color-mix(in oklab,var(--indigo) 38%,var(--paper)); }

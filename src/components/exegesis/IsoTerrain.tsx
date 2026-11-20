@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { looksOf, lookAt, type Appearance, contrastLooks } from '@/lib/native-appearance';
+import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { hostHolds, hostInit, hostMap } from '@/lib/world-host';
 import { GlobeTerrain } from './GlobeTerrain';
-import { skinColour, coatColour, PAINT } from '@/lib/native-appearance';
+import { personPlateOf } from '@/lib/native-person-plate';
+import type { Plate } from '@/lib/portrait-view';
+import { paintPersonPrint, personPrintInks } from '@/lib/person-print';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
 import { TerritoryList } from './TerritoryList';
@@ -43,7 +45,7 @@ export function useWorldMap(seed: number, world?: NativeCivilization) {
 
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
 export interface Stand { shelter: Shelter; features: string[] }
-export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance }
+export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance; plate?: Plate }
 /** Records kept by someone who lives in this shelter, as of tick t (native-keeps.ts): shown as a prop standing by the door. */
 const keepsAt = (w: NativeCivilization, shelterId: string, t: number): string[] => [...new Set((w.keeps ?? []).filter(k => k.tick <= t && w.people.find(p => p.id === k.by)?.home === shelterId).map(k => `keep:${k.medium}`))];
 const stateAt = (w: NativeCivilization, t: number) => {
@@ -79,25 +81,22 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, stands: Stand[], folk:
     const key = `${q.tx}:${q.ty}`, c = seen.get(key) ?? 0; seen.set(key, c + 1);
     const [x0, y0] = base(q.tx, q.ty), u = k * SPR, x = x0 + (c % 4 - 1.5) * 3 * u + (q.home ? 0 : 0), y = y0 + 2.2 * u + Math.floor(c / 4) * 2.4 * u, me = q.id === personId;
     if (me) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 3 * u, 4 * u, 0, 7); ctx.stroke(); }
-    drawFigure(ctx, x, y, u, q.app);
+    drawFigure(ctx, x, y, u, q.plate);
   }
 }
 
-const css = (c: [number, number, number], f = 1) => `rgb(${Math.round(c[0] * f)},${Math.round(c[1] * f)},${Math.round(c[2] * f)})`;
-/** A person as a small filled body, not a stick: skin and hair from their genes, paint and clothing from what their people wear. */
-function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, app: Folk['app']) {
-  const skin = skinColour(app?.pigment ?? 0.5), hair = coatColour(app?.tone ?? 0.5), wear = app?.wear, len = app?.length ?? 1;
-  const cloth: [number, number, number] | undefined = wear === 'hide wrap' ? [118, 84, 56] : wear === 'bark wrap' ? [112, 88, 62] : wear === 'woven mantle' ? [176, 150, 98] : wear === 'fibre skirt' ? [190, 160, 100] : undefined;
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y, 1.6 * u, 0.5 * u, 0, 0, 7); ctx.fill(); // contact shadow
-  ctx.fillStyle = css(skin, 0.82); ctx.fillRect(x - 0.75 * u, y - 2.2 * u, 0.6 * u, 2.2 * u); ctx.fillRect(x + 0.15 * u, y - 2.2 * u, 0.6 * u, 2.2 * u); // legs
-  ctx.fillStyle = css(skin); ctx.beginPath(); ctx.moveTo(x - 1.05 * u, y - 4.3 * u); ctx.lineTo(x + 1.05 * u, y - 4.3 * u); ctx.lineTo(x + 0.85 * u, y - 2.0 * u); ctx.lineTo(x - 0.85 * u, y - 2.0 * u); ctx.closePath(); ctx.fill(); // torso
-  ctx.fillRect(x - 1.5 * u, y - 4.2 * u, 0.42 * u, 2.0 * u); ctx.fillRect(x + 1.08 * u, y - 4.2 * u, 0.42 * u, 2.0 * u); // arms
-  if (cloth) { ctx.fillStyle = css(cloth); if (wear === 'fibre skirt') ctx.fillRect(x - 1.0 * u, y - 2.4 * u, 2.0 * u, 1.1 * u); else if (wear === 'woven mantle') ctx.fillRect(x - 1.15 * u, y - 4.35 * u, 2.3 * u, 2.6 * u); else ctx.fillRect(x - 0.95 * u, y - 3.3 * u, 1.9 * u, 1.6 * u); }
-  if (app?.paint) { const pc = PAINT[app.paint]; if (pc) { ctx.fillStyle = css(pc); ctx.fillRect(x - 0.7 * u, y - 3.9 * u, 1.4 * u, 0.28 * u); } }
-  ctx.fillStyle = css(skin); ctx.beginPath(); ctx.arc(x, y - 5.2 * u, 0.95 * u, 0, 7); ctx.fill(); // head
-  ctx.fillStyle = css(hair); ctx.beginPath(); ctx.arc(x, y - 5.45 * u, 0.98 * u, Math.PI * 1.02, Math.PI * 1.98); ctx.fill(); // hair cap
-  if (len > 0.45) ctx.fillRect(x - 0.98 * u, y - 5.45 * u, 1.96 * u, Math.min(2.6, 0.6 + len * 2) * u * (app && app.curl > 0.6 ? 0.6 : 1) * 0.55); // hair down the back
-  ctx.strokeStyle = 'rgba(20,16,10,0.55)'; ctx.lineWidth = Math.max(0.5, u * 0.18); ctx.beginPath(); ctx.arc(x, y - 5.2 * u, 0.95 * u, 0, 7); ctx.stroke();
+const figurePrints = new WeakMap<Plate, HTMLCanvasElement>();
+/** Cache the real body plan once, not a stock human stamped every frame. */
+function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, plate: Plate | undefined) {
+  if (!plate) return;
+  let sprite = figurePrints.get(plate);
+  if (!sprite) {
+    sprite = document.createElement('canvas'); sprite.width = 112; sprite.height = 144;
+    const brush = sprite.getContext('2d'); if (!brush) return;
+    paintPersonPrint(brush, 112, 144, plate, .2, personPrintInks());
+    figurePrints.set(plate, sprite);
+  }
+  ctx.drawImage(sprite, x - 3.1 * u, y - 7 * u, 6.2 * u, 7.8 * u);
 }
 
 /** What stood and who lived there at tick T, from the world record. */
@@ -105,10 +104,11 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
   const stands: Stand[] = useMemo(() => world ? stateAt(world, T) : [], [world, T]);
   const folk: Folk[] = useMemo(() => {
     if (!world) return [];
-    const looks = contrastLooks(looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] })), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
+    const looks = looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
     return world.people.filter(p => (p.bornAt ?? 0) <= T && (p.diedAt === undefined || p.diedAt > T)).flatMap(p => {
       const home: Shelter | undefined = p.home ? sh.get(p.home) : undefined, at: { tx: number; ty: number } | undefined = home ?? site.get(p.siteId); if (!at) return [];
-      return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, app: lookAt(p, looks.get(p.id), T), ...(home ? { home } : {}) }];
+      const plate = personPlateOf(world, p, looks.get(p.id), T);
+      return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, ...(plate ? { plate } : {}), app: lookAt(p, looks.get(p.id), T), ...(home ? { home } : {}) }];
     });
   }, [world, stands, map, T]);
   return { stands, folk };

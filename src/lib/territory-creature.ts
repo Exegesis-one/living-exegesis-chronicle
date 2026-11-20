@@ -38,12 +38,27 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
     m.limb([F[0], F[1] + 0.1 * u, F[2] + 0.2 * u], H, segR * 0.5, hr * 0.7, back, 6);
     // Display posits, not new genetic loci: the same parent-inherited girth,
     // stature and reach shape the vault, cheek and jaw in both illustrations.
-    m.blob(H[0], H[1], H[2], hr * (0.8 + 0.4 * A.girth), hr * (0.8 + 0.2 * A.stature), hr * (1 + 0.3 * A.reach), base, show.detail ? 0 : 0.08, 8, 4, 120);
-    m.blob(0, H[1] - hr * 0.35, H[2] + hr * 0.35, hr * (0.58 + 0.35 * A.girth), hr * (0.45 + 0.08 * aged), hr * 0.78, mix(base, 0.96) as RGB, 0, 10, 5, 121);
+    const vault = hr * (0.56 + 0.82 * A.girth), height = hr * (0.65 + 0.65 * A.stature), projection = hr * (0.72 + 0.85 * A.reach);
+    m.blob(H[0], H[1], H[2], vault, height, projection, base, show.detail ? 0 : 0.08, 8, 4, 120);
+    m.blob(0, H[1] - height * 0.46, H[2] + projection * 0.37, hr * (0.35 + 0.65 * A.girth), hr * (0.34 + 0.23 * A.stature + 0.08 * aged), projection * 0.78, mix(base, 0.96) as RGB, 0, 10, 5, 121);
     const er = (plan.darkSight ? 0.12 : 0.085) * u, spots: V3[] = [[-hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [hr * 0.82, H[1] + hr * 0.12, H[2] + hr * 0.55], [0, H[1] + hr * 0.82, H[2] + hr * 0.3], [0, H[1] + hr * 0.1, H[2] + hr * 1.0], [-hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85], [hr * 0.5, H[1] + hr * 0.6, H[2] + hr * 0.85]];
-    for (let e = 0; e < Math.min(6, plan.eyes); e++) { const q = spots[e]!; m.blob(q[0], q[1], q[2], er, er, er, plan.darkSight ? mix(accent, 0.6) as RGB : [236, 232, 214], 0.03, 6, 3, 130 + e); m.blob(q[0], q[1], q[2] + er * 0.55, er * 0.5, er * 0.5, er * 0.45, dark, 0.02, 5, 2, 140 + e); }
+    // Facial landmarks are expressions of the existing inherited build loci,
+    // not independently assigned facial genes or an assumed human nose.
+    for (let e = 0; e < plan.eyes; e++) {
+      const spot = spots[e % spots.length]; if (!spot) continue;
+      const q: V3 = [spot[0] * vault / hr, H[1] + (spot[1] - H[1]) * height / hr, H[2] + (spot[2] - H[2]) * projection / hr + Math.floor(e / spots.length) * er * 0.5];
+      const aperture = er * (0.55 + 0.8 * A.reach), lid = er * (0.45 + 0.55 * A.stature);
+      m.blob(q[0], q[1] + lid * 0.75, q[2] - er * 0.1, aperture * 1.45, lid * 0.7, er * 1.05, mix(base, 0.88) as RGB, 0, 8, 4, 125 + e);
+      m.blob(q[0], q[1], q[2], aperture, lid, er, plan.darkSight ? mix(accent, 0.6) as RGB : [236, 232, 214], 0, 8, 4, 130 + e);
+      m.blob(q[0], q[1], q[2] + er * 0.8, aperture * 0.46, lid * 0.72, er * 0.3, dark, 0, 8, 4, 140 + e);
+      if (e < 2) m.blob(q[0] * 0.83, q[1] - lid * 1.6, q[2] - er * 0.45, aperture * (1.1 + A.girth), lid * 1.15, er * 0.9, mix(base, 1.04) as RGB, 0, 8, 4, 145 + e);
+    }
     // The mouth the world's body recorded.
-    const mz = H[2] + hr * 1.05, my = H[1] - hr * 0.3, bill = mix(accent, 0.9) as RGB;
+    const mz = H[2] + projection * 1.05, my = H[1] - height * 0.3, bill = mix(accent, 0.9) as RGB;
+    if (plan.mouth === 'jaw' || plan.mouth === 'teeth') {
+      m.blob(0, H[1] - height * 0.02, H[2] + projection * 0.94, hr * (0.10 + 0.18 * A.girth), height * (0.2 + 0.2 * A.stature), hr * (0.12 + 0.38 * A.reach), base, 0, 10, 5, 148);
+      m.blob(0, my - hr * 0.28, mz - hr * 0.05, hr * (0.28 + 0.3 * A.girth), hr * 0.17, hr * 0.22, mix(base, 1.06) as RGB, 0, 10, 5, 149);
+    }
     if (plan.mouth === 'beak') m.limb([0, my + 0.06 * u, mz - 0.1 * u], [0, my - 0.06 * u, mz + 0.55 * u], 0.17 * u, 0.02 * u, bill, 5);
     else if (plan.mouth === 'proboscis') m.limb([0, my, mz - 0.1 * u], [0, my - 0.2 * u, mz + 0.95 * u], 0.07 * u, 0.025 * u, bill, 5);
     else if (plan.mouth === 'mandible') for (const sd of [-1, 1]) m.limb([sd * 0.12 * u, my, mz - 0.1 * u], [sd * 0.04 * u, my - 0.05 * u, mz + 0.5 * u], 0.07 * u, 0.015 * u, bill, 4);
@@ -52,11 +67,11 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
     if (show.detail) {
       // Age affects the surface and coat, never the count of inherited organs.
       for (let i = 0; i < Math.floor(aged * 5); i++) {
-        const y = H[1] + hr * (0.36 + i * 0.075);
-        const z = H[2] + hr * (1 + 0.3 * A.reach) * Math.sqrt(Math.max(0, 1 - ((y - H[1]) / (hr * (0.8 + 0.2 * A.stature))) ** 2));
+        const y = H[1] + height * (0.36 + i * 0.075);
+        const z = H[2] + projection * Math.sqrt(Math.max(0, 1 - ((y - H[1]) / height) ** 2));
         for (let k = 0; k < 8; k++) {
           const x0 = hr * (-0.35 + k * 0.0875), x1 = x0 + hr * 0.0875;
-          const surface = (x: number) => z - hr * 0.18 * (x / hr) ** 2;
+          const surface = (x: number) => H[2] + projection * Math.sqrt(Math.max(0, 1 - ((y - H[1]) / height) ** 2 - (x / vault) ** 2)) + hr * .004;
           m.limb([x0, y, surface(x0)], [x1, y, surface(x1)], hr * 0.003, hr * 0.003, mix(base, 0.93) as RGB, 4);
         }
       }
@@ -64,13 +79,13 @@ export function creature(m: Mesh, id: string, app: Appearance | undefined, plan:
       if (grownCoat > 0.08) {
         const hair = mix(base, 0.45 + 0.35 * A.tone) as RGB;
         const grey = hair.map(c => c * (1 - aged * 0.55) + 205 * aged * 0.55) as RGB;
-        m.blob(0, H[1] + hr * 0.6, H[2] - hr * 0.32, hr * (1 + 0.15 * A.curl), hr * (0.4 + 0.7 * grownCoat), hr * 0.95, grey, A.curl * 0.07, 16, 8, 152);
+        m.blob(0, H[1] + height * 0.65, H[2] - projection * 0.32, vault * (1 + 0.3 * A.curl), height * (0.25 + 0.9 * grownCoat), projection * 0.95, grey, A.curl * 0.07, 16, 8, 152);
       }
     }
     // Display organs: a crest, throat folds or fans, as strong as this person shows.
     if (show.display > 0.05 && plan.ornaments > 0) {
       const oc = show.organ === 'resonance folds' ? 0 : plan.ornaments;
-      if (show.organ === 'resonance folds') m.blob(0, H[1] - hr * 0.9, H[2] + hr * 0.4, hr * (0.5 + 0.7 * show.display), hr * (0.4 + 0.6 * show.display), hr * 0.6, mix(accent, 1.1) as RGB, 0.08, 7, 3, 160);
+      if (show.organ === 'resonance folds') m.blob(0, H[1] - hr * 0.9, H[2] + hr * 0.4, hr * (0.5 + 0.7 * show.display), hr * (0.4 + 0.6 * show.display), hr * 0.6, mix(base, 1.05) as RGB, 0, 7, 3, 160);
       else for (let o = 0; o < oc; o++) { const a = (o - (oc - 1) / 2) * 0.45; m.limb([Math.sin(a) * hr * 0.3, H[1] + hr * 0.75, H[2] - hr * 0.3], [Math.sin(a) * hr * 1.6, H[1] + hr * 0.9 + (0.5 + 1.2 * show.display) * u, H[2] - hr * 1.2 - 0.3 * u], 0.07 * u, 0.015 * u, accent, 4); }
     }
   }

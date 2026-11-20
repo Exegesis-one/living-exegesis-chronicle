@@ -1,9 +1,11 @@
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { useMemo } from 'react';
-import { attireOf, dwellingsOf } from '@/lib/settlement-scene';
+import { dwellingsOf } from '@/lib/settlement-scene';
 import { settlementTiles, plantOf, bodyFoam, type BodyCell } from '@/lib/extended-phenotype';
 import { polyPath, shrink, type Pt } from '@/lib/unified-substrate';
-import { nativePortraitOf } from '@/lib/native-portrait';
+import { personPlateOf } from '@/lib/native-person-plate';
+import { looksOf } from '@/lib/native-appearance';
+import { NativePrintFigure } from './NativePrintFigure';
 
 const lift = (q: Pt[], x: number, y: number, R: number, z = 0) => q.map(a => ({ x: x + a.x * R, y: y + a.y * R * 0.58 - z }));
 
@@ -14,7 +16,7 @@ function Foam({ cells, x, y, s, garment, sw }: { cells: BodyCell[]; x: number; y
 
 export function SettlementFigures({ world, siteId, x, y, R, time, ground, personId, onPerson, boundary, groundCellId, pid, growth = 1 }: { world: NativeCivilization; siteId: string; x: number; y: number; R: number; time: number; ground: { moist: number; elev: number; rock?: string }; personId?: string; onPerson?: (id: string) => void; boundary?: Pt[]; groundCellId?: number; pid?: string; growth?: number }) {
   const houses = dwellingsOf(world, siteId, ground), here = world.people.filter(p => p.siteId === siteId && p.diedAt === undefined);
-  const portraits = useMemo(() => new Map(world.people.filter(p => p.siteId === siteId && p.diedAt === undefined).map(p => [p.id, nativePortraitOf(world, p)])), [world, siteId]);
+  const portraits = useMemo(() => { const looks = looksOf(world); return new Map(world.people.filter(p => p.siteId === siteId && p.diedAt === undefined).map(p => [p.id, personPlateOf(world, p, looks.get(p.id))])); }, [world, siteId]);
   // One loop: door anchors -> footpath flux over Fibonacci/Voronoi tiles -> shelters, paths, plants.
   const boundaryKey = JSON.stringify(boundary);
   const houseKey = JSON.stringify(houses);
@@ -36,14 +38,9 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
   const quiet = tiles.filter(t => t.role === 'plant');
   quiet.slice(0, growth < 0.6 ? 0 : Math.min(3, Math.floor(quiet.length / 5))).forEach((t, i) => { const gx = x + t.c.x * R + Math.sin(time * 0.05 + i) * R * 0.2, gy = y + t.c.y * R * 0.58;
     items.push({ depth: t.c.y + 0.01, el: <g key={`a${i}`}><Foam cells={bodyFoam(`${siteId}:beast${i}`, false)} x={gx} y={gy} s={R * 0.45} garment="" sw={sw * 0.6} /></g> }); });
-  here.slice(0, Math.ceil(here.length * Math.max(0, (growth - 0.3) / 0.7))).forEach((p, i) => { const a = attireOf(p), ang = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.04, px = x + Math.cos(ang) * R * 2.2, py = y + Math.sin(ang) * R * 1.3, s = R * 0.6;
-    const g = { 'interlaced-vest': 'settle-vest', 'patterned-mantle': 'settle-mantle', 'torn-wrap': 'settle-wrap', 'plain-tunic': 'settle-tunic' }[a.garment], hx = px + s * 0.3 * a.reach, hy = py - s * 0.75;
-    items.push({ depth: (py - y) / (R * 0.58), el: <g key={p.id} {...(onPerson ? { style: { cursor: 'pointer' }, role: 'button', tabIndex: 0, 'aria-label': p.name, onKeyDown: (e: React.KeyboardEvent) => { if(e.key === 'Enter' || e.key === ' ') {e.preventDefault(); onPerson(p.id);} }, onClick: () => onPerson(p.id) } : {})}><title>{a.why.join('; ')}</title>
-      <g data-reproductive-person={p.id}>{portraits.get(p.id)?.parts.map(part => <path key={part.name} data-part={part.name} d={polyPath(part.poly.map(q => ({x:px+q.x*s/175,y:py+(q.y-135)*s/175})))} className={part.name === 'garment' ? `settle-garment ${g}` : 'pheno-flesh'} strokeWidth={sw*.7} />)}</g>
-      {a.carried === 'probe' && <path d={`M ${hx} ${hy - s * 0.5} L ${hx} ${py + s * 0.05}`} className="settle-tool" style={{ strokeWidth: sw * 1.2 }} />}
-      {a.carried === 'edge' && <path d={`M ${hx} ${hy} L ${hx + s * 0.25} ${hy + s * 0.12}`} className="settle-tool settle-edge-tool" style={{ strokeWidth: sw * 1.6 }} />}
-      {a.carried === 'container' && <path d={`M${px-s*.34} ${py-s*.68} l${s*.2} 0 ${s*.03} ${s*.26} -${s*.22} 0Z`} className="settle-pouch" strokeWidth={sw*.7} />}
-      {a.scarred && <path d={`M ${px - s * 0.1} ${py - s * 0.7} l ${s * 0.15} ${s * 0.08}`} className="settle-scar" style={{ strokeWidth: sw }} />}
+  here.slice(0, Math.ceil(here.length * Math.max(0, (growth - 0.3) / 0.7))).forEach((p, i) => { const ang = (i / Math.max(1, here.length)) * Math.PI * 2 + time * 0.04, px = x + Math.cos(ang) * R * 2.2, py = y + Math.sin(ang) * R * 1.3, s = R * 0.6;
+    items.push({ depth: (py - y) / (R * 0.58), el: <g key={p.id} {...(onPerson ? { style: { cursor: 'pointer' }, role: 'button', tabIndex: 0, 'aria-label': p.name, onKeyDown: (e: React.KeyboardEvent) => { if(e.key === 'Enter' || e.key === ' ') {e.preventDefault(); onPerson(p.id);} }, onClick: () => onPerson(p.id) } : {})}><title>{p.name}</title>
+      <g data-reproductive-person={p.id}><NativePrintFigure plate={portraits.get(p.id)} x={px} y={py} size={s} /></g>
       {personId === p.id && <path d={`M${px-s*.6} ${py+.1*s} h${s*1.2}`} className="world-person-halo" />}</g> }); });
   items.sort((a, b) => a.depth - b.depth);
   return <g className="settlement" data-settlement-cell={groundCellId}>{items.map(i => i.el)}</g>;

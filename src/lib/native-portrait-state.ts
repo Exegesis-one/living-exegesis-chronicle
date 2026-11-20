@@ -5,8 +5,8 @@ import { hash } from './library';
 /** Read-time illustration inputs only. Founder age uses the exact senescence posit,
  * not a new birthday. The aggregate `scars` also contains inherited hardship: it
  * cannot establish a cut, its location, a missing part or a tattoo. */
-export function portraitState(w: NativeCivilization, p: NativePerson) {
-  const at = Math.min(w.ticks, p.diedAt ?? w.ticks);
+export function portraitState(w: NativeCivilization, p: NativePerson, tick = w.ticks) {
+  const at = Math.min(tick, w.ticks, p.diedAt ?? w.ticks);
   const birth = p.bornAt ?? -(LEARNING_PERIOD + hash(`${p.id}:age`) % (2 * LEARNING_PERIOD));
   const age = Math.max(0, (at - birth) * 15 / LEARNING_PERIOD);
   const wounds = (w.lifeEvents ?? []).filter(e => e.personId === p.id && e.kind === 'wound' && e.tick <= at);

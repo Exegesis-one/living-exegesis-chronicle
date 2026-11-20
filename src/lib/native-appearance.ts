@@ -15,7 +15,7 @@ import { hasAccess } from './native-ecology';
 import { disposition } from './native-temperament';
 import { LEARNING_PERIOD, standingOf } from './native-power';
 
-export const APPEAR = { on: false, TRY: 0.012, TAKE: 0.35, GROW: 80, RECUT: 0.12, COLD: 0.32 };
+export const APPEAR = { on: true, TRY: 0.012, TAKE: 0.35, GROW: 80, RECUT: 0.12, COLD: 0.32 };
 export type WayKind = 'cut' | 'paint' | 'wear';
 export interface Way { id: string; kind: WayKind; what: string; since: number; by: string; /** person id -> the tick they took it up */ holders: Record<string, number> }
 export interface Groom { cut?: number; paint?: { what: string; at: number }; wear?: { what: string; at: number } }

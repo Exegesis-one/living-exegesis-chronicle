@@ -3,7 +3,8 @@ import type { NativeCivilization, NativePerson } from '@/lib/native-civilization
 import { lookAt, looksOf, type Appearance } from '@/lib/native-appearance';
 import { bodyPlanOf } from '@/lib/native-bodyplan';
 import { reproductiveMorphology } from '@/lib/reproductive-morphology';
-import { paintPlate, portraitPairOf } from '@/lib/portrait-view';
+import { portraitPairOf } from '@/lib/portrait-view';
+import { paintPersonPrint, personPrintInks } from '@/lib/person-print';
 import { portraitState } from '@/lib/native-portrait-state';
 
 /** The person as they are: the body their world's lineage has, at their own build, age and health, with their own marks and dress (portrait-view.ts). Drag to turn them; it rests slowly otherwise. */
@@ -16,14 +17,14 @@ export function PersonPortrait({ world, person, app, compact = false }: { world:
   useEffect(() => {
     if (!pair) return;
     const draw = () => {
-      const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+      const inks = personPrintInks();
       for (const [cv, plate] of [[ref.current, pair.body], [faceRef.current, pair.face]] as const) {
         if (!cv || !plate) continue;
         const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
         if (!W || !H) continue;
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
         const ctx = cv.getContext('2d'); if (!ctx) continue;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintPlate(ctx, W, H, plate, turn, ink, true);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintPersonPrint(ctx, W, H, plate, turn, inks);
       }
     };
     draw(); const observer = new ResizeObserver(draw);

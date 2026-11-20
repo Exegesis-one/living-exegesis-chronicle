@@ -12,6 +12,7 @@ import { createTerritoryGL, shadeTerritory, ZV, type Cam } from '@/lib/territory
 import { buildModels, type Models } from '@/lib/territory-models';
 import { bodyPlanOf } from '@/lib/native-bodyplan';
 import { reproductiveMorphology } from '@/lib/reproductive-morphology';
+import { portraitState } from '@/lib/native-portrait-state';
 import { sceneryOf, workOf } from '@/lib/territory-scenery';
 import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
@@ -72,7 +73,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
   useEffect(() => {
     const R = renderer.current; if (!R || !t || !field) return;
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + 0.5 - t.x0) * t.S, gz: (a.ty + 0.5 - t.y0) * t.S }), anchors = world ? stands.map(p => ({ ...tile(p.shelter), siteId: world.people.find(q => q.siteId && q.home === p.shelter.id)?.siteId })).concat(folk.map(q => ({ ...tile(q), siteId: world.people.find(o => o.id === q.id)?.siteId }))) : [], props = world ? sceneryOf(world, map.w, t, anchors, field.ground, t.seaLevel * ZV) : [];
-    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female' } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
+    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null, state = me ? portraitState(world, me) : undefined; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female', aged: state?.aged ?? 0, ...(state?.tool ? { tool: state.tool } : {}) } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
     const me = personId ? mdl.people.find(q => q.id === personId) : undefined;

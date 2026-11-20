@@ -1,3 +1,7 @@
+## Individual block-print people — current request
+- [x] Replace clay-like body/face shading with ink contours, bleeding pigment and overlapping washes; no borrowed cultural styling.
+- [x] Express inherited facial architecture and use actual body plans, dress and held tools across world figures; enable causal appearance adoption on future active ticks without backfilling old history.
+- [x] 23 targeted tests passed; populated seed 23 selected a second living resident, turned both prints and fitted desktop/528×722 phone without page errors or overflow. Globe/flat and manuscript adapters were code-checked; no historical rebake. Missing anatomical wound/tattoo records remain the blocker below.
 ## Causal person illustrations — current request
 - [x] Connect body and detailed face to personal inherited appearance, senescence-consistent age, health, adopted dress and actually held/used tools; remove population-average contrast from the selected portrait.
 - [x] Preserve recorded paint and retrieve exact personal harms without inventing wound locations or treating inherited hardship as an acquired scar.
