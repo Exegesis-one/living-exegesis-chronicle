@@ -20,6 +20,7 @@ import { inscribe } from './native-fold';
 const INSCRIBE_AT = 30000, INSCRIBE_KEEP = 2048;
 import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
+import { rangesOf } from './native-range';
 import { globCascade } from './glob-cascade';
 import type { EcologicalNode } from './descent-types';
 import type { SemanticOntologyGraph } from './ontology-types';
@@ -256,7 +257,7 @@ const traitWord = (n: EcologicalNode) => {
   const t = n.traits, pairs: [number, string][] = [[t.branching, 'branching'], [t.mobility, 'quick'], [t.size, 'large'], [t.cohesion, 'clustering'], [t.sensing, 'watchful'], [t.manipulation, 'grasping'], [t.flexibility, 'pliant']];
   return pairs.sort((a, b) => b[0] - a[0])[0]?.[1] ?? 'plain';
 };
-const conceptCache = new WeakMap<object, Map<string, NativeConcept>>();
+const conceptCache = new WeakMap<object, { sites: string; map: Map<string, NativeConcept> }>();
 const artifactCache = new WeakMap<object, Map<string, NativeConcept>>();
 export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept> {
   const base = baseConcepts(w);
@@ -267,17 +268,18 @@ export function nativeConcepts(w: NativeCivilization): Map<string, NativeConcept
   artifactCache.set(w.artifacts, map); return map;
 }
 function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
-  const key = w.descent.radiation, hit = conceptCache.get(key);
-  if (hit && hit.size) return hit;
+  const key = w.descent.radiation, hit = conceptCache.get(key), sitesKey = w.sites.map(x => x.id).join('|');
+  if (hit && hit.map.size && hit.sites === sitesKey) return hit.map; // a daughter settlement changes what lives where
   const map = new Map<string, NativeConcept>(), d = w.descent;
   if (!w.sites.length) return map;
   const add = (c: NativeConcept) => { const old = map.get(c.id); if (old) old.siteIds = [...new Set([...old.siteIds, ...c.siteIds])]; else map.set(c.id, c); };
   const byId = new Map(d.radiation.nodes.map(n => [n.id, n]));
+  const ranges = rangesOf(w); // where each kind lives follows from where its ancestors could spread and what suits it (native-range.ts)
   const dwell = (id: string) => w.sites.find(s => s.ecologyId === id) ?? w.sites[hash(`${d.seed}:dwell:${id}`) % w.sites.length];
   for (const n of d.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche !== 'virus')) {
-    const site = dwell(n.id), word = traitWord(n);
+    const where = ranges.get(n.id), site = (where?.[0] ? w.sites.find(x => x.id === where[0]) : undefined) ?? dwell(n.id), word = traitWord(n);
     if (!site) continue;
-    add({ id: n.id, kind: 'organism', features: [...n.parts.map(p => `part:${p}`), `niche:${n.niche}`, `trait:${word}`], parents: n.parents, siteIds: [site.id], describe: `the ${word} ${NICHE_WORD[n.niche]}` });
+    add({ id: n.id, kind: 'organism', features: [...n.parts.map(p => `part:${p}`), `niche:${n.niche}`, `trait:${word}`], parents: n.parents, siteIds: where?.length ? where : [site.id], describe: `the ${word} ${NICHE_WORD[n.niche]}` });
     const seen = new Set<string>();
     // In the rich radiation a lineage's whole ancestry is hundreds deep; the ground gives up only its nearest dead kin (more recent bones lie nearer the surface), so a site shows a few hundred fossils, not thousands.
     for (let a = byId.get(n.parents[0] ?? ''); a && !seen.has(a.id) && (!RADIATE.rich || seen.size < 4); a = byId.get(a.parents[0] ?? '')) {
@@ -309,7 +311,7 @@ function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
       describe: rp.mode === 'clonal' ? 'how we come to be: each of us is a copy of one, and differs only where a copy slipped' : rp.mode === 'sexual' ? 'how we come to be: two sexes, each of us born of both' : 'how we come to be: some of us born of two sexes, some copies of one, a third kind' });
     for (const c of b.channels) add({ id: `body:channel:${c}`, kind: 'body', features: ['body', `channel:${c}`], parents: anc, siteIds: all, describe: `making signs by ${c}` });
   }
-  conceptCache.set(key, map);
+  conceptCache.set(key, { sites: sitesKey, map });
   return map;
 }
 const siteCache = new WeakMap<Map<string, NativeConcept>, Map<string, string[]>>();
