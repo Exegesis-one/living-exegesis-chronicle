@@ -67,3 +67,23 @@ for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
     console.log(`t${w.ticks} people ${w.people.length} live ${live.length} sites ${w.sites?.length} episodes ${w.episodes.length} sharedForm ${shared} etiologies ${eti} begun ${ph.begun} inq ${ph.inquiries.length} philAt ${w.philosophyAt}`);
   }
 }
+{
+  const live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, Set<string>>();
+  for (const p of live) { const s = bySite.get(p.siteId ?? '?') ?? bySite.set(p.siteId ?? '?', new Set()).get(p.siteId ?? '?')!; for (const k of Object.keys(p.known)) s.add(k); }
+  const ids = [...bySite.keys()], jac: number[] = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = bySite.get(ids[i]!)!, b = bySite.get(ids[j]!)!; let n = 0; for (const x of a) if (b.has(x)) n++; jac.push(n / (a.size + b.size - n || 1)); }
+  const away = w.episodes.filter((e: any) => e.visitSiteId).length;
+  const perSite = ids.map(i => `${i}:${live.filter(p => p.siteId === i).length}p/${bySite.get(i)!.size}k`).join(' ');
+  const causes = new Map<string, Map<string, number>>(); for (const p of live) for (const x of p.etiologies ?? []) { const m = causes.get(x.practiceId) ?? causes.set(x.practiceId, new Map()).get(x.practiceId)!; const k = `${x.causeKind}:${x.causeId}`; m.set(k, (m.get(k) ?? 0) + 1); }
+  const multi = [...causes.values()].filter(m => m.size > 1).length;
+  console.log(`SITES ${perSite}`); console.log(`mean pairwise Jaccard of known referents ${(jac.reduce((a, b) => a + b, 0) / (jac.length || 1)).toFixed(2)}; visits ${away}/${w.episodes.length}; practices with etiology ${causes.size}, with rival causes ${multi}; received tellings ${live.reduce((a, p) => a + p.stories.filter(s => s.kind === 'received').length, 0)}`);
+}
+if (process.env.TEST) {
+  const { storyOf, tellStory } = await import('../src/lib/native-story');
+  const adults = w.people.filter((p: any) => p.diedAt === undefined && p.bornAt !== undefined && w.ticks - p.bornAt > 600);
+  const show = (p: any, ref: string, need?: string) => { const s = storyOf(w, p, ref); if (!s || s.beats.every((b: any) => b.kind === 'little') || (need && !s.beats.some((b: any) => b.kind === need))) return false; console.log(`\n── ${p.name} (site ${p.siteId}) asked about ${s.title}\n${tellStory(w, p, s)}\nLINKS: ${s.links.map((l: any) => l.label + ' [' + l.ref.split(':')[0] + ']').join(' · ')}`); return true; };
+  let shown = 0; const seen = new Set<string>();
+  for (const p of adults) { if (shown >= 5) break; for (const k of Object.keys(p.ledger ?? {}).filter(k => k.startsWith('life:')).slice(0, 60)) { if (seen.has(k)) continue; if (show(p, k, 'use')) { seen.add(k); shown++; break; } } }
+  console.log('\nuse stories shown', shown, 'uses known', Object.keys((w as any).uses ?? {}).length);
+  for (const p of adults.slice(0, 1)) show(p, 'place:' + p.siteId);
+}
