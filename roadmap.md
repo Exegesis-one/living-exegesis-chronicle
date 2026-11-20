@@ -547,3 +547,14 @@
 - A concept is the focal thing plus what keeps turning up around it in her own scenes (form, people sitting, food), weighted by lift over chance, recurrence and recency, with the lens setting how loose or strict an association must be. Members are optional and fuzzy; kinds of member are slots. Function is read off what recurs, not assigned.
 - First read of seed 19: tool kits (probe + edge + container + the same people) and place-person pairs appear as constellations. Scenes built from signing contacts alone are thin (14-21 per person) and many members are things she cannot name.
 - Next: richer scenes (ledger at-site, what she ate and worked, shelter, bonds, fixtures); the lens as accumulated film (earlier constellations shaping what later scenes count, old scenes re-read as theory forms); name members by her own symbols; use for gloss-by-shared-member and the question menu; constellation overlap for analogy and blends.
+
+## Bodies grown down the tree (organism-phenotype.ts)
+Each lineage's look, smell, spread and harvest window is grown from this world's first cell down the radiation tree: a child keeps its
+parent's character states unless a change comes up, drawn toward what its traits, genome dosage, habitat, reproduction and the world's
+physics favour (plus drift). Siblings resemble each other; clades share a plan. The English for it (and how well a person got it) is
+native-explain.ts `lookOf`: noticing from acuity and having handled the kind, neighbouring-state errors when she has not, technical words
+only for those whose lens retains and opens, and a hedge from skepticism/reflexivity.
+Open: state tables and rates are engine posits (uncalibrated); only 13 characters; chemistry (scent/taste/toxin) is not yet from catalyst
+genes; no sub-species at sites; animals' limbs/eyes are crude; length uses sapient lineage as yardstick; tree-wide fossil/extinct forms
+unused; description is staccato; her native-language terms for parts are not coined yet; window is a fraction of the year, not tied to the
+planet's real calendar; comparisons to Earth things exist only for the three hand-written ones (broccoli) — needs the Webster/Britannica match.

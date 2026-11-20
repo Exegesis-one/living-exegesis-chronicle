@@ -6,6 +6,7 @@ import { referentName } from './native-musing';
 import { symbolOf, nameOf as symName, AXES, POLES } from './native-concepts';
 import { constellationOf, type Constellation } from './native-constellation';
 import { DO } from './native-deed-testimony';
+import { hash } from './library';
 
 const cap = (t: string) => t.replace(/^\S/, c => c.toUpperCase());
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
@@ -79,5 +80,70 @@ export function companyOf(w: NativeCivilization, p: NativePerson, ref: string, n
   return out.join(' ');
 }
 export function explainThing(w: NativeCivilization, p: NativePerson, ref: string, name: string): string | undefined {
-  const c = companyOf(w, p, ref, name); return c ? `${cap(name)} — you will not know it. ${c}` : undefined;
+  const c = companyOf(w, p, ref, name), lk = ref.startsWith('life:') ? lookOf(w, p, ref) : undefined;
+  const look = lk?.clauses.length ? `${lk.sure < 0.45 ? 'I have only seen it a few times, so take this loosely. ' : lk.sure < 0.7 ? 'As well as I know it: ' : ''}${lk.clauses.map(x => x.replace(/\.$/, '')).join('. ')}.${lk.heedful ? ' I may have some of that wrong; I am telling it in your words, not mine.' : ''}` : '';
+  return c || look ? `${cap(name)} — you will not know it. ${look}${look && c ? ' ' : ''}${c ?? ''}` : undefined;
+}
+
+// ── What it looks like, smells like and is good for, as she tells it ────────────────────────────────────────────────────────────────
+// The objective make-up is organism-phenotype.ts (grown down the tree from this world's first cell). What a person says of it is what she
+// noticed (acuity, and having handled it), minus what she got wrong (the less she has handled it, the likelier a neighbouring state), put
+// into English by someone who has the whole dictionary but has never seen Earth's plants: so she says what the structure is and, where the
+// dictionary has a word for such a structure, gives it with the hedge her own lens allows.
+import { phenotypeOf, STATES, type Char, type Phenotype } from './organism-phenotype';
+import { lensOf } from './native-inner';
+
+const MINERAL: Record<string, string> = { 'silica-heavy': 'glassy-hard', 'ferrous-alkaline': 'iron-hard', 'evaporite-brine': 'salt-crusted', 'carbon-neutral': 'woody' };
+/** [plain, technical word she might know it by, what you might compare it to]. */
+const SAY: Partial<Record<Char, Record<string, [string, string?, string?]>>> = {
+  form: { film: ['a thin skin over the ground'], mat: ['a low mat'], creeping: ['a creeper that lies along the ground', 'prostrate'], tufted: ['a tuft', 'caespitose'], upright: ['a standing plant'], climbing: ['a climber that leans on whatever stands', 'scandent'], drifting: ['a thing that drifts'], burrowing: ['a burrower'], crawling: ['a crawler'], swimming: ['a swimmer'], walking: ['a walker'], flying: ['a flier'] },
+  branching: { single: ['one unbranched stem'], forked: ['forking again and again', 'dichotomous'], whorled: ['branches in rings round the stem', 'verticillate'], plumed: ['a feathered spread of branches', 'plumose'], clustered: ['crowded with short branches', 'fasciculate'] },
+  head: { single: ['one bloom to a stem'], rowed: ['its blooms set in rows', 'racemose'], tight: ['its blooms packed into one tight head', 'corymbose', 'broccoli'], loose: ['its blooms in loose sprays', 'paniculate'] },
+  display: { none: ['no showy parts'], knobs: ['knobbed'], spikes: ['spiked'], plumes: ['plumed'], clusters: ['in showy clusters'] },
+  spread: { none: ['it stays where it is'], runners: ['it spreads by runners along the ground', 'stoloniferous'], wind: ['its seed goes on the wind', 'anemochorous'], float: ['its seed floats away'], carried: ['its seed clings and is carried by whatever passes', 'epizoochorous'] },
+  store: { none: [''], root: ['a swollen store in its root', 'tuberous'], stem: ['a swollen store in its stem', 'succulent'], seed: ['stored fat in its seed'] },
+  fruit: { none: [''], fleshy: ['soft fruit'], dry: ['dry fruit'], pod: ['seed in pods', 'leguminous'] },
+  scent: { none: [''], sweet: ['sweet'], resinous: ['resinous'], sour: ['sour'], musky: ['musky'], acrid: ['acrid'] },
+  cycle: { brief: ['it lives only a season or less'], seasonal: ['it lives about a year'], 'many-year': ['it lives many years'], 'long-lived': ['it outlives a person', 'perennial'] },
+  surface: { smooth: ['smooth-skinned'], ridged: ['ridged'], scaled: ['scaled', 'squamose'], furred: ['furred', 'pubescent'], crusted: ['crusted'] },
+  organ: { sheets: ['broad flat sheets that face the light'], threads: ['fine threads'], lobes: ['fat lobes'], spines: ['spines'], filter: ['a mouth that strains what drifts'], jaws: ['jaws'], probe: ['a probing mouth'], beak: ['a beak'] },
+};
+/** What she says of how big it is, against her own kind's body (the sapient lineage's length). */
+function sizeWord(w: NativeCivilization, ph: Phenotype): string {
+  const me = phenotypeOf(w, w.descent.body?.ancestorId ?? '')?.length ?? 1.5, r = ph.length / me;
+  return r < 0.05 ? 'no bigger than my fist' : r < 0.25 ? 'about as high as my knee' : r < 0.6 ? 'waist-high' : r < 1.3 ? 'as tall as I am' : r < 3 ? 'twice my height' : 'many times my height';
+}
+export interface Look { clauses: string[]; sure: number; heedful: boolean }
+/** Her account of a kind: what she noticed, in English, with the weight she gives it. Undefined if there is nothing in the tree for it. */
+export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Look | undefined {
+  const ph = phenotypeOf(w, ref); if (!ph) return undefined;
+  const lens = lensOf(w, p), led = p.ledger?.[ref], handled = led ? Math.min(1, (led.work + led.fed) / 6) : 0, maker = ph.niche === 'harvester';
+  const u = (k: string) => { const h = hash(`${p.id}:${ref}:${k}`); return (h % 10000) / 10000; };
+  const useful = new Set<Char>(['fruit', 'store', 'scent', 'spread', 'head', 'cycle']);
+  const seen = (ch: Char) => u(`see:${ch}`) < 0.25 + 0.4 * lens.acuity + 0.35 * handled + (useful.has(ch) ? 0.15 : 0);
+  const state = (ch: Char): string => {
+    // A thing she has not handled is likelier to be taken for its neighbour in the dictionary's order.
+    const wrong = u(`err:${ch}`) < (1 - handled) * (1 - lens.acuity) * 0.5, list = STATES[ch] as readonly string[], i = list.indexOf(ph.s[ch]);
+    return wrong ? list[(i + 1 + Math.floor(u(`to:${ch}`) * (list.length - 1))) % list.length]! : ph.s[ch];
+  };
+  const word = (ch: Char, st: string): string | undefined => { const e = SAY[ch]?.[st]; if (!e) return undefined; const learned = lens.retention + lens.openness > 1.1 && e[1]; return e[0] || undefined ? (learned && ch !== 'surface' && ch !== 'display' && ch !== 'scent' ? `${e[0]} (${e[1]})` : e[0]) : undefined; };
+  const out: string[] = [], put = (s: string | undefined) => { if (s) out.push(s); };
+  const form = seen('form') ? word('form', state('form')) : undefined;
+  put(`${cap(`${form ?? (maker ? 'a plant' : 'a beast')}`)}, ${sizeWord(w, ph)}${seen('surface') ? `, ${word('surface', state('surface'))} and ${MINERAL[w.descent.pav.mineralPrecipitation] ?? 'hard'}` : ''}`);
+  if (maker) {
+    if (seen('branching')) put(`${cap(word('branching', state('branching'))!)}`);
+    if (seen('head')) { const st = state('head'), e = SAY.head![st]!; put(`${cap(e[0])}${e[2] && lens.openness > 0.45 ? `, a little like your ${e[2]}` : ''}`); }
+    if (seen('spread')) put(cap(word('spread', state('spread'))!));
+    if (seen('store')) { const x = word('store', state('store')); if (x) put(`It keeps ${x}`); }
+    if (seen('fruit')) { const x = word('fruit', state('fruit')); if (x) put(`It bears ${x}`); }
+  } else {
+    if (seen('organ')) put(`It has ${word('organ', state('organ'))}`);
+    if (ph.eyes && seen('form')) put(`It has ${ph.eyes} eyes`); if (ph.limbs && seen('form')) put(`and ${ph.limbs} limbs`);
+  }
+  if (seen('scent')) { const x = word('scent', state('scent')); if (x) put(`It smells ${x}`); }
+  if (seen('hue')) put(`Its colour is ${ph.palette[STATES.hue.indexOf(state('hue') as 'a')]}`);
+  if (maker && seen('cycle')) put(cap(word('cycle', state('cycle'))!));
+  // How long a window she says it can be taken: she is rarely exact about it unless she has done the taking.
+  if ((maker || ph.s.fruit !== 'none') && (handled > 0.2 || seen('fruit'))) { const wk = Math.max(1, Math.round(ph.window * 52 * (1 + (u('win') - 0.5) * 0.6 * (1 - handled)))); put(`${maker ? 'It can be taken' : 'It can be hunted'} only for about ${wk} ${wk === 1 ? 'week' : 'weeks'} of the year, as you count time`); }
+  return { clauses: out, sure: Math.min(1, 0.2 + 0.5 * handled + 0.3 * lens.acuity), heedful: lens.skepticism > 0.45 || lens.reflexivity > 0.5 };
 }
