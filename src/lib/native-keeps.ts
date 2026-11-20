@@ -37,7 +37,7 @@ export function stepKeeps(w: NativeCivilization, tick: number) {
       const author = lawText ? mates.find(p => p.id === lawText.author) : undefined, maker = author ?? mates.reduce((a, p) => disposition(p, 'manipulation') + disposition(p, 'memory') + (p.pursuit === 'keep' ? 1 : 0) > disposition(a, 'manipulation') + disposition(a, 'memory') + (a.pursuit === 'keep' ? 1 : 0) ? p : a, mates[0]!);
       const m = bb.media.find(x => x.kind === f.medium)!, id = `keep:${siteId}:${f.medium}:${f.content}:${tick}`;
       noteAct(maker, 'keep'); keeps.push({ id, siteId, medium: f.medium, content: f.content, by: maker.id, ...(lawText?.rule ? { rule: lawText.rule } : {}), tick, marks: f.items * f.marksPerLine, readers: { [maker.id]: tick, ...(rule && live.has(rule.leader) ? { [rule.leader]: tick } : {}) }, expires: tick + Math.round(m.lasts * LEARNING_PERIOD) });
-      w.records.push({ id, parents: [maker.id], step: tick, domain: 'usage', process: 'a record kept', parts: ['hand'], values: { marks: f.items * f.marksPerLine, pull: f.pull },
+      w.records.push({ id, parents: [maker.id], step: tick, domain: 'usage', process: 'a record kept', parts: ['hand'] as never[], values: { marks: f.items * f.marksPerLine, pull: f.pull },
         reason: `${maker.name} put the ${f.content === 'count' ? 'count' : f.content + 's of this place'} in ${m.why}: ${f.why}` });
       break;
     }

@@ -23,7 +23,7 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 /** How the sets a world must keep track of have grown, by hand: 5 while they are small, 10 past that, 20 past that. */
 export const baseFor = (need: number, g?: { arms: number; fingers: number; limbs?: number }) => g ? (need <= g.fingers * 2 ? g.fingers : need <= g.fingers * g.arms * 3 ? g.fingers * g.arms : g.fingers * (g.arms + (g.limbs ?? 0))) : (need <= 10 ? 5 : need <= 30 ? 10 : 20);
 /** The grip numbers are counted on (one hand, every hand, every hand and foot) from this world's own body (signal-channels.ts GRIP); undefined: the old human 5, 10, 20. */
-export const gripOf = (w: NativeCivilization) => { const b = GRIP.on ? w.descent.body : undefined, g = b?.grip; if (!g || !g.fingers || !g.arms) return undefined; const plan = bodyPlanOf(w, b!.ancestorId); return { arms: g.arms, fingers: g.fingers, limbs: plan?.limbs ?? 0 }; };
+export const gripOf = (w: NativeCivilization) => { const b = GRIP.on ? w.descent.body : undefined, g = (b as { grip?: { fingers?: number; arms?: number } } | undefined)?.grip; if (!g || !g.fingers || !g.arms) return undefined; const plan = bodyPlanOf(w, b!.ancestorId); return { arms: g.arms, fingers: g.fingers, limbs: plan?.limbs ?? 0 }; };
 /** What a person must be able to tell the size of: the people of their place, and their own kin who live. */
 export function needOf(w: NativeCivilization, p: NativePerson, heads: number): number {
   const kin = w.people.filter(q => q.diedAt === undefined && q.id !== p.id && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id))).length;

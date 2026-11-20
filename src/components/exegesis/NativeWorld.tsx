@@ -1,6 +1,6 @@
 import { ArrowLeft, BookOpen, GitBranch, Save, Activity, StepForward, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { NativeCivilization, NativeStory } from '@/lib/native-civilization';
+import type { NativeCivilization, NativePerson, NativeStory } from '@/lib/native-civilization';
 import { nativeAside } from '@/lib/native-voice';
 import { basinsOf, PULL_WORDS, type Lean } from '@/lib/native-basins';
 import { deedAccounts } from '@/lib/native-deed-testimony';

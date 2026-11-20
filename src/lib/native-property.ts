@@ -67,7 +67,7 @@ export function bequeath(w: NativeCivilization, d: NativePerson) {
     for (const h of heirs) { const p = got(h.id); p.store = Math.min(8, (p.store ?? 0) + store * (1 - PROPERTY.LOSS) * h.share); p.heired = (p.heired ?? 0) + value * h.share; }
     goods.forEach((a, i) => { a.holder = heirs[i % heirs.length]!.id; });
     for (const s of owned) { s.owner = heirs[0]!.id; const p = got(heirs[0]!.id); if (!p.home || !w.shelters?.at[p.home]) p.home = s.id; }
-  } else { for (const a of goods) a.holder = undefined; for (const s of owned) s.owner = undefined; }
+  } else { for (const a of goods) delete a.holder; for (const s of owned) delete s.owner; }
   d.store = 0;
   pr.estates.push({ id: `estate:${d.id}`, tick: w.ticks, from: d.id, siteId: d.siteId, store: +store.toFixed(2), goods: goods.length, ...(owned[0] ? { home: owned[0].id } : {}), heirs, ground, ...(contested.length ? { contested } : {}) });
   if (pr.estates.length > PROPERTY.KEEP * 20) pr.estates.splice(0, pr.estates.length - PROPERTY.KEEP * 20);

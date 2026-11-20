@@ -66,7 +66,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
         const takeRoll = crowd > 0 && lead === 'mate' ? u(seed, 'tk', p.id, tick) : 1, takeBase = DEEDS.TAKE * (0.5 * crowd + 0.5 * pull.mate) * (0.3 + willOf(w, p)) * (1.2 - express(w, p, 'cohesion'));
         if (takeRoll < takeBase && takeRoll >= takeBase * (1 - restraint(w, p, 'take'))) held(p, 'mate', 0.05 * wants.mate);
         if (takeRoll < takeBase * (1 - restraint(w, p, 'take'))) { eased(p, 'mate');
-          const cands = here.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex && q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && (!juvenile(q, tick) || tick - q.bornAt > 350));
+          const cands = here.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex && q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && (!juvenile(q, tick) || tick - (q.bornAt ?? 0) > 350));
           const tgt = cands.map(q => ({ q, v: (bonded(q.id) ? 1 : 0.4) + u(seed, 'tkc', `${p.id}:${q.id}`, tick) })).sort((a, b) => b.v - a.v)[0]?.q;
           if (tgt) { const old = (w.bonds ?? []).find(b => !b.endedAt && (b.a === tgt.id || b.b === tgt.id)), kin = here.filter(q => q.id !== p.id && (q.parentIds?.includes(tgt.id) || tgt.parentIds?.includes(q.id) || (old && (q.id === old.a || q.id === old.b))));
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
@@ -134,7 +134,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       if (resp === 'repair') for (const db of md.debts ?? []) if (db.deedId === d.id && db.paid < db.owed) { db.paid = db.owed; db.by = 'repair'; }
       if (resp === 'ridicule') { actor.mood = Math.max(-1, (actor.mood ?? 0) - 0.25); gain *= 0.6; }
       else if (resp === 'shun') { const aff = (w.affinity ??= {}); for (const q of watchers) aff[`${q.id}>${actor.id}`] = (aff[`${q.id}>${actor.id}`] ?? 0) - 0.6; gain *= 1.1; }
-      else if (resp === 'repair') { if (d.kind === 'befoul') e.dirt = c01(e.dirt - 0.3); else { const give = Math.min(actor.store, 0.5 * actor.store); actor.store -= give; const to = touched[0]; if (to) to.store += give; } noteLife(w, 'deed', actor, 0.1, undefined, d.id); gain *= 0.7; }
+      else if (resp === 'repair') { if (d.kind === 'befoul') e.dirt = c01(e.dirt - 0.3); else { const give = 0.5 * (actor.store ?? 0); actor.store = (actor.store ?? 0) - give; const to = touched[0]; if (to) to.store = (to.store ?? 0) + give; } noteLife(w, 'deed', actor, 0.1, undefined, d.id); gain *= 0.7; }
       n.strength = c01(n.strength + gain); n.times++;
       if (resp === 'expel' || (n.strength >= 0.5 && u(seed, 'exile', d.id, tick) < DEEDS.EXILE * (n.strength) * care * (1 - rank))) {
         d.response = 'expel'; const to = w.sites.filter(s => s.id !== siteId).sort((a, b) => (a.id < b.id ? -1 : 1))[Math.floor(u(seed, 'exto', d.id, tick) * Math.max(1, w.sites.length - 1))];
