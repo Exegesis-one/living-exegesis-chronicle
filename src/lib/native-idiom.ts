@@ -100,7 +100,7 @@ export function frameClause(g: Gram, c: { S?: string; V: string; O?: string }, a
 export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: string, at?: string, motive?: string, mid = false, onMe = false): string {
   if (!(kind in VERBS)) return `${who} did something at ${at ?? 'here'}`;
   const sym = (w as { systems?: boolean }).systems ? deedSymbolName(w, p, kind, onMe) : undefined;
-  if (sym && unit(w, `${p.id}:fig:${kind}:${who}:${at ?? ''}`) < figurativeOdds(w, p)) { const t = `${at ? `at ${at} ` : ''}it was ${sym}, through ${who === 'I' ? 'me' : who}`; const plain = `${who === 'I' ? 'I' : who} ${(wordOf(w, p, kind as Kind, 'v') as [string, string])[1]} ${wordOf(w, p, kind as Kind, 'o') as string}`; return `${mid ? t : cap(t)} [she means: ${plain}]`; }
+  if (sym && unit(w, `${p.id}:fig:${kind}:${who}:${at ?? ''}`) < figurativeOdds(w, p)) { const t = `${at ? `at ${at} ` : ''}it was ${sym}, through ${who === 'I' ? 'me' : who}`; const plain = `${who === 'I' ? 'I' : who} ${(wordOf(w, p, kind as Kind, 'v') as [string, string])[1]} ${wordOf(w, p, kind as Kind, 'o') as string}`; return `${mid ? t : cap(t)}: ${plain}`; }
   const g = gramOf(w, p);
   if (g.proc) { const pool = PROCS[kind as Kind], ev = pool[idiom(w, p, `proc:${kind}`, pool.length)]!; const t = `there was ${ev}${at ? ` at ${at}` : ''}, through ${who === 'I' ? 'me' : who}`; return mid ? t : cap(t); }
   const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[1], o = wordOf(w, p, kind as Kind, 'o') as string;

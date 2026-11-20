@@ -127,6 +127,20 @@ export function sayConcept(w: NativeCivilization, p: NativePerson, c: Concept): 
   const a = symbolOf(w, p, c.a), b = symbolOf(w, p, c.b), tone = c.v > 0.5 ? 'gladly ' : c.v < -0.5 ? 'without mercy ' : '';
   return `${nameOf(a)} ${tone}${REL_WORDS[c.r]} ${nameOf(b)}`;
 }
+/** What a concept is ABOUT, said plainly in her own words (a name, a place, a food), never the engine's label for it. */
+export function referentOf(w: NativeCivilization, ref: string): string {
+  const [k, id] = [ref.split(':')[0]!, ref.split(':').slice(1).join(':')];
+  if (ref === 'self') return 'me'; if (ref === 'hurt') return 'harm';
+  if (k === 'person') return w.people.find(x => x.id === id)?.name ?? 'one I no longer name';
+  if (k === 'place') return siteName(w, id);
+  if (k === 'trouble') return `what goes ${id} in the food`;
+  if (k === 'life') return 'what I eat';
+  return ref.replace(/^\w+:/, '');
+}
+/** A person's own hardened name for someone (a chunk built on a tie or a grudge with them), if her days have made one. */
+export function epithetFor(w: NativeCivilization, p: NativePerson, personId: string): string | undefined {
+  return conceptsOf(w, p).find(c => c.level === 1 && c.name && (c.a === `person:${personId}` || c.b === `person:${personId}`))?.name;
+}
 /** Her own sense of how loose a likeness may be before she will not accept it (used when concepts are blended). */
 export const fuzzinessOf = (w: NativeCivilization, p: NativePerson) => 0.75 - 0.5 * express(w, p, 'flexibility');
 

@@ -3,11 +3,12 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { testimonyLens } from './native-testimony';
 import { hash } from './library';
+import { referentName } from './native-musing';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
 import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
-import { CONCEPTS, conceptsOf, sayConcept, AXES, type Axis } from './native-concepts';
+import { CONCEPTS, conceptsOf, sayConcept, referentOf, nameOf as feelName, symbolOf, REL_WORDS, epithetFor, AXES, type Axis, type Concept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
@@ -37,7 +38,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
-    const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], who = nameOf(w, d.actor), cl = closing(w, p, r(d.id), `deed:${d.kind}`);
+    const actor = w.people.find(x => x.id === d.actor), at = siteOf(w, d.siteId), what = DO[d.kind], ep = d.victims.includes(p.id) && d.actor !== p.id ? epithetFor(w, p, d.actor) : undefined, who = ep ? `${nameOf(w, d.actor)}, ${ep}` : nameOf(w, d.actor), cl = closing(w, p, r(d.id), `deed:${d.kind}`);
     if (d.actor === p.id) {
       if (d.response === 'accuse') out.push({ id: d.id, role: 'put-out', text: `They said I had brought the sickness to ${at}, and I had not. ${d.response ? 'They ' + met(w, p, 'accuse') + '.' : ''} ${cl}` });
       else if (!d.found && !d.hidden) out.push({ id: d.id, role: 'doer', text: r(d.id + 'c') < 0.5 ? `I ${NOT[d.kind] ? NOT[d.kind].replace(/^(\w+)/, '$1') : ''}${d.motive ? ', ' + (WHY[d.motive] ?? '') : ''}, at ${at}, and no one has asked me about it. I do not mean to say.` : `Something was done at ${at}, and I will not say by whom.` });
@@ -112,5 +113,24 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
 /** What her days have come to mean to her, said in her own qualities (native-concepts.ts): the symbol chains, and what each stands for. */
 function conceptAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   if (!(CONCEPTS.on || (w as { systems?: boolean }).systems) || p.diedAt !== undefined) return [];
-  return conceptsOf(w, p).sort((x, y) => (y.level ?? 0) - (x.level ?? 0) || y.w - x.w).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: c.level ? `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. ${c.level === 2 ? 'I weigh the one against the other and have one word for it' : 'I no longer say it in full'}: ${c.gloss}.` : `${sayConcept(w, p, c).replace(/^\S/, x => x.toUpperCase())}. That is how I hold it: ${c.gloss}.` }));
+  return conceptsOf(w, p).sort((x, y) => (y.level ?? 0) - (x.level ?? 0) || y.w - x.w).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: conceptLine(w, p, c) }));
 }
+const REL_I: Record<Concept['r'], string> = { cause: 'lead to', kin: 'am bound to', give: 'feed', oppose: 'strike at', make: 'turn into', hold: 'hold' };
+/** The real thing a concept is about, in her own words: a person's name, a place, the food itself as she knows it. */
+function thingOf(w: NativeCivilization, p: NativePerson, ref: string): string {
+  if (ref.startsWith('life:')) { const t = referentName(w, p, ref, true, () => 0.5); return t.startsWith('something I could not') ? 'what I eat' : t; }
+  if (ref.startsWith('deed:')) return 'what was done here';
+  return referentOf(w, ref);
+}
+/** A concept spoken as she would: the metaphor is her word for a real thing in her life, never an explanation of how she thinks. */
+function conceptLine(w: NativeCivilization, p: NativePerson, c: Concept): string {
+  const cap = (t: string) => t.replace(/^\S/, x => x.toUpperCase()), said = sayConcept(w, p, c);
+  const other = c.a === 'self' ? c.b : c.a, who = thingOf(w, p, other), tone = c.v > 0.5 ? 'gladly ' : c.v < -0.5 ? 'without mercy ' : '';
+  if (c.level === 2) return `${cap(said)}. That is what my days come to, one thing held against the other, and I have no plainer word for it.`;
+  if (c.level === 1) return c.v < 0 ? `${cap(who)}? ${cap(said)}. I have said it so often I do not need more words.` : `${cap(who)} is ${said} to me. That is all I need to say of it.`;
+  const feel = feelName(symbolOf(w, p, other));
+  if (c.a === 'self') return c.r === 'kin' ? `I am ${tone}bound to ${who}, ${feel}.` : `I ${tone}${REL_I[c.r]} ${who}, ${feel}.`;
+  if (c.b === 'self') return `${cap(who)}, ${feel}, ${tone}${REL_WORDS[c.r]} me.`;
+  return `${cap(who)}, ${feel}, ${tone}${REL_WORDS[c.r]} ${thingOf(w, p, c.b)}.`;
+}
+
