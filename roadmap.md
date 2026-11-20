@@ -675,3 +675,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 ## Chunk diagnostic (seed 19)
 - scripts/diag-chunks.ts: 177 candidate pair-bundles (kind, site, kept use) over 1,844 person×kind rows; 30 beat their best part by ≥0.08 at z>2, against 2.9 (max 7) for shuffled outcomes. 19 of 30 involve a kept use. Confound untested: keepers of uses may simply be more experienced people.
 - Confound check: work-matched 29/177 pass (20 with a use); work+person-matched 16/177 (14 with a use). Shuffled baseline ~3 (measured on raw only). Bundles survive experience control.
+
+## Room for chunks in hunting (seed 19, 3,148 traced hunts)
+- Success 29%. Share of variance in log hunt odds: site herd level 97%, her own depletion 2%, her hand 0%, kind catch factor 0%. Herd level: 30% between sites, 70% over time within a site.
+- A guess that reads herd level and depletion beats a ledger-only guess by 16.5% Brier (a ceiling: it uses the true formula). Kind identity barely matters to odds, so the per-kind success ledger mostly tracks noise.
+- Consequence: the only learnable regularity is one scalar (herd level). Richer tracking needs per-kind local abundance, trophic links and sign.
