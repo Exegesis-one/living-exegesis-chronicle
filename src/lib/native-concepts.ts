@@ -9,8 +9,9 @@ import { concernsOf } from './native-basins';
 import { worthOf } from './native-ledger';
 import { bodyPlanOf } from './native-bodyplan';
 import { express } from './native-temperament';
+import { carryingOf } from './signal-channels';
 
-export const CONCEPTS = { on: false, CHUNK_AT: 3.0 };
+export const CONCEPTS = { on: true, CHUNK_AT: 3.0 };
 export const IMPRINT = { EVERY: 60, MAX: 8, KEEP: 0.3, HELD: 0.75 };
 export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion', 'bound'] as const;
 export type Axis = typeof AXES[number];
@@ -57,8 +58,10 @@ export function acuityOf(w: NativeCivilization, p: NativePerson): number[] {
 }
 /** Which qualities a body can feel at all, from the body this lineage grew (native-bodyplan): a thing is felt along an axis only if some sense of hers reaches it. Eyes give light; a mouth gives bitter; limbs and arms give touch (edge, sealed or porous) and motion; any sensing at all gives heat and wet; hunger and weight are felt by every body. A body can never have fewer than four, so a world is never mute. */
 export function sensedAxes(w: NativeCivilization, p: NativePerson): boolean[] {
-  const plan = p.ancestorId ? bodyPlanOf(w, p.ancestorId) : undefined; if (!plan) return AXES.map(() => true);
-  const touch = plan.arms + plan.limbs > 0 || plan.fingers > 0, sees = plan.eyes > 0 || plan.darkSight, tastes = plan.mouth !== 'none';
+  const plan = p.ancestorId ? bodyPlanOf(w, p.ancestorId) : undefined;
+  const light = carryingOf(w.descent.pav).sight;
+  if (!plan) return AXES.map(a => a !== 'light' || light);
+  const touch = plan.arms + plan.limbs > 0 || plan.fingers > 0, sees = (plan.eyes > 0 && light) || plan.darkSight, tastes = plan.mouth !== 'none';
   const has: Record<Axis, boolean> = { heat: plan.sensing >= 0.2, edge: touch || tastes, weight: true, wet: plan.sensing >= 0.3 || tastes, hollow: true, light: sees, bitter: tastes, motion: sees || plan.mobility >= 0.2 || plan.limbs > 0, bound: touch };
   const out = AXES.map(a => has[a]); if (out.filter(Boolean).length < 4) for (const a of ['heat', 'wet', 'motion', 'edge'] as Axis[]) out[AXES.indexOf(a)] = true; return out;
 }
@@ -126,6 +129,15 @@ export function sayConcept(w: NativeCivilization, p: NativePerson, c: Concept): 
   if (c.name) return c.name;
   const a = symbolOf(w, p, c.a), b = symbolOf(w, p, c.b), tone = c.v > 0.5 ? 'gladly ' : c.v < -0.5 ? 'without mercy ' : '';
   return `${nameOf(a)} ${tone}${REL_WORDS[c.r]} ${nameOf(b)}`;
+}
+/** Output-only metaphor, anchored to this exact held relation rather than an unrelated concept. */
+export function conceptFeeling(w: NativeCivilization, p: NativePerson, refs: readonly string[]): string | undefined {
+  const c = conceptsOf(w, p).find(x => x.level !== 2 && (refs.includes(x.a) || refs.includes(x.b)));
+  if (!c) return;
+  const ref = refs.includes(c.a) ? c.a : c.b;
+  const noun = c.v < 0 ? 'hurt' : c.r === 'kin' || c.r === 'hold' ? 'tie' : 'gift';
+  const feel = c.level === 1 ? sayConcept(w, p, c) : nameOf(symbolOf(w, p, ref)).replace(/ thing$/, ` ${noun}`);
+  return `To me it is ${feel}.`;
 }
 /** What a concept is ABOUT, said plainly in her own words (a name, a place, a food), never the engine's label for it. */
 export function referentOf(w: NativeCivilization, ref: string): string {

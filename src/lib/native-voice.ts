@@ -4,6 +4,7 @@ import { attachOf, resentOf } from './native-psyche';
 import { reproductiveMorphology } from './reproductive-morphology';
 import { hash, rng } from './library';
 import { musing, referentName } from './native-musing';
+import { livedInquiry, linkedSpeech } from './native-lived-speech';
 
 /* Read-time projection of how a native life speaks: acute affect from real prediction errors,
  * consolidated lessons, outcome-reinforced speech acts ("language games") and a motive stance
@@ -142,6 +143,8 @@ export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids
 
 /** In-character answer when the listener asks about something named in testimony. */
 export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0, from?: string): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
+  const lived = livedInquiry(w, p, targetId, variant);
+  if (lived) return lived;
   const r = rng(hash(`${w.descent.seed}:${p.id}:aside:${targetId}:${variant}`));
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)] ?? xs[0]!;
   const v = voiceOf(w, p), stance = pickStance(v, r), segs: AccountSegment[] = [], src: string[] = [];
@@ -162,7 +165,7 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
       const heard = p.stories.find(s => s.kind === 'received' && s.fromId === other.id);
       add(heard ? pick(['We never worked together, but they told me things. ', 'Only by what they passed on to me. ']) : pick(['I barely know them. ', 'We have never shared ground. ', 'Only by name, and by what others say. ']), heard?.episodeId);
     } else {
-      add(`${shared.length} times we worked together${good ? `, and ${good === shared.length ? 'every time it held' : `${good} of those held`}` : ', and none of them held'}. `, shared.at(-1)!.id);
+      add(good === shared.length ? 'Our work has held when we shared it. ' : good === 0 ? 'Our work together has come to nothing. ' : 'Some days the work held; other days it did not. ', shared.at(-1)?.id);
       const t: Record<Stance, string[]> = {
         display: good / shared.length > 0.5 ? ['They keep up with me, mostly. ', 'Good enough beside me. '] : ['They slow me down, if I am honest. '],
         protect: kin ? ['I watch over them as best I can. ', 'I worry for them more than I say. '] : ['They mean well. I would not trust them near the young yet. ', 'Steady enough to feed a household. '],
@@ -190,7 +193,7 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
         const first = on[0]!;
         add(pick(['The first time I met it was with ', 'I learned it beside ']));
         const who = first.actor === p.id ? first.listener : first.actor; add(nameIn(w, who), who); add('. ', first.id);
-        add(`Since then ${on.length} times, ${good} held. `, on.at(-1)!.id);
+        add(good === on.length ? 'I have kept coming back to it. ' : good === 0 ? 'I have tried it and had nothing for the trouble. ' : 'I have had both good and bad days with it. ', on.at(-1)?.id);
         const t: Record<Stance, string[]> = {
           display: ['Few handle it the way I do. ', 'I have the knack of it now. '],
           protect: good < on.length / 2 ? ['I keep the young away from it. ', 'It is not worth the risk to the household. '] : ['It keeps us fed when it goes right. '],
@@ -205,5 +208,7 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
     }
   }
   const text = segs.map(s => s.text).join('').trim();
-  return { segments: segs, text, sourceIds: [...new Set(src)] };
+  // Retain exact targets while conservatively smoothing assembled speech.
+  const cleaned = linkedSpeech(w, text, src, segs.filter((s): s is AccountSegment & { target: string } => !!s.target).map(s => ({ text: s.text.trim(), target: s.target })));
+  return cleaned;
 }

@@ -1,3 +1,8 @@
+## Lived opening and inquiry testimony — current request
+- [x] Lead with personal stakes; tell exact relevant contacts rather than aggregate tallies.
+- [x] Activate formed concepts, preserve sensory limits and verify linked speech in populated worlds.
+- Verification: 19 targeted checks passed; separate-process Seeds 15/11/26 show deed, contested-estate and desire openings. Seed 15 linked inquiries and Ask more checked on desktop/phone without page errors or overflow; preview build OK.
+- Boundary: no historical rebake or new accumulated events. Existing native-voice dominant-stance diversity test still fails (also reported before this change); terrain remained at “Making this ground” during speech checks, so this does not resolve terrain loading.
 ## Terrain-first resident inquiry — current request
 - [x] Open with only terrain, eldest living resident portrait and linked initial testimony.
 - [x] Move other views into top tabs and connect scene selections to the current resident’s accounts.

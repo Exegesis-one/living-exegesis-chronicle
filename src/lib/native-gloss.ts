@@ -49,7 +49,7 @@ export function glossForm(units: readonly string[], profile?: NativeGlossProfile
 }
 /** Replace every run of consecutive native units in text with one readable word. */
 export function glossText(text: string, profile?: NativeGlossProfile): string {
-  const out = text.replace(/(?:[a-z]+@[a-z]+|[ʘǀǃǁ])(?:[ |](?:[a-z]+@[a-z]+|[ʘǀǃǁ]))*/gi, run => glossForm(run.split(/[ |]/), profile));
+  const out = text.replace(/(?:[a-z]+\d*@[a-z]+\d*|[ʘǀǃǁ])(?:[ |](?:[a-z]+\d*@[a-z]+\d*|[ʘǀǃǁ]))*/gi, run => glossForm(run.split(/[ |]/), profile));
   // Voiced worlds save bare syllables ("gu de gu de"). Join runs of two or more held voice units;
   // single tokens and common English words are left alone so prose is never mangled.
   const voice = profile ? Object.keys(profile.units).filter(u => /^[a-z]{2,3}$/.test(u) && !ENGLISH.has(u)) : [];

@@ -36,7 +36,7 @@ describe('native voice', () => {
     const p = w.people.find(p => p.stories.length > 10)!, e = w.episodes.find(e => e.actor === p.id)!;
     const a = nativeAside(w, p, e.listener);
     expect(a.text).toContain(w.people.find(o => o.id === e.listener)!.name);
-    expect(a.text).toMatch(/\d+ times we worked together|never|barely|Only by|Not that|Don't|Leave it/);
+    expect(a.sourceIds.some(id => w.episodes.some(x => x.id === id && [x.actor, x.listener].includes(p.id) && [x.actor, x.listener].includes(e.listener)))).toBe(true);
     expect(nativeAside(w, p, e.listener)).toEqual(a);
   });
 });

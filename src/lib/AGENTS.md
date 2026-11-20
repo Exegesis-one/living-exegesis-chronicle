@@ -1,4 +1,5 @@
 ## src/lib rules
+- `native-lived-speech.ts` plans openings and inquiries from ranked personal stakes and exact own contacts before older voice fallbacks; concepts qualify only their matching referents, undisclosed deeds stay withheld, and speech never writes history.
 - `specimen-history.ts` projects retained native ancestry, held identifying forms and exact-referent accounts only; the Natural History tab uses bounded tree pages and one on-demand SVG woodblock plate over inherited `bodyParts`/`bodyBubbles`, because illustration must not create anatomy, names, history or a second saved simulation.
 - Evolutionary descent rules are in `AGENTS.descent.md`; read them before changing chemistry, common ancestry, trophic radiation, genesis or the resident descent bridge.
 - `verification.ts` accumulates explicit laboratory observations and decision episodes; `historicity.ts` derives diagnostics, and `lineage-homology.ts` accepts only observable structure. Capability absence, contact and payoff gate transitions; synthetic benchmark results are not live-world validation.

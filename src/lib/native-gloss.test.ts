@@ -10,5 +10,9 @@ describe('native gloss', () => {
   it('different forms read differently', () => {
     expect(glossForm(['flat@space', 'point@head'])).not.toBe(glossForm(['fist@chest', 'point@head']));
   });
+  it('maps inherited numbered hand and body units without dropping their distinction', () => {
+    expect(glossText('digit1@eye digit3@head')).toBe(glossForm(['digit1@eye', 'digit3@head']));
+    expect(glossForm(['digit1@eye'])).not.toBe(glossForm(['digit3@eye']));
+  });
   it('leaves ordinary words alone', () => { expect(glossText('We used it.')).toBe('We used it.'); });
 });

@@ -44,7 +44,11 @@ function say(w: NativeCivilization, p: NativePerson, key: string, c: { S?: strin
 }
 const cap = (t: string) => t.replace(/^\S/, c => c.toUpperCase());
 
-const pick = <T,>(k: string, a: T[]): T => a[hash(k) % a.length];
+const pick = <T,>(k: string, a: T[]): T => {
+  const chosen = a[hash(k) % a.length];
+  if (chosen === undefined) throw new Error('A story phrase requires a nonempty pool');
+  return chosen;
+};
 export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
   const blamed = (said: string, truth: string) => said.startsWith('place:') ? { f: 'place' as Frame, l: link(said, siteOf(w, said.slice(6))), t: `the ground at ${siteOf(w, said.slice(6))}` } : said.startsWith('person:') ? { f: 'person' as Frame, l: link(said, who(w, said.slice(7))), t: who(w, said.slice(7)) } : { f: 'cause' as Frame, l: undefined, t: `the ${truth.replace(/^food:/, '').startsWith('life:') ? 'food itself' : truth}` };
