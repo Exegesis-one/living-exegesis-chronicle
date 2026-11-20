@@ -79,6 +79,15 @@ export function companyOf(w: NativeCivilization, p: NativePerson, ref: string, n
   if (fl) out.push(`${isPerson ? 'To me they feel' : 'To me it feels'} ${fl}.`);
   return out.join(' ');
 }
+/** Every named thing the company clause mentions, as a story ref she could be asked about next (people, places, kinds). */
+export function companyRefs(w: NativeCivilization, p: NativePerson, ref: string): { ref: string; label: string }[] {
+  const isPerson = ref.startsWith('person:'), focal = isPerson ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal), out: { ref: string; label: string }[] = [];
+  for (const m of c?.members ?? []) {
+    const r = m.ref.startsWith('site:') ? `place:${m.ref.slice(5)}` : m.ref.startsWith('life:') ? m.ref : w.people.some(x => x.id === m.ref) ? `person:${m.ref}` : undefined; if (!r || r === ref) continue;
+    const l = m.ref.startsWith('life:') ? refNameOf(w, p, m.ref) : m.ref.startsWith('site:') ? labelOf(w, p, m.ref) : w.people.find(x => x.id === m.ref)?.name; if (l) out.push({ ref: r, label: l });
+  }
+  return out;
+}
 export function explainThing(w: NativeCivilization, p: NativePerson, ref: string, name: string): string | undefined {
   const c = companyOf(w, p, ref, name), lk = ref.startsWith('life:') ? lookOf(w, p, ref) : undefined;
   const look = lk?.clauses.length ? `${lk.sure < 0.45 ? 'I have only seen it a few times, so take this loosely. ' : lk.sure < 0.7 ? 'As well as I know it: ' : ''}${lk.clauses.map(x => x.replace(/\.$/, '')).join('. ')}.${lk.heedful ? ' I may have some of that wrong; I am telling it in your words, not mine.' : ''}` : '';

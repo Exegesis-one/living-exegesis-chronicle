@@ -17,7 +17,7 @@ import { juvenile } from './native-grammar';
 import { introPlace, introFood } from './native-introduce';
 import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 import { glossOf } from './native-discourse';
-import { explainThing, companyOf } from './native-explain';
+import { explainThing, companyOf, companyRefs } from './native-explain';
 import { likeTale, ARC_SAY } from './native-schema';
 
 export interface Link { ref: string; label: string }
@@ -82,7 +82,7 @@ export function introPerson(w: NativeCivilization, p: NativePerson, id: string):
   const open = how === 'presume' ? `${name}` : turn(w, p, 'intro:open', OPEN, 0)(name);
   return `${open}.${chosen ? ` ${chosen}` : ''}`.replace(/\.\./g, '.');
 }
-export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opts: { all?: boolean } = {}): Story | undefined {
+export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opts: { all?: boolean; noNamed?: boolean } = {}): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
   const blamed = (said: string, truth: string) => said.startsWith('place:') ? { f: 'place' as Frame, l: link(said, siteOf(w, said.slice(6))), t: `the ground at ${siteOf(w, said.slice(6))}` } : said.startsWith('person:') ? { f: 'person' as Frame, l: link(said, who(w, said.slice(7))), t: who(w, said.slice(7)) } : { f: 'cause' as Frame, l: undefined, t: `the ${truth.replace(/^food:/, '').startsWith('life:') ? 'food itself' : truth}` };
   if (ref.startsWith('life:')) {
@@ -139,7 +139,9 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
   // what presses decides how much she says: the aroused fix on the one thing; the easy range over several
   const cap_ = ref.startsWith('person:') ? 5 : 4, keep = Math.max(1, Math.round(cap_ - arousal * (cap_ - 1.5))), top = scored[0]?.s ?? 1;
   const ranked = opts.all ? scored.map(x => x.b) : scored.filter((x, i) => i < keep && (i === 0 || x.s > 0.45 * top)).map(x => x.b);
-  const links = [...new Map(ranked.flatMap(b => b.links ?? []).map(l => [l.ref, l] as const)).values()];
+  // Whatever the telling names beyond the beats (who and where and what keeps company with it) can be asked about next, if she has a story of it.
+  const named = opts.all || opts.noNamed ? [] : companyRefs(w, p, ref).slice(0, 8).filter(l => !ranked.some(b => b.links?.some(x => x.ref === l.ref)) && (l.ref.startsWith('life:') || storyOf(w, p, l.ref, { noNamed: true }))).slice(0, 4);
+  const links = [...new Map([...ranked.flatMap(b => b.links ?? []), ...named.map(l => link(l.ref, l.label))].map(l => [l.ref, l] as const)).values()];
   return { ref, title: refName(w, p, ref), beats: ranked, links, frame: th.frame };
 }
 /** Her theory said of THIS thing, not as a saying: the same frame reads a food, a place and a person differently. */
