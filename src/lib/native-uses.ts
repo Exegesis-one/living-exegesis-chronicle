@@ -138,7 +138,7 @@ export function useAccounts(w: NativeCivilization, p: NativePerson, ref: string,
   for (const x of all.filter(y => y.siteId === p.siteId && (y.since !== undefined || y.keepers.includes(p.id)))) {
     const first = all.filter(y => y.use === x.use).sort((a, b) => a.tick - b.tick)[0]!, mine = x.keepers.includes(p.id), who = x.by === p.id ? 'I' : nameOf(x.by), other = first.id !== x.id || !!x.carriedFrom;
     const origin = other ? `${nameOf(first.by)} was first to find it, at ${siteName(first.siteId)}, and it came here by word` : `${who === 'I' ? 'I was' : `${who} was`} the first to find it, ${HOW[x.how]}${x.from ? '' : ''}`;
-    out.push({ text: `${x.part.charAt(0).toUpperCase() + x.part.slice(1)} is kept here for ${SAY[x.use]}${mine ? ', and I know how' : ''}. ${origin.charAt(0).toUpperCase() + origin.slice(1)}${x.since !== undefined ? `; ${x.keepers.length} keep it now` : ''}`, finder: other ? first.by : x.by, siteId: other ? first.siteId : x.siteId, tick: x.tick, kept: x.since !== undefined, ref });
+    out.push({ text: `${x.part.charAt(0).toUpperCase() + x.part.slice(1)} ${/\band\b/.test(x.part) || /[^s]s$/.test(x.part) ? 'are' : 'is'} kept here for ${SAY[x.use]}${mine ? ', and I know how' : ''}. ${origin.charAt(0).toUpperCase() + origin.slice(1)}${x.since !== undefined ? `; ${x.keepers.length} keep it now` : ''}`, finder: other ? first.by : x.by, siteId: other ? first.siteId : x.siteId, tick: x.tick, kept: x.since !== undefined, ref });
   }
   return out;
 }
