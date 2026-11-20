@@ -12,11 +12,11 @@ import { CONCEPTS, conceptsOf, sayConcept, referentOf, nameOf as feelName, symbo
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
-const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness', steal: 'took what another had stored', injure: 'struck another down' };
+export const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness', steal: 'took what another had stored', injure: 'struck another down' };
 const NOT: Record<DeedKind, string> = { befoul: 'foul the water', poison: 'put poison in anyone\'s food', infect: 'go among the well while sick', take: 'take another\'s mate', accuse: 'name one for sickness without knowing', steal: 'take what another has stored', injure: 'raise a hand against another' };
-const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill', need: 'out of need', rank: 'to be above the rest' };
+export const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill', need: 'out of need', rank: 'to be above the rest' };
 const MET: Record<string, string> = { ridicule: 'made light of it until it was felt', shun: 'turned their backs and none would sit with the doer', repair: 'made the doer put it right', expel: 'put the doer out', hide: 'kept it quiet among themselves', accuse: 'laid it on one they held against' };
-const met = (w: NativeCivilization, p: NativePerson, k: string) => turn(w, p, `met:${k}`, MET_POOL[k] ?? [MET[k] ?? ''], 0);
+export const met = (w: NativeCivilization, p: NativePerson, k: string) => turn(w, p, `met:${k}`, MET_POOL[k] ?? [MET[k] ?? ''], 0);
 const nameOf = (w: NativeCivilization, id: string) => w.people.find(p => p.id === id)?.name ?? 'someone whose name I no longer have';
 const siteOf = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
 /** How she ends a telling: by what it did to her. The state she was in when this thing took hold of her (kept as an imprint, native-concepts.ts) decides whether she says anything and what. Hunger hollows, a held-back wish to pay back cuts, guilt weighs, a sour mood turns bitter; contentment says nothing, so most tellings end plainly. */

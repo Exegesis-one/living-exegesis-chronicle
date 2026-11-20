@@ -10,6 +10,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ConsultationTelemetry } from './ConsultationTelemetry';
 import { NativeNaturalHistory } from './NativeNaturalHistory';
 import { Testimony } from './Testimony';
+import { refOfAccount } from '@/lib/native-inquiry';
 import { WorldCanvas } from './WorldCanvas';
 import { IsoTerrain, useWorldMap } from './IsoTerrain';
 import { hostAdvance, hostHolds, hostInit, hostOnSaveFailed } from '@/lib/world-host';
@@ -167,7 +168,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
           : account && <><p className="native-speech">{account.segments.map((seg, i) => seg.target ? <Fragment key={i}>{edge(seg.text)[0]}<Button variant="link" className="native-word" onClick={() => { const t = seg.target ?? ''; if (t === person.id) return; setAside({ id: t, n: 0, ...(aside ? { from: aside.id } : {}) }); }}>{g_(edge(seg.text)[1])}</Button>{edge(seg.text)[2]}</Fragment> : <span key={i}>{g_(seg.text)}</span>)}</p>
             <div className="flex justify-between gap-4"><span className="genesis-seed">{story?.kind} · {story?.episodeId}</span><Button variant="outline" onClick={remember} disabled={saving}><Save size={14} /> {saving ? 'Saving' : 'Record'}</Button></div>
             <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={() => setRecordId(account.episode.id)}><GitBranch size={14} /> Contact and causes</Button><Button variant="ghost" onClick={() => setTelling(n => n + 1)}><RotateCw size={14} /> Tell me another way</Button></div>{saveError && <p role="alert" className="text-vermilion">{saveError}</p>}</>)}
-          {tab === 'memories' && deedTales.length > 0 && <div className="native-deeds" aria-label="Deeds and customs"><h3>What {g_(person.name)} says of deeds and customs · {deedTales.length}</h3>{deedTales.slice(0, 8).map(a => <p key={a.id + a.role} className="native-speech"><span className="genesis-eyebrow">{a.role}</span> <Testimony world={world} person={person} text={a.text} /></p>)}</div>}
+          {tab === 'memories' && deedTales.length > 0 && <div className="native-deeds" aria-label="Deeds and customs"><h3>What {g_(person.name)} says of deeds and customs · {deedTales.length}</h3>{deedTales.slice(0, 8).map(a => <p key={a.id + a.role} className="native-speech"><span className="genesis-eyebrow">{a.role}</span> <Testimony world={world} person={person} text={a.text} about={refOfAccount(world, a.id)} /></p>)}</div>}
           {tab === 'mind' && <div className="native-concepts" aria-label="Things this person can tell of"><div className="flex flex-wrap items-center gap-2"><h3>Things {g_(person.name)} can tell of · {held.length}</h3>
             {(['', 'organism', 'remains', 'ground', 'tool', 'body'] as const).map(k => <Button key={k || 'all'} size="sm" variant={conceptFilter === k ? 'default' : 'ghost'} onClick={() => setConceptFilter(k)}>{k ? { organism: 'living', remains: 'remains', ground: 'ground', tool: 'tools', body: 'body' }[k] : 'all'}</Button>)}</div>
             <div className="native-concept-grid">{shown.slice(0, 240).map(id => <Button key={id} variant="outline" size="sm" onClick={() => inquire(id)} title={concepts.get(id)?.describe}>{glossForm(person.known[id]?.form ?? [])}</Button>)}</div></div>}

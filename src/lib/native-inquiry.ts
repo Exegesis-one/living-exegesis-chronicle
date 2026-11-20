@@ -7,19 +7,24 @@ import { storyOf, beatText, introPerson, refName, type Beat } from './native-sto
 import { introPlace, introFood } from './native-introduce';
 import { conceptFeeling } from './native-concepts';
 import { juvenile } from './native-grammar';
+import { DO, WHY, met } from './native-deed-testimony';
+import { genealogyOf } from './native-genealogy';
 
 export interface Span { text: string; ref?: string }
 export interface Question { id: string; label: string }
 export interface Reply { ref: string; question: string; spans: Span[]; text: string }
-type Kind = 'person' | 'place' | 'life';
-const kindOf = (ref: string): Kind | undefined => ref.startsWith('person:') ? 'person' : ref.startsWith('place:') ? 'place' : ref.startsWith('life:') ? 'life' : undefined;
+type Kind = 'person' | 'place' | 'life' | 'deed' | 'norm';
+const kindOf = (ref: string): Kind | undefined => ref.startsWith('person:') ? 'person' : ref.startsWith('place:') ? 'place' : ref.startsWith('life:') ? 'life' : ref.startsWith('deed:') ? 'deed' : ref.startsWith('norm:') ? 'norm' : undefined;
 // Each question: its words, and the kinds of beat that answer it (or a composed answer). Offered only when there is something to say.
 const ASK: Record<Kind, { id: string; label: string; kinds?: string[] }[]> = {
   person: [{ id: 'who', label: 'Who is that?' }, { id: 'did', label: 'What did they do?', kinds: ['deed'] }, { id: 'think', label: 'What do you think of them?' },
     { id: 'taught', label: 'What did they teach you?', kinds: ['taught'] }, { id: 'family', label: 'Who are their people?', kinds: ['kin', 'kids', 'mate', 'bond', 'age'] },
-    { id: 'fed', label: 'Did they feed you?', kinds: ['fed', 'lives-on'] }, { id: 'fate', label: 'Where are they now?', kinds: ['where'] }],
+    { id: 'fed', label: 'Did they feed you?', kinds: ['fed', 'lives-on'] }, { id: 'left', label: 'What did they leave behind?' }, { id: 'fate', label: 'Where are they now?', kinds: ['where'] }],
   place: [{ id: 'what', label: 'What is that place?' }, { id: 'happened', label: 'What happened there?', kinds: ['harm', 'deed', 'fear'] }, { id: 'who', label: 'Who lives there?' },
-    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }],
+    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }, { id: 'claim', label: 'Whose is it?' }],
+  deed: [{ id: 'who', label: 'Who did it?' }, { id: 'hurt', label: 'Who was hurt?' }, { id: 'why', label: 'Why did they do it?' }, { id: 'said', label: 'What did they say for themselves?' },
+    { id: 'answered', label: 'How did people answer it?' }, { id: 'since', label: 'Has it happened since?' }],
+  norm: [{ id: 'began', label: 'Who began it?' }, { id: 'why', label: 'Why is it done?' }, { id: 'kept', label: 'Is it kept?' }, { id: 'broken', label: 'What happens to one who breaks it?' }],
   life: [{ id: 'what', label: 'What is that?' }, { id: 'does', label: 'What does it do to you?', kinds: ['trouble', 'harm', 'habit'] }, { id: 'found', label: 'Where is it found?', kinds: ['first'] },
     { id: 'foods', label: 'What else goes with it?', kinds: ['foods'] }],
 };
@@ -31,8 +36,40 @@ function opinion(w: NativeCivilization, p: NativePerson, ref: string): string[] 
   const af = w.affinity?.[`${p.id}>${id}`]; if (af !== undefined && af > 0.25) out.push('I am warm toward them'); else if (af !== undefined && af < -0.15) out.push('I do not warm to them');
   return out;
 }
+const nm = (w: NativeCivilization, id: string) => w.people.find(x => x.id === id)?.name;
+const names = (w: NativeCivilization, ids: string[]) => ids.map(i => nm(w, i)).filter(Boolean) as string[];
+const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
+/** Who held what and where it went (native-property.ts): a person's estate, or what was settled at a place. */
+function estates(w: NativeCivilization, p: NativePerson, ref: string): string[] {
+  const es = ((w as unknown as { property?: { estates: { from: string; siteId: string; heirs: { id: string; share: number }[]; contested?: string[]; home?: string }[] } }).property?.estates ?? []);
+  const mine = ref.startsWith('person:') ? es.filter(e => e.from === ref.slice(7)) : es.filter(e => e.siteId === ref.slice(6));
+  return mine.slice(-3).map(e => { const hs = names(w, e.heirs.map(h => h.id)), from = nm(w, e.from); return from && hs.length ? `What ${ref.startsWith('person:') ? 'they' : from} held went to ${list(hs)}${e.contested?.length ? ', and not without quarrel' : ''}` : ''; }).filter(Boolean);
+}
+function deedBodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string): string[] {
+  const d = w.mores?.deeds.find(x => x.id === ref.slice(5)); if (!d) return [];
+  const at = (w.sites.find(s => s.id === d.siteId) as { name?: string } | undefined)?.name ?? 'that place', who = d.actor === p.id ? 'I' : nm(w, d.actor);
+  if (qid === 'who') return who ? [d.actor === p.id ? `It was I who ${DO[d.kind]}, at ${at}` : `It was ${who} who ${DO[d.kind]}, at ${at}`] : [];
+  if (qid === 'hurt') { const v = names(w, d.victims); return v.length ? [`${list(v.map(x => x === p.name ? 'I' : x))} bore it`] : []; }
+  if (qid === 'why') return d.motive && WHY[d.motive] ? [`${who ?? 'They'} did it ${WHY[d.motive]}`] : [];
+  if (qid === 'said') return d.said ? [d.said === 'confessed' ? 'They owned to it' : d.said === 'denied' ? 'They denied it' : d.said === 'blamed' ? 'They put it on another' : 'They were caught at it'] : [];
+  if (qid === 'answered') return d.response ? [`They ${met(w, p, d.response)}`] : d.hidden ? ['Those who knew kept it quiet'] : [];
+  if (qid === 'since') { const n = w.mores!.deeds.filter(x => x.kind === d.kind && x.siteId === d.siteId && x.tick > d.tick).length; return [n ? `It has happened ${n === 1 ? 'once' : n + ' times'} since at ${at}` : `It has not happened again at ${at}`]; }
+  return [];
+}
+function normBodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string): string[] {
+  const n = w.mores?.norms.find(x => x.id === ref.slice(5)); if (!n) return [];
+  const g = genealogyOf(w, n), at = (w.sites.find(s => s.id === n.siteId) as { name?: string } | undefined)?.name ?? 'that place';
+  if (qid === 'began') return g.forgotten ? ['No one living was there when it began'] : g.origin?.actor ? [g.origin.actor === p.id ? 'It began with me' : `It began with ${nm(w, g.origin.actor)}`] : [];
+  if (qid === 'why') return [`It began when someone ${DO[n.kind]} at ${at}, and the place would not have it again`];
+  if (qid === 'kept') return [n.strength > 0.6 ? 'It is kept by nearly all' : n.strength > 0.3 ? 'It is kept, though not by all' : 'It is kept by few now'];
+  if (qid === 'broken') { const rs = Object.entries(g.uses).sort((a, b) => b[1]! - a[1]!).map(([r]) => `They ${met(w, p, r)}`); return rs.slice(0, 2); }
+  return [];
+}
 function bodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string): string[] {
   const k = kindOf(ref)!, q = ASK[k].find(x => x.id === qid); if (!q) return [];
+  if (k === 'deed') return deedBodies(w, p, ref, qid);
+  if (k === 'norm') return normBodies(w, p, ref, qid);
+  if (qid === 'left' || qid === 'claim') return estates(w, p, ref);
   if (k === 'person' && qid === 'who') return [introPerson(w, p, ref.slice(7))];
   if (k === 'person' && qid === 'think') return opinion(w, p, ref);
   if (k === 'place' && qid === 'what') return [introPlace(w, p, ref.slice(6))];
@@ -65,6 +102,8 @@ export function markup(w: NativeCivilization, p: NativePerson, text: string): Sp
 /** Her answer to one question about one word, with its own names marked in turn. */
 export function answerAbout(w: NativeCivilization, p: NativePerson, ref: string, qid: string): Reply | undefined {
   const parts = bodies(w, p, ref, qid); if (!parts.length) return undefined;
-  const text = (juvenile(p, w.ticks) ? parts.slice(0, 2) : parts).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ');
+  const text = (juvenile(p, w.ticks) ? parts.slice(0, 2) : parts).map(t => { const c = t.replace(/^\S/, ch => ch.toUpperCase()); return /[.!?]$/.test(c) ? c : `${c}.`; }).join(' ');
   return { ref, question: ASK[kindOf(ref)!].find(q => q.id === qid)!.label, spans: markup(w, p, text), text };
 }
+/** The deed or custom an account of hers is about, if it is one: so the account itself can be asked about. */
+export const refOfAccount = (w: NativeCivilization, id: string): string | undefined => w.mores?.deeds.some(d => d.id === id) ? `deed:${id}` : w.mores?.norms.some(n => n.id === id) ? `norm:${id}` : undefined;
