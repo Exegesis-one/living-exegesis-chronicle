@@ -542,7 +542,15 @@
 .native-atlas { position:sticky; top:0; align-self:start; }
 .native-conversation { max-height:calc(100svh - 145px); overflow:auto; }
 .native-person-heading { flex-direction:column; align-items:flex-start; }
-.person-portrait { width:100%; margin:0; }.person-portrait canvas { width:100%; height:340px; display:block; background:transparent; border:0; mix-blend-mode:multiply; }.person-portrait figcaption { font-size:12px; opacity:.75; padding-top:4px; }
+.person-portrait { width:100%; margin:0; }.person-portrait .person-woodblock { width:100%; height:340px; display:block; background:transparent; border:0; mix-blend-mode:multiply; }.person-portrait figcaption { font-size:12px; opacity:.75; padding-top:4px; }
+.person-woodblock { overflow:visible; stroke-linecap:round; stroke-linejoin:round; --block-flesh:color-mix(in srgb,var(--ink) var(--print-pigment,32%),var(--paper)); --block-coat:color-mix(in srgb,var(--ink) var(--print-tone,75%),var(--paper)); --block-garment:var(--indigo); --block-mark:var(--vermilion); --block-ink:var(--ink); --block-tool:var(--ink); --block-paper:var(--paper); }
+.print-flesh { fill:var(--block-flesh); }
+.print-coat { fill:var(--block-coat); }
+.print-garment { fill:var(--block-garment); }
+.print-tool,.print-ink { fill:var(--ink); }
+.print-mark { fill:var(--block-mark); }
+.print-paper { fill:var(--paper); }
+.person-woodblock .print-incision { fill:none; }
 .portrait-flesh { fill:var(--paper-deep); }
 .portrait-garment { fill:var(--paper-deep); }
 .portrait-interlaced-vest { fill:color-mix(in oklab,var(--indigo) 38%,var(--paper)); }
@@ -657,9 +665,9 @@ body { isolation:isolate; background-image:none; }
 .native-focus .native-conversation { padding:20px; max-height:calc(100svh - 90px); }
 .native-focus .native-person-heading { flex-direction:column; align-items:stretch; }
 .person-portrait-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
-.person-portrait-pair canvas { min-width:0; }
+.person-portrait-pair .person-woodblock { min-width:0; }
 .native-focus .person-portrait { width:100%; flex-shrink:0; }
-.native-focus .person-portrait canvas { height:220px; border:0; background:transparent; }
+.native-focus .person-portrait .person-woodblock { height:220px; border:0; background:transparent; }
 .native-focus .native-speech { margin:16px 0; font-size:21px; line-height:1.65; }
 .native-panel-layout { display:block; }
 .native-panel-layout .native-conversation { border:0; max-height:none; }
@@ -672,7 +680,7 @@ body { isolation:isolate; background-image:none; }
   .native-focus .territory-surface { height:32svh; min-height:200px; }
   .native-focus .native-conversation { padding:8px 0 20px; max-height:none; }
   .native-focus .person-portrait { width:100%; }
-  .native-focus .person-portrait canvas { height:170px; }
+  .native-focus .person-portrait .person-woodblock { height:170px; }
   .native-focus .native-person-heading h2 { font-size:23px; }
   .native-focus .native-speech { font-size:19px; margin:8px 0; }
 }

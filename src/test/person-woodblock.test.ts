@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { woodblockPair } from '../lib/person-woodblock';
+import { lookAt, looksOf } from '../lib/native-appearance';
+import { portraitState } from '../lib/native-portrait-state';
+import type { BodyPlan } from '../lib/native-bodyplan';
+import type { NativeCivilization, NativePerson } from '../lib/native-civilization';
+
+const p: NativePerson={id:'p',name:'P',siteId:'s',ancestorId:'a',nameParents:[],originEpisodeId:'o',known:{},stories:[],games:[],bornAt:0};
+const plan:BodyPlan={nodeId:'a',trunk:2,head:true,limbs:3,joints:2,arms:4,fingers:5,eyes:5,mouth:'jaw',grafts:[],ornaments:2,stores:1,buds:1,size:.5,mobility:.5,sensing:.5,manipulation:.5,cohesion:.5,ingestion:.5,darkSight:false,hue:100,sat:.3,inherited:1,why:[]};
+const appearance=lookAt(p,{pigment:.4,coat:0,curl:.3,tone:.7,stature:.3,girth:.4,reach:.6},2000);
+describe('emergent planar person blocks',()=>{
+  it('keeps exactly the recorded eyes, arms, limbs and fingers, not a stock humanoid',()=>{
+    const b=woodblockPair(plan,appearance,{aged:0}).body.blocks;
+    expect(b.filter(x=>x.feature==='eye')).toHaveLength(5);
+    expect(b.filter(x=>x.feature==='arm')).toHaveLength(4);
+    expect(b.filter(x=>x.feature==='limb')).toHaveLength(3);
+    expect(b.filter(x=>x.feature==='fingers').map(x=>x.cuts.length)).toEqual([5,5,5,5]);
+  });
+  it('uses inherited covering and no hair on a smooth uncoated person',()=>{
+    expect(woodblockPair(plan,appearance,{aged:0}).body.blocks.some(x=>x.feature==='hair')).toBe(false);
+    expect(woodblockPair(plan,{...appearance,coat:.8},{aged:0}).body.blocks.some(x=>x.feature==='hair')).toBe(true);
+  });
+  it('changes facial contours with inherited build, never the person’s name',()=>{
+    const pair=woodblockPair(plan,appearance,{aged:0});
+    expect(woodblockPair(plan,lookAt({...p,name:'Renamed'},appearance,2000),{aged:0})).toEqual(pair);
+    expect(woodblockPair(plan,{...appearance,girth:.9,stature:.8},{aged:0}).face?.blocks).not.toEqual(pair.face?.blocks);
+  });
+  it('reads real parent edges without population-average cosmetic variation',()=>{
+    const mother={...p,id:'mother'},child={...p,id:'child',parentIds:['mother']};
+    const w={descent:{seed:19,radiation:{nodes:[]}},people:[mother,child],sites:[],ticks:2000,records:[]} as unknown as NativeCivilization;
+    const climate={w:1,temp:[.5],sites:[{id:'s',tx:0,ty:0}]};
+    const inherited=looksOf(w,climate).get(child.id);
+    if(!inherited)throw new Error('Missing inherited look');
+    const a=woodblockPair(plan,lookAt(child,inherited,2000),{aged:0});
+    w.people.push({...p,id:'unrelated'});
+    expect(woodblockPair(plan,lookAt(child,looksOf(w,climate).get(child.id),2000),{aged:0})).toEqual(a);
+    child.parentIds=['unrelated'];
+    expect(looksOf(w,climate).get(child.id)).not.toEqual(inherited);
+  });
+  it('reuses the exact same facial blocks in body and detailed portrait',()=>{
+    const pair=woodblockPair(plan,appearance,{aged:.7});
+    const face=pair.face?.blocks.filter(b=>b.feature!=='shoulders');
+    expect(pair.body.blocks.filter(b=>b.scale===.55).map(({x,y,scale,...b})=>b)).toEqual(face?.map(({x,y,scale,...b})=>b));
+  });
+  it('prints clothing only after recorded adoption',()=>{
+    const dressed={...p,groom:{wear:{what:'woven mantle',at:100}}};
+    expect(woodblockPair(plan,lookAt(dressed,appearance,99),{aged:0}).body.blocks.some(b=>b.feature==='clothing')).toBe(false);
+    expect(woodblockPair(plan,lookAt(dressed,appearance,100),{aged:0}).body.blocks.find(b=>b.feature==='clothing')?.source).toBe('woven mantle');
+  });
+  it('prints only actually held used tools and no tattoo from aggregate scars',()=>{
+    const tool={id:'t',siteId:'s',maker:'p',holder:'p',tick:100,need:'hunt' as const,material:'stone',traits:{hold:.1,edge:.8,reach:.7,bind:.1},uses:4,worn:.2};
+    const w={descent:{seed:19},ticks:2000,people:[p],lifeEvents:[],works:{artifacts:[tool],places:[],seq:1,best:{}}} as unknown as NativeCivilization;
+    const held=portraitState(w,p);
+    expect(woodblockPair(plan,appearance,{aged:held.aged,...(held.tool?{tool:held.tool}:{})}).body.blocks.find(b=>b.feature==='held-tool')?.source).toBe('t');
+    tool.holder='another';
+    const unheld=portraitState(w,{...p,scars:.8});
+    const b=woodblockPair(plan,appearance,{aged:unheld.aged,...(unheld.tool?{tool:unheld.tool}:{})}).body.blocks;
+    expect(b.some(x=>x.feature==='held-tool'||x.feature==='tattoo'||x.feature==='scar')).toBe(false);
+  });
+  it('adds age incisions without altering inherited features or the saved record',()=>{
+    const before=JSON.stringify(plan),young=woodblockPair(plan,appearance,{aged:0}),old=woodblockPair(plan,appearance,{aged:1});
+    expect(young.face?.blocks.some(b=>b.feature==='age')).toBe(false);
+    expect(old.face?.blocks.find(b=>b.feature==='age')?.cuts.length).toBe(6);
+    expect(JSON.stringify(plan)).toBe(before);
+    expect(woodblockPair({...plan,head:false},appearance,{aged:0}).face).toBeNull();
+  });
+});

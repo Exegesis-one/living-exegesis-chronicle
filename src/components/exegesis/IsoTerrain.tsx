@@ -5,8 +5,8 @@ import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { hostHolds, hostInit, hostMap } from '@/lib/world-host';
 import { GlobeTerrain } from './GlobeTerrain';
 import { personPlateOf } from '@/lib/native-person-plate';
-import type { Plate } from '@/lib/portrait-view';
-import { paintPersonPrint, personPrintInks } from '@/lib/person-print';
+import type { WoodblockPlate } from '@/lib/person-woodblock';
+import { paintWoodblock } from '@/lib/paint-woodblock';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
 import { TerritoryList } from './TerritoryList';
@@ -45,7 +45,7 @@ export function useWorldMap(seed: number, world?: NativeCivilization) {
 
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
 export interface Stand { shelter: Shelter; features: string[] }
-export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance; plate?: Plate }
+export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance; plate?: WoodblockPlate }
 /** Records kept by someone who lives in this shelter, as of tick t (native-keeps.ts): shown as a prop standing by the door. */
 const keepsAt = (w: NativeCivilization, shelterId: string, t: number): string[] => [...new Set((w.keeps ?? []).filter(k => k.tick <= t && w.people.find(p => p.id === k.by)?.home === shelterId).map(k => `keep:${k.medium}`))];
 const stateAt = (w: NativeCivilization, t: number) => {
@@ -85,15 +85,15 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, stands: Stand[], folk:
   }
 }
 
-const figurePrints = new WeakMap<Plate, HTMLCanvasElement>();
+const figurePrints = new WeakMap<WoodblockPlate, HTMLCanvasElement>();
 /** Cache the real body plan once, not a stock human stamped every frame. */
-function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, plate: Plate | undefined) {
+export function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, plate: WoodblockPlate | undefined) {
   if (!plate) return;
   let sprite = figurePrints.get(plate);
   if (!sprite) {
     sprite = document.createElement('canvas'); sprite.width = 112; sprite.height = 144;
     const brush = sprite.getContext('2d'); if (!brush) return;
-    paintPersonPrint(brush, 112, 144, plate, .2, personPrintInks());
+    paintWoodblock(brush, 112, 144, plate);
     figurePrints.set(plate, sprite);
   }
   ctx.drawImage(sprite, x - 3.1 * u, y - 7 * u, 6.2 * u, 7.8 * u);

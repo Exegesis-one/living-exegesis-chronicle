@@ -14,6 +14,14 @@ const shelter = (kind: Shelter['kind'], features: string[]): Shelter => ({ id: '
 const draw = (s: Shelter) => buildModels(territory, [{ shelter: s, features: s.features }], [], () => 4, 0, () => [128, 124, 118]);
 
 describe('recorded construction reaches the territory mesh', () => {
+  it('keeps a planar resident’s real selectable anchor without creating a second 3D body', () => {
+    const resident = { id: 'resident', name: 'R', tx: 1, ty: 1 };
+    const flat = buildModels(territory, [], [{ ...resident, planar: true }], () => 4, 0, () => [128,124,118]);
+    const solid = buildModels(territory, [], [resident], () => 4, 0, () => [128,124,118]);
+    expect(flat.people).toEqual(solid.people);
+    expect(flat.people.map(p=>p.id)).toEqual(['resident']);
+    expect(flat.count).toBeLessThan(solid.count);
+  });
   for (const kind of ['built', 'workshop', 'hall'] as const) it(`${kind} creates visible construction, not just a hit target`, () => {
     const model = draw(shelter(kind, ['wall', 'roof']));
     expect(model.places.map(p => p.id)).toEqual(['recorded-place']);

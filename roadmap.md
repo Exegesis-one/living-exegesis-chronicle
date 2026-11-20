@@ -1,3 +1,7 @@
+## Emergent two-dimensional person prints — current request
+- [x] Replace projected meshes with separate planar anatomy, face, covering, garment and held-tool blocks, sharing causal inputs across portrait, manuscript, globe/flat, CPU and WebGL scene prints. WebGL retains terrain and selectable anchors, not a second solid person.
+- [x] Verify personal lineage, anatomical counts, age and historical adoption boundaries; populated seed 23 showed two different residents, two SVG prints and no portrait canvas; terrain completed and phone fit without overflow or page errors. 26 focused tests passed; preview build OK.
+- Boundary: graphic conventions interpret existing emergence; no new genetics, authored costume, invented artisan/printing history or rebaked saves. Localized scars/tattoos still require the missing records listed below.
 ## Individual block-print people — current request
 - [x] Replace clay-like body/face shading with ink contours, bleeding pigment and overlapping washes; no borrowed cultural styling.
 - [x] Express inherited facial architecture and use actual body plans, dress and held tools across world figures; enable causal appearance adoption on future active ticks without backfilling old history.
