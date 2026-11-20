@@ -133,7 +133,7 @@ export interface NativePerson {
 }
 export type PositState = 'kept-other-way' | 'unattending' | 'came-to-trust' | 'knows-the-work' | 'delights';
 export interface NativePosit { id: string; aboutId: string; state: PositState; episodeId: string; grounds: string[]; teacherId?: string }
-export interface NativeEtiology { id: string; practiceId: string; causeKind: 'teller' | 'organism' | 'material'; causeId: string; grounds: string[] }
+export interface NativeEtiology { id: string; practiceId: string; causeKind: 'teller' | 'organism' | 'material' | 'finder'; causeId: string; grounds: string[] }
 export interface NativeSite { id: string; name: string; parentIds: string[]; ecologyId: string; x: number; y: number }
 export interface NativeCivilization {
   version: 1; /** The shape of the saved file (world-migrate.ts); absent in worlds made before it was kept. */ format?: number | undefined; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
@@ -520,17 +520,19 @@ function addMinds(w: NativeCivilization, e: NativeReceipt, actor: NativePerson, 
   const game = w.practices.find(g => g.id === e.gameId);
   for (const p of [actor, listener]) {
     const orphan = p.stories.find(s => !s.explanationHeld && index.get(s.episodeId)?.gameId === e.gameId);
-    if (!game || (!orphan && !(game.criterion === 'repetition' && game.successes >= 3))) continue;
+    // Someone who keeps a use of this kind has a reason to hand: who found it, and where (native-uses.ts); that is a second source of reasons beside orphaned forms.
+    const kept = game ? (w.uses ?? []).filter(x => x.ref === game.referent && x.keepers.includes(p.id)) : [];
+    if (!game || (!orphan && !kept.length && !(game.criterion === 'repetition' && game.successes >= 3))) continue;
     const list = p.etiologies ?? (p.etiologies = []);
     if (list.some(x => x.practiceId === game.id)) continue;
     const teller = orphan && orphan.fromId !== p.id ? orphan.fromId : undefined;
-    const options: NativeEtiology['causeKind'][] = [...(teller ? ['teller' as const] : []), 'organism', ...(w.descent.tools.some(t => t.id === game.referent) ? ['material' as const] : [])];
+    const options: NativeEtiology['causeKind'][] = [...(teller ? ['teller' as const] : []), ...(kept.length ? ['finder' as const] : []), 'organism', ...(w.descent.tools.some(t => t.id === game.referent) ? ['material' as const] : [])];
     // Milestone telos (philosophy): the choice of folk reason is underdetermined, so it leans toward a reason others do not hold, which is
     // what lets a dispute, and then the weighing of reasons, begin. Six times in ten when such a reason exists; history still decides who hears whom.
     const held = new Set(w.people.filter(q => q.id !== p.id).flatMap(q => (q.etiologies ?? []).filter(x => x.practiceId === game.id).map(x => x.causeKind)));
     const unlike = options.filter(o => !held.has(o)), h0 = hash(`${w.descent.seed}:etiology:${p.id}:${game.id}`);
     const kind = (held.size && unlike.length && h0 % 10 < 6 ? unlike[h0 % unlike.length] : options[h0 % options.length]) ?? 'organism';
-    list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'organism' ? ecologyId : game.referent,
+    list.push({ id: `etiology:${p.id}:${game.id}`, practiceId: game.id, causeKind: kind, causeId: kind === 'teller' ? teller ?? '' : kind === 'finder' ? kept[h0 % kept.length]!.id : kind === 'organism' ? ecologyId : game.referent,
       grounds: [...new Set([e.id, ...(orphan ? [orphan.episodeId] : []), ...game.usages.slice(0, 3)])] });
   }
 }
@@ -607,7 +609,9 @@ export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: Nati
   : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${pronoun ? STATE[p.state].replace(/^was /, 'were ') : STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
 /** A thing named for a second time: the maker's note and any "which ..." clause are dropped, so it reads as the plain name. */
 export const plainThing = (s: string) => s.replace(/, made by hands like ours/g, '').replace(/, which I have felt give and resist in the [^,.;]+/g, '');
-export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'teller'
+export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'finder'
+  ? (() => { const u = (w.uses ?? []).find(y => y.id === x.causeId), who = w.people.find(q => q.id === u?.by)?.name ?? 'one of the first', at = w.sites.find(t => t.id === u?.siteId)?.name; return `because ${who} found it so${at ? ` at ${at}` : ''}, and we kept to what they found`; })()
+  : x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
   : x.causeKind === 'organism' ? `because ${({ harvester: 'the growers here give nothing without it', recycler: 'the rot-eaters here spoil what we lay by without it', ingestor: 'the beasts here take what we lay by without it', microbe: 'the scum on the water here makes us ill without it' } as Record<string, string>)[w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? ''] ?? 'what lives here gives us nothing without it'}`
   : `because the ${w.descent.lexicon.find(l => l.referent === x.causeId)?.form.units.join(' ') ?? 'material'} gives way without it`;

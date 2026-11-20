@@ -87,3 +87,12 @@ if (process.env.TEST) {
   console.log('\nuse stories shown', shown, 'uses known', Object.keys((w as any).uses ?? {}).length);
   for (const p of adults.slice(0, 1)) show(p, 'place:' + p.siteId);
 }
+{
+  const live = w.people.filter(p => p.diedAt === undefined);
+  const crit = (c: string) => w.practices.filter(g => g.criterion === c).length;
+  const rep3 = w.practices.filter(g => g.criterion === 'repetition' && g.successes >= 3).length;
+  const orphans = live.reduce((a, p) => a + p.stories.filter(s => !s.explanationHeld).length, 0);
+  const withEt = new Set(w.people.flatMap(p => (p.etiologies ?? []).map(x => x.practiceId))).size;
+  const usagesMean = w.practices.reduce((a, g) => a + g.usages.length, 0) / (w.practices.length || 1);
+  console.log(`PRACTICES ${w.practices.length} outcome ${crit('outcome')} repetition ${crit('repetition')} rep>=3 ${rep3}; orphan stories ${orphans}; practices with etiology ${withEt}; mean usages ${usagesMean.toFixed(1)}`);
+}
