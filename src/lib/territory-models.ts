@@ -1,5 +1,5 @@
 import type { Territory } from './native-territory';
-import type { Shelter } from './native-shelter';
+import { isCivic, type Shelter } from './native-shelter';
 import type { Prop } from './territory-scenery';
 import { PAINT, skinColour, coatColour, type Appearance } from './native-appearance';
 import type { BodyPlan } from './native-bodyplan';
@@ -101,7 +101,7 @@ function person(m: Mesh, id: string, app?: Appearance) {
     if (grown > 0.45 && A.curl < 0.6) m.box(-0.34 * u, (2.95 - 1.0 * grown) * u, -0.42 * u, 0.34 * u, 3.05 * u, -0.2 * u, mix(hair, 0.9)); }
 }
 
-function dim(s: Shelter) { const w = Math.min(11, 5.5 + s.room * 0.55); return { w, d: Math.max(4.2, w * 0.78) }; }
+function dim(s: Shelter) { const w = s.kind === 'hall' ? 13 : s.kind === 'workshop' ? 8 : Math.min(11, 5.5 + s.room * 0.55); return { w, d: Math.max(4.2, w * 0.78) }; }
 
 function wallSlab(m: Mesh, x0: number, z0: number, x1: number, z1: number, h: number, mat: RGB, courses: boolean, vertical: boolean) {
   if (vertical) { const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = along ? Math.abs(x1 - x0) : Math.abs(z1 - z0), n = Math.max(1, Math.round(len / 0.55)); for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, k = 0.82 + 0.34 * rnd(m.seed, i * 7 + Math.round(x0 * 3 + z0 * 5)); if (along) m.box(x0 + (x1 - x0) * t0, 0, z0, x0 + (x1 - x0) * t1 - 0.03, h, z1, mix(mat, k)); else m.box(x0, 0, z0 + (z1 - z0) * t0, x1, h, z0 + (z1 - z0) * t1 - 0.03, mix(mat, k)); } return; }
@@ -171,18 +171,24 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     list.sort((a, b) => a.shelter.since - b.shelter.since || (a.shelter.id < b.shelter.id ? -1 : 1));
     list.forEach((p, i) => {
       const sl = p.shelter, [cx, cz] = tileOf(sl); let gx = cx, gz = cz;
-      if (list.length > 1 || sl.kind === 'built') { for (let tryI = i; tryI < i + 12; tryI++) { const [ox, oz] = spiral(tryI, 6.5 * (sl.kind === 'built' ? 1 : 0.5)); gx = cx + ox; gz = cz + oz; if (ground(gx, gz) > sea + 0.3 && inside(gx, gz) && seenBuilt.every(q => Math.hypot(q[0] - gx, q[2] - gz) > 7.5)) break; } }
+      if (list.length > 1 || sl.kind === 'built' || isCivic(sl)) { for (let tryI = i; tryI < i + 12; tryI++) { const [ox, oz] = spiral(tryI, 6.5 * (sl.kind === 'built' || isCivic(sl) ? 1 : 0.5)); gx = cx + ox; gz = cz + oz; if (ground(gx, gz) > sea + 0.3 && inside(gx, gz) && seenBuilt.every(q => Math.hypot(q[0] - gx, q[2] - gz) > 7.5)) break; } }
       if (!inside(gx, gz)) return; seenBuilt.push([gx, 0, gz]);
       const e = 2, dxh = ground(gx + e, gz) - ground(gx - e, gz), dzh = ground(gx, gz + e) - ground(gx, gz - e), yaw = Math.hypot(dxh, dzh) > 0.4 ? Math.atan2(dxh, dzh) : rnd(sl.id, 1) * Math.PI * 2; // the door faces downhill
-      at.set(sl.id, { gx, gz, yaw: sl.kind === 'built' ? Math.round(yaw / (Math.PI / 12)) * (Math.PI / 12) : yaw, d: sl.kind === 'built' ? dim(sl).d : 4 });
+      at.set(sl.id, { gx, gz, yaw: sl.kind === 'built' || isCivic(sl) ? Math.round(yaw / (Math.PI / 12)) * (Math.PI / 12) : yaw, d: sl.kind === 'built' || isCivic(sl) ? dim(sl).d : 4 });
     });
   }
   const shadow = (x: number, y: number, z: number, r: number) => { const c = groundCol(x, z); m.at(x, y, z, 0, 'shadow'); m.centre(0, -1, 0); const k = 0.78, col: RGB = [c[0] * k, c[1] * k, c[2] * k]; for (let i = 0; i < 16; i++) { const a = 2 * Math.PI * i / 16, b = 2 * Math.PI * (i + 1) / 16; m.tri([0, 0.12, 0], [Math.cos(a) * r, 0.12, Math.sin(a) * r], [Math.cos(b) * r, 0.12, Math.sin(b) * r], col); } };
   for (const p of stands) {
     const a = at.get(p.shelter.id); if (!a) continue; const y = ground(a.gx, a.gz), sl = p.shelter;
-    if (sl.kind === 'built') { m.at(a.gx, y - 1.6, a.gz, a.yaw, sl.id); m.box(-dim(sl).w / 2 - 0.3, 0, -dim(sl).d / 2 - 0.3, dim(sl).w / 2 + 0.3, 1.7, dim(sl).d / 2 + 0.3, mix(EARTH, 0.7)); m.at(a.gx, y, a.gz, a.yaw, sl.id); shadow(a.gx, y, a.gz, dim(sl).w * 0.75); m.at(a.gx, y, a.gz, a.yaw, sl.id); building(m, sl, p.features); }
+    if (sl.kind === 'built' || isCivic(sl)) { m.at(a.gx, y - 1.6, a.gz, a.yaw, sl.id); m.box(-dim(sl).w / 2 - 0.3, 0, -dim(sl).d / 2 - 0.3, dim(sl).w / 2 + 0.3, 1.7, dim(sl).d / 2 + 0.3, mix(EARTH, 0.7)); m.at(a.gx, y, a.gz, a.yaw, sl.id); shadow(a.gx, y, a.gz, dim(sl).w * 0.75); m.at(a.gx, y, a.gz, a.yaw, sl.id); building(m, sl, p.features); }
     else if (sl.kind === 'overhang' || sl.kind === 'cave') { m.at(a.gx, y - 1.2, a.gz, a.yaw, sl.id); rock(m, sl); }
     else { m.at(a.gx, y - 0.4, a.gz, a.yaw, sl.id); plant(m, sl); }
+    // Older histories put real walls, roofs and work areas at natural shelters.
+    // Keep the rock/tree and show the recorded construction at its entrance.
+    if (sl.kind !== 'built' && !isCivic(sl) && p.features.length) {
+      const offset = 5, gx = a.gx + Math.sin(a.yaw) * offset, gz = a.gz + Math.cos(a.yaw) * offset;
+      m.at(gx, ground(gx, gz), gz, a.yaw, sl.id); building(m, sl, p.features);
+    }
     places.push({ id: sl.id, gx: a.gx, gy: y + 2, gz: a.gz });
   }
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).

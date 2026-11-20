@@ -1,3 +1,7 @@
+## Missing buildings — current request
+- [x] Recover the previously approved shelter and civic-building changes lost from this branch, and the matching world 19 snapshot.
+- [x] Render civic structures and modified natural shelters on the actual territory view; populated world 19 visibly shows walls, roofs and work areas.
+- [x] Check the apparent terrain stall: the worker completes; the first browser check ended too early. Existing saved histories remain untouched and their recorded cave additions now render.
 ## Lived opening and inquiry testimony — current request
 - [x] Lead with personal stakes; tell exact relevant contacts rather than aggregate tallies.
 - [x] Activate formed concepts, preserve sensory limits and verify linked speech in populated worlds.
