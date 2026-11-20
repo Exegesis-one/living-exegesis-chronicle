@@ -41,23 +41,42 @@ export function labelOf(w: NativeCivilization, p: NativePerson, ref: string): st
 /** How the whole sits with her, in the quality she felt most strongly in it (her imprints on it, averaged). */
 export function feelingOf(c: Constellation): string | undefined {
   if (!c.feel) return undefined; let best = -1, v = 0; c.feel.forEach((x, i) => { if (Math.abs(x) > Math.abs(v)) { v = x; best = i; } });
-  const ax = AXES[best]; return ax && v ? `it sits with me as something ${(POLES as Record<string, [string, string]>)[ax]?.[v > 0 ? 1 : 0] ?? ax}` : undefined;
+  const ax = AXES[best]; return ax && v ? (POLES as Record<string, [string, string]>)[ax]?.[v > 0 ? 1 : 0] ?? ax : undefined;
 }
-/** What she knows a thing from: what it goes with, in order of what a stranger is likeliest to share (bodily events first, then places and people, then things), and how it sits with her. */
-const PLURAL = (t: string) => t.replace(/^who lives\b/, 'who live').replace(/^who sleeps\b/, 'who sleep').replace(/^who is\b/, 'who are').replace(/^of whom\b/, 'of whom');
-/** People grouped by what she knows of them, so a household is one clause and not three. */
+/** She speaks the visitor's language perfectly and thinks in her own: a tie is said as an English clause with a subject, number-agreed, never as a tag hung on a name. */
+const CLAUSE: Record<string, [string, string]> = {
+  'who raised me': ['raised me', 'raised me'], 'my child': ['is my child', 'are my children'], 'who shares my parent': ['is my sibling', 'are my siblings'],
+  'my mate': ['is my mate', 'are my mates'], 'once my mate': ['was once my mate', 'were once my mates'], 'who sleeps under my roof': ['sleeps under my roof', 'sleep under my roof'],
+  'who lives here': ['lives here', 'live here'], 'who is dead now': ['is dead now', 'are dead now'],
+};
+function clauseOf(names: string[], k: string): string {
+  const pl = names.length > 1, subj = list(names), c = CLAUSE[k];
+  if (c) return `${subj} ${c[pl ? 1 : 0]}`;
+  let m = /^of whom (.+) told me$/.exec(k); if (m) return `${m[1]} told me of ${subj}`;
+  m = /^who lives at (.+)$/.exec(k); if (m) return `${subj} ${pl ? 'live' : 'lives'} at ${m[1]}`;
+  return `I know ${subj} only by name`;
+}
 function peopleClause(w: NativeCivilization, p: NativePerson, ids: string[]): string[] {
   const by = new Map<string, string[]>();
   for (const id of ids) { const o = w.people.find(x => x.id === id); if (!o) continue; const k = knownAs(w, p, o); (by.get(k) ?? by.set(k, []).get(k)!).push(o.name); }
-  return [...by].map(([k, ns]) => ns.length > 1 ? `${list(ns)}, ${PLURAL(k)}` : `${ns[0]}, ${k}`);
+  return [...by].map(([k, ns]) => clauseOf(ns, k));
 }
-/** What she knows a thing from: what it goes with, in order of what a stranger is likeliest to share (bodily events first, then places and people, then things), and how it sits with her. */
+/** What she knows a thing from, as sentences a stranger can follow: how she knows it (bodily events first), where and with what it is found, who stands round it, and how it sits with her. */
 export function companyOf(w: NativeCivilization, p: NativePerson, ref: string, name: string): string | undefined {
-  const focal = ref.startsWith('person:') ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal); if (!c || !c.members.length) return undefined;
+  const isPerson = ref.startsWith('person:'), me = isPerson ? w.people.find(x => x.id === ref.slice(7)) : undefined;
+  const focal = isPerson ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal); if (!c || !c.members.length) return undefined;
   const lab = (kind: string) => c.members.filter(m => m.kind === kind).map(m => labelOf(w, p, m.ref)).filter(Boolean) as string[];
-  const ev = lab('event'), people = peopleClause(w, p, c.members.filter(m => m.kind === 'person').map(m => m.ref)), rest = [...lab('place'), ...people, ...lab('tool'), ...lab('organism'), ...lab('deed'), ...lab('thing')], fl = feelingOf(c);
-  const isPerson = ref.startsWith('person:'), lead = ev.length ? `I know ${name} from ${list(ev.slice(0, 2))}` : isPerson ? `I know ${name} from the company they keep` : `I know ${name} only from what it keeps company with`;
-  return `${lead}${rest.length ? `, and from ${list(rest.slice(0, 3))}` : ''}.${fl ? ` ${cap(fl)}.` : ''}`;
+  const ev = lab('event'), places = lab('place'), things = [...lab('tool'), ...lab('organism'), ...lab('thing')], deeds = lab('deed');
+  const ppl = peopleClause(w, p, c.members.filter(m => m.kind === 'person').map(m => m.ref)), fl = feelingOf(c), out: string[] = [];
+  if (me) out.push(`${cap(clauseOf([me.name], knownAs(w, p, me)))}.`);
+  if (ev.length) out.push(`I know ${isPerson ? 'them' : 'it'} from ${list(ev.slice(0, 2))}.`);
+  else if (!me) out.push(`I know ${name} only from what keeps company with it.`);
+  if (places.length) out.push(`${isPerson ? 'You will find them' : 'It is found'} at ${list(places.slice(0, 2))}.`);
+  if (ppl.length) out.push(`${cap(list(ppl.slice(0, 3)))}.`);
+  if (things.length) out.push(`${isPerson ? 'They are' : 'It is'} bound up with ${list(things.slice(0, 3))}.`);
+  if (deeds.length) out.push(`There is also ${list(deeds.slice(0, 2))}.`);
+  if (fl) out.push(`${isPerson ? 'To me they feel' : 'To me it feels'} ${fl}.`);
+  return out.join(' ');
 }
 export function explainThing(w: NativeCivilization, p: NativePerson, ref: string, name: string): string | undefined {
   const c = companyOf(w, p, ref, name); return c ? `${cap(name)} — you will not know it. ${c}` : undefined;
