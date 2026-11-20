@@ -14,7 +14,8 @@ import { turn, gramOf, idiom, ren, frameClause } from './native-idiom';
 import { hash } from './library';
 import { LEARNING_PERIOD } from './native-power';
 import { juvenile } from './native-grammar';
-import { introPerson, introPlace, introFood } from './native-introduce';
+import { introPlace, introFood } from './native-introduce';
+import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -58,6 +59,19 @@ function pressing(p: NativePerson, now: number): { hurt: number; hunger: number;
   const grief = clamp01(p.resent ?? 0), guilt = clamp01(p.guilt ?? 0), tie = clamp01(p.attach ?? 0.5), parent = p.lastBirth !== undefined && now - p.lastBirth < 400 ? 1 : 0;
   return { hurt, hunger, kind: { fed: 1 + 2.5 * hunger + 0.6 * tie, 'lives-on': 1 + 2.5 * hunger, taught: 1 + 0.8 * tie + 0.6 * (p.trials ?? 0), bond: 1 + 0.8 * tie, kids: 1 + 1.6 * parent + 0.4 * tie, mate: 1 + 0.5 * tie, age: 1,
     grudge: 1 + 2 * grief + 1.2 * hurt, theirs: 1 + 1.2 * guilt + 0.8 * hurt, deed: 1 + 1.4 * hurt + 1.6 * guilt + 1.2 * grief, harm: 1 + 1.6 * hurt + 1.5 * hunger, fear: 1 + 1.4 * hurt, where: 1 + 1.2 * hurt + 0.8 * tie } };
+}
+/** She knows the listener is not from here, so she stops and unpacks the name out of her own materials: how it sounds in her symbols, what the symbol means to her, what passed between them. Nothing here is a kin word of ours. */
+const OPEN: ((n: string) => string)[] = [n => `${n} — yes, excuse me, you would not know`, n => `I forget you are not from here. You would not know ${n}`, n => `${n}. How would you know that name? I will say who it is`, n => `${n} — let me say who, since you cannot know`];
+function introPerson(w: NativeCivilization, p: NativePerson, id: string): string {
+  const o = w.people.find(x => x.id === id); if (!o) return '';
+  const name = cap(o.name), ref = `person:${id}`, c = conceptsOf(w, p).filter(x => x.a === ref || x.b === ref).sort((a, b) => b.w - a.w)[0], verb = (k: string) => LEX[k]![idiom(w, p, `lex:${k}`, LEX[k]!.length)]!;
+  const did: string[] = [];
+  if (p.parentIds?.includes(id)) did.push(`the one who ${verb('raised')} me`); if (o.parentIds?.includes(p.id)) did.push(`the one whom I ${verb('raised')}`);
+  if ((p.parentIds ?? []).some(x => o.parentIds?.includes(x))) did.push('the one raised by the same hand as I');
+  const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id)); if (bond) did.push(`the one with whom I ${verb('chose')}${bond.endedAt ? ', until it ended' : ''}`);
+  const got = Object.keys(p.learnt ?? {}).filter(k => p.learnt![k]!.from === id)[0]; if (got) did.push(`the one who ${verb('taught')} ${got}`);
+  const known = c ? `In my own words, ${symName(symbolOf(w, p, ref))}; I mean ${c.gloss.replace(new RegExp(`^${o.name},\\s*`, 'i'), '')}.` : '', via = did.length ? ` ${name} is ${did.slice(0, 2).join(', and ')}.` : '';
+  return `${turn(w, p, 'intro:open', OPEN, 0)(name)}.${via ? via : ''}${known ? ` ${known}` : ''}`.replace(/\.\./g, '.');
 }
 export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
