@@ -22,14 +22,18 @@ const traitsOf = (w: NativeCivilization, id: string) => { let m = nodeIdx.get(w.
 export type Role = 'plant' | 'game' | 'grub' | 'rival';
 /** A rival is an eater of our own close descent that did not become us: its last common ancestor with the people's lineage is recent, measured in how much of the people's own history it shares. */
 export const KIN = 0.5;
+/** The share of living eaters, nearest the people in descent, that can be rivals (a bounded engine posit). */
+const RIVAL_TOP = 0.75;
 const roleCache = new WeakMap<object, Map<string, Role>>();
 export function roleOf(w: NativeCivilization, id: string): Role | undefined {
   let m = roleCache.get(w.descent.radiation.nodes); if (!m) {
     m = new Map(); const nodes = w.descent.radiation.nodes, by = new Map(nodes.map(n => [n.id, n])), sap = by.get(w.descent.radiation.sapientId ?? '');
     const chain = (n: typeof sap) => { const out: string[] = []; for (let c = n; c; c = by.get(c.parents[0] ?? '')) out.push(c.id); return out; }, mine = sap ? chain(sap) : [], mineSet = new Set(mine);
     const shared = (n: NonNullable<typeof sap>) => { for (const x of chain(n)) if (mineSet.has(x)) return (by.get(x)!.generation + 1) / (sap!.generation + 1); return 0; };
+    // Kin is relative: in a deep tree every eater shares much of the people's history, so a fixed share makes them all rivals and leaves nothing to hunt. A rival is one that shares at least KIN and is among the closest quarter of the living eaters.
+    const near = sap ? nodes.filter(n => n.niche === 'ingestor' && n.extinctAt === undefined && n.id !== sap.id).map(shared).sort((x, y) => x - y) : [], closest = near.length ? near[Math.floor(RIVAL_TOP * near.length)] ?? 1 : 1;
     for (const n of nodes) { if (n.extinctAt !== undefined || n.id === sap?.id) continue;
-      if (n.niche === 'harvester') m.set(n.id, 'plant'); else if (n.niche === 'recycler') m.set(n.id, 'grub'); else if (n.niche === 'ingestor') m.set(n.id, sap && shared(n) >= KIN ? 'rival' : 'game'); }
+      if (n.niche === 'harvester') m.set(n.id, 'plant'); else if (n.niche === 'recycler') m.set(n.id, 'grub'); else if (n.niche === 'ingestor') m.set(n.id, sap && shared(n) >= Math.max(KIN, closest) ? 'rival' : 'game'); }
     roleCache.set(nodes, m);
   }
   return m.get(id);
