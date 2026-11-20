@@ -21,6 +21,7 @@ const INSCRIBE_AT = 30000, INSCRIBE_KEEP = 2048;
 import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
 import { rangesOf, RANGE } from './native-range';
+import { tellingForm, heldIdeas } from './native-reading';
 import { globCascade } from './glob-cascade';
 import type { EcologicalNode } from './descent-types';
 import type { SemanticOntologyGraph } from './ontology-types';
@@ -609,8 +610,31 @@ export const positPhrase = (w: NativeCivilization, holder: NativePerson, p: Nati
   : `${pronoun ? 'they' : w.people.find(x => x.id === p.aboutId)?.name ?? p.aboutId} ${pronoun ? STATE[p.state].replace(/^was /, 'were ') : STATE[p.state]}${p.teacherId ? `, from ${w.people.find(x => x.id === p.teacherId)?.name ?? 'an earlier contact'}` : ''}.`;
 /** A thing named for a second time: the maker's note and any "which ..." clause are dropped, so it reads as the plain name. */
 export const plainThing = (s: string) => s.replace(/, made by hands like ours/g, '').replace(/, which I have felt give and resist in the [^,.;]+/g, '');
+const shelfCache = new WeakMap<object, { f: ReturnType<typeof tellingForm>; lean: { harm: number; warning: number; wrong: number; deed: number } }>();
+/** The shelf's average way of telling and leaning over a sample of residents, so a person's own reading can be read against it. */
+function shelfMean(w: NativeCivilization) {
+  const hit = shelfCache.get(w.descent); if (hit) return hit;
+  const ps = w.people.slice(0, 40), fs = ps.map(p => tellingForm(w, p)), n = Math.max(1, ps.length), f = {} as ReturnType<typeof tellingForm>;
+  for (const k of Object.keys(fs[0] ?? {}) as (keyof typeof f)[]) f[k] = fs.reduce((a, x) => a + x[k], 0) / n;
+  const lean = { harm: 0, warning: 0, wrong: 0, deed: 0 }; for (const p of ps) for (const i of heldIdeas(w, p)) for (const k of Object.keys(lean) as (keyof typeof lean)[]) lean[k] += i.feel[k] / n;
+  const out = { f, lean }; shelfCache.set(w.descent, out); return out;
+}
 export const etiologyPhrase = (w: NativeCivilization, x: NativeEtiology) => x.causeKind === 'finder'
-  ? (() => { const u = (w.uses ?? []).find(y => y.id === x.causeId), who = w.people.find(q => q.id === u?.by)?.name ?? 'one of the first', at = w.sites.find(t => t.id === u?.siteId)?.name; return `because ${who} found it so${at ? ` at ${at}` : ''}, and we kept to what they found`; })()
+  ? (() => {
+    // How she says it comes from what she has taken from the shelf (native-reading.ts): her rates of telling as I, we, he or by report, her tense, and which way her held ideas lean. The facts are the record's; only the telling varies.
+    const u = (w.uses ?? []).find(y => y.id === x.causeId), who = w.people.find(q => q.id === u?.by)?.name ?? 'one of the first', at = w.sites.find(t => t.id === u?.siteId)?.name, owner = w.people.find(q => (q.etiologies ?? []).some(e => e.id === x.id));
+    if (!owner) return `because ${who} found it so${at ? ` at ${at}` : ''}, and we kept to what they found`;
+    const f = tellingForm(w, owner), lean = heldIdeas(w, owner).reduce((a, i) => ({ harm: a.harm + i.feel.harm, warning: a.warning + i.feel.warning, wrong: a.wrong + i.feel.wrong, deed: a.deed + i.feel.deed }), { harm: 0, warning: 0, wrong: 0, deed: 0 });
+    const m = shelfMean(w), dev = (v: number, k: number) => Math.max(0.05, 1 + 4 * (v - k) / (Math.abs(k) + 0.01)); // what is distinctive about her reading, not what every book shares
+    const frames = [['said', dev(f.said, m.f.said)], ['I', dev(f.I, m.f.I)], ['we', dev(f.we, m.f.we)], ['he', dev(f.he, m.f.he)]] as const, tot = frames.reduce((a, [, v]) => a + v, 0);
+    let r = (hash(`${w.descent.seed}:says:${x.id}`) % 10000) / 10000 * tot, frame: string = 'we'; for (const [k, v] of frames) { r -= v; if (r <= 0) { frame = k; break; } }
+    const past = f.past >= f.now, where = at ? ` at ${at}` : '', top = (Object.entries(lean).sort((a, b) => (b[1] - m.lean[b[0] as keyof typeof lean]) / (m.lean[b[0] as keyof typeof lean] + 1) - (a[1] - m.lean[a[0] as keyof typeof lean]) / (m.lean[a[0] as keyof typeof lean] + 1))[0]?.[0] ?? 'deed') as keyof typeof lean;
+    const tail = ({ warning: `, and we would be sorry to let it go`, wrong: `, and it would be wrong to leave it`, harm: `, for we have been hurt without it`, deed: `, and the deed is not forgotten` } as const)[top];
+    return frame === 'said' ? `because it is said that ${who} ${past ? 'found' : 'finds'} it so${where}${tail}`
+      : frame === 'I' ? `because ${who} found it${where}, and I ${past ? 'kept' : 'keep'} to it${tail}`
+      : frame === 'he' ? `because ${who} found it${where}; it has been kept since${tail}`
+      : `because ${who} found it so${where}, and we ${past ? 'kept' : 'keep'} to what they found${tail}`;
+  })()
   : x.causeKind === 'teller'
   ? `because ${w.people.find(p => p.id === x.causeId)?.name ?? 'the one who told me'} did it that way`
   : x.causeKind === 'organism' ? `because ${({ harvester: 'the growers here give nothing without it', recycler: 'the rot-eaters here spoil what we lay by without it', ingestor: 'the beasts here take what we lay by without it', microbe: 'the scum on the water here makes us ill without it' } as Record<string, string>)[w.descent.radiation.nodes.find(n => n.id === x.causeId)?.niche ?? ''] ?? 'what lives here gives us nothing without it'}`
