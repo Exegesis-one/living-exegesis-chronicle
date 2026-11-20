@@ -48,16 +48,20 @@ import { DISCOURSE } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
+import { USES as _U } from '../src/lib/native-uses';
+if (process.env.NOUSES) _U.on = false;
 import { nativePhilosophy } from '../src/lib/native-philosophy';
 const seed = Number(process.argv[2] ?? 19);
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
-for (let done = 0; done < 12288; done += 512) {
+for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
   w = growNativeCivilization(w, 512, false);
   if (w.ticks % 2048 === 0) {
     const live = w.people.filter(p => p.diedAt === undefined);
     const shared = live.filter(p => { const m = new Map<string, number>(); for (const k of Object.keys(p.known)) { const f = p.known[k]?.form.join('|'); if (f) m.set(f, (m.get(f) ?? 0) + 1); } return [...m.values()].some(c => c > 1); }).length;
     const ph = nativePhilosophy(w);
     const eti = live.filter(p => (p.etiologies ?? []).length).length;
+    const ext = ph.inquiries.filter(i => i.kind === 'extension').length, dis = ph.inquiries.filter(i => i.kind === 'dispute').length, selfP = live.filter(p => (p.posits ?? []).some(x => x.aboutId === p.id)).length, both = new Set(ph.inquiries.filter(i => i.kind === 'extension').map(i => i.personId)).size;
+    console.log(`ext ${ext} dispute ${dis} selfPosits ${selfP} personsWithExt ${both}`);
     console.log(`t${w.ticks} people ${w.people.length} live ${live.length} sites ${w.sites?.length} episodes ${w.episodes.length} sharedForm ${shared} etiologies ${eti} begun ${ph.begun} inq ${ph.inquiries.length} philAt ${w.philosophyAt}`);
   }
 }
