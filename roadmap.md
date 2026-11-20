@@ -511,3 +511,9 @@
 - [ ] Story text through the idiom/grammar layer; crisis fallback to earliest exemplar; name erosion on customs.
 - [ ] Shared operator table for crafting (recursive crafted ingredients, depth-capped).
 - [ ] Later, once thinkers exist: Philosophical Tree. Each Level 10 form branches when its own operators are turned inward (meta-operators on symbols and films), at a collision of two forms or when anomalies crack a laden frame; schools split inside a settlement. Read-time classifier first, like the ladder; needs genius/chunking thinkers and concepts-about-concepts beyond level 2.
+
+## Buildings and deep storytelling (Nov 20)
+- [x] Natural shelters hold a household; houses, workshops and halls stand as their own buildings
+- [x] Elders open with what their whole settlement tells (ladder level 6+), grounded in real records
+- [ ] Rebake remaining worlds with the new building rules (15 and 19 rebaked this turn)
+- [ ] Landmark lore (level 3) and face-saving (level 5) rarely fire; needs more shared-fear teaching and blame-shifting in the simulation
