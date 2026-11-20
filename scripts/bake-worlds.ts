@@ -63,7 +63,7 @@ for (const seed of seeds) {
     if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready) break;
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
   }
-  if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
+  { const rd = nativeReadiness(w); if (!rd.ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(stampPacked(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
