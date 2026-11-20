@@ -117,37 +117,48 @@ function rootOf(w: NativeCivilization): Phenotype {
   s.support = (a?.boundary.flexibility ?? 0.4) > 0.5 ? 'soft' : 'fibrous'; s.surface = (a?.boundary.retention ?? 0.5) > 0.65 ? 'crusted' : 'smooth'; s.form = 'film'; s.cycle = 'brief';
   return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
 }
+/** Grow one body from a genome (its lineage's, or a local variety's), starting from the parent's states. */
+function grow(w: NativeCivilization, n: EcologicalNode, genes: G[], pp: Phenotype): Phenotype {
+  const sd = w.descent.seed, pav = w.descent.pav, t = n.traits;
+  const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav };
+  // One pass over the genome: each locus's push on each state of each character it touches, summed at the gene's weight.
+  const score = new Map<Char, number[]>(); for (const ch of CHARS) score.set(ch, STATES[ch].map(() => 0));
+  for (const g of genes) { const key = locusKey(g, genes); for (const ch of touches(sd, key, g.family)) { const sc = score.get(ch)!; for (let i = 0; i < sc.length; i++) sc[i]! += g.w * push(sd, key, ch, i); } }
+  const chem = chemistry(w, genes, n.niche === 'harvester'), s = { ...pp.s } as Record<Char, string>, novel: Char[] = [];
+  for (const ch of CHARS) {
+    if (ch === 'scent') { s.scent = chem.scent; continue; } if (ch === 'hue') { s.hue = STATES.hue[chem.hue]!; continue; }
+    const sc = score.get(ch)!; let best = -1, bv = -Infinity;
+    STATES[ch].forEach((st, i) => { if (allowed(ch, st, ctx) && sc[i]! > bv) { bv = sc[i]!; best = i; } });
+    if (best >= 0) s[ch] = STATES[ch][best]!;
+  }
+  for (const ch of CHARS) if (s[ch] !== pp.s[ch]) novel.push(ch);
+  // Counted structures come from dosage: each extra copy of a locus in these families adds a repeat (a duplicated module is another limb or eye).
+  const dups = (fams: Fam[]) => genes.filter(g => fams.includes(g.family) && g.origin.startsWith('dup:')).length;
+  const timing = genes.reduce((a, g) => a + g.w * push(sd, locusKey(g, genes), 'cycle', 99), 0) / Math.max(1, genes.length);
+  const win = Math.min(0.9, Math.max(0.02, 0.3 + 0.9 * timing + 0.3 * (n.repro?.provision ?? 0))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
+  const length = 0.0005 * Math.pow(10, (3.6 + buoy - 0.6 * t.mobility * (s.form === 'flying' ? 1.5 : 1)) * t.size) * (0.7 + 0.6 * u(sd, n.id, 'len'));
+  const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
+  return { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem };
+}
+const genesOf = (n: EcologicalNode): G[] => (n.genome as G[] | undefined) ?? (Object.keys(n.traits) as Fam[]).map(k => ({ id: `g:${k}:0`, family: k, w: n.traits[k], origin: 'ancestral' }));
+const CK = ['bitter', 'sweet', 'toxic', 'nutrient'] as const;
+const medians = new WeakMap<object, Map<string, Record<typeof CK[number], number>>>();
+/** A reading is how a lineage stands against the living of its world, so it is centred on that world's median and widened. */
+export function centre(w: NativeCivilization, p: Phenotype): Phenotype {
+  const r = medians.get(w.descent.radiation.nodes)?.get(p.niche === 'harvester' ? 'maker' : 'other'); if (!r || !p.chem) return p;
+  const c = { ...p.chem }; for (const k of CK) c[k] = Math.max(0, Math.min(1, 0.5 + 3 * (c[k] - r[k]))); return { ...p, chem: c };
+}
 export function phenotypes(w: NativeCivilization): Map<string, Phenotype> {
   const nodes = w.descent.radiation.nodes; let m = cache.get(nodes); if (m) return m;
-  m = new Map(); const sd = w.descent.seed, pav = w.descent.pav, root = rootOf(w), byId = new Map(nodes.map(n => [n.id, n]));
-  for (const n of nodes) {
-    const par = byId.get(n.parents[0] ?? ''), pp = (par && m.get(par.id)) || root, t = n.traits;
-    const genes: G[] = (n.genome as G[] | undefined) ?? (Object.keys(t) as Fam[]).map(k => ({ id: `g:${k}:0`, family: k, w: t[k], origin: 'ancestral' }));
-    const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav };
-    // One pass over the genome: each locus's push on each state of each character it touches, summed at the gene's weight.
-    const score = new Map<Char, number[]>(); for (const ch of CHARS) score.set(ch, STATES[ch].map(() => 0));
-    for (const g of genes) { const key = locusKey(g, genes); for (const ch of touches(sd, key, g.family)) { const sc = score.get(ch)!; for (let i = 0; i < sc.length; i++) sc[i]! += g.w * push(sd, key, ch, i); } }
-    const chem = chemistry(w, genes, n.niche === 'harvester'), s = { ...pp.s } as Record<Char, string>, novel: Char[] = [];
-    for (const ch of CHARS) {
-      if (ch === 'scent') { s.scent = chem.scent; continue; } if (ch === 'hue') { s.hue = STATES.hue[chem.hue]!; continue; }
-      const sc = score.get(ch)!; let best = -1, bv = -Infinity;
-      STATES[ch].forEach((st, i) => { if (allowed(ch, st, ctx) && sc[i]! > bv) { bv = sc[i]!; best = i; } });
-      if (best >= 0) s[ch] = STATES[ch][best]!;
-    }
-    for (const ch of CHARS) if (s[ch] !== pp.s[ch]) novel.push(ch);
-    // Counted structures come from dosage: each extra copy of a locus in these families adds a repeat (a duplicated module is another limb or eye).
-    const dups = (fams: Fam[]) => genes.filter(g => fams.includes(g.family) && g.origin.startsWith('dup:')).length;
-    const timing = genes.reduce((a, g) => a + g.w * push(sd, locusKey(g, genes), 'cycle', 99), 0) / Math.max(1, genes.length);
-    const win = Math.min(0.9, Math.max(0.02, 0.3 + 0.9 * timing + 0.3 * (n.repro?.provision ?? 0))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
-    const length = 0.0005 * Math.pow(10, (3.6 + buoy - 0.6 * t.mobility * (s.form === 'flying' ? 1.5 : 1)) * t.size) * (0.7 + 0.6 * u(sd, n.id, 'len'));
-    const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
-    m.set(n.id, { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem });
-  }
-  // Raw mixes are near each other (most loci are shared). What a person tastes is how a lineage stands against the rest of its world, so each
-  // reading is centred on this world's median and widened.
-  const keys = ['bitter', 'sweet', 'toxic', 'nutrient'] as const, med = new Map<string, Record<typeof keys[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
-  for (const g of ['maker', 'other']) { const r = {} as Record<typeof keys[number], number>; for (const k of keys) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }
-  for (const n of nodes) { const p = m.get(n.id); if (p?.chem) { const r = med.get(n.niche === 'harvester' ? 'maker' : 'other')!; for (const k of keys) p.chem[k] = Math.max(0, Math.min(1, 0.5 + 3 * (p.chem[k] - r[k]))); } }
+  m = new Map(); const root = rootOf(w), byId = new Map(nodes.map(n => [n.id, n]));
+  for (const n of nodes) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root)); }
+  // Raw mixes are near each other (most loci are shared). Medians are taken over the living of each kind (makers, others).
+  const med = new Map<string, Record<typeof CK[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
+  for (const g of ['maker', 'other']) { const r = {} as Record<typeof CK[number], number>; for (const k of CK) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }
+  medians.set(nodes, med);
+  for (const n of nodes) { const p = m.get(n.id); if (p) m.set(n.id, centre(w, p)); }
   cache.set(nodes, m); return m;
 }
+export { grow as growPhenotype, genesOf, locusKey };
+export type { G };
 export const phenotypeOf = (w: NativeCivilization, id: string) => phenotypes(w).get(id);

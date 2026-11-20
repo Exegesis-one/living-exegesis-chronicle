@@ -91,6 +91,7 @@ export function explainThing(w: NativeCivilization, p: NativePerson, ref: string
 // into English by someone who has the whole dictionary but has never seen Earth's plants: so she says what the structure is and, where the
 // dictionary has a word for such a structure, gives it with the hedge her own lens allows.
 import { phenotypeOf, STATES, type Char, type Phenotype } from './organism-phenotype';
+import { varietyOf, varietyDiff } from './organism-population';
 import { lensOf } from './native-inner';
 
 const MINERAL: Record<string, string> = { 'silica-heavy': 'glassy-hard', 'ferrous-alkaline': 'iron-hard', 'evaporite-brine': 'salt-crusted', 'carbon-neutral': 'woody' };
@@ -116,7 +117,8 @@ function sizeWord(w: NativeCivilization, ph: Phenotype): string {
 export interface Look { clauses: string[]; sure: number; heedful: boolean }
 /** Her account of a kind: what she noticed, in English, with the weight she gives it. Undefined if there is nothing in the tree for it. */
 export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Look | undefined {
-  const ph = phenotypeOf(w, ref); if (!ph) return undefined;
+  // What she knows is the kind as it grows where she lives; where she has handled it elsewhere she can say how that differs.
+  const ph = varietyOf(w, ref, p.siteId) ?? phenotypeOf(w, ref); if (!ph) return undefined;
   const lens = lensOf(w, p), led = p.ledger?.[ref], handled = led ? Math.min(1, (led.work + led.fed) / 6) : 0, maker = ph.niche === 'harvester';
   const u = (k: string) => { const h = hash(`${p.id}:${ref}:${k}`); return (h % 10000) / 10000; };
   const useful = new Set<Char>(['fruit', 'store', 'scent', 'spread', 'head', 'cycle']);
@@ -147,6 +149,12 @@ export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Loo
     const c = ph.chem, tw = c.bitter > 0.55 ? 'bitter' : c.sweet > 0.5 ? 'sweet' : c.bitter > 0.3 ? 'sharp on the tongue' : 'bland';
     put(`It tastes ${tw}${c.nutrient > 0.6 ? ' and fills you well' : c.nutrient < 0.3 ? ' but does little for hunger' : ''}`);
     if (c.toxic > 0.46) put(`Some of what is in it is poison, ${c.toxic > 0.75 ? 'and not a little' : 'though it takes a good deal to hurt'}`);
+  }
+  for (const [sid, cnt] of Object.entries(led?.at ?? {}).sort((a, b) => b[1] - a[1])) {
+    if (sid === p.siteId || cnt < 1) continue; const there = varietyOf(w, ref, sid), at = (w.sites.find(x => x.id === sid) as { name?: string } | undefined)?.name; if (!there || !at) continue;
+    const d = varietyDiff(ph, there)[0]; if (!d || u(`cmp:${sid}`) > 0.3 + 0.7 * handled) continue;
+    const t = d.what === 'bitter' ? (d.there === 'more' ? 'more bitter' : 'less bitter') : d.what === 'sweet' ? (d.there === 'more' ? 'sweeter' : 'less sweet') : d.what === 'toxic' ? (d.there === 'more' ? 'worse for poison' : 'milder in poison') : d.what === 'nourish' ? (d.here === 'more' ? 'thinner food' : 'better food') : d.what === 'scent' ? `${d.there}-smelling` : d.what === 'hue' ? `${d.there} in colour` : d.what === 'size' ? (d.here === 'larger' ? 'smaller' : 'larger') : d.here === 'longer' ? 'in season for less time' : 'in season for longer';
+    put(`At ${at} it is ${t}`); break;
   }
   if (maker && seen('cycle')) put(cap(word('cycle', state('cycle'))!));
   // How long a window she says it can be taken: she is rarely exact about it unless she has done the taking.

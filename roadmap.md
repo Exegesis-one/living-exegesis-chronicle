@@ -568,3 +568,14 @@ solvent); each locus is an enzyme (summed weight = activity, negative = repressi
 environment's feedstock. Scent, hue, taste, poison and nourishment are read from the mix. Read-time from the saved descent: no rebake.
 Open: native-preparation's troublesOf (stringy/bitter/spoils) is still the old trait-based reading and should read the chemistry; transfers
 that keep the donor's locus identity; sites with their own allele frequencies (populations); selection by tending; alien inheritance channel as mechanism.
+
+### Update: varieties at sites (organism-population.ts)
+A lineage is not the same everywhere. Its chemistry-moving loci (24 at most) and its size loci segregate; each has a frequency at each site
+that varies smoothly over the map (isolation by distance: three plane waves per locus), is pressed by the site's grazers toward whatever the
+locus does to poison, and carries local drift. The variety is the lineage's genome with those loci scaled by local frequency, grown the
+same way. A person tells the kind as it grows where she lives and, if she has handled it elsewhere, how that differs ("At X it is
+larger"). 36-42% of site pairs differ in something a person could tell (size, scent, colour; taste and poison less often).
+Also: native-preparation qualityOf now reads the lineage's grown chemistry and body (toxin, type, fibre, spoilage), so what the sim does
+with food and what people say about it agree. That changes food outcomes, so worlds need a rebake before baked histories match.
+Open: varieties are not yet what people eat in the sim (qualityOf is still per lineage); selection by tending/breeding; gene flow by trade
+and carrying; named varieties ("the valley sort"); sites' allele frequencies are smooth fields, not histories of founding.
