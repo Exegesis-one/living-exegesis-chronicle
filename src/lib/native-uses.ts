@@ -14,7 +14,7 @@ import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteThing } from './native-things';
 import { nativeConcepts } from './native-civilization';
 
-export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3 };
+export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3, CARRY: 0.02 };
 export type UseKind = 'cord' | 'pole' | 'vessel' | 'blade' | 'cover' | 'hide' | 'resin' | 'venom' | 'dye';
 export type Trait4 = 'hold' | 'reach' | 'edge' | 'bind';
 export type Want = 'draw' | 'gather' | 'hunt' | 'prepare' | 'mend' | 'ward';
@@ -59,7 +59,7 @@ export function affordancesOf(ph: Phenotype): Afford[] {
   return out;
 }
 
-export interface Use { id: string; /** the place it was carried from, when it was not found here */ carriedFrom?: string | undefined; ref: string; use: UseKind; siteId: string; tick: number; by: string; how: 'handling' | 'need' | 'watched'; /** the animal watched, when she saw another animal do it */ from?: string | undefined; part: string; s: number; keepers: string[]; /** when it became the practice of the place */ since?: number | undefined }
+export interface Use { id: string; /** the place it was carried from, when it was not found here */ carriedFrom?: string | undefined; ref: string; use: UseKind; siteId: string; tick: number; by: string; how: 'handling' | 'need' | 'watched' | 'carried'; /** the animal watched, when she saw another animal do it */ from?: string | undefined; part: string; s: number; keepers: string[]; /** when it became the practice of the place */ since?: number | undefined }
 export const cloneUses = (x: Use[] | undefined): Use[] | undefined => x && x.map(a => ({ ...a, keepers: [...a.keepers] }));
 const alive = (w: NativeCivilization, id: string) => { const p = w.people.find(x => x.id === id); return !!p && p.diedAt === undefined; };
 /** The want a use answers at a place, 0..1 (the place's own pressures, as native-works.ts reads them). */
@@ -103,9 +103,10 @@ export function stepUses(w: NativeCivilization, tick: number) {
         if (ven && aph.s.defence === 'venom' && !known(w, an, 'venom', siteId)) found(w, p, an, ven, 'watched', an);
         else if (aph.s.rearing === 'brood' || aph.s.rearing === 'eggs') { const best = plants.map(r => ({ r, a: affordancesOf(phenotypeOf(w, r)!).find(x => x.use === 'cover' || x.use === 'cord') })).filter(x => x.a).sort((x, y) => y.a!.s - x.a!.s)[0]; if (best && !known(w, best.r, best.a!.use, siteId)) found(w, p, best.r, best.a!, 'watched', an); } }
     }
-    // Carried: a keeper who has moved where the same kind grows brings the use with her.
-    for (const us of (w.uses ?? []).slice()) { if (us.siteId === siteId) continue; const k = here.find(p => us.keepers.includes(p.id)); if (!k || (w.uses ?? []).some(x => x.id === key(us.ref, us.use, siteId)) || !nativeConcepts(w).get(us.ref)?.siteIds.includes(siteId)) continue;
-      const id = key(us.ref, us.use, siteId); (w.uses ??= []).push({ ...us, id, siteId, tick, keepers: [k.id], since: undefined, carriedFrom: us.siteId }); (k.skills ??= []).push(id as never); noteLearnt(k, id, tick, 'shown', us.by); }
+    // Carried: what a keeper knows she takes with her as an idea (this kind of body serves for this), and where the same kind of body does not grow she tries what here is nearest to it.
+    for (const us of (w.uses ?? []).slice()) { if (us.siteId === siteId) continue; const k = here.find(p => us.keepers.includes(p.id)); if (!k || (w.uses ?? []).some(x => x.siteId === siteId && x.use === us.use) || u(seed, 'carry', k.id, us.id, tick) >= USES.CARRY) continue;
+      const pool = (USE[us.use].wants.length && (us.use === 'venom' || us.use === 'hide' || us.use === 'blade' || us.use === 'vessel') ? [...plants, ...animals] : plants.concat(animals)), best = pool.map(r => ({ r, a: affordancesOf(phenotypeOf(w, r)!).find(x => x.use === us.use) })).filter(x => x.a).sort((x, y) => y.a!.s - x.a!.s || (x.r < y.r ? -1 : 1))[0]; if (!best) continue;
+      const id = key(best.r, us.use, siteId); if ((w.uses ?? []).some(x => x.id === id)) continue; (w.uses ??= []).push({ id, ref: best.r, use: us.use, siteId, tick, by: us.by, how: 'carried', part: best.a!.part, s: +best.a!.s.toFixed(2), keepers: [k.id], carriedFrom: us.siteId }); (k.skills ??= []).push(id as never); noteLearnt(k, id, tick, 'shown', us.by); }
     // Teaching: those who hold a use work beside those who do not.
     for (const us of (w.uses ?? [])) { if (us.siteId !== siteId) continue; us.keepers = us.keepers.filter(id => alive(w, id));
       const keep = here.filter(p => us.keepers.includes(p.id)); if (keep.length) for (const l of here) { if (us.keepers.includes(l.id)) continue; const t = keep[Math.floor(u(seed, 'tch', l.id, us.id, tick) * keep.length)]!, po = passOn(w, t, l);
@@ -126,7 +127,7 @@ export function qualityOfToken(token: string, w?: NativeCivilization, siteId?: s
 export const buildsFrom = (w: NativeCivilization, siteId: string): string[] => [...new Set(usedAt(w, siteId).map(x => USE[x.use].builds).filter((x): x is string => !!x))];
 
 const SAY: Record<UseKind, string> = { cord: 'binding and mending', pole: 'poles for the hunt and the ward', vessel: 'holding and carrying', blade: 'cutting', cover: 'covering roofs and beds', hide: 'wrapping, carrying and keeping warm', resin: 'sealing and sticking', venom: 'tipping what is thrown', dye: 'staining' };
-const HOW: Record<Use['how'], string> = { handling: 'while handling it for food', need: 'when the want of it was pressing', watched: 'from watching another beast do it' };
+const HOW: Record<Use['how'], string> = { handling: 'while handling it for food', need: 'when the want of it was pressing', carried: 'by trying here what was known elsewhere', watched: 'from watching another beast do it' };
 export interface UseAccount { text: string; finder: string; siteId: string; tick: number; kept: boolean; ref: string }
 /** What a kind is used for where she lives (what she has seen kept, or been shown), and who first found it, in her words: told as a story of its finding. */
 export function useAccounts(w: NativeCivilization, p: NativePerson, ref: string, nameOf: (id: string) => string, siteName: (id: string) => string): UseAccount[] {
