@@ -5,6 +5,7 @@
 // closing line is her theory applied: the same facts are explained three ways by three frames, and a belief she has seen fail is
 // doubted if the frame is young and explained away if it is laden (Kuhn: anomalies are absorbed until they are too many). Every
 // name in a story is a link to that thing's own story.
+import { likeOf, inWords } from './native-likeness';
 import { firstOf } from './native-firsts';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { referentName } from './native-musing';
@@ -107,8 +108,11 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     for (const k of ['taken', 'turned', 'ill'] as const) {
       const fi = firstOf(w, k, ref); if (!fi) continue;
       const mine = fi.by === p.id, nm = mine ? 'I' : who(w, fi.by), vb = k === 'taken' ? 'bring it down' : k === 'turned' ? 'be turned on by it' : 'be sickened by it';
-      add({ tick: fi.tick, kind: 'first', text: `${nm} was the first anywhere to ${vb}, at ${siteOf(w, fi.siteId)}`, weight: mine ? 1.4 : 1.1, frame: 'cause', links: mine ? [] : [link(`person:${fi.by}`, who(w, fi.by)), link(`place:${fi.siteId}`, siteOf(w, fi.siteId))] });
+      add({ tick: fi.tick, kind: 'priority', text: `${nm} was the first anywhere to ${vb}, at ${siteOf(w, fi.siteId)}`, weight: mine ? 1.4 : 1.1, frame: 'cause', links: mine ? [] : [link(`person:${fi.by}`, who(w, fi.by)), link(`place:${fi.siteId}`, siteOf(w, fi.siteId))] });
     }
+    if (node) { const lk = likeOf(w, p, ref); if (lk) { const kn = refName(w, p, lk.kin), lv = w.descent.radiation.nodes.find(x => x.id === ref)?.extinctAt === undefined;
+      add({ tick: 0, kind: 'like', text: lv ? `It is akin to ${kn} in ${inWords(lk.shared)}` : `What was left is like ${kn} in ${inWords(lk.shared)}, and so I take it for a kind of that sort`, weight: 1.1, frame: 'cause', links: [link(lk.kin, kn)] });
+      add({ tick: 0, kind: 'unlike', text: `Unlike ${kn}, it differs most in ${inWords(lk.differs)}`, weight: 0.8, frame: 'cause', links: [link(lk.kin, kn)] }); } }
     if (node && node.niche === 'ingestor') {
       const kin = w.descent.radiation.nodes.filter(n => n.id !== ref && n.extinctAt === undefined && n.niche === node.niche && n.parents[0] === node.parents[0] && p.known[n.id]).sort((a, b) => hash(`${p.id}:${ref}:${a.id}`) - hash(`${p.id}:${ref}:${b.id}`))[0];
       if (kin) add({ tick: 0, kind: 'kin', text: `It is of a kind with ${refName(w, p, kin.id)}`, weight: 0.8, frame: 'cause', links: [link(kin.id, refName(w, p, kin.id))] });

@@ -6,6 +6,7 @@
 //  - What they might do: take up the other thing, or a way of preparing it, because of what is short or what is going well; whether others at their place have lately begun the same; whether there is anything to be had by it.
 //  - Where they were before: what they were just telling of, if it bears on this.
 // Each thing named is a link to another telling. Which things are named is chosen by what matters most to them (worthOf), so a person goes on about what they care about.
+import { likeOf } from './native-likeness';
 import type { AccountSegment, NativeCivilization, NativePerson } from './native-civilization';
 import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
 import { worthOf } from './native-ledger';
@@ -49,7 +50,7 @@ export function referentName(w: NativeCivilization, p: NativePerson, id: string,
     const home = Object.entries(led!.at).sort((a, b) => b[1] - a[1])[0]?.[0], st = w.sites.find(x => x.id === home);
     return `${base}${st ? ` from ${st.name}` : ''}`;
   }
-  if (n.extinctAt !== undefined) return `the ${remainsOf(w, id)} left in the ground by ${noun}s that are gone`;
+  if (n.extinctAt !== undefined) { const lk = likeOf(w, p, id); return lk ? `the ${remainsOf(w, id)} like those of ${referentName(w, p, lk.kin, false, () => 0.5)}, left in the ground by ${noun}s that are gone` : `the ${remainsOf(w, id)} left in the ground by ${noun}s that are gone`; }
   const top = (Object.entries(n.traits) as [string, number][]).filter(([k]) => METAPHOR[k]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? 'size', m = METAPHOR[top]!, pickM = m[Math.floor(r() * m.length)]!;
   return first && word ? `${word}, ${pickM}` : pickM;
 }
