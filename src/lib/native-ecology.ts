@@ -222,7 +222,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
-  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); }
+  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; } }
   return 0.1;
 }
 

@@ -97,6 +97,16 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     const ill = th.wounds.filter(x => x.truth === `food:${ref}`);
     if (ill.length) { const last = ill[ill.length - 1]!, b = blamed(last.said, last.truth);
       add({ tick: last.tick, kind: 'harm', text: `It has made me ill ${times(ill.length)}${b.f === 'cause' ? ', and I knew it was the food itself' : `, and I put it down to ${b.t}`}`, weight: 1.5 + ill.length * 0.2, frame: b.f, links: b.l ? [b.l] : [], alt: { child: `It made me ill ${times(ill.length)}, and I do not know why`, elder: th.frame === 'cause' ? 'It sickens, as such things do' : th.frame === 'place' ? 'It sickens where it is gathered' : 'It sickens by whoever handles it' } }); }
+    // What a beast is to her beyond what it gives: that it turned on her, that she has brought it down, and what it is akin to among the beasts she knows.
+    const node = w.descent.radiation.nodes.find(n => n.id === ref);
+    if (node?.niche === 'ingestor' && led) {
+      if ((led.turned ?? 0) >= 1) add({ tick: led.t1, kind: 'turned', text: `It turned on me ${times(led.turned!)} when I went after it`, weight: 1.3 + 0.2 * led.turned!, frame: 'cause' });
+      if (led.fed >= 1 && led.work >= 1) add({ tick: led.t1, kind: 'taken', text: `I have brought it down ${times(led.fed)} of the ${times(led.work)} I went after it`, weight: 0.9, frame: 'cause' });
+    }
+    if (node && node.niche === 'ingestor') {
+      const kin = w.descent.radiation.nodes.filter(n => n.id !== ref && n.extinctAt === undefined && n.niche === node.niche && n.parents[0] === node.parents[0] && p.known[n.id]).sort((a, b) => hash(`${p.id}:${ref}:${a.id}`) - hash(`${p.id}:${ref}:${b.id}`))[0];
+      if (kin) add({ tick: 0, kind: 'kin', text: `It is of a kind with ${refName(w, p, kin.id)}`, weight: 0.8, frame: 'cause', links: [link(kin.id, refName(w, p, kin.id))] });
+    }
     for (const a of useAccounts(w, p, ref, id2 => who(w, id2), id2 => siteOf(w, id2))) add({ tick: a.tick, kind: 'use', text: a.text, weight: a.kept ? 1.25 : 0.9, frame: 'cause', links: [link(`person:${a.finder}`, who(w, a.finder)), link(`place:${a.siteId}`, siteOf(w, a.siteId))] });
   } else if (ref.startsWith('place:')) {
     const id = ref.slice(6), name = siteOf(w, id), mine = th.wounds.filter(x => x.siteId === id);

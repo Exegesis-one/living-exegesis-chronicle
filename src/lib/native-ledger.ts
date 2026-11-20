@@ -5,7 +5,7 @@
 // stream, so it is not part of the fold and does not touch any rng stream.
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 
-export interface Seen { n: number; t0: number; t1: number; at: Record<string, number>; fed: number; work: number; ok: number }
+export interface Seen { n: number; t0: number; t1: number; at: Record<string, number>; fed: number; work: number; ok: number; /** how often it turned on her when she went after it */ turned?: number | undefined }
 export const flags = { worth: true };
 /** What a thing has come to matter to her, from her own record: how much it has been there, and above all that it fed her and that she worked on it. What matters is what she turns to naming and speaking of first; a thing that never mattered still gets its turn (BASE). */
 export const BASE = 0.15, W_SEEN = 0.15, W_FED = 0.8, W_WORK = 0.6;
