@@ -57,6 +57,8 @@ export const ECO_STEP = 40;
 const RAIN: Record<string, number> = { fair: 0, mist: 0.05, drizzle: 0.15, rain: 0.4, gale: 0.1, frost: 0, snow: 0.2 };
 const WET: Record<string, number> = { 'aqueous-rapid': 0.7, ammoniacal: 0.5, 'viscous-hydrocarbon': 0.35, 'vapor-sparse': 0.2 };
 /** Illness per drink at a given quality, thirst when no water is to be had, hurt on a failed hunt (engine posits). */
+/** Development-time: when set, every hunt logs what bore on its odds. */
+export const TRACE: { rows?: Record<string, number | string | boolean>[] } = {};
 export const ILL_RATE = 0.03, THIRST_HURT = 0.04, HUNT_HURT = 0.18;
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
 const c01 = (x: number, hi = 1) => Math.max(0, Math.min(hi, x));
@@ -220,7 +222,9 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   }
   e.hunted++; eco.stats.hunts++;
   const dep = (e.depl ??= {}), seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb) * (1 - (dep[tgt] ?? 0)) : 1;
-  if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
+  const pHit = (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen, u0 = r();
+  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
+  if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }
