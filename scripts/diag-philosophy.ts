@@ -1,0 +1,63 @@
+// Diagnostic: grow one seed under ALL=1 and print the inputs philosophy and readiness depend on every 2048 ticks. Usage: ALL=1 bun scripts/diag-philosophy.ts <seed>
+// Offline baker: bun scripts/bake-worlds.ts [--ticks N] seed1 seed2 ...
+// Grows each seed with the browser worker engine, then writes gzipped /public/worlds/seed-N.world and manifest.json.
+// --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
+import { CONCEPTS } from '../src/lib/native-concepts';
+import { COUPLING } from '../src/lib/native-coupling';
+import { gzipSync } from 'zlib';
+import { packWorld } from '../src/lib/world-pack';
+import { stampPacked } from '../src/lib/world-migrate';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
+import { emptyAmnesiac } from '../src/lib/amnesiac';
+import { foundNativeCivilization, growNativeCivilization, nativeReadiness, nativeOntology } from '../src/lib/native-civilization';
+import type { WorldManifest } from '../src/lib/static-worlds';
+import { RADIATE } from '../src/lib/trophic-fork';
+import { ARTIC, GRIP } from '../src/lib/signal-channels';
+import { IMPORT } from '../src/lib/native-importance';
+import { EXTEND } from '../src/lib/native-naming';
+import { CLAIMS } from '../src/lib/native-claims';
+import { FIX } from '../src/lib/native-fixation';
+import { MATING } from '../src/lib/native-mating';
+import { PROPERTY } from '../src/lib/native-property';
+import { HOSTING } from '../src/lib/native-hosting';
+import { DEEDS } from '../src/lib/native-deeds';
+import { WORKS, WANT } from '../src/lib/native-works';
+import { USES } from '../src/lib/native-uses';
+import { POLITY } from '../src/lib/native-polity';
+import { KEEP } from '../src/lib/native-keeps';
+import { FORAGE } from '../src/lib/native-foraging';
+import { FIRE } from '../src/lib/native-ecology';
+import { PREP } from '../src/lib/native-preparation';
+import { INTOX } from '../src/lib/native-intoxicant';
+import { FLORA } from '../src/lib/native-flora';
+import { SHELTER } from '../src/lib/native-shelter';
+import { APPEAR } from '../src/lib/native-appearance';
+import { BREVITY } from '../src/lib/native-brevity';
+import { COUNT } from '../src/lib/native-counting';
+import { RELIEF } from '../src/lib/native-relief';
+import { MUSING } from '../src/lib/native-musing';
+import { BASIN_KEEP } from '../src/lib/native-memory';
+import { SEXRATIO } from '../src/lib/native-kinship';
+import { JOURNEY } from '../src/lib/native-journey';
+import { ERRAND } from '../src/lib/native-errand';
+import { TASTE } from '../src/lib/native-taste';
+import { CRAFT } from '../src/lib/native-craft';
+import { mapSnapshot } from '../src/lib/native-map';
+import { DISCOURSE } from '../src/lib/native-discourse';
+// ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
+const ALL = !!process.env.ALL;
+if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
+import { nativePhilosophy } from '../src/lib/native-philosophy';
+const seed = Number(process.argv[2] ?? 19);
+let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
+for (let done = 0; done < 12288; done += 512) {
+  w = growNativeCivilization(w, 512, false);
+  if (w.ticks % 2048 === 0) {
+    const live = w.people.filter(p => p.diedAt === undefined);
+    const shared = live.filter(p => { const m = new Map<string, number>(); for (const k of Object.keys(p.known)) { const f = p.known[k]?.form.join('|'); if (f) m.set(f, (m.get(f) ?? 0) + 1); } return [...m.values()].some(c => c > 1); }).length;
+    const ph = nativePhilosophy(w);
+    const eti = live.filter(p => (p.etiologies ?? []).length).length;
+    console.log(`t${w.ticks} people ${w.people.length} live ${live.length} sites ${w.sites?.length} episodes ${w.episodes.length} sharedForm ${shared} etiologies ${eti} begun ${ph.begun} inq ${ph.inquiries.length} philAt ${w.philosophyAt}`);
+  }
+}
