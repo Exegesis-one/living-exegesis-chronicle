@@ -20,6 +20,8 @@ export function radiationTelos(seedId: string, pav?: PlanetaryAffordanceVector) 
 const MIN_APART = 0.09;
 /** Richer radiation (engine posits): size shelters from eaters and costs upkeep, eaters of other lineages pull the standing community apart, and similar lineages of one niche share what they live on, so more kinds stand and they differ. `rich: false` is the earlier radiation (three per niche, no predation). */
 export const RADIATE = { rich: false, /** What remembering where the good ground is is worth on dry land, where food and water lie in patches: memory x mobility x how far onto land (0 = off, as the baked worlds were grown) */ RETURN: 0, /** Generations a lineage that meets the sapience criterion keeps evolving before the world takes it (0: at once, as the first baked worlds were) */ SETTLE: 0, ceiling: 40, PRED: 0.5, SHARE: 4, SIGMA: 0.35, SIZE_GAIN: 0.1, BRAIN: 0.2, SENSE: 0.45, BP: 0.6, CO: 0.1, /** habitat drift per daughter, drying stress, buoyancy relief, and the gain of open ground */ HAB_STEP: 0.12, DRY: 0.35, BUOY: 0.5, GROUND: 0.12 };
+/** Patchy, persistent food (engine posits): the food an eater can reach is split among K patches whose levels persist from one generation to the next with chance RHO and are redrawn otherwise. An eater only sees how rich a patch is as far as it senses (noise falls as sensing rises), remembers last generation's levels as far as memory goes (worth RHO of what it recalls), and reaches more of the patches the more mobile it is; it goes to the best patch it perceives. Nothing here says which trait wins: sensing, memory and mobility pay exactly as far as the patches are readable, persistent and reachable. Off: one shared food number, as before. */
+export const PATCH = { on: false, K: 5, RHO: 0.7, /** share of the food that sits in patches */ SHARE: 0.8 };
 /** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
 export const LAND = 0.7;
 const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
@@ -57,6 +59,16 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (life) { const hit = lifeMemo.get(life.repro); if (hit !== undefined) return hit; const v = matingOf(t, niche, pav!, undefined, '', { ...life, carriers: carriersNow, damage: bio?.env.baseDamage }).term; lifeMemo.set(life.repro, v); return v; }
     const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   let predP = 0, preyShare = 0.5;
+  let patchRaw: number[] = [], patchNow: number[] = [], patchPrev: number[] = [], patchGen = 0; const patchMemo = new Map<string, number>(), pu = (tag: string) => (hash(`${c.bioSeed.id}:patch:${tag}`) % 100000) / 100000;
+  /** How much of the food this body gets, relative to an even share (1): the richness of the best patch it perceives and can reach. */
+  const patchGain = (t: OrganismTraits) => {
+    if (!PATCH.on || !patchNow.length) return 1;
+    const q = (x: number) => Math.round(x * 10), key = `${q(t.sensing)}:${q(t.memory)}:${q(t.mobility)}`, hit = patchMemo.get(key); if (hit !== undefined) return hit;
+    const K = PATCH.K, reach = Math.max(1, Math.min(K, 1 + Math.round(t.mobility * (K - 1)))), order = patchNow.map((_, j) => [pu(`${patchGen}:${key}:order:${j}`), j] as const).sort((a, b) => a[0] - b[0]).slice(0, reach);
+    let best = -1, pick = 0;
+    for (const [, j] of order) { const seen = t.sensing * patchNow[j]! + t.memory * PATCH.RHO * (patchPrev[j] ?? 1) + (1 - t.sensing) * (pu(`${patchGen}:${key}:noise:${j}`) * 2 - 1) * 1.2; if (seen > best) { best = seen; pick = j; } }
+    const g = (1 - PATCH.SHARE) + PATCH.SHARE * patchNow[pick]!; patchMemo.set(key, g); return g;
+  };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
     // Leaving the liquid dries a body unless it holds itself together; a body in liquid is held up (cheaper to be large); open ground has fewer rivals and more light/air.
     const habitat = RADIATE.rich ? RADIATE.GROUND * hab * (1 - hab * 0.5) - RADIATE.DRY * hab * hab * Math.max(0, 1 - 1.4 * t.cohesion) : 0;
@@ -65,7 +77,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     // Being eaten: the standing eaters' pressure on this lineage falls with its size (shelter) and its own speed and watchfulness (escape); a large body also stands taller over rivals for light or reach.
     const shelter = RADIATE.rich ? RADIATE.SIZE_GAIN * t.size * (niche === 'harvester' ? t.harvest : 1) - RADIATE.PRED * predP * Math.max(0, 1 - 0.8 * t.size) * (1 - 0.5 * t.mobility * t.sensing) * (niche === 'ingestor' ? 0.5 : 1) : 0;
     const harvest = t.harvest * (0.4 + cell.metabolism.throughput) * (1 + t.branching * t.cohesion);
-    const ingestion = RADIATE.rich ? t.ingestion * food * (0.3 + t.mobility * (0.25 + RADIATE.SENSE * t.sensing)) * (1 + RADIATE.BP * t.memory * t.manipulation * (0.02 + 3 * preyShare) + RADIATE.RETURN * t.memory * t.mobility * hab) : t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
+    const ingestion = RADIATE.rich ? t.ingestion * food * (niche === 'ingestor' ? patchGain(t) : 1) * (0.3 + t.mobility * (0.25 + RADIATE.SENSE * t.sensing)) * (1 + RADIATE.BP * t.memory * t.manipulation * (0.02 + 3 * preyShare) + RADIATE.RETURN * t.memory * t.mobility * hab) : t.ingestion * food * (0.25 + t.mobility * t.sensing) * (1 + t.memory * t.manipulation);
     const repair = t.cohesion * s.fidelity * 0.12;
     // Sensing/memory must earn their cost through movement and uptake; plant cognition is not prohibited.
     const coordination = t.mobility * t.ingestion * (t.sensing + t.memory + t.manipulation) * (RADIATE.rich ? RADIATE.CO : 0.18);
@@ -79,6 +91,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (gen > generations && standing.some(n => n.niche === 'ingestor' && isSapient(n))) { foundAt ??= gen; if (gen - foundAt >= RADIATE.SETTLE) break; }
     // Mobile eaters standing are what a sessile line's carrier-borne gametes can ride; makers that provision their young leave more to eat.
     carriersNow = standing.some(n => n.niche === 'ingestor' && n.traits.mobility > 0.2); lifeMemo = new WeakMap();
+    if (PATCH.on) { patchGen = gen; patchPrev = patchNow; patchRaw = Array.from({ length: PATCH.K }, (_, j) => patchRaw[j] !== undefined && pu(`${gen}:${j}:keep`) < PATCH.RHO ? patchRaw[j]! : 0.05 + 0.95 * pu(`${gen}:${j}:new`) ** 2); const mu = patchRaw.reduce((a, b) => a + b, 0) / PATCH.K; patchNow = patchRaw.map(x => x / mu); patchMemo.clear(); }
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population * (1 + 0.5 * (n.repro?.provision ?? 0)), 0) / Math.max(1, standing.length);
     predP = standing.filter(n => n.niche === 'ingestor').reduce((a, n) => a + n.traits.ingestion * n.traits.mobility * (0.3 + 0.7 * n.traits.sensing) * (0.5 + n.traits.size), 0) / Math.max(1, standing.length) * 2;
     { const es = standing.filter(n => n.niche === 'ingestor'); preyShare = es.length ? es.filter(n => (n.traits.sensing + n.traits.memory + n.traits.manipulation) / 3 < 0.6).length / es.length : 0.5; }

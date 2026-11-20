@@ -680,3 +680,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Success 29%. Share of variance in log hunt odds: site herd level 97%, her own depletion 2%, her hand 0%, kind catch factor 0%. Herd level: 30% between sites, 70% over time within a site.
 - A guess that reads herd level and depletion beats a ledger-only guess by 16.5% Brier (a ceiling: it uses the true formula). Kind identity barely matters to odds, so the per-kind success ledger mostly tracks noise.
 - Consequence: the only learnable regularity is one scalar (herd level). Richer tracking needs per-kind local abundance, trophic links and sign.
+
+## Patchy food in the descent (prototype, off by default: PATCH in trophic-fork.ts; scripts/diag-patch.ts)
+- Baseline eaters already saturate: seed 19 sensing 0.95, memory 0.78, mobility 1.00; seed 3 0.86/0.76/1.00. There is no trade-off in the trait space for strategies to differ along.
+- With patches on, sensing/memory go to ~0.99/0.93. Persistence sweep: memory is 0.98 at RHO 0.05 and 0.89 at 0.95 (seed 19), so memory is not selected for reading persistence; other terms (BP, RETURN, coordination) already push it to the ceiling against a small BRAIN upkeep.
+- Next: make cognition and mobility cost enough that they pay only when patches are readable (sweep BRAIN/upkeep), then re-test the persistence response.
