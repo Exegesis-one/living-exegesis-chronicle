@@ -516,3 +516,9 @@
 - [ ] Story text through the idiom/grammar layer; crisis fallback to earliest exemplar; name erosion on customs.
 - [ ] Shared operator table for crafting (recursive crafted ingredients, depth-capped).
 - [ ] Later, once thinkers exist: Philosophical Tree. Each Level 10 form branches when its own operators are turned inward (meta-operators on symbols and films), at a collision of two forms or when anomalies crack a laden frame; schools split inside a settlement. Read-time classifier first, like the ladder; needs genius/chunking thinkers and concepts-about-concepts beyond level 2.
+
+## Conventions of talk, and admitting a world (native-discourse.ts)
+- People learn what to open with (body, food, kin, where from, news, name, quiet) and how to pass a name on (presume it, or unpack it by sensory symbol, relation, deed or place), separately for child / kin / familiar / stranger listeners. Each contact makes one move; whether it worked is read off real state (is the other hungry or hurt, do we share a place, can our senses match, do they know the people named). Leans are n/ok counts like the other games, logged as `d` records and folded; children inherit half and learn the rest by watching what works around them.
+- A greeting and a gloss are the chosen abstract move rendered in a few words; the choice is learned, the rendering is the last fixed step (`greetingOf`, `glossOf`).
+- Baking with ALL=1 now gates admission (`DISCOURSE.gate`): conventions must have settled (`discourseReport`) and the ladder must reach 10 from events that call for it. Cap is 48000 ticks (MAXTICKS) under the gate; NOGATE=1 bakes as before. Seeds that never get there are skipped, which is the screening.
+- Open: stranger-to-stranger contact is rare inside a world, so the stranger habits train slowly; the visitor is the extreme stranger. Unpacking a name inside a story body (not only the subject) still uses no learned move. Calibrate DISC and LADDER.NEED from a run of seeds.

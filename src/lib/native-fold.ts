@@ -7,20 +7,21 @@ import { learnOrder, orderHabit, inheritOrder, keyOf, COMPOUND_AT, type Compound
 import { update, type Expect, type Break } from './native-expect';
 import type { Canon } from './native-codex';
 import type { Game } from './native-argument';
+import { inheritDisc } from './native-discourse';
 
 const WIN = 0.2, LISTENER_YIELD = 0.35, SPEAKER_YIELD = 0.1;
-export interface Folded { id: string; bornAt?: number; order: Record<string, number>; compounds: Record<string, Compound>; expect: Record<string, Expect>; broke?: Break; canon: Canon; argue: Record<string, Game>; telling: Record<string, Game> }
+export interface Folded { id: string; bornAt?: number; order: Record<string, number>; compounds: Record<string, Compound>; expect: Record<string, Expect>; broke?: Break; canon: Canon; argue: Record<string, Game>; telling: Record<string, Game>; disc: Record<string, Game> }
 
 /** Everything before `tick` folded into state and its log dropped: a span of history inscribed into its people. `dropped` and `epochs` keep the account of what was folded. */
 export interface Inscribed { tick: number; people: Record<string, Folded>; dropped: number; epochs: { upTo: number; records: number }[] }
-const blank = (p: { id: string; bornAt?: number | undefined }): Folded => ({ id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {}, telling: {} });
+const blank = (p: { id: string; bornAt?: number | undefined }): Folded => ({ id: p.id, ...(p.bornAt !== undefined ? { bornAt: p.bornAt } : {}), order: {}, compounds: {}, expect: {}, canon: { song: 0, myth: 0, manual: 0, words: 0, disputes: 0 }, argue: {}, telling: {}, disc: {} });
 export function foldPeople(w: NativeCivilization, until = Infinity): Map<string, Folded> {
   const st = new Map<string, Folded>(w.people.map(p => [p.id, w.inscribed?.people[p.id] ? structuredClone(w.inscribed.people[p.id]!) : blank(p)]));
   const us = new Map((w.utterances ?? []).map(u => [u.id, u])), by = new Map(w.people.map(p => [p.id, p]));
   const cmp = (p: Folded, key: string) => (p.compounds[key] ??= { form: [], uses: 0, receiptId: '' });
   for (const rec of w.inputs ?? []) {
     const kind = rec[0] as string, t = rec[1] as number; if (t > until) continue;
-    if (kind === 'b') { const c = st.get(rec[2] as string), ps = by.get(rec[2] as string)?.parentIds?.map(i => st.get(i)).filter((x): x is Folded => !!x) ?? []; if (c && ps.length) c.order = inheritOrder(ps as never, c.id); }
+    if (kind === 'b') { const c = st.get(rec[2] as string), ps = by.get(rec[2] as string)?.parentIds?.map(i => st.get(i)).filter((x): x is Folded => !!x) ?? []; if (c && ps.length) { c.order = inheritOrder(ps as never, c.id); c.disc = inheritDisc(ps); } }
     else if (kind === 'u') {
       const u = us.get(rec[2] as string); if (!u || u.elided || u.displaced || u.neg) continue;
       const a = st.get(u.actor), l = st.get(u.listener); if (!a || !l) continue;
@@ -39,6 +40,7 @@ export function foldPeople(w: NativeCivilization, until = Infinity): Map<string,
     else if (kind === 'n') { const p = st.get(rec[2] as string); if (p) { const f = rec[3] as keyof Canon; p.canon[f] = ((p.canon[f] as number) ?? 0) + (rec[4] as number); } }
     else if (kind === 'g') { const p = st.get(rec[2] as string); if (!p) continue; const g = (p.argue[rec[3] as string] ??= { n: 0, ok: 0 }); g.n += rec[4] as number; g.ok += rec[5] as number; }
     else if (kind === 't') { const p = st.get(rec[2] as string); if (!p) continue; const g = (p.telling[rec[3] as string] ??= { n: 0, ok: 0 }); g.n++; g.ok += rec[4] as number; }
+    else if (kind === 'd') { const p = st.get(rec[2] as string); if (!p) continue; const g = ((p.disc ??= {})[rec[3] as string] ??= { n: 0, ok: 0 }); g.n++; g.ok += rec[4] as number; }
     else if (kind === 'k') { const p = st.get(rec[2] as string); if (p) delete p.broke; }
     else if (kind === 'e') { const p = st.get(rec[2] as string); if (!p) continue; for (let n = (rec[9] as number | undefined) ?? 1; n > 0; n--) update(p, t, rec[3] as string, rec[4] as string, rec[5] === 1, { ...(rec[6] ? { ref: rec[6] as string } : {}), ...(rec[7] ? { about: rec[7] as string } : {}), ...((rec[8] as number) >= 0 ? { prior: rec[8] as number } : {}) }); }
   }

@@ -42,9 +42,11 @@ import { ERRAND } from '../src/lib/native-errand';
 import { TASTE } from '../src/lib/native-taste';
 import { CRAFT } from '../src/lib/native-craft';
 import { mapSnapshot } from '../src/lib/native-map';
+import { DISCOURSE } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
+if (ALL) { DISCOURSE.on = true; DISCOURSE.gate = !process.env.NOGATE; } // admit a world only when its conventions have settled and events have called for the epic form of telling
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;
@@ -56,7 +58,7 @@ for (const seed of seeds) {
   const t0 = Date.now();
   let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
   if (w.descent.faults.length) { console.log(`seed ${seed}: faulted, skipped`); continue; }
-  for (let done = 0; done < Math.max(24000, target); done += 512) {
+  for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
     if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready) break;
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
   }

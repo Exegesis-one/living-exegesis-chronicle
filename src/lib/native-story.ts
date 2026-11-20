@@ -16,6 +16,7 @@ import { LEARNING_PERIOD } from './native-power';
 import { juvenile } from './native-grammar';
 import { introPlace, introFood } from './native-introduce';
 import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
+import { glossOf } from './native-discourse';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -70,8 +71,14 @@ function introPerson(w: NativeCivilization, p: NativePerson, id: string): string
   if ((p.parentIds ?? []).some(x => o.parentIds?.includes(x))) did.push('the one raised by the same hand as I');
   const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id)); if (bond) did.push(`the one with whom I ${verb('chose')}${bond.endedAt ? ', until it ended' : ''}`);
   const got = Object.keys(p.learnt ?? {}).filter(k => p.learnt![k]!.from === id)[0]; if (got) did.push(`the one who ${verb('taught')} ${got}`);
-  const known = c ? `In my own words, ${symName(symbolOf(w, p, ref))}; I mean ${c.gloss.replace(new RegExp(`^${o.name},\\s*`, 'i'), '')}.` : '', via = did.length ? ` ${name} is ${did.slice(0, 2).join(', and ')}.` : '';
-  return `${turn(w, p, 'intro:open', OPEN, 0)(name)}.${via ? via : ''}${known ? ` ${known}` : ''}`.replace(/\.\./g, '.');
+  const how = glossOf(p) ?? 'relation', deed = (w.mores?.deeds ?? []).filter(d => d.actor === id && d.found).sort((x, y) => y.tick - x.tick)[0];
+  const sym = c ? `In my own words, ${symName(symbolOf(w, p, ref))}; I mean ${c.gloss.replace(new RegExp(`^${o.name},\\s*`, 'i'), '')}.` : '';
+  const rel = did.length ? `${name} is ${did.slice(0, 2).join(', and ')}.` : '';
+  const dd = deed ? `${name} is the one of whom this is told: ${ren(w, p, name, deed.kind, siteOf(w, deed.siteId), deed.motive)}.` : '';
+  const pl = `${name} ${o.diedAt !== undefined ? 'is dead; they slept at' : 'sleeps at'} ${siteOf(w, o.siteId)}.`;
+  const chosen = how === 'presume' ? '' : how === 'symbol' ? sym || rel : how === 'deed' ? dd || rel || sym : how === 'place' ? pl : rel || sym;
+  const open = how === 'presume' ? `${name}` : turn(w, p, 'intro:open', OPEN, 0)(name);
+  return `${open}.${chosen ? ` ${chosen}` : ''}`.replace(/\.\./g, '.');
 }
 export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
