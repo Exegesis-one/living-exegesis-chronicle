@@ -142,6 +142,12 @@ export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Loo
   }
   if (seen('scent')) { const x = word('scent', state('scent')); if (x) put(`It smells ${x}`); }
   if (seen('hue')) put(`Its colour is ${ph.palette[STATES.hue.indexOf(state('hue') as 'a')]}`);
+  // Taste and harm are told from having eaten it (or worked it); someone who has only looked cannot say.
+  if (ph.chem && handled > 0.15 && u('tasted') < 0.4 + 0.6 * handled) {
+    const c = ph.chem, tw = c.bitter > 0.55 ? 'bitter' : c.sweet > 0.5 ? 'sweet' : c.bitter > 0.3 ? 'sharp on the tongue' : 'bland';
+    put(`It tastes ${tw}${c.nutrient > 0.6 ? ' and fills you well' : c.nutrient < 0.3 ? ' but does little for hunger' : ''}`);
+    if (c.toxic > 0.55) put(`Some of what is in it is poison, ${c.toxic > 0.8 ? 'and not a little' : 'though it takes a good deal to hurt'}`);
+  }
   if (maker && seen('cycle')) put(cap(word('cycle', state('cycle'))!));
   // How long a window she says it can be taken: she is rarely exact about it unless she has done the taking.
   if ((maker || ph.s.fruit !== 'none') && (handled > 0.2 || seen('fruit'))) { const wk = Math.max(1, Math.round(ph.window * 52 * (1 + (u('win') - 0.5) * 0.6 * (1 - handled)))); put(`${maker ? 'It can be taken' : 'It can be hunted'} only for about ${wk} ${wk === 1 ? 'week' : 'weeks'} of the year, as you count time`); }

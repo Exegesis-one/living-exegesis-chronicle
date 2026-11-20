@@ -37,70 +37,110 @@ export interface Phenotype {
   eyes: number; limbs: number;
   /** Characters that changed from the parent (what makes this lineage distinct from its parent). */ novel: Char[];
   /** Colour names for this world's light, in order of hue index. */ palette: readonly string[];
+  /** What its enzymes make: scent, taste, poison, nourishment (absent on the root). */ chem?: Chem | undefined;
 }
 const PALETTE: Record<string, readonly string[]> = {
   'high-periodic': ['green', 'yellow', 'red', 'violet', 'brown'], 'steady-thermal': ['dark red', 'black', 'bronze', 'amber', 'rust'],
   'chaotic-flaring': ['pale', 'silver', 'white', 'grey-blue', 'ash'], 'low-geothermal': ['pallid', 'ochre', 'orange', 'pink', 'clear'],
 };
-type Ctx = { n: EcologicalNode; t: OrganismTraits; dt: OrganismTraits; fam: Record<string, number>; hab: number; has: (p: string) => boolean; depth: number; pav: NativeCivilization['descent']['pav']; cell: any };
-const famCount = (n: EcologicalNode) => { const r: Record<string, number> = {}; for (const g of n.genome ?? []) r[g.family] = (r[g.family] ?? 0) + 1; return r; };
-const sw = (x: number, c: number, k = 6) => 1 / (1 + Math.exp(-k * (x - c)));
-/** How strongly each state is favoured for this lineage (a weight, not a probability). */
-function pull(ch: Char, c: Ctx): number[] {
-  const { t, n, hab, pav } = c, maker = n.niche === 'harvester', rp = n.repro ?? { display: 0, provision: 0, dispersal: 0 }, big = t.size, mob = t.mobility;
-  const mineral = pav.mineralPrecipitation !== 'carbon-neutral', dense = pav.fluidDensity !== 'thin-gaseous';
+type Ctx = { n: EcologicalNode; t: OrganismTraits; hab: number; has: (p: string) => boolean; pav: NativeCivilization['descent']['pav'] };
+type Fam = keyof OrganismTraits;
+// ── Genotype → phenotype ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A gene is a locus: its identity is where it came from (an ancestral or first-cell gene is shared by every lineage; a duplicate is its
+// source again, so a copy adds dosage at the same locus; a transferred or captured gene brings its own identity; a new one is new). Each
+// locus touches the characters its trait family bears on, and one more by chance of its identity, and for each pushes some states up and
+// some down. A character's state is the one with the highest summed push of every gene in the genome, weighted by the gene's weight, among
+// those this world and this lineage's way of life allow. So a duplication adds weight to a locus's push, a loss removes it, a point change
+// shifts it, and the first cell's loci are in everyone.
+const FAM_CHARS: Record<Fam, Char[]> = {
+  harvest: ['organ', 'hue', 'fruit', 'cycle'], ingestion: ['organ', 'fruit', 'store'], mobility: ['form', 'spread', 'surface'], branching: ['branching', 'head', 'form', 'display'],
+  cohesion: ['support', 'surface', 'form', 'head'], sensing: ['display', 'organ'], memory: ['display'], manipulation: ['organ', 'form', 'spread'], flexibility: ['support', 'surface', 'store'], size: ['cycle', 'form', 'support'],
+};
+type G = { id: string; family: Fam; w: number; origin: string };
+function locusKey(g: G, genes: readonly G[], depth = 0): string {
+  if (g.origin.startsWith('dup:') && depth < 6) { const src = genes.find(x => x.id === g.origin.slice(4) && x !== g); return src ? locusKey(src, genes, depth + 1) : g.origin; }
+  return g.origin === 'ancestral' || g.origin.startsWith('cell:') ? `${g.origin}:${g.id}` : g.origin.startsWith('transfer:') || g.origin.startsWith('capture:') ? `${g.origin}:${g.family}` : `${g.id}|${g.origin}`;
+}
+const touches = (sd: number, key: string, fam: Fam): Char[] => { const t = FAM_CHARS[fam].filter((c, i) => u(sd, key, 'touch', c) < 0.75 - 0.1 * i); t.push(CHARS[Math.floor(u(sd, key, 'extra') * CHARS.length)]!); return [...new Set(t)]; };
+const push = (sd: number, key: string, ch: Char, st: number) => u(sd, key, ch, st) * 2 - 1;
+/** What this world and this way of life allow: a swimmer needs liquid to hold it, a flier thin gas or small size, a maker bears fruit and an eater does not, and so on. */
+function allowed(ch: Char, st: string, c: Ctx): boolean {
+  const maker = c.n.niche === 'harvester', dense = c.pav.fluidDensity !== 'thin-gaseous', t = c.t;
   switch (ch) {
-    case 'support': return [1 - sw(t.cohesion, 0.4) + (1 - hab) * 0.6, 0.5 + big * hab, (mineral ? 0.6 : 0.1) + big * hab * (1 + c.fam.cohesion / 20)];
-    case 'form': return maker
-      ? [big < 0.2 ? 1 : 0.05, big < 0.4 ? 0.8 : 0.1, c.has('tether') && mob < 0.2 ? 0.6 + t.branching * 0.5 : 0.05, 0.4 + t.branching * 0.4, big * hab * sw(t.cohesion, 0.4), t.flexibility * t.branching * hab * 0.6, 0, 0, 0, 0, 0, 0]
-      : [0, 0, 0, 0, 0, 0, mob < 0.2 ? 1 : 0.1, mob < 0.3 && hab > 0.5 ? 0.5 : 0.05, hab < 0.7 ? 0.5 + mob : 0.3, dense ? mob * (1 - hab) * 1.4 : 0.1, hab * mob * (0.3 + t.manipulation), !dense ? hab * mob * (1 - big) : 0.02];
-    case 'branching': return [1 - t.branching, t.branching * 0.5, t.branching * (c.fam.branching > 6 ? 1 : 0.4), t.branching * t.cohesion * (1 - big * 0.5), t.branching * (c.fam.module ?? 0.5) * 0.3 + t.cohesion * t.branching * 0.5];
-    case 'surface': return [1 - t.cohesion * 0.6, t.cohesion * 0.5, (mineral ? 0.8 : 0.2) * t.cohesion, (1 - hab) * 0.2 + t.flexibility * 0.2, (pav.dissipationRate === 'glass-static' ? 0.7 : 0.1) * t.cohesion];
-    case 'organ': return maker ? [hab * t.harvest * 0.8 + 0.1, (1 - hab) * 0.8 + 0.1, t.cohesion * 0.5, t.cohesion * hab * 0.4, 0, 0, 0, 0] : [0, 0, 0, 0, dense ? (1 - mob) : 0.1, t.ingestion * mob + 0.2, t.manipulation * 0.5 + 0.05, t.sensing * t.size * 0.6];
-    case 'display': return [1 - rp.display, rp.display * 0.5, rp.display * 0.4, rp.display * 0.4 * (1 - big), rp.display * (t.branching + 0.3)];
-    case 'head': return [1 - t.branching * 0.5, t.branching * 0.4, t.branching * t.cohesion * (rp.display + 0.4), t.branching * (1 - t.cohesion) + 0.1];
-    case 'spread': return [0.2, c.has('tether') && mob < 0.2 && maker ? 0.9 : 0.05, !dense || hab > 0.8 ? rp.dispersal * (1 - big) : 0.1, dense ? rp.dispersal * (1 - hab) + 0.1 : 0.05, rp.dispersal * (n.mating?.channel === 'touch' ? 1 : 0.4)];
-    case 'store': return [1, c.has('store') ? 1.4 : 0.1, c.has('store') ? 0.6 : 0.1, c.has('bud') ? 0.9 : 0.1];
-    case 'fruit': return [maker ? 0.3 : 3, maker && rp.provision > 0.3 ? 1 + rp.provision : 0.2, maker && rp.provision < 0.3 ? 1 : 0.2, maker ? 0.3 + rp.dispersal * 0.4 : 0];
-    case 'scent': return [0.6, rp.display * 0.8 + (maker ? 0.3 : 0), maker ? t.cohesion * 0.5 : 0.1, 0.3, maker ? 0.1 : 0.5 * t.ingestion, t.ingestion * (1 - big) * 0.5 + 0.1];
-    case 'hue': return [1, 1, 1, 1, 1].map((x, i) => x + (rp.display > 0.3 ? (i === 2 || i === 3 ? 0.8 : 0) : (i === 0 || i === 4 ? 0.5 : 0)));
-    case 'cycle': return [1 - sw(big, 0.3), 0.6, sw(big, 0.5) * 0.8, sw(big, 0.8) * (1 + rp.provision)];
+    case 'form': return maker ? ['film', 'mat', 'creeping', 'tufted', 'upright', 'climbing'].includes(st) && (st !== 'upright' || (t.size > 0.3 && c.hab > 0.3)) && (st !== 'film' || t.size < 0.5) : ['drifting', 'burrowing', 'crawling', 'swimming', 'walking', 'flying'].includes(st) && (st !== 'swimming' || dense) && (st !== 'flying' || (!dense || t.size < 0.4) && t.mobility > 0.3) && (st !== 'walking' || (c.hab > 0.4 && t.mobility > 0.2)) && (st !== 'drifting' || t.mobility < 0.4);
+    case 'organ': return maker ? ['sheets', 'threads', 'lobes', 'spines'].includes(st) : ['filter', 'jaws', 'probe', 'beak'].includes(st) && (st !== 'filter' || dense) && (st !== 'beak' || t.size > 0.3);
+    case 'fruit': return maker || st === 'none';
+    case 'store': return st === 'none' || c.has(st === 'seed' ? 'bud' : 'store') || (maker && st === 'stem' && t.cohesion > 0.4);
+    case 'spread': return st !== 'runners' || (maker && c.has('tether') && t.mobility < 0.3);
+    case 'head': case 'display': return maker || ch === 'display' || st === 'single';
+    default: return true;
   }
 }
-function draw(ch: Char, w: number[], r: number): number { const tot = w.reduce((a, x) => a + Math.max(0.01, x), 0); let a = r * tot; for (let i = 0; i < w.length; i++) { a -= Math.max(0.01, w[i]!); if (a <= 0) return i; } return w.length - 1; }
+// ── Chemistry from the genome ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// This world has a small chemistry of its own: a few compounds with properties (how volatile, bitter, sweet, poisonous, nourishing, which
+// light they absorb, what they smell of), drawn from the world and tilted by its solvent. The environment supplies a few feedstock
+// compounds. Each locus is an enzyme that turns one compound into another; a lineage makes what its enzymes (at the weight of their genes)
+// can reach from the feedstock. What it smells of, how it tastes, whether it poisons and what colour it is are read from that mix.
+const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as const;
+export interface Compound { i: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number] }
+const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
+const compoundsCache = new WeakMap<object, Compound[]>();
+export function compoundsOf(w: NativeCivilization): Compound[] {
+  let c = compoundsCache.get(w.descent.pav); if (c) return c; const sd = w.descent.seed, tilt = TILT[w.descent.pav.fluidMedium] ?? {};
+  c = Array.from({ length: N_CMP }, (_, i) => {
+    const r = u(sd, 'cmp', i, 'odor') * (ODORS.length + Object.values(tilt).reduce((a, x) => a + (x ?? 0), 0)); let odor: Compound['odor'] = ODORS[Math.floor(u(sd, 'cmp', i, 'odor0') * ODORS.length)]!, acc = 0;
+    for (const o of ODORS) { acc += 1 + (tilt[o] ?? 0); if (r < acc) { odor = o; break; } }
+    return { i, volatile: u(sd, 'cmp', i, 'vol') ** 1.5, bitter: u(sd, 'cmp', i, 'bit') ** 2, sweet: u(sd, 'cmp', i, 'swe') ** 2, toxic: u(sd, 'cmp', i, 'tox') ** 3, nutrient: u(sd, 'cmp', i, 'nut'), pigment: u(sd, 'cmp', i, 'pig') ** 2, hue: Math.floor(u(sd, 'cmp', i, 'hue') * 5), odor };
+  }); compoundsCache.set(w.descent.pav, c); return c;
+}
+export interface Chem { scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
+function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): Chem {
+  const sd = w.descent.seed, cs = compoundsOf(w), conc = new Float64Array(N_CMP), mat = w.descent.pav.mineralPrecipitation;
+  for (let k = 0; k < 4; k++) conc[Math.floor(u(sd, 'feed', k, mat) * N_CMP)] = 1; // what the environment supplies
+  // Each locus is one enzyme; its activity is its genes' summed weight (copies add; a negative weight represses it), saturating at 0.25.
+  const dose = new Map<string, number>(); for (const g of genes) { const k = locusKey(g, genes); dose.set(k, (dose.get(k) ?? 0) + g.w); }
+  const enz = [...dose].filter(([, d]) => d > 0.02).map(([key, d]) => { const a = Math.floor(u(sd, key, 'from') * N_CMP); let b = Math.floor(u(sd, key, 'to') * N_CMP); if (b === a) b = (b + 1) % N_CMP; return { a, b, w: Math.min(1, d / 0.25) }; });
+  if (!maker) for (let k = 0; k < 3; k++) conc[Math.floor(u(sd, 'eat', k) * N_CMP)] += 0.5; // an eater takes in a few of the makers' compounds
+  const eaters = new Float64Array(N_CMP); for (const e of enz) eaters[e.a]! += e.w;
+  for (let round = 0; round < 8; round++) { const add = new Float64Array(N_CMP); for (const e of enz) if (conc[e.a]! > 0.01) add[e.b]! += 0.5 * (e.w / Math.max(1, eaters[e.a]!)) * conc[e.a]!; for (let i = 0; i < N_CMP; i++) conc[i] = Math.min(2, conc[i]! * 0.85 + add[i]!); }
+  const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;
+  const scentOf = cs.map(c => ({ c, v: c.volatile * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!, hueOf = cs.map(c => ({ c, v: c.pigment * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
+  return { scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, sum(c => c.toxic) / tot * 1.6), nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
+}
 
 const cache = new WeakMap<object, Map<string, Phenotype>>();
 /** The root phenotype, from the first cell. Its make-up is what every lineage starts from. */
 function rootOf(w: NativeCivilization): Phenotype {
   const a = w.descent.origin.ancestor, pav = w.descent.pav, sd = w.descent.seed;
-  const fn = (f: string) => (a?.genes ?? []).filter((g: any) => g.fn === f).length, tot = Math.max(1, (a?.genes ?? []).length);
-  const s = {} as Record<Char, string>;
-  for (const ch of CHARS) s[ch] = STATES[ch][0];
-  // The first cell's envelope and compartments decide the founding surface and support; its harvesting genes decide whether it starts pigmented and how.
-  s.support = (a?.boundary.flexibility ?? 0.4) > 0.5 ? 'soft' : 'fibrous'; s.surface = (a?.boundary.retention ?? 0.5) > 0.65 ? 'crusted' : 'smooth';
-  s.hue = STATES.hue[Math.floor(u(sd, 'root:hue', fn('harvest') / tot) * 5)]!; s.form = 'film'; s.cycle = 'brief';
-  return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']! };
+  const s = {} as Record<Char, string>; for (const ch of CHARS) s[ch] = STATES[ch][0];
+  s.support = (a?.boundary.flexibility ?? 0.4) > 0.5 ? 'soft' : 'fibrous'; s.surface = (a?.boundary.retention ?? 0.5) > 0.65 ? 'crusted' : 'smooth'; s.form = 'film'; s.cycle = 'brief';
+  return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
 }
 export function phenotypes(w: NativeCivilization): Map<string, Phenotype> {
   const nodes = w.descent.radiation.nodes; let m = cache.get(nodes); if (m) return m;
   m = new Map(); const sd = w.descent.seed, pav = w.descent.pav, root = rootOf(w), byId = new Map(nodes.map(n => [n.id, n]));
-  const depthOf = new Map<string, number>(); const zero = { harvest: 0, ingestion: 0, mobility: 0, branching: 0, cohesion: 0, sensing: 0, memory: 0, manipulation: 0, flexibility: 0, size: 0 } as OrganismTraits;
   for (const n of nodes) {
-    const par = byId.get(n.parents[0] ?? ''), pp = (par && m.get(par.id)) || root, d = (depthOf.get(par?.id ?? '') ?? 0) + (par ? 1 : 0); depthOf.set(n.id, d);
-    const t = n.traits, pt = par?.traits ?? zero, dt = Object.fromEntries((Object.keys(t) as (keyof OrganismTraits)[]).map(k => [k, t[k] - pt[k]])) as unknown as OrganismTraits;
-    const ctx: Ctx = { n, t, dt, fam: famCount(n), hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), depth: d, pav, cell: w.descent.origin.ancestor };
-    const s = { ...pp.s } as Record<Char, string>, novel: Char[] = [];
-    const moved = Math.max(...(Object.values(dt) as number[]).map(Math.abs), 0) + (par && par.niche !== n.niche ? 0.5 : 0) + Math.abs((n.habitat ?? 0) - (par?.habitat ?? 0));
+    const par = byId.get(n.parents[0] ?? ''), pp = (par && m.get(par.id)) || root, t = n.traits;
+    const genes: G[] = (n.genome as G[] | undefined) ?? (Object.keys(t) as Fam[]).map(k => ({ id: `g:${k}:0`, family: k, w: t[k], origin: 'ancestral' }));
+    const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav };
+    // One pass over the genome: each locus's push on each state of each character it touches, summed at the gene's weight.
+    const score = new Map<Char, number[]>(); for (const ch of CHARS) score.set(ch, STATES[ch].map(() => 0));
+    for (const g of genes) { const key = locusKey(g, genes); for (const ch of touches(sd, key, g.family)) { const sc = score.get(ch)!; for (let i = 0; i < sc.length; i++) sc[i]! += g.w * push(sd, key, ch, i); } }
+    const chem = chemistry(w, genes, n.niche === 'harvester'), s = { ...pp.s } as Record<Char, string>, novel: Char[] = [];
     for (const ch of CHARS) {
-      const rate = Math.min(0.9, 0.12 + moved * 0.9 + (n.event && ch === 'surface' ? 0.1 : 0)), r = u(sd, n.id, ch, 'chg');
-      if (!par || r < rate || (ch === 'form' && par.niche !== n.niche)) { const to = STATES[ch][draw(ch, pull(ch, ctx), u(sd, n.id, ch, 'to'))]!; if (to !== s[ch]) { s[ch] = to; novel.push(ch); } }
+      if (ch === 'scent') { s.scent = chem.scent; continue; } if (ch === 'hue') { s.hue = STATES.hue[chem.hue]!; continue; }
+      const sc = score.get(ch)!; let best = -1, bv = -Infinity;
+      STATES[ch].forEach((st, i) => { if (allowed(ch, st, ctx) && sc[i]! > bv) { bv = sc[i]!; best = i; } });
+      if (best >= 0) s[ch] = STATES[ch][best]!;
     }
-    // Continuous characters drift from the parent's.
-    const win = Math.min(0.9, Math.max(0.02, pp.window + (u(sd, n.id, 'win') - 0.5) * 0.3 * (0.4 + moved))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
-    // A body's length: size runs the cells' scale up to a few metres, a little more where liquid holds it up, a little less if it must run or fly.
+    for (const ch of CHARS) if (s[ch] !== pp.s[ch]) novel.push(ch);
+    // Counted structures come from dosage: each extra copy of a locus in these families adds a repeat (a duplicated module is another limb or eye).
+    const dups = (fams: Fam[]) => genes.filter(g => fams.includes(g.family) && g.origin.startsWith('dup:')).length;
+    const timing = genes.reduce((a, g) => a + g.w * push(sd, locusKey(g, genes), 'cycle', 99), 0) / Math.max(1, genes.length);
+    const win = Math.min(0.9, Math.max(0.02, 0.3 + 0.9 * timing + 0.3 * (n.repro?.provision ?? 0))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
     const length = 0.0005 * Math.pow(10, (3.6 + buoy - 0.6 * t.mobility * (s.form === 'flying' ? 1.5 : 1)) * t.size) * (0.7 + 0.6 * u(sd, n.id, 'len'));
-    const eyes = Math.round(t.sensing * 6 * (n.niche === 'ingestor' ? 1 : 0)), limbs = n.niche === 'ingestor' ? Math.round(t.mobility * 8 * (0.5 + 0.5 * u(sd, n.id, 'limbs'))) + ((ctx.fam.manipulation ?? 0) > 3 ? 2 : 0) : 0;
-    m.set(n.id, { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette });
+    const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
+    m.set(n.id, { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem });
   }
   cache.set(nodes, m); return m;
 }

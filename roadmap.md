@@ -558,3 +558,13 @@ Open: state tables and rates are engine posits (uncalibrated); only 13 character
 genes; no sub-species at sites; animals' limbs/eyes are crude; length uses sapient lineage as yardstick; tree-wide fossil/extinct forms
 unused; description is staccato; her native-language terms for parts are not coined yet; window is a fraction of the year, not tied to the
 planet's real calendar; comparisons to Earth things exist only for the three hand-written ones (broccoli) — needs the Webster/Britannica match.
+
+### Update: genes now cause the features
+organism-phenotype.ts no longer draws states: each gene is a locus (identity from its origin: first-cell/ancestral shared by all, duplicate =
+its source so copies add dosage, transfer/capture bring their own); each locus pushes states of the characters its trait family bears on (plus
+one by chance); a state is the summed push of the whole genome among those the world and way of life allow. Counts (eyes, limbs) come from
+duplicate dosage. Chemistry: each world has a 24-compound chemistry (volatility, bitter, sweet, toxic, nutrient, pigment, odour; tilted by
+solvent); each locus is an enzyme (summed weight = activity, negative = repression); a lineage's mix is what its enzymes make from the
+environment's feedstock. Scent, hue, taste, poison and nourishment are read from the mix. Read-time from the saved descent: no rebake.
+Open: native-preparation's troublesOf (stringy/bitter/spoils) is still the old trait-based reading and should read the chemistry; transfers
+that keep the donor's locus identity; sites with their own allele frequencies (populations); selection by tending; alien inheritance channel as mechanism.
