@@ -171,10 +171,10 @@
   },
   {
    "seed": 19,
-   "ticks": 15360,
-   "people": 216,
+   "ticks": 7680,
+   "people": 110,
    "file": "seed-19.world",
-   "sizeBytes": 11560866
+   "sizeBytes": 6795741
   }
  ]
 }
