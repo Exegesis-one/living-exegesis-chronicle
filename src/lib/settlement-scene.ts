@@ -4,9 +4,10 @@
 // Pure projection: nothing here is saved, nothing is invented beyond the stated posits.
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
+import { isCivic } from './native-shelter';
 
 export type Material = 'clay' | 'timber' | 'stone' | 'reed';
-export interface Dwelling { id: string; dx: number; dy: number; w: number; h: number; material: Material; roof: 'dome' | 'gable' | 'flat'; workshop: boolean }
+export interface Dwelling { id: string; dx: number; dy: number; w: number; h: number; material: Material; roof: 'dome' | 'gable' | 'flat' | 'none'; workshop: boolean }
 /** Engine posit (labelled): wet ground builds in reed, crust activity in stone, high relief in timber, otherwise clay. */
 export function materialOf(ground: { moist: number; elev: number; rock?: string }): Material {
   if (ground.rock === 'orogen' || ground.rock === 'volcano') return 'stone';
@@ -17,6 +18,21 @@ export function materialOf(ground: { moist: number; elev: number; rock?: string 
 const ROOF: Record<Material, Dwelling['roof']> = { clay: 'dome', reed: 'gable', timber: 'gable', stone: 'flat' };
 /** One dwelling per two living residents (at least one), plus a workshop once a practice has been repeated there. */
 export function dwellingsOf(w: NativeCivilization, siteId: string, ground: { moist: number; elev: number; rock?: string }): Dwelling[] {
+  if (w.shelters) {
+    const residents = new Set(w.people.filter(p => p.siteId === siteId).map(p => p.id));
+    const homes = new Set(w.people.filter(p => p.siteId === siteId).map(p => p.home).filter(Boolean));
+    const civic = new Set((w.works?.places ?? []).filter(p => p.siteId === siteId).map(p => `shelter:${p.purpose === 'hall' ? 'hall' : 'workshop'}:${siteId}:${p.purpose}`));
+    return Object.values(w.shelters.at).filter(s => s.since <= w.ticks &&
+      (homes.has(s.id) || civic.has(s.id) || s.by.some(id => residents.has(id))) &&
+      (s.kind === 'built' || isCivic(s) || s.features.some(f => f === 'wall' || f === 'roof' || f.startsWith('work:'))))
+      .sort((a, b) => a.since - b.since || a.id.localeCompare(b.id)).map((s, i) => {
+        const a = i * 2.39996, r = 1.4 + Math.sqrt(i) * 1.1;
+        const material: Material = s.materials.includes('stone') ? 'stone' : s.materials.includes('wood') ? 'timber' : s.materials.includes('thatch') ? 'reed' : 'clay';
+        return { id: s.id, dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.7,
+          w: s.kind === 'hall' ? 1.8 : 1, h: s.features.includes('wall') ? 0.7 : 0.3,
+          material, roof: s.features.includes('roof') ? ROOF[material] : 'none', workshop: isCivic(s) || s.features.some(f => f.startsWith('work:')) };
+      });
+  }
   const here = w.people.filter(p => p.siteId === siteId && p.diedAt === undefined), material = materialOf(ground);
   const n = Math.max(1, Math.ceil(here.length / 2)), out: Dwelling[] = [];
   for (let i = 0; i < n + (w.practices.length ? 1 : 0); i++) {

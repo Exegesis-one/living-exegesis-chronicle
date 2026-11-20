@@ -1,4 +1,5 @@
 ## Missing buildings — current request
+- [x] Sweep globe, flat terrain, WebGL territory, CPU fallback, manuscript settlements, Journey markers, active growth, offline baking and saved loading. Fix manuscript record projection and Journey shelter-coordinate lookup; no historical rewrites.
 - [x] Recover the previously approved shelter and civic-building changes lost from this branch, and the matching world 19 snapshot.
 - [x] Render civic structures and modified natural shelters on the actual territory view; populated world 19 visibly shows walls, roofs and work areas.
 - [x] Check the apparent terrain stall: the worker completes; the first browser check ended too early. Existing saved histories remain untouched and their recorded cave additions now render.

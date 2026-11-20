@@ -17,7 +17,8 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
   const portraits = useMemo(() => new Map(world.people.filter(p => p.siteId === siteId && p.diedAt === undefined).map(p => [p.id, nativePortraitOf(world, p)])), [world, siteId]);
   // One loop: door anchors -> footpath flux over Fibonacci/Voronoi tiles -> shelters, paths, plants.
   const boundaryKey = JSON.stringify(boundary);
-  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4, 70, boundary), [siteId, houses.length, world.descent.seed, world.descent.pav, boundaryKey]);
+  const houseKey = JSON.stringify(houses);
+  const tiles = useMemo(() => settlementTiles(`${siteId}:${world.descent.seed}`, houses.map(d => ({ x: d.dx, y: d.dy, h: d.h })), world.descent.pav, 4, 70, boundary), [siteId, houseKey, world.descent.seed, world.descent.pav, boundaryKey]);
   const sw = R * 0.04, items: { depth: number; el: React.ReactNode }[] = [];
   // Emergence order: tiles nearest the hearth first; each shelter rises from its footprint.
   const order = useMemo(() => new Map(tiles.map((tile, i) => ({ tile, i })).sort((a, b) => Math.hypot(a.tile.c.x, a.tile.c.y) - Math.hypot(b.tile.c.x, b.tile.c.y)).map(({ i }, r) => [i, r / Math.max(1, tiles.length)])), [tiles]);
@@ -30,7 +31,7 @@ export function SettlementFigures({ world, siteId, x, y, R, time, ground, person
       return; }
     const d = houses[t.anchor ?? 0], walls = base.map((a, k) => { const b = base[(k + 1) % base.length], ta = top[k], tb = top[(k + 1) % top.length]; if (!b || !ta || !tb) return ""; return b.y + a.y > 2 * y + (t.c.y * R * 0.58) * 2 - 1e9 ? `M ${a.x} ${a.y} L ${b.x} ${b.y} L ${tb.x} ${tb.y} L ${ta.x} ${ta.y} Z` : ''; }).join(' ');
     const roof = d?.roof === 'flat' ? top : lift(shrink(t.poly, d?.roof === 'dome' ? .58 : .4), x, y, R, (t.height + .3) * R);
-    items.push({ depth: t.c.y, el: <g key={`h${i}`} data-material={d?.material}><path d={walls} className={`settle-wall settle-${d?.material ?? 'clay'}`} style={{ strokeWidth: sw }} />{top.map((a,k)=>{ const b=top[(k+1)%top.length], ra=roof[k], rb=roof[(k+1)%roof.length]; return b && ra && rb ? <path key={k} d={polyPath([a,b,rb,ra])} className="settle-roof-facet" opacity={.35+(k%3)*.15} strokeWidth={sw*.6} /> : null; })}<path d={polyPath(roof)} className={`settle-roof${d?.workshop ? ' settle-workshop' : ''}`} style={{ strokeWidth: sw }} />{pid && <path d={polyPath(roof)} fill={`url(#${pid}-support)`} opacity={.45} />}<path d={`M${x+t.c.x*R} ${y+t.c.y*R*.58} v${-t.height*R*.5}`} className="settle-doorway" strokeWidth={sw*3} /></g> });
+    items.push({ depth: t.c.y, el: <g key={`h${i}`} data-material={d?.material}><path d={walls} className={`settle-wall settle-${d?.material ?? 'clay'}`} style={{ strokeWidth: sw }} />{d?.roof !== 'none' && <>{top.map((a,k)=>{ const b=top[(k+1)%top.length], ra=roof[k], rb=roof[(k+1)%roof.length]; return b && ra && rb ? <path key={k} d={polyPath([a,b,rb,ra])} className="settle-roof-facet" opacity={.35+(k%3)*.15} strokeWidth={sw*.6} /> : null; })}<path d={polyPath(roof)} className={`settle-roof${d?.workshop ? ' settle-workshop' : ''}`} style={{ strokeWidth: sw }} />{pid && <path d={polyPath(roof)} fill={`url(#${pid}-support)`} opacity={.45} />}</>}<path d={`M${x+t.c.x*R} ${y+t.c.y*R*.58} v${-t.height*R*.5}`} className="settle-doorway" strokeWidth={sw*3} /></g> });
   });
   const quiet = tiles.filter(t => t.role === 'plant');
   quiet.slice(0, growth < 0.6 ? 0 : Math.min(3, Math.floor(quiet.length / 5))).forEach((t, i) => { const gx = x + t.c.x * R + Math.sin(time * 0.05 + i) * R * 0.2, gy = y + t.c.y * R * 0.58;
