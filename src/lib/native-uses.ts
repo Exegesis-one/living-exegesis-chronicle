@@ -12,7 +12,7 @@ import { phenotypeOf, type Phenotype } from './organism-phenotype';
 import { express } from './native-temperament';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteThing } from './native-things';
-import { kindsAt } from './native-foraging';
+import { nativeConcepts } from './native-civilization';
 
 export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3 };
 export type UseKind = 'cord' | 'pole' | 'vessel' | 'blade' | 'cover' | 'hide' | 'resin' | 'venom' | 'dye';
@@ -30,6 +30,8 @@ export const USE: Record<UseKind, { wants: Want[]; q: Record<Trait4, number>; bu
   venom: { wants: ['hunt', 'ward'], q: { hold: 0.05, reach: 0.4, edge: 0.9, bind: 0.05 } },
   dye: { wants: [], q: { hold: 0, reach: 0, edge: 0, bind: 0 } },
 };
+/** The living kinds at a place (all roles), by their place in the tree. */
+const presentAt = (w: NativeCivilization, siteId: string, niche: 'harvester' | 'ingestor') => [...nativeConcepts(w).values()].filter(c => c.kind === 'organism' && c.siteIds.includes(siteId) && w.descent.radiation.nodes.find(n => n.id === c.id)?.niche === niche).map(c => c.id);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 export interface Afford { use: UseKind; s: number; part: string }
@@ -57,7 +59,7 @@ export function affordancesOf(ph: Phenotype): Afford[] {
   return out;
 }
 
-export interface Use { id: string; ref: string; use: UseKind; siteId: string; tick: number; by: string; how: 'handling' | 'need' | 'watched'; /** the animal watched, when she saw another animal do it */ from?: string | undefined; part: string; s: number; keepers: string[]; /** when it became the practice of the place */ since?: number | undefined }
+export interface Use { id: string; /** the place it was carried from, when it was not found here */ carriedFrom?: string | undefined; ref: string; use: UseKind; siteId: string; tick: number; by: string; how: 'handling' | 'need' | 'watched'; /** the animal watched, when she saw another animal do it */ from?: string | undefined; part: string; s: number; keepers: string[]; /** when it became the practice of the place */ since?: number | undefined }
 export const cloneUses = (x: Use[] | undefined): Use[] | undefined => x && x.map(a => ({ ...a, keepers: [...a.keepers] }));
 const alive = (w: NativeCivilization, id: string) => { const p = w.people.find(x => x.id === id); return !!p && p.diedAt === undefined; };
 /** The want a use answers at a place, 0..1 (the place's own pressures, as native-works.ts reads them). */
@@ -94,13 +96,16 @@ export function stepUses(w: NativeCivilization, tick: number) {
   for (const [siteId, here] of by) {
     const adults = here.filter(p => tick - (p.bornAt ?? 0) >= 600); if (!adults.length) continue;
     // Watching: a beast's venom on its prey; a brooding beast lining its young's place with some plant.
-    const animals = kindsAt(w, siteId, 'quarry'), plants = kindsAt(w, siteId, 'plant');
+    const animals = presentAt(w, siteId, 'ingestor'), plants = presentAt(w, siteId, 'harvester');
     if (animals.length && u(seed, 'watch', siteId, tick) < USES.WATCH * Math.min(3, adults.length)) {
       const p = adults[Math.floor(u(seed, 'whom', siteId, tick) * adults.length)]!, an = animals[Math.floor(u(seed, 'which', siteId, tick) * animals.length)]!, aph = phenotypeOf(w, an);
       if (aph) { const ven = affordancesOf(aph).find(a => a.use === 'venom');
         if (ven && aph.s.defence === 'venom' && !known(w, an, 'venom', siteId)) found(w, p, an, ven, 'watched', an);
         else if (aph.s.rearing === 'brood' || aph.s.rearing === 'eggs') { const best = plants.map(r => ({ r, a: affordancesOf(phenotypeOf(w, r)!).find(x => x.use === 'cover' || x.use === 'cord') })).filter(x => x.a).sort((x, y) => y.a!.s - x.a!.s)[0]; if (best && !known(w, best.r, best.a!.use, siteId)) found(w, p, best.r, best.a!, 'watched', an); } }
     }
+    // Carried: a keeper who has moved where the same kind grows brings the use with her.
+    for (const us of (w.uses ?? []).slice()) { if (us.siteId === siteId) continue; const k = here.find(p => us.keepers.includes(p.id)); if (!k || (w.uses ?? []).some(x => x.id === key(us.ref, us.use, siteId)) || !nativeConcepts(w).get(us.ref)?.siteIds.includes(siteId)) continue;
+      const id = key(us.ref, us.use, siteId); (w.uses ??= []).push({ ...us, id, siteId, tick, keepers: [k.id], since: undefined, carriedFrom: us.siteId }); (k.skills ??= []).push(id as never); noteLearnt(k, id, tick, 'shown', us.by); }
     // Teaching: those who hold a use work beside those who do not.
     for (const us of (w.uses ?? [])) { if (us.siteId !== siteId) continue; us.keepers = us.keepers.filter(id => alive(w, id));
       const keep = here.filter(p => us.keepers.includes(p.id)); if (keep.length) for (const l of here) { if (us.keepers.includes(l.id)) continue; const t = keep[Math.floor(u(seed, 'tch', l.id, us.id, tick) * keep.length)]!, po = passOn(w, t, l);
@@ -115,7 +120,7 @@ export function usedAt(w: NativeCivilization, siteId: string): { token: string; 
 /** The qualities of a piece made of such a token (the use's own, scaled by how much the body gives). */
 export function qualityOfToken(token: string, w?: NativeCivilization, siteId?: string): Record<Trait4, number> | undefined {
   const use = token.split(':')[0] as UseKind, d = USE[use]; if (!d) return undefined; const s = w && siteId ? (usedAt(w, siteId).find(x => x.token === token)?.s ?? 0.6) : 0.6;
-  return Object.fromEntries((Object.keys(d.q) as Trait4[]).map(k => [k, d.q[k] * (0.5 + 0.5 * s)])) as Record<Trait4, number>;
+  return Object.fromEntries((Object.keys(d.q) as Trait4[]).map(k => [k, d.q[k] * (0.7 + 0.5 * s)])) as Record<Trait4, number>; // a material its keepers know well serves a little better than the same stuff found lying about
 }
 /** The generic building materials the practices of a place stand for (so a roof can be of thatch where no grass grows, if a plant's sheets are kept for it). */
 export const buildsFrom = (w: NativeCivilization, siteId: string): string[] => [...new Set(usedAt(w, siteId).map(x => USE[x.use].builds).filter((x): x is string => !!x))];
@@ -127,7 +132,7 @@ export interface UseAccount { text: string; finder: string; siteId: string; tick
 export function useAccounts(w: NativeCivilization, p: NativePerson, ref: string, nameOf: (id: string) => string, siteName: (id: string) => string): UseAccount[] {
   const all = (w.uses ?? []).filter(x => x.ref === ref), out: UseAccount[] = [];
   for (const x of all.filter(y => y.siteId === p.siteId && (y.since !== undefined || y.keepers.includes(p.id)))) {
-    const first = all.filter(y => y.use === x.use).sort((a, b) => a.tick - b.tick)[0]!, mine = x.keepers.includes(p.id), who = x.by === p.id ? 'I' : nameOf(x.by), other = first.id !== x.id;
+    const first = all.filter(y => y.use === x.use).sort((a, b) => a.tick - b.tick)[0]!, mine = x.keepers.includes(p.id), who = x.by === p.id ? 'I' : nameOf(x.by), other = first.id !== x.id || !!x.carriedFrom;
     const origin = other ? `${nameOf(first.by)} was first to find it, at ${siteName(first.siteId)}, and it came here by word` : `${who === 'I' ? 'I was' : `${who} was`} the first to find it, ${HOW[x.how]}${x.from ? '' : ''}`;
     out.push({ text: `${x.part.charAt(0).toUpperCase() + x.part.slice(1)} is kept here for ${SAY[x.use]}${mine ? ', and I know how' : ''}. ${origin.charAt(0).toUpperCase() + origin.slice(1)}${x.since !== undefined ? `; ${x.keepers.length} keep it now` : ''}`, finder: other ? first.by : x.by, siteId: other ? first.siteId : x.siteId, tick: x.tick, kept: x.since !== undefined, ref });
   }
