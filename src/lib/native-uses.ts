@@ -12,9 +12,9 @@ import { phenotypeOf, type Phenotype } from './organism-phenotype';
 import { express } from './native-temperament';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteThing } from './native-things';
-import { nativeConcepts } from './native-civilization';
+import { kindsNear } from './native-nearby';
 
-export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3, CARRY: 0.02 };
+export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3, CARRY: 0.02, HANDLE: 0.1 };
 export type UseKind = 'cord' | 'pole' | 'vessel' | 'blade' | 'cover' | 'hide' | 'resin' | 'venom' | 'dye';
 export type Trait4 = 'hold' | 'reach' | 'edge' | 'bind';
 export type Want = 'draw' | 'gather' | 'hunt' | 'prepare' | 'mend' | 'ward';
@@ -31,7 +31,7 @@ export const USE: Record<UseKind, { wants: Want[]; q: Record<Trait4, number>; bu
   dye: { wants: [], q: { hold: 0, reach: 0, edge: 0, bind: 0 } },
 };
 /** The living kinds at a place (all roles), by their place in the tree. */
-const presentAt = (w: NativeCivilization, siteId: string, niche: 'harvester' | 'ingestor') => [...nativeConcepts(w).values()].filter(c => c.kind === 'organism' && c.siteIds.includes(siteId) && w.descent.radiation.nodes.find(n => n.id === c.id)?.niche === niche).map(c => c.id);
+const presentAt = (w: NativeCivilization, siteId: string, niche: 'harvester' | 'ingestor') => kindsNear(w, siteId).filter(id => w.descent.radiation.nodes.find(n => n.id === id)?.niche === niche);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 export interface Afford { use: UseKind; s: number; part: string }
@@ -95,6 +95,9 @@ export function stepUses(w: NativeCivilization, tick: number) {
   for (const p of w.people) if (p.diedAt === undefined && p.bornAt !== undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const [siteId, here] of by) {
     const adults = here.filter(p => tick - (p.bornAt ?? 0) >= 600); if (!adults.length) continue;
+    // Handling: where people keep to the few kinds about the place, each now and then handles one of them (as a forager does elsewhere, native-foraging.ts).
+    const about = [...presentAt(w, siteId, 'harvester'), ...presentAt(w, siteId, 'ingestor')];
+    if (about.length) for (const p of adults) if (u(seed, 'handle', p.id, tick) < USES.HANDLE) meet(w, p, about[Math.floor(u(seed, 'hk', p.id, tick) * about.length)]!);
     // Watching: a beast's venom on its prey; a brooding beast lining its young's place with some plant.
     const animals = presentAt(w, siteId, 'ingestor'), plants = presentAt(w, siteId, 'harvester');
     if (animals.length && u(seed, 'watch', siteId, tick) < USES.WATCH * Math.min(3, adults.length)) {
