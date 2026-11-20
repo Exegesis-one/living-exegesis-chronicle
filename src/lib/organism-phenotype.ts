@@ -125,7 +125,7 @@ function chemistry(w: PhenotypeWorld, genes: readonly G[], maker: boolean): Chem
   const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;
   const scentOf = cs.map(c => ({ c, v: c.volatile * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!, hueOf = cs.map(c => ({ c, v: c.pigment * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
   const toxOf = cs.map(c => ({ c, v: c.toxic * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
-  return { toxType: toxOf.c.stab, scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, sum(c => c.toxic) / tot * 1.6), nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
+  return { toxType: toxOf.c.stab, scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, toxOf.v / tot * 3.5) /* dose: the strongest toxin's share of the body's chemistry, so a broad mix is not poison;*/ /* the strongest toxin at its real concentration, not an average share (a broad mix of many compounds is not poison) */, nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
 }
 
 const cache = new WeakMap<object, Map<string, Phenotype>>();
