@@ -17,6 +17,7 @@ import { juvenile } from './native-grammar';
 import { introPlace, introFood } from './native-introduce';
 import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 import { glossOf } from './native-discourse';
+import { explainThing, companyOf } from './native-explain';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -76,7 +77,7 @@ export function introPerson(w: NativeCivilization, p: NativePerson, id: string):
   const rel = did.length ? `${name} is ${did.slice(0, 2).join(', and ')}.` : '';
   const dd = deed ? `${name} is the one of whom this is told: ${ren(w, p, name, deed.kind, siteOf(w, deed.siteId), deed.motive)}.` : '';
   const pl = `${name} ${o.diedAt !== undefined ? 'is dead; they slept at' : 'sleeps at'} ${siteOf(w, o.siteId)}.`;
-  const chosen = (how === 'presume' ? '' : how === 'symbol' ? sym || rel : how === 'deed' ? dd || rel || sym : how === 'place' ? pl : rel || sym) || pl;
+  const company = companyOf(w, p, ref, name), chosen = (how === 'member' ? company ?? rel : how === 'presume' ? '' : how === 'symbol' ? sym || rel : how === 'deed' ? dd || rel || sym : how === 'place' ? pl : rel || sym) || pl;
   const open = how === 'presume' ? `${name}` : turn(w, p, 'intro:open', OPEN, 0)(name);
   return `${open}.${chosen ? ` ${chosen}` : ''}`.replace(/\.\./g, '.');
 }
@@ -155,6 +156,6 @@ export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): st
   const line = turn(w, p, `explain:${th.frame}`, EXPLAIN[th.frame], r)(st.title, st.ref.startsWith('place:') ? 'place' : st.ref.startsWith('person:') ? 'person' : 'thing');
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
   const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
-  const intro = st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? introPlace(w, p, st.ref.slice(6)) : introFood(st.title);
+  const intro = st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? (explainThing(w, p, st.ref, st.title) ?? introPlace(w, p, st.ref.slice(6))) : (explainThing(w, p, st.ref, st.title) ?? introFood(st.title));
   return `${intro} ${bears && stage !== 'story' ? `${body}. ${line}.${strain}` : `${body}.`}`;
 }

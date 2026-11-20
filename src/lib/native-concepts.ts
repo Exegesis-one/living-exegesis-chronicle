@@ -15,7 +15,7 @@ export const CONCEPTS = { on: true, CHUNK_AT: 3.0 };
 export const IMPRINT = { EVERY: 60, MAX: 8, KEEP: 0.3, HELD: 0.75 };
 export const AXES = ['heat', 'edge', 'weight', 'wet', 'hollow', 'light', 'bitter', 'motion', 'bound'] as const;
 export type Axis = typeof AXES[number];
-const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'], bound: ['porous', 'sealed'] };
+export const POLES: Record<Axis, [string, string]> = { heat: ['cold', 'warm'], edge: ['blunt', 'sharp'], weight: ['slight', 'heavy'], wet: ['dry', 'running'], hollow: ['full', 'hollow'], light: ['dim', 'bright'], bitter: ['sweet', 'bitter'], motion: ['still', 'quick'], bound: ['porous', 'sealed'] };
 export type Rel = 'cause' | 'kin' | 'give' | 'oppose' | 'make' | 'hold' | 'taint' | 'contain';
 export const REL_WORDS: Record<Rel, string> = { cause: 'leads to', kin: 'is bound to', give: 'feeds', oppose: 'strikes at', taint: 'seeps into', contain: 'shelters', make: 'turns into', hold: 'holds' };
 export interface Symbol { ref: string; q: number[] }

@@ -15,7 +15,7 @@ import { note } from './native-log';
 export const DISCOURSE = { on: false, /** admit a world only once its conventions have settled and its ladder reaches the top (baking sets this) */ gate: false };
 export const DISC = { CHANCE: 0.5, EXPLORE: 0.15, IMITATE: 0.5, OVERHEAR: 0.3, INHERIT: 0.5, INHERIT_CAP: 6, SETTLED_N: 6, SETTLED_AGREE: 0.6, SETTLED_GROUPS: 3, SETTLED_HOLDERS: 4, NEWS_WINDOW: 800, WARM: 0.08, SHARP: 3, CONFORM: 0.12 };
 export const OPENINGS = ['body', 'food', 'kin', 'where', 'news', 'name', 'quiet'] as const;
-export const GLOSSES = ['presume', 'symbol', 'relation', 'deed', 'place'] as const;
+export const GLOSSES = ['presume', 'symbol', 'relation', 'deed', 'place', 'member'] as const;
 export type Opening = typeof OPENINGS[number]; export type Gloss = typeof GLOSSES[number];
 export type Listener = 'child' | 'kin' | 'familiar' | 'stranger';
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
@@ -56,6 +56,8 @@ function glossFit(w: NativeCivilization, a: NativePerson, b: NativePerson, known
     relation: (known ? 0.5 : 0.1) + (home ? 0.45 : 0) + (kinOverlap ? 0.2 : 0),
     deed: (known ? 0.5 : 0.08) + (lived ? 0.5 : 0),
     place: (known ? 0.5 : 0.12) + (home || (b.trail ?? []).some(t => t[1] === a.siteId) ? 0.55 : 0),
+    // by what it keeps company with: bodily events and shared ground work even for a stranger
+    member: (known ? 0.5 : 0.3) + 0.3 * similar(w, a, b) + (home ? 0.2 : 0),
   };
 }
 const lean = (g: Game | undefined) => ((g?.ok ?? 0) + 1) / ((g?.n ?? 0) + 2);
@@ -122,7 +124,7 @@ export function greetingOf(w: NativeCivilization, p: NativePerson): { move: Open
 }
 /** How she would unpack a name for someone who does not know it: her best move for a stranger, then for someone half known. */
 export function glossOf(p: NativePerson): Gloss | undefined {
-  const h = habitOf(p, 'stranger', 'unknown', GLOSSES) ?? habitOf(p, 'familiar', 'unknown', GLOSSES); return h?.move as Gloss | undefined;
+  const h = habitOf(p, 'stranger', 'unknown', GLOSSES) ?? habitOf(p, 'familiar', 'unknown', GLOSSES); return (h?.move ?? 'member') as Gloss;
 }
 
 /** Accommodation: someone who talks with a person whose way has served them well leans a little toward it, for the same kind of listener. */

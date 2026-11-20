@@ -11,6 +11,7 @@ import { juvenile } from './native-grammar';
 import { DO, WHY, met } from './native-deed-testimony';
 import { genealogyOf } from './native-genealogy';
 import { constellationOf } from './native-constellation';
+import { labelOf, explainThing } from './native-explain';
 import { symbolOf, nameOf as symName } from './native-concepts';
 
 export interface Span { text: string; ref?: string }
@@ -68,33 +69,6 @@ function normBodies(w: NativeCivilization, p: NativePerson, ref: string, qid: st
   if (qid === 'broken') { const rs = Object.entries(g.uses).sort((a, b) => b[1]! - a[1]!).map(([r]) => `They ${met(w, p, r)}`); return rs.slice(0, 2); }
   return [];
 }
-const EVENT_WORD: Record<string, string> = { told: 'what I was told', fed: 'being fed', witness: 'what I have seen happen', recall: 'remembering', warn: 'warnings', grievance: 'old wrongs', wound: 'being hurt', craft: 'making', bond: 'bonding', birth: 'births', brood: 'bringing up young', imprint: 'what stayed with me', anticipate: 'waiting for something' };
-const alive = (w: NativeCivilization, q: NativePerson) => q.diedAt === undefined || q.diedAt > w.ticks;
-/** What she knows of a person, short: from the knot map, and failing that from who told her of them. Everyone she has a name for has at least this. */
-export function knownAs(w: NativeCivilization, p: NativePerson, o: NativePerson): string {
-  if (p.parentIds?.includes(o.id)) return 'who raised me';
-  if (o.parentIds?.includes(p.id)) return 'my child';
-  if ((p.parentIds ?? []).some(x => o.parentIds?.includes(x))) return 'who shares my parent';
-  const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === o.id) || (b.b === p.id && b.a === o.id));
-  if (bond) return bond.endedAt !== undefined ? 'once my mate' : 'my mate';
-  if (p.home && p.home === o.home) return 'who sleeps under my roof';
-  const told = p.stories.find(st => st.kind === 'received' && (st.referent === `name:${o.id}` || st.referent === o.id) && st.fromId);
-  const teller = told ? w.people.find(x => x.id === told.fromId)?.name : undefined;
-  const where = (w.sites.find(x => x.id === o.siteId) as { name?: string } | undefined)?.name;
-  if (o.siteId === p.siteId) return alive(w, o) ? 'who lives here' : 'who is dead now';
-  return teller ? `of whom ${teller} told me` : where ? `who lives at ${where}` : 'whom I know only by name';
-}
-/** A member of a constellation in her words; a person comes with what she knows of them. */
-export function labelOf(w: NativeCivilization, p: NativePerson, ref: string): string | undefined {
-  if (ref.startsWith('event:')) return EVENT_WORD[ref.slice(6)];
-  if (ref.startsWith('deed:')) return `what was done there (${DO[ref.slice(5) as keyof typeof DO] ?? ref.slice(5)})`;
-  if (ref.startsWith('site:')) return (w.sites.find(x => x.id === ref.slice(5)) as { name?: string } | undefined)?.name;
-  if (ref.startsWith('cause:')) return undefined;
-  const o = w.people.find(x => x.id === ref); if (o) return `${o.name}, ${knownAs(w, p, o)}`;
-  if (ref.startsWith('life:')) return refName(w, p, ref);
-  const c = nativeConcepts(w).get(ref); if (c?.describe) return c.describe;
-  return symName(symbolOf(w, p, ref));
-}
 /** What she finds round a thing, from her own scenes (native-constellation.ts), in her words. */
 function together(w: NativeCivilization, p: NativePerson, ref: string): string[] {
   const focal = ref.startsWith('person:') ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal); if (!c || !c.members.length) return [];
@@ -110,7 +84,7 @@ function bodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string
   if (k === 'person' && qid === 'think') return opinion(w, p, ref);
   if (k === 'place' && qid === 'what') return [introPlace(w, p, ref.slice(6))];
   if (k === 'place' && qid === 'who') { const rs = livingAt(w, ref.slice(6)).filter(x => x.id !== p.id); return rs.length ? [`${rs.slice(0, 5).map(x => x.name).join(', ')}${rs.length > 5 ? ' and others' : ''} live there`] : []; }
-  if (k === 'life' && qid === 'what') { const f = conceptFeeling(w, p, [ref]); return [introFood(refName(w, p, ref)), ...(f ? [f] : [])]; }
+  if (k === 'life' && qid === 'what') { const f = conceptFeeling(w, p, [ref]); return [explainThing(w, p, ref, refName(w, p, ref)) ?? introFood(refName(w, p, ref)), ...(f ? [f] : [])]; }
   return (storyOf(w, p, ref, { all: true })?.beats ?? []).filter((b: Beat) => q.kinds?.includes(b.kind)).map(b => beatText(w, p, b));
 }
 /** The questions she can answer about this word, in the order a stranger would ask them. */
