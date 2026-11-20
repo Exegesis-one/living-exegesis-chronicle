@@ -669,3 +669,5 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Next: cross-seed rebake, first-taker record, then fossils tied to living kin.
 
 - First-taker record (native-firsts.ts): animals 5.6 → 7.8 links per subject; beat kinds flat at 3.3. Next: lapsed-function and closed-keeper classifiers for symbolic uses.
+
+- Likeness (native-likeness.ts, LIKE switch): fossils 6.9→9.9 links, 1.6→3.6 beat kinds; animals 7.8→9.6 / 3.3→4.9; plants 18.1→20.8 / 3.4→6.1. Part of the kind gain is the rename of the first-taker beat from "first" to "priority" (no longer merged with personal firsts). No LIKE-off control run yet.
