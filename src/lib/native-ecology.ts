@@ -35,6 +35,7 @@ import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
+import { noteFirst } from './native-firsts';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -191,7 +192,7 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
 }
 
 /** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
-function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); }
+function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); noteFirst(w, p, 'ill', kind); }
 /** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const v = forage0(w, p, r); if (!WORKS.on || v <= 0.05) return v;
@@ -222,7 +223,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
-  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; } }
+  if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }
   return 0.1;
 }
 
