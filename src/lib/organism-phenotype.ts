@@ -11,6 +11,8 @@ import { hash } from './library';
 import type { DescentWorld, EcologicalNode, OrganismTraits } from './descent-types';
 export type PhenotypeWorld = { descent: Pick<DescentWorld, 'seed' | 'pav' | 'origin' | 'radiation'> };
 
+/** How fast bodies change down the tree: the chance a proposed change is tried per generation of gap, how many generations are tried at most, and how forgiving selection is. */
+const DRIFT = { RATE: 0.12, MAX: 12, T: 0.5, T0: 0.05 };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 export const STATES = {
   support: ['soft', 'fibrous', 'mineralised'],
@@ -26,6 +28,15 @@ export const STATES = {
   scent: ['none', 'sweet', 'resinous', 'sour', 'musky', 'acrid'],
   hue: ['a', 'b', 'c', 'd', 'e'],
   cycle: ['brief', 'seasonal', 'many-year', 'long-lived'],
+  // Body plan and way of life (animals mostly; a plant has its own senses of them: how it is anchored, defended, how it stands in company).
+  symmetry: ['none', 'radial', 'bilateral'],
+  skeleton: ['none', 'hydrostatic', 'shell', 'jointed', 'internal'],
+  anchor: ['none', 'taproot', 'fibrous', 'holdfast', 'buttress'],
+  defence: ['none', 'armour', 'spines', 'venom', 'camouflage', 'speed'],
+  rearing: ['scatter', 'eggs', 'brood', 'live'],
+  society: ['solitary', 'pairs', 'groups', 'colony'],
+  diet: ['none', 'grazer', 'browser', 'hunter', 'scavenger', 'parasite', 'filterer'],
+  activity: ['day', 'night', 'dusk', 'any'],
 } as const;
 export type Char = keyof typeof STATES;
 export const CHARS = Object.keys(STATES) as Char[];
@@ -43,7 +54,7 @@ const PALETTE: Record<string, readonly string[]> = {
   'high-periodic': ['green', 'yellow', 'red', 'violet', 'brown'], 'steady-thermal': ['dark red', 'black', 'bronze', 'amber', 'rust'],
   'chaotic-flaring': ['pale', 'silver', 'white', 'grey-blue', 'ash'], 'low-geothermal': ['pallid', 'ochre', 'orange', 'pink', 'clear'],
 };
-type Ctx = { n: EcologicalNode; t: OrganismTraits; hab: number; has: (p: string) => boolean; pav: PhenotypeWorld['descent']['pav'] };
+type Ctx = { n: EcologicalNode; t: OrganismTraits; hab: number; has: (p: string) => boolean; pav: PhenotypeWorld['descent']['pav']; cur: Record<Char, string> };
 type Fam = keyof OrganismTraits;
 // ── Genotype → phenotype ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A gene is a locus: its identity is where it came from (an ancestral or first-cell gene is shared by every lineage; a duplicate is its
@@ -53,8 +64,8 @@ type Fam = keyof OrganismTraits;
 // those this world and this lineage's way of life allow. So a duplication adds weight to a locus's push, a loss removes it, a point change
 // shifts it, and the first cell's loci are in everyone.
 const FAM_CHARS: Record<Fam, Char[]> = {
-  harvest: ['organ', 'hue', 'fruit', 'cycle'], ingestion: ['organ', 'fruit', 'store'], mobility: ['form', 'spread', 'surface'], branching: ['branching', 'head', 'form', 'display'],
-  cohesion: ['support', 'surface', 'form', 'head'], sensing: ['display', 'organ'], memory: ['display'], manipulation: ['organ', 'form', 'spread'], flexibility: ['support', 'surface', 'store'], size: ['cycle', 'form', 'support'],
+  harvest: ['organ', 'hue', 'fruit', 'cycle', 'activity'], ingestion: ['organ', 'fruit', 'store', 'diet'], mobility: ['form', 'spread', 'surface', 'diet', 'defence'], branching: ['branching', 'head', 'form', 'display', 'symmetry'],
+  cohesion: ['support', 'surface', 'form', 'head', 'skeleton', 'anchor', 'society'], sensing: ['display', 'organ', 'activity', 'defence', 'society'], memory: ['display', 'society', 'rearing'], manipulation: ['organ', 'form', 'spread', 'defence', 'diet'], flexibility: ['support', 'surface', 'store', 'skeleton', 'symmetry'], size: ['cycle', 'form', 'support', 'skeleton', 'anchor', 'rearing'],
 };
 type G = { id: string; family: Fam; w: number; origin: string };
 function locusKey(g: G, genes: readonly G[], depth = 0): string {
@@ -67,10 +78,18 @@ const push = (sd: number, key: string, ch: Char, st: number) => u(sd, key, ch, s
 function allowed(ch: Char, st: string, c: Ctx): boolean {
   const maker = c.n.niche === 'harvester', dense = c.pav.fluidDensity !== 'thin-gaseous', t = c.t;
   switch (ch) {
-    case 'form': return maker ? ['film', 'mat', 'creeping', 'tufted', 'upright', 'climbing'].includes(st) && (st !== 'upright' || (t.size > 0.3 && c.hab > 0.3)) && (st !== 'film' || t.size < 0.5) : ['drifting', 'burrowing', 'crawling', 'swimming', 'walking', 'flying'].includes(st) && (st !== 'swimming' || dense) && (st !== 'flying' || (!dense || t.size < 0.4) && t.mobility > 0.3) && (st !== 'walking' || (c.hab > 0.4 && t.mobility > 0.2)) && (st !== 'drifting' || t.mobility < 0.4);
+    case 'form': return maker ? ['film', 'mat', 'creeping', 'tufted', 'upright', 'climbing'].includes(st) && (st !== 'upright' || (t.size > 0.3 && c.hab > 0.3)) && (st !== 'film' || t.size < 0.5) : ['drifting', 'burrowing', 'crawling', 'swimming', 'walking', 'flying'].includes(st) && (st !== 'swimming' || dense && c.hab < 0.75) && (st !== 'drifting' || c.hab < 0.6) && (st !== 'flying' || (!dense || t.size < 0.4) && t.mobility > 0.3) && (st !== 'walking' || (c.hab > 0.4 && t.mobility > 0.2)) && (st !== 'drifting' || t.mobility < 0.4);
     case 'organ': return maker ? ['sheets', 'threads', 'lobes', 'spines'].includes(st) : ['filter', 'jaws', 'probe', 'beak'].includes(st) && (st !== 'filter' || dense) && (st !== 'beak' || t.size > 0.3);
     case 'fruit': return maker || st === 'none';
     case 'store': return st === 'none' || c.has(st === 'seed' ? 'bud' : 'store') || (maker && st === 'stem' && t.cohesion > 0.4);
+    case 'skeleton': return maker ? st === 'none' : (st !== 'internal' && st !== 'jointed' || t.size > 0.25) && (st !== 'shell' || t.cohesion > 0.2);
+    case 'anchor': return maker ? (st !== 'buttress' || t.size > 0.35) && (st !== 'holdfast' || !c.has('tether') === false || c.hab < 0.5) : st === 'none';
+    case 'defence': return !(maker && st === 'speed') && (st !== 'speed' || t.mobility > 0.3) && (st !== 'armour' || t.cohesion > 0.2);
+    case 'rearing': return maker ? st === 'scatter' : (c.n.repro?.provision ?? 0) < 0.35 ? st === 'scatter' || st === 'eggs' : (c.n.repro?.provision ?? 0) < 0.65 ? st !== 'scatter' && st !== 'live' : st === 'brood' || st === 'live';
+    case 'society': return maker ? st === 'solitary' || st === 'colony' : (st !== 'groups' && st !== 'colony' || t.cohesion > 0.15) && (st !== 'pairs' || t.memory > 0.05 || t.sensing > 0.2);
+    case 'diet': return maker ? st === 'none' : c.n.niche === 'recycler' ? st === 'scavenger' : st !== 'none' && (st !== 'filterer' || c.cur.organ === 'filter') && (c.cur.organ !== 'filter' || st === 'filterer') && (st !== 'hunter' || ['jaws', 'probe', 'beak'].includes(c.cur.organ)) && (st !== 'parasite' || t.size < 0.45);
+    case 'activity': return maker ? st === 'day' : true;
+    case 'symmetry': return maker || t.mobility > 0.15 || st !== 'none' ? (st !== 'bilateral' || !maker || t.branching < 0.5) : true;
     case 'spread': return st !== 'runners' || (maker && c.has('tether') && t.mobility < 0.3);
     case 'head': case 'display': return maker || ch === 'display' || st === 'single';
     default: return true;
@@ -118,18 +137,30 @@ export function rootPhenotypeOf(w: PhenotypeWorld): Phenotype {
   return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
 }
 /** Grow one body from a genome (its lineage's, or a local variety's), starting from the parent's states. */
-function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype): Phenotype {
-  const sd = w.descent.seed, pav = w.descent.pav, t = n.traits;
-  const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav };
+function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype, gap = 0): Phenotype {
+  const sd = w.descent.seed, pav = w.descent.pav, t = n.traits, s0 = {} as Record<Char, string>;
+  const ctx: Ctx = { n, t, hab: n.habitat ?? 0, has: p => (n.parts as string[]).includes(p), pav, cur: s0 };
   // One pass over the genome: each locus's push on each state of each character it touches, summed at the gene's weight.
   const score = new Map<Char, number[]>(); for (const ch of CHARS) score.set(ch, STATES[ch].map(() => 0));
   for (const g of genes) { const key = locusKey(g, genes); for (const ch of touches(sd, key, g.family)) { const sc = score.get(ch)!; for (let i = 0; i < sc.length; i++) sc[i]! += g.w * push(sd, key, ch, i); } }
   const chem = chemistry(w, genes, n.niche === 'harvester'), s = { ...pp.s } as Record<Char, string>, novel: Char[] = [];
+  Object.assign(s0, pp.s);
   for (const ch of CHARS) {
     if (ch === 'scent') { s.scent = chem.scent; continue; } if (ch === 'hue') { s.hue = STATES.hue[chem.hue]!; continue; }
     const sc = score.get(ch)!; let best = -1, bv = -Infinity;
     STATES[ch].forEach((st, i) => { if (allowed(ch, st, ctx) && sc[i]! > bv) { bv = sc[i]!; best = i; } });
-    if (best >= 0) s[ch] = STATES[ch][best]!;
+    if (best < 0) continue;
+    if (gap <= 0) { s[ch] = STATES[ch][best]!; s0[ch] = s[ch]; continue; } // a local variety is read straight from its genome
+    // A lineage inherits its parent's state. Over the generations between them, changes are proposed by chance (mutation and drift) and
+    // accepted by how well the lineage's genome and the world's constraints bear them out (sc), warmer where the genome is thin, so the
+    // closer the genome backs a state the likelier it is kept, and a state nothing backs drifts. Deep clades keep their body plan; siblings part ways.
+    let cur = STATES[ch].indexOf(pp.s[ch] as never); if (cur < 0 || !allowed(ch, pp.s[ch]!, ctx)) cur = best;
+    const spread = Math.max(1e-6, Math.max(...sc) - Math.min(...sc)), T = DRIFT.T * spread + DRIFT.T0 * (1 + 2 * (1 - Math.min(1, genes.length / 40)));
+    for (let k = 0; k < Math.min(DRIFT.MAX, gap); k++) {
+      if (u(sd, n.id, ch, 'try', k) > DRIFT.RATE) continue; const q = Math.floor(u(sd, n.id, ch, 'to', k) * STATES[ch].length);
+      if (q === cur || !allowed(ch, STATES[ch][q]!, ctx)) continue; if (u(sd, n.id, ch, 'acc', k) < Math.exp(Math.min(0, (sc[q]! - sc[cur]!) / T))) cur = q;
+    }
+    s[ch] = STATES[ch][cur]!; s0[ch] = s[ch];
   }
   for (const ch of CHARS) if (s[ch] !== pp.s[ch]) novel.push(ch);
   // Counted structures come from dosage: each extra copy of a locus in these families adds a repeat (a duplicated module is another limb or eye).
@@ -137,7 +168,7 @@ function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype): 
   const timing = genes.reduce((a, g) => a + g.w * push(sd, locusKey(g, genes), 'cycle', 99), 0) / Math.max(1, genes.length);
   const win = Math.min(0.9, Math.max(0.02, 0.3 + 0.9 * timing + 0.3 * (n.repro?.provision ?? 0))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
   const length = 0.0005 * Math.pow(10, (3.6 + buoy - 0.6 * t.mobility * (s.form === 'flying' ? 1.5 : 1)) * t.size) * (0.7 + 0.6 * u(sd, n.id, 'len'));
-  const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
+  const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(length < 0.01 ? 2 : length < 0.1 ? 4 : 8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
   return { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem };
 }
 const genesOf = (n: EcologicalNode): G[] => (n.genome as G[] | undefined) ?? (Object.keys(n.traits) as Fam[]).map(k => ({ id: `g:${k}:0`, family: k, w: n.traits[k], origin: 'ancestral' }));
@@ -153,7 +184,7 @@ export function phenotypes(w: PhenotypeWorld): Map<string, Phenotype> {
   m = new Map(); const root = rootPhenotypeOf(w), byId = new Map(nodes.map(n => [n.id, n]));
   // Loading/inspection may reorder the retained array. Resolve the real primary
   // parent first, never silently start a later descendant from LECA again.
-  for (const n of [...nodes].sort((a, b) => a.generation - b.generation)) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root)); }
+  for (const n of [...nodes].sort((a, b) => a.generation - b.generation)) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root, Math.max(1, n.generation - (par?.generation ?? 0)))); }
   // Raw mixes are near each other (most loci are shared). Medians are taken over the living of each kind (makers, others).
   const med = new Map<string, Record<typeof CK[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
   for (const g of ['maker', 'other']) { const r = {} as Record<typeof CK[number], number>; for (const k of CK) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }
