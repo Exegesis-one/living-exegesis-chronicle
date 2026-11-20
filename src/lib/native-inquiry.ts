@@ -9,6 +9,8 @@ import { conceptFeeling } from './native-concepts';
 import { juvenile } from './native-grammar';
 import { DO, WHY, met } from './native-deed-testimony';
 import { genealogyOf } from './native-genealogy';
+import { constellationOf } from './native-constellation';
+import { symbolOf, nameOf as symName } from './native-concepts';
 
 export interface Span { text: string; ref?: string }
 export interface Question { id: string; label: string }
@@ -19,14 +21,14 @@ const kindOf = (ref: string): Kind | undefined => ref.startsWith('person:') ? 'p
 const ASK: Record<Kind, { id: string; label: string; kinds?: string[] }[]> = {
   person: [{ id: 'who', label: 'Who is that?' }, { id: 'did', label: 'What did they do?', kinds: ['deed'] }, { id: 'think', label: 'What do you think of them?' },
     { id: 'taught', label: 'What did they teach you?', kinds: ['taught'] }, { id: 'family', label: 'Who are their people?', kinds: ['kin', 'kids', 'mate', 'bond', 'age'] },
-    { id: 'fed', label: 'Did they feed you?', kinds: ['fed', 'lives-on'] }, { id: 'left', label: 'What did they leave behind?' }, { id: 'fate', label: 'Where are they now?', kinds: ['where'] }],
+    { id: 'fed', label: 'Did they feed you?', kinds: ['fed', 'lives-on'] }, { id: 'with', label: 'What do you see them with?' }, { id: 'left', label: 'What did they leave behind?' }, { id: 'fate', label: 'Where are they now?', kinds: ['where'] }],
   place: [{ id: 'what', label: 'What is that place?' }, { id: 'happened', label: 'What happened there?', kinds: ['harm', 'deed', 'fear'] }, { id: 'who', label: 'Who lives there?' },
-    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }, { id: 'claim', label: 'Whose is it?' }],
+    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }, { id: 'claim', label: 'Whose is it?' }, { id: 'with', label: 'What goes on there?' }],
   deed: [{ id: 'who', label: 'Who did it?' }, { id: 'hurt', label: 'Who was hurt?' }, { id: 'why', label: 'Why did they do it?' }, { id: 'said', label: 'What did they say for themselves?' },
     { id: 'answered', label: 'How did people answer it?' }, { id: 'since', label: 'Has it happened since?' }],
   norm: [{ id: 'began', label: 'Who began it?' }, { id: 'why', label: 'Why is it done?' }, { id: 'kept', label: 'Is it kept?' }, { id: 'broken', label: 'What happens to one who breaks it?' }],
   life: [{ id: 'what', label: 'What is that?' }, { id: 'does', label: 'What does it do to you?', kinds: ['trouble', 'harm', 'habit'] }, { id: 'found', label: 'Where is it found?', kinds: ['first'] },
-    { id: 'foods', label: 'What else goes with it?', kinds: ['foods'] }],
+    { id: 'foods', label: 'What else goes with it?', kinds: ['foods'] }, { id: 'with', label: 'What do you find it with?' }],
 };
 const livingAt = (w: NativeCivilization, siteId: string) => w.people.filter(x => x.diedAt === undefined && x.siteId === siteId);
 function opinion(w: NativeCivilization, p: NativePerson, ref: string): string[] {
@@ -65,11 +67,19 @@ function normBodies(w: NativeCivilization, p: NativePerson, ref: string, qid: st
   if (qid === 'broken') { const rs = Object.entries(g.uses).sort((a, b) => b[1]! - a[1]!).map(([r]) => `They ${met(w, p, r)}`); return rs.slice(0, 2); }
   return [];
 }
+const EVENT_WORD: Record<string, string> = { fed: 'being fed', witness: 'what I have seen happen', recall: 'remembering', warn: 'warnings', grievance: 'old wrongs', wound: 'being hurt', craft: 'making', bond: 'bonding', birth: 'births', brood: 'bringing up young', imprint: 'what stayed with me', anticipate: 'waiting for something' };
+/** What she finds round a thing, from her own scenes (native-constellation.ts), in her words. */
+function together(w: NativeCivilization, p: NativePerson, ref: string): string[] {
+  const focal = ref.startsWith('person:') ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal); if (!c || !c.members.length) return [];
+  const say = (m: { ref: string; kind: string }) => m.ref.startsWith('event:') ? EVENT_WORD[m.ref.slice(6)] : m.ref.startsWith('deed:') ? `what was done there (${DO[m.ref.slice(5) as keyof typeof DO] ?? m.ref.slice(5)})` : m.ref.startsWith('site:') ? (w.sites.find(x => x.id === m.ref.slice(5)) as { name?: string } | undefined)?.name : m.ref.startsWith('cause:') ? undefined : w.people.find(x => x.id === m.ref)?.name ?? (m.ref.startsWith('life:') ? refName(w, p, m.ref) : symName(symbolOf(w, p, m.ref)));
+  const parts = [...new Set(c.members.map(say).filter((x): x is string => !!x))].slice(0, 5); return parts.length ? [ref.startsWith('place:') ? `There I am with ${list(parts)}` : `I find it with ${list(parts)}`] : [];
+}
 function bodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string): string[] {
   const k = kindOf(ref)!, q = ASK[k].find(x => x.id === qid); if (!q) return [];
   if (k === 'deed') return deedBodies(w, p, ref, qid);
   if (k === 'norm') return normBodies(w, p, ref, qid);
   if (qid === 'left' || qid === 'claim') return estates(w, p, ref);
+  if (qid === 'with') return together(w, p, ref);
   if (k === 'person' && qid === 'who') return [introPerson(w, p, ref.slice(7))];
   if (k === 'person' && qid === 'think') return opinion(w, p, ref);
   if (k === 'place' && qid === 'what') return [introPlace(w, p, ref.slice(6))];
