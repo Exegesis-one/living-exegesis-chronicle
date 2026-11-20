@@ -655,9 +655,11 @@ body { isolation:isolate; background-image:none; }
 .native-focus { grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr); gap:0; }
 .native-terrain { min-width:0; padding:20px 20px 20px 0; }
 .native-focus .native-conversation { padding:20px; max-height:calc(100svh - 90px); }
-.native-focus .native-person-heading { flex-direction:row; align-items:center; }
-.native-focus .person-portrait { width:130px; flex-shrink:0; }
-.native-focus .person-portrait canvas { height:170px; border:0; background:transparent; }
+.native-focus .native-person-heading { flex-direction:column; align-items:stretch; }
+.person-portrait-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.person-portrait-pair canvas { min-width:0; }
+.native-focus .person-portrait { width:100%; flex-shrink:0; }
+.native-focus .person-portrait canvas { height:220px; border:0; background:transparent; }
 .native-focus .native-speech { margin:16px 0; font-size:21px; line-height:1.65; }
 .native-panel-layout { display:block; }
 .native-panel-layout .native-conversation { border:0; max-height:none; }
@@ -669,8 +671,8 @@ body { isolation:isolate; background-image:none; }
   .native-terrain { padding:10px 0 0; }
   .native-focus .territory-surface { height:32svh; min-height:200px; }
   .native-focus .native-conversation { padding:8px 0 20px; max-height:none; }
-  .native-focus .person-portrait { width:82px; }
-  .native-focus .person-portrait canvas { height:100px; }
+  .native-focus .person-portrait { width:100%; }
+  .native-focus .person-portrait canvas { height:170px; }
   .native-focus .native-person-heading h2 { font-size:23px; }
   .native-focus .native-speech { font-size:19px; margin:8px 0; }
 }

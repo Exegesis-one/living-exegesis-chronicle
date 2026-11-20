@@ -13,7 +13,7 @@ import { WorldCanvas } from './WorldCanvas';
 import { IsoTerrain, useWorldMap } from './IsoTerrain';
 import { hostAdvance, hostHolds, hostInit, hostOnSaveFailed } from '@/lib/world-host';
 import { PersonPortrait } from './PersonPortrait';
-import { eldestOf, looksOf, lookAt, contrastLooks } from '@/lib/native-appearance';
+import { eldestOf, looksOf, lookAt } from '@/lib/native-appearance';
 import { JourneyPanel } from './JourneyPanel';
 import { loadWorldManifest, type WorldManifest } from '@/lib/static-worlds';
 import { ScholarNotebook } from './ScholarNotebook';
@@ -39,7 +39,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
   useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
   const worldMap = useWorldMap(initial.descent.seed, initial), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
-  const looks = useMemo(() => worldMap ? contrastLooks(looksOf(world, worldMap as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] })) : undefined, [world, worldMap]), appOf = (p: NativePerson) => looks ? lookAt(p, looks.get(p.id), world.ticks) : undefined;
+  const looks = useMemo(() => worldMap ? looksOf(world, worldMap as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }) : undefined, [world, worldMap]), appOf = (p: NativePerson) => looks ? lookAt(p, looks.get(p.id), Math.min(world.ticks, p.diedAt ?? world.ticks)) : undefined;
   const [tab, setTab] = useState('world');
   const naturalHistory = tab === 'nature', directory = tab === 'people', notebook = tab === 'notebook';
   const setNaturalHistory = (v: boolean) => { if (v) setTab('nature'); };

@@ -1,3 +1,8 @@
+## Causal person illustrations — current request
+- [x] Connect body and detailed face to personal inherited appearance, senescence-consistent age, health, adopted dress and actually held/used tools; remove population-average contrast from the selected portrait.
+- [x] Preserve recorded paint and retrieve exact personal harms without inventing wound locations or treating inherited hardship as an acquired scar.
+- [x] Ten focused tests passed; populated seed 19 body/face, shared rotation and 528×722 phone fit verified without overflow or page errors.
+- [ ] Localized scar/injury and tattoo rendering is blocked by missing anatomical-location and tattoo records in current saves; no speculative marks or new simulation events added in this illustration-only change.
 ## Missing buildings — current request
 - [x] Sweep globe, flat terrain, WebGL territory, CPU fallback, manuscript settlements, Journey markers, active growth, offline baking and saved loading. Fix manuscript record projection and Journey shelter-coordinate lookup; no historical rewrites.
 - [x] Recover the previously approved shelter and civic-building changes lost from this branch, and the matching world 19 snapshot.

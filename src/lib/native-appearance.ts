@@ -44,7 +44,7 @@ export function looksOf(w: NativeCivilization, at?: ClimateAt): Map<string, Look
     const have = out.get(p.id); if (have) return have;
     const ps = (p.parentIds ?? []).map(id => byId.get(id)).filter((x): x is NativePerson => !!x); let l: Look;
     if (!ps.length || depth > 40) l = founder(p);
-    else { const a = of(ps[0]!, depth + 1), b = ps[1] ? of(ps[1], depth + 1) : a, err = wander(w), step = (tag: string) => (u(seed, `look:${tag}`, p.id, 1) - 0.5) * 2 * spread * (ps[1] ? 0.5 : 1) * (u(seed, `look:${tag}f`, p.id, 1) < err * 2 ? 1 : 0.25);
+    else { const first = ps[0]; if (!first) return founder(p); const a = of(first, depth + 1), b = ps[1] ? of(ps[1], depth + 1) : a, err = wander(w), step = (tag: string) => (u(seed, `look:${tag}`, p.id, 1) - 0.5) * 2 * spread * (ps[1] ? 0.5 : 1) * (u(seed, `look:${tag}f`, p.id, 1) < err * 2 ? 1 : 0.25);
       const mixl = (k: keyof Look) => clamp((a[k] + b[k]) / 2 + step(k)); l = { pigment: mixl('pigment'), coat: mixl('coat'), curl: mixl('curl'), tone: mixl('tone'), stature: mixl('stature'), girth: mixl('girth'), reach: mixl('reach') }; }
     out.set(p.id, l); return l;
   };
