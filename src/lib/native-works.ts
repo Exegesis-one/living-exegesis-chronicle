@@ -8,7 +8,7 @@ import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express, lean, disposition, lineageGenome, LOCI, type Locus } from './native-temperament';
 import { mapOf } from './native-map';
-import { materialsAt, homeOf } from './native-shelter';
+import { materialsAt, homeOf, raiseCivic } from './native-shelter';
 
 export const WANT = { on: false, DRIFT: 0.004, CONFORM: 0.02, STAY: 0.95, CROWD: 0.6, TIME: 0.92 };
 export const WORKS = { on: false, MAKE: 0.05, MUT: 0.14, WEAR: 0.012, DECAY: 0.996, ADULT: 600, WORKSHOP: 6, SPREAD: 0.3 };
@@ -128,14 +128,14 @@ export function stepWorks(w: NativeCivilization, tick: number) {
       const made = ws.artifacts.filter(a => a.need === need && a.siteId === siteId), makers = [...new Set(made.map(a => a.maker))].filter(id => live.has(id));
       if (made.length >= WORKS.WORKSHOP && makers.length >= 2 && !ws.places.some(q => q.siteId === siteId && q.purpose === need)) {
         const home = homeOf(w, maker.p), pl: Place = { id: `place:${siteId}:${need}`, siteId, purpose: need, since: tick, by: makers, ...(home ? { homeId: home.id } : {}) }; ws.places.push(pl);
-        if (home) home.features.push(`work:${need}`);
+        if (!raiseCivic(w, 'workshop', siteId, need, makers, tick) && home) home.features.push(`work:${need}`);
         w.records.push({ id: pl.id, parents: makers, step: tick, domain: 'usage', process: `a place for ${need} work`, parts: ['compartment', 'tether'], values: { makers: makers.length, made: made.length }, reason: `${makers.length} of them kept at the same work, and it came to have a place.` }); }
     }
     // A hall: where a following and the records of its tales are kept.
     const fo = (w.followings ?? []).find(f => f.siteId === siteId && f.until === undefined && Object.keys(f.followers).length >= 4);
     if (fo && (w.keeps ?? []).some(k => k.siteId === siteId) && !ws.places.some(q => q.siteId === siteId && q.purpose === 'hall')) {
       const lead = alive.find(p => p.id === fo.leader), home = lead ? homeOf(w, lead) : undefined, pl: Place = { id: `place:${siteId}:hall`, siteId, purpose: 'hall', since: tick, by: Object.keys(fo.followers), ...(home ? { homeId: home.id } : {}) }; ws.places.push(pl);
-      if (home) home.features.push('work:hall');
+      if (!raiseCivic(w, 'hall', siteId, 'hall', Object.keys(fo.followers), tick) && home) home.features.push('work:hall');
       w.records.push({ id: pl.id, parents: [fo.leader], step: tick, domain: 'usage', process: 'a place to gather under one who is followed', parts: ['compartment', 'tether'], values: { followers: Object.keys(fo.followers).length }, reason: `those who stood behind ${lead?.name ?? 'her'} met where the records were kept, and the place came to be known for it.` }); }
     if (fo) { const lead = alive.find(p => p.id === fo.leader); if (lead) noteAct(lead, 'lead', 0.5); }
   }
