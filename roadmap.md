@@ -522,3 +522,5 @@
 - A greeting and a gloss are the chosen abstract move rendered in a few words; the choice is learned, the rendering is the last fixed step (`greetingOf`, `glossOf`).
 - Baking with ALL=1 now gates admission (`DISCOURSE.gate`): conventions must have settled (`discourseReport`) and the ladder must reach 10 from events that call for it. Cap is 48000 ticks (MAXTICKS) under the gate; NOGATE=1 bakes as before. Seeds that never get there are skipped, which is the screening.
 - Open: stranger-to-stranger contact is rare inside a world, so the stranger habits train slowly; the visitor is the extreme stranger. Unpacking a name inside a story body (not only the subject) still uses no learned move. Calibrate DISC and LADDER.NEED from a run of seeds.
+
+- [x] NPC map of knots: clicked world objects (shelters, fixtures, plants, animals) and other people answer from real contacts

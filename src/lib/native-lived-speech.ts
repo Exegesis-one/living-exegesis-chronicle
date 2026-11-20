@@ -5,6 +5,7 @@ import { deedAccounts, type DeedAccount } from './native-deed-testimony';
 import { conceptFeeling } from './native-concepts';
 import { cohereResponse } from './coherence';
 import { deriveGlossProfile, glossForm } from './native-gloss';
+import { knotSpeech, personKnots } from './native-knots';
 
 export interface LivedSpeech { segments: AccountSegment[]; text: string; sourceIds: string[] }
 /** Match whole names longest-first; duplicate labels stay plain rather than guessing an identity. */
@@ -81,7 +82,9 @@ export function livedInquiry(w: NativeCivilization, p: NativePerson, target: str
   const count = accounts.length + contacts.length, index = Math.max(0, Math.floor(variant)) % Math.max(1, count);
   const account = accounts[index]; if (account) return stakeSpeech(w, p, account);
   const contact = contacts[contacts.length - 1 - (index - accounts.length)];
-  if (contact) return contactSpeech(w, p, contact);
+  if (contact) { const sp = contactSpeech(w, p, contact), o = w.people.find(q => q.id === id && q.id !== p.id); if (!o || variant > 0) return sp; const k = personKnots(w, p, o).filter(x => !x.includes('They told me') && !x.includes('more than once')); return k.length ? linkedSpeech(w, `${k.join(' ')} ${sp.text}`, sp.sourceIds) : sp; }
+  // Ties beyond shared work: homes, fixtures, local life and people (native-knots.ts).
+  if (!(p.ledger?.[target] || p.known[target])) { const k = knotSpeech(w, p, target); if (k) return linkedSpeech(w, k.text, k.sourceIds); }
   const parent = w.people.find(q => q.id === id && p.parentIds?.includes(q.id));
   if (parent) return linkedSpeech(w, `${parent.name} is the one I came from. I have no shared work to tell you of.`, []);
   const child = w.people.find(q => q.id === id && q.parentIds?.includes(p.id));
