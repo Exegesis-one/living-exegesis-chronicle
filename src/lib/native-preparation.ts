@@ -9,6 +9,7 @@
 // she leans toward what has worked for her and, less, toward what her neighbours do with the same kind, and sometimes
 // tries something new. The sickness is a harm with its cause, so it can be told. Rates are bounded engine posits.
 import { phenotypeOf } from './organism-phenotype';
+import { varietyOf } from './organism-population';
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { guardOf } from './native-expect';
@@ -42,18 +43,21 @@ export const EFFECT: Record<Method, { tox: Partial<Record<Toxin, number>>; fiber
 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const h01 = (w: NativeCivilization, id: string, k: string) => (hash(`${w.descent.seed}:eat:${id}:${k}`) % 1000) / 1000;
+function qualityFrom(w: NativeCivilization, id: string, ph: NonNullable<ReturnType<typeof phenotypeOf>>): Quality {
+  const c = ph.chem!, role = roleOf(w, id), hard = ph.s.support === 'mineralised' ? 0.8 : ph.s.support === 'fibrous' ? 0.6 : 0.2, tough = ph.s.surface === 'ridged' || ph.s.surface === 'scaled' || ph.s.surface === 'crusted' ? 0.2 : 0;
+  const fiber = c01(0.1 + 0.5 * hard + tough - (ph.s.store === 'root' || ph.s.store === 'stem' ? 0.2 : 0) - (ph.s.fruit === 'fleshy' ? 0.15 : 0)) * (role === 'plant' ? 1 : 0.5);
+  return { toxin: c01((c.toxic - 0.35) * 0.9), type: c.toxType, fiber, spoil: c01(0.05 + 0.35 * c.nutrient + 0.3 * c.sweet - 0.2 * hard) };
+}
 const qCache = new WeakMap<object, Map<string, Quality>>();
-export function qualityOf(w: NativeCivilization, id: string): Quality {
+export function qualityOf(w: NativeCivilization, id: string, siteId?: string): Quality {
+  // Where a site is given, what is in the kind is what the variety tended there is like (organism-population.ts); otherwise the lineage's.
+  if (siteId) { const v = varietyOf(w, id, siteId); if (v?.chem) return qualityFrom(w, id, v); }
   let m = qCache.get(w.descent.radiation.nodes); if (!m) { m = new Map(); qCache.set(w.descent.radiation.nodes, m); }
   const hit = m.get(id); if (hit) return hit;
   const n = w.descent.radiation.nodes.find(x => x.id === id), role = roleOf(w, id), size = n?.traits.size ?? 0.5, coh = n?.traits.cohesion ?? 0.5;
   // Where the lineage has a body and a chemistry grown from its genes (organism-phenotype.ts), what is in it is read from those; else the older trait-based draw.
   const ph = phenotypeOf(w, id);
-  if (ph?.chem) {
-    const c = ph.chem, hard = ph.s.support === 'mineralised' ? 0.8 : ph.s.support === 'fibrous' ? 0.6 : 0.2, tough = ph.s.surface === 'ridged' || ph.s.surface === 'scaled' || ph.s.surface === 'crusted' ? 0.2 : 0;
-    const fiber = c01(0.1 + 0.5 * hard + tough - (ph.s.store === 'root' || ph.s.store === 'stem' ? 0.2 : 0) - (ph.s.fruit === 'fleshy' ? 0.15 : 0)) * (role === 'plant' ? 1 : 0.5);
-    const q: Quality = { toxin: c01((c.toxic - 0.35) * 0.9), type: c.toxType, fiber, spoil: c01(0.05 + 0.35 * c.nutrient + 0.3 * c.sweet - 0.2 * hard) }; m.set(id, q); return q;
-  }
+  if (ph?.chem) { const q = qualityFrom(w, id, ph); m.set(id, q); return q; }
   const roll = h01(w, id, 'tox'), t = h01(w, id, 'type');
   const toxin = role === 'plant' ? c01(0.5 * (1 - size) * (0.4 + 0.6 * roll)) : role === 'grub' ? 0.15 * roll : size < 0.3 ? 0.35 * roll : 0.05 * roll;
   const q: Quality = { toxin, type: t < 0.35 ? 'labile' : t < 0.65 ? 'soluble' : t < 0.9 ? 'surface' : 'stable', fiber: role === 'plant' ? c01(size * coh) : role === 'grub' ? 0.2 : 0.1, spoil: role === 'plant' ? 0.15 : c01(0.3 + 0.4 * (1 - size) + 0.2 * roll) };
@@ -87,7 +91,7 @@ export function choose(w: NativeCivilization, p: NativePerson, kind: string, r: 
 export interface Meal { method: Method; sick: boolean; dose: number; mult: number }
 /** Prepare and eat what was got. */
 export function prepare(w: NativeCivilization, p: NativePerson, kind: string, r: () => number): Meal {
-  const q = qualityOf(w, kind), m = choose(w, p, kind, r), ef = EFFECT[m];
+  const q = qualityOf(w, kind, p.siteId), m = choose(w, p, kind, r), ef = EFFECT[m];
   const dose = q.toxin * (1 - (ef.tox[q.type] ?? 0)) + 0.5 * q.spoil * (1 - ef.spoil) * 0.5;
   let sick = r() < dose * (1 - 0.8 * guardOf(p, `food:${kind}`)) * (PREP.SICK / 0.2);
   // At a mild dose of something that changes how one feels, the sickness that would have come is a high instead.

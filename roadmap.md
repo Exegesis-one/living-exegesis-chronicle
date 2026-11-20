@@ -579,3 +579,10 @@ Also: native-preparation qualityOf now reads the lineage's grown chemistry and b
 with food and what people say about it agree. That changes food outcomes, so worlds need a rebake before baked histories match.
 Open: varieties are not yet what people eat in the sim (qualityOf is still per lineage); selection by tending/breeding; gene flow by trade
 and carrying; named varieties ("the valley sort"); sites' allele frequencies are smooth fields, not histories of founding.
+
+### Update: selection by tending
+SiteEco.tend[kind] = { e: meals taken, h: meals that sickened } (native-ecology.ts tendNote, from gathering and hunting). organism-population
+reads it: the more is tended the stronger the pull on the site's segregating loci toward what feeds (nutrient, sweet), away from what harms
+(toxic, weighted by the harm rate) and bitter, and toward size. qualityOf(w, id, siteId) is the variety tended there, and prepare() uses it,
+so the loop closes: sickness -> selection -> milder variety -> less sickness. Rates (TEND .6, TEND_SCALE 60) are uncalibrated posits.
+Needs a rebake: baked histories predate both per-site quality and tending.

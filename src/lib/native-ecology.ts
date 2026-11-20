@@ -44,7 +44,10 @@ export interface SiteEco {
   depl?: Record<string, number>;
   /** Wildfires seen here (set by dry, hot, fuel-rich weather) and when the last one was. */
   fires?: number; lastFire?: number;
+  /** What has been tended here, per kind: meals taken (effort) and meals that sickened (harm). What people go on gathering and what hurts them select the local variety (organism-population.ts). */
+  tend?: Record<string, { e: number; h: number }>;
 }
+export function tendNote(e: SiteEco, kind: string, sick: boolean) { const t = ((e.tend ??= {})[kind] ??= { e: 0, h: 0 }); t.e++; if (sick) t.h++; }
 export interface Ecology { skilled?: true; tick: number; sites: Record<string, SiteEco>; stats: { thirst: number; ill: number; gathers: number; hunts: number; hurts: number; hungry: number } }
 
 /** Steps between ecology updates (one spell of weather). */
@@ -119,7 +122,7 @@ function begin(w: NativeCivilization): Ecology {
 }
 export function cloneEco(e: Ecology | undefined): Ecology | undefined {
   if (!e) return undefined;
-  return { ...(e.skilled ? { skilled: true as const } : {}), tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
+  return { ...(e.skilled ? { skilled: true as const } : {}), tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, ...(v.tend ? { tend: Object.fromEntries(Object.entries(v.tend).map(([a, b]) => [a, { ...b }])) } : {}), access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
 }
 
 /** Advance rain, soil, runoff, contamination and the food web to the present tick, one spell at a time. */
@@ -208,14 +211,14 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
       const dep = (e.depl ??= {}), found = c01(0.25 + 1.1 * e.plants) * (1 - (dep[tgt] ?? 0)) * (0.7 + 0.5 * man);
       if (r() >= found) { tried(w, p, tgt, false, false); return 0.05; }
       dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.03); e.plants = r4(c01(e.plants - 0.004));
-      const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal?.sick) { poisoned(w, p, tgt, meal.dose, eco); tried(w, p, tgt, false, false); return 0.05; }
+      const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt, meal.dose, eco); tried(w, p, tgt, false, false); return 0.05; }
       tried(w, p, tgt, true, true); return (0.25 + 1.0 * e.plants) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1);
     }
     e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
   }
   e.hunted++; eco.stats.hunts++;
   const dep = (e.depl ??= {}), seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb) * (1 - (dep[tgt] ?? 0)) : 1;
-  if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
+  if (r() < (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); }
