@@ -7,7 +7,7 @@
 import { hash } from './library';
 import type { NativeCivilization } from './native-civilization';
 
-export const RANGE = { HOLD: 0.15, REACH: 0.1, LAMBDA: 0.3, SIGMA: 0.14, FLEX: 0.3 };
+export const RANGE = { off: false, HOLD: 0.15, REACH: 0.1, LAMBDA: 0.3, SIGMA: 0.14, FLEX: 0.3 };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 /** The height of a place, 0 (low and wet) to 1 (high and dry): the same field native-ecology.ts reads. */
 export function heightAt(w: NativeCivilization, s: { x: number; y: number; id: string }): number {

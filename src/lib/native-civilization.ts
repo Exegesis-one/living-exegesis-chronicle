@@ -20,7 +20,7 @@ import { inscribe } from './native-fold';
 const INSCRIBE_AT = 30000, INSCRIBE_KEEP = 2048;
 import { cloneMem, recallOrForget, touch, link, SAL_FIRST as SAL_FIRST_, SAL_MISREAD as SAL_MISREAD_, SAL_PLAIN as SAL_PLAIN_ } from './native-memory';
 import { hash, rng } from './library';
-import { rangesOf } from './native-range';
+import { rangesOf, RANGE } from './native-range';
 import { globCascade } from './glob-cascade';
 import type { EcologicalNode } from './descent-types';
 import type { SemanticOntologyGraph } from './ontology-types';
@@ -274,7 +274,7 @@ function baseConcepts(w: NativeCivilization): Map<string, NativeConcept> {
   if (!w.sites.length) return map;
   const add = (c: NativeConcept) => { const old = map.get(c.id); if (old) old.siteIds = [...new Set([...old.siteIds, ...c.siteIds])]; else map.set(c.id, c); };
   const byId = new Map(d.radiation.nodes.map(n => [n.id, n]));
-  const ranges = rangesOf(w); // where each kind lives follows from where its ancestors could spread and what suits it (native-range.ts)
+  const ranges = RANGE.off ? new Map<string, string[]>() : rangesOf(w); // where each kind lives follows from where its ancestors could spread and what suits it (native-range.ts)
   const dwell = (id: string) => w.sites.find(s => s.ecologyId === id) ?? w.sites[hash(`${d.seed}:dwell:${id}`) % w.sites.length];
   for (const n of d.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche !== 'virus')) {
     const where = ranges.get(n.id), site = (where?.[0] ? w.sites.find(x => x.id === where[0]) : undefined) ?? dwell(n.id), word = traitWord(n);
