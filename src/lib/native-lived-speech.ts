@@ -1,4 +1,5 @@
 // Read-time speech planning: personal stakes and exact accessible contacts, never new history.
+import { communalLore } from './native-lore';
 import type { AccountSegment, NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { embodiedReferentPhrase, nativeConcepts } from './native-civilization';
 import { deedAccounts, type DeedAccount } from './native-deed-testimony';
@@ -51,9 +52,13 @@ function stakeSpeech(w: NativeCivilization, p: NativePerson, a: DeedAccount): Li
 
 export function livedOpening(w: NativeCivilization, p: NativePerson, variant = 0): LivedSpeech | undefined {
   const stakes = personalAccounts(w, p), a = stakes[Math.max(0, Math.floor(variant)) % Math.max(1, stakes.length)];
-  if (a) return stakeSpeech(w, p, a);
-  const e = ownContacts(w, p).at(-1);
-  return e ? contactSpeech(w, p, e) : undefined;
+  const e = a ? undefined : ownContacts(w, p).at(-1);
+  const base = a ? stakeSpeech(w, p, a) : e ? contactSpeech(w, p, e) : undefined;
+  // The first telling carries what the whole place tells, once its record has grown that far (native-lore.ts).
+  const lore = variant === 0 && base ? communalLore(w, p, / died, /.test(base.text) ? ['precedent'] : []) : undefined;
+  if (!base || !lore) return base;
+  const tail = linkedSpeech(w, lore.text, lore.ids);
+  return { segments: [...base.segments, { text: ' ' }, ...tail.segments], text: `${base.text} ${tail.text}`, sourceIds: [...base.sourceIds, ...tail.sourceIds] };
 }
 
 export const ownContacts = (w: NativeCivilization, p: NativePerson) => w.episodes.filter(e => (e.actor === p.id || e.listener === p.id) && e.tick <= (p.diedAt ?? w.ticks)).sort((a, b) => a.tick - b.tick);

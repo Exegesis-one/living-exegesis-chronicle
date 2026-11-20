@@ -56,10 +56,16 @@ for (const seed of seeds) {
   const t0 = Date.now();
   let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
   if (w.descent.faults.length) { console.log(`seed ${seed}: faulted, skipped`); continue; }
+  // With --ticks, keep the deepest snapshot that was ready on the way, so a long history is never thrown away for one late unready moment.
+  let deepest: typeof w | undefined;
   for (let done = 0; done < Math.max(24000, target); done += 512) {
-    if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready) break;
+    const ready = w.ticks >= 4000 && nativeReadiness(w, { quick: true }).ready;
+    if (ready && nativeReadiness(w).ready) deepest = w;
+    if (ready && w.ticks >= target) break;
+    if (target && w.ticks >= target) break;
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
   }
+  if (!nativeReadiness(w).ready && deepest) w = deepest;
   if (!nativeReadiness(w).ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
