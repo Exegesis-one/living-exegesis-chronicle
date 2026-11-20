@@ -44,7 +44,7 @@ import { ERRAND } from '../src/lib/native-errand';
 import { TASTE } from '../src/lib/native-taste';
 import { CRAFT } from '../src/lib/native-craft';
 import { mapSnapshot } from '../src/lib/native-map';
-import { DISCOURSE } from '../src/lib/native-discourse';
+import { DISCOURSE, JEST } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
@@ -77,6 +77,12 @@ for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
   const causes = new Map<string, Map<string, number>>(); for (const p of live) for (const x of p.etiologies ?? []) { const m = causes.get(x.practiceId) ?? causes.set(x.practiceId, new Map()).get(x.practiceId)!; const k = `${x.causeKind}:${x.causeId}`; m.set(k, (m.get(k) ?? 0) + 1); }
   const multi = [...causes.values()].filter(m => m.size > 1).length;
   console.log(`SITES ${perSite}`); console.log(`mean pairwise Jaccard of known referents ${(jac.reduce((a, b) => a + b, 0) / (jac.length || 1)).toFixed(2)}; visits ${away}/${w.episodes.length}; practices with etiology ${causes.size}, with rival causes ${multi}; received tellings ${live.reduce((a, p) => a + p.stories.filter(s => s.kind === 'received').length, 0)}`);
+}
+{
+  const { discourseReport, jestReport } = await import('../src/lib/native-discourse');
+  const d = discourseReport(w), j = jestReport(w);
+  console.log(`DISCOURSE settled ${d.settled} groups ${d.groups.map(g => `${g.id}:${g.agree.toFixed(2)}`).join(' ')}`);
+  console.log(`JESTS tries ${j.tries} landed ${j.landed}; by listener ${JSON.stringify(j.byListener)}; moves ${Object.entries(j.moves).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(' ')}`);
 }
 if (process.env.TEST) {
   const { storyOf, tellStory } = await import('../src/lib/native-story');

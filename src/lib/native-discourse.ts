@@ -14,6 +14,15 @@ import { note } from './native-log';
 /** Off until the world runs the systems that give people things to talk about (native-systems.ts). */
 export const DISCOURSE = { on: false, /** admit a world only once its conventions have settled and its ladder reaches the top (baking sets this) */ gate: false };
 export const DISC = { CHANCE: 0.5, EXPLORE: 0.15, IMITATE: 0.5, OVERHEAR: 0.3, INHERIT: 0.5, INHERIT_CAP: 6, SETTLED_N: 6, SETTLED_AGREE: 0.6, SETTLED_GROUPS: 3, SETTLED_HOLDERS: 4, NEWS_WINDOW: 800, WARM: 0.08, SHARP: 3, CONFORM: 0.12 };
+/**
+ * Comedy as a language game (an engine hypothesis, the benign-violation account of humour): a jest is a deliberate violation of the
+ * opening both she and her listener lean on, and it works when (1) the listener holds that convention firmly enough to notice the break,
+ * (2) the violation is neither trivial nor so far off it only misfits, and (3) nobody is pressed (hungry or hurt). There is no funny
+ * score: all three are read from the two people. A jest that lands is laughed at (a little warmth both ways), the listener takes the
+ * subverted move into her own leanings once, and the speaker learns which subversions work with which kind of listener; one that does not
+ * costs a little warmth. Whether the subverted form lasts is left to the same selection as every other move (it must also serve).
+ */
+export const JEST = { on: false, RATE: 0.05, LEAN: 0.55, SAFE: 0.3, LAUGH: 0.03, COST: 0.005 };
 export const OPENINGS = ['body', 'food', 'kin', 'where', 'news', 'name', 'quiet'] as const;
 export const GLOSSES = ['presume', 'symbol', 'relation', 'deed', 'place', 'member'] as const;
 export type Opening = typeof OPENINGS[number]; export type Gloss = typeof GLOSSES[number];
@@ -72,12 +81,33 @@ export function converse(w: NativeCivilization, a: NativePerson, b: NativePerson
   const c = listenerKind(w, a, b), open = choose(a, c, 'open', OPENINGS, r), win = r() < openingFit(w, a, b, c)[open];
   learn(w, a, key(c, 'open', open), win); conform(w, a, b, c, r);
   if (win) { (w.affinity ??= {})[`${b.id}>${a.id}`] = (aff(w, b.id, a.id) ?? 0) + 0.01; (w.affinity)[`${a.id}>${b.id}`] = (aff(w, a.id, b.id) ?? 0) + 0.01; }
+  jest(w, a, b, r);
   // A name to pass on: sometimes one both know, sometimes one only she knows.
   const mine = Object.keys(a.known), known = r() < 0.5 && mine.some(k => b.known[k]);
   if (!mine.length || (!known && !mine.some(k => !b.known[k]))) { overhear(w, a, b, c, 'open', open, win, r); return; }
   const gl = choose(a, c, known ? 'known' : 'unknown', GLOSSES, r), gwin = r() < glossFit(w, a, b, known)[gl];
   learn(w, a, key(c, known ? 'known' : 'unknown', gl), gwin);
   overhear(w, a, b, c, 'open', open, win, r); overhear(w, a, b, c, known ? 'known' : 'unknown', gl, gwin, r);
+}
+/** A jest at a kin or familiar listener, about a convention both hold (see JEST). */
+function jest(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => number) {
+  if (!JEST.on || r() >= JEST.RATE) return;
+  const c = listenerKind(w, a, b); if (c !== 'kin' && c !== 'familiar') return;
+  const cb = listenerKind(w, b, a), mine = habitOf(a, c, 'open', OPENINGS), theirs = habitOf(b, cb, 'open', OPENINGS);
+  if (!mine || mine.lean < JEST.LEAN || !theirs || theirs.lean < JEST.LEAN) return; // a convention to subvert, held by both
+  const move = choose(a, c, 'jest', OPENINGS.filter(m => m !== theirs.move), r), d = 1 - openingFit(w, a, b, c)[move];
+  const safe = clamp(1 - Math.max(hunger(b), 1 - (b.health ?? 1)) / JEST.SAFE), ok = r() < theirs.lean * d * safe * (1 - d) * 4;
+  learn(w, a, key(c, 'jest', move), ok);
+  const wa = aff(w, a.id, b.id) ?? 0, wb = aff(w, b.id, a.id) ?? 0, aw = (w.affinity ??= {});
+  if (ok) { learn(w, b, key(cb, 'open', move), true); aw[`${a.id}>${b.id}`] = wa + JEST.LAUGH; aw[`${b.id}>${a.id}`] = wb + JEST.LAUGH; }
+  else aw[`${b.id}>${a.id}`] = wb - JEST.COST;
+}
+/** How much of the world's talk is jesting, and what it did: tries and landings by listener, and the subversions that landed. */
+export function jestReport(w: NativeCivilization): { tries: number; landed: number; byListener: Record<string, { n: number; ok: number }>; moves: Record<string, { n: number; ok: number }> } {
+  const byListener: Record<string, { n: number; ok: number }> = {}, moves: Record<string, { n: number; ok: number }> = {}; let tries = 0, landed = 0;
+  for (const p of w.people) for (const [k, g] of Object.entries(p.disc ?? {})) { const [c, group, m] = k.split(':'); if (group !== 'jest') continue; tries += g.n; landed += g.ok;
+    const l = (byListener[c!] ??= { n: 0, ok: 0 }); l.n += g.n; l.ok += g.ok; const v = (moves[m!] ??= { n: 0, ok: 0 }); v.n += g.n; v.ok += g.ok; }
+  return { tries, landed, byListener, moves };
 }
 /** What the listener and any children about take from seeing it work: they lean toward it too, as if they had done it. */
 function overhear(w: NativeCivilization, a: NativePerson, b: NativePerson, c: Listener, group: string, move: string, win: boolean, r: () => number) {
