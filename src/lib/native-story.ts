@@ -10,13 +10,14 @@ import { referentName } from './native-musing';
 import { troublesOf } from './native-preparation';
 import { grudgeOf } from './native-grievance';
 import { theoryOf, type Frame } from './native-theory';
-import { turn, gramOf, idiom, ren } from './native-idiom';
+import { turn, gramOf, idiom, ren, frameClause } from './native-idiom';
 import { hash } from './library';
+import { LEARNING_PERIOD } from './native-power';
 import { juvenile } from './native-grammar';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
-export interface Beat { tick: number; kind: string; text: string; weight: number; frame?: Frame; links?: Link[]; alt?: { child?: string; elder?: string } }
+export interface Beat { ord?: number; tick: number; kind: string; text: string; weight: number; frame?: Frame; links?: Link[]; alt?: { child?: string; elder?: string } }
 export type Stage = 'story' | 'scar' | 'theory';
 /** A child tells what she saw; one who has lived through wounds tells who did it; one whose frame has laden tells the rule. */
 export const stageOf = (w: NativeCivilization, p: NativePerson): Stage => juvenile(p, w.ticks) ? 'story' : theoryOf(w, p).mature ? 'theory' : 'scar';
@@ -32,16 +33,14 @@ const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.sta
 
 /** A plain clause arranged the way her people arrange one: the order of doer, doing and thing; the place before or after; the doer left out where her speech leaves it out; and her own choice among the words for the doing. */
 const LEX: Record<string, string[]> = {
-  first: ['first came upon', 'first found', 'first met with', 'first took up'], sleep: ['sleep', 'lie down', 'keep my bed'], raised: ['raised', 'reared', 'brought up', 'kept and fed'],
-  taught: ['showed', 'taught'], chose: ['chose to live among one another', 'took up one hearth', 'set up together', 'agreed to share a fire'],
+  first: ['first came upon', 'first found', 'first met with', 'first took up'], sleep: ['sleep', 'lie down', 'keep my bed'], raised: ['raised', 'reared', 'kept and fed'],
+  taught: ['showed me', 'taught me'], chose: ['chose to live among one another', 'took up one hearth', 'set up together', 'agreed to share a fire'],
   get: ['get', 'fetch', 'take', 'gather'],
 };
+const PRESENT = new Set(['sleep', 'get']);
 function say(w: NativeCivilization, p: NativePerson, key: string, c: { S?: string; V?: string; O?: string; at?: string }): string {
   const g = gramOf(w, p), pool = LEX[key], V = pool ? pool[idiom(w, p, `lex:${key}`, pool.length)]! : c.V ?? key;
-  const parts: Record<string, string> = { S: c.S === 'I' && g.drop === 2 ? '' : c.S ?? '', V, O: c.O ?? '' };
-  let t = g.order.split('').map(k => parts[k]).filter(Boolean).join(' ');
-  if (c.at) t = g.place === 1 ? `at ${c.at}, ${t}` : `${t} at ${c.at}`;
-  return t;
+  return frameClause(g, { S: c.S === 'I' && g.drop === 2 ? '' : c.S ?? '', V, ...(c.O ? { O: c.O } : {}) }, c.at, undefined, PRESENT.has(key));
 }
 const cap = (t: string) => t.replace(/^\S/, c => c.toUpperCase());
 
@@ -69,19 +68,35 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): St
     const d = [...(w.mores?.deeds ?? [])].filter(x => x.siteId === id && PAST[x.kind]).sort((a, b) => b.tick - a.tick)[0];
     if (d) { const heard = d.actor !== p.id && (p.bornAt ?? 0) > d.tick; add({ tick: d.tick, kind: 'deed', text: `${heard && d.actor !== p.id ? 'I am told that ' : ''}${ren(w, p, d.actor === p.id ? 'I' : who(w, d.actor), d.kind, undefined, d.motive, heard && d.actor !== p.id)}`, weight: 1.2, frame: 'person', links: d.actor === p.id ? [] : [link(`person:${d.actor}`, who(w, d.actor))], alt: { child: `${d.actor === p.id ? 'I' : `They say ${who(w, d.actor)}`} ${PAST[d.kind]} there`, ...(heard ? { elder: `Someone, before my time, ${PAST[d.kind]} there` } : {}) } }); }
   } else if (ref.startsWith('person:')) {
-    const id = ref.slice(7), name = who(w, id), o = w.people.find(x => x.id === id);
-    if (p.parentIds?.includes(id)) add({ tick: p.bornAt ?? 0, kind: 'kin', text: cap(say(w, p, 'raised', { S: name, O: 'me' })), weight: 1.3, frame: 'person' });
-    else if (o?.parentIds?.includes(p.id)) add({ tick: o.bornAt ?? 0, kind: 'kin', text: `${name} is my child`, weight: 1.3, frame: 'person' });
-    const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id)); if (bond) add({ tick: bond.tick, kind: 'bond', text: `${cap(say(w, p, 'chose', { S: `${name} and I` }))}${bond.endedAt ? ', and it ended' : ''}`, weight: 1.1, frame: 'person' });
-    const g = grudgeOf(p, id); if (g > 0.1) add({ tick: 0, kind: 'grudge', text: `I hold something against ${name} and have not put it down`, weight: 1 + g, frame: 'person' });
-    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) add({ tick: 0, kind: 'taught', text: cap(say(w, p, 'taught', { S: name, O: `me ${taught.slice(0, 2).join(' and ')}` })), weight: 1, frame: 'person' });
-    if (o) add({ tick: o.diedAt ?? 0, kind: 'where', text: o.diedAt !== undefined ? `${name} is dead${o.cause ? `, of ${o.cause === 'age' ? 'old age' : o.cause}` : ''}, and I was ${p.siteId === o.siteId ? 'there' : 'not there'}` : `${name} sleeps at ${siteOf(w, o.siteId)}`, weight: o.diedAt !== undefined ? 1.4 : 0.6, frame: 'person', links: [link(`place:${o.siteId}`, siteOf(w, o.siteId))] });
-    const d = (w.mores?.deeds ?? []).filter(x => PAST[x.kind] && ((x.actor === id && x.victims.includes(p.id)) || (x.actor === p.id && x.victims.includes(id)))).sort((a, b) => b.tick - a.tick)[0];
-    if (d) add({ tick: d.tick, kind: 'deed', text: d.actor === id ? `${name} ${PAST[d.kind]}, and it fell on me` : `I ${PAST[d.kind]}, and it fell on ${name}`, weight: 1.5, frame: 'person', links: [link(`place:${d.siteId}`, siteOf(w, d.siteId))] });
+    const id = ref.slice(7), name = who(w, id), o = w.people.find(x => x.id === id), L = (n: number, b: Beat) => add({ ...b, ord: n });
+    if (!o) return undefined;
+    // who they are to her
+    if (p.parentIds?.includes(id)) L(0, { tick: p.bornAt ?? 0, kind: 'kin', text: cap(say(w, p, 'raised', { S: name, O: 'me' })), weight: 1.3, frame: 'person' });
+    else if (o.parentIds?.includes(p.id)) L(0, { tick: o.bornAt ?? 0, kind: 'kin', text: `${name} is my child`, weight: 1.3, frame: 'person' });
+    else if (o.parentIds && p.parentIds?.some(x => o.parentIds!.includes(x))) L(0, { tick: 0, kind: 'kin', text: `${name} and I were raised by the same hands`, weight: 1.2, frame: 'person' });
+    const gap = (o.bornAt ?? -LEARNING_PERIOD) - (p.bornAt ?? -LEARNING_PERIOD); if (Math.abs(gap) > 1.5 * LEARNING_PERIOD) L(1, { tick: 0, kind: 'age', text: gap < 0 ? `${name} is of the generation before mine` : `${name} is of the generation after mine`, weight: 0.5, frame: 'person' });
+    const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id));
+    if (bond) L(2, { tick: bond.tick, kind: 'bond', text: `${cap(say(w, p, 'chose', { S: `${name} and I` }))}${bond.endedAt ? ', and it ended' : ''}`, weight: 1.1, frame: 'person' });
+    // what passed between them
+    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) L(3, { tick: 0, kind: 'taught', text: cap(say(w, p, 'taught', { S: name, O: taught.slice(0, 2).join(' and ') })), weight: 1, frame: 'person' });
+    const shown = Object.entries(o.learnt ?? {}).filter(([, v]) => v.from === p.id).map(([k]) => k); if (shown.length) L(3, { tick: 0, kind: 'taught', text: `I showed ${name} ${shown.slice(0, 2).join(' and ')}`, weight: 0.9, frame: 'person' });
+    const fed = p.expect?.[`by:${id}>fed`]; if (fed && fed.n >= 3) L(4, { tick: 0, kind: 'fed', text: `${name} fed me when I could not feed myself`, weight: 1.1, frame: 'person' });
+    const top = o.ledger && Object.entries(o.ledger).filter(([k, v]) => k.startsWith('life:') && v.fed > 0).sort((a, b) => b[1].n - a[1].n)[0]?.[0]; if (top) L(5, { tick: 0, kind: 'lives-on', text: `${name} lives mostly on ${refName(w, p, top)}`, weight: 0.6, frame: 'cause', links: [link(top, refName(w, p, top))] });
+    const kids = w.people.filter(x => x.parentIds?.includes(id) && x.id !== p.id), kin = kids.filter(x => x.diedAt === undefined); if (kids.length >= 2) L(6, { tick: 0, kind: 'kids', text: `${name} raised ${kids.length + (p.parentIds?.includes(id) ? 1 : 0)} children${p.parentIds?.includes(id) ? ', I among them' : ''}${kin.length ? `, of whom ${kin.slice(0, 2).map(x => x.name).join(' and ')} ${kin.length > 2 ? 'and others ' : ''}live` : ', none of whom live'}`, weight: 0.8, frame: 'person', links: kin.slice(0, 2).map(x => link(`person:${x.id}`, x.name)) });
+    const mate = (w.bonds ?? []).find(b => !b.endedAt && (b.a === id || b.b === id) && b.a !== p.id && b.b !== p.id); if (mate) { const mid = mate.a === id ? mate.b : mate.a; L(6, { tick: 0, kind: 'mate', text: `${name} keeps house with ${who(w, mid)}`, weight: 0.7, frame: 'person', links: [link(`person:${mid}`, who(w, mid))] }); }
+    // friction between them
+    const g = grudgeOf(p, id), theirs = grudgeOf(o, p.id);
+    if (g > 0.1) L(7, { tick: 0, kind: 'grudge', text: `I hold something against ${name} and have not put it down`, weight: 1 + g, frame: 'person' });
+    if (theirs > 0.1) L(7, { tick: 0, kind: 'theirs', text: `${name} holds something against me, and I know it`, weight: 1 + theirs, frame: 'person' });
+    const dd = (w.mores?.deeds ?? []).filter(x => PAST[x.kind] && ((x.actor === id && x.victims.includes(p.id)) || (x.actor === p.id && x.victims.includes(id)))).sort((a, b) => b.tick - a.tick)[0];
+    if (dd) L(8, { tick: dd.tick, kind: 'deed', text: dd.actor === id ? `${cap(ren(w, p, name, dd.kind, siteOf(w, dd.siteId), dd.motive))}, and it fell on me` : `${cap(ren(w, p, 'I', dd.kind, siteOf(w, dd.siteId), dd.motive))}, and it fell on ${name}`, weight: 1.5, frame: 'person', links: [link(`place:${dd.siteId}`, siteOf(w, dd.siteId))] });
+    else { const other = (w.mores?.deeds ?? []).filter(x => PAST[x.kind] && x.actor === id && x.found).sort((a, b) => b.tick - a.tick)[0]; if (other) L(8, { tick: other.tick, kind: 'deed', text: `${cap(ren(w, p, name, other.kind, siteOf(w, other.siteId), other.motive))}, though not against me`, weight: 1.1, frame: 'person', links: [link(`place:${other.siteId}`, siteOf(w, other.siteId))] }); }
+    // where they are now, or how they went
+    L(9, { tick: o.diedAt ?? 0, kind: 'where', text: o.diedAt !== undefined ? `${name} is dead${o.cause ? `, of ${o.cause === 'age' ? 'old age' : o.cause}` : ''}, and I was ${p.siteId === o.siteId ? 'there' : 'not there'}` : o.siteId === p.siteId ? `${name} sleeps at the same place I do` : `${name} sleeps at ${siteOf(w, o.siteId)}`, weight: o.diedAt !== undefined ? 1.4 : 0.6, frame: 'person', links: [link(`place:${o.siteId}`, siteOf(w, o.siteId))] });
   } else return undefined;
   if (!beats.length) add({ tick: 0, kind: 'little', text: `I have little to say of ${refName(w, p, ref)}; nothing has happened to me there that I would carry`, weight: 0.3 });
   // what she dwells on is what her frame makes important
-  const ranked = beats.map(b => ({ b, s: b.weight * (1 + (b.frame ? th.share[b.frame] : 0.3)) })).sort((x, y) => y.s - x.s).slice(0, 4).map(x => x.b).sort((a, b) => a.tick - b.tick);
+  const ranked = beats.map(b => ({ b, s: b.weight * (1 + (b.frame ? th.share[b.frame] : 0.3)) })).sort((x, y) => y.s - x.s).slice(0, ref.startsWith('person:') ? 6 : 4).map(x => x.b).sort((a, b) => a.ord !== undefined && b.ord !== undefined ? a.ord - b.ord : a.tick - b.tick);
   const links = [...new Map(ranked.flatMap(b => b.links ?? []).map(l => [l.ref, l] as const)).values()];
   return { ref, title: refName(w, p, ref), beats: ranked, links, frame: th.frame };
 }
@@ -94,9 +109,9 @@ const EXPLAIN: Record<Frame, ((n: string, kind: string) => string)[]> = {
 const STRAIN: [string, string][] = [[' There were times I took care and was hurt anyway, and I do not know what to make of that.', ' There were times I took care and was hurt anyway; those do not count against it.'], [' I was careful once and it did no good, and I have not forgotten that.', ' Once I was careful and was hurt; that was the exception.'], [' Care has failed me, and I keep that by me.', ' Care failed me at times, and I put that down to chance.']];
 /** The story as she would tell it: its beats, then her theory applied; a belief of hers that has failed is doubted if her frame is young, explained away if it is laden. */
 export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): string {
-  const th = theoryOf(w, p), stage = stageOf(w, p), r = (hash(`${p.id}:${st.ref}:explain`) % 100) / 100, body = st.beats.map(b => (stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text).join('. ');
+  const th = theoryOf(w, p), stage = stageOf(w, p), r = (hash(`${p.id}:${st.ref}:explain`) % 100) / 100, body = st.beats.map((b, i) => { const t = cap((stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text); return st.ref.startsWith('person:') && b.ord !== undefined && b.ord >= 7 && b.ord <= 8 && !st.beats.slice(0, i).some(x => (x.ord ?? 0) >= 7 && (x.ord ?? 0) <= 8) && i > 0 ? `Yet ${t.replace(/^[A-HJ-Z]/, c => c.toLowerCase())}` : t; }).join('. ');
   const line = turn(w, p, `explain:${th.frame}`, EXPLAIN[th.frame], r)(st.title, st.ref.startsWith('place:') ? 'place' : st.ref.startsWith('person:') ? 'person' : 'thing');
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
-  const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed' || b.kind === 'where' && b.weight > 1);
+  const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
   return bears && stage !== 'story' ? `${body}. ${line}.${strain}` : `${body}.`;
 }

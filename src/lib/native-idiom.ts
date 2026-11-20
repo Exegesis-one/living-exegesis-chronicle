@@ -40,7 +40,7 @@ export const CLOSE: Record<string, string[]> = {
 };
 export const NORM_FRAME: ((at: string, neg: string, bare: string) => string)[] = [
   (at, neg) => `At ${at} we ${neg}.`, (at, _n, bare) => `Here at ${at}, none of us will ${bare}.`, (at, _n, bare) => `It is not done at ${at}: ${bare}.`,
-  (at, _n, bare) => `At ${at}, to ${bare} is left undone.`, (at, _n, bare) => `Among us at ${at}: no ${bare}.`, (at, _n, bare) => `${at}: ${bare}? Never.`,
+  (at, _n, bare) => `At ${at}, to ${bare} is left undone.`, (at, _n, bare) => `Among us at ${at}, no one would ${bare}.`, (at, _n, bare) => `At ${at}, ${bare}? Never.`,
 ];
 export const MET_POOL: Record<string, string[]> = {
   ridicule: ['made light of it until it was felt', 'laughed at the doer until it stung', 'mocked the doer until the shame set in', 'teased it into shame'],
@@ -85,6 +85,17 @@ export function gramOf(w: NativeCivilization, p: NativePerson): Gram {
 const cap = (s: string) => s.replace(/^\S/, c => c.toUpperCase());
 const WHYS: Record<string, string[]> = { spite: ['out of spite', 'from spite', 'in spite'], careless: ['out of carelessness', 'for lack of care', 'carelessly'], want: ['for want of a mate', 'wanting a mate', 'from the want of a mate'], need: ['out of need', 'from need', 'being in need'], rank: ['to be above the rest', 'to stand over the others', 'for standing'] };
 const wordOf = (w: NativeCivilization, p: NativePerson, kind: Kind, k: 'v' | 'o'): any => { const pool = VERBS[kind][k] as any[]; return pool[idiom(w, p, `${k}:${kind}`, pool.length)]; };
+/** The same parts arranged as her people arrange them, rendered as English a reader can follow: the order of doer, doing and thing becomes the frame English has for it. Doer first reads plainly; thing first ("the water, I fouled") puts the thing in front as a topic; verb first becomes a cleft ("it was I who fouled the water"); a doer her speech leaves out is left out. */
+export function frameClause(g: Gram, c: { S?: string; V: string; O?: string }, at?: string, why?: string, present = false): string {
+  const S = c.S ?? '', O = c.O ?? '', VO = [c.V, O].filter(Boolean).join(' ');
+  let t: string;
+  if (g.order === 'VSO' && S) t = `it ${present ? 'is' : 'was'} ${S} who ${VO}`;
+  else if (g.objFirst && O && !/^(me|us|him|her|them)\b/.test(O)) t = S ? `${O}, ${S} ${c.V}` : `${O}, ${c.V}`;
+  else t = [S, VO].filter(Boolean).join(' ');
+  if (at) t = g.place === 1 ? `at ${at}, ${t}` : `${t} at ${at}`;
+  if (why) t = g.why === 1 ? `${why}, ${t}` : `${t}, ${why}`;
+  return t;
+}
 /** A deed as this person's people would put it: "I fouled the water at X, out of spite" in her order and words. mid: a clause inside a sentence (no capital). */
 export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: string, at?: string, motive?: string, mid = false, onMe = false): string {
   if (!(kind in VERBS)) return `${who} did something at ${at ?? 'here'}`;
@@ -93,18 +104,15 @@ export function ren(w: NativeCivilization, p: NativePerson, who: string, kind: s
   const g = gramOf(w, p);
   if (g.proc) { const pool = PROCS[kind as Kind], ev = pool[idiom(w, p, `proc:${kind}`, pool.length)]!; const t = `there was ${ev}${at ? ` at ${at}` : ''}, through ${who === 'I' ? 'me' : who}`; return mid ? t : cap(t); }
   const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[1], o = wordOf(w, p, kind as Kind, 'o') as string;
-  const subj = who === 'I' && g.drop === 2 ? '' : who, parts: Record<string, string> = { S: subj, V: v, O: o };
-  let s = g.order.split('').map(c => parts[c]).filter(Boolean).join(' ');
-  const why = motive && WHYS[motive] ? WHYS[motive]![idiom(w, p, `whyw:${motive}`, WHYS[motive]!.length)]! : '';
-  if (at) s = g.place === 1 ? `at ${at}, ${s}` : `${s} at ${at}`;
-  if (why) s = g.why === 1 ? `${why}, ${s}` : `${s}, ${why}`;
+  const subj = who === 'I' && g.drop === 2 ? '' : who, why = motive && WHYS[motive] ? WHYS[motive]![idiom(w, p, `whyw:${motive}`, WHYS[motive]!.length)]! : '';
+  const s = frameClause(g, { S: subj, V: v, O: o }, at, why);
   return mid ? s : cap(s);
 }
 /** What a place does not do, in a person's own arrangement: [full negated phrase after "we", the bare phrase]. */
 export function negVp(w: NativeCivilization, p: NativePerson, kind: string, fallback: string): { neg: string; bare: string } {
   if (!(kind in VERBS)) return { neg: `do not ${fallback}`, bare: fallback };
   const g = gramOf(w, p); if (g.proc) { const pool = PROCS[kind as Kind]; return { neg: `let there be no ${pool[idiom(w, p, `proc:${kind}`, pool.length)]!.replace(/^an? /, '')}`, bare: '' }; }
-  const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[0], o = wordOf(w, p, kind as Kind, 'o') as string, bare = g.objFirst ? `${o} ${v}` : `${v} ${o}`;
-  const neg = g.objFirst ? `${o} ${v} not` : [`do not ${v} ${o}`, `never ${v} ${o}`, `${v} not ${o}`, `will not ${v} ${o}`][g.neg]!;
-  return { neg, bare: g.objFirst ? '' : bare };
+  const v = (wordOf(w, p, kind as Kind, 'v') as [string, string])[0], o = wordOf(w, p, kind as Kind, 'o') as string, bare = `${v} ${o}`;
+  const neg = [`do not ${v} ${o}`, `never ${v} ${o}`, `would not ${v} ${o}`, `will not ${v} ${o}`][g.neg]!;
+  return { neg, bare };
 }
