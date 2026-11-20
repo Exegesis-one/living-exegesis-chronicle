@@ -12,11 +12,11 @@ import { affinity } from './native-reading';
 import { lensOf } from './native-inner';
 import { lemma } from './lexicon';
 
-export type Arc = 'cautionary' | 'villain' | 'full';
+export type Arc = 'cautionary' | 'villain' | 'full' | 'quest' | 'homecoming';
 export interface Schema { book: string; arc: Arc; n: number; lift: number; company: readonly (readonly [string, number, number])[] }
 const SCHEMAS: Schema[] = (reading as unknown as { id: string; schemas: Omit<Schema, 'book'>[] }[]).flatMap(b => b.schemas.map(s => ({ ...s, book: b.id })));
 /** What each kind of beat is, in the moves the books were read with (the words of the beat add to this). */
-const KIND_MOVE: Record<string, Move> = { harm: 'harm', fear: 'harm', grudge: 'wrong', theirs: 'wrong', fed: 'deed', taught: 'deed', trouble: 'warning' };
+const KIND_MOVE: Record<string, Move> = { harm: 'harm', fear: 'harm', grudge: 'wrong', theirs: 'wrong', fed: 'deed', taught: 'deed', trouble: 'warning', seek: 'quest', journey: 'quest', home: 'return' };
 export interface Beaty { kind: string; text: string; tick: number; ord?: number }
 /** The moves of a story, in the order it is told (the books' scenes were read in telling order too). */
 export function movesOf(beats: readonly Beaty[]): Move[][] {
@@ -28,10 +28,10 @@ const SPAN = 4;
 export function arcsIn(moves: Move[][]): Arc[] {
   const has = (i: number, m: Move) => moves[i]!.includes(m), after = (i: number, m: Move, from = i) => { for (let j = from + 1; j < moves.length && j <= from + SPAN; j++) if (has(j, m)) return j; return -1; };
   const out = new Set<Arc>();
-  moves.forEach((_, i) => { if (!has(i, 'harm')) return; if (after(i, 'warning') >= 0) out.add('cautionary'); const wr = after(i, 'wrong'); if (wr >= 0) { out.add('villain'); if (after(wr, 'deed') >= 0) out.add('full'); } });
+  moves.forEach((_, i) => { if (has(i, 'quest') && after(i, 'deed') >= 0) out.add('quest'); if (!has(i, 'harm')) return; if (after(i, 'return') >= 0) out.add('homecoming'); if (after(i, 'warning') >= 0) out.add('cautionary'); const wr = after(i, 'wrong'); if (wr >= 0) { out.add('villain'); if (after(wr, 'deed') >= 0) out.add('full'); } });
   return [...out];
 }
-export const ARC_SAY: Record<Arc, string> = { cautionary: 'someone is hurt, and a warning comes of it', villain: 'a harm is done, and then a wrong', full: 'a harm, then a wrong, and then a deed that answers it' };
+export const ARC_SAY: Record<Arc, string> = { cautionary: 'someone is hurt, and a warning comes of it', villain: 'a harm is done, and then a wrong', full: 'a harm, then a wrong, and then a deed that answers it', quest: 'someone sets out, and a deed comes of the going', homecoming: 'a harm, and then a mending or a return' };
 export interface Like { arc: Arc; schema: Schema; shared: string[] }
 /** The schema she holds that her story has the shape of, and the words of her story that keep company with it there. */
 export function likeTale(w: NativeCivilization, p: NativePerson, beats: readonly Beaty[]): Like | undefined {

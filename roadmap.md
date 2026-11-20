@@ -615,4 +615,5 @@ unmatched members); account words are few so most accounts map to nothing; first
 ## Narrative schemas (events and deeds, not just things)
 - build-reading.ts now records per book the arcs of moves across scenes (harm→warning, harm→wrong, harm→wrong→deed), their lift against shuffled scenes, and the words that keep company with each. Still no sentence from any book.
 - native-schema.ts: `movesOf` reads a story's beats in the order told (kind + the books' keyword rules; a death of old age is no harm), `arcsIn`, `likeTale` picks the schema she holds by book affinity × lift × shared company (open people recognise a shape sooner). `tellStory` closes with "It goes the way some tellings go: …" in plain words.
-- Open: only 3 arcs; contrast, reversal, reunion, quest, loss-and-return not yet; people/deed schemas not yet used to *choose* what she tells; shared-company clause is crude.
+- Added quest→deed and harm→return arcs (beats `quest`, `return`). Measured in the books they sit at chance (lift ≈1), so almost no one holds them: the keyword rules find no ordering there. Honest result; needs scene-level cues better than keywords before they mean anything.
+- Open: schemas do not yet choose what she tells; shared-company clause is crude.
