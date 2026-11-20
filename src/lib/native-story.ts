@@ -14,6 +14,7 @@ import { turn, gramOf, idiom, ren, frameClause } from './native-idiom';
 import { hash } from './library';
 import { LEARNING_PERIOD } from './native-power';
 import { juvenile } from './native-grammar';
+import { introPerson, introPlace, introFood } from './native-introduce';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -131,5 +132,6 @@ export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): st
   const line = turn(w, p, `explain:${th.frame}`, EXPLAIN[th.frame], r)(st.title, st.ref.startsWith('place:') ? 'place' : st.ref.startsWith('person:') ? 'person' : 'thing');
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
   const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
-  return bears && stage !== 'story' ? `${body}. ${line}.${strain}` : `${body}.`;
+  const intro = st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? introPlace(w, p, st.ref.slice(6)) : introFood(st.title);
+  return `${intro} ${bears && stage !== 'story' ? `${body}. ${line}.${strain}` : `${body}.`}`;
 }
