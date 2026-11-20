@@ -49,6 +49,15 @@ const pick = <T,>(k: string, a: T[]): T => {
   if (chosen === undefined) throw new Error('A story phrase requires a nonempty pool');
   return chosen;
 };
+const NEG = new Set(['grudge', 'theirs', 'deed']);
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+/** What is on her mind now, from how her body and days are going: it lifts the kinds of beat that bear on it. */
+function pressing(p: NativePerson, now: number): { hurt: number; hunger: number; kind: Record<string, number> } {
+  const hunger = clamp01((0.5 - (p.store ?? 0.5)) / 0.5), hurt = clamp01((1 - (p.health ?? 1)) * 0.7 + Math.max(0, -(p.mood ?? 0)) * 0.5);
+  const grief = clamp01(p.resent ?? 0), guilt = clamp01(p.guilt ?? 0), tie = clamp01(p.attach ?? 0.5), parent = p.lastBirth !== undefined && now - p.lastBirth < 400 ? 1 : 0;
+  return { hurt, hunger, kind: { fed: 1 + 2.5 * hunger + 0.6 * tie, 'lives-on': 1 + 2.5 * hunger, taught: 1 + 0.8 * tie + 0.6 * (p.trials ?? 0), bond: 1 + 0.8 * tie, kids: 1 + 1.6 * parent + 0.4 * tie, mate: 1 + 0.5 * tie, age: 1,
+    grudge: 1 + 2 * grief + 1.2 * hurt, theirs: 1 + 1.2 * guilt + 0.8 * hurt, deed: 1 + 1.4 * hurt + 1.6 * guilt + 1.2 * grief, harm: 1 + 1.6 * hurt + 1.5 * hunger, fear: 1 + 1.4 * hurt, where: 1 + 1.2 * hurt + 0.8 * tie } };
+}
 export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): Story | undefined {
   const th = theoryOf(w, p), beats: Beat[] = [], add = (b: Beat) => beats.push(b);
   const blamed = (said: string, truth: string) => said.startsWith('place:') ? { f: 'place' as Frame, l: link(said, siteOf(w, said.slice(6))), t: `the ground at ${siteOf(w, said.slice(6))}` } : said.startsWith('person:') ? { f: 'person' as Frame, l: link(said, who(w, said.slice(7))), t: who(w, said.slice(7)) } : { f: 'cause' as Frame, l: undefined, t: `the ${truth.replace(/^food:/, '').startsWith('life:') ? 'food itself' : truth}` };
@@ -101,7 +110,11 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string): St
   } else return undefined;
   if (!beats.length) add({ tick: 0, kind: 'little', text: `I have little to say of ${refName(w, p, ref)}; nothing has happened to me there that I would carry`, weight: 0.3 });
   // what she dwells on is what her frame makes important
-  const ranked = beats.map(b => ({ b, s: b.weight * (1 + (b.frame ? th.share[b.frame] : 0.3)) })).sort((x, y) => y.s - x.s).slice(0, ref.startsWith('person:') ? 6 : 4).map(x => x.b).sort((a, b) => a.ord !== undefined && b.ord !== undefined ? a.ord - b.ord : a.tick - b.tick);
+  const now = (w as unknown as { ticks: number }).ticks, P = pressing(p, now), fel = p.felt?.[ref], arousal = clamp01(P.hurt * 0.6 + P.hunger * 0.5 + (fel ? Math.min(1, fel.q.reduce((a, x) => a + Math.abs(x), 0) / 2) * 0.4 : 0));
+  const scored = beats.map(b => ({ b, s: b.weight * (1 + (b.frame ? th.share[b.frame] : 0.3)) * (P.kind[b.kind] ?? 1) * (b.tick > 0 ? 1 + 1.2 * Math.exp(-Math.max(0, now - b.tick) / 600) : 1) * (0.85 + 0.3 * ((hash(`${p.id}:${ref}:${b.kind}:${b.tick}`) % 100) / 100)) })).sort((x, y) => y.s - x.s);
+  // what presses decides how much she says: the aroused fix on the one thing; the easy range over several
+  const cap_ = ref.startsWith('person:') ? 5 : 4, keep = Math.max(1, Math.round(cap_ - arousal * (cap_ - 1.5))), top = scored[0]?.s ?? 1;
+  const ranked = scored.filter((x, i) => i < keep && (i === 0 || x.s > 0.45 * top)).map(x => x.b);
   const links = [...new Map(ranked.flatMap(b => b.links ?? []).map(l => [l.ref, l] as const)).values()];
   return { ref, title: refName(w, p, ref), beats: ranked, links, frame: th.frame };
 }
@@ -114,7 +127,7 @@ const EXPLAIN: Record<Frame, ((n: string, kind: string) => string)[]> = {
 const STRAIN: [string, string][] = [[' There were times I took care and was hurt anyway, and I do not know what to make of that.', ' There were times I took care and was hurt anyway; those do not count against it.'], [' I was careful once and it did no good, and I have not forgotten that.', ' Once I was careful and was hurt; that was the exception.'], [' Care has failed me, and I keep that by me.', ' Care failed me at times, and I put that down to chance.']];
 /** The story as she would tell it: its beats, then her theory applied; a belief of hers that has failed is doubted if her frame is young, explained away if it is laden. */
 export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): string {
-  const th = theoryOf(w, p), stage = stageOf(w, p), r = (hash(`${p.id}:${st.ref}:explain`) % 100) / 100, body = st.beats.map((b, i) => { const t = cap((stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text); return st.ref.startsWith('person:') && b.ord !== undefined && b.ord >= 7 && b.ord <= 8 && !st.beats.slice(0, i).some(x => (x.ord ?? 0) >= 7 && (x.ord ?? 0) <= 8) && i > 0 ? `Yet ${t.replace(/^(?!I\b)[A-Z]/, c => c.toLowerCase())}` : t; }).join('. ');
+  const th = theoryOf(w, p), stage = stageOf(w, p), r = (hash(`${p.id}:${st.ref}:explain`) % 100) / 100, body = st.beats.map((b, i) => { const t = cap((stage === 'story' ? b.alt?.child : stage === 'theory' ? b.alt?.elder : undefined) ?? b.text); return st.ref.startsWith('person:') && NEG.has(b.kind) && i > 0 && st.beats.slice(0, i).every(x => !NEG.has(x.kind)) && st.beats.slice(0, i).some(x => ['bond', 'taught', 'fed', 'kids'].includes(x.kind)) ? `Yet ${t.replace(/^(?!I\b)[A-Z]/, c => c.toLowerCase())}` : t; }).join('. ');
   const line = turn(w, p, `explain:${th.frame}`, EXPLAIN[th.frame], r)(st.title, st.ref.startsWith('place:') ? 'place' : st.ref.startsWith('person:') ? 'person' : 'thing');
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
   const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
