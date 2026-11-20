@@ -82,7 +82,7 @@ function allowed(ch: Char, st: string, c: Ctx): boolean {
 // compounds. Each locus is an enzyme that turns one compound into another; a lineage makes what its enzymes (at the weight of their genes)
 // can reach from the feedstock. What it smells of, how it tastes, whether it poisons and what colour it is are read from that mix.
 const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as const;
-export interface Compound { i: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number] }
+export interface Compound { i: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
 const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
 const compoundsCache = new WeakMap<object, Compound[]>();
 export function compoundsOf(w: NativeCivilization): Compound[] {
@@ -90,10 +90,10 @@ export function compoundsOf(w: NativeCivilization): Compound[] {
   c = Array.from({ length: N_CMP }, (_, i) => {
     const r = u(sd, 'cmp', i, 'odor') * (ODORS.length + Object.values(tilt).reduce((a, x) => a + (x ?? 0), 0)); let odor: Compound['odor'] = ODORS[Math.floor(u(sd, 'cmp', i, 'odor0') * ODORS.length)]!, acc = 0;
     for (const o of ODORS) { acc += 1 + (tilt[o] ?? 0); if (r < acc) { odor = o; break; } }
-    return { i, volatile: u(sd, 'cmp', i, 'vol') ** 1.5, bitter: u(sd, 'cmp', i, 'bit') ** 2, sweet: u(sd, 'cmp', i, 'swe') ** 2, toxic: u(sd, 'cmp', i, 'tox') ** 3, nutrient: u(sd, 'cmp', i, 'nut'), pigment: u(sd, 'cmp', i, 'pig') ** 2, hue: Math.floor(u(sd, 'cmp', i, 'hue') * 5), odor };
+    return { i, volatile: u(sd, 'cmp', i, 'vol') ** 1.5, bitter: (0.55 * u(sd, 'cmp', i, 'bit') + 0.45 * u(sd, 'cmp', i, 'tox')) ** 2, sweet: u(sd, 'cmp', i, 'swe') ** 2, toxic: u(sd, 'cmp', i, 'tox') ** 3, nutrient: u(sd, 'cmp', i, 'nut'), pigment: u(sd, 'cmp', i, 'pig') ** 2, hue: Math.floor(u(sd, 'cmp', i, 'hue') * 5), odor, stab: (['labile', 'soluble', 'surface', 'stable'] as const)[Math.floor(u(sd, 'cmp', i, 'stab') * 4)]! };
   }); compoundsCache.set(w.descent.pav, c); return c;
 }
-export interface Chem { scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
+export interface Chem { toxType: Compound['stab']; scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
 function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): Chem {
   const sd = w.descent.seed, cs = compoundsOf(w), conc = new Float64Array(N_CMP), mat = w.descent.pav.mineralPrecipitation;
   for (let k = 0; k < 4; k++) conc[Math.floor(u(sd, 'feed', k, mat) * N_CMP)] = 1; // what the environment supplies
@@ -105,7 +105,8 @@ function chemistry(w: NativeCivilization, genes: readonly G[], maker: boolean): 
   for (let round = 0; round < 8; round++) { const add = new Float64Array(N_CMP); for (const e of enz) if (conc[e.a]! > 0.01) add[e.b]! += 0.5 * (e.w / Math.max(1, eaters[e.a]!)) * conc[e.a]!; for (let i = 0; i < N_CMP; i++) conc[i] = Math.min(2, conc[i]! * 0.85 + add[i]!); }
   const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;
   const scentOf = cs.map(c => ({ c, v: c.volatile * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!, hueOf = cs.map(c => ({ c, v: c.pigment * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
-  return { scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, sum(c => c.toxic) / tot * 1.6), nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
+  const toxOf = cs.map(c => ({ c, v: c.toxic * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
+  return { toxType: toxOf.c.stab, scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, sum(c => c.toxic) / tot * 1.6), nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
 }
 
 const cache = new WeakMap<object, Map<string, Phenotype>>();
@@ -142,6 +143,11 @@ export function phenotypes(w: NativeCivilization): Map<string, Phenotype> {
     const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
     m.set(n.id, { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem });
   }
+  // Raw mixes are near each other (most loci are shared). What a person tastes is how a lineage stands against the rest of its world, so each
+  // reading is centred on this world's median and widened.
+  const keys = ['bitter', 'sweet', 'toxic', 'nutrient'] as const, med = new Map<string, Record<typeof keys[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
+  for (const g of ['maker', 'other']) { const r = {} as Record<typeof keys[number], number>; for (const k of keys) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }
+  for (const n of nodes) { const p = m.get(n.id); if (p?.chem) { const r = med.get(n.niche === 'harvester' ? 'maker' : 'other')!; for (const k of keys) p.chem[k] = Math.max(0, Math.min(1, 0.5 + 3 * (p.chem[k] - r[k]))); } }
   cache.set(nodes, m); return m;
 }
 export const phenotypeOf = (w: NativeCivilization, id: string) => phenotypes(w).get(id);

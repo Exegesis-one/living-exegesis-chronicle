@@ -8,6 +8,7 @@
 // world has until one is recorded). She tries a way, is made sick or is not, and keeps what she learned for that kind;
 // she leans toward what has worked for her and, less, toward what her neighbours do with the same kind, and sometimes
 // tries something new. The sickness is a harm with its cause, so it can be told. Rates are bounded engine posits.
+import { phenotypeOf } from './organism-phenotype';
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { guardOf } from './native-expect';
@@ -46,6 +47,13 @@ export function qualityOf(w: NativeCivilization, id: string): Quality {
   let m = qCache.get(w.descent.radiation.nodes); if (!m) { m = new Map(); qCache.set(w.descent.radiation.nodes, m); }
   const hit = m.get(id); if (hit) return hit;
   const n = w.descent.radiation.nodes.find(x => x.id === id), role = roleOf(w, id), size = n?.traits.size ?? 0.5, coh = n?.traits.cohesion ?? 0.5;
+  // Where the lineage has a body and a chemistry grown from its genes (organism-phenotype.ts), what is in it is read from those; else the older trait-based draw.
+  const ph = phenotypeOf(w, id);
+  if (ph?.chem) {
+    const c = ph.chem, hard = ph.s.support === 'mineralised' ? 0.8 : ph.s.support === 'fibrous' ? 0.6 : 0.2, tough = ph.s.surface === 'ridged' || ph.s.surface === 'scaled' || ph.s.surface === 'crusted' ? 0.2 : 0;
+    const fiber = c01(0.1 + 0.5 * hard + tough - (ph.s.store === 'root' || ph.s.store === 'stem' ? 0.2 : 0) - (ph.s.fruit === 'fleshy' ? 0.15 : 0)) * (role === 'plant' ? 1 : 0.5);
+    const q: Quality = { toxin: c01((c.toxic - 0.35) * 0.9), type: c.toxType, fiber, spoil: c01(0.05 + 0.35 * c.nutrient + 0.3 * c.sweet - 0.2 * hard) }; m.set(id, q); return q;
+  }
   const roll = h01(w, id, 'tox'), t = h01(w, id, 'type');
   const toxin = role === 'plant' ? c01(0.5 * (1 - size) * (0.4 + 0.6 * roll)) : role === 'grub' ? 0.15 * roll : size < 0.3 ? 0.35 * roll : 0.05 * roll;
   const q: Quality = { toxin, type: t < 0.35 ? 'labile' : t < 0.65 ? 'soluble' : t < 0.9 ? 'surface' : 'stable', fiber: role === 'plant' ? c01(size * coh) : role === 'grub' ? 0.2 : 0.1, spoil: role === 'plant' ? 0.15 : c01(0.3 + 0.4 * (1 - size) + 0.2 * roll) };

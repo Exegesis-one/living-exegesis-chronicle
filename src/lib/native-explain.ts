@@ -146,7 +146,7 @@ export function lookOf(w: NativeCivilization, p: NativePerson, ref: string): Loo
   if (ph.chem && handled > 0.15 && u('tasted') < 0.4 + 0.6 * handled) {
     const c = ph.chem, tw = c.bitter > 0.55 ? 'bitter' : c.sweet > 0.5 ? 'sweet' : c.bitter > 0.3 ? 'sharp on the tongue' : 'bland';
     put(`It tastes ${tw}${c.nutrient > 0.6 ? ' and fills you well' : c.nutrient < 0.3 ? ' but does little for hunger' : ''}`);
-    if (c.toxic > 0.55) put(`Some of what is in it is poison, ${c.toxic > 0.8 ? 'and not a little' : 'though it takes a good deal to hurt'}`);
+    if (c.toxic > 0.46) put(`Some of what is in it is poison, ${c.toxic > 0.75 ? 'and not a little' : 'though it takes a good deal to hurt'}`);
   }
   if (maker && seen('cycle')) put(cap(word('cycle', state('cycle'))!));
   // How long a window she says it can be taken: she is rarely exact about it unless she has done the taking.
