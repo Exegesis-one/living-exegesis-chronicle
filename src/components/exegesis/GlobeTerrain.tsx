@@ -23,7 +23,8 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
   const [pieces, setPieces] = useState<Pieces | null>(null), have = useRef(new Map<number, Piece | 'loading'>()), [haveTick, setHaveTick] = useState(0), flight = useRef(0);
   useEffect(() => { let live = true; have.current.clear(); setPieces(null); if (seed === undefined) return;
     fetch(`/worlds/detail-${seed}/index.json`).then(r => r.ok ? r.json() : null).then(x => { if (live && x) setPieces(x as Pieces); }).catch(() => {}); return () => { live = false; }; }, [seed]);
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null), tapTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>{if(tapTimer.current)clearTimeout(tapTimer.current);},[]);
   const [view, setView] = useState<View>({ yaw: 0, pitch: 0.35, zoom: 1 }), [tip, setTip] = useState('');
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
   const n = map.w, m = map.h, off = useRef<HTMLCanvasElement | null>(null), [fine, setFine] = useState(true);
@@ -129,7 +130,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Globe" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#0c0f16]"
-      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv)return;const r=cv.getBoundingClientRect(),{R,cx,cy}=geometry(r.width,r.height,view),nx=(e.clientX-r.left-cx)/R,ny=(cy-e.clientY+r.top)/R,r2=nx*nx+ny*ny;if(r2>=1)return;const nz=Math.sqrt(1-r2),cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),ya=ny*cp+nz*sp,za=-ny*sp+nz*cp;flyTo(Math.atan2(nx,za)+view.yaw,Math.asin(Math.max(-1,Math.min(1,ya))),Math.min(30,view.zoom*1.8));}}
+      onDoubleClick={e=>{e.preventDefault();if(tapTimer.current)clearTimeout(tapTimer.current);flight.current++;const cv=ref.current;if(!cv)return;const r=cv.getBoundingClientRect(),{R,cx,cy}=geometry(r.width,r.height,view),nx=(e.clientX-r.left-cx)/R,ny=(cy-e.clientY+r.top)/R,r2=nx*nx+ny*ny;if(r2>=1)return;const nz=Math.sqrt(1-r2),cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),ya=ny*cp+nz*sp,za=-ny*sp+nz*cp;const lon=Math.atan2(nx,za)+view.yaw,lat=Math.asin(Math.max(-1,Math.min(1,ya)));if(onEnter)onEnter(Math.floor(((lon+Math.PI)/TAU%1+1)%1*n),Math.max(0,Math.min(m-1,Math.floor((Math.PI/2-lat)/Math.PI*m))));else flyTo(lon,lat,Math.min(30,view.zoom*1.8));}}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => {
         const last = pointers.current.get(e.pointerId); if (!last) return;
@@ -139,7 +140,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
         // Dragging moves the surface under the finger: the grab point follows it.
         flight.current++; setView(v => ({ ...v, yaw: v.yaw - dx / R / Math.max(0.2, Math.cos(v.pitch)), pitch: Math.max(-1.45, Math.min(1.45, v.pitch + dy / R)) }));
       }}
-      onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0; if (was === 1 && moved.current < 6) tap(e); }}
+      onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0; if (was === 1 && moved.current < 6) {if(tapTimer.current)clearTimeout(tapTimer.current);tapTimer.current=setTimeout(()=>tap(e),260);} }}
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
       data-wheel-zoom onWheel={e => setView(v => ({ ...v, zoom: Math.min(30, Math.max(0.7, v.zoom * (e.deltaY < 0 ? 1.12 : 0.89))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

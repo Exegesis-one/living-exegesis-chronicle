@@ -116,7 +116,7 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
 
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
 export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact = false }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; onInquire?: (id: string) => void; compact?: boolean }) {
-  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number } | null>(null);
+  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(null);
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
   // Opens close in on the most populated settlement, so only that ground has to load; "Whole world" widens it again.
   const opened = useRef<string | null>(null);
@@ -128,9 +128,9 @@ export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact 
     for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
     setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length) });
   }, [world, folk, stands, personId]);
-  const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
+  const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty, standing:true }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
-    {place ? <TerritoryView map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onInquire={onInquire} compact={compact} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
+    {place ? <TerritoryView groundEntry={place.standing??false} map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onInquire={onInquire} compact={compact} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
     {!place && <div className="flex flex-wrap items-start gap-2"><Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button><TerritoryList map={map} onEnter={(tx, ty) => setPlace({ tx, ty })} /></div>}
     {!compact && world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
       <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}
@@ -138,10 +138,11 @@ export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact 
 }
 
 export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; stands: Stand[]; folk: Folk[]; detail?: Detail; onEnter?: (tx: number, ty: number) => void }
-function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainProps) {
+function FlatTerrain({ map, world, personId, onPerson, stands, folk, onEnter }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ rot: 0, zoom: 1, ox: 0, oy: 0 }), [tip, setTip] = useState('');
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null), tapTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>{if(tapTimer.current)clearTimeout(tapTimer.current);},[]);
   const n = map.w, TW = 14, TH = 7, Z = 110;
   // Zoom 1 fits the whole map in the canvas; the base of the map's diamond sits so the tallest ground is just inside the top.
   const frame = (W: number, H: number, zoom: number) => { const fit = Math.min(W / (n * TW * 1.04), H / ((n * TH + Z) * 1.04)), k = fit * zoom; return { k, top: (H - (n * TH + Z) * k) / 2 + Z * k }; };
@@ -198,10 +199,13 @@ function FlatTerrain({ map, world, personId, onPerson, stands, folk }: TerrainPr
   };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Isometric terrain" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#12161e]"
-      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;setView(v=>{const zoom=Math.min(12,v.zoom*1.8),ratio=zoom/v.zoom,from=frame(r.width,r.height,v.zoom),to=frame(r.width,r.height,zoom);return {...v,zoom,ox:r.width/2-(px-r.width/2-v.ox)*ratio,oy:r.height/2-to.top-(py-from.top-v.oy)*ratio};});}}
+      onDoubleClick={e=>{e.preventDefault();if(tapTimer.current)clearTimeout(tapTimer.current);const cv=ref.current;if(!cv||!onEnter)return;const r=cv.getBoundingClientRect(),{k,top}=frame(r.width,r.height,view.zoom),sx=e.clientX-r.left,sy=e.clientY-r.top;let hit:{tx:number;ty:number}|undefined;
+        // Frontmost diamond wins, in the same painter order as the map.
+        for(let sum=0;sum<2*n-1;sum++)for(let j=0;j<n;j++){const i=sum-j;if(i<0||i>=n)continue;const [tx,ty]=toMap(i,j,view.rot),idx=ty*n+tx,z=map.sea[idx] ? .1*Z : (map.height[idx]??0)*Z,x=r.width/2+view.ox+(i-j)*TW/2*k,y=top+view.oy+((i+j)*TH/2-z)*k+TH/2*k;if(Math.abs(sx-x)/(TW/2*k)+Math.abs(sy-y)/(TH/2*k)<=1)hit={tx,ty};}
+        if(hit)onEnter(hit.tx,hit.ty);}}
       onPointerDown={e => { moved.current = 0; drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
       onPointerMove={e => { if (drag.current) { const d = drag.current; drag.current = { x: e.clientX, y: e.clientY }; moved.current += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); setView(v => ({ ...v, ox: v.ox + e.clientX - d.x, oy: v.oy + e.clientY - d.y })); } else pick(e); }}
-      onPointerUp={e => { drag.current = null; if (moved.current < 6) tap(e); }}
+      onPointerUp={e => { drag.current = null; if (moved.current < 6) {if(tapTimer.current)clearTimeout(tapTimer.current);tapTimer.current=setTimeout(()=>tap(e),260);} }}
       data-wheel-zoom onWheel={e => setView(v => ({ ...v, zoom: Math.min(6, Math.max(0.6, v.zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" onClick={() => setView(v => ({ ...v, rot: (v.rot + 3) % 4 }))}>Turn left</Button>

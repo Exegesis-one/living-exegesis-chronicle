@@ -1,5 +1,10 @@
+## Grounded zoom and evolved face details — current request
+- [x] Terrain spot zoom places the eye at standing height on the selected ground; turning and optical zoom preserve it. Globe/flat double-clicks enter standing views; hidden model surfaces are excluded and arrival turns away from near walls.
+- [x] Woodblock facial support contours, existing sensory organs/grafts and distributed integument project evolved phenotypes and personal inheritance, with identical body/detail cuts and no stock fur helmet.
+- [x] Thirty focused camera/portrait/inheritance tests passed; populated Seed 19 verified fixed ground clearance while turning/zooming, phone fit and no page errors. Seeds 26/35 showed distinct detailed faces; globe/flat arrivals visibly stood on the ground; preview build OK.
+- Boundary: CPU fallback shares the tested standing-height rig but was not browser-exercised; no new genes, organs, scars, historical events or saved camera coordinates.
 ## Evolved flora and wildlife — current request
-- [ ] Double-click terrain to zoom into the clicked ground position (additional request).
+- [x] Double-click terrain to enter a standing view at the clicked ground position (verified above).
 - [ ] Share first-cell-to-descendant phenotypes across native organism plates, opening/world illustrations and terrain plants/animals.
 - [ ] Replace stock vegetation and four-legged wildlife with phenotype form, support, surface, organs and inherited anatomy; retain actual abundance and ancestry.
 - [ ] Verify ancestral continuity, environmental limits, old saves and populated desktop/phone natural-history and terrain views.

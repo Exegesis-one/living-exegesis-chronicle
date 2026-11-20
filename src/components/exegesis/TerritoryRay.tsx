@@ -8,15 +8,15 @@ import { COL, drawPlaces, type Folk, type Stand, type Snap } from './IsoTerrain'
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { organismDrawing } from '@/lib/organism-drawing';
-import { terrainFocus, focusedDistance } from '@/lib/terrain-focus';
+import { terrainFocus, standingCamera, terrainHeight, terrainCameraRig, type TerrainCamera } from '@/lib/terrain-focus';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a true 3D heightfield with the sun's shadows, the people and shelters standing on it.
  * One finger turns the view round the place, pinch or wheel moves in and out, two fingers tilt. */
-interface Cam { yaw: number; tilt: number; dist: number; fx?:number; fz?:number }
+interface Cam extends TerrainCamera {}
 const Z = 34; // height exaggeration: one unit of height is this many tiles
 const FAR = 320;
 
-export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact }: { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined }) {
+export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry }: { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?:boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), off = useRef<HTMLCanvasElement | null>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.7, dist: 170 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true);
   const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
@@ -25,7 +25,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
   useEffect(() => {
     let live = true; setBusy(true); setT(null);
     const coarse = { w: map.w, h: map.h, seaLevel: map.seaLevel, covers: map.covers, layers: map.layers, height: map.height, cover: map.cover, river: map.river, cliff: map.cliff, strata: map.strata, sea: map.sea, temp: (map as unknown as { temp: number[] }).temp, rain: (map as unknown as { rain: number[] }).rain };
-    const done = (x: Territory) => { if (live) { setT(x); setBusy(false); } };
+    const done = (x: Territory) => { if (live) { setT(x); setBusy(false); if(groundEntry)setCam(c=>standingCamera(c,(tx+.5-x.x0)*x.S,(ty+.5-x.y0)*x.S)); } };
     if (typeof Worker === 'undefined') { setTimeout(() => done(territoryOf(coarse, seed, tx, ty)), 0); return () => { live = false; }; }
     let w: Worker; try { w = new Worker(new URL('../../lib/territory-worker.ts', import.meta.url), { type: 'module' }); } catch { setTimeout(() => done(territoryOf(coarse, seed, tx, ty)), 0); return () => { live = false; }; }
     w.onmessage = (e: MessageEvent<{ t: Territory }>) => { done(e.data.t); w.terminate(); };
@@ -62,8 +62,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
     const sky0 = [150, 190, 235], sky1 = [214, 226, 240]; const focal = ow * 0.9, horizon = oh / 2 - Math.tan(cam.tilt) * focal; // the eye looks at the centre of the territory, so the horizon rides up as it tilts down
     for (let y = 0; y < oh; y++) { const f = Math.max(0, Math.min(1, y / Math.max(1, Math.max(horizon, oh * 0.5)))), r = sky0[0]! + (sky1[0]! - sky0[0]!) * f, g = sky0[1]! + (sky1[1]! - sky0[1]!) * f, b = sky0[2]! + (sky1[2]! - sky0[2]!) * f; const px = (255 << 24) | (b << 16) | (g << 8) | r; for (let x = 0; x < ow; x++) out[y * ow + x] = px; }
     // The eye circles the centre of the territory.
-    const cxm = cam.fx??n / 2, cym = cam.fz??n / 2, fx = Math.sin(cam.yaw), fy = -Math.cos(cam.yaw), ex = cxm - fx * cam.dist, ey = cym - fy * cam.dist, ground = (x: number, y: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), yi = Math.max(0, Math.min(n - 1, Math.round(y))); return h[yi * n + xi]! * Z; };
-    const eyeH = Math.max(ground(ex, ey) + 6, ground(cxm, cym) + cam.dist * Math.tan(cam.tilt));
+    const ground=(x:number,z:number)=>terrainHeight(n,h,x,z,Z),rig=terrainCameraRig(cam,n,ground),ex=rig.eyeX,ey=rig.eyeZ,eyeH=rig.eyeY,dx=rig.target[0]-ex,dz=rig.target[2]-ey,len=Math.hypot(dx,dz),fx=dx/len,fy=dz/len;
     const top = new Int32Array(ow).fill(oh);
     for (let z = 1; z < FAR; z += 1 + z / 90) {
       const fog = Math.min(1, z / FAR), fogr = 214, fogg = 226, fogb = 240;
@@ -113,11 +112,12 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <canvas ref={ref} aria-label="Territory" className="territory-surface h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#d6e2f0]"
-      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv||!t)return;const rect=cv.getBoundingClientRect(),cx=cam.fx??t.n/2,cz=cam.fz??t.n/2,fx=Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),ex=cx-fx*cam.dist,ez=cz-fz*cam.dist,ground=(x:number,z:number)=>(t.height[Math.max(0,Math.min(t.n-1,Math.round(z)))*t.n+Math.max(0,Math.min(t.n-1,Math.round(x)))]??0)*Z,eye=Math.max(ground(ex,ez)+6,ground(cx,cz)+cam.dist*Math.tan(cam.tilt)),focal=rect.width*.9,horizon=rect.height/2-Math.tan(cam.tilt)*focal;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>{const rx=x-ex,rz=z-ez,d=rx*fx+rz*fz;if(d<2)return null;return [rect.width*(.5+(rx*-fz+rz*fx)/(d*1.2)),(eye-ground(x,z))/d*focal+horizon,d];},()=>true);if(spot)setCam(c=>({...c,fx:spot.gx,fz:spot.gz,dist:focusedDistance(c.dist)}));}}
+      data-camera-mode={cam.standing?'standing':'survey'}
+      onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv||!t)return;const rect=cv.getBoundingClientRect(),ground=(x:number,z:number)=>terrainHeight(t.n,t.height,x,z,Z),rig=terrainCameraRig(cam,t.n,ground),dx=rig.target[0]-rig.eyeX,dz=rig.target[2]-rig.eyeZ,len=Math.hypot(dx,dz),fx=dx/len,fz=dz/len,focal=rect.width*.9,horizon=rect.height/2-Math.tan(cam.tilt)*focal;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>{const rx=x-rig.eyeX,rz=z-rig.eyeZ,d=rx*fx+rz*fz;if(d<2)return null;return [rect.width*(.5+(rx*-fz+rz*fx)/(d*1.2)),(rig.eyeY-ground(x,z))/d*focal+horizon,d];},(x,z)=>{const distance=Math.hypot(x-rig.eyeX,z-rig.eyeZ);for(let step=1;step<distance;step++){const u=step/distance;if(ground(rig.eyeX+(x-rig.eyeX)*u,rig.eyeZ+(z-rig.eyeZ)*u)>rig.eyeY+(ground(x,z)-rig.eyeY)*u+.4)return false;}return true;});if(spot)setCam(c=>standingCamera(c,spot.gx,spot.gz));}}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
-        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(0.05, Math.min(1.2, c.tilt + dy * 0.004)) })); }}
+        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.05, Math.min(1.2, c.tilt + dy * 0.004)) })); }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0;
         if (was === 1 && moved.current < 6) { const r = ref.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = '', bd = 26 ** 2; for (const s of shapes.current) { const d = (s.x - x) ** 2 + (s.y - 6 - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
           if (best) { onPerson?.(best); const q = folk.find(f => f.id === best); setTip(`${q?.name ?? ''}${q?.home ? ` · lives in a ${describeShelter(q.home)}` : ''}`); } } }}

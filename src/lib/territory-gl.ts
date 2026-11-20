@@ -1,9 +1,10 @@
 import type { Territory } from './native-territory';
+import { terrainCameraRig, terrainHeight, sceneryBlocksGround, type TerrainCamera } from './terrain-focus';
 // A territory drawn as a real 3D mesh on the graphics card (WebGL): one vertex per fine tile, smooth normals, the sun's shadows baked in, water as a plane, grain and haze in the shader.
 // Pure drawing: it reads the territory (native-territory.ts) and adds no facts. Returns null where the browser has no WebGL, and the caller falls back to the CPU view.
 export const ZV = 34; // height exaggeration: one unit of height is this many tiles
-export interface Cam { yaw: number; tilt: number; dist: number; /** the ground point the eye circles, in fine tiles; the middle of the territory when absent */ fx?: number; fz?: number }
-export interface View { project: (x: number, y: number, z: number) => [number, number, number] | null; visible: (x: number, z: number) => boolean; eyeDist: number }
+export interface Cam extends TerrainCamera {}
+export interface View { project: (x: number, y: number, z: number) => [number, number, number] | null; visible: (x: number, z: number) => boolean; navigable:(x:number,z:number)=>boolean; eyeDist: number; eyeHeight:number; groundHeight:number }
 type RGB = [number, number, number];
 
 /** Base colour per tile (alpha = how much of the sun reaches it). Lighting from the slope is done on the card; shadow from higher ground toward the sun is found here, once. */
@@ -61,6 +62,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   const loc = (n: string) => gl.getAttribLocation(prog, n), U = (n: string) => gl.getUniformLocation(prog, n);
   const fogc: RGB = [0.84, 0.89, 0.94];
   let models: { pos: WebGLBuffer; col: WebGLBuffer; count: number } | null = null;
+  let modelMesh=new Float32Array();
   let geo: { pos: WebGLBuffer; col: WebGLBuffer; idx: WebGLBuffer; count: number; water: WebGLBuffer; wcol: WebGLBuffer; n: number; sea: number; h: Float32Array } | null = null;
 
   const load = (t: Territory, colours: Uint8Array) => {
@@ -79,20 +81,21 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   };
 
   const setModels = (pos: Float32Array, col: Uint8Array, count: number) => {
+    modelMesh=Float32Array.from(pos);
     if (models) { gl.deleteBuffer(models.pos); gl.deleteBuffer(models.col); models = null; } if (!count) return;
     const a = gl.createBuffer()!, b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, a); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW); models = { pos: a, col: b, count };
   };
   const draw = (cam: Cam, cssW: number, cssH: number): View | null => {
     if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
-    const groundAt = (x: number, z: number) => { const xi = Math.max(0, Math.min(n - 1, Math.round(x))), zi = Math.max(0, Math.min(n - 1, Math.round(z))); return Math.max(geo!.h[zi * n + xi]! * ZV, geo!.sea); };
-    const tx0 = cam.fx ?? half, tz0 = cam.fz ?? half, cy = groundAt(tx0, tz0), ex = tx0 - Math.sin(cam.yaw) * Math.cos(cam.tilt) * cam.dist, ey0 = cy + Math.sin(cam.tilt) * cam.dist;
-    const eyeX = ex, eyeZ = tz0 - Math.cos(cam.yaw) * Math.cos(cam.tilt) * cam.dist, eyeY = Math.max(ey0, groundAt(eyeX, eyeZ) + 5);
+    const heights=geo.h, groundAt = (x:number,z:number)=>terrainHeight(n,heights,x,z,ZV);
+    const rig=terrainCameraRig(cam,n,groundAt),{eyeX,eyeY,eyeZ}=rig;
+    const [tx0,cy,tz0]=rig.target;
     // look-at
     let fx = tx0 - eyeX, fy = cy - eyeY, fz = tz0 - eyeZ; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
     let rx = -fz; const ry = 0; let rz = fx; const rl = Math.hypot(rx, rz); rx /= rl; rz /= rl;
     const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
     const view = [rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0, -(rx * eyeX + ry * eyeY + rz * eyeZ), -(ux * eyeX + uy * eyeY + uz * eyeZ), (fx * eyeX + fy * eyeY + fz * eyeZ), 1];
-    const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95), near = 1, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+    const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95)*(cam.standing?Math.max(.65,Math.min(2.3,34/cam.dist)):1), near = .15, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const vp = mul(proj, view);
     gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half);
@@ -108,7 +111,11 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const eye: RGB = [eyeX, eyeY, eyeZ];
     const project = (x: number, y: number, z: number): [number, number, number] | null => { const w = vp[3]! * x + vp[7]! * y + vp[11]! * z + vp[15]!; if (w <= 0.1) return null; const X = (vp[0]! * x + vp[4]! * y + vp[8]! * z + vp[12]!) / w, Y = (vp[1]! * x + vp[5]! * y + vp[9]! * z + vp[13]!) / w; return [(X * 0.5 + 0.5) * cssW, (1 - (Y * 0.5 + 0.5)) * cssH, w]; };
     const visible = (x: number, z: number) => { const y = groundAt(x, z) + 1.5; for (let s = 1; s < 28; s++) { const u = s / 28, px = eye[0] + (x - eye[0]) * u, pz = eye[2] + (z - eye[2]) * u, py = eye[1] + (y - eye[1]) * u; if (u > 0.04 && u < 0.97 && groundAt(px, pz) > py + 0.4) return false; } return true; };
-    return { project, visible, eyeDist: Math.hypot(eyeX - tx0, eyeY - cy, eyeZ - tz0) };
+    const navigable=(x:number,z:number)=>{
+      const floor=groundAt(x,z);
+      return visible(x,z)&&!sceneryBlocksGround(modelMesh,eye,[x,floor+.02,z])&&!sceneryBlocksGround(modelMesh,[x,floor+.3,z],[x,floor+1000,z]);
+    };
+    return { project, visible, navigable, eyeDist:cam.standing?cam.dist:Math.hypot(eyeX - tx0, eyeY - cy, eyeZ - tz0),eyeHeight:eyeY,groundHeight:rig.floor };
   };
   return { load, draw, setModels, dispose: () => { geo = null; } };
 }

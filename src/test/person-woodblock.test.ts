@@ -8,11 +8,33 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { migrateWorld } from '../lib/world-migrate';
 import { bodyPlanOf } from '../lib/native-bodyplan';
+import type { Phenotype } from '../lib/organism-phenotype';
 
 const p: NativePerson={id:'p',name:'P',siteId:'s',ancestorId:'a',nameParents:[],originEpisodeId:'o',known:{},stories:[],games:[],bornAt:0};
 const plan:BodyPlan={nodeId:'a',trunk:2,head:true,limbs:3,joints:2,arms:4,fingers:5,eyes:5,mouth:'jaw',grafts:[],ornaments:2,stores:1,buds:1,size:.5,mobility:.5,sensing:.5,manipulation:.5,cohesion:.5,ingestion:.5,darkSight:false,hue:100,sat:.3,inherited:1,why:[]};
 const appearance=lookAt(p,{pigment:.4,coat:0,curl:.3,tone:.7,stature:.3,girth:.4,reach:.6},2000);
+const phenotype:Phenotype={id:'a',niche:'ingestor',s:{support:'soft',form:'walking',branching:'single',surface:'smooth',organ:'jaws',display:'none',head:'single',spread:'none',store:'none',fruit:'none',scent:'none',hue:'a',cycle:'long-lived'},length:1,eyes:5,limbs:3,window:0,novel:[],palette:['green']};
 describe('emergent planar person blocks',()=>{
+  it('retains anterior sensory graft origins in both body and face without adding organs',()=>{
+    const grafts=[{id:'real-eye-graft',host:'eye' as const,index:0,w:.6,arose:'gene-1',originGen:2},{id:'real-limb-graft',host:'limb' as const,index:1,w:.4,arose:'gene-2',originGen:3}];
+    const pair=woodblockPair({...plan,phenotype,grafts},appearance,{aged:0});
+    expect(pair.face?.blocks.filter(b=>b.feature==='sensory-graft').map(b=>b.source)).toEqual(['real-eye-graft']);
+    expect(pair.body.blocks.filter(b=>b.feature==='sensory-graft').map(b=>b.source)).toEqual(['real-eye-graft']);
+    expect(woodblockPair({...plan,phenotype,grafts:[]},appearance,{aged:0}).face?.blocks.filter(b=>b.feature==='sensory-graft')).toHaveLength(0);
+  });
+  it('preserves every evolved eye and expresses inherited low-light sensing',()=>{
+    const ordinary=woodblockPair({...plan,phenotype,darkSight:false},appearance,{aged:0}),dark=woodblockPair({...plan,phenotype,darkSight:true},appearance,{aged:0});
+    expect(dark.face?.blocks.filter(b=>b.feature==='eye')).toHaveLength(5);
+    expect(dark.face?.blocks.filter(b=>b.feature==='eye')).not.toEqual(ordinary.face?.blocks.filter(b=>b.feature==='eye'));
+  });
+  it('takes cranial support and integument from the phenotype without a fur helmet on smooth skin',()=>{
+    const smooth=woodblockPair({...plan,phenotype},{...appearance,coat:1,length:1},{aged:0});
+    const furred=woodblockPair({...plan,phenotype:{...phenotype,s:{...phenotype.s,surface:'furred',support:'fibrous'}}},{...appearance,coat:1,length:1},{aged:0});
+    expect(smooth.face?.blocks.some(b=>b.feature==='hair'||b.feature==='inherited-surface')).toBe(false);
+    expect(furred.face?.blocks.find(b=>b.feature==='inherited-surface')?.source).toBe('a');
+    expect(furred.face?.blocks.find(b=>b.feature==='face')?.cuts).not.toEqual(smooth.face?.blocks.find(b=>b.feature==='face')?.cuts);
+    expect(furred.face?.blocks.some(b=>b.feature==='hair')).toBe(false);
+  });
   it('carries the actual ancestral hue rather than replacing every world with grey flesh',()=>{
     const plate=woodblockPair({...plan,hue:215,sat:.45},appearance,{aged:0}).body;
     expect(plate.hue).toBe(215);expect(plate.saturation).toBe(.45);

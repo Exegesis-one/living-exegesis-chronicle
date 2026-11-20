@@ -17,18 +17,18 @@ import { sceneryOf, workOf } from '@/lib/territory-scenery';
 import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
 import type { NativeCivilization } from '@/lib/native-civilization';
-import { terrainFocus, focusedDistance } from '@/lib/terrain-focus';
+import { terrainFocus, clearStandingCamera, terrainHeight, terrainCameraRig } from '@/lib/terrain-focus';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
  * One finger turns the view round the place, up and down tilts it, pinch or wheel moves in and out. Without WebGL the older CPU view (TerritoryRay) is used. */
-interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined }
+interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?: boolean }
 
 export function TerritoryView(p: Props) {
   const ok = useMemo(() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } }, []);
   return ok ? <TerritoryGL {...p} /> : <TerritoryRay {...p} />;
 }
 
-function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact }: Props) {
+function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry }: Props) {
   const glRef = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null), renderer = useRef<ReturnType<typeof createTerritoryGL>>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.62, dist: 210 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true), [size, setSize] = useState(0);
   const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place' | 'thing'; x: number; y: number; r: number }[]>([]);
@@ -64,8 +64,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
   // The ground's height and colour under any point, for standing things on it.
   const field = useMemo(() => {
     if (!t) return null; const n = t.n, h = t.height, colours = shadeTerritory(t, COL);
-    const ground = (gx: number, gz: number) => { const x = Math.max(0, Math.min(n - 1.001, gx)), z = Math.max(0, Math.min(n - 1.001, gz)), i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, k = j * n + i;
-      return Math.max(t.seaLevel, (h[k]! * (1 - fx) * (1 - fz) + h[k + 1]! * fx * (1 - fz) + h[k + n]! * (1 - fx) * fz + h[k + n + 1]! * fx * fz)) * ZV; };
+    const ground = (gx:number,gz:number)=>terrainHeight(n,h,gx,gz,ZV);
     const groundCol = (gx: number, gz: number): [number, number, number] => { const k = Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx))); return [colours[k * 4]!, colours[k * 4 + 1]!, colours[k * 4 + 2]!]; };
     return { ground, groundCol };
   }, [t]);
@@ -82,7 +81,8 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
     const me = personId ? mdl.people.find(q => q.id === personId) : undefined;
-    if (me && !framed.current) { framed.current = true; setCam(c => ({ ...c, fx: me.gx, fz: me.gz, dist: 34, tilt: 0.65, yaw: me.yaw + Math.PI })); setTip((() => { const q = folk.find(f => f.id === me.id); return q ? `${q.name}${q.home ? ` · lives in a ${describeShelter(q.home)}` : ''}` : ''; })()); } // facing them
+    if (groundEntry && !framed.current) { framed.current=true; setCam(c=>clearStandingCamera(c,(tx+.5-t.x0)*t.S,(ty+.5-t.y0)*t.S,field.ground,mdl.pos)); }
+    else if (me && !framed.current) { framed.current = true; setCam(c => ({ ...c, fx: me.gx, fz: me.gz, dist: 34, tilt: 0.65, yaw: me.yaw + Math.PI })); setTip((() => { const q = folk.find(f => f.id === me.id); return q ? `${q.name}${q.home ? ` · lives in a ${describeShelter(q.home)}` : ''}` : ''; })()); } // facing them
     else if (pts.length && !framed.current) { framed.current = true; const fx = pts.reduce((a, q) => a + q.gx, 0) / pts.length, fz = pts.reduce((a, q) => a + q.gz, 0) / pts.length; setCam(c => ({ ...c, fx, fz, dist: 95 })); } else setCam(c => ({ ...c }));
   }, [t, field, stands, folk, personId]);
 
@@ -112,19 +112,19 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
     <div className="territory-surface relative h-[34rem] w-full touch-none cursor-grab overflow-hidden rounded border border-ink bg-background"
-      data-camera-distance={cam.dist} data-focus-x={cam.fx} data-focus-z={cam.fz}
-      onDoubleClick={e=>{e.preventDefault();const cv=glRef.current,R=renderer.current;if(!cv||!R||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.visible);if(spot)setCam(c=>({...c,fx:spot.gx,fz:spot.gz,dist:focusedDistance(c.dist)}));}}
+      data-camera-distance={cam.dist} data-focus-x={cam.fx} data-focus-z={cam.fz} data-camera-mode={cam.standing?'standing':'survey'} data-eye-height={t&&field?terrainCameraRig(cam,t.n,field.ground).eyeY:undefined} data-ground-height={t&&field?terrainCameraRig(cam,t.n,field.ground).floor:undefined}
+      onDoubleClick={e=>{e.preventDefault();const cv=glRef.current,R=renderer.current,M=models.current;if(!cv||!R||!M||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.navigable);if(spot)setCam(c=>clearStandingCamera(c,spot.gx,spot.gz,field.ground,M.pos));}}
       onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
-        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(0.04, Math.min(1.45, c.tilt + dy * 0.004)) })); }}
+        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.04, Math.min(1.45, c.tilt + dy * 0.004)) })); }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0;
         if (was === 1 && moved.current < 6) { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best: (typeof shapes.current)[number] | undefined, bd = Infinity;
           for (const q of shapes.current) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r * (q.kind === 'person' ? 1 : 1.4) && d - (q.kind === 'person' ? 100 : 0) < bd) { bd = d - (q.kind === 'person' ? 100 : 0); best = q; } }
           if (best) {
             const selected = best;
             const M = models.current, hit = selected.kind === 'person' ? M?.people.find(q => q.id === selected.id) : selected.kind === 'place' ? M?.places.find(q => q.id === selected.id) : undefined;
-            if (hit) setCam(c => ({ ...c, fx: hit.gx, fz: hit.gz, dist: Math.min(c.dist, selected.kind === 'person' ? 34 : 50) }));
+            if (hit && !cam.standing) setCam(c => ({ ...c, fx: hit.gx, fz: hit.gz, dist: Math.min(c.dist, selected.kind === 'person' ? 34 : 50) }));
             if (selected.kind === 'person') onPerson?.(selected.id);
             else onInquire?.(selected.id);
           }

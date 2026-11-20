@@ -21,17 +21,19 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
   const w = (26 + 17*a.girth)*stretch*(plan.form?.headWidth??1), h = (35 + 14*a.stature)*(plan.form?.headHeight??1), jaw = w*(.4+.3*a.girth+.18*(plan.form?.jaw??1)), bridge = (6+8*a.reach)*(plan.form?.jaw??1);
   const oval = `M100,${70-h}C${100+w},${67-h} ${104+w},68 ${100+w*.82},86Q${100+jaw},${70+h} 100,${73+h}Q${100-jaw},${70+h} ${100-w*.82},86C${96-w},68 ${100-w},${67-h} 100,${70-h}Z`;
   // Mineral support keeps angular plates; soft envelopes retain a continuous cut.
-  const contour=hard?`M${100-w*.6},${70-h}L${100+w*.6},${70-h}L${100+w},${70-h*.25}L${100+w*.75},${70+h*.7}L100,${70+h}L${100-w*.75},${70+h*.7}L${100-w},${70-h*.25}Z`:oval;
+  const contour=hard?`M${100-w*.6},${70-h}L${100+w*.6},${70-h}L${100+w},${70-h*.25}L${100+w*.75},${70+h*.7}L100,${70+h}L${100-w*.75},${70+h*.7}L${100-w},${70-h*.25}Z`:ph?.s.support==='fibrous'?`M100,${70-h}Q${100+w*.7},${70-h} ${100+w},70L${100+w*.6},${70+h*.65}Q100,${70+h*1.05} ${100-w*.6},${70+h*.65}L${100-w},70Q${100-w*.7},${70-h} 100,${70-h}Z`:oval;
   const out = [block('face', plan.nodeId, [cut(contour,'flesh',true,1.35)])];
   // Separate eye blocks, not a stock pair: all recorded eyes are retained.
   for (let i=0; i<plan.eyes; i++) {
     const cols = Math.min(3,plan.eyes), row=Math.floor(i/cols), inRow=Math.min(cols,plan.eyes-row*cols);
-    const x=100+(i%cols-(inRow-1)/2)*(w*1.22/Math.max(1,inRow-1)), y=64+row*11;
+    const spacing=ph?.s.head==='tight'?.7:ph?.s.head==='loose'?1.35:1;
+    const x=100+(i%cols-(inRow-1)/2)*(w*1.22*spacing/Math.max(1,inRow-1)), y=64+row*11;
     const ew=(6+3*a.reach)/Math.max(1,cols/2), eh=2.4+2.1*(1-a.girth), slant=(a.curl-.5)*4;
     if(ph) {
       // Apertures are planar sensory patches; no universal human eyelid or brow.
-      const aperture=hard?`M${x-ew},${y}l${ew},${-eh*1.8}l${ew},${eh*1.8}l${-ew},${eh*1.8}Z`:ellipse(x,y,ew,eh*(surface==='smooth'?1.8:1.2));
-      out.push(block('eye',`${plan.nodeId}/eye:${i}`,[cut(aperture,'paper',true,.85),cut(ellipse(x,y,ew*(.22+.2*a.tone),eh*.8),'ink',true,.3)]));
+      const sensoryScale=.7+.6*plan.sensing,er=ew*sensoryScale,depth=eh*(plan.darkSight?2.1:surface==='smooth'?1.8:1.2);
+      const aperture=hard?`M${x-er},${y}l${er},${-depth}l${er},${depth}l${-er},${depth}Z`:ellipse(x,y,er,depth);
+      out.push(block('eye',`${plan.nodeId}/eye:${i}`,[cut(aperture,'paper',true,.85),cut(ellipse(x,y,er*(plan.darkSight?.7:.22+.2*a.tone),depth*.65),'ink',true,.3)]));
       continue;
     }
     out.push(block('eye',`${plan.nodeId}/eye:${i}`,[
@@ -41,7 +43,17 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
     ]));
   }
   // Bridge and cheek incisions interpret cranial contour; they add no new organ.
-  if(!ph) out.push(block('facial-contour',plan.nodeId,[
+  if(ph) {
+    // Structural folds/plate seams interpret the evolved support, not a human nose.
+    const cuts:Cut[]=hard?[cut(`M${100-w*.6},${70-h}L${100-w*.22},77L${100-w*.6},${70+h*.65}M${100+w*.6},${70-h}L${100+w*.22},77L${100+w*.6},${70+h*.65}`,'coat',false,.85,.7)]:[cut(`M${100-w*.72},${70-h*.35}Q${100-w*(ph.s.support==='fibrous'?.35:.9)},80 ${100-w*.42},${70+h*.65}M${100+w*.72},${70-h*.35}Q${100+w*(ph.s.support==='fibrous'?.35:.9)},80 ${100+w*.42},${70+h*.65}`,'flesh',false,.7,.6)];
+    out.push(block('facial-contour',ph.id,cuts));
+    // Only actually retained anterior grafts get sensory protrusions; no ears or
+    // antennae are assumed. Full-body and detail reuse these identical cuts.
+    for(const g of plan.grafts.filter(g=>g.host==='eye'||g.host==='head'||g.host==='mouth')) {
+      const side=g.index%2?1:-1,x=100+side*w*.8,y=g.host==='mouth'?98:g.host==='eye'?64:70-h*.6,size=3+8*Math.min(1,g.w);
+      out.push(block('sensory-graft',g.id,[cut(`M${x},${y}Q${x+side*size*1.5},${y-size} ${x+side*size},${y-size*2}Q${x+side*size*.4},${y-size} ${x},${y+3}Z`,'flesh',true,.7)]));
+    }
+  } else out.push(block('facial-contour',plan.nodeId,[
     cut(`M${100-bridge*.35},74q${-2-a.girth*3},10 0,15m${bridge*.7},-15q${2+a.girth*3},10 0,15`, 'ink',false,.65,.75),
     cut(`M${100-w*.72},86q4,7 ${w*.26},8M${100+w*.72},86q-4,7 ${-w*.26},8`,'ink',false,.55,.6)
   ]));
@@ -60,9 +72,22 @@ function faceBlocks(plan: BodyPlan, a: Appearance, life: PrintLife): Block[] {
     for(let i=0;i<5;i++)cuts.push(cut(`M${100+(i-2)*w*.3},${70-h*.65}q${(i-2)*3},18 0,25`,'coat',false,.7,.6));
     out.push(block('shell-covering',plan.nodeId,cuts));
   }
-  if(surface==='scaled'||surface==='ridged') { const cuts:Cut[]=[]; for(let j=0;j<7;j++) for(let i=0;i<5;i++) { const x=100+(i-2)*w*.3,y=47+j*8; if(Math.abs(x-100)<w*.8) cuts.push(cut(surface==='scaled'?`M${x-4},${y}q4,6 8,0`:`M${x},${y}q2,4 0,7`,'coat',false,.65,.55)); } out.push(block('inherited-surface',plan.nodeId,cuts)); }
+  if(ph&&(surface==='scaled'||surface==='ridged'||surface==='furred')) {
+    const cuts:Cut[]=[];
+    // Distributed integument follows cranial proportions, never a helmet/fringe.
+    for(let j=0;j<11;j++)for(let i=0;i<9;i++) {
+      const nx=(i-4)/5,ny=(j-5)/6;if(nx*nx+ny*ny>.72)continue;
+      const x=100+nx*w,y=70+ny*h;
+      // Keep visual apertures and feeding organs unobscured.
+      if(Math.abs(y-64)<7||y>94&&Math.abs(nx)<.5)continue;
+      const size=2+3*a.length;
+      const d=surface==='scaled'?`M${x-3},${y}q3,5 6,0`:surface==='ridged'?`M${x},${y}q${nx*3},4 ${nx*2},7`:`M${x},${y}q${(a.curl-.5)*size*2},${size} ${nx*size},${size*1.5}`;
+      cuts.push(cut(d,'coat',false,.65,.55));
+    }
+    out.push(block('inherited-surface',ph.id,cuts));
+  }
   const cover=(ph?surface==='furred':plan.form?.cover!=='shell')?a.coat*a.length:0;
-  if(cover>.08) {
+  if(!ph&&cover>.08) {
     const fringe=6+cover*13, hair=`M${100-w},68Q${89-w},${65-h-fringe} 100,${67-h-fringe}Q${111+w},${65-h-fringe} ${100+w},68L${100+w*.8},${48+cover*28}Q100,${37+cover*18} ${100-w*.8},${48+cover*28}Z`;
     const cuts=[cut(hair,'coat',true,1.15,.8-life.aged*.28)];
     for(let i=0;i<14;i++) { const x=100-w*.85+i*w*1.7/13, y=67-h-fringe+Math.abs(i-6.5)*1.6; cuts.push(cut(`M${x},${y}q${(a.curl-.5)*12},${fringe*.5} ${(a.curl-.5)*7},${fringe+8}`,'paper',false,.65,.55+life.aged*.35)); }
