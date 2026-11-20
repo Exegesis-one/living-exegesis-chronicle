@@ -644,3 +644,33 @@ body { isolation:isolate; background-image:none; }
 @keyframes incipit-leaf { 0%,36%{background:var(--paper)} 85%,100%{background:transparent} }
 @media(max-width:760px) { .incipit-plate { width:98%; } }
 @media(prefers-reduced-motion:reduce) { .exegesis-intro { animation:incipit-leaf .3s forwards; } .incipit-glyph { animation:incipit-collapse .3s forwards!important;animation-delay:0s!important; } .incipit-cell { animation:none; } }
+
+/* Terrain-first encounter: supporting records only appear in the selected top tab. */
+.native-world .native-topbar { display:flex; align-items:center; gap:24px; border-bottom:1px solid var(--border); padding:14px 0; min-width:0; }
+.native-topbar h1 { font-family:var(--font-display); font-size:23px; flex-shrink:0; }
+.native-topbar > div { min-width:0; overflow-x:auto; }
+.native-tabs { justify-content:flex-start; background:transparent; border-radius:0; height:auto; padding:0; }
+.native-tabs [role=tab] { border-radius:0; background:transparent; box-shadow:none; min-height:40px; border-bottom:2px solid transparent; }
+.native-tabs [role=tab][data-state=active] { border-bottom-color:var(--indigo); color:var(--indigo); box-shadow:none; }
+.native-focus { grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr); gap:0; }
+.native-terrain { min-width:0; padding:20px 20px 20px 0; }
+.native-focus .native-conversation { padding:20px; max-height:calc(100svh - 90px); }
+.native-focus .native-person-heading { flex-direction:row; align-items:center; }
+.native-focus .person-portrait { width:130px; flex-shrink:0; }
+.native-focus .person-portrait canvas { height:170px; border:0; background:transparent; }
+.native-focus .native-speech { margin:16px 0; font-size:21px; line-height:1.65; }
+.native-panel-layout { display:block; }
+.native-panel-layout .native-conversation { border:0; max-height:none; }
+.native-tab-panel { padding:24px 0; }
+@media(max-width:760px) {
+  .native-world .native-topbar { display:block; padding:8px 0; }
+  .native-topbar h1 { font-size:20px; }
+  .native-focus { grid-template-columns:minmax(0,1fr); }
+  .native-terrain { padding:10px 0 0; }
+  .native-focus .territory-surface { height:32svh; min-height:200px; }
+  .native-focus .native-conversation { padding:8px 0 20px; max-height:none; }
+  .native-focus .person-portrait { width:82px; }
+  .native-focus .person-portrait canvas { height:100px; }
+  .native-focus .native-person-heading h2 { font-size:23px; }
+  .native-focus .native-speech { font-size:19px; margin:8px 0; }
+}

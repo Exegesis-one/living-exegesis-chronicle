@@ -1,3 +1,7 @@
+## Terrain-first resident inquiry — current request
+- [x] Open with only terrain, eldest living resident portrait and linked initial testimony.
+- [x] Move other views into top tabs and connect scene selections to the current resident’s accounts.
+- [x] Four focused tests pass; populated Seed 15 opening, linked reply, another resident, scene inquiry and phone fit verified with no page errors. Unrecognized scenery honestly returns no knowledge; no new stories or history created.
 # EXEGESIS non-AI update
 ## Phone-speed world freeze — current request
 - [x] Verify saved-world precedence and isolate inherited body reconstruction on baked seed 3.

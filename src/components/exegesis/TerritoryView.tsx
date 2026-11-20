@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
+import { ArrowLeft, Maximize } from 'lucide-react';
+import { sceneReferent } from './scene-inquiry';
+import { nativeConcepts } from '@/lib/native-civilization';
+import type { Prop } from '@/lib/territory-scenery';
 import { Button } from '@/components/ui/button';
 import { describeShelter } from '@/lib/native-shelter';
 import { territoryOf, type Territory } from '@/lib/native-territory';
@@ -15,17 +19,17 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
  * One finger turns the view round the place, up and down tilts it, pinch or wheel moves in and out. Without WebGL the older CPU view (TerritoryRay) is used. */
-interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void }
+interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined }
 
 export function TerritoryView(p: Props) {
   const ok = useMemo(() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } }, []);
   return ok ? <TerritoryGL {...p} /> : <TerritoryRay {...p} />;
 }
 
-function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack }: Props) {
+function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact }: Props) {
   const glRef = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null), renderer = useRef<ReturnType<typeof createTerritoryGL>>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.62, dist: 210 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true), [size, setSize] = useState(0);
-  const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place'; x: number; y: number; r: number }[]>([]);
+  const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place' | 'thing'; x: number; y: number; r: number }[]>([]);
 
   // The ground to make: wide enough to hold the people who live round the place that was chosen (they spread over several coarse tiles), centred on them.
   const frame = useMemo(() => {
@@ -63,17 +67,18 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const groundCol = (gx: number, gz: number): [number, number, number] => { const k = Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx))); return [colours[k * 4]!, colours[k * 4 + 1]!, colours[k * 4 + 2]!]; };
     return { ground, groundCol };
   }, [t]);
+  const scenery = useRef<Prop[]>([]);
   const models = useRef<Models | null>(null), framed = useRef(false);
   useEffect(() => {
     const R = renderer.current; if (!R || !t || !field) return;
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + 0.5 - t.x0) * t.S, gz: (a.ty + 0.5 - t.y0) * t.S }), anchors = world ? stands.map(p => ({ ...tile(p.shelter), siteId: world.people.find(q => q.siteId && q.home === p.shelter.id)?.siteId })).concat(folk.map(q => ({ ...tile(q), siteId: world.people.find(o => o.id === q.id)?.siteId }))) : [], props = world ? sceneryOf(world, map.w, t, anchors, field.ground, t.seaLevel * ZV) : [];
-    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female' } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
+    const mdl = buildModels(t, stands, world ? folk.map(q => { const k = workOf(world, q.id), me = world.people.find(o => o.id === q.id), plan = me ? bodyPlanOf(world, me.ancestorId) : undefined, rm = me ? reproductiveMorphology(world, me) : null; return { ...q, ...(k ? { work: k } : {}), ...(plan ? { plan, show: { display: rm?.display ?? 0, investment: rm?.investment ?? 0, organ: rm?.organ, care: rm?.care, female: me?.sex === 'female' } } : {}) }; }) : folk, field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
     const me = personId ? mdl.people.find(q => q.id === personId) : undefined;
-    if (me && !framed.current) { framed.current = true; setCam(c => ({ ...c, fx: me.gx, fz: me.gz, dist: 26, tilt: 0.3, yaw: me.yaw + Math.PI })); setTip((() => { const q = folk.find(f => f.id === me.id); return q ? `${q.name}${q.home ? ` · lives in a ${describeShelter(q.home)}` : ''}` : ''; })()); } // facing them
+    if (me && !framed.current) { framed.current = true; setCam(c => ({ ...c, fx: me.gx, fz: me.gz, dist: 34, tilt: 0.65, yaw: me.yaw + Math.PI })); setTip((() => { const q = folk.find(f => f.id === me.id); return q ? `${q.name}${q.home ? ` · lives in a ${describeShelter(q.home)}` : ''}` : ''; })()); } // facing them
     else if (pts.length && !framed.current) { framed.current = true; const fx = pts.reduce((a, q) => a + q.gx, 0) / pts.length, fz = pts.reduce((a, q) => a + q.gz, 0) / pts.length; setCam(c => ({ ...c, fx, fz, dist: 95 })); } else setCam(c => ({ ...c }));
-  }, [t, field, stands, folk]);
+  }, [t, field, stands, folk, personId]);
 
   useEffect(() => {
     const cv = glRef.current, ov = overlay.current, R = renderer.current, M = models.current; if (!cv || !ov || !t || !R || !field) return;
@@ -86,11 +91,21 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     for (const q of M.people) { const head = view.project(q.gx, q.gy + 3, q.gz), foot = view.project(q.gx, q.gy, q.gz); if (!head || !foot || !view.visible(q.gx, q.gz)) continue; shapes.current.push({ id: q.id, kind: 'person', x: head[0], y: head[1], r: Math.max(10, (foot[1] - head[1]) * 0.9) });
       if (q.id === personId) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(foot[0], foot[1], Math.max(6, (foot[1] - head[1]) * 0.5), Math.max(3, (foot[1] - head[1]) * 0.2), 0, 0, 7); ctx.stroke(); } }
     for (const q of M.places) { const c = view.project(q.gx, q.gy, q.gz); if (c && view.visible(q.gx, q.gz)) shapes.current.push({ id: q.id, kind: 'place', x: c[0], y: c[1], r: Math.max(16, 520 / Math.max(1, view.eyeDist) * 5) }); }
+    if (world) {
+      const ids = [...nativeConcepts(world).keys()].sort((a, b) => b.length - a.length);
+      for (const q of scenery.current) {
+        // Cosmetic instance seeds retain their lineage prefix; resolve it without creating new lore.
+        const ref = sceneReferent(q.seed, ids);
+        const c = view.project(q.gx, field.ground(q.gx, q.gz) + q.s * 2, q.gz);
+        if (c && view.visible(q.gx, q.gz)) shapes.current.push({ id: ref, kind: 'thing', x: c[0], y: c[1], r: Math.max(10, 520 / Math.max(1, view.eyeDist) * q.s * 2) });
+      }
+    }
+
   }, [t, cam, stands, folk, personId, size, field]);
 
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
-    <div className="relative h-[34rem] w-full touch-none cursor-grab overflow-hidden rounded border border-ink bg-[#d6e2f0]"
+    <div className="territory-surface relative h-[34rem] w-full touch-none cursor-grab overflow-hidden rounded border border-ink bg-background"
       onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
@@ -98,18 +113,25 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0;
         if (was === 1 && moved.current < 6) { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best: (typeof shapes.current)[number] | undefined, bd = Infinity;
           for (const q of shapes.current) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r * (q.kind === 'person' ? 1 : 1.4) && d - (q.kind === 'person' ? 100 : 0) < bd) { bd = d - (q.kind === 'person' ? 100 : 0); best = q; } }
-          if (best) { const M = models.current, hit = best.kind === 'person' ? M?.people.find(q => q.id === best!.id) : M?.places.find(q => q.id === best!.id);
-            if (hit) setCam(c => ({ ...c, fx: hit.gx, fz: hit.gz, dist: Math.min(c.dist, best!.kind === 'person' ? 34 : 50) }));
-            if (best.kind === 'person') { onPerson?.(best.id); const q = folk.find(f => f.id === best!.id); setTip(`${q?.name ?? ''}${q?.home ? ` · lives in a ${describeShelter(q.home)}` : ''}`); }
-            else { const sl = stands.find(q => q.shelter.id === best!.id)?.shelter; setTip(sl ? `A ${describeShelter(sl)}` : ''); } } } }}
+          if (best) {
+            const selected = best;
+            const M = models.current, hit = selected.kind === 'person' ? M?.people.find(q => q.id === selected.id) : selected.kind === 'place' ? M?.places.find(q => q.id === selected.id) : undefined;
+            if (hit) setCam(c => ({ ...c, fx: hit.gx, fz: hit.gz, dist: Math.min(c.dist, selected.kind === 'person' ? 34 : 50) }));
+            if (selected.kind === 'person') onPerson?.(selected.id);
+            else onInquire?.(selected.id);
+          }
+        }
+      }}
+
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
       data-wheel-zoom onWheel={e => setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))}>
       <canvas ref={glRef} aria-label="Territory" className="absolute inset-0 h-full w-full" />
       <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
     </div>
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-      <Button variant="ghost" onClick={onBack}>Back to the globe</Button><Button variant="ghost" onClick={() => setCam(c => ({ yaw: c.yaw, tilt: 0.62, dist: 210 }))}>Whole ground</Button>
-      <span className="min-w-0 truncate opacity-80">{busy ? 'Making this ground…' : tip || 'Drag to turn · up and down to tilt · pinch to move in and out'}</span>
+      <Button variant="ghost" size="icon" title="Back to the globe" aria-label="Back to the globe" onClick={onBack}><ArrowLeft size={17} /></Button><Button variant="ghost" size="icon" title="Whole ground" aria-label="Whole ground" onClick={() => setCam(c => ({ yaw: c.yaw, tilt: 0.62, dist: 210 }))}><Maximize size={17} /></Button>
+      {busy && <span role="status">Making this ground…</span>}{!compact && !busy && <span className="min-w-0 truncate opacity-80">{tip}</span>}
+
     </div>
   </div>;
 }

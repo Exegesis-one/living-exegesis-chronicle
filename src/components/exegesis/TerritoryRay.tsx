@@ -13,7 +13,7 @@ interface Cam { yaw: number; tilt: number; dist: number }
 const Z = 34; // height exaggeration: one unit of height is this many tiles
 const FAR = 320;
 
-export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPerson, onBack }: { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void }) {
+export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact }: { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined }) {
   const ref = useRef<HTMLCanvasElement>(null), off = useRef<HTMLCanvasElement | null>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.7, dist: 170 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true);
   const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
@@ -92,7 +92,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
 
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
-    <canvas ref={ref} aria-label="Territory" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#d6e2f0]"
+    <canvas ref={ref} aria-label="Territory" className="territory-surface h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#d6e2f0]"
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
@@ -104,7 +104,7 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
       data-wheel-zoom onWheel={e => setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" onClick={onBack}>Back to the globe</Button>
-      <span className="min-w-0 truncate opacity-80">{busy ? 'Making this ground…' : tip || 'Drag to turn · up and down to tilt · pinch to move in and out'}</span>
+      <span className="min-w-0 truncate opacity-80">{busy ? 'Making this ground…' : compact ? '' : tip}</span>
     </div>
   </div>;
 }
