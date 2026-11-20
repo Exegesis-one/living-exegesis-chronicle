@@ -113,7 +113,7 @@ const nameFused = (sym: Symbol, noun: string) => nameOf(sym).replace(/ thing$/, 
 /** Chains she has met often enough harden into a single symbol of her own; two hardened chains that bear on each other (a gift against a blow) fuse again. Each is one token in place of two or four. */
 function harden(w: NativeCivilization, p: NativePerson, cs: Concept[]): Concept[] {
   const sym = (c: Concept) => fuse(symbolOf(w, p, c.a), symbolOf(w, p, c.b), c.r);
-  const out = cs.map(c => c.w >= CONCEPTS.CHUNK_AT ? { ...c, level: 1 as const, name: nameFused(sym(c), NOUN[c.r]) } : { ...c, level: 0 as const });
+  const out: Concept[] = cs.map(c => c.w >= CONCEPTS.CHUNK_AT ? { ...c, level: 1 as const, name: nameFused(sym(c), NOUN[c.r]) } : { ...c, level: 0 as const });
   const hard = out.filter(c => c.level === 1);
   for (let i = 0; i < hard.length; i++) for (let j = i + 1; j < hard.length; j++) {
     const x = hard[i]!, y = hard[j]!; if (x.v * y.v >= 0) continue; // only a gift against a blow, a warmth against a wound

@@ -115,7 +115,7 @@ function conceptAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] 
   if (!(CONCEPTS.on || (w as { systems?: boolean }).systems) || p.diedAt !== undefined) return [];
   return conceptsOf(w, p).sort((x, y) => (y.level ?? 0) - (x.level ?? 0) || y.w - x.w).slice(0, 2).map((c, i) => ({ id: `concept:${p.id}:${i}`, role: 'told' as const, text: conceptLine(w, p, c) }));
 }
-const REL_I: Record<Concept['r'], string> = { cause: 'lead to', kin: 'am bound to', give: 'feed', oppose: 'strike at', make: 'turn into', hold: 'hold' };
+const REL_I: Record<Concept['r'], string> = { taint: 'seep into', contain: 'shelter', cause: 'lead to', kin: 'am bound to', give: 'feed', oppose: 'strike at', make: 'turn into', hold: 'hold' };
 /** The real thing a concept is about, in her own words: a person's name, a place, the food itself as she knows it. */
 function thingOf(w: NativeCivilization, p: NativePerson, ref: string): string {
   if (ref.startsWith('life:')) { const t = referentName(w, p, ref, true, () => 0.5); return t.startsWith('something I could not') ? 'what I eat' : t; }
