@@ -667,3 +667,5 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Animals: beat kinds 1.4 → 3.4, links 4.3 → 5.6. `turned`/`taken`/`kin` beats fire (38/101/…).
 - World ready at 11,776 ticks, 96 people. Grammar/word 0.160 (human text ~0.85): unchanged, since 168 of 239 told subjects are fossils.
 - Next: cross-seed rebake, first-taker record, then fossils tied to living kin.
+
+- First-taker record (native-firsts.ts): animals 5.6 → 7.8 links per subject; beat kinds flat at 3.3. Next: lapsed-function and closed-keeper classifiers for symbolic uses.
