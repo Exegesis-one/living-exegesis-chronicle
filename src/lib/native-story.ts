@@ -19,6 +19,7 @@ import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 import { glossOf } from './native-discourse';
 import { explainThing, companyOf, companyRefs, EVENT_WORD } from './native-explain';
 import { NOT, met } from './native-deed-testimony';
+import { useAccounts } from './native-uses';
 import { likeTale, ARC_SAY } from './native-schema';
 
 export interface Link { ref: string; label: string }
@@ -96,6 +97,7 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     const ill = th.wounds.filter(x => x.truth === `food:${ref}`);
     if (ill.length) { const last = ill[ill.length - 1]!, b = blamed(last.said, last.truth);
       add({ tick: last.tick, kind: 'harm', text: `It has made me ill ${times(ill.length)}${b.f === 'cause' ? ', and I knew it was the food itself' : `, and I put it down to ${b.t}`}`, weight: 1.5 + ill.length * 0.2, frame: b.f, links: b.l ? [b.l] : [], alt: { child: `It made me ill ${times(ill.length)}, and I do not know why`, elder: th.frame === 'cause' ? 'It sickens, as such things do' : th.frame === 'place' ? 'It sickens where it is gathered' : 'It sickens by whoever handles it' } }); }
+    for (const a of useAccounts(w, p, ref, id2 => who(w, id2), id2 => siteOf(w, id2))) add({ tick: a.tick, kind: 'use', text: a.text, weight: a.kept ? 1.25 : 0.9, frame: 'cause', links: [link(`person:${a.finder}`, who(w, a.finder)), link(`place:${a.siteId}`, siteOf(w, a.siteId))] });
   } else if (ref.startsWith('place:')) {
     const id = ref.slice(6), name = siteOf(w, id), mine = th.wounds.filter(x => x.siteId === id);
     if (p.siteId === id) add({ tick: p.bornAt ?? 0, kind: 'home', text: cap(say(w, p, 'sleep', { S: 'I', at: name })), weight: 0.8, frame: 'place' });

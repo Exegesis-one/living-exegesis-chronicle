@@ -22,6 +22,7 @@ import { PROPERTY } from '../src/lib/native-property';
 import { HOSTING } from '../src/lib/native-hosting';
 import { DEEDS } from '../src/lib/native-deeds';
 import { WORKS, WANT } from '../src/lib/native-works';
+import { USES } from '../src/lib/native-uses';
 import { POLITY } from '../src/lib/native-polity';
 import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
@@ -45,7 +46,7 @@ import { mapSnapshot } from '../src/lib/native-map';
 import { DISCOURSE } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
-if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
+if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; }
 if (ALL) { DISCOURSE.on = true; DISCOURSE.gate = !process.env.NOGATE; } // admit a world only when its conventions have settled and events have called for the epic form of telling
 
 const args = process.argv.slice(2);

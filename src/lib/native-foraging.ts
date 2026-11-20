@@ -73,7 +73,9 @@ export function threatMet(w: NativeCivilization, p: NativePerson, r: () => numbe
   for (const x of xs) if (r() < MEET[x.kind] * (hunting ? 1 : x.kind === 'bug' ? 1 : 0.3) * (fireKept ? 0.5 : 1) * night) return x;
   return undefined;
 }
+import { meet } from './native-uses';
 export function tried(w: NativeCivilization, p: NativePerson, kind: string, ok: boolean, fed: boolean) {
   const led = ledgerOf(p), s = (led[kind] ??= { n: 0, t0: w.ticks, t1: w.ticks, at: {}, fed: 0, work: 0, ok: 0 }); s.work++; if (ok) s.ok++; if (fed) { s.fed++; tasted(w, p, kind); } s.t1 = w.ticks;
+  meet(w, p, kind);
 }
 export const quarryOf = (w: NativeCivilization, id: string) => { const t = traitsOf(w, id)?.traits; return { mobility: t?.['mobility'] ?? 0.5, size: t?.['size'] ?? 0.5 }; };

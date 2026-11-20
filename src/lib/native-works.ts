@@ -9,6 +9,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express, lean, disposition, lineageGenome, LOCI, type Locus } from './native-temperament';
 import { mapOf } from './native-map';
 import { materialsAt, homeOf, raiseCivic } from './native-shelter';
+import { usedAt, qualityOfToken } from './native-uses';
 
 export const WANT = { on: false, DRIFT: 0.004, CONFORM: 0.02, STAY: 0.95, CROWD: 0.6, TIME: 0.92 };
 export const WORKS = { on: false, MAKE: 0.05, MUT: 0.14, WEAR: 0.012, DECAY: 0.996, ADULT: 600, WORKSHOP: 6, SPREAD: 0.3 };
@@ -87,7 +88,7 @@ export function useFor(w: NativeCivilization, p: NativePerson, need: Need): numb
 }
 
 // ---- the want of a place ----
-function pressures(w: NativeCivilization, siteId: string, here: NativePerson[]): Record<Need, number> {
+export function pressures(w: NativeCivilization, siteId: string, here: NativePerson[]): Record<Need, number> {
   const e = w.eco?.sites[siteId]; if (!e) return { draw: 0, gather: 0, hunt: 0, prepare: 0, mend: 0, ward: 0 };
   const poor = here.length ? here.reduce((t, p) => t + (1 - (homeOf(w, p)?.quality ?? 0.2)), 0) / here.length : 0;
   return { draw: c01(Math.max(e.dirt, 0.6 - 2 * e.surface)), gather: c01(here.length / (5 + 20 * e.plants) + 0.2 * (1 - e.plants)), hunt: e.herb > 0.04 ? c01(0.3 + e.herb) : 0, prepare: c01(0.25 + 0.4 * e.plants), mend: c01(poor), ward: c01(2 * e.pred + 0.1) };
@@ -105,13 +106,14 @@ export function stepWorks(w: NativeCivilization, tick: number) {
   if (WANT.on) stepWants(w, tick, bySite, m);
   for (const [siteId, here] of bySite) {
     const site = m.sites.find(s => s.id === siteId), adults = here.filter(p => tick - (p.bornAt ?? 0) >= WORKS.ADULT); if (!site || !adults.length) continue;
-    const press = pressures(w, siteId, here), mats = materialsAt(m, site.tx, site.ty); if (!mats.length) continue;
+    const press = pressures(w, siteId, here), mats = [...materialsAt(m, site.tx, site.ty), ...usedAt(w, siteId).map(x => x.token)]; if (!mats.length) continue;
+    const qOf = (x: string) => MAT[x] ?? qualityOfToken(x, w, siteId) ?? MAT['brush']!;
     for (const need of NEEDS) {
       const pr = press[need]; if (pr < 0.15) continue;
       const held = ws.artifacts.filter(a => a.need === need && a.siteId === siteId && a.worn < 1 && a.holder).length;
       if (u(seed, 'mk', `${siteId}:${need}`, tick) >= WORKS.MAKE * pr * Math.min(3, adults.length) / (1 + held / Math.max(2, here.length))) continue;
       const maker = adults.map(p => ({ p, v: 0.15 + express(w, p, 'manipulation') + 2 * share(p, `make:${need}`) + 0.5 * share(p, need) + (p.pursuit === `make:${need}` ? 3 : 0) })).sort((a, b) => b.v - a.v || (a.p.id < b.p.id ? -1 : 1))[Math.floor(u(seed, 'who', `${siteId}:${need}`, tick) * 2)] ?? undefined; if (!maker) continue;
-      const mat = mats.map(x => ({ x, f: TRAITS.reduce((t, k) => t + (DEMAND[need][k] ?? 0) * (MAT[x]?.[k] ?? 0), 0) })).sort((a, b) => b.f - a.f)[0]!.x, mq = MAT[mat] ?? MAT['brush']!, skill = express(w, maker.p, 'manipulation');
+      const mat = mats.map(x => ({ x, f: TRAITS.reduce((t, k) => t + (DEMAND[need][k] ?? 0) * (qOf(x)[k] ?? 0), 0) })).sort((a, b) => b.f - a.f)[0]!.x, mq = qOf(mat), skill = express(w, maker.p, 'manipulation');
       // The model: the best-fitting piece of this want she knows of (here, or sometimes from elsewhere), weighted by how much it has been used.
       const pool = ws.artifacts.filter(a => a.need === need && a.worn < 1 && (a.siteId === siteId || u(seed, 'far', a.id, tick) < WORKS.SPREAD));
       const model = pool.map(a => ({ a, v: fitOf(a, need) ** 2 * (1 + Math.log1p(a.uses)) })).sort((x, y) => y.v - x.v)[0]?.a;
@@ -123,7 +125,7 @@ export function stepWorks(w: NativeCivilization, tick: number) {
       ws.artifacts.push(art); noteAct(maker.p, `make:${need}`, 4);
       const f = fitOf(art, need), key = `${siteId}:${need}`, prev = ws.best[key] ?? -1;
       if (f > prev + 0.08) { ws.best[key] = f; w.records.push({ id: `${art.id}`, parents: [maker.p.id, ...(model ? [model.id] : [])], step: tick, domain: 'usage', process: model ? `a ${need} piece bettered` : `a ${need} piece first made`, parts: [...new Set(TRAITS.filter(k => (DEMAND[need][k] ?? 0) > 0.3).flatMap(k => PARTS[k]))] as never[],
-        values: { fit: +f.toFixed(3), ...Object.fromEntries(TRAITS.map(k => [k, +traits[k].toFixed(2)])) }, reason: `${maker.p.name} made it of ${mat} for ${need === 'draw' ? 'the water' : need === 'gather' ? 'gathering' : need === 'hunt' ? 'the hunt' : need === 'prepare' ? 'the food' : need === 'mend' ? 'the shelter' : 'what hunts'}${model ? ' from the best she had seen, and it served better' : ''}.` }); }
+        values: { fit: +f.toFixed(3), ...Object.fromEntries(TRAITS.map(k => [k, +traits[k].toFixed(2)])) }, reason: `${maker.p.name} made it of ${/^[a-z]+:/.test(mat) ? `${mat.split(':')[0]} from ${mat.split(':').slice(1).join(':')}` : mat} for ${need === 'draw' ? 'the water' : need === 'gather' ? 'gathering' : need === 'hunt' ? 'the hunt' : need === 'prepare' ? 'the food' : need === 'mend' ? 'the shelter' : 'what hunts'}${model ? ' from the best she had seen, and it served better' : ''}.` }); }
       // Where several keep at one want, a place for it.
       const made = ws.artifacts.filter(a => a.need === need && a.siteId === siteId), makers = [...new Set(made.map(a => a.maker))].filter(id => live.has(id));
       if (made.length >= WORKS.WORKSHOP && makers.length >= 2 && !ws.places.some(q => q.siteId === siteId && q.purpose === need)) {

@@ -14,6 +14,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf, LAYERS, WOODED, SCRUBBY, GRASSY, coverAt, type WorldMap } from './native-map';
 import { hasAccess } from './native-ecology';
 import { noteAct } from './native-works';
+import { buildsFrom, usedAt, USE } from './native-uses';
 
 export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, BUILD: 0.3, JITTER: 3, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
 export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built' | 'workshop' | 'hall';
@@ -60,6 +61,8 @@ export function materialsAt(m: WorldMap, tx: number, ty: number): string[] {
     if (WOODED.has(c)) out.add('wood'); if (GRASSY.has(c)) { out.add('thatch'); out.add('fibre'); } if (WOODED.has(c) || SCRUBBY.has(c)) out.add('brush'); if (l === 'bedrock' || l === 'orogen' || l === 'gravel') out.add('stone'); if (l === 'clay') out.add('clay'); }
   return [...out];
 }
+/** What a place's practices add to what the ground has: a plant whose sheets are kept for covering gives thatch where no grass grows, and so on (native-uses.ts). */
+const withUses = (w: NativeCivilization, siteId: string, mats: string[]) => [...new Set([...mats, ...buildsFrom(w, siteId)])];
 /** The next thing that can be done to a shelter, given what is at hand and what the world can do. */
 function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): { feature: string; uses: string[] } | undefined {
   const has = (f: string) => s.features.includes(f), edge = yieldOf(w, 'separating') >= 0.2, bind = yieldOf(w, 'interlaced') >= 0.2;
@@ -94,7 +97,7 @@ export function stepShelter(w: NativeCivilization, tick: number) {
     const score = (s: Shelter) => { const have = sh.at[s.id] ?? s, kin = alive.filter(q => q.home === s.id && q.id !== p.id && ((w.affinity?.[`${p.id}>${q.id}`] ?? 0) > 0.2 || q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id))).length; return (have.quality * fits(w, s)) - 0.02 * dist(s, site.tx, site.ty) + 0.08 * Math.min(2, kin) - (occ(s.id) >= s.room ? 1 : 0); };
     const ranked = cands.sort((a, b) => score(b) - score(a)), pick = u(w.descent.seed, 'try', p.id, tick) < SHELTER.EXPLORE ? ranked[Math.floor(u(w.descent.seed, 'tryi', p.id, tick) * Math.min(ranked.length, 4))] : ranked[0];
     // Crowded or poor: where the best she can find is full or draughty, she may make her own beside it, if there is something to make it of; the more edge and binding the people have, the likelier.
-    const mats = materialsAt(m, site.tx, site.ty), have = pick ? (sh.at[pick.id] ?? pick) : undefined, crowded = !have || occ(have.id) >= have.room || have.quality < 0.4;
+    const mats = withUses(w, site.id, materialsAt(m, site.tx, site.ty)), have = pick ? (sh.at[pick.id] ?? pick) : undefined, crowded = !have || occ(have.id) >= have.room || have.quality < 0.4;
     const hands = 0.35 + 0.35 * Math.min(1, yieldOf(w, 'separating') / 0.4) + 0.3 * Math.min(1, yieldOf(w, 'interlaced') / 0.4);
     if (pick && score(pick) > 0.1 && !(crowded && mats.length && u(w.descent.seed, 'bld', p.id, tick) < SHELTER.BUILD * hands)) { const s = (sh.at[pick.id] ??= { ...pick, since: tick }); p.home = s.id; if (!s.by.includes(p.id)) s.by.push(p.id); continue; }
     // Nothing fit to settle in, or nothing with room: she piles and props what she can, a little way off, so a settlement spreads over the ground.
@@ -107,9 +110,11 @@ export function stepShelter(w: NativeCivilization, tick: number) {
   for (const s of Object.values(sh.at)) {
     if (isCivic(s)) continue;
     const here = alive.filter(p => p.home === s.id); if (!here.length || u(w.descent.seed, 'wk', s.id, tick) > SHELTER.WORK * here.length) continue;
-    const f = nextFeature(w, s, materialsAt(m, s.tx, s.ty)); if (!f) continue;
-    s.features.push(f.feature); for (const x of f.uses) if (!s.materials.includes(x)) s.materials.push(x); s.quality = Math.min(0.95, s.quality + SHELTER.Q_STEP); const grow = s.kind === 'built' ? 2 : 1; if (f.feature === 'wall') s.room += grow; if (f.feature === 'roof') s.room += grow;
-    w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id)], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${f.uses.join(' and ')} at hand.` });
+    const ground = materialsAt(m, s.tx, s.ty), f = nextFeature(w, s, withUses(w, s.siteId, ground)); if (!f) continue;
+    // What the ground lacks and the place's practices supply is named for the body it came from.
+    const given = f.uses.map(g => { const own = ground.includes(g) ? undefined : usedAt(w, s.siteId).find(x => USE[x.use].builds === g); return own ? { g, tok: own.token, say: `${g} (the ${own.use} of ${own.ref})` } : { g, tok: undefined, say: g }; });
+    s.features.push(f.feature); for (const x of f.uses) if (!s.materials.includes(x)) s.materials.push(x); for (const x of given) if (x.tok && !s.materials.includes(x.tok)) s.materials.push(x.tok); s.quality = Math.min(0.95, s.quality + SHELTER.Q_STEP); const grow = s.kind === 'built' ? 2 : 1; if (f.feature === 'wall') s.room += grow; if (f.feature === 'roof') s.room += grow;
+    w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id)], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${given.map(x => x.say).join(' and ')} at hand.` });
   }
   for (const s of Object.values(sh.at)) if (!isCivic(s)) s.by = s.by.filter(id => alive.some(p => p.id === id && p.home === s.id));
 }
