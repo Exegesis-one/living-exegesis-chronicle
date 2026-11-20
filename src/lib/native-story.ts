@@ -18,6 +18,7 @@ import { introPlace, introFood } from './native-introduce';
 import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 import { glossOf } from './native-discourse';
 import { explainThing, companyOf } from './native-explain';
+import { likeTale, ARC_SAY } from './native-schema';
 
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -157,5 +158,7 @@ export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): st
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
   const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
   const intro = st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? (explainThing(w, p, st.ref, st.title) ?? introPlace(w, p, st.ref.slice(6))) : (explainThing(w, p, st.ref, st.title) ?? introFood(st.title));
-  return `${intro} ${bears && stage !== 'story' ? `${body}. ${line}.${strain}` : `${body}.`}`;
+  // She knows the shape of this telling from the tellings she has read: say so in her own plain words (never a book's).
+  const lk = bears && stage !== 'story' ? likeTale(w, p, st.beats) : undefined, shape = lk ? ` It goes the way some tellings go: ${ARC_SAY[lk.arc]}.${lk.shared.length ? ` The ${lk.shared.slice(0, 2).join(' and the ')} keep company with it there too.` : ''}` : '';
+  return `${intro} ${bears && stage !== 'story' ? `${body}. ${line}.${shape}${strain}` : `${body}.`}`;
 }
