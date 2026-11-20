@@ -533,3 +533,8 @@
 - Open: stranger-to-stranger contact is rare inside a world, so the stranger habits train slowly; the visitor is the extreme stranger. Unpacking a name inside a story body (not only the subject) still uses no learned move. Calibrate DISC and LADDER.NEED from a run of seeds.
 
 - [x] NPC map of knots: clicked world objects (shelters, fixtures, plants, animals) and other people answer from real contacts
+
+## Concepts as constellations (native-constellation.ts, prototype, not wired)
+- A concept is the focal thing plus what keeps turning up around it in her own scenes (form, people sitting, food), weighted by lift over chance, recurrence and recency, with the lens setting how loose or strict an association must be. Members are optional and fuzzy; kinds of member are slots. Function is read off what recurs, not assigned.
+- First read of seed 19: tool kits (probe + edge + container + the same people) and place-person pairs appear as constellations. Scenes built from signing contacts alone are thin (14-21 per person) and many members are things she cannot name.
+- Next: richer scenes (ledger at-site, what she ate and worked, shelter, bonds, fixtures); the lens as accumulated film (earlier constellations shaping what later scenes count, old scenes re-read as theory forms); name members by her own symbols; use for gloss-by-shared-member and the question menu; constellation overlap for analogy and blends.
