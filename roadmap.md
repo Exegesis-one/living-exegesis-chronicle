@@ -674,3 +674,4 @@ unmatched members); account words are few so most accounts map to nothing; first
 
 ## Chunk diagnostic (seed 19)
 - scripts/diag-chunks.ts: 177 candidate pair-bundles (kind, site, kept use) over 1,844 person×kind rows; 30 beat their best part by ≥0.08 at z>2, against 2.9 (max 7) for shuffled outcomes. 19 of 30 involve a kept use. Confound untested: keepers of uses may simply be more experienced people.
+- Confound check: work-matched 29/177 pass (20 with a use); work+person-matched 16/177 (14 with a use). Shuffled baseline ~3 (measured on raw only). Bundles survive experience control.
