@@ -13,7 +13,7 @@ import { note } from './native-log';
 
 /** Off until the world runs the systems that give people things to talk about (native-systems.ts). */
 export const DISCOURSE = { on: false, /** admit a world only once its conventions have settled and its ladder reaches the top (baking sets this) */ gate: false };
-export const DISC = { CHANCE: 0.5, EXPLORE: 0.15, IMITATE: 0.5, OVERHEAR: 0.3, INHERIT: 0.5, INHERIT_CAP: 6, SETTLED_N: 6, SETTLED_AGREE: 0.6, SETTLED_GROUPS: 3, SETTLED_HOLDERS: 4, NEWS_WINDOW: 800 };
+export const DISC = { CHANCE: 0.5, EXPLORE: 0.15, IMITATE: 0.5, OVERHEAR: 0.3, INHERIT: 0.5, INHERIT_CAP: 6, SETTLED_N: 6, SETTLED_AGREE: 0.6, SETTLED_GROUPS: 3, SETTLED_HOLDERS: 4, NEWS_WINDOW: 800, WARM: 0.08, SHARP: 3, CONFORM: 0.12 };
 export const OPENINGS = ['body', 'food', 'kin', 'where', 'news', 'name', 'quiet'] as const;
 export const GLOSSES = ['presume', 'symbol', 'relation', 'deed', 'place'] as const;
 export type Opening = typeof OPENINGS[number]; export type Gloss = typeof GLOSSES[number];
@@ -27,7 +27,7 @@ const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>
 export function listenerKind(w: NativeCivilization, a: NativePerson, b: NativePerson): Listener {
   if (juvenile(b, w.ticks)) return 'child';
   if (a.parentIds?.includes(b.id) || b.parentIds?.includes(a.id) || (a.parentIds ?? []).some(x => b.parentIds?.includes(x))) return 'kin';
-  if (aff(w, a.id, b.id) === undefined && aff(w, b.id, a.id) === undefined && a.siteId !== b.siteId) return 'stranger';
+  if (a.siteId !== b.siteId && (aff(w, a.id, b.id) ?? 0) < DISC.WARM && (aff(w, b.id, a.id) ?? 0) < DISC.WARM) return 'stranger'; // from elsewhere and no real dealings yet
   return 'familiar';
 }
 const hunger = (p: NativePerson) => clamp((HUNGRY_BELOW - (p.store ?? HUNGRY_BELOW)) / HUNGRY_BELOW);
@@ -60,7 +60,7 @@ function glossFit(w: NativeCivilization, a: NativePerson, b: NativePerson, known
 }
 const lean = (g: Game | undefined) => ((g?.ok ?? 0) + 1) / ((g?.n ?? 0) + 2);
 function choose<T extends string>(a: NativePerson, c: Listener, group: string, moves: readonly T[], r: () => number): T {
-  const wts = moves.map(m => DISC.EXPLORE + lean(discOf(a)[key(c, group, m)])); let x = r() * wts.reduce((s, v) => s + v, 0), i = 0;
+  const wts = moves.map(m => DISC.EXPLORE + lean(discOf(a)[key(c, group, m)]) ** DISC.SHARP); let x = r() * wts.reduce((s, v) => s + v, 0), i = 0;
   while (i < moves.length - 1 && (x -= wts[i]!) > 0) i++; return moves[i]!;
 }
 const learn = (w: NativeCivilization, p: NativePerson, k: string, win: boolean) => { const g = (discOf(p)[k] ??= { n: 0, ok: 0 }); g.n++; if (win) g.ok++; note(w, 'd', p.id, k, win ? 1 : 0); };
@@ -68,7 +68,7 @@ const learn = (w: NativeCivilization, p: NativePerson, k: string, win: boolean) 
 export function converse(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => number) {
   if (r() >= DISC.CHANCE) return;
   const c = listenerKind(w, a, b), open = choose(a, c, 'open', OPENINGS, r), win = r() < openingFit(w, a, b, c)[open];
-  learn(w, a, key(c, 'open', open), win);
+  learn(w, a, key(c, 'open', open), win); conform(w, a, b, c, r);
   if (win) { (w.affinity ??= {})[`${b.id}>${a.id}`] = (aff(w, b.id, a.id) ?? 0) + 0.01; (w.affinity)[`${a.id}>${b.id}`] = (aff(w, a.id, b.id) ?? 0) + 0.01; }
   // A name to pass on: sometimes one both know, sometimes one only she knows.
   const mine = Object.keys(a.known), known = r() < 0.5 && mine.some(k => b.known[k]);
@@ -123,4 +123,11 @@ export function greetingOf(w: NativeCivilization, p: NativePerson): { move: Open
 /** How she would unpack a name for someone who does not know it: her best move for a stranger, then for someone half known. */
 export function glossOf(p: NativePerson): Gloss | undefined {
   const h = habitOf(p, 'stranger', 'unknown', GLOSSES) ?? habitOf(p, 'familiar', 'unknown', GLOSSES); return h?.move as Gloss | undefined;
+}
+
+/** Accommodation: someone who talks with a person whose way has served them well leans a little toward it, for the same kind of listener. */
+function conform(w: NativeCivilization, a: NativePerson, b: NativePerson, c: Listener, r: () => number) {
+  if (r() >= DISC.CONFORM || b.siteId !== a.siteId) return;
+  const group = r() < 0.5 ? 'open' : r() < 0.5 ? 'known' : 'unknown', moves: readonly string[] = group === 'open' ? OPENINGS : GLOSSES, h = habitOf(b, c, group, moves);
+  if (h && h.lean > 0.6) learn(w, a, key(c, group, h.move), true);
 }
