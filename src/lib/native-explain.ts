@@ -11,7 +11,7 @@ import { hash } from './library';
 const cap = (t: string) => t.replace(/^\S/, c => c.toUpperCase());
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
 const refNameOf = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref;
-const EVENT_WORD: Record<string, string> = { told: 'what I was told', fed: 'being fed', witness: 'what I have seen happen', recall: 'remembering', warn: 'warnings', grievance: 'old wrongs', wound: 'being hurt', craft: 'making', bond: 'bonding', birth: 'births', brood: 'bringing up young', imprint: 'what stayed with me', anticipate: 'waiting for something' };
+export const EVENT_WORD: Record<string, string> = { told: 'what I was told', fed: 'being fed', witness: 'what I have seen happen', recall: 'remembering', warn: 'warnings', grievance: 'old wrongs', wound: 'being hurt', craft: 'making', bond: 'bonding', birth: 'births', brood: 'bringing up young', imprint: 'what stayed with me', anticipate: 'waiting for something' };
 const alive = (w: NativeCivilization, q: NativePerson) => q.diedAt === undefined || q.diedAt > w.ticks;
 /** What she knows of a person, short: from the knot map, and failing that from who told her of them. Everyone she has a name for has at least this. */
 export function knownAs(w: NativeCivilization, p: NativePerson, o: NativePerson): string {
@@ -83,8 +83,8 @@ export function companyOf(w: NativeCivilization, p: NativePerson, ref: string, n
 export function companyRefs(w: NativeCivilization, p: NativePerson, ref: string): { ref: string; label: string }[] {
   const isPerson = ref.startsWith('person:'), focal = isPerson ? ref.slice(7) : ref.startsWith('place:') ? `site:${ref.slice(6)}` : ref, c = constellationOf(w, p, focal), out: { ref: string; label: string }[] = [];
   for (const m of c?.members ?? []) {
-    const r = m.ref.startsWith('site:') ? `place:${m.ref.slice(5)}` : m.ref.startsWith('life:') ? m.ref : w.people.some(x => x.id === m.ref) ? `person:${m.ref}` : undefined; if (!r || r === ref) continue;
-    const l = m.ref.startsWith('life:') ? refNameOf(w, p, m.ref) : m.ref.startsWith('site:') ? labelOf(w, p, m.ref) : w.people.find(x => x.id === m.ref)?.name; if (l) out.push({ ref: r, label: l });
+    const r = m.ref.startsWith('site:') ? `place:${m.ref.slice(5)}` : m.ref.startsWith('life:') || m.ref.startsWith('event:') || m.ref.startsWith('deed:') ? m.ref : w.people.some(x => x.id === m.ref) ? `person:${m.ref}` : undefined; if (!r || r === ref) continue;
+    const l = m.ref.startsWith('life:') ? refNameOf(w, p, m.ref) : m.ref.startsWith('event:') || m.ref.startsWith('deed:') ? labelOf(w, p, m.ref) : m.ref.startsWith('site:') ? labelOf(w, p, m.ref) : w.people.find(x => x.id === m.ref)?.name; if (l) out.push({ ref: r, label: l });
   }
   return out;
 }

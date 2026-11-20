@@ -17,7 +17,8 @@ import { juvenile } from './native-grammar';
 import { introPlace, introFood } from './native-introduce';
 import { conceptsOf, symbolOf, nameOf as symName } from './native-concepts';
 import { glossOf } from './native-discourse';
-import { explainThing, companyOf, companyRefs } from './native-explain';
+import { explainThing, companyOf, companyRefs, EVENT_WORD } from './native-explain';
+import { NOT, met } from './native-deed-testimony';
 import { likeTale, ARC_SAY } from './native-schema';
 
 export interface Link { ref: string; label: string }
@@ -131,6 +132,15 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     else { const other = (w.mores?.deeds ?? []).filter(x => PAST[x.kind] && x.actor === id && x.found).sort((a, b) => b.tick - a.tick)[0]; if (other) L(8, { tick: other.tick, kind: 'deed', text: `${cap(ren(w, p, name, other.kind, siteOf(w, other.siteId), other.motive))}, though not against me`, weight: 1.1, frame: 'person', links: [link(`place:${other.siteId}`, siteOf(w, other.siteId))] }); }
     // where they are now, or how they went
     L(9, { tick: o.diedAt ?? 0, kind: 'where', text: o.diedAt !== undefined ? `${name} is dead${o.cause ? `, of ${o.cause === 'age' ? 'old age' : o.cause}` : ''}, and I was ${p.siteId === o.siteId ? 'there' : 'not there'}` : o.siteId === p.siteId ? `${name} sleeps at the same place I do` : `${name} sleeps at ${siteOf(w, o.siteId)}`, weight: o.diedAt !== undefined ? 1.4 : 0.6, frame: 'person', links: [link(`place:${o.siteId}`, siteOf(w, o.siteId))] });
+  } else if (ref.startsWith('deed:')) {
+    // A kind of deed: what she knows of its being done (to her, by her, where she lives, or told), how the place met it, and what is not done here.
+    const kind = ref.slice(5), mine = (w.mores?.deeds ?? []).filter(d => d.kind === kind && PAST[d.kind] && (d.actor === p.id || d.victims.includes(p.id) || d.siteId === p.siteId || d.found)).sort((a, b) => b.tick - a.tick).slice(0, 3);
+    mine.forEach(d => { const heard = d.actor !== p.id && !d.victims.includes(p.id) && d.siteId !== p.siteId; add({ tick: d.tick, kind: 'deed', text: `${heard ? 'I am told that ' : ''}${ren(w, p, d.actor === p.id ? 'I' : who(w, d.actor), d.kind, siteOf(w, d.siteId), d.motive, heard)}${d.victims.includes(p.id) ? ', and it fell on me' : d.victims.length ? `, and it fell on ${who(w, d.victims[0]!)}` : ''}`, weight: d.actor === p.id || d.victims.includes(p.id) ? 1.4 : 1, frame: 'person', links: [...(d.actor === p.id ? [] : [link(`person:${d.actor}`, who(w, d.actor))]), link(`place:${d.siteId}`, siteOf(w, d.siteId))] }); if (d.response) add({ tick: d.tick, kind: 'met', text: `The place ${met(w, p, d.response.kind ?? String(d.response))}`, weight: 0.9, frame: 'place', links: [] }); });
+    const norm = (w.mores?.norms ?? []).filter(n => n.kind === kind && n.siteId === p.siteId && n.strength > 0.3)[0]; if (norm && kind in NOT) add({ tick: norm.since, kind: 'custom', text: `Here it is not done to ${NOT[kind as keyof typeof NOT]}`, weight: 1.1, frame: 'cause', links: [] });
+  } else if (ref.startsWith('event:')) {
+    // A kind of happening in her own life (being fed, being hurt, bonding, births, what she was told): when, where, with whom, concerning what.
+    const kind = ref.slice(6), word = EVENT_WORD[kind]; if (!word) return undefined;
+    (w.lifeEvents ?? []).filter(e => e.kind === kind && (e.personId === p.id || e.other === p.id)).sort((a, b) => b.tick - a.tick).slice(0, 3).forEach(e => { const o = e.personId === p.id ? e.other : e.personId; add({ tick: e.tick, kind: 'event', text: `${cap(word)}: at ${siteOf(w, e.siteId)}${o ? `, with ${who(w, o)}` : ''}${e.ref && e.ref.startsWith('life:') ? `, concerning ${refName(w, p, e.ref)}` : ''}`, weight: 1, frame: o ? 'person' : 'place', links: [link(`place:${e.siteId}`, siteOf(w, e.siteId)), ...(o ? [link(`person:${o}`, who(w, o))] : []), ...(e.ref?.startsWith('life:') ? [link(e.ref, refName(w, p, e.ref))] : [])] }); });
   } else return undefined;
   if (!beats.length) add({ tick: 0, kind: 'little', text: `I have little to say of ${refName(w, p, ref)}; nothing has happened to me there that I would carry`, weight: 0.3 });
   // what she dwells on is what her frame makes important
@@ -140,7 +150,7 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
   const cap_ = ref.startsWith('person:') ? 5 : 4, keep = Math.max(1, Math.round(cap_ - arousal * (cap_ - 1.5))), top = scored[0]?.s ?? 1;
   const ranked = opts.all ? scored.map(x => x.b) : scored.filter((x, i) => i < keep && (i === 0 || x.s > 0.45 * top)).map(x => x.b);
   // Whatever the telling names beyond the beats (who and where and what keeps company with it) can be asked about next, if she has a story of it.
-  const named = opts.all || opts.noNamed ? [] : companyRefs(w, p, ref).slice(0, 8).filter(l => !ranked.some(b => b.links?.some(x => x.ref === l.ref)) && (l.ref.startsWith('life:') || storyOf(w, p, l.ref, { noNamed: true }))).slice(0, 4);
+  const named = opts.all || opts.noNamed ? [] : companyRefs(w, p, ref).slice(0, 8).filter(l => !ranked.some(b => b.links?.some(x => x.ref === l.ref)) && (l.ref.startsWith('life:') || storyOf(w, p, l.ref, { noNamed: true })?.beats.some(b => b.kind !== 'little'))).slice(0, 4);
   const links = [...new Map([...ranked.flatMap(b => b.links ?? []), ...named.map(l => link(l.ref, l.label))].map(l => [l.ref, l] as const)).values()];
   return { ref, title: refName(w, p, ref), beats: ranked, links, frame: th.frame };
 }
