@@ -26,7 +26,7 @@ import { likeTale, ARC_SAY } from './native-schema';
 import { huntRate } from './native-foraging';
 
 /** A practice she holds can be asked about like a thing: how she came by it, what it has done for her, who else does it, and why she thinks it works. The reason is lossy and read from her frame, not from the mechanism, so the same practice is explained several ways (switch, default off). */
-export const PRACTICE = { on: false };
+export const PRACTICE = { on: false, /** chance a learner holds the reason of the one who taught her, not the one her own frame would give */ INHERIT: 0.7 };
 export const PRACTICE_NAME: Record<string, string> = { tracking: 'reading what the beasts leave', returning: 'going back to where game was taken' };
 export const practiceRefs = (p: NativePerson): string[] => PRACTICE.on ? (p.skills ?? []).filter(k => k in PRACTICE_NAME).map(k => `practice:${k}`) : [];
 /** Why it works, as each frame would say it. Same practice, different rationalisation. */
@@ -34,6 +34,12 @@ export const PRACTICE_REASON: Record<string, Record<Frame, string[]>> = {
   tracking: { cause: ['the beasts leave something of themselves where they pass, and the fresher it is the nearer they are', 'a beast cannot help leaving a mark of what it is doing'], place: ['the ground keeps what has walked on it, and a hunter who reads the ground is told where to go', 'every place holds the record of what was there'], person: ['those who showed it to me knew the beasts, and I trust that they knew why it holds', 'the old hunters read the ground and were not wrong; that is reason enough'] },
   returning: { cause: ['what gave game once has the thing in it that gives game, and it will again', 'a good place is good for a reason that does not leave it'], place: ['good ground stays good ground', 'the place remembers the game, and so the game returns to it'], person: ['our people have always gone back to where game was taken; those before us knew where', 'the ones who went before laid the way, and I follow it'] },
 };
+/** The reason she gives for a practice: the one she took from whoever taught her (with chance INHERIT, back along the line of teachers), else the one her own frame gives. Read-time and deterministic; nothing is stored. */
+export function reasonOf(w: NativeCivilization, p: NativePerson, k: string, depth = 0): { text: string; inherited: boolean; from?: string } | undefined {
+  const ln = p.learnt?.[k], teacher = ln?.from ? w.people.find(x => x.id === ln.from) : undefined;
+  if (teacher && depth < 5 && (hash(`${p.id}:${k}:inherit`) % 1000) / 1000 < PRACTICE.INHERIT) { const t = reasonOf(w, teacher, k, depth + 1); if (t) return { text: t.text, inherited: true, from: teacher.id }; }
+  const opts = PRACTICE_REASON[k]?.[theoryOf(w, p).frame]; return opts ? { text: opts[hash(`${p.id}:${k}:reason`) % opts.length]!, inherited: false } : undefined;
+}
 const HOW: Record<string, string> = { devised: 'I worked it out for myself', shown: 'was shown it by', worked: 'came on it working beside', raised: 'was raised to it by', told: 'was told of it by' };
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
@@ -150,7 +156,7 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     const bond = (w.bonds ?? []).find(b => (b.a === p.id && b.b === id) || (b.b === p.id && b.a === id));
     if (bond) L(2, { tick: bond.tick, kind: 'bond', text: `${cap(say(w, p, 'chose', { S: `${name} and I` }))}${bond.endedAt ? ', and it ended' : ''}`, weight: 1.1, frame: 'person' });
     // what passed between them
-    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) L(3, { tick: 0, kind: 'taught', text: cap(say(w, p, 'taught', { S: name, O: taught.slice(0, 2).join(' and ') })), weight: 1, frame: 'person' });
+    const taught = Object.entries(p.learnt ?? {}).filter(([, v]) => v.from === id).map(([k]) => k); if (taught.length) L(3, { tick: 0, kind: 'taught', text: cap(say(w, p, 'taught', { S: name, O: taught.slice(0, 2).join(' and ') })), weight: 1, frame: 'person', ...(PRACTICE.on && taught.some(k => k in PRACTICE_NAME) ? { links: taught.filter(k => k in PRACTICE_NAME).map(k => link(`practice:${k}`, PRACTICE_NAME[k]!)) } : {}) });
     const shown = Object.entries(o.learnt ?? {}).filter(([, v]) => v.from === p.id).map(([k]) => k); if (shown.length) L(3, { tick: 0, kind: 'taught', text: `I showed ${name} ${shown.slice(0, 2).join(' and ')}`, weight: 0.9, frame: 'person' });
     const fed = p.expect?.[`by:${id}>fed`]; if (fed && fed.n >= 3) L(4, { tick: 0, kind: 'fed', text: pick(`${p.id}:${id}:fed`, [`${name} fed me when I could not feed myself`, `I ate from ${name}'s hand when I had nothing`, `When I went hungry, ${name} gave me food`, `${name} saw that I was fed`]), weight: 1.1, frame: 'person' });
     const top = o.ledger && Object.entries(o.ledger).filter(([k, v]) => k.startsWith('life:') && v.fed > 0).sort((a, b) => b[1].n - a[1].n)[0]?.[0]; if (top) L(5, { tick: 0, kind: 'lives-on', text: pick(`${p.id}:${id}:on`, [`${name} lives mostly on ${refName(w, p, top)}`, `${refName(w, p, top)} is what ${name} eats most`, `${name} is rarely seen without ${refName(w, p, top)}`]), weight: 0.6, frame: 'cause', links: [link(top, refName(w, p, top))] });
@@ -181,7 +187,7 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     const here = w.people.filter(x => x.diedAt === undefined && x.siteId === p.siteId && x.id !== p.id && (x.skills ?? []).includes(k)).length; if (here) L(3, { tick: 0, kind: 'kept', text: `${here === 1 ? 'One other here does' : `${here} others here do`} the same`, weight: 0.8, frame: 'person' });
     if (k === 'tracking') { const sg = w.eco?.sites[p.siteId]?.sign, top = sg && Object.entries(sg).sort((a, b) => b[1] - a[1])[0]?.[0]; if (top) L(4, { tick: 0, kind: 'reads', text: `Here I look for the passing of ${refName(w, p, top)}`, weight: 1, frame: 'cause', links: [link(top, refName(w, p, top))] }); }
     if (k === 'returning' && p.lastPatch) L(4, { tick: 0, kind: 'reads', text: `I go back to the ground where I last took game, at ${siteOf(w, p.lastPatch.site)}`, weight: 1, frame: 'place', links: [link(`place:${p.lastPatch.site}`, siteOf(w, p.lastPatch.site))] });
-    const opts_ = PRACTICE_REASON[k]?.[th.frame]; if (opts_) L(5, { tick: 0, kind: 'reason', text: cap(`I think it works because ${opts_[hash(`${p.id}:${ref}:reason`) % opts_.length]}`), weight: 1.3, frame: th.frame });
+    const rs = reasonOf(w, p, k); if (rs) L(5, { tick: 0, kind: 'reason', text: cap(`I think it works because ${rs.text}${rs.inherited && rs.from ? `, as ${who(w, rs.from)} held` : ''}`), weight: 1.3, frame: th.frame });
   } else return undefined;
   if (!beats.length) add({ tick: 0, kind: 'little', text: `I have little to say of ${refName(w, p, ref)}; nothing has happened to me there that I would carry`, weight: 0.3 });
   // what she dwells on is what her frame makes important

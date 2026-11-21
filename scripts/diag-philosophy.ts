@@ -64,7 +64,7 @@ if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.a
 if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
 if (ALL && process.env.PLACES) { PLACES.on = true; if (process.env.PLACESCFG) Object.assign(PLACES, JSON.parse(process.env.PLACESCFG)); }
-if (ALL && process.env.PRACTICE) PRACTICE.on = true;
+if (ALL && process.env.PRACTICE) { PRACTICE.on = true; if (process.env.PRCFG) Object.assign(PRACTICE, JSON.parse(process.env.PRCFG)); }
 if (ALL && process.env.RIVAL) { RIVAL.on = true; if (process.env.RIVALCFG) Object.assign(RIVAL, JSON.parse(process.env.RIVALCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
@@ -138,7 +138,7 @@ if (process.env.PRACTICE) {
     for (const p of hs) {
       const st = storyOf(w as any, p, `practice:${k}`, { all: true }); if (!st) continue;
       fr[st.frame] = (fr[st.frame] ?? 0) + 1; const r = st.beats.find(b => b.kind === 'reason'); if (!r) { noReason++; continue; }
-      const key = r.text.replace(/^I think it works because /, ''); reasons.set(key, (reasons.get(key) ?? 0) + 1);
+      const key = r.text.replace(/^I think it works because /, '').replace(/, as .* held$/, ''); reasons.set(key, (reasons.get(key) ?? 0) + 1);
       const m = bySite.get(p.siteId) ?? new Map<string, number>(); m.set(key, (m.get(key) ?? 0) + 1); bySite.set(p.siteId, m);
       const l = st.beats.find(b => b.kind === 'learnt'); const h = l ? (l.text.startsWith('I worked') ? 'devised' : 'from-someone') : 'unknown'; how[h] = (how[h] ?? 0) + 1;
       if (!sample && st.beats.length >= 4) sample = tellStory(w as any, p, st);
