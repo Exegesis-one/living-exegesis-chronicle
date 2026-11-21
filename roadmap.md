@@ -890,3 +890,9 @@ Fruit sets while the world warms and the tile's warmth suits the plant, falls wh
 | 33 (0.00) | 36.2 / 0.55 | 4.7 / 0.08 |
 
 Reading: seasonless worlds now have a small, steady supply (cv ~0.1) instead of the scripted summer glut; the seasonal worlds have swings (cv ~1). The scripted year forced a fruiting pulse on every world; the calendar lets it depend on the world. Means differ a lot between worlds and are not tuned; no foraging outcome comparison yet.
+
+## Plants being eaten (HERB, default off)
+
+Eaters graze the plants near their ground (pressure falls off with distance, scaled by how much each eats); a kind's toxin and fibre protect it and carrying them costs growth (`HERB` in native-flora.ts; `qualityOf` is attached from native-ecology to avoid an import cycle; diag-philosophy env HERB, HERBCFG). Calendar on in all runs, one run per world. Mean fruit on the map: seed 27 61.8 -> 4.5, seed 14 25.8 -> 6.5, seed 23 4.4 -> 1.7 (seeds 3, 20, 33 lost their probe line to a timeout or crash; 20 has the grazed value only, 6.1). Grazing takes most of the standing fruit, hardest where there was most.
+
+Not yet shown: that it matters downstream. People/episode counts at t6144 are identical with and without grazing in seeds 27, 23, 14 and 33, so either nothing the people do reads the fruit supply in these runs or the effect is below what those counts show. Also unmeasured: which plant kinds win under grazing (defended vs fast-growing). Next: report cover by kind and its toxin/fibre, and check whether foraging reads fruit at all.
