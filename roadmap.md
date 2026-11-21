@@ -729,3 +729,9 @@ Seeds 33 and 5, 20,480 ticks, DISCCFG via diag-philosophy.ts.
 - OVERHEAR .7 / INHERIT .8: seed 33 max 0.68 (child:unknown) with only 2 groups ≥0.6 at best; seed 5 one group 0.77 (kin:unknown), rest ≤0.49. Not settled.
 Conclusion: stronger copying does not move agreement above the 0.6 gate in ≥3 groups; it makes some groups jump and others drop (no consistent gain). Do NOT change DISC defaults. The blocker is not diffusion strength; likely too few holders per group (7–29) and many competing forms, so agreement is noise-limited. Next idea (untested): a conformity/frequency-dependent rule behind a switch, or a lower-N gate—both are changes to the measure, so treat with care.
 Not done in this run: full-stack ecology across seeds (#68), rival practice (#69), ABUND/PATCH sweeps (#70).
+
+## Full-stack ecology across seeds (PATCH + ABUND WET .9/SIG .15 + SIGN + COPY vs baseline), 12,288 ticks
+Tracking emerges and spreads in 5 of 6 seeds: holders/living 19/22 (s9), 30/33 (s30), 40/43 (s14), 21/24 (s24), 6/6 (s2); seed 19 got none (0/7; world nearly emptied, only 140 hunts traced).
+Raw reader-minus-nonreader hunt success (unmatched, so confounded by timing/person): s9 -0.02, s30 +0.07, s14 +0.10, s24 0.00, s2 +0.02, s19 +0.20 (n=12 readers, ignore).
+Overall hunt success is lower in the full stack than baseline in s30 (.33 vs .42), s14 (.35 vs .37), s24 (.28 vs .38), s2 (.33 vs .36); higher only in s19.
+Reading: spread is robust, but the advantage is small and inconsistent, and the stack does not raise population hunt success. Because nearly everyone ends up a reader, the comparison group is tiny and late. Earlier single-seed advantage of 2.4–6.3 pts is not reliably replicated here. Seed 9 baseline trace missing (not rerun). Needs matched comparison (same person/site/window) before any claim; no defaults changed.
