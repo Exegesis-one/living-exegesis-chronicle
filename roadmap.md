@@ -692,3 +692,6 @@ unmatched members); account words are few so most accounts map to nothing; first
 ## Learnable-information instrument (scripts/measure-information.ts)
 - Patch descent, worth of each trait at the best setting of the others (no upkeep): sensing 0.001→0.26 as cue noise 0.1→3; memory 0.025→0.105→0.167 as persistence 0.05→0.5→0.95; mobility 0.209→0.071→−0.128 as persistence rises. Best strategy gain over an even share: 1.07–1.19.
 - Hunting, seed 19: I(herd level; success) = 0.053 bits (6% of the outcome), reachable by agents: 0.
+
+## Seed 19 baked with patchy food (PATCH=1, sense bonus 0.05; 16,896 ticks, 128 people; not adopted)
+- Subjects asked about 359 (fossils 278) vs 239 (168). Animals 12.8 links / 5.4 beat kinds (was 9.6 / 4.9); plants 15.3 / 6.2 (was 20.8 / 6.1); fossils 7.2 / 3.7 (was 9.9 / 3.6); 21 adults asked (was 25). Mixed: animals richer, plants and fossils lower on links. Kept out of the repo until the hunting trace and a second seed are checked.
