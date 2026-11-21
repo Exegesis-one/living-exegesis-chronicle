@@ -2,6 +2,7 @@
 // All pure functions of site coordinates/terrains and the world clock, so nothing is saved
 // and old books gain rivers and weather without migration.
 import { hash } from './library';
+import { CALENDAR, temperatureAt, quarterOf } from './calendar';
 
 export interface Ground { x: number; y: number; terrain?: string | undefined }
 export interface Point { x: number; y: number }
@@ -104,12 +105,12 @@ export const SEASON_TICKS = 240;
 
 /** Weather at a world tick: seasons cycle, wind veers in seeded spells, sky follows humidity and cold. */
 export function weatherAt(ticks: number, seed = 0, wetness = 0.5): Weather {
-  const season = SEASONS[Math.floor(ticks / SEASON_TICKS) % 4]!;
+  const season = SEASONS[CALENDAR.on ? quarterOf(ticks, seed) : Math.floor(ticks / SEASON_TICKS) % 4]!;
   const spell = Math.floor(ticks / 40), r = hash(`${seed}:wx:${spell}`);
   const prevailing = (seed % 360);
   const windDeg = (prevailing + ((r % 120) - 60) + 360) % 360;
   const strength = ((r >>> 8) % 100) / 100;
-  const temperature = { spring: 0.5, summer: 0.8, autumn: 0.45, winter: 0.15 }[season] + (((r >>> 16) % 20) - 10) / 100;
+  const temperature = (CALENDAR.on ? temperatureAt(ticks, seed) : { spring: 0.5, summer: 0.8, autumn: 0.45, winter: 0.15 }[season]) + (((r >>> 16) % 20) - 10) / 100;
   const rain = wetness * 0.6 + ((r >>> 4) % 100) / 250;
   const sky: Sky = temperature < 0.2 ? (rain > 0.5 ? 'snow' : 'frost') : strength > 0.85 ? 'gale' : rain > 0.62 ? 'rain' : rain > 0.5 ? 'drizzle' : rain > 0.4 && temperature < 0.55 ? 'mist' : 'fair';
   const windName = COMPASS[Math.round(windDeg / 45) % 8]!;
