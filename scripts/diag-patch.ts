@@ -1,8 +1,8 @@
 // bun scripts/diag-patch.ts <seed...>   PATCH=1 turns patchy persistent food on. Compares the traits of the eaters that stand at the end of the descent.
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
-import { RADIATE } from '../src/lib/trophic-fork'; import { PATCH, DANGER, SEASON } from '../src/lib/trophic-fork'; import { calendarOf } from '../src/lib/calendar'; import { worldSeedOf } from '../src/lib/community-text';
-SEASON.on = !!process.env.SEASON; if (process.env.SEASONCFG) Object.assign(SEASON, JSON.parse(process.env.SEASONCFG)); RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO; DANGER.on = !!process.env.DANGER; if (process.env.DANGERCFG) Object.assign(DANGER, JSON.parse(process.env.DANGERCFG)); if (process.env.RAD) Object.assign(RADIATE, JSON.parse(process.env.RAD)); if (process.env.PATCHCFG) Object.assign(PATCH, JSON.parse(process.env.PATCHCFG));
+import { RADIATE } from '../src/lib/trophic-fork'; import { PATCH, DANGER, SEASON, FLOCK } from '../src/lib/trophic-fork'; import { calendarOf } from '../src/lib/calendar'; import { worldSeedOf } from '../src/lib/community-text';
+FLOCK.on = !!process.env.FLOCK; if (process.env.FLOCKCFG) Object.assign(FLOCK, JSON.parse(process.env.FLOCKCFG)); SEASON.on = !!process.env.SEASON; if (process.env.SEASONCFG) Object.assign(SEASON, JSON.parse(process.env.SEASONCFG)); RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO; DANGER.on = !!process.env.DANGER; if (process.env.DANGERCFG) Object.assign(DANGER, JSON.parse(process.env.DANGERCFG)); if (process.env.RAD) Object.assign(RADIATE, JSON.parse(process.env.RAD)); if (process.env.PATCHCFG) Object.assign(PATCH, JSON.parse(process.env.PATCHCFG));
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 // k-means (k=3, farthest-point start) on (sensing, memory, mobility); R2 = share of variance the three groups hold, against the same count of draws from independent normals with the same means and sds.
 const D = ['sensing', 'memory', 'mobility'];
@@ -23,5 +23,5 @@ for (const seed of process.argv.slice(2)) {
   let u = 12345; const rnd = () => (u = (u * 1664525 + 1013904223) % 4294967296) / 4294967296, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2831853 * rnd());
   const nullR = mean(Array.from({ length: 20 }, () => kmeans(pts.map(() => D.map((_, d) => Math.max(0, Math.min(1, mu[d]! + sd[d]! * gauss())))) ).r2));
   console.log(`  groups R2 ${km.r2.toFixed(2)} (null ${nullR.toFixed(2)}): ` + km.cs.map((c, i) => `[${c.map(x => x.toFixed(2)).join(' ')}]x${km.sizes[i]}`).join(' '));
-  console.log(`seed ${seed} patch=${PATCH.on}: ${nodes.length} nodes, ${live.length} eaters, ${hv.length} makers | sensing ${f('sensing')} memory ${f('memory')} mobility ${f('mobility')} manip ${f('manipulation')} size ${f('size')} | gens ${Math.max(...nodes.map(n => n.generation))}`);
+  console.log(`seed ${seed} patch=${PATCH.on}: ${nodes.length} nodes, ${live.length} eaters, ${hv.length} makers | sensing ${f('sensing')} memory ${f('memory')} mobility ${f('mobility')} cohesion ${f('cohesion')} manip ${f('manipulation')} size ${f('size')} | gens ${Math.max(...nodes.map(n => n.generation))}`);
 }

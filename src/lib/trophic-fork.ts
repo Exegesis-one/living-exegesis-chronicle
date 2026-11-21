@@ -25,13 +25,15 @@ export const PATCH = { on: false, K: 8, RHO: 0.7, /** share of the food that sit
 /** How much of the food a body gets relative to an even share (1), as the mean over DRAWS seeded starts and misreadings. It begins at a patch and sees only that one. Going to look at another costs time off feeding, less the more mobile it is; it looks first at the places it remembers (as many as its memory holds) in the order they were richest last time, which is worth something only as far as patches persist; it reads each as accurately as it senses; then it feeds at the best it saw. `u` gives the seeded uniform draws (same for every body, so differences between bodies are not luck). */
 /** A second gradient in the same patches (engine posits, default off; needs PATCH.on): each patch also carries danger (the places predators work), persisting like the food. C is how far danger follows food (0 = independent; 1 = the richest patch is the most dangerous), COST what a patch of average danger takes off an unprotected eater's feeding, LAMBDA how heavily a body that reads both counts danger against food when it chooses. Size and mobility protect. Nothing here says which trait deals with the conflict. */
 export const DANGER = { on: false, C: 0.6, COST: 0.5, LAMBDA: 1 };
+/** Safety in numbers (engine posits, default off; needs DANGER.on): a body that holds together with others and can read them (cohesion x sensing: it keeps its neighbours' heading and distance, as a starling does with its few nearest) is one of many in a predator's view and is taken less (D, the share of danger it sheds), but a crowd at one patch shares what is there (I, feeding lost to interference). Nothing says flocking wins: it pays only where danger is heavy and the patches are rich enough to share. */
+export const FLOCK = { on: false, D: 0.7, I: 0.25 };
 /** A seasonal cycle in the same patches (engine posits, default off; needs PATCH.on): each patch's food swings through the year with its own phase (a patch that fruits early, one that fruits late), persisting with the patch. AMP is the swing (0 = flat; the year's mean is unchanged). An eater is fed through four phases of the year; it reads the patch as it is at that phase (as accurately as it senses), and what it remembers of last generation is the year-mean level plus, as far as its memory holds, the phase pattern. Nothing says which trait pays: a sense that reads the present, a memory that knows when each place is good, or a body that can move on as the season turns. */
 export const SEASON = { on: false, AMP: 0.8 };
-export function patchGainOf(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[], off?: number[]): number {
+export function patchGainOf(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number; cohesion?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[], off?: number[]): number {
   if (SEASON.on && off) { let tot = 0; for (let ph = 0; ph < 4; ph++) { const f = (j: number) => Math.max(0, 1 + SEASON.AMP * Math.cos(2 * Math.PI * (ph / 4 - (off[j] ?? 0)))); tot += patchGainCore(now.map((x, j) => x * f(j)), prev.map((x, j) => x * (1 + t.memory * (f(j) - 1))), t, u, dng, dprev); } return tot / 4; }
   return patchGainCore(now, prev, t, u, dng, dprev);
 }
-function patchGainCore(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[]): number {
+function patchGainCore(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number; cohesion?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[]): number {
   const K = now.length, tm = PATCH.TRAVEL / (1 + 4 * t.mobility), looks = Math.min(K - 1, Math.floor(PATCH.LOOK / tm)), M = Math.round(t.memory * K);
   let sum = 0;
   for (let d = 0; d < PATCH.DRAWS; d++) {
@@ -39,10 +41,10 @@ function patchGainCore(now: number[], prev: number[], t: { sensing: number; memo
     const start = perm[0]!, rest = perm.slice(1), known = rest.slice(0, M).sort((a, b) => ((prev[b] ?? 1) - (dng ? DANGER.LAMBDA * (dprev?.[b] ?? 1) : 0)) - ((prev[a] ?? 1) - (dng ? DANGER.LAMBDA * (dprev?.[a] ?? 1) : 0))), unknown = rest.slice(M), seq = [start, ...known, ...unknown].slice(0, looks + 1);
     let best = -Infinity, pick = start;
     for (const j of seq) { const seen = now[j]! + (1 - t.sensing) * (u(`${d}:noise:${j}`) * 2 - 1) * PATCH.NOISE - (dng ? DANGER.LAMBDA * (dng[j]! + (1 - t.sensing) * (u(`${d}:dnoise:${j}`) * 2 - 1) * PATCH.NOISE) : 0); if (seen > best) { best = seen; pick = j; } }
-    const prot = Math.min(0.9, 0.5 * (t.size ?? 0) + 0.4 * t.mobility);
+    const flock = FLOCK.on ? (t.cohesion ?? 0) * t.sensing : 0, prot = Math.min(0.9, 0.5 * (t.size ?? 0) + 0.4 * t.mobility + FLOCK.D * flock);
     sum += ((1 - PATCH.SHARE) + PATCH.SHARE * now[pick]!) * (dng ? Math.max(0.05, 1 - DANGER.COST * dng[pick]! * (1 - prot)) : 1);
   }
-  return (sum / PATCH.DRAWS) * (1 - tm * looks);
+  return (sum / PATCH.DRAWS) * (1 - tm * looks) * (1 - (FLOCK.on ? FLOCK.I * (t.cohesion ?? 0) : 0));
 }
 /** The patches of a generation: each persists with chance RHO and is redrawn otherwise; scaled to mean 1. */
 export function patchesFor(prevRaw: number[], u: (tag: string) => number, prevD: number[] = [], prevOff: number[] = []): { raw: number[]; now: number[]; draw: number[]; dnow: number[]; off: number[] } {
@@ -91,7 +93,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   let patchRaw: number[] = [], patchNow: number[] = [], patchPrev: number[] = [], patchGen = 0, dangerRaw: number[] = [], dangerNow: number[] = [], dangerPrev: number[] = [], patchOff: number[] = []; const patchMemo = new Map<string, number>(), pu = (tag: string) => (hash(`${c.bioSeed.id}:patch:${tag}`) % 100000) / 100000;
   const patchGain = (t: OrganismTraits) => {
     if (!PATCH.on || !patchNow.length) return 1;
-    const q = (x: number) => Math.round(x * 10), key = `${q(t.sensing)}:${q(t.memory)}:${q(t.mobility)}:${q(t.size)}`, hit = patchMemo.get(key); if (hit !== undefined) return hit;
+    const q = (x: number) => Math.round(x * 10), key = `${q(t.sensing)}:${q(t.memory)}:${q(t.mobility)}:${q(t.size)}:${q(t.cohesion)}`, hit = patchMemo.get(key); if (hit !== undefined) return hit;
     const g = patchGainOf(patchNow, patchPrev, t, (tag) => pu(`${patchGen}:${tag}`), DANGER.on ? dangerNow : undefined, dangerPrev, patchOff); patchMemo.set(key, g); return g;
   };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
