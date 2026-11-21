@@ -743,3 +743,10 @@ Reading: abundance is the main cost to population hunt success (-9 to -13 pts), 
 ## Is the abundance cost a mean shift? (no)
 relAbundance is already mean-1 over kinds at a site, and hunters pick abundant kinds (mean rel in trace 1.05–1.11). Yet `seen` falls .70→.51 (s30), .64→.53 (s14), .63→.43 (s24). Recomputing the abund-world traces with rel forced to 1 gives seen .69/.61/.51 vs .51/.53/.43 with rel: so 8–18 pts of seen is lost to the spread itself (c01 clip at 1 wastes the high-rel kinds; low-rel kinds fall to ~0.15 floor). Part of the hit is also lower herb in the abund worlds (s14 .15→.10, s24 .13→.08): the ecology differs, not just the lookup.
 Implication: rescaling the mean will not fix it. Options (untested, design choices): a gentler `seen` curve (no hard clip) so spread is not penalised, or accept lower success as the price of structure and let the readers' advantage be judged against the same-abundance non-readers (matched comparison, still to do).
+
+## Matched reader advantage (full-stack traces, seeds 9/30/14/24/2)
+Hunt success, readers minus non-readers, matched three ways, with person-cluster bootstrap 95% CI (200 draws):
+- within person (before vs after holding tracking): s9 +1.6 [-5.7,+8.2]; s30 +7.8 [+2.3,+14.4]; s14 +7.8 [+3.0,+14.4]; s24 +2.8 [-5.2,+11.0]; s2 +7.7 [-0.8,+29.2]
+- within site x 512-tick window: s9 +5.1; s30 +6.7; s14 +9.8 [+4.5,+15.7]; s24 +2.8; s2 +8.5 (CIs include 0 except s14)
+- within person x site: s9 +4.6; s30 +5.6; s14 +8.4 [+2.3,+13.6]; s24 +6.5; s2 +19.6 [+7.2,+28.7] (8 cells)
+All 15 estimates are positive (+1.6 to +19.6); only seeds 14 and 30 (and s2 person+site) exclude zero. Reading: matching keeps a modest, consistent advantage of roughly 3–8 pts, so the raw -2 on s9 was a confound. Caveats: within-person compares before/after learning, so it also picks up experience/age; site-window compares different people, so it picks up skill. They agree in sign, which helps. Not tested: whether the advantage grows when the practice is NOT universal (needs slower diffusion/rival practice), and whether it is large enough to drive selection. Pooled CI not computed.
