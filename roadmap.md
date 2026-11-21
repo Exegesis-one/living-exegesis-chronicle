@@ -701,3 +701,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Default coupling (WET 0.4, SIG 0.25): kind term 49% of hunt-odds variance, but 97% of it fixed by (site, kind), 3% over time: learnable from the ledger, no rain pattern.
 - WET 0.9: 11% over time. WET 0.9 + SIG 0.15: 41% over time (kind term 24% of odds variance; herd level 77%). A shift of which kinds are common with the soil's water now exists. Still unobserved by agents.
 - Next: sign (a read-time trace of recent abundance) and perception in the hunt.
+
+## Sign (SIGN), hunt traces with the strong abundance setting
+- Advantage of the kind chosen over the average kind at the site (hit chance): seed 19 0.3 → 2.4 pts with sign; seed 3 1.2 → 6.3 pts. Chosen kind is commoner (rel 1.01 → 1.33; 1.12 → 1.91). Success 34.4 → 34.9% (seed 19), 27.5 → 33.1% (seed 3; hunts 2,552 → 1,010, a different trajectory).
+- Sensing does not separate hunters: advantage low third vs top third 2.3 vs 2.7 (seed 19), 5.5 vs 6.0 (seed 3). Misreading is too small against the spread of sign.
+- So sign is readable and pays, but there is no skill difference to spread. Next: make reading a learned, taught practice; then test adoption.
