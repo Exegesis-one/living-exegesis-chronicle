@@ -15,7 +15,7 @@
 // Selection among kinds is not drawn: a kind flourishes where it fits and loses where it does not. The preference drift, the
 // response curves and all rates are engine posits. Draws come from their own hash stream; a world with this off is unchanged.
 import { hash } from './library';
-import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, quarterOf } from './calendar';
+import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, quarterOf, temperatureAt } from './calendar';
 import type { NativeCivilization } from './native-civilization';
 import { mapOf, LAYERS, type WorldMap } from './native-map';
 
@@ -79,10 +79,12 @@ export function hereOf(w: NativeCivilization, m: WorldMap, i: number, soil: Soil
   const warm = c01(wx.temperature - 0.35 * Math.max(0, h - m.seaLevel) - 0.3 * Math.abs(y / m.h - 0.5) * 2 + 0.2), aspect = -(0.6 * south + 0.3 * east) * 8;
   return { ph: soil.ph, fert: c01(soil.fert + litter), salt: soil.salt, wet: m.wet[i]!, warm, light: c01(0.75 + aspect - 0.4 * shade) };
 }
+/** Read-only instrument: when on, each step logs [tick, total fruit on the map]. */
+export const FRUIT_PROBE = { on: false, log: [] as [number, number][] };
 /** One ecology step (ECO_STEP ticks) of every plant kind over the whole map. */
 export function stepFlora(w: NativeCivilization, tick: number) {
   const m = mapOf(w), N = m.w * m.h; const f = (w.flora ??= beginFlora(w, m)); f.tick = tick;
-  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[CALENDAR.on ? quarterOf(tick, w.descent.seed) : Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
+  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[CALENDAR.on ? quarterOf(tick, w.descent.seed) : Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), cal = CALENDAR.on ? { t: temperatureAt(tick, w.descent.seed), d: temperatureAt(tick, w.descent.seed) - temperatureAt(tick - 40, w.descent.seed) } : undefined, kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
   const eaters = m.kinds.filter(k => k.niche === 'ingestor');
   const total = new Float32Array(N); for (const k of kinds) { const a = f.ab[k.id]!; for (let i = 0; i < N; i++) total[i]! += a[i]!; }
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
@@ -97,11 +99,11 @@ export function stepFlora(w: NativeCivilization, tick: number) {
       // germination: seed that has fallen here takes up the room that is left, as well as the ground fits
       const room = Math.max(0, cap - total[i]!); if (sd[i]! > 0) { v += Math.min(sd[i]!, 0.08) * fi * Math.min(1, room * 4); sd[i]! *= FLORA.DECAY; }
       if (a > 0) {
-        if (season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
+        if (cal ? cal.t < 0.35 : season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
         else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
         const habit = (k.parts as string[]).includes('bud'), root = (k.parts as string[]).includes('store');
-        if (season === 'summer' && habit) fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi);
-        if (season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
+        if (cal ? cal.d > -0.01 && here.warm >= p.warm - p.width : season === 'summer') { if (habit) fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi); }
+        if (cal ? (cal.d < -0.01 || fr[i]! >= 1) : season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
           const crop = fr[i]!; if (crop > 0.01) { disperse(w, m, f, k.id, i, crop * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); fr[i]! = 0; }
           if (!habit) disperse(w, m, f, k.id, i, a * fi * 0.15 * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); // plants without fruit shed bare seed
           f.litter[i]! = Math.min(0.3, f.litter[i]! + FLORA.LITTER * a);
@@ -113,6 +115,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   }
   for (const k of kinds) { f.ab[k.id] = next[k.id]!; const sd = f.seed[k.id]!, si = seedIn[k.id]!; for (let i = 0; i < N; i++) sd[i]! += si[i]!; if (by.get(k.id)) { let c = 0; for (let i = 0; i < N; i++) if (next[k.id]![i]! > 0.05) c++; f.reach[k.id] = c; } }
   for (let i = 0; i < N; i++) f.litter[i]! *= 0.98;
+  if (FRUIT_PROBE.on) { let t = 0; for (const k of kinds) { const fr = f.fruit[k.id]!; for (let i = 0; i < N; i++) t += fr[i]!; } FRUIT_PROBE.log.push([tick, t]); }
 }
 /** A kind's fruit or bare seed at tile `i` is carried to somewhere else by wind, water, an animal or the slope. */
 function disperse(w: NativeCivilization, m: WorldMap, f: Flora, id: string, i: number, amount: number, wx: { strength: number }, dx: number, dy: number, eaters: { tx: number; ty: number }[], into: Float32Array, tick: number) {

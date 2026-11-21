@@ -33,7 +33,7 @@ import { ABUND, SIGN, RIVAL, PLACES, REASONACT } from '../src/lib/native-foragin
 import { PRACTICE, storyOf, tellStory, reasonOf } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
-import { FLORA } from '../src/lib/native-flora'; import { CALENDAR } from '../src/lib/calendar'; CALENDAR.on = !!process.env.CALENDAR;
+import { FLORA, FRUIT_PROBE } from '../src/lib/native-flora'; FRUIT_PROBE.on = !!process.env.FRUITLOG; process.on('exit', () => { if (!FRUIT_PROBE.on || !FRUIT_PROBE.log.length) return; const v = FRUIT_PROBE.log.map(x => x[1]), m = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); console.log(`FRUIT steps ${v.length} mean ${m.toFixed(1)} cv ${(sd / Math.max(1e-9, m)).toFixed(2)} max ${Math.max(...v).toFixed(1)} min ${Math.min(...v).toFixed(1)}`); }); import { CALENDAR } from '../src/lib/calendar'; CALENDAR.on = !!process.env.CALENDAR;
 import { SHELTER } from '../src/lib/native-shelter';
 import { APPEAR } from '../src/lib/native-appearance';
 import { BREVITY } from '../src/lib/native-brevity';
