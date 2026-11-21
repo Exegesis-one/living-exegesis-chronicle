@@ -877,3 +877,16 @@ SEASON.AMP = 0.8 x the world's calendar amplitude (IAS: tilt posit x medium damp
 Seed-bootstrap (5000 resamples, 20 seeds) of the SEASONCAL change: memory slope on calendar amplitude +0.17 [+0.04, +0.31]; high-minus-low amplitude +0.14 [+0.03, +0.25]. Mobility (+0.05 [-0.09, +0.24]) and manipulation (+0.09 [-0.07, +0.27]) include zero, so only the memory response is supported. Single run per seed.
 
 `native-flora.ts` takes its season from the calendar's quarter of the year when `CALENDAR.on` (diag-philosophy env CALENDAR=1); fruiting still keys on quarters (summer set, autumn ripen/fall), while temperature (hence cold die-back and tile warmth) now follows the world's own swing. Full-stack seeds 3 and 33 run to completion with it on (seed 3 diverges from scripted, as expected); no matched outcome comparison yet. Flora is called with `w.descent.seed`, so the calendar is the one for that seed. Next: fruiting from a temperature threshold rather than the quarter, so a flat world fruits on its own terms.
+
+## Fruit from temperature, with spoilage (CALENDAR on)
+
+Fruit sets while the world warms and the tile's warmth suits the plant, falls while it cools (or when saturated), and spoils at a rate from the IAS decay reading (0.35 rapid-weathering to 0.05 glass-static). First version had no spoilage: the almost-seasonless seed 23 held 35x the scripted standing crop (1722 vs 50), because fruit never fell; fixed. Total fruit on the map over 307 steps, one run each:
+
+| seed (amp) | scripted mean / cv | calendar mean / cv |
+|---|---|---|
+| 27 (1.0) | 33.7 / 1.01 | 61.8 / 1.06 |
+| 3 (0.66) | 9.8 / 0.59 | 4.8 / 0.93 |
+| 23 (0.02) | 49.7 / 0.73 | 4.4 / 0.12 |
+| 33 (0.00) | 36.2 / 0.55 | 4.7 / 0.08 |
+
+Reading: seasonless worlds now have a small, steady supply (cv ~0.1) instead of the scripted summer glut; the seasonal worlds have swings (cv ~1). The scripted year forced a fruiting pulse on every world; the calendar lets it depend on the world. Means differ a lot between worlds and are not tuned; no foraging outcome comparison yet.
