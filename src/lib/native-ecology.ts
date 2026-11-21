@@ -30,7 +30,7 @@ import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
-import { FORAGE, huntRate, kindsAt, SIGN, RIVAL, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
+import { FORAGE, huntRate, kindsAt, SIGN, RIVAL, PLACES, stepPlaces, pickPatch, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
@@ -46,6 +46,8 @@ export interface SiteEco {
   depl?: Record<string, number>;
   /** What the kinds here have left of their passing (native-foraging.ts), per kind. */
   sign?: Record<string, number>;
+  /** Richness of each patch of the site (mean 1) and the sign each has left (native-foraging.ts, PLACES). */
+  pl?: number[]; ps?: number[];
   /** Wildfires seen here (set by dry, hot, fuel-rich weather) and when the last one was. */
   fires?: number; lastFire?: number;
   /** What has been tended here, per kind: meals taken (effort) and meals that sickened (harm). What people go on gathering and what hurts them select the local variety (organism-population.ts). */
@@ -128,7 +130,7 @@ function begin(w: NativeCivilization): Ecology {
 }
 export function cloneEco(e: Ecology | undefined): Ecology | undefined {
   if (!e) return undefined;
-  return { ...(e.skilled ? { skilled: true as const } : {}), tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, ...(v.sign ? { sign: { ...v.sign } } : {}), ...(v.tend ? { tend: Object.fromEntries(Object.entries(v.tend).map(([a, b]) => [a, { ...b }])) } : {}), access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
+  return { ...(e.skilled ? { skilled: true as const } : {}), tick: e.tick, stats: { ...e.stats }, sites: Object.fromEntries(Object.entries(e.sites).map(([k, v]) => [k, { ...v, ...(v.sign ? { sign: { ...v.sign } } : {}), ...(v.pl ? { pl: [...v.pl] } : {}), ...(v.ps ? { ps: [...v.ps] } : {}), ...(v.tend ? { tend: Object.fromEntries(Object.entries(v.tend).map(([a, b]) => [a, { ...b }])) } : {}), access: v.access.map(a => ({ ...a, parents: [...a.parents] })) }])) };
 }
 
 /** Advance rain, soil, runoff, contamination and the food web to the present tick, one spell at a time. */
@@ -165,6 +167,7 @@ export function stepEcology(w: NativeCivilization) {
       e.pred = c01(e.pred + 0.004 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.12) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
       e.pain *= 0.9;
       if (SIGN.on) emitSign(w, s.id, e, RAIN[wx.sky] ?? 0);
+      if (PLACES.on) stepPlaces(seed, eco.tick, s.id, e);
       // A wildfire: where it is hot and dry and there is plenty to burn, the weather sets the growth alight now and then. It burns back the plants, kills some of the grazers and leaves meat and roots cooked; nobody has made it.
       if (FIRE.on && (hash(`${seed}:fire:${eco.tick}:${s.id}`) % 100000) / 100000 < FIRE.p * heat * (1 - e.surface) * e.plants * (1 + (RAIN[wx.sky] === 0 ? 0.5 : 0))) { e.fires = (e.fires ?? 0) + 1; e.lastFire = eco.tick; e.plants = c01(e.plants * 0.6); e.herb = c01(e.herb * 0.9); }
       if (e.depl) for (const k of Object.keys(e.depl)) { e.depl[k] = e.depl[k]! * 0.8; if (e.depl[k]! < 0.01) delete e.depl[k]; }
@@ -224,10 +227,10 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
     e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
   }
   e.hunted++; eco.stats.hunts++;
-  const dep = (e.depl ??= {}), rel = FORAGE.real && tgt ? relAbundance(w, p.siteId, tgt) : 1, seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb * rel) * (1 - (dep[tgt] ?? 0)) : 1;
+  const dep = (e.depl ??= {}), rel = FORAGE.real && tgt ? relAbundance(w, p.siteId, tgt) : 1, patch = PLACES.on && e.pl ? pickPatch(w, p, e, p.siteId) : -1, seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb * rel * (patch >= 0 ? e.pl![patch]! : 1)) * (1 - (dep[tgt] ?? 0)) : 1;
   const pHit = (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen, u0 = r();
-  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), ret: holds(p, 'returning'), catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
-  if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
+  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), ret: holds(p, 'returning'), patch, pl: patch >= 0 ? e.pl![patch] : 1, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
+  if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (patch >= 0) { p.lastPatch = { site: p.siteId, i: patch }; e.pl![patch] = Math.max(0.05, e.pl![patch]! * (1 - PLACES.THIN)); } if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }

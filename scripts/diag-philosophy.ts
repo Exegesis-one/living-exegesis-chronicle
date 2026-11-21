@@ -29,7 +29,7 @@ import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
-import { ABUND, SIGN, RIVAL } from '../src/lib/native-foraging';
+import { ABUND, SIGN, RIVAL, PLACES } from '../src/lib/native-foraging';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
 import { FLORA } from '../src/lib/native-flora';
@@ -62,6 +62,7 @@ if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.assign(ABUND, JSON.parse(process.env.ABCFG)); }
 if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
+if (ALL && process.env.PLACES) { PLACES.on = true; if (process.env.PLACESCFG) Object.assign(PLACES, JSON.parse(process.env.PLACESCFG)); }
 if (ALL && process.env.RIVAL) { RIVAL.on = true; if (process.env.RIVALCFG) Object.assign(RIVAL, JSON.parse(process.env.RIVALCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));

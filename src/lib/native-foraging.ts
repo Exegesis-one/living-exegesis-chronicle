@@ -67,7 +67,7 @@ export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'qua
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
 export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
-  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1) * (RIVAL.on && role === 'quarry' && p.lastKill === k && p.skills?.includes('returning' as never) ? 1 + RIVAL.W : 1); });
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1) * (RIVAL.on && role === 'quarry' && !PLACES.on && p.lastKill === k && p.skills?.includes('returning' as never) ? 1 + RIVAL.W : 1); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
@@ -108,6 +108,28 @@ export const quarryOf = (w: NativeCivilization, id: string) => { const t = trait
 /** Sign (engine posits): what the kinds of a place leave behind as they move and feed there, which lasts a while and is washed out by rain. A kind leaves more where it is commoner, more where the herd is larger, more the faster it moves and the bigger it is. It is not seen where it stands; a hunter reads it, and reads it as well as she senses. */
 /** A rival to tracking (switch off by default): go back to the kind that gave you your last kill. Cheap, needs no reading of the ground; spreads more slowly when LEARN < 1. */
 export const RIVAL = { on: false, W: 2, /** learning-rate multiplier for every practice while on, so spread is not instant */ LEARN: 0.2 };
+/** Places within a site (switch, default off): the herd is not everywhere at the site but in a few patches whose richness holds for a while and is then redrawn. Where a hunter goes is her own choice (tracking reads fresh sign per patch; returning goes back to the patch of her last kill). */
+export const PLACES = { on: false, K: 4, /** chance a patch keeps its richness each ecology step */ RHO: 0.9, /** spread of a redrawn patch (log scale) */ SD: 0.8, /** a kill thins its patch */ THIN: 0.04 };
+export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[] }) {
+  const K = PLACES.K, pl = (e.pl ??= Array.from({ length: K }, () => 1)), ps = (e.ps ??= Array.from({ length: K }, () => 0));
+  for (let i = 0; i < K; i++) {
+    const u = (hash(`${seed}:pl:${tick}:${siteId}:${i}`) % 10000) / 10000;
+    if (u > PLACES.RHO) { const v = (hash(`${seed}:plv:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plw:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plx:${tick}:${siteId}:${i}`) % 10000) / 10000 - 1.5; pl[i] = Math.exp(PLACES.SD * v * 2); }
+    else if (pl[i]! < 1) pl[i] = pl[i]! + 0.02 * (1 - pl[i]!); // a thinned patch slowly recovers
+  }
+  const m = pl.reduce((a, b) => a + b, 0) / K; for (let i = 0; i < K; i++) pl[i] = Math.round(pl[i]! / m * 1e4) / 1e4;
+  for (let i = 0; i < K; i++) ps[i] = Math.round((ps[i]! * 0.7 + pl[i]! * e.herb) * 1e4) / 1e4;
+}
+/** Which patch she hunts: a tracker goes to where the sign is freshest (read with her senses), a returner to where she last took game, otherwise any. */
+export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: number[]; ps?: number[] }, siteId: string): number {
+  const K = PLACES.K, tr = p.skills?.includes('tracking' as never), rt = p.skills?.includes('returning' as never), top = Math.max(1e-9, ...(e.ps ?? [0]));
+  const ws = Array.from({ length: K }, (_, i) => {
+    const u = (hash(`${w.descent.seed}:pp:${w.ticks}:${p.id}:${i}`) % 10000) / 10000;
+    let x = 1; if (tr && e.ps) x *= 0.3 + SIGN.WEIGHT * Math.max(0, (e.ps[i]! / top) + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5);
+    if (rt && p.lastPatch && p.lastPatch.site === siteId && p.lastPatch.i === i) x *= 1 + RIVAL.W; return x; });
+  let x = ((hash(`${w.descent.seed}:pq:${w.ticks}:${p.id}`) % 100000) / 100000) * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < K; i++) { x -= ws[i]!; if (x < 0) return i; } return K - 1;
+}
 export const SIGN = { on: false, DECAY: 0.7, WASH: 0.5, NOISE: 1.0, WEIGHT: 3 };
 export function emitSign(w: NativeCivilization, siteId: string, e: { herb: number; sign?: Record<string, number> }, rain: number) {
   const ks = kindsAt(w, siteId, 'quarry'), sg = (e.sign ??= {}), decay = Math.max(0.2, SIGN.DECAY - SIGN.WASH * rain);
