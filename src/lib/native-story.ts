@@ -26,7 +26,7 @@ import { likeTale, ARC_SAY } from './native-schema';
 import { huntRate, REASONACT } from './native-foraging';
 
 /** A practice she holds can be asked about like a thing: how she came by it, what it has done for her, who else does it, and why she thinks it works. The reason is lossy and read from her frame, not from the mechanism, so the same practice is explained several ways (switch, default off). */
-export const PRACTICE = { on: false, /** chance a learner holds the reason of the one who taught her, not the one her own frame would give */ INHERIT: 0.7 };
+export const PRACTICE = { on: false, /** chance a learner holds the reason of the one who taught her, not the one her own frame would give */ INHERIT: 0.7, /** success-biased inheritance: how strongly a better-hunting teacher raises the chance her reason is taken (0 = off) */ SEL: 0 };
 REASONACT.frameOf = (w, p, k) => reasonOf(w, p, k)?.frame;
 export const PRACTICE_NAME: Record<string, string> = { tracking: 'reading what the beasts leave', returning: 'going back to where game was taken' };
 export const practiceRefs = (p: NativePerson): string[] => PRACTICE.on ? (p.skills ?? []).filter(k => k in PRACTICE_NAME).map(k => `practice:${k}`) : [];
@@ -38,7 +38,8 @@ export const PRACTICE_REASON: Record<string, Record<Frame, string[]>> = {
 /** The reason she gives for a practice: the one she took from whoever taught her (with chance INHERIT, back along the line of teachers), else the one her own frame gives. Read-time and deterministic; nothing is stored. */
 export function reasonOf(w: NativeCivilization, p: NativePerson, k: string, depth = 0): { text: string; inherited: boolean; from?: string; root: string; len: number; frame: Frame } | undefined {
   const ln = p.learnt?.[k], teacher = ln?.from ? w.people.find(x => x.id === ln.from) : undefined;
-  if (teacher && depth < 5 && (hash(`${p.id}:${k}:inherit`) % 1000) / 1000 < PRACTICE.INHERIT) { const t = reasonOf(w, teacher, k, depth + 1); if (t) return { text: t.text, inherited: true, from: teacher.id, root: t.root, len: t.len + 1, frame: t.frame }; }
+  const pInh = !teacher || PRACTICE.SEL <= 0 ? PRACTICE.INHERIT : Math.min(1, PRACTICE.INHERIT * 2 * Math.max(0, Math.min(1, 0.5 + PRACTICE.SEL * (huntRate(teacher) - huntRate(p)))));
+  if (teacher && depth < 5 && (hash(`${p.id}:${k}:inherit`) % 1000) / 1000 < pInh) { const t = reasonOf(w, teacher, k, depth + 1); if (t) return { text: t.text, inherited: true, from: teacher.id, root: t.root, len: t.len + 1, frame: t.frame }; }
   const fr = theoryOf(w, p).frame, opts = PRACTICE_REASON[k]?.[fr]; return opts ? { frame: fr, text: opts[hash(`${p.id}:${k}:reason`) % opts.length]!, inherited: false, root: p.id, len: 0 } : undefined;
 }
 const HOW: Record<string, string> = { devised: 'I worked it out for myself', shown: 'was shown it by', worked: 'came on it working beside', raised: 'was raised to it by', told: 'was told of it by' };

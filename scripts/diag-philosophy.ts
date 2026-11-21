@@ -138,7 +138,7 @@ if (process.env.PRACTICE) {
     const fr: Record<string, number> = {}, reasons = new Map<string, number>(), how: Record<string, number> = {}, bySite = new Map<string, Map<string, number>>(); let noReason = 0, sample = '';
     for (const p of hs) {
       const st = storyOf(w as any, p, `practice:${k}`, { all: true }); if (!st) continue;
-      fr[st.frame] = (fr[st.frame] ?? 0) + 1; const r = st.beats.find(b => b.kind === 'reason'); if (!r) { noReason++; continue; }
+      const rr0 = reasonOf(w as any, p, k); const rf = rr0?.frame ?? st.frame; fr[rf] = (fr[rf] ?? 0) + 1; const r = st.beats.find(b => b.kind === 'reason'); if (!r) { noReason++; continue; }
       const key = r.text.replace(/^I think it works because /, '').replace(/, as .* held$/, ''); reasons.set(key, (reasons.get(key) ?? 0) + 1);
       const m = bySite.get(p.siteId) ?? new Map<string, number>(); m.set(key, (m.get(key) ?? 0) + 1); bySite.set(p.siteId, m);
       const l = st.beats.find(b => b.kind === 'learnt'); const h = l ? (l.text.startsWith('I worked') ? 'devised' : 'from-someone') : 'unknown'; how[h] = (how[h] ?? 0) + 1;
