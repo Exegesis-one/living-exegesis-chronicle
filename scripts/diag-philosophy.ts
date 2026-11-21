@@ -29,7 +29,7 @@ import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
-import { ABUND, SIGN, RIVAL, PLACES } from '../src/lib/native-foraging';
+import { ABUND, SIGN, RIVAL, PLACES, REASONACT } from '../src/lib/native-foraging';
 import { PRACTICE, storyOf, tellStory, reasonOf } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
@@ -65,6 +65,7 @@ if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
 if (ALL && process.env.PLACES) { PLACES.on = true; if (process.env.PLACESCFG) Object.assign(PLACES, JSON.parse(process.env.PLACESCFG)); }
 if (ALL && process.env.PRACTICE) { PRACTICE.on = true; if (process.env.PRCFG) Object.assign(PRACTICE, JSON.parse(process.env.PRCFG)); }
+if (ALL && process.env.REASONACT) { REASONACT.on = true; if (process.env.RACFG) Object.assign(REASONACT, JSON.parse(process.env.RACFG)); }
 if (ALL && process.env.RIVAL) { RIVAL.on = true; if (process.env.RIVALCFG) Object.assign(RIVAL, JSON.parse(process.env.RIVALCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
@@ -156,9 +157,11 @@ if (process.env.PRACTICE) {
 if (process.env.PRACTICE && TRACE.rows) {
   const live = (w as any).people.filter((p: any) => p.diedAt === undefined);
   const rows = TRACE.rows as any[], byP = new Map<string, any[]>(); for (const x of rows) { const a = byP.get(x.p) ?? []; a.push(x); byP.set(x.p, a); }
+  const dump: Record<string, Record<string, { frame: string; root: string; site: string }>> = {};
   for (const k of ['tracking', 'returning']) {
     const hs = live.filter((p: any) => p.skills?.includes(k)), info = new Map<string, { text: string; root: string; len: number; frame: string }>();
     for (const p of hs) { const r = reasonOf(w as any, p, k); if (r) info.set(p.id, { text: r.text, root: r.root, len: r.len, frame: (storyOf(w as any, p, `practice:${k}`, { all: true })?.frame ?? '?') }); }
+    dump[k] = Object.fromEntries([...info.entries()].map(([id, i]) => [id, { frame: i.frame, root: i.root, site: (live.find((x: any) => x.id === id) as any)?.siteId }]));
     // roots and chain lengths
     const bySiteRoots = new Map<string, Set<string>>(); for (const p of hs) { const i = info.get(p.id); if (!i) continue; const s = bySiteRoots.get(p.siteId) ?? new Set(); s.add(i.root); bySiteRoots.set(p.siteId, s); }
     const lens = [...info.values()].map(i => i.len), rootN = new Map<string, number>(); for (const i of info.values()) rootN.set(i.root, (rootN.get(i.root) ?? 0) + 1);
@@ -178,6 +181,7 @@ if (process.env.PRACTICE && TRACE.rows) {
     console.log(`outcome by frame ${k}: ` + contrast(id => info.get(id)?.frame).join(' | '));
     console.log(`outcome by reason ${k}: ` + contrast(id => info.get(id)?.text).join(' | '));
   }
+  if (process.env.PFILE) writeFileSync(process.env.PFILE, JSON.stringify(dump));
 }
 if (process.env.RIVAL) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), c = (k: string) => live.filter((p: any) => p.skills?.includes(k)).length, both = live.filter((p: any) => p.skills?.includes('tracking') && p.skills?.includes('returning')).length; console.log(`practices: live ${live.length} tracking ${c('tracking')} returning ${c('returning')} both ${both}`); }
 if (process.env.SIGN) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), th = live.filter((p: any) => p.skills?.includes('tracking')); const how: Record<string, number> = {}; for (const p of th) { const h = p.learnt?.tracking?.how ?? '?'; how[h] = (how[h] ?? 0) + 1; } console.log(`tracking: ${th.length} of ${live.length} living hold it`, JSON.stringify(how), 'sites with it:', Object.entries((w as any).eco?.sites ?? {}).filter(([, e]: any) => e.access.some((a: any) => a.kind === 'tracking')).length); }

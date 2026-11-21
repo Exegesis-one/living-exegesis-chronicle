@@ -126,11 +126,21 @@ export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: numb
   const K = PLACES.K, tr = p.skills?.includes('tracking' as never), rt = p.skills?.includes('returning' as never), top = Math.max(1e-9, ...(e.ps ?? [0]));
   const ws = Array.from({ length: K }, (_, i) => {
     const u = (hash(`${w.descent.seed}:pp:${w.ticks}:${p.id}:${i}`) % 10000) / 10000;
-    let x = 1; if (tr && e.ps) x *= 0.3 + SIGN.WEIGHT * Math.max(0, (e.ps[i]! / top) + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5);
-    if (rt && PLACES.SOCIAL && e.pk) x *= 1 + RIVAL.W * (e.pk[i]! / Math.max(1e-9, ...e.pk));
-    else if (rt && p.lastPatch && p.lastPatch.site === siteId && p.lastPatch.i === i) x *= 1 + RIVAL.W; return x; });
+    let x = 1; if (tr && e.ps) x *= 0.3 + SIGN.WEIGHT * lean(w, p, 'tracking') * Math.max(0, (e.ps[i]! / top) + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5);
+    if (rt && PLACES.SOCIAL && e.pk) x *= 1 + RIVAL.W * lean(w, p, 'returning') * (e.pk[i]! / Math.max(1e-9, ...e.pk));
+    else if (rt && p.lastPatch && p.lastPatch.site === siteId && p.lastPatch.i === i) x *= 1 + RIVAL.W * lean(w, p, 'returning'); return x; });
   let x = ((hash(`${w.descent.seed}:pq:${w.ticks}:${p.id}`) % 100000) / 100000) * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < K; i++) { x -= ws[i]!; if (x < 0) return i; } return K - 1;
+}
+/** Whether a reason she holds changes how hard she leans on her practice (switch, default off; the effect is an engine posit): the reason's frame moves her weight on the practice, up for the frame that fits the practice's own account (tracking: the beast leaves a mark = cause; returning: the place keeps it = place) and down for the other. Whether that helps is left to the ecology. */
+export const REASONACT = { on: false, A: 0.5, frameOf: undefined as ((w: NativeCivilization, p: NativePerson, k: string) => string | undefined) | undefined };
+const rcache = new WeakMap<object, Map<string, string | undefined>>();
+function lean(w: NativeCivilization, p: NativePerson, k: 'tracking' | 'returning'): number {
+  if (!REASONACT.on || !REASONACT.frameOf) return 1;
+  let m = rcache.get(w); if (!m) { m = new Map(); rcache.set(w, m); }
+  const key = `${p.id}:${k}:${w.ticks >> 9}`; let fr = m.get(key); if (!m.has(key)) { fr = REASONACT.frameOf(w, p, k); m.set(key, fr); }
+  const fit = k === 'tracking' ? 'cause' : 'place', other = k === 'tracking' ? 'place' : 'cause';
+  return fr === fit ? 1 + REASONACT.A : fr === other ? Math.max(0.05, 1 - REASONACT.A) : 1;
 }
 export const SIGN = { on: false, DECAY: 0.7, WASH: 0.5, NOISE: 1.0, WEIGHT: 3 };
 export function emitSign(w: NativeCivilization, siteId: string, e: { herb: number; sign?: Record<string, number> }, rain: number) {
