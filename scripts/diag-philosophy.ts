@@ -160,7 +160,7 @@ if (process.env.PRACTICE && TRACE.rows) {
   const dump: Record<string, Record<string, { frame: string; root: string; site: string }>> = {};
   for (const k of ['tracking', 'returning']) {
     const hs = live.filter((p: any) => p.skills?.includes(k)), info = new Map<string, { text: string; root: string; len: number; frame: string }>();
-    for (const p of hs) { const r = reasonOf(w as any, p, k); if (r) info.set(p.id, { text: r.text, root: r.root, len: r.len, frame: (storyOf(w as any, p, `practice:${k}`, { all: true })?.frame ?? '?') }); }
+    for (const p of hs) { const r = reasonOf(w as any, p, k); if (r) info.set(p.id, { text: r.text, root: r.root, len: r.len, frame: r.frame }); }
     dump[k] = Object.fromEntries([...info.entries()].map(([id, i]) => [id, { frame: i.frame, root: i.root, site: (live.find((x: any) => x.id === id) as any)?.siteId }]));
     // roots and chain lengths
     const bySiteRoots = new Map<string, Set<string>>(); for (const p of hs) { const i = info.get(p.id); if (!i) continue; const s = bySiteRoots.get(p.siteId) ?? new Set(); s.add(i.root); bySiteRoots.set(p.siteId, s); }

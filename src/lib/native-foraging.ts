@@ -135,7 +135,7 @@ export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: numb
 /** Whether a reason she holds changes how hard she leans on her practice (switch, default off; the effect is an engine posit): the reason's frame moves her weight on the practice, up for the frame that fits the practice's own account (tracking: the beast leaves a mark = cause; returning: the place keeps it = place) and down for the other. Whether that helps is left to the ecology. */
 export const REASONACT = { on: false, A: 0.5, frameOf: undefined as ((w: NativeCivilization, p: NativePerson, k: string) => string | undefined) | undefined };
 const rcache = new WeakMap<object, Map<string, string | undefined>>();
-function lean(w: NativeCivilization, p: NativePerson, k: 'tracking' | 'returning'): number {
+export function lean(w: NativeCivilization, p: NativePerson, k: 'tracking' | 'returning'): number {
   if (!REASONACT.on || !REASONACT.frameOf) return 1;
   let m = rcache.get(w); if (!m) { m = new Map(); rcache.set(w, m); }
   const key = `${p.id}:${k}:${w.ticks >> 9}`; let fr = m.get(key); if (!m.has(key)) { fr = REASONACT.frameOf(w, p, k); m.set(key, fr); }
