@@ -35,10 +35,10 @@ export const PRACTICE_REASON: Record<string, Record<Frame, string[]>> = {
   returning: { cause: ['what gave game once has the thing in it that gives game, and it will again', 'a good place is good for a reason that does not leave it'], place: ['good ground stays good ground', 'the place remembers the game, and so the game returns to it'], person: ['our people have always gone back to where game was taken; those before us knew where', 'the ones who went before laid the way, and I follow it'] },
 };
 /** The reason she gives for a practice: the one she took from whoever taught her (with chance INHERIT, back along the line of teachers), else the one her own frame gives. Read-time and deterministic; nothing is stored. */
-export function reasonOf(w: NativeCivilization, p: NativePerson, k: string, depth = 0): { text: string; inherited: boolean; from?: string } | undefined {
+export function reasonOf(w: NativeCivilization, p: NativePerson, k: string, depth = 0): { text: string; inherited: boolean; from?: string; root: string; len: number } | undefined {
   const ln = p.learnt?.[k], teacher = ln?.from ? w.people.find(x => x.id === ln.from) : undefined;
-  if (teacher && depth < 5 && (hash(`${p.id}:${k}:inherit`) % 1000) / 1000 < PRACTICE.INHERIT) { const t = reasonOf(w, teacher, k, depth + 1); if (t) return { text: t.text, inherited: true, from: teacher.id }; }
-  const opts = PRACTICE_REASON[k]?.[theoryOf(w, p).frame]; return opts ? { text: opts[hash(`${p.id}:${k}:reason`) % opts.length]!, inherited: false } : undefined;
+  if (teacher && depth < 5 && (hash(`${p.id}:${k}:inherit`) % 1000) / 1000 < PRACTICE.INHERIT) { const t = reasonOf(w, teacher, k, depth + 1); if (t) return { text: t.text, inherited: true, from: teacher.id, root: t.root, len: t.len + 1 }; }
+  const opts = PRACTICE_REASON[k]?.[theoryOf(w, p).frame]; return opts ? { text: opts[hash(`${p.id}:${k}:reason`) % opts.length]!, inherited: false, root: p.id, len: 0 } : undefined;
 }
 const HOW: Record<string, string> = { devised: 'I worked it out for myself', shown: 'was shown it by', worked: 'came on it working beside', raised: 'was raised to it by', told: 'was told of it by' };
 export interface Link { ref: string; label: string }

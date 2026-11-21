@@ -30,7 +30,7 @@ import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
 import { ABUND, SIGN, RIVAL, PLACES } from '../src/lib/native-foraging';
-import { PRACTICE, storyOf, tellStory } from '../src/lib/native-story';
+import { PRACTICE, storyOf, tellStory, reasonOf } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
 import { FLORA } from '../src/lib/native-flora';
@@ -152,5 +152,32 @@ if (process.env.PRACTICE) {
   }
 }
 
+
+if (process.env.PRACTICE && TRACE.rows) {
+  const live = (w as any).people.filter((p: any) => p.diedAt === undefined);
+  const rows = TRACE.rows as any[], byP = new Map<string, any[]>(); for (const x of rows) { const a = byP.get(x.p) ?? []; a.push(x); byP.set(x.p, a); }
+  for (const k of ['tracking', 'returning']) {
+    const hs = live.filter((p: any) => p.skills?.includes(k)), info = new Map<string, { text: string; root: string; len: number; frame: string }>();
+    for (const p of hs) { const r = reasonOf(w as any, p, k); if (r) info.set(p.id, { text: r.text, root: r.root, len: r.len, frame: (storyOf(w as any, p, `practice:${k}`, { all: true })?.frame ?? '?') }); }
+    // roots and chain lengths
+    const bySiteRoots = new Map<string, Set<string>>(); for (const p of hs) { const i = info.get(p.id); if (!i) continue; const s = bySiteRoots.get(p.siteId) ?? new Set(); s.add(i.root); bySiteRoots.set(p.siteId, s); }
+    const lens = [...info.values()].map(i => i.len), rootN = new Map<string, number>(); for (const i of info.values()) rootN.set(i.root, (rootN.get(i.root) ?? 0) + 1);
+    const lc: Record<number, number> = {}; for (const l of lens) lc[l] = (lc[l] ?? 0) + 1;
+    console.log(`lines ${k}: holders ${hs.length} roots ${rootN.size} (descendants ${[...rootN.values()].sort((a, b) => b - a).join(',')}) roots/site ${[...bySiteRoots.values()].map(s => s.size).join(',')} chain-length counts ${JSON.stringify(lc)}`);
+    // outcomes: hunts by holders of this practice, by reason text and by frame; matched within site x 512 ticks against other holders
+    const contrast = (keyOf: (id: string) => string | undefined) => {
+      const groups = new Set<string>(); for (const p of hs) { const g = keyOf(p.id); if (g) groups.add(g); }
+      const out: string[] = [];
+      for (const g of groups) {
+        const cells = new Map<string, [number[], number[]]>(); let nIn = 0;
+        for (const p of hs) { const gg = keyOf(p.id); if (!gg) continue; for (const x of byP.get(p.id) ?? []) { if (!x[k === 'tracking' ? 'trk' : 'ret']) continue; const c = cells.get(`${x.site}|${Math.floor(x.t / 512)}`) ?? [[], []]; c[gg === g ? 1 : 0].push(x.ok ? 1 : 0); cells.set(`${x.site}|${Math.floor(x.t / 512)}`, c); if (gg === g) nIn++; } }
+        let nu = 0, de = 0; for (const [a, b] of cells.values()) if (a.length && b.length) { const wt = a.length * b.length / (a.length + b.length); nu += wt * (b.reduce((s, v) => s + v, 0) / b.length - a.reduce((s, v) => s + v, 0) / a.length); de += wt; }
+        out.push(`${g.slice(0, 40)}: hunts ${nIn} adv ${de ? (nu / de * 100).toFixed(1) : 'n/a'}`);
+      } return out;
+    };
+    console.log(`outcome by frame ${k}: ` + contrast(id => info.get(id)?.frame).join(' | '));
+    console.log(`outcome by reason ${k}: ` + contrast(id => info.get(id)?.text).join(' | '));
+  }
+}
 if (process.env.RIVAL) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), c = (k: string) => live.filter((p: any) => p.skills?.includes(k)).length, both = live.filter((p: any) => p.skills?.includes('tracking') && p.skills?.includes('returning')).length; console.log(`practices: live ${live.length} tracking ${c('tracking')} returning ${c('returning')} both ${both}`); }
 if (process.env.SIGN) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), th = live.filter((p: any) => p.skills?.includes('tracking')); const how: Record<string, number> = {}; for (const p of th) { const h = p.learnt?.tracking?.how ?? '?'; how[h] = (how[h] ?? 0) + 1; } console.log(`tracking: ${th.length} of ${live.length} living hold it`, JSON.stringify(how), 'sites with it:', Object.entries((w as any).eco?.sites ?? {}).filter(([, e]: any) => e.access.some((a: any) => a.kind === 'tracking')).length); }
