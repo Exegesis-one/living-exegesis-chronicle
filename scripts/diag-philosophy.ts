@@ -28,6 +28,7 @@ import { POLITY } from '../src/lib/native-polity';
 import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE } from '../src/lib/native-ecology';
+import { PATCH } from '../src/lib/trophic-fork';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
 import { FLORA } from '../src/lib/native-flora';
@@ -55,6 +56,7 @@ import { RANGE as _R } from '../src/lib/native-range';
 if (process.env.NORANGE) _R.off = true;
 import { nativePhilosophy } from '../src/lib/native-philosophy';
 const seed = Number(process.argv[2] ?? 19);
+if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
 for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
