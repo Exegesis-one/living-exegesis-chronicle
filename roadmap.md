@@ -711,3 +711,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Found at t=318 (seed 19) and t=131 (seed 3) with no one holding it before; by 2,000 ticks 91–98% of hunts are by readers; at the end 25–36 of 30–40 living hold it (seed 19), 12–15 of 12–16 (seed 3), at 5–9 sites.
 - Readers beat non-readers on the within-site advantage of the kind chosen: seed 19 +0.9 / +1.3 pts vs +0.4; seed 3 +7.5 / +6.6 vs −0.2 / −0.4. Raw success also higher (35.1 vs 34.3, 36.5 vs 29.9, 30.6 vs 25.3, 33.1 vs 28.4) but confounded with age/experience (non-readers are mostly new).
 - Success-biased copying shows no effect: the practice saturates too fast and has no rival. To test adoption needs slower diffusion and competing practices (e.g. a memory-based return-to-kill-site strategy).
+
+## Seed potential scan (scripts/seed-potential.ts, seeds 1–40, descent only)
+- Gate (land-dwelling sapient lineage stands) passes for every seed scanned, so it does not discriminate (seed 5 passes yet never became ready).
+- Spread: huntable game 0–38 kinds (22 seeds have ≥12; seeds 14, 16, 24 have none); hunters of people 0–38 (24 seeds have any); land makers 6–28; eater diversity 0.03–0.41.
+- Screen (game ≥12, land makers ≥15, diversity ≥0.12): seeds 3, 9, 13, 18, 21, 30, 33, 34, 37. Not yet validated against bakes.
