@@ -111,10 +111,10 @@ export const RIVAL = { on: false, W: 2, /** learning-rate multiplier for every p
 /** Places within a site (switch, default off): the herd is not everywhere at the site but in a few patches whose richness holds for a while and is then redrawn. Where a hunter goes is her own choice (tracking reads fresh sign per patch; returning goes back to the patch of her last kill). */
 export const PLACES = { on: false, K: 4, /** chance a patch keeps its richness each ecology step */ RHO: 0.9, /** spread of a redrawn patch (log scale) */ SD: 0.8, /** a kill thins its patch */ THIN: 0.04, /** returners go by where anyone at the site last took game (word passed round), not only their own last kill */ SOCIAL: false, /** tracking steers only which patch, not which kind (isolates place information) */ PLACEONLY: false, /** scales the herd term of visibility so rich patches do not saturate it (1 = as before) */ GAIN: 1 };
 export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[]; pk?: number[] }) {
-  const K = PLACES.K, pl = (e.pl ??= Array.from({ length: K }, () => 1)), ps = (e.ps ??= Array.from({ length: K }, () => 0));
+  const K = PLACES.K, fresh = !e.pl, pl = (e.pl ??= Array.from({ length: K }, () => 1)), ps = (e.ps ??= Array.from({ length: K }, () => 0));
   for (let i = 0; i < K; i++) {
     const u = (hash(`${seed}:pl:${tick}:${siteId}:${i}`) % 10000) / 10000;
-    if (u > PLACES.RHO) { const v = (hash(`${seed}:plv:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plw:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plx:${tick}:${siteId}:${i}`) % 10000) / 10000 - 1.5; pl[i] = Math.exp(PLACES.SD * v * 2); }
+    /* the first draw is from the same spread, so a world with persistent patches does not begin flat */ if (fresh || u > PLACES.RHO) { const v = (hash(`${seed}:plv:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plw:${tick}:${siteId}:${i}`) % 10000) / 10000 + (hash(`${seed}:plx:${tick}:${siteId}:${i}`) % 10000) / 10000 - 1.5; pl[i] = Math.exp(PLACES.SD * v * 2); }
     else if (pl[i]! < 1) pl[i] = pl[i]! + 0.02 * (1 - pl[i]!); // a thinned patch slowly recovers
   }
   const m = pl.reduce((a, b) => a + b, 0) / K; for (let i = 0; i < K; i++) pl[i] = Math.round(pl[i]! / m * 1e4) / 1e4;
