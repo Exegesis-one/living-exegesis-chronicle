@@ -20,6 +20,8 @@ import type { NativeCivilization } from './native-civilization';
 import { mapOf, LAYERS, type WorldMap } from './native-map';
 
 const ADAPT = 0.7;
+/** Being eaten (engine posits, default off): plants are grazed where eaters live (a pressure that falls off with distance from each eater's ground, scaled by how much it eats). What a kind's chemistry and tissue make of it (toxin, fibre) protects it, and carrying that costs growth. Nothing says defence wins: it pays only where grazing is heavy and costs where it is light. */
+export const HERB = { on: false, RATE: 0.12, RADIUS: 10, COST: 0.4, /** what a kind is like to eat; set by native-ecology (importing native-preparation here would make a cycle) */ quality: undefined as ((w: NativeCivilization, id: string) => { toxin: number; fiber: number }) | undefined };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
 export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
 export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
@@ -90,6 +92,12 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
   for (const k of kinds) { next[k.id] = Float32Array.from(f.ab[k.id]!); seedIn[k.id] = new Float32Array(N); }
   const dx = Math.sin((wx.windDeg + 180) * Math.PI / 180), dy = -Math.cos((wx.windDeg + 180) * Math.PI / 180);
+  let graze: Float32Array | undefined, prot: Record<string, number> = {};
+  if (HERB.on) {
+    graze = new Float32Array(N); const R2 = 2 * HERB.RADIUS * HERB.RADIUS;
+    for (const e of eaters) { const ing = nodeOf(w, e.id)?.traits.ingestion ?? 0.3; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) graze[i]! += ing * Math.exp(-(dx * dx + dy * dy) / R2); } }
+    for (const k of kinds) { const q = HERB.quality?.(w, k.id) ?? { toxin: 0, fiber: 0 }; prot[k.id] = Math.min(0.9, 1.2 * q.toxin + 0.5 * q.fiber); }
+  }
   for (let i = 0; i < N; i++) {
     if (m.sea[i]) continue;
     const here = hereOf(w, m, i, S[i]!, f.litter[i]!, wx, Math.min(1, total[i]!)), cap = Math.max(0.05, c01(0.25 + 0.9 * here.fert) * (0.35 + 0.8 * here.wet) * (0.5 + 0.5 * here.light));
@@ -111,6 +119,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
         }
       }
       if (cal) fr[i]! *= 1 - rot; // fruit spoils at the world's own decay rate
+      if (graze) { v -= HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; v -= FLORA.GROW * HERB.COST * prot[k.id]! * a * fi; }
       nx[i] = c01(v);
     }
   }
