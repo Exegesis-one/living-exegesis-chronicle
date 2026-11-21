@@ -15,7 +15,7 @@
 // Selection among kinds is not drawn: a kind flourishes where it fits and loses where it does not. The preference drift, the
 // response curves and all rates are engine posits. Draws come from their own hash stream; a world with this off is unchanged.
 import { hash } from './library';
-import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, quarterOf, temperatureAt } from './calendar';
+import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, calendarOf, quarterOf, temperatureAt } from './calendar';
 import type { NativeCivilization } from './native-civilization';
 import { mapOf, LAYERS, type WorldMap } from './native-map';
 
@@ -84,7 +84,7 @@ export const FRUIT_PROBE = { on: false, log: [] as [number, number][] };
 /** One ecology step (ECO_STEP ticks) of every plant kind over the whole map. */
 export function stepFlora(w: NativeCivilization, tick: number) {
   const m = mapOf(w), N = m.w * m.h; const f = (w.flora ??= beginFlora(w, m)); f.tick = tick;
-  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[CALENDAR.on ? quarterOf(tick, w.descent.seed) : Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), cal = CALENDAR.on ? { t: temperatureAt(tick, w.descent.seed), d: temperatureAt(tick, w.descent.seed) - temperatureAt(tick - 40, w.descent.seed) } : undefined, kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
+  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[CALENDAR.on ? quarterOf(tick, w.descent.seed) : Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), rot = CALENDAR.on ? calendarOf(w.descent.seed).rot : 0, cal = CALENDAR.on ? { t: temperatureAt(tick, w.descent.seed), d: temperatureAt(tick, w.descent.seed) - temperatureAt(tick - 40, w.descent.seed) } : undefined, kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
   const eaters = m.kinds.filter(k => k.niche === 'ingestor');
   const total = new Float32Array(N); for (const k of kinds) { const a = f.ab[k.id]!; for (let i = 0; i < N; i++) total[i]! += a[i]!; }
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
@@ -110,6 +110,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
           if (root) fr[i]! = Math.min(1, fr[i]! + 0.15 * a * fi); // a store is filled, not dropped
         }
       }
+      if (cal) fr[i]! *= 1 - rot; // fruit spoils at the world's own decay rate
       nx[i] = c01(v);
     }
   }

@@ -19,6 +19,8 @@ export interface Calendar {
   flare: boolean;
   /** True when the swing is large enough that quarters of the year deserve season names. */
   seasonal: boolean;
+  /** Share of standing fruit that spoils each ecology step. IAS: the decay rate (raw dissipationRate), from 0.35 (rapid weathering) to 0.05 (glass-static). Posit: the range. */
+  rot: number;
 }
 
 const rawOf = (seed: number, field: string) => rng(hash(`${seed}:pav:${field}`))();
@@ -30,7 +32,7 @@ export function calendarOf(seed: number): Calendar {
   // energyFlux options in order: high-periodic, steady-thermal, chaotic-flaring, low-geothermal (quarters of raw).
   const driven = flux < 0.75, tilt = rng(hash(`${seed}:tilt`))();
   const amp = driven ? Math.min(1, tilt * 1.4 * (1 - 0.6 * dens)) : 0.05 * tilt;
-  const c: Calendar = { year: Math.round(SCRIPTED_YEAR * (0.6 + 0.8 * flux)), amp, flare: flux >= 0.5 && flux < 0.75, seasonal: amp >= 0.2 };
+  const c: Calendar = { year: Math.round(SCRIPTED_YEAR * (0.6 + 0.8 * flux)), amp, flare: flux >= 0.5 && flux < 0.75, seasonal: amp >= 0.2, rot: 0.35 - 0.3 * rawOf(seed, 'dissipationRate') };
   if (memo.size > 64) memo.clear(); memo.set(seed, c); return c;
 }
 
