@@ -30,6 +30,7 @@ import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
 import { ABUND, SIGN, RIVAL, PLACES } from '../src/lib/native-foraging';
+import { PRACTICE, storyOf, tellStory } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
 import { FLORA } from '../src/lib/native-flora';
@@ -63,6 +64,7 @@ if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.a
 if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
 if (ALL && process.env.PLACES) { PLACES.on = true; if (process.env.PLACESCFG) Object.assign(PLACES, JSON.parse(process.env.PLACESCFG)); }
+if (ALL && process.env.PRACTICE) PRACTICE.on = true;
 if (ALL && process.env.RIVAL) { RIVAL.on = true; if (process.env.RIVALCFG) Object.assign(RIVAL, JSON.parse(process.env.RIVALCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
@@ -127,6 +129,28 @@ if (process.env.TEST) {
 }
 
 if (process.env.TRACE) { writeFileSync(process.env.TRACE, JSON.stringify(TRACE.rows)); console.log('hunts traced', TRACE.rows!.length); }
+
+if (process.env.PRACTICE) {
+  const live = (w as any).people.filter((p: any) => p.diedAt === undefined);
+  for (const k of ['tracking', 'returning']) {
+    const hs = live.filter((p: any) => p.skills?.includes(k)); if (!hs.length) { console.log(`practice ${k}: no holders`); continue; }
+    const fr: Record<string, number> = {}, reasons = new Map<string, number>(), how: Record<string, number> = {}, bySite = new Map<string, Map<string, number>>(); let noReason = 0, sample = '';
+    for (const p of hs) {
+      const st = storyOf(w as any, p, `practice:${k}`, { all: true }); if (!st) continue;
+      fr[st.frame] = (fr[st.frame] ?? 0) + 1; const r = st.beats.find(b => b.kind === 'reason'); if (!r) { noReason++; continue; }
+      const key = r.text.replace(/^I think it works because /, ''); reasons.set(key, (reasons.get(key) ?? 0) + 1);
+      const m = bySite.get(p.siteId) ?? new Map<string, number>(); m.set(key, (m.get(key) ?? 0) + 1); bySite.set(p.siteId, m);
+      const l = st.beats.find(b => b.kind === 'learnt'); const h = l ? (l.text.startsWith('I worked') ? 'devised' : 'from-someone') : 'unknown'; how[h] = (how[h] ?? 0) + 1;
+      if (!sample && st.beats.length >= 4) sample = tellStory(w as any, p, st);
+    }
+    const tot = [...reasons.values()].reduce((a, b) => a + b, 0), top = [...reasons.entries()].sort((a, b) => b[1] - a[1]);
+    const share = tot ? top[0]![1] / tot : 0, ent = tot ? -[...reasons.values()].reduce((a, c) => a + (c / tot) * Math.log2(c / tot), 0) : 0;
+    const siteMajor = [...bySite.values()].map(m => { const t = [...m.values()].reduce((a, b) => a + b, 0); return Math.max(...m.values()) / t; }), sm = siteMajor.length ? siteMajor.reduce((a, b) => a + b, 0) / siteMajor.length : 0;
+    console.log(`practice ${k}: holders ${hs.length} frames ${JSON.stringify(fr)} distinct reasons ${reasons.size} top-share ${share.toFixed(2)} entropy ${ent.toFixed(2)}b within-site majority ${sm.toFixed(2)} learnt ${JSON.stringify(how)} noReason ${noReason}`);
+    for (const [t, n] of top.slice(0, 4)) console.log(`   ${n}x ${t}`);
+    if (sample) console.log(`   SAMPLE: ${sample}`);
+  }
+}
 
 if (process.env.RIVAL) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), c = (k: string) => live.filter((p: any) => p.skills?.includes(k)).length, both = live.filter((p: any) => p.skills?.includes('tracking') && p.skills?.includes('returning')).length; console.log(`practices: live ${live.length} tracking ${c('tracking')} returning ${c('returning')} both ${both}`); }
 if (process.env.SIGN) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), th = live.filter((p: any) => p.skills?.includes('tracking')); const how: Record<string, number> = {}; for (const p of th) { const h = p.learnt?.tracking?.how ?? '?'; how[h] = (how[h] ?? 0) + 1; } console.log(`tracking: ${th.length} of ${live.length} living hold it`, JSON.stringify(how), 'sites with it:', Object.entries((w as any).eco?.sites ?? {}).filter(([, e]: any) => e.access.some((a: any) => a.kind === 'tracking')).length); }

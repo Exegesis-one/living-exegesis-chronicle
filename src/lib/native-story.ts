@@ -23,7 +23,18 @@ import { explainThing, companyOf, companyRefs, EVENT_WORD } from './native-expla
 import { NOT, met } from './native-deed-testimony';
 import { useAccounts } from './native-uses';
 import { likeTale, ARC_SAY } from './native-schema';
+import { huntRate } from './native-foraging';
 
+/** A practice she holds can be asked about like a thing: how she came by it, what it has done for her, who else does it, and why she thinks it works. The reason is lossy and read from her frame, not from the mechanism, so the same practice is explained several ways (switch, default off). */
+export const PRACTICE = { on: false };
+export const PRACTICE_NAME: Record<string, string> = { tracking: 'reading what the beasts leave', returning: 'going back to where game was taken' };
+export const practiceRefs = (p: NativePerson): string[] => PRACTICE.on ? (p.skills ?? []).filter(k => k in PRACTICE_NAME).map(k => `practice:${k}`) : [];
+/** Why it works, as each frame would say it. Same practice, different rationalisation. */
+export const PRACTICE_REASON: Record<string, Record<Frame, string[]>> = {
+  tracking: { cause: ['the beasts leave something of themselves where they pass, and the fresher it is the nearer they are', 'a beast cannot help leaving a mark of what it is doing'], place: ['the ground keeps what has walked on it, and a hunter who reads the ground is told where to go', 'every place holds the record of what was there'], person: ['those who showed it to me knew the beasts, and I trust that they knew why it holds', 'the old hunters read the ground and were not wrong; that is reason enough'] },
+  returning: { cause: ['what gave game once has the thing in it that gives game, and it will again', 'a good place is good for a reason that does not leave it'], place: ['good ground stays good ground', 'the place remembers the game, and so the game returns to it'], person: ['our people have always gone back to where game was taken; those before us knew where', 'the ones who went before laid the way, and I follow it'] },
+};
+const HOW: Record<string, string> = { devised: 'I worked it out for myself', shown: 'was shown it by', worked: 'came on it working beside', raised: 'was raised to it by', told: 'was told of it by' };
 export interface Link { ref: string; label: string }
 /** `text` is the adult telling; `alt` the child's (concrete, names kept, no why) and the elder's (the frame as a rule, names she never knew worn away). */
 export interface Beat { ord?: number; tick: number; kind: string; text: string; weight: number; frame?: Frame; links?: Link[]; alt?: { child?: string; elder?: string } }
@@ -38,7 +49,7 @@ const VERB: Record<string, string> = { raw: 'eat it as it comes', leach: 'soak i
 const PAST: Record<string, string> = { befoul: 'fouled the water', poison: 'poisoned what others ate', infect: 'brought sickness', take: 'took what was not theirs', steal: 'stole a store', injure: 'hurt someone' };
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 const link = (ref: string, label: string): Link => ({ ref, label });
-export const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref.startsWith('person:') ? who(w, ref.slice(7)) : ref.startsWith('place:') ? siteOf(w, ref.slice(6)) : ref;
+export const refName = (w: NativeCivilization, p: NativePerson, ref: string) => ref.startsWith('life:') ? referentName(w, p, ref, false, () => 0.5) : ref.startsWith('practice:') ? (PRACTICE_NAME[ref.slice(9)] ?? ref.slice(9)) : ref.startsWith('person:') ? who(w, ref.slice(7)) : ref.startsWith('place:') ? siteOf(w, ref.slice(6)) : ref;
 
 /** A plain clause arranged the way her people arrange one: the order of doer, doing and thing; the place before or after; the doer left out where her speech leaves it out; and her own choice among the words for the doing. */
 const LEX: Record<string, string[]> = {
@@ -163,6 +174,14 @@ export function storyOf(w: NativeCivilization, p: NativePerson, ref: string, opt
     // A kind of happening in her own life (being fed, being hurt, bonding, births, what she was told): when, where, with whom, concerning what.
     const kind = ref.slice(6), word = EVENT_WORD[kind]; if (!word) return undefined;
     (w.lifeEvents ?? []).filter(e => e.kind === kind && (e.personId === p.id || e.other === p.id)).sort((a, b) => b.tick - a.tick).slice(0, 3).forEach(e => { const o = e.personId === p.id ? e.other : e.personId; add({ tick: e.tick, kind: 'event', text: `${cap(word)}: at ${siteOf(w, e.siteId)}${o ? `, with ${who(w, o)}` : ''}${e.ref && e.ref.startsWith('life:') ? `, concerning ${refName(w, p, e.ref)}` : ''}`, weight: 1, frame: o ? 'person' : 'place', links: [link(`place:${e.siteId}`, siteOf(w, e.siteId)), ...(o ? [link(`person:${o}`, who(w, o))] : []), ...(e.ref?.startsWith('life:') ? [link(e.ref, refName(w, p, e.ref))] : [])] }); });
+  } else if (ref.startsWith('practice:') && PRACTICE.on) {
+    const k = ref.slice(9), L = (n: number, b: Beat) => add({ ...b, ord: n }), ln = p.learnt?.[k]; if (!(p.skills ?? []).includes(k)) return undefined;
+    if (ln) { const by = ln.from ? who(w, ln.from) : undefined; L(2, { tick: ln.tick, kind: 'learnt', text: ln.how === 'devised' || !by ? `${cap(HOW[ln.how] ?? HOW.devised!)}` : `I ${HOW[ln.how]} ${by}`, weight: 1.1, frame: 'person', ...(ln.from ? { links: [link(`person:${ln.from}`, by!)] } : {}) }); }
+    const hr = Math.round(huntRate(p) * 10); L(3, { tick: 0, kind: 'paid', text: `Of the beasts I have gone after, I have taken about ${hr} in ten`, weight: 0.9, frame: 'cause' });
+    const here = w.people.filter(x => x.diedAt === undefined && x.siteId === p.siteId && x.id !== p.id && (x.skills ?? []).includes(k)).length; if (here) L(3, { tick: 0, kind: 'kept', text: `${here === 1 ? 'One other here does' : `${here} others here do`} the same`, weight: 0.8, frame: 'person' });
+    if (k === 'tracking') { const sg = w.eco?.sites[p.siteId]?.sign, top = sg && Object.entries(sg).sort((a, b) => b[1] - a[1])[0]?.[0]; if (top) L(4, { tick: 0, kind: 'reads', text: `Here I look for the passing of ${refName(w, p, top)}`, weight: 1, frame: 'cause', links: [link(top, refName(w, p, top))] }); }
+    if (k === 'returning' && p.lastPatch) L(4, { tick: 0, kind: 'reads', text: `I go back to the ground where I last took game, at ${siteOf(w, p.lastPatch.site)}`, weight: 1, frame: 'place', links: [link(`place:${p.lastPatch.site}`, siteOf(w, p.lastPatch.site))] });
+    const opts_ = PRACTICE_REASON[k]?.[th.frame]; if (opts_) L(5, { tick: 0, kind: 'reason', text: cap(`I think it works because ${opts_[hash(`${p.id}:${ref}:reason`) % opts_.length]}`), weight: 1.3, frame: th.frame });
   } else return undefined;
   if (!beats.length) add({ tick: 0, kind: 'little', text: `I have little to say of ${refName(w, p, ref)}; nothing has happened to me there that I would carry`, weight: 0.3 });
   // what she dwells on is what her frame makes important
@@ -191,8 +210,9 @@ export function tellStory(w: NativeCivilization, p: NativePerson, st: Story): st
   const line = turn(w, p, `explain:${th.frame}`, EXPLAIN[th.frame], r)(st.title, st.ref.startsWith('place:') ? 'place' : st.ref.startsWith('person:') ? 'person' : 'thing');
   const an = th.anomalies[0], sv = STRAIN[hash(`${p.id}:${st.ref}:strain`) % STRAIN.length]!, strain = an ? sv[th.mature ? 1 : 0] : '';
   const bears = st.beats.some(b => b.kind === 'harm' || b.kind === 'fear' || b.kind === 'deed');
-  const intro = st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? (explainThing(w, p, st.ref, st.title) ?? introPlace(w, p, st.ref.slice(6))) : (explainThing(w, p, st.ref, st.title) ?? introFood(st.title));
+  const intro = st.ref.startsWith('practice:') ? `On ${st.title}:` : st.ref.startsWith('person:') ? introPerson(w, p, st.ref.slice(7)) : st.ref.startsWith('place:') ? (explainThing(w, p, st.ref, st.title) ?? introPlace(w, p, st.ref.slice(6))) : (explainThing(w, p, st.ref, st.title) ?? introFood(st.title));
   // She knows the shape of this telling from the tellings she has read: say so in her own plain words (never a book's).
   const lk = bears && stage !== 'story' ? likeTale(w, p, st.beats) : undefined, shape = lk ? ` It goes the way some tellings go: ${ARC_SAY[lk.arc]}.${lk.shared.length ? ` The ${lk.shared.slice(0, 2).join(' and the ')} keep company with it there too.` : ''}` : '';
+  if (st.ref.startsWith('practice:')) return `${intro} ${body}.`;
   return `${intro} ${bears && stage !== 'story' ? `${body}. ${line}.${shape}${strain}` : `${body}.`}`;
 }
