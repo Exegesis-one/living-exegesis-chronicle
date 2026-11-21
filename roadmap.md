@@ -696,3 +696,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 ## Seed 19 baked with patchy food (PATCH=1, sense bonus 0.05; 16,896 ticks, 128 people; not adopted)
 - Subjects asked about 359 (fossils 278) vs 239 (168). Animals 12.8 links / 5.4 beat kinds (was 9.6 / 4.9); plants 15.3 / 6.2 (was 20.8 / 6.1); fossils 7.2 / 3.7 (was 9.9 / 3.6); 21 adults asked (was 25). Mixed: animals richer, plants and fossils lower on links. Kept out of the repo until the hunting trace and a second seed are checked.
 - Hunt trace on the patch-on world (2,466 hunts, success 33%): herd level still 100% of the variance in hunt odds; hand 1%, kind catch -1%, depletion 0%; a cue-reading guess beats ledger-only by 14.0% (was 16.5%). Evolved perception, memory and mobility do not reach hunting: the site ecology still uses one shared herd number. Next: per-kind site abundance, trophic links, sign.
+
+## Per-kind abundance (ABUND), seed 19 hunt traces
+- Default coupling (WET 0.4, SIG 0.25): kind term 49% of hunt-odds variance, but 97% of it fixed by (site, kind), 3% over time: learnable from the ledger, no rain pattern.
+- WET 0.9: 11% over time. WET 0.9 + SIG 0.15: 41% over time (kind term 24% of odds variance; herd level 77%). A shift of which kinds are common with the soil's water now exists. Still unobserved by agents.
+- Next: sign (a read-time trace of recent abundance) and perception in the hunt.
