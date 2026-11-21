@@ -735,3 +735,7 @@ Tracking emerges and spreads in 5 of 6 seeds: holders/living 19/22 (s9), 30/33 (
 Raw reader-minus-nonreader hunt success (unmatched, so confounded by timing/person): s9 -0.02, s30 +0.07, s14 +0.10, s24 0.00, s2 +0.02, s19 +0.20 (n=12 readers, ignore).
 Overall hunt success is lower in the full stack than baseline in s30 (.33 vs .42), s14 (.35 vs .37), s24 (.28 vs .38), s2 (.33 vs .36); higher only in s19.
 Reading: spread is robust, but the advantage is small and inconsistent, and the stack does not raise population hunt success. Because nearly everyone ends up a reader, the comparison group is tiny and late. Earlier single-seed advantage of 2.4–6.3 pts is not reliably replicated here. Seed 9 baseline trace missing (not rerun). Needs matched comparison (same person/site/window) before any claim; no defaults changed.
+
+## One-layer-at-a-time hunt success (seeds 30/14/24, 12,288 ticks; baseline .421/.374/.379)
+patch only: s30 missing (no trace), s14 .377, s24 .322. abund only (WET .9, SIG .15): .329/.303/.248. sign only: .314/.352/.359.
+Reading: abundance is the main cost to population hunt success (-9 to -13 pts), as expected since per-kind relative abundance lowers `seen` for most kinds; patches roughly neutral; sign alone mixed (-11 on s30). So the full-stack drop is mostly the abundance layer making prey scarcer on average, not a bug in tracking. Open: whether this is a mean-level shift only (rescale rel so mean abundance =1) — test before judging abund as harmful. Single seed per cell, noisy; patch s30 not rerun.
