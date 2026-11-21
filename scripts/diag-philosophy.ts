@@ -29,7 +29,7 @@ import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
-import { ABUND, SIGN } from '../src/lib/native-foraging';
+import { ABUND, SIGN, RIVAL } from '../src/lib/native-foraging';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
 import { FLORA } from '../src/lib/native-flora';
@@ -62,6 +62,7 @@ if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.assign(ABUND, JSON.parse(process.env.ABCFG)); }
 if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
+if (ALL && process.env.RIVAL) { RIVAL.on = true; if (process.env.RIVALCFG) Object.assign(RIVAL, JSON.parse(process.env.RIVALCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
 for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
@@ -126,4 +127,5 @@ if (process.env.TEST) {
 
 if (process.env.TRACE) { writeFileSync(process.env.TRACE, JSON.stringify(TRACE.rows)); console.log('hunts traced', TRACE.rows!.length); }
 
+if (process.env.RIVAL) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), c = (k: string) => live.filter((p: any) => p.skills?.includes(k)).length, both = live.filter((p: any) => p.skills?.includes('tracking') && p.skills?.includes('returning')).length; console.log(`practices: live ${live.length} tracking ${c('tracking')} returning ${c('returning')} both ${both}`); }
 if (process.env.SIGN) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), th = live.filter((p: any) => p.skills?.includes('tracking')); const how: Record<string, number> = {}; for (const p of th) { const h = p.learnt?.tracking?.how ?? '?'; how[h] = (how[h] ?? 0) + 1; } console.log(`tracking: ${th.length} of ${live.length} living hold it`, JSON.stringify(how), 'sites with it:', Object.entries((w as any).eco?.sites ?? {}).filter(([, e]: any) => e.access.some((a: any) => a.kind === 'tracking')).length); }

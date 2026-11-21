@@ -91,7 +91,7 @@ export interface NativePerson {
   telling?: Record<string, import('./native-argument').Game> | undefined;
   /** What she has learned to open with and how to unpack a name, by kind of listener (native-discourse.ts). */
   disc?: Record<string, import('./native-argument').Game> | undefined;
-  ledger?: Record<string, import('./native-ledger').Seen> | undefined; prep?: Record<string, { work: number; ok: number }> | undefined; home?: string | undefined; use?: Record<string, import('./native-intoxicant').Use> | undefined; expect?: Record<string, import('./native-expect').Expect> | undefined; broke?: import('./native-expect').Break | undefined; neg?: { unit: string; uses: number } | undefined;
+  lastKill?: string | undefined; ledger?: Record<string, import('./native-ledger').Seen> | undefined; prep?: Record<string, { work: number; ok: number }> | undefined; home?: string | undefined; use?: Record<string, import('./native-intoxicant').Use> | undefined; expect?: Record<string, import('./native-expect').Expect> | undefined; broke?: import('./native-expect').Break | undefined; neg?: { unit: string; uses: number } | undefined;
   order?: Record<string, number> | undefined; compounds?: Record<string, import('./native-grammar').Compound> | undefined; markers?: Record<string, import('./native-grammar').Marker> | undefined;
   /** Sex from the world's recorded reproduction (reproduction.ts); a clone is the third sex, with its count of mutations from its line's founder. */
   sex?: Sex | undefined; mutations?: number | undefined;

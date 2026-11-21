@@ -67,7 +67,7 @@ export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'qua
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
 export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
-  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1); });
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1) * (RIVAL.on && role === 'quarry' && p.lastKill === k && p.skills?.includes('returning' as never) ? 1 + RIVAL.W : 1); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
@@ -99,13 +99,15 @@ export function threatMet(w: NativeCivilization, p: NativePerson, r: () => numbe
 import { meet } from './native-uses';
 import { noteFirst } from './native-firsts';
 export function tried(w: NativeCivilization, p: NativePerson, kind: string, ok: boolean, fed: boolean) {
-  const led = ledgerOf(p), s = (led[kind] ??= { n: 0, t0: w.ticks, t1: w.ticks, at: {}, fed: 0, work: 0, ok: 0 }); s.work++; if (ok) s.ok++; if (fed) { s.fed++; tasted(w, p, kind); } s.t1 = w.ticks;
+  const led = ledgerOf(p), s = (led[kind] ??= { n: 0, t0: w.ticks, t1: w.ticks, at: {}, fed: 0, work: 0, ok: 0 }); s.work++; if (ok) s.ok++; if (fed) { s.fed++; tasted(w, p, kind); } s.t1 = w.ticks; if (ok) p.lastKill = kind;
   if (ok && fed && w.descent.radiation.nodes.find(n => n.id === kind)?.niche === 'ingestor') noteFirst(w, p, 'taken', kind);
   meet(w, p, kind);
 }
 export const quarryOf = (w: NativeCivilization, id: string) => { const t = traitsOf(w, id)?.traits; return { mobility: t?.['mobility'] ?? 0.5, size: t?.['size'] ?? 0.5 }; };
 
 /** Sign (engine posits): what the kinds of a place leave behind as they move and feed there, which lasts a while and is washed out by rain. A kind leaves more where it is commoner, more where the herd is larger, more the faster it moves and the bigger it is. It is not seen where it stands; a hunter reads it, and reads it as well as she senses. */
+/** A rival to tracking (switch off by default): go back to the kind that gave you your last kill. Cheap, needs no reading of the ground; spreads more slowly when LEARN < 1. */
+export const RIVAL = { on: false, W: 2, /** learning-rate multiplier for every practice while on, so spread is not instant */ LEARN: 0.2 };
 export const SIGN = { on: false, DECAY: 0.7, WASH: 0.5, NOISE: 1.0, WEIGHT: 3 };
 export function emitSign(w: NativeCivilization, siteId: string, e: { herb: number; sign?: Record<string, number> }, rain: number) {
   const ks = kindsAt(w, siteId, 'quarry'), sg = (e.sign ??= {}), decay = Math.max(0.2, SIGN.DECAY - SIGN.WASH * rain);
