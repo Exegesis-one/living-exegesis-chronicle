@@ -90,6 +90,18 @@ for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
   const { discourseReport, jestReport } = await import('../src/lib/native-discourse');
   const d = discourseReport(w), j = jestReport(w);
   console.log(`DISCOURSE settled ${d.settled} groups ${d.groups.map(g => `${g.id}:${g.agree.toFixed(2)}`).join(' ')}`);
+  if (process.env.DETAIL) {
+    const dm: any = await import('../src/lib/native-discourse'), adults = w.people.filter((p: any) => p.diedAt === undefined && p.birthTick !== undefined ? true : p.diedAt === undefined);
+    for (const c of ['kin', 'familiar', 'stranger', 'child']) for (const [group, moves] of [['open', dm.OPENINGS], ['known', dm.GLOSSES], ['unknown', dm.GLOSSES]] as const) {
+      const tops = adults.map((p: any) => ({ p, h: dm.habitOf(p, c, group, moves) })).filter((x: any) => x.h && x.h.n >= 3);
+      if (!tops.length) continue;
+      const cnt = new Map<string, number>(); for (const t of tops) cnt.set(t.h.move, (cnt.get(t.h.move) ?? 0) + 1);
+      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1]), bySite = new Map<string, Map<string, number>>();
+      for (const t of tops) { const m = bySite.get(t.p.siteId) ?? new Map<string, number>(); m.set(t.h.move, (m.get(t.h.move) ?? 0) + 1); bySite.set(t.p.siteId, m); }
+      const siteAgree = [...bySite.values()].filter(m => [...m.values()].reduce((a, b) => a + b, 0) >= 2).map(m => Math.max(...m.values()) / [...m.values()].reduce((a, b) => a + b, 0));
+      console.log(`  ${c}:${group} holders ${tops.length} global ${(top[0]![1] / tops.length).toFixed(2)} (${top.slice(0, 3).map(([m, n]) => m + ' ' + n).join(', ')}) within-site mean ${siteAgree.length ? (siteAgree.reduce((a, b) => a + b, 0) / siteAgree.length).toFixed(2) : '-'} over ${siteAgree.length} sites`);
+    }
+  }
   console.log(`JESTS tries ${j.tries} landed ${j.landed}; by listener ${JSON.stringify(j.byListener)}; moves ${Object.entries(j.moves).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(' ')}`);
 }
 if (process.env.TEST) {
