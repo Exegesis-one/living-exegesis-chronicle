@@ -716,3 +716,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Gate (land-dwelling sapient lineage stands) passes for every seed scanned, so it does not discriminate (seed 5 passes yet never became ready).
 - Spread: huntable game 0–38 kinds (22 seeds have ≥12; seeds 14, 16, 24 have none); hunters of people 0–38 (24 seeds have any); land makers 6–28; eater diversity 0.03–0.41.
 - Screen (game ≥12, land makers ≥15, diversity ≥0.12): seeds 3, 9, 13, 18, 21, 30, 33, 34, 37. Not yet validated against bakes.
+
+## Validation of the seed-potential screen (bakes on the current engine; world files kept out of the repo)
+- Ticks to ready / people: screened 9: 33,280 / 286; 30: 14,848 / 179; 33: not ready at 48,128 (0/3 conventions groups agree). Unscreened 14 (no huntable game): 6,656 / 69, the fastest; 24: 26,624 / 180; 2: 23,040 / 182.
+- Animal links / beat kinds: 9: 12.0 / 4.6; 30: 20.2 / 6.5; 14: 15.0 / 5.8; 24: 9.8 / 5.1; 2: 15.5 / 6.0.
+- The screen (game, land makers, eater diversity) does not predict readiness time or story density in these six. Readiness here is driven by something else (the conventions game); the ecological vector describes worlds but does not rank them.
