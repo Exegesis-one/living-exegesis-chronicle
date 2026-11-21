@@ -15,7 +15,7 @@
 // Selection among kinds is not drawn: a kind flourishes where it fits and loses where it does not. The preference drift, the
 // response curves and all rates are engine posits. Draws come from their own hash stream; a world with this off is unchanged.
 import { hash } from './library';
-import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology';
+import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, quarterOf } from './calendar';
 import type { NativeCivilization } from './native-civilization';
 import { mapOf, LAYERS, type WorldMap } from './native-map';
 
@@ -82,7 +82,7 @@ export function hereOf(w: NativeCivilization, m: WorldMap, i: number, soil: Soil
 /** One ecology step (ECO_STEP ticks) of every plant kind over the whole map. */
 export function stepFlora(w: NativeCivilization, tick: number) {
   const m = mapOf(w), N = m.w * m.h; const f = (w.flora ??= beginFlora(w, m)); f.tick = tick;
-  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
+  const wx = weatherAt(tick, w.descent.seed, 0.5), season = SEASONS[CALENDAR.on ? quarterOf(tick, w.descent.seed) : Math.floor(tick / SEASON_TICKS) % 4]!, S = soils(w, m), kinds = plantsOf(w), by = new Map(kinds.map(k => [k.id, k]));
   const eaters = m.kinds.filter(k => k.niche === 'ingestor');
   const total = new Float32Array(N); for (const k of kinds) { const a = f.ab[k.id]!; for (let i = 0; i < N; i++) total[i]! += a[i]!; }
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};

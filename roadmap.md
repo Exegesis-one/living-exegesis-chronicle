@@ -871,3 +871,9 @@ Each patch's food swings through the year with its own persistent phase (early f
 ## Calendar amplitude drives the patch seasons (SEASONCAL in diag-patch)
 
 SEASON.AMP = 0.8 x the world's calendar amplitude (IAS: tilt posit x medium damping, ~0 for mantle-only drivers), against the same seed without seasons. 20 seeds (9 with amp < 0.2, 11 with amp >= 0.4). Memory: low-amp worlds -0.03, high-amp +0.11 (corr of amp with the change +0.44). Mobility +0.05 vs +0.11 (corr +0.11, weak), manipulation -0.04 vs +0.02, sensing and size flat. Reading: memory is the trait that tracks how seasonal the world is; the mobility gain seen at fixed AMP 0.8 is mostly not amplitude-specific here. n is small, single run per seed, no bootstrap yet.
+
+## Bootstrap of the memory result; flora reads the calendar
+
+Seed-bootstrap (5000 resamples, 20 seeds) of the SEASONCAL change: memory slope on calendar amplitude +0.17 [+0.04, +0.31]; high-minus-low amplitude +0.14 [+0.03, +0.25]. Mobility (+0.05 [-0.09, +0.24]) and manipulation (+0.09 [-0.07, +0.27]) include zero, so only the memory response is supported. Single run per seed.
+
+`native-flora.ts` takes its season from the calendar's quarter of the year when `CALENDAR.on` (diag-philosophy env CALENDAR=1); fruiting still keys on quarters (summer set, autumn ripen/fall), while temperature (hence cold die-back and tile warmth) now follows the world's own swing. Full-stack seeds 3 and 33 run to completion with it on (seed 3 diverges from scripted, as expected); no matched outcome comparison yet. Flora is called with `w.descent.seed`, so the calendar is the one for that seed. Next: fruiting from a temperature threshold rather than the quarter, so a flat world fruits on its own terms.

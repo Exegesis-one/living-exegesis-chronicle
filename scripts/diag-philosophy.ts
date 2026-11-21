@@ -33,7 +33,7 @@ import { ABUND, SIGN, RIVAL, PLACES, REASONACT } from '../src/lib/native-foragin
 import { PRACTICE, storyOf, tellStory, reasonOf } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
 import { INTOX } from '../src/lib/native-intoxicant';
-import { FLORA } from '../src/lib/native-flora';
+import { FLORA } from '../src/lib/native-flora'; import { CALENDAR } from '../src/lib/calendar'; CALENDAR.on = !!process.env.CALENDAR;
 import { SHELTER } from '../src/lib/native-shelter';
 import { APPEAR } from '../src/lib/native-appearance';
 import { BREVITY } from '../src/lib/native-brevity';
