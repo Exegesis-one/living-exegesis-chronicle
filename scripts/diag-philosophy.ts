@@ -27,7 +27,7 @@ import { USES } from '../src/lib/native-uses';
 import { POLITY } from '../src/lib/native-polity';
 import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
-import { FIRE, TRACE } from '../src/lib/native-ecology';
+import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
 import { PATCH } from '../src/lib/trophic-fork';
 import { ABUND, SIGN } from '../src/lib/native-foraging';
 import { PREP } from '../src/lib/native-preparation';
@@ -60,6 +60,7 @@ const seed = Number(process.argv[2] ?? 19);
 if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.assign(ABUND, JSON.parse(process.env.ABCFG)); }
 if (ALL && process.env.SIGN) SIGN.on = true;
+if (ALL && process.env.COPY) COPY.on = true;
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
 for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {
@@ -111,3 +112,5 @@ if (process.env.TEST) {
 }
 
 if (process.env.TRACE) { writeFileSync(process.env.TRACE, JSON.stringify(TRACE.rows)); console.log('hunts traced', TRACE.rows!.length); }
+
+if (process.env.SIGN) { const live = (w as any).people.filter((p: any) => p.diedAt === undefined), th = live.filter((p: any) => p.skills?.includes('tracking')); const how: Record<string, number> = {}; for (const p of th) { const h = p.learnt?.tracking?.how ?? '?'; how[h] = (how[h] ?? 0) + 1; } console.log(`tracking: ${th.length} of ${live.length} living hold it`, JSON.stringify(how), 'sites with it:', Object.entries((w as any).eco?.sites ?? {}).filter(([, e]: any) => e.access.some((a: any) => a.kind === 'tracking')).length); }

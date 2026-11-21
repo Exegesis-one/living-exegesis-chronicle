@@ -67,7 +67,7 @@ export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'qua
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
 export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
-  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1); });
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
@@ -116,4 +116,9 @@ export function readSign(w: NativeCivilization, p: NativePerson, k: string): num
   const sg = w.eco?.sites[p.siteId]?.sign; if (!sg) return 0;
   const top = Math.max(1e-9, ...Object.values(sg)), u = (hash(`${w.descent.seed}:sign:${w.ticks}:${p.id}:${k}`) % 10000) / 10000;
   return Math.max(0, Math.min(1.5, (sg[k] ?? 0) / top + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5));
+}
+
+/** How well she has done at the hunt over her life, from her own record of the beasts she has gone after (smoothed). */
+export function huntRate(p: NativePerson): number {
+  let ok = 0, work = 0; for (const [k, s] of Object.entries(p.ledger ?? {})) if (k.startsWith('life:')) { ok += s.ok; work += s.work; } return (ok + 1) / (work + 3);
 }

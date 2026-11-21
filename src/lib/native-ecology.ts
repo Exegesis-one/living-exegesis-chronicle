@@ -30,14 +30,14 @@ import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
-import { FORAGE, kindsAt, SIGN, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
+import { FORAGE, huntRate, kindsAt, SIGN, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteFirst } from './native-firsts';
 
-export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride';
+export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride' | 'tracking';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
@@ -226,7 +226,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   e.hunted++; eco.stats.hunts++;
   const dep = (e.depl ??= {}), rel = FORAGE.real && tgt ? relAbundance(w, p.siteId, tgt) : 1, seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb * rel) * (1 - (dep[tgt] ?? 0)) : 1;
   const pHit = (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen, u0 = r();
-  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
+  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
   if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
@@ -251,11 +251,13 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
   float: (w, s) => (toolYield(w, 'container') >= 0.2 || toolYield(w, 'interlaced') >= 0.2) && s.surface >= 0.3,
   // A large grazer that has been herded, and is quick enough to carry someone, can be ridden.
   ride: (w, s, id) => hasAccess(w, id, 'herding') && s.hunted >= 100 && rideableAt(w, id),
+  // Tracking is found where hunters have long worked ground that holds the passing of its beasts: they begin to read what is left, not wait to see the beast.
+  tracking: (_w, s) => SIGN.on && s.hunted >= SIGN_HUNTS && Object.keys(s.sign ?? {}).length > 0,
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
 export const FIRE = { on: false, p: 0.012 };
-export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride'];
+export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking'];
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
@@ -270,6 +272,7 @@ const WHY: Record<AccessKind, string> = {
   float: 'Something that holds air or water out, set on running water, took a person along it and across, to places not reached on foot.',
   ride: 'A grazer long herded and big enough to bear weight was got to carry a person, and a place a day away became an hour.',
   herding: 'Those who hunted the same grazers until they ran short kept the young and drove off what hunts them, and the herd grew.',
+  tracking: 'Those who hunted the same ground again and again learned to read what the beasts left of their passing, and went to where it was fresh.',
 };
 
 /** From recorded pain and the tools already known, someone at a site devises one more way to get a living or clean water. */
@@ -302,11 +305,14 @@ export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: 
 
 /** Working alongside someone who knows a practice that works here, a person picks it up (the more open, the sooner). */
 export const DO_LEARN = 0.05;
+/** A practice spreads faster from someone who is doing better at what it is for than the learner is (engine posit): the bias is the extra chance per unit of difference in their hunting records. */
+export const COPY = { on: false, BIAS: 4 };
+const SIGN_HUNTS = 40;
 export function shareSkill(w: NativeCivilization, a: NativePerson, b: NativePerson, r: () => number) {
   if (a.siteId !== b.siteId || !flags.skills) return;
   for (const [t, l] of [[a, b], [b, a]] as const) for (const k of t.skills ?? []) {
     if (holds(l, k) || !hasAccess(w, l.siteId, k)) continue;
-    const po = passOn(w, t, l); if (r() < DO_LEARN * po.mult * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k, po.how, t.id);
+    const po = passOn(w, t, l), bias = COPY.on && k === 'tracking' ? 1 + COPY.BIAS * Math.max(0, huntRate(t) - huntRate(l)) : 1; if (r() < DO_LEARN * po.mult * bias * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k, po.how, t.id);
   }
   for (const q of [a, b]) for (const k of q.skills ?? []) if (hasAccess(w, q.siteId, k)) touch(w, q, skillRef(k), 0.05); // practising it keeps it
 }
