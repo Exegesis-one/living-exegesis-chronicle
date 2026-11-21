@@ -109,8 +109,8 @@ export const quarryOf = (w: NativeCivilization, id: string) => { const t = trait
 /** A rival to tracking (switch off by default): go back to the kind that gave you your last kill. Cheap, needs no reading of the ground; spreads more slowly when LEARN < 1. */
 export const RIVAL = { on: false, W: 2, /** learning-rate multiplier for every practice while on, so spread is not instant */ LEARN: 0.2 };
 /** Places within a site (switch, default off): the herd is not everywhere at the site but in a few patches whose richness holds for a while and is then redrawn. Where a hunter goes is her own choice (tracking reads fresh sign per patch; returning goes back to the patch of her last kill). */
-export const PLACES = { on: false, K: 4, /** chance a patch keeps its richness each ecology step */ RHO: 0.9, /** spread of a redrawn patch (log scale) */ SD: 0.8, /** a kill thins its patch */ THIN: 0.04 };
-export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[] }) {
+export const PLACES = { on: false, K: 4, /** chance a patch keeps its richness each ecology step */ RHO: 0.9, /** spread of a redrawn patch (log scale) */ SD: 0.8, /** a kill thins its patch */ THIN: 0.04, /** returners go by where anyone at the site last took game (word passed round), not only their own last kill */ SOCIAL: false };
+export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[]; pk?: number[] }) {
   const K = PLACES.K, pl = (e.pl ??= Array.from({ length: K }, () => 1)), ps = (e.ps ??= Array.from({ length: K }, () => 0));
   for (let i = 0; i < K; i++) {
     const u = (hash(`${seed}:pl:${tick}:${siteId}:${i}`) % 10000) / 10000;
@@ -118,15 +118,17 @@ export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb
     else if (pl[i]! < 1) pl[i] = pl[i]! + 0.02 * (1 - pl[i]!); // a thinned patch slowly recovers
   }
   const m = pl.reduce((a, b) => a + b, 0) / K; for (let i = 0; i < K; i++) pl[i] = Math.round(pl[i]! / m * 1e4) / 1e4;
+  if (e.pk) for (let i = 0; i < K; i++) e.pk[i] = Math.round(e.pk[i]! * 0.8 * 1e4) / 1e4;
   for (let i = 0; i < K; i++) ps[i] = Math.round((ps[i]! * 0.7 + pl[i]! * e.herb) * 1e4) / 1e4;
 }
 /** Which patch she hunts: a tracker goes to where the sign is freshest (read with her senses), a returner to where she last took game, otherwise any. */
-export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: number[]; ps?: number[] }, siteId: string): number {
+export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: number[]; ps?: number[]; pk?: number[] }, siteId: string): number {
   const K = PLACES.K, tr = p.skills?.includes('tracking' as never), rt = p.skills?.includes('returning' as never), top = Math.max(1e-9, ...(e.ps ?? [0]));
   const ws = Array.from({ length: K }, (_, i) => {
     const u = (hash(`${w.descent.seed}:pp:${w.ticks}:${p.id}:${i}`) % 10000) / 10000;
     let x = 1; if (tr && e.ps) x *= 0.3 + SIGN.WEIGHT * Math.max(0, (e.ps[i]! / top) + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5);
-    if (rt && p.lastPatch && p.lastPatch.site === siteId && p.lastPatch.i === i) x *= 1 + RIVAL.W; return x; });
+    if (rt && PLACES.SOCIAL && e.pk) x *= 1 + RIVAL.W * (e.pk[i]! / Math.max(1e-9, ...e.pk));
+    else if (rt && p.lastPatch && p.lastPatch.site === siteId && p.lastPatch.i === i) x *= 1 + RIVAL.W; return x; });
   let x = ((hash(`${w.descent.seed}:pq:${w.ticks}:${p.id}`) % 100000) / 100000) * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < K; i++) { x -= ws[i]!; if (x < 0) return i; } return K - 1;
 }
