@@ -10,6 +10,7 @@ import { nativeConcepts, type NativeCivilization, type NativePerson } from './na
 import { ledgerOf } from './native-ledger';
 import { craving } from './native-intoxicant';
 import { tasted } from './native-taste';
+import { express } from './native-temperament';
 
 export const FORAGE = { real: false, coef: 0.10 };
 /** Per-kind abundance at a site (engine posits). Off: every kind that lives at a site is as common as every other. On: how common a kind is right now follows how well the ground suits its habitat (the site's height, made wetter by the soil's water, so a rain shifts which kinds boom), its body size (small bodies are more numerous), and how crowded its own sort is (kinds alike in body share what they live on). Read at the time, from the site and the lineage; nothing stored. */
@@ -66,7 +67,7 @@ export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'qua
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
 export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
-  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return 0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k); });
+  const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && role === 'quarry' ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < xs.length; i++) { x -= ws[i]!; if (x < 0) return xs[i]; } return xs[xs.length - 1];
 }
@@ -103,3 +104,16 @@ export function tried(w: NativeCivilization, p: NativePerson, kind: string, ok: 
   meet(w, p, kind);
 }
 export const quarryOf = (w: NativeCivilization, id: string) => { const t = traitsOf(w, id)?.traits; return { mobility: t?.['mobility'] ?? 0.5, size: t?.['size'] ?? 0.5 }; };
+
+/** Sign (engine posits): what the kinds of a place leave behind as they move and feed there, which lasts a while and is washed out by rain. A kind leaves more where it is commoner, more where the herd is larger, more the faster it moves and the bigger it is. It is not seen where it stands; a hunter reads it, and reads it as well as she senses. */
+export const SIGN = { on: false, DECAY: 0.7, WASH: 0.5, NOISE: 1.0, WEIGHT: 3 };
+export function emitSign(w: NativeCivilization, siteId: string, e: { herb: number; sign?: Record<string, number> }, rain: number) {
+  const ks = kindsAt(w, siteId, 'quarry'), sg = (e.sign ??= {}), decay = Math.max(0.2, SIGN.DECAY - SIGN.WASH * rain);
+  for (const k of ks) { const q = quarryOf(w, k), emit = relAbundance(w, siteId, k) * e.herb * (0.3 + q.mobility) * (0.5 + q.size); sg[k] = Math.round(((sg[k] ?? 0) * decay + emit) * 1e4) / 1e4; }
+}
+/** How much sign of this kind she reads at her place, 0 to 1 against the strongest there, with a misreading that falls as she senses better. */
+export function readSign(w: NativeCivilization, p: NativePerson, k: string): number {
+  const sg = w.eco?.sites[p.siteId]?.sign; if (!sg) return 0;
+  const top = Math.max(1e-9, ...Object.values(sg)), u = (hash(`${w.descent.seed}:sign:${w.ticks}:${p.id}:${k}`) % 10000) / 10000;
+  return Math.max(0, Math.min(1.5, (sg[k] ?? 0) / top + (1 - express(w, p, 'sensing')) * (u * 2 - 1) * SIGN.NOISE * 0.5));
+}
