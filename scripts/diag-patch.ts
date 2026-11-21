@@ -1,8 +1,8 @@
 // bun scripts/diag-patch.ts <seed...>   PATCH=1 turns patchy persistent food on. Compares the traits of the eaters that stand at the end of the descent.
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
-import { RADIATE } from '../src/lib/trophic-fork'; import { PATCH, DANGER } from '../src/lib/trophic-fork';
-RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO; DANGER.on = !!process.env.DANGER; if (process.env.DANGERCFG) Object.assign(DANGER, JSON.parse(process.env.DANGERCFG)); if (process.env.RAD) Object.assign(RADIATE, JSON.parse(process.env.RAD)); if (process.env.PATCHCFG) Object.assign(PATCH, JSON.parse(process.env.PATCHCFG));
+import { RADIATE } from '../src/lib/trophic-fork'; import { PATCH, DANGER, SEASON } from '../src/lib/trophic-fork';
+SEASON.on = !!process.env.SEASON; if (process.env.SEASONCFG) Object.assign(SEASON, JSON.parse(process.env.SEASONCFG)); RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; PATCH.on = !!process.env.PATCH; if (process.env.RHO) PATCH.RHO = +process.env.RHO; DANGER.on = !!process.env.DANGER; if (process.env.DANGERCFG) Object.assign(DANGER, JSON.parse(process.env.DANGERCFG)); if (process.env.RAD) Object.assign(RADIATE, JSON.parse(process.env.RAD)); if (process.env.PATCHCFG) Object.assign(PATCH, JSON.parse(process.env.PATCHCFG));
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 // k-means (k=3, farthest-point start) on (sensing, memory, mobility); R2 = share of variance the three groups hold, against the same count of draws from independent normals with the same means and sds.
 const D = ['sensing', 'memory', 'mobility'];

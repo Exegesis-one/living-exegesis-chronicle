@@ -857,3 +857,9 @@ trophic-fork.ts: DANGER = { on, C, COST, LAMBDA }. Each patch also has danger (p
 - C .95 (COST .8): sensing -0.052 (.065), memory -0.103 (.062; 2/12), size +0.163 (.046; 11/12), mobility +0.042.
 Means: none sensing .39 memory .76 mobility .79 size .78; C60 .30 / .68 / .78 / .96; eaters 37.8 -> 33.0.
 Reading: adding a conflicting second gradient does NOT raise cognition. It pushes bodies toward larger size (the protective trait, +0.12 to +0.18, 9–11 of 12 seeds) and, if anything, lowers sensing and memory, because armour solves the conflict more cheaply than information does. This is the opposite of the hoped-for result and shows the IAS prefers a non-informational route when one is offered. Posits to revisit: protection is cheap (size also has upkeep and shelter terms, not tuned here); danger costs the same whatever the patch history; a conflict that armour cannot answer (e.g. danger that scales with size, or protection that costs feeding) is the real test. Single run per seed; SEs are across seeds.
+
+## Seasonal cycle in the patch model (SEASON, default off)
+
+Each patch's food swings through the year with its own persistent phase (early fruiting, late fruiting); the year's mean is unchanged. An eater is fed over four phases, reads the present level as accurately as it senses, and remembers the phase pattern as far as its memory holds. Nothing says which trait pays.
+
+11 paired seeds (PATCH vs PATCH+SEASON, AMP 0.8; seed 30's seasonal run was killed and is excluded): memory +0.11 (t 2.3, 8/11 up), mobility +0.13 (t 2.9, 8/11 up), manipulation +0.10 (t 1.8), sensing +0.03 (n.s.), size −0.06 (n.s.). Baseline memory and mobility were already high, so part of the effect is headroom. Reading: a world whose food moves on a calendar pays for knowing when each place is good and for being able to go there, not for reading the present better. Not yet tied to the IAS calendar (next step: period and amplitude from the PAV).

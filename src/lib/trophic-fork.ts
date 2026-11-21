@@ -25,7 +25,13 @@ export const PATCH = { on: false, K: 8, RHO: 0.7, /** share of the food that sit
 /** How much of the food a body gets relative to an even share (1), as the mean over DRAWS seeded starts and misreadings. It begins at a patch and sees only that one. Going to look at another costs time off feeding, less the more mobile it is; it looks first at the places it remembers (as many as its memory holds) in the order they were richest last time, which is worth something only as far as patches persist; it reads each as accurately as it senses; then it feeds at the best it saw. `u` gives the seeded uniform draws (same for every body, so differences between bodies are not luck). */
 /** A second gradient in the same patches (engine posits, default off; needs PATCH.on): each patch also carries danger (the places predators work), persisting like the food. C is how far danger follows food (0 = independent; 1 = the richest patch is the most dangerous), COST what a patch of average danger takes off an unprotected eater's feeding, LAMBDA how heavily a body that reads both counts danger against food when it chooses. Size and mobility protect. Nothing here says which trait deals with the conflict. */
 export const DANGER = { on: false, C: 0.6, COST: 0.5, LAMBDA: 1 };
-export function patchGainOf(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[]): number {
+/** A seasonal cycle in the same patches (engine posits, default off; needs PATCH.on): each patch's food swings through the year with its own phase (a patch that fruits early, one that fruits late), persisting with the patch. AMP is the swing (0 = flat; the year's mean is unchanged). An eater is fed through four phases of the year; it reads the patch as it is at that phase (as accurately as it senses), and what it remembers of last generation is the year-mean level plus, as far as its memory holds, the phase pattern. Nothing says which trait pays: a sense that reads the present, a memory that knows when each place is good, or a body that can move on as the season turns. */
+export const SEASON = { on: false, AMP: 0.8 };
+export function patchGainOf(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[], off?: number[]): number {
+  if (SEASON.on && off) { let tot = 0; for (let ph = 0; ph < 4; ph++) { const f = (j: number) => Math.max(0, 1 + SEASON.AMP * Math.cos(2 * Math.PI * (ph / 4 - (off[j] ?? 0)))); tot += patchGainCore(now.map((x, j) => x * f(j)), prev.map((x, j) => x * (1 + t.memory * (f(j) - 1))), t, u, dng, dprev); } return tot / 4; }
+  return patchGainCore(now, prev, t, u, dng, dprev);
+}
+function patchGainCore(now: number[], prev: number[], t: { sensing: number; memory: number; mobility: number; size?: number }, u: (tag: string) => number, dng?: number[], dprev?: number[]): number {
   const K = now.length, tm = PATCH.TRAVEL / (1 + 4 * t.mobility), looks = Math.min(K - 1, Math.floor(PATCH.LOOK / tm)), M = Math.round(t.memory * K);
   let sum = 0;
   for (let d = 0; d < PATCH.DRAWS; d++) {
@@ -39,10 +45,11 @@ export function patchGainOf(now: number[], prev: number[], t: { sensing: number;
   return (sum / PATCH.DRAWS) * (1 - tm * looks);
 }
 /** The patches of a generation: each persists with chance RHO and is redrawn otherwise; scaled to mean 1. */
-export function patchesFor(prevRaw: number[], u: (tag: string) => number, prevD: number[] = []): { raw: number[]; now: number[]; draw: number[]; dnow: number[] } {
+export function patchesFor(prevRaw: number[], u: (tag: string) => number, prevD: number[] = [], prevOff: number[] = []): { raw: number[]; now: number[]; draw: number[]; dnow: number[]; off: number[] } {
+  const off = Array.from({ length: PATCH.K }, (_, j) => prevRaw[j] !== undefined && u(`${j}:keep`) < PATCH.RHO && prevOff[j] !== undefined ? prevOff[j]! : u(`${j}:off`));
   const raw = Array.from({ length: PATCH.K }, (_, j) => prevRaw[j] !== undefined && u(`${j}:keep`) < PATCH.RHO ? prevRaw[j]! : 0.05 + 0.95 * u(`${j}:new`) ** 2), mu = raw.reduce((a, b) => a + b, 0) / PATCH.K;
   const draw = Array.from({ length: PATCH.K }, (_, j) => prevD[j] !== undefined && u(`${j}:dkeep`) < PATCH.RHO ? prevD[j]! : DANGER.C * raw[j]! / mu + (1 - DANGER.C) * (0.05 + 0.95 * u(`${j}:dnew`) ** 2) * 1), dm = draw.reduce((a, b) => a + b, 0) / PATCH.K;
-  return { raw, now: raw.map(x => x / mu), draw, dnow: draw.map(x => x / dm) };
+  return { raw, now: raw.map(x => x / mu), draw, dnow: draw.map(x => x / dm), off };
 }
 /** The people this engine can grow are land people (they forage, burn, shelter, walk): in the rich radiation a sapient lineage must also stand on dry ground. */
 export const LAND = 0.7;
@@ -81,11 +88,11 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (life) { const hit = lifeMemo.get(life.repro); if (hit !== undefined) return hit; const v = matingOf(t, niche, pav!, undefined, '', { ...life, carriers: carriersNow, damage: bio?.env.baseDamage }).term; lifeMemo.set(life.repro, v); return v; }
     const m = reproMemo.get(t) ?? {}; reproMemo.set(t, m); return m[niche] ??= matingOf(t, niche, pav!).term; };
   let predP = 0, preyShare = 0.5;
-  let patchRaw: number[] = [], patchNow: number[] = [], patchPrev: number[] = [], patchGen = 0, dangerRaw: number[] = [], dangerNow: number[] = [], dangerPrev: number[] = []; const patchMemo = new Map<string, number>(), pu = (tag: string) => (hash(`${c.bioSeed.id}:patch:${tag}`) % 100000) / 100000;
+  let patchRaw: number[] = [], patchNow: number[] = [], patchPrev: number[] = [], patchGen = 0, dangerRaw: number[] = [], dangerNow: number[] = [], dangerPrev: number[] = [], patchOff: number[] = []; const patchMemo = new Map<string, number>(), pu = (tag: string) => (hash(`${c.bioSeed.id}:patch:${tag}`) % 100000) / 100000;
   const patchGain = (t: OrganismTraits) => {
     if (!PATCH.on || !patchNow.length) return 1;
     const q = (x: number) => Math.round(x * 10), key = `${q(t.sensing)}:${q(t.memory)}:${q(t.mobility)}:${q(t.size)}`, hit = patchMemo.get(key); if (hit !== undefined) return hit;
-    const g = patchGainOf(patchNow, patchPrev, t, (tag) => pu(`${patchGen}:${tag}`), DANGER.on ? dangerNow : undefined, dangerPrev); patchMemo.set(key, g); return g;
+    const g = patchGainOf(patchNow, patchPrev, t, (tag) => pu(`${patchGen}:${tag}`), DANGER.on ? dangerNow : undefined, dangerPrev, patchOff); patchMemo.set(key, g); return g;
   };
   const quality = (t: OrganismTraits, niche: EcologicalNode['niche'], food: number, life?: { exchange: boolean; repro: Repro }, hab = 0) => {
     // Leaving the liquid dries a body unless it holds itself together; a body in liquid is held up (cheaper to be large); open ground has fewer rivals and more light/air.
@@ -109,7 +116,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
     if (gen > generations && standing.some(n => n.niche === 'ingestor' && isSapient(n))) { foundAt ??= gen; if (gen - foundAt >= RADIATE.SETTLE) break; }
     // Mobile eaters standing are what a sessile line's carrier-borne gametes can ride; makers that provision their young leave more to eat.
     carriersNow = standing.some(n => n.niche === 'ingestor' && n.traits.mobility > 0.2); lifeMemo = new WeakMap();
-    if (PATCH.on) { patchGen = gen; patchPrev = patchNow; dangerPrev = dangerNow; const pf = patchesFor(patchRaw, tag => pu(`${gen}:${tag}`), dangerRaw); patchRaw = pf.raw; patchNow = pf.now; dangerRaw = pf.draw; dangerNow = pf.dnow; patchMemo.clear(); }
+    if (PATCH.on) { patchGen = gen; patchPrev = patchNow; dangerPrev = dangerNow; const pf = patchesFor(patchRaw, tag => pu(`${gen}:${tag}`), dangerRaw, patchOff); patchOff = pf.off; patchRaw = pf.raw; patchNow = pf.now; dangerRaw = pf.draw; dangerNow = pf.dnow; patchMemo.clear(); }
     const food = 0.4 + standing.filter(n => n.niche === 'harvester').reduce((sum, n) => sum + n.traits.harvest * n.population * (1 + 0.5 * (n.repro?.provision ?? 0)), 0) / Math.max(1, standing.length);
     predP = standing.filter(n => n.niche === 'ingestor').reduce((a, n) => a + n.traits.ingestion * n.traits.mobility * (0.3 + 0.7 * n.traits.sensing) * (0.5 + n.traits.size), 0) / Math.max(1, standing.length) * 2;
     { const es = standing.filter(n => n.niche === 'ingestor'); preyShare = es.length ? es.filter(n => (n.traits.sensing + n.traits.memory + n.traits.manipulation) / 3 < 0.6).length / es.length : 0.5; }
