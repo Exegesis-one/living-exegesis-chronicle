@@ -30,7 +30,7 @@ import { nativePhilosophy } from './native-philosophy';
 import { FLORA, stepFlora } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP } from './native-preparation';
-import { FORAGE, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
+import { FORAGE, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
 import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
@@ -212,7 +212,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
     e.gathered++; eco.stats.gathers++;
     if (FORAGE.real && tgt) {
       // Some of what grows is not found, is out of reach, or has been picked over; she may come home with nothing.
-      const dep = (e.depl ??= {}), found = c01(0.25 + 1.1 * e.plants) * (1 - (dep[tgt] ?? 0)) * (0.7 + 0.5 * man);
+      const dep = (e.depl ??= {}), found = c01(0.25 + 1.1 * e.plants * relAbundance(w, p.siteId, tgt)) * (1 - (dep[tgt] ?? 0)) * (0.7 + 0.5 * man);
       if (r() >= found) { tried(w, p, tgt, false, false); return 0.05; }
       dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.03); e.plants = r4(c01(e.plants - 0.004));
       const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt, meal.dose, eco); tried(w, p, tgt, false, false); return 0.05; }
@@ -221,9 +221,9 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
     e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
   }
   e.hunted++; eco.stats.hunts++;
-  const dep = (e.depl ??= {}), seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb) * (1 - (dep[tgt] ?? 0)) : 1;
+  const dep = (e.depl ??= {}), rel = FORAGE.real && tgt ? relAbundance(w, p.siteId, tgt) : 1, seen = FORAGE.real && tgt ? c01(0.15 + 6 * e.herb * rel) * (1 - (dep[tgt] ?? 0)) : 1;
   const pHit = (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen, u0 = r();
-  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
+  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
   if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.

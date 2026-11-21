@@ -12,6 +12,24 @@ import { craving } from './native-intoxicant';
 import { tasted } from './native-taste';
 
 export const FORAGE = { real: false, coef: 0.10 };
+/** Per-kind abundance at a site (engine posits). Off: every kind that lives at a site is as common as every other. On: how common a kind is right now follows how well the ground suits its habitat (the site's height, made wetter by the soil's water, so a rain shifts which kinds boom), its body size (small bodies are more numerous), and how crowded its own sort is (kinds alike in body share what they live on). Read at the time, from the site and the lineage; nothing stored. */
+export const ABUND = { on: false, SIG: 0.25, CROWD: 0.3 };
+const abundCache = new WeakMap<object, Map<string, Map<string, number>>>();
+export function relAbundance(w: NativeCivilization, siteId: string, id: string): number {
+  if (!ABUND.on) return 1;
+  const eco = w.eco, e = eco?.sites[siteId]; if (!eco || !e) return 1;
+  const role = roleOf(w, id), set = kindsAt(w, siteId, role === 'plant' ? 'plant' : 'quarry'); if (set.length < 2 || !set.includes(id)) return 1;
+  let per = abundCache.get(eco); if (!per) { per = new Map(); abundCache.set(eco, per); }
+  const key = `${siteId}|${eco.tick}|${role === 'plant' ? 'p' : 'q'}`; let m = per.get(key);
+  if (!m) {
+    const d = Math.max(0, Math.min(1, 0.6 * e.elev + 0.4 * (1 - e.soil))), ns = set.map(k => w.descent.radiation.nodes.find(n => n.id === k)!).filter(Boolean);
+    const w0 = ns.map(n => { const sig = ABUND.SIG * (0.6 + 0.8 * n.traits.flexibility), hab = n.habitat ?? 0.5; return Math.exp(-((hab - d) ** 2) / (2 * sig * sig)) * (0.3 + n.traits.size) ** -0.75 + 0.02; });
+    const T = ['size', 'mobility', 'ingestion', 'harvest'] as const, sim = (a: typeof ns[number], b: typeof ns[number]) => Math.exp(-T.reduce((t, k) => t + (a.traits[k] - b.traits[k]) ** 2, 0) / (2 * 0.3 * 0.3));
+    const mu = w0.reduce((a, b) => a + b, 0) / w0.length, a = ns.map((n, i) => w0[i]! / (1 + ABUND.CROWD * ns.reduce((t, o, j) => t + (j === i ? 0 : sim(n, o) * w0[j]! / mu), 0))), am = a.reduce((x, y) => x + y, 0) / a.length;
+    m = new Map(ns.map((n, i) => [n.id, a[i]! / am])); per.set(key, m);
+  }
+  return m.get(id) ?? 1;
+}
 /** How hard a quarry is to take and how dangerous to fail on, from what it is like (mobility, size), centred so a typical kind leaves the old odds as they were. */
 export const catchFactor = (quarryMobility: number, mobility: number) => Math.min(1.3, Math.max(0.6, 1.25 - 0.5 * quarryMobility * (1 - mobility)));
 export const riskFactor = (quarrySize: number) => 0.8 + 0.5 * quarrySize;
