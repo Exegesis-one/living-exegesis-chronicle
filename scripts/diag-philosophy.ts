@@ -58,7 +58,7 @@ if (process.env.NORANGE) _R.off = true;
 import { nativePhilosophy } from '../src/lib/native-philosophy';
 const seed = Number(process.argv[2] ?? 19);
 if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
-if (ALL && process.env.ABUND) ABUND.on = true;
+if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.assign(ABUND, JSON.parse(process.env.ABCFG)); }
 if (process.env.TRACE) TRACE.rows = [];
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
 for (let done = 0; done < Number(process.argv[3] ?? 12288); done += 512) {

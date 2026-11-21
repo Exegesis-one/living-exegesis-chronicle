@@ -13,7 +13,7 @@ import { tasted } from './native-taste';
 
 export const FORAGE = { real: false, coef: 0.10 };
 /** Per-kind abundance at a site (engine posits). Off: every kind that lives at a site is as common as every other. On: how common a kind is right now follows how well the ground suits its habitat (the site's height, made wetter by the soil's water, so a rain shifts which kinds boom), its body size (small bodies are more numerous), and how crowded its own sort is (kinds alike in body share what they live on). Read at the time, from the site and the lineage; nothing stored. */
-export const ABUND = { on: false, SIG: 0.25, CROWD: 0.3 };
+export const ABUND = { on: false, SIG: 0.25, CROWD: 0.3, /** how much of the ground's dryness is the soil's present water (the rest is the site's height) */ WET: 0.4 };
 const abundCache = new WeakMap<object, Map<string, Map<string, number>>>();
 export function relAbundance(w: NativeCivilization, siteId: string, id: string): number {
   if (!ABUND.on) return 1;
@@ -22,7 +22,7 @@ export function relAbundance(w: NativeCivilization, siteId: string, id: string):
   let per = abundCache.get(eco); if (!per) { per = new Map(); abundCache.set(eco, per); }
   const key = `${siteId}|${eco.tick}|${role === 'plant' ? 'p' : 'q'}`; let m = per.get(key);
   if (!m) {
-    const d = Math.max(0, Math.min(1, 0.6 * e.elev + 0.4 * (1 - e.soil))), ns = set.map(k => w.descent.radiation.nodes.find(n => n.id === k)!).filter(Boolean);
+    const d = Math.max(0, Math.min(1, (1 - ABUND.WET) * e.elev + ABUND.WET * (1 - e.soil))), ns = set.map(k => w.descent.radiation.nodes.find(n => n.id === k)!).filter(Boolean);
     const w0 = ns.map(n => { const sig = ABUND.SIG * (0.6 + 0.8 * n.traits.flexibility), hab = n.habitat ?? 0.5; return Math.exp(-((hab - d) ** 2) / (2 * sig * sig)) * (0.3 + n.traits.size) ** -0.75 + 0.02; });
     const T = ['size', 'mobility', 'ingestion', 'harvest'] as const, sim = (a: typeof ns[number], b: typeof ns[number]) => Math.exp(-T.reduce((t, k) => t + (a.traits[k] - b.traits[k]) ** 2, 0) / (2 * 0.3 * 0.3));
     const mu = w0.reduce((a, b) => a + b, 0) / w0.length, a = ns.map((n, i) => w0[i]! / (1 + ABUND.CROWD * ns.reduce((t, o, j) => t + (j === i ? 0 : sim(n, o) * w0[j]! / mu), 0))), am = a.reduce((x, y) => x + y, 0) / a.length;
