@@ -721,3 +721,11 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Ticks to ready / people: screened 9: 33,280 / 286; 30: 14,848 / 179; 33: not ready at 48,128 (0/3 conventions groups agree). Unscreened 14 (no huntable game): 6,656 / 69, the fastest; 24: 26,624 / 180; 2: 23,040 / 182.
 - Animal links / beat kinds: 9: 12.0 / 4.6; 30: 20.2 / 6.5; 14: 15.0 / 5.8; 24: 9.8 / 5.1; 2: 15.5 / 6.0.
 - The screen (game, land makers, eater diversity) does not predict readiness time or story density in these six. Readiness here is driven by something else (the conventions game); the ecological vector describes worlds but does not rank them.
+
+## Convention-settling test: stronger imitation/overhearing (unattended run)
+Seeds 33 and 5, 20,480 ticks, DISCCFG via diag-philosophy.ts.
+- Baseline: global group agreement 0.2–0.64 (within-site 0.5–0.78); neither seed settled.
+- IMITATE .85 / EXPLORE .05: seed 33 max group 0.50, seed 5 max 0.48. Not settled.
+- OVERHEAR .7 / INHERIT .8: seed 33 max 0.68 (child:unknown) with only 2 groups ≥0.6 at best; seed 5 one group 0.77 (kin:unknown), rest ≤0.49. Not settled.
+Conclusion: stronger copying does not move agreement above the 0.6 gate in ≥3 groups; it makes some groups jump and others drop (no consistent gain). Do NOT change DISC defaults. The blocker is not diffusion strength; likely too few holders per group (7–29) and many competing forms, so agreement is noise-limited. Next idea (untested): a conformity/frequency-dependent rule behind a switch, or a lower-N gate—both are changes to the measure, so treat with care.
+Not done in this run: full-stack ecology across seeds (#68), rival practice (#69), ABUND/PATCH sweeps (#70).
