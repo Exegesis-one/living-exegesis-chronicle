@@ -903,3 +903,17 @@ A body that holds together and can read its neighbours (cohesion x sensing) shed
 - D 0.7, I 0.25: cohesion -0.24 (0/8 up), manipulation -0.18, size -0.12, sensing +0.10 (n.s.), memory -0.10, mobility -0.07.
 - D 0.9, I 0.05: cohesion -0.04 (2/8 up), size -0.09 (n.s.), sensing +0.11 (t 1.9), others flat.
 Reading: flocking did not arise. Even with a cheap crowd and a strong shelter, cohesion was selected slightly against: it has its own upkeep, and mobility and size already protect. The shelter is capped at 0.9 and multiplies a danger that body size already cuts. No pairs came out in favour of cohesion, so the murmuration does not emerge from this rule in the descent. What remains open is that the rule may be wrong for it: a flock's benefit comes from many individuals in one place, which the descent (per-lineage, no positions) cannot represent. Next: test it where there are positions (the tile map's eaters), not in the lineage-level patch model.
+
+## Which plants win under grazing (HERB, calendar on; one run per world)
+
+Cover and cover-weighted toxin at the end of the run, grazing off -> on:
+| seed | cover | cover-weighted toxin | corr(toxin, cover) |
+|---|---|---|---|
+| 14 | 0.212 -> 0.150 | 0.105 -> 0.130 | -0.11 -> -0.05 |
+| 20 | 0.240 -> 0.126 | 0.083 -> 0.037 | -0.14 -> -0.21 |
+| 24 | 0.129 -> 0.044 | 0.422 -> 0.267 | +0.32 -> +0.01 |
+| 27 | 0.060 -> 0.010 | 0.242 -> 0.466 | +0.23 -> +0.58 |
+| 23 | (no baseline line) -> 0.000 | plants gone | |
+(Seed 12 produced no line in either arm.)
+
+Reading: grazing mostly cuts total plant cover (by a third to four fifths), and defended kinds do not systematically take over: cover-weighted toxin rises in two worlds and falls in two. Protection and its growth cost roughly offset at these settings, so plant defence is not selected for in play; it matters only world by world (seed 27, where the few plants left are much more toxic). Seed 23 lost its plants entirely, so with these rates a small, seasonless world can graze its flora to nothing. Rates (RATE 0.12, COST 0.4) are untuned. Note plants do not evolve in play (no descent), so this is differential survival of existing kinds only, and nothing downstream reads the plant layer yet.
