@@ -706,3 +706,8 @@ unmatched members); account words are few so most accounts map to nothing; first
 - Advantage of the kind chosen over the average kind at the site (hit chance): seed 19 0.3 → 2.4 pts with sign; seed 3 1.2 → 6.3 pts. Chosen kind is commoner (rel 1.01 → 1.33; 1.12 → 1.91). Success 34.4 → 34.9% (seed 19), 27.5 → 33.1% (seed 3; hunts 2,552 → 1,010, a different trajectory).
 - Sensing does not separate hunters: advantage low third vs top third 2.3 vs 2.7 (seed 19), 5.5 vs 6.0 (seed 3). Misreading is too small against the spread of sign.
 - So sign is readable and pays, but there is no skill difference to spread. Next: make reading a learned, taught practice; then test adoption.
+
+## Tracking as a learned practice (seeds 19 and 3, SIGN on, COPY off/on)
+- Found at t=318 (seed 19) and t=131 (seed 3) with no one holding it before; by 2,000 ticks 91–98% of hunts are by readers; at the end 25–36 of 30–40 living hold it (seed 19), 12–15 of 12–16 (seed 3), at 5–9 sites.
+- Readers beat non-readers on the within-site advantage of the kind chosen: seed 19 +0.9 / +1.3 pts vs +0.4; seed 3 +7.5 / +6.6 vs −0.2 / −0.4. Raw success also higher (35.1 vs 34.3, 36.5 vs 29.9, 30.6 vs 25.3, 33.1 vs 28.4) but confounded with age/experience (non-readers are mostly new).
+- Success-biased copying shows no effect: the practice saturates too fast and has no rival. To test adoption needs slower diffusion and competing practices (e.g. a memory-based return-to-kill-site strategy).
