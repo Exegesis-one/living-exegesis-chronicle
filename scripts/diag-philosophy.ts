@@ -28,7 +28,7 @@ import { POLITY } from '../src/lib/native-polity';
 import { KEEP } from '../src/lib/native-keeps';
 import { FORAGE } from '../src/lib/native-foraging';
 import { FIRE, TRACE, COPY } from '../src/lib/native-ecology';
-import { PATCH } from '../src/lib/trophic-fork';
+import { PATCH, DANGER as _DANGER, SEASON as _SEASON, FLOCK as _FLOCK } from '../src/lib/trophic-fork'; import { calendarOf } from '../src/lib/calendar'; import { worldSeedOf } from '../src/lib/community-text';
 import { ABUND, SIGN, RIVAL, PLACES, REASONACT } from '../src/lib/native-foraging';
 import { PRACTICE, storyOf, tellStory, reasonOf } from '../src/lib/native-story';
 import { PREP } from '../src/lib/native-preparation';
@@ -61,7 +61,7 @@ import { RANGE as _R } from '../src/lib/native-range';
 if (process.env.NORANGE) _R.off = true;
 import { nativePhilosophy } from '../src/lib/native-philosophy';
 const seed = Number(process.argv[2] ?? 19);
-if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
+if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; if (process.env.DANGER) _DANGER.on = true; if (process.env.SEASON) { _SEASON.on = true; if (process.env.SEASONCAL) _SEASON.AMP = 0.8 * calendarOf(worldSeedOf({ ...emptyAmnesiac(), worldSeed: seed } as any)).amp; } if (process.env.FLOCK) _FLOCK.on = true; }
 if (ALL && process.env.ABUND) { ABUND.on = true; if (process.env.ABCFG) Object.assign(ABUND, JSON.parse(process.env.ABCFG)); }
 if (ALL && process.env.SIGN) SIGN.on = true;
 if (ALL && process.env.COPY) COPY.on = true;
