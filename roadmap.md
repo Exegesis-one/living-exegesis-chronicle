@@ -979,3 +979,12 @@ Enemies build up where a kind is dense (its own cover on the tile and its four n
 - Living people: -2.6 [-6.6, +1.9] (down in 6 of 8), not distinguishable from noise except one world: seed 12 fell from 9 to 1 alive (its cover fell from 0.135 to 0.028).
 
 Reading: this is the first clean emergent-diversity result in the plant layer: a density-dependent enemy, applied to every kind alike, turns near-monocultures (dominance 0.87 to 0.96) into mixed stands (0.5 to 0.85) in every world. The price is less total cover, and in a world where plants are already thin (seed 12) it can starve the people. One run per cell; rates untuned.
+
+## HUNTTECH matched result (8 worlds, off→on, one run each; default-off switch)
+- Emergence: driving arose in 7/8 worlds (11–21 live holders), trapping in 3/8 (15–21). Live population change off→on: mean +2.25 [−7.6,+12.0], up in 4/8; health −0.022 [−0.068,+0.027]. No population effect distinguishable from noise.
+- Matched advantage on hunt success (`ok`), within site×512-tick window, person-cluster bootstrap, 7 worlds with traces:
+  - driving: +0.076 to +0.246, mean +0.148; CI excludes 0 in 7/7.
+  - tracking: mean +0.078; CI excludes 0 in 3/7. returning: mean +0.057; excludes 0 in 3/7.
+  - trapping: −0.033 to −0.090 on `ok` (3 worlds). NOT an effect estimate: trap yield is not in `ok` (only hit chance), so trapping is unevaluated until a food-yield trace field exists.
+- Caveat: driving multiplies hit chance by construction, so its advantage on `ok` is partly mechanical; the non-trivial finding is that it is discovered and spread without being assigned, and does not lift population.
+- Next: add yield field to TRACE; sessile-ingestor census (carnivorous-plant analogue) before any descent change.
