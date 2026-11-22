@@ -22,6 +22,8 @@ import { mapOf, LAYERS, type WorldMap } from './native-map';
 const ADAPT = 0.7;
 /** Being eaten (engine posits, default off): plants are grazed where eaters live (a pressure that falls off with distance from each eater's ground, scaled by how much it eats). What a kind's chemistry and tissue make of it (toxin, fibre) protects it, and carrying that costs growth. Nothing says defence wins: it pays only where grazing is heavy and costs where it is light. */
 export const HERB = { on: false, RATE: 0.12, RADIUS: 10, COST: 0.4, /** what a kind is like to eat; set by native-ecology (importing native-preparation here would make a cycle) */ quality: undefined as ((w: NativeCivilization, id: string) => { toxin: number; fiber: number }) | undefined };
+/** The plant layer feeds the site layer (engine posits, default off; needs FLORA.on): a site's standing plant food is pulled toward what the tiles around it carry, the cover of the kinds there plus the fruit hanging on them, so grazing, seasons and spoilage reach what people and grazers find. Off: the site grows its own plant number, as before. */
+export const FEED = { on: false, PULL: 0.3, R: 6, FRUIT: 1.5, COVER: 1.6 };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
 export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
 export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
@@ -147,4 +149,15 @@ export function floraReport(w: NativeCivilization) {
   const kinds = Object.keys(f.ab).map(id => ({ id, reach: f.reach[id] ?? 0, cover: (() => { let s = 0; for (let i = 0; i < N; i++) s += f.ab[id]![i]!; return +(s / land).toFixed(3); })() }));
   let rich = 0; for (let i = 0; i < N; i++) { let c = 0; for (const id of Object.keys(f.ab)) if (f.ab[id]![i]! > 0.05) c++; rich += c; }
   return { land, kinds, meanRichness: +(rich / land).toFixed(2) };
+}
+
+/** Cover and fruit within FEED.R tiles of a site (mean per land tile), from the plant layer. */
+export function siteSupply(w: NativeCivilization, siteId: string): { cover: number; fruit: number } | undefined {
+  const f = w.flora; if (!f) return undefined; const m = mapOf(w), st = m.sites.find(x => x.id === siteId); if (!st) return undefined;
+  let n = 0, cover = 0, fruit = 0;
+  for (let y = Math.max(0, st.ty - FEED.R); y <= Math.min(m.h - 1, st.ty + FEED.R); y++) for (let x = Math.max(0, st.tx - FEED.R); x <= Math.min(m.w - 1, st.tx + FEED.R); x++) {
+    const i = y * m.w + x; if (m.sea[i]) continue; n++;
+    let c = 0, fr = 0; for (const id of Object.keys(f.ab)) { c += f.ab[id]![i]!; fr += f.fruit[id]?.[i] ?? 0; } cover += Math.min(1, c); fruit += Math.min(1, fr);
+  }
+  return n ? { cover: cover / n, fruit: fruit / n } : { cover: 0, fruit: 0 };
 }

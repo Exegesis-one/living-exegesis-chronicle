@@ -27,7 +27,7 @@ import { stepImprints } from './native-concepts';
 import { stepUses } from './native-uses';
 import { stepWorks, noteAct, leanHunt, useFor, WORKS, WANT, ACT } from './native-works';
 import { nativePhilosophy } from './native-philosophy';
-import { FLORA, HERB, stepFlora } from './native-flora';
+import { FLORA, HERB, FEED, stepFlora, siteSupply } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP, qualityOf } from './native-preparation';
 HERB.quality = (w, id) => qualityOf(w, id);
@@ -164,6 +164,7 @@ export function stepEcology(w: NativeCivilization) {
       const tend = hasAccess(w, s.id, 'tending'), herd = hasAccess(w, s.id, 'herding');
       const kp = c01(e.kp * (tend ? 1.25 : 1), 1), gp = 0.3 * e.soil * (0.4 + heat) * (tend ? 1.7 : 1), seedIn = 0.008 * e.soil; // seed and stock arrive from beyond the site
       e.plants = c01(e.plants + seedIn + gp * (e.plants + 0.02) * (1 - e.plants / Math.max(0.05, kp)) - 0.1 * e.herb * e.plants, 1);
+      if (FLORA.on && FEED.on) { const sp = siteSupply(w, s.id); if (sp) e.plants = c01(e.plants + FEED.PULL * (c01(FEED.COVER * sp.cover + FEED.FRUIT * sp.fruit) - e.plants), 1); }
       e.herb = c01(e.herb + 0.012 * e.plants + (0.2 * (herd ? 1.6 : 1)) * (e.herb + 0.01) * (e.plants - 0.1) * (1 - e.herb / Math.max(0.05, e.kh)) - 0.08 * (herd ? 0.6 : 1) * e.pred * e.herb, 1);
       e.pred = c01(e.pred + 0.004 * e.herb + 0.1 * (e.pred + 0.005) * (e.herb - 0.12) * (1 - e.pred / Math.max(0.05, e.kq)) - 0.03 * e.pred, 0.8);
       e.pain *= 0.9;
