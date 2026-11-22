@@ -110,7 +110,9 @@ export const quarryOf = (w: NativeCivilization, id: string) => { const t = trait
 export const RIVAL = { on: false, W: 2, /** learning-rate multiplier for every practice while on, so spread is not instant */ LEARN: 0.2 };
 /** Places within a site (switch, default off): the herd is not everywhere at the site but in a few patches whose richness holds for a while and is then redrawn. Where a hunter goes is her own choice (tracking reads fresh sign per patch; returning goes back to the patch of her last kill). */
 export const PLACES = { on: false, K: 4, /** chance a patch keeps its richness each ecology step */ RHO: 0.9, /** spread of a redrawn patch (log scale) */ SD: 0.8, /** a kill thins its patch */ THIN: 0.04, /** returners go by where anyone at the site last took game (word passed round), not only their own last kill */ SOCIAL: false, /** tracking steers only which patch, not which kind (isolates place information) */ PLACEONLY: false, /** scales the herd term of visibility so rich patches do not saturate it (1 = as before) */ GAIN: 1 };
-export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[]; pk?: number[] }) {
+/** Parasites in the places (engine posits, default off; needs PLACES): each patch carries a load that builds where game is dense (richer patches hold more of the herd, so they are the riskiest: RATE x richness x herd) and where it is used (each kill adds USE), and clears slowly (KEEP kept each step). A kill in a loaded patch sickens the hunter with chance INF x load, costing HARM of health; one who is sickened forgets that patch as the place to go back to (lose-shift, the other half of the win-stay practice). Nothing here tells anyone to avoid loaded patches. */
+export const PARA = { on: false, RATE: 0.25, USE: 0.08, KEEP: 0.9, INF: 0.6, HARM: 0.15, /** infections so far (instrument) */ n: 0, /** kills so far in loaded patches (instrument) */ kills: 0 };
+export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb: number; pl?: number[]; ps?: number[]; pk?: number[]; pa?: number[] }) {
   const K = PLACES.K, fresh = !e.pl, pl = (e.pl ??= Array.from({ length: K }, () => 1)), ps = (e.ps ??= Array.from({ length: K }, () => 0));
   for (let i = 0; i < K; i++) {
     const u = (hash(`${seed}:pl:${tick}:${siteId}:${i}`) % 10000) / 10000;
@@ -120,6 +122,7 @@ export function stepPlaces(seed: number, tick: number, siteId: string, e: { herb
   const m = pl.reduce((a, b) => a + b, 0) / K; for (let i = 0; i < K; i++) pl[i] = Math.round(pl[i]! / m * 1e4) / 1e4;
   if (e.pk) for (let i = 0; i < K; i++) e.pk[i] = Math.round(e.pk[i]! * 0.8 * 1e4) / 1e4;
   for (let i = 0; i < K; i++) ps[i] = Math.round((ps[i]! * 0.7 + pl[i]! * e.herb) * 1e4) / 1e4;
+  if (PARA.on) { const pa = (e.pa ??= Array.from({ length: K }, () => 0)); for (let i = 0; i < K; i++) pa[i] = Math.round(Math.min(1, pa[i]! * PARA.KEEP + PARA.RATE * pl[i]! * e.herb) * 1e4) / 1e4; }
 }
 /** Which patch she hunts: a tracker goes to where the sign is freshest (read with her senses), a returner to where she last took game, otherwise any. */
 export function pickPatch(w: NativeCivilization, p: NativePerson, e: { pl?: number[]; ps?: number[]; pk?: number[] }, siteId: string): number {
