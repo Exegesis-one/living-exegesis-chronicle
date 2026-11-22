@@ -12,7 +12,7 @@ import { triadicTarget, activeInfluences, type ActiveInfluence } from '@/lib/tri
 import { identityClusters } from '@/lib/clustering';
 import { compressBook, decodeBook, prepareBook } from '@/lib/book-save';
 import { answerDialogue } from '@/lib/dialogue';
-import { buildCompendiumEntry } from '@/lib/compendium';
+import { buildCompendiumEntry, epistemicTerms } from '@/lib/compendium';
 
 const citation = { text: 'Sound stock makes sound work.', cite: 'folio 1 ¶1 s.1', note: 'Recorded work' };
 const person = (id: string, trade = 'Smith'): CharacterCard => ({ id, communityId: 'g', entries: [{ section: 'Basics', field: 'Name', value: id, points: null, citation, chapter: 1 }, { section: 'Basics', field: 'Occupation', value: trade, points: null, citation, chapter: 1 }], capacities: { plasticity: 1 }, life: { drive: 'mastery', food: 4, morale: 3, coins: 2, stores: { stone: 6 }, log: [] } });
@@ -121,6 +121,19 @@ describe('structurally typed cultural information', () => {
 });
 
 describe('pervasive cultural horizons and consequences', () => {
+  for (const keepSource of [true, false]) it(`retains an adopted oral form after its receipt is lost (source=${keepSource})`, () => {
+    const s = ensureKnowledge(fixture()), n = { ...nodeOf(s, 'etiology'), fidelity: 1 };
+    if (n.domain !== 'etiology' || !n.payload.oral) throw new Error('Requires a real oral event form');
+    const received = transmit(s, character(s, 'A'), character(s, 'B'), n, influence, 8);
+    const holder = character(received, 'B'), position = holder.cultural?.positions[n.id];
+    if (!position || !holder.oralReceipts?.some(r => r.nodeId === n.id && r.accepted)) throw new Error('Requires actual accepted transmission');
+    const sparse = { ...holder, oralReceipts: [], cultural: { ...holder.cultural, positions: { ...holder.cultural?.positions, [n.id]: { attention: position.attention, adoption: position.adoption, rejection: position.rejection, tick: position.tick, ...(keepSource ? { fromId: 'A' } : {}) } } } };
+    const world = { ...received, characters: received.characters.map(c => c.id === sparse.id ? sparse : c) };
+    const before = JSON.stringify(world);
+    expect(epistemicTerms(world, sparse).find(t => t.entityId === n.id)?.contact?.kind).toBe(keepSource ? 'inherited' : 'fossil');
+    expect(JSON.stringify(world)).toBe(before);
+    expect(world.world?.events).toBe(s.world?.events);
+  });
   it('receives a broad six-domain horizon once, with actual holder attribution and unchanged witnesses', () => {
     const legacy = fixture(), s = ensureKnowledge(legacy), c = character(s, 'A');
     expect(new Set(adoptedReplicators(s, c).map(n => n.domain)).size).toBeGreaterThanOrEqual(6);

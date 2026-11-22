@@ -80,8 +80,7 @@ export function epistemicTerms(s: AmnesiacState, c: CharacterCard): LinkedTerm[]
   }
   for (const n of adoptedReplicators(s, c)) {
     const from = c.cultural?.positions[n.id]?.fromId, source = from ? s.characters.find(x => x.id === from) : undefined;
-    const receipt = c.oralReceipts?.find(r => r.nodeId === n.id);
-    if (n.domain === 'etiology' && n.payload.oral && !receipt && n.originPersonId !== c.id) continue;
+    // Adoption records the holding even after its bounded receipt archive loses the encounter.
     const contact: Contact = n.originPersonId === c.id ? { kind: 'direct', why: 'Their own making' } : source ? { kind: 'inherited', why: `Received from ${characterName(source, 0)}` } : { kind: 'fossil', why: 'Kept, but nobody remembers who passed it on' };
     add({ entityId: n.id, text: n.domain === 'apparatus' ? n.payload.name : renderReplicator(s, n), kind: 'practice', contact });
   }

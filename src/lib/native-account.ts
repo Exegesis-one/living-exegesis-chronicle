@@ -9,7 +9,7 @@ import { glossForm } from './native-gloss';
 
 export interface WordAccount {
   ref: string; kind: string; form: string; uses: number;
-  first: { how: 'met' | 'told' | 'passed on'; by?: string; tick?: number; site?: string };
+  first: { how: 'met' | 'told' | 'passed on' | 'unrecorded'; by?: string; tick?: number; site?: string };
   seen?: { n: number; t0: number; t1: number; top: [string, number][]; fed: number; work: number; ok: number };
   others: number; stories: { id: string; kind: string; lines: number }[];
   expects: { cue: string; outcome: string; s: number; n: number }[];
@@ -26,8 +26,9 @@ const nameOf = (w: NativeCivilization, id?: string) => (id && w.people.find(p =>
 export function wordAccount(w: NativeCivilization, p: NativePerson, ref: string): WordAccount | undefined {
   const k = p.known?.[ref]; if (!k) return;
   const form = glossForm(k.form), ep = epOf(w, k.receiptId), by = ep && (ep.actor === p.id || ep.listener === p.id) ? (ep.actor === p.id ? ep.listener : ep.actor) : ep?.actor;
-  const led = p.ledger?.[ref], kind = KIND[ref.split(':')[0]!] ?? 'a thing';
-  const took = !!ep && (ep.actor === p.id || ep.listener === p.id), first: WordAccount['first'] = { how: k.heard ? 'told' : took ? 'met' : 'passed on', ...(by ? { by } : {}), ...(ep ? { tick: ep.tick } : {}), ...((ep?.siteId ?? ep?.visitSiteId) ? { site: ep!.siteId ?? ep!.visitSiteId } : {}) };
+  const led = p.ledger?.[ref], kind = KIND[ref.split(':')[0] ?? ''] ?? 'a thing';
+  const site = ep?.siteId ?? ep?.visitSiteId;
+  const took = !!ep && (ep.actor === p.id || ep.listener === p.id), first: WordAccount['first'] = { how: k.heard ? 'told' : took ? 'met' : ep ? 'passed on' : 'unrecorded', ...(by ? { by } : {}), ...(ep ? { tick: ep.tick } : {}), ...(site ? { site } : {}) };
   const seen = led && { n: led.n, t0: led.t0, t1: led.t1, top: Object.entries(led.at).sort((a, b) => b[1] - a[1]).slice(0, 3) as [string, number][], fed: led.fed, work: led.work, ok: led.ok };
   const others = w.people.filter(q => q.id !== p.id && q.diedAt === undefined && q.known?.[ref]).length;
   const stories: WordAccount['stories'] = [];
@@ -35,12 +36,12 @@ export function wordAccount(w: NativeCivilization, p: NativePerson, ref: string)
   const expects = Object.entries(p.expect ?? {}).filter(([c]) => c.includes(ref)).map(([c, e]) => { const [cue, outcome] = c.split('>'); return { cue: cue!, outcome: outcome!, s: +e.s.toFixed(2), n: e.n }; });
   const uses = k.uses ?? 0, depth = [true, !!seen, !!seen?.fed, !!seen?.work, uses > 0, others > 0, stories.length > 0, expects.length > 0].filter(Boolean).length;
   const story: string[] = [`${form}: ${kind}.`];
-  story.push(first.how === 'passed on' ? `She had the word from others; it was first worked out between ${nameOf(w, ep?.actor)} and ${nameOf(w, ep?.listener)}${first.tick !== undefined ? ` at ${first.tick}` : ''}${first.site ? ` at ${first.site}` : ''}, before she came to it.` : first.how === 'met' ? `She first had the word in a contact${first.tick !== undefined ? ` at ${first.tick}` : ''}${first.site ? ` at ${first.site}` : ''}, working it out with ${nameOf(w, first.by)}.` : `She first had the word from a telling${first.by ? ` by ${nameOf(w, first.by)}` : ''}${first.tick !== undefined ? ` at ${first.tick}` : ''}; she had not met the thing when she heard it.`);
+  story.push(first.how === 'unrecorded' ? 'She keeps the word, but no record tells how she first came to it.' : first.how === 'passed on' ? `She had the word from others; it was first worked out between ${nameOf(w, ep?.actor)} and ${nameOf(w, ep?.listener)}${first.tick !== undefined ? ` at ${first.tick}` : ''}${first.site ? ` at ${first.site}` : ''}, before she came to it.` : first.how === 'met' ? `She first had the word in a contact${first.tick !== undefined ? ` at ${first.tick}` : ''}${first.site ? ` at ${first.site}` : ''}, working it out with ${nameOf(w, first.by)}.` : `She first had the word from a telling${first.by ? ` by ${nameOf(w, first.by)}` : ''}${first.tick !== undefined ? ` at ${first.tick}` : ''}; she had not met the thing when she heard it.`);
   if (seen) { story.push(`It has been there where she was ${seen.n} times, from ${seen.t0} to ${seen.t1}${seen.top.length ? `, most at ${seen.top.map(([s, n]) => `${s} (${n})`).join(', ')}` : ''}.`);
     if (seen.fed) story.push(`It was part of the food in the place ${seen.fed} times when she worked and ate.`);
     if (seen.work) story.push(`She worked on it ${seen.work} times and it went well in ${seen.ok}.`); }
-  else story.push('She has never been where it was.');
-  story.push(uses ? `She has said the word ${uses} time${uses === 1 ? '' : 's'}.` : 'She has never said it herself.');
+  else story.push('No retained observation says where she encountered it.');
+  story.push(uses ? `She has said the word ${uses} time${uses === 1 ? '' : 's'}.` : k.uses === undefined ? 'No use of the word is recorded.' : 'She has never said it herself.');
   story.push(others ? `${others} other${others === 1 ? '' : 's'} living ha${others === 1 ? 's' : 've'} the word.` : 'No one else living has the word.');
   if (stories.length) story.push(`It stands in ${stories.length} stor${stories.length === 1 ? 'y' : 'ies'} she holds (${stories.map(s => `${s.kind}, ${s.lines} line${s.lines === 1 ? '' : 's'}`).join('; ')}).`);
   for (const e of expects.slice(0, 3)) story.push(`She expects: ${e.cue.replace(/^at:/, 'at ')} → ${e.outcome.replace(/^see:/, 'to see ')} (${Math.round(e.s * 100)}% sure after ${e.n}).`);

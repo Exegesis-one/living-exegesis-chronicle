@@ -42,7 +42,7 @@ function organismKnot(w: NativeCivilization, p: NativePerson, id: string): KnotS
   const here = c.siteIds.includes(p.siteId) || w.sites.some(s => s.id === p.siteId && c.siteIds.includes(s.ecologyId));
   const taught = p.stories.find(s => s.referent === id && s.kind === 'received');
   const teller = taught ? w.people.find(q => q.id === taught.fromId)?.name : undefined;
-  if (teller) return { text: `That is ${c.describe}. I have it only by telling, from ${teller}.`, sourceIds: [id, taught!.episodeId] };
+  if (taught) return { text: `That is ${c.describe}. I have it only by telling${teller ? `, from ${teller}` : '; I no longer have the teller’s name'}.`, sourceIds: [id, taught.episodeId] };
   return here ? { text: `That is ${c.describe}. It lives round here; I see it often, though I have no dealings with it.`, sourceIds: [id] } : undefined;
 }
 

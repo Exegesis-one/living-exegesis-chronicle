@@ -58,7 +58,7 @@ export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): 
       topic = 'person-sore'; about = sore.q.id; const failed = w.episodes.filter(e => !e.success && ((e.actor === p.id && e.listener === sore.q.id) || (e.listener === p.id && e.actor === sore.q.id))).length;
       const grudge = (w.lifeEvents ?? []).some(x => x.personId === p.id && x.other === sore.q.id && (x.kind === 'grievance' || x.kind === 'wound'));
       add(pick(['Let me warn you about someone. ', 'There is one I would keep away from, if I were you. '])); add(sore.q.name, sore.q.id);
-      add(grudge ? ' has cost me, and I have not forgotten it. ' : failed ? ` and I have tried to work together ${times(failed)} and it came to nothing. ` : ' and I have not got on since we met. ');
+      add(grudge ? ' has cost me, and I have not forgotten it. ' : failed ? ` and I have tried to work together ${times(failed)} and it came to nothing. ` : ' is someone I feel wary of; I have no shared work to tell you of. ');
       add(pick(['Do not take their word for anything until you have seen it yourself. ', 'If they come to you with a story, ask me first. ']));
     } else if (best[0] === 'taste') {
       const d = craved?.dim ?? top!.d; topic = 'taste'; const supply = supplyOf(w, p.siteId, d), at = supply ? w.sites.find(s => s.id === supply) : undefined;

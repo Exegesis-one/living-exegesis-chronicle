@@ -6,6 +6,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { nativeAside } from '@/lib/native-voice';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { eldestOf } from '@/lib/native-appearance';
+import { knotSpeech } from '@/lib/native-knots';
 
 const loaded = migrateWorld<NativeCivilization>(JSON.parse(gunzipSync(readFileSync('public/worlds/seed-3.world')).toString()));
 if (!loaded) throw new Error('Missing saved world');
@@ -14,6 +15,16 @@ if (!resident) throw new Error('Missing living resident');
 const target = 'known:without-contact';
 
 describe('sparse native inquiry', () => {
+  it('retains received provenance when the teller and episode cannot be resolved', () => {
+    const concept = [...nativeConcepts(loaded).values()].find(c => c.kind === 'organism' && c.siteIds.includes(resident.siteId));
+    const source = resident.stories[0];
+    if (!concept || !source) throw new Error('Requires a local organism and held story');
+    const story = { ...source, kind: 'received' as const, referent: concept.id, fromId: 'missing-teller', episodeId: 'missing-episode' };
+    const person = { ...resident, known: {}, stories: [story] };
+    const before = JSON.stringify(person);
+    expect(knotSpeech(loaded, person, concept.id)?.sourceIds).toEqual([concept.id, 'missing-episode']);
+    expect(JSON.stringify(person)).toBe(before);
+  });
   it('answers a real held concept without direct contacts in the populated saved world', () => {
     const direct = new Set(loaded.episodes.filter(e => e.actor === resident.id || e.listener === resident.id).map(e => e.referent));
     const concepts = nativeConcepts(loaded);
