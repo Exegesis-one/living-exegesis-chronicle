@@ -22,6 +22,10 @@ describe('interactions', () => {
     const a: Ledger = {}; record(a, 'x', 'p', 'pollination', 0, 0.5); expect(relations(a)[0]!.relation).toBe('service');
     const b: Ledger = {}; record(b, 'x', 'p', 'pollination', 0.3, 0.5); expect(relations(b)[0]!.relation).toBe('mutualism');
   });
+  it('nets channels in one currency: pollination plus a smaller nectar payment is a mutualism, an overpayment an exploitation', () => {
+    const a: Ledger = {}; record(a, 'x', 'p', 'pollination', 0, 1); record(a, 'x', 'p', 'nectar', 0.4, -0.4); expect(relations(a)[0]!.relation).toBe('mutualism');
+    const b: Ledger = {}; record(b, 'x', 'p', 'pollination', 0, 1); record(b, 'x', 'p', 'nectar', 1.5, -1.5); expect(relations(b)[0]!.relation).toBe('exploitation');
+  });
   it('scales each channel by its own largest effect, so a small channel is not drowned', () => {
     const led: Ledger = {}; record(led, 'x', 'p', 'grazing', 1000, -1000); record(led, 'y', 'q', 'pollination', 0, 0.01);
     expect(relations(led).find(r => r.subject === 'q')!.relation).toBe('service');

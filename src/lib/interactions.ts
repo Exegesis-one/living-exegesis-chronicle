@@ -8,6 +8,8 @@
 export const INTERACT = { on: false, /** effects below this share of the largest effect in their channel count as zero */ ZERO: 0.02 };
 
 /** channel -> accumulated effect on each partner, per ordered pair "actor>subject" (actor = the animal lineage, subject = the plant lineage) */
+/** channels measured in the same currency are netted before the pair is classified */
+export const UNIT: Record<string, string> = { pollination: 'fruit', nectar: 'fruit', grazing: 'biomass' };
 export type Ledger = Record<string, { actor: number; subject: number; n: number }>;
 
 export const record = (led: Ledger | undefined, actor: string, subject: string, channel: string, onActor: number, onSubject: number): void => {
@@ -33,21 +35,29 @@ export const classify = (a: number, b: number): Relation => {
 export interface Pair { actor: string; subject: string; actorNet: number; subjectNet: number; relation: Relation; channels: Record<string, { actor: number; subject: number; relation: Relation }> }
 
 /**
- * Read the relationship of every pair out of the ledger. Effects are scaled by the largest effect in their own channel
- * (a channel's units are its own: fruit gained is not energy eaten), so a small channel is not drowned by a large one;
- * a pair's relation is its channels' common relation, or 'mixed' when they differ (a plant can be both grazed and pollinated by one lineage). Raw sums are kept for the record.
+ * Read the relationship of every pair out of the ledger. Channels in the same currency (UNIT) are netted, so a plant that
+ * gains fruit from a pollinator and pays it nectar reads as a mutualism while both come out ahead. Each currency is scaled by
+ * its own largest effect (fruit gained is not biomass eaten). A pair's relation is its currencies' common relation, or 'mixed'.
+ * Raw channel sums are kept for the record.
  */
 export const relations = (led: Ledger | undefined): Pair[] => {
   if (!led) return [];
+  const net = new Map<string, { actor: number; subject: number }>();   // pair|unit
   const mx: Record<string, number> = {};
-  for (const [key, e] of Object.entries(led)) { const ch = key.split('|')[1]!; mx[ch] = Math.max(mx[ch] ?? 0, Math.abs(e.actor), Math.abs(e.subject)); }
-  const pairs = new Map<string, Pair>();
+  for (const [key, e] of Object.entries(led)) { const [pair, ch] = key.split('|') as [string, string], u = UNIT[ch] ?? ch, k = `${pair}|${u}`, n = net.get(k) ?? { actor: 0, subject: 0 }; n.actor += e.actor; n.subject += e.subject; net.set(k, n); }
+  for (const [k, n] of net) { const u = k.split('|')[1]!; mx[u] = Math.max(mx[u] ?? 0, Math.abs(n.actor), Math.abs(n.subject)); }
+  const pairs = new Map<string, Pair>(), rel = new Map<string, Set<Relation>>(), z = INTERACT.ZERO;
   for (const [key, e] of Object.entries(led)) {
-    const [pair, ch] = key.split('|') as [string, string], [actor, subject] = pair.split('>') as [string, string], m = mx[ch]! || 1, z = INTERACT.ZERO;
+    const [pair, ch] = key.split('|') as [string, string], [actor, subject] = pair.split('>') as [string, string];
     const p = pairs.get(pair) ?? { actor, subject, actorNet: 0, subjectNet: 0, relation: 'none' as Relation, channels: {} };
-    p.actorNet += e.actor / m; p.subjectNet += e.subject / m; p.channels[ch] = { actor: e.actor, subject: e.subject, relation: classify(sgn(e.actor / m, z), sgn(e.subject / m, z)) };
-    pairs.set(pair, p);
+    p.channels[ch] = { actor: e.actor, subject: e.subject, relation: 'none' }; pairs.set(pair, p);
   }
-  for (const p of pairs.values()) { const rs = new Set(Object.values(p.channels).map(c => c.relation).filter(r => r !== 'none')); p.relation = rs.size === 0 ? 'none' : rs.size === 1 ? [...rs][0]! : 'mixed'; }
+  for (const [k, n] of net) {
+    const [pair, u] = k.split('|') as [string, string], m = mx[u]! || 1, r = classify(sgn(n.actor / m, z), sgn(n.subject / m, z)), p = pairs.get(pair)!;
+    p.actorNet += n.actor / m; p.subjectNet += n.subject / m;
+    for (const ch of Object.keys(p.channels)) if ((UNIT[ch] ?? ch) === u) p.channels[ch]!.relation = r;
+    (rel.get(pair) ?? rel.set(pair, new Set()).get(pair)!).add(r);
+  }
+  for (const [pair, p] of pairs) { const rs = [...(rel.get(pair) ?? [])].filter(r => r !== 'none'); p.relation = rs.length === 0 ? 'none' : rs.length === 1 ? rs[0]! : 'mixed'; }
   return [...pairs.values()].sort((x, y) => Math.abs(y.subjectNet) + Math.abs(y.actorNet) - Math.abs(x.subjectNet) - Math.abs(x.actorNet));
 };
