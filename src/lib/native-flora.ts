@@ -14,6 +14,7 @@
 //    (fruit eaten and dropped where eaters range) and gravity, and takes where it lands only if the ground fits.
 // Selection among kinds is not drawn: a kind flourishes where it fits and loses where it does not. The preference drift, the
 // response curves and all rates are engine posits. Draws come from their own hash stream; a world with this off is unchanged.
+import { INTERACT, record, relations, type Ledger } from './interactions';
 import { hash } from './library';
 import { SEASONS, SEASON_TICKS, weatherAt } from './hydrology'; import { CALENDAR, calendarOf, quarterOf, temperatureAt } from './calendar';
 import type { NativeCivilization } from './native-civilization';
@@ -29,8 +30,8 @@ export const POLL = { on: false, R: 8, K: 1.2, FLOOR: 0.15, COLD: 0.3, WIDTH: 0.
 /** Plants near their own kind (engine posits, default off; the plant side of parasites and pathogens, after the Janzen-Connell idea from the literature, which is contested): enemies that build up where a kind is dense (its own cover on the tile and its four neighbours) kill adults there at RATE and seedlings at G, so seed that lands away from its parent does better. Nothing says what the kind is; it applies to all alike. */
 export const STAND = { on: false, RATE: 0.25, G: 1.0 };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
-export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
-export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
+export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number>; /** interaction ledger (interactions.ts) */ ix?: Ledger }
+export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ix: f.ix && JSON.parse(JSON.stringify(f.ix)), ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
 
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
@@ -98,16 +99,17 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
   for (const k of kinds) { next[k.id] = Float32Array.from(f.ab[k.id]!); seedIn[k.id] = new Float32Array(N); }
   const dx = Math.sin((wx.windDeg + 180) * Math.PI / 180), dy = -Math.cos((wx.windDeg + 180) * Math.PI / 180);
+  const IX = INTERACT.on, cwe: Record<string, Float32Array> = {}, gwe: Record<string, Float32Array> = {}; if (IX) f.ix ??= {};
   let carry: Float32Array | undefined; const act = POLL.on ? c01((((cal ? cal.t : wx.temperature)) - POLL.COLD) / POLL.WIDTH) : 0, need: Record<string, number> = {};
   if (POLL.on) {
     carry = new Float32Array(N); const R2 = 2 * POLL.R * POLL.R;
-    for (const e of eaters) { const nd = nodeOf(w, e.id); if (!nd || nd.traits.size >= 0.35 || nd.traits.mobility <= 0.2) continue; const eff = nd.traits.mobility * (0.5 + nd.traits.sensing); for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) carry[i]! += eff * Math.exp(-(dx * dx + dy * dy) / R2); } }
+    for (const e of eaters) { const nd = nodeOf(w, e.id); if (!nd || nd.traits.size >= 0.35 || nd.traits.mobility <= 0.2) continue; const eff = nd.traits.mobility * (0.5 + nd.traits.sensing), cw = IX ? (cwe[e.id] = new Float32Array(N)) : undefined; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) { const c = eff * Math.exp(-(dx * dx + dy * dy) / R2); carry[i]! += c; if (cw) cw[i] = c; } } }
     for (const k of kinds) { const md = (nodeOf(w, k.id) as any)?.mating?.mode; need[k.id] = md === 'vector' ? 1 : md === 'broadcast' ? 0.15 : 0.4; }
   }
   let graze: Float32Array | undefined, prot: Record<string, number> = {};
   if (HERB.on) {
     graze = new Float32Array(N); const R2 = 2 * HERB.RADIUS * HERB.RADIUS;
-    for (const e of eaters) { const ing = nodeOf(w, e.id)?.traits.ingestion ?? 0.3; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) graze[i]! += ing * Math.exp(-(dx * dx + dy * dy) / R2); } }
+    for (const e of eaters) { const ing = nodeOf(w, e.id)?.traits.ingestion ?? 0.3, gw = IX ? (gwe[e.id] = new Float32Array(N)) : undefined; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) { const g = ing * Math.exp(-(dx * dx + dy * dy) / R2); graze[i]! += g; if (gw) gw[i] = g; } } }
     for (const k of kinds) { const q = HERB.quality?.(w, k.id) ?? { toxin: 0, fiber: 0 }; prot[k.id] = Math.min(0.9, 1.2 * q.toxin + 0.5 * q.fiber); }
   }
   for (let i = 0; i < N; i++) {
@@ -123,7 +125,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
         if (cal ? cal.t < 0.35 : season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
         else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
         const habit = (k.parts as string[]).includes('bud'), root = (k.parts as string[]).includes('store');
-        if (cal ? cal.d > -0.01 && here.warm >= p.warm - p.width : season === 'summer') { if (habit) { const pf = carry ? 1 - need[k.id]! * (1 - (POLL.FLOOR + (1 - POLL.FLOOR) * (1 - Math.exp(-POLL.K * carry[i]! * act)))) : 1; fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi * pf); } }
+        if (cal ? cal.d > -0.01 && here.warm >= p.warm - p.width : season === 'summer') { if (habit) { const pf = carry ? 1 - need[k.id]! * (1 - (POLL.FLOOR + (1 - POLL.FLOOR) * (1 - Math.exp(-POLL.K * carry[i]! * act)))) : 1; fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi * pf); if (IX && carry && carry[i]! > 0) { const pf0 = 1 - need[k.id]! * (1 - POLL.FLOOR), gain = 0.4 * a * fi * (pf - pf0); if (gain > 0) for (const id in cwe) record(f.ix, id, k.id, 'pollination', 0, gain * cwe[id]![i]! / carry[i]!); } } }
         if (cal ? (cal.d < -0.01 || fr[i]! >= 1) : season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
           const crop = fr[i]!; if (crop > 0.01) { disperse(w, m, f, k.id, i, crop * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); fr[i]! = 0; }
           if (!habit) disperse(w, m, f, k.id, i, a * fi * 0.15 * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); // plants without fruit shed bare seed
@@ -133,7 +135,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
       }
       if (STAND.on) v -= STAND.RATE * a * kin;
       if (cal) fr[i]! *= 1 - rot; // fruit spoils at the world's own decay rate
-      if (graze) { v -= HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; v -= FLORA.GROW * HERB.COST * prot[k.id]! * a * fi; }
+      if (graze) { if (IX && graze[i]! > 0) { const L = HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; if (L > 0) for (const id in gwe) record(f.ix, id, k.id, 'grazing', L * gwe[id]![i]! / graze[i]!, -(L * gwe[id]![i]! / graze[i]!)); } v -= HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; v -= FLORA.GROW * HERB.COST * prot[k.id]! * a * fi; }
       nx[i] = c01(v);
     }
   }
@@ -160,7 +162,7 @@ export function floraReport(w: NativeCivilization) {
   const f = w.flora; if (!f) return undefined; const m = mapOf(w), N = m.w * m.h, land = m.sea.reduce((a, s) => a + (s ? 0 : 1), 0);
   const kinds = Object.keys(f.ab).map(id => ({ id, reach: f.reach[id] ?? 0, cover: (() => { let s = 0; for (let i = 0; i < N; i++) s += f.ab[id]![i]!; return +(s / land).toFixed(3); })() }));
   let rich = 0; for (let i = 0; i < N; i++) { let c = 0; for (const id of Object.keys(f.ab)) if (f.ab[id]![i]! > 0.05) c++; rich += c; }
-  return { land, kinds, meanRichness: +(rich / land).toFixed(2) };
+  return { land, kinds, meanRichness: +(rich / land).toFixed(2), relations: relations(f.ix) };
 }
 
 /** Cover and fruit within FEED.R tiles of a site (mean per land tile), from the plant layer. */

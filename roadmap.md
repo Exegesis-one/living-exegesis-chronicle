@@ -988,3 +988,20 @@ Reading: this is the first clean emergent-diversity result in the plant layer: a
   - trapping: −0.033 to −0.090 on `ok` (3 worlds). NOT an effect estimate: trap yield is not in `ok` (only hit chance), so trapping is unevaluated until a food-yield trace field exists.
 - Caveat: driving multiplies hit chance by construction, so its advantage on `ok` is partly mechanical; the non-trivial finding is that it is discovered and spread without being assigned, and does not lift population.
 - Next: add yield field to TRACE; sessile-ingestor census (carnivorous-plant analogue) before any descent change.
+
+## Brainstorm: organism kinds, strategies, symbiosis (posits, none built beyond what is noted)
+Organised by axes an organism varies on; each axis gives other lineages something to exploit.
+1. Energy source: light/chemical fixers; decomposers and fungi (nutrient transport, litter recycling); sessile ingestors (carnivorous-plant analogue: prey-poor soil, usable as traps); scavengers/kleptoparasites; odd-substrate feeders (only if the IAS offers a gradient).
+2. Defence: physical (spines, bark, shell); chemical (toxins, tannins, induced); temporal (masting, phase offset); spatial (refuges); bodyguards (ant/wasp); mimicry/camouflage; group defence (herds, flocks, alarm calls; flocking did not emerge in the descent, which has no positions).
+3. Answers to defence: detoxifiers and specialists; sequestering (animal turns plant toxin into its own defence); calendar following/migration; workarounds (soil eating, digging, fire and tool processing).
+4. Interaction types as signs of effect between lineage pairs (+/-, +/+, +/0, -/-, 0/-): pollination (built), seed dispersal (gut, fur, caching), cleaning/grooming, ant-plant bodyguards, mycorrhizal exchange, gut symbionts (`symbiotic-inoculation` channel), parasites (basic built), brood parasites and host manipulation, parasitoids, cheaters (nectar robbers, mimic pollinators).
+5. People: indicator reading, trap/guard/toxin flora, animal helpers (follower then partner), habitat management (burning, planting, protecting).
+6. World variants: weak/strong fire, high toxin, many sessile ingestors, weak seasons, dense low-light (fungal economy).
+Limits: plants do not evolve in play and the descent has no plant defence trait, so most defence axes are not selected yet; adding one changes baked worlds and needs go-ahead.
+Plan: (a) interaction layer = pairwise sign ledger + read-time relationship classifier, fed by pollination, grazing, parasites; (b) sessile-ingestor census before any descent change; (c) new organism types become rules that set signs, not new subsystems.
+
+## Interaction layer (INTERACT, default off, instrument only; needs FLORA)
+- `interactions.ts`: pairwise ledger of signed effects (actor lineage, subject lineage, channel); relationship read from the signs (exploitation, mutualism, service, commensalism, competition, amensalism, reverse-exploitation, mixed). Fed by grazing and pollination; changes no dynamics. Channels are scaled by their own largest effect so a small channel is not drowned.
+- First look (seeds 14, 20, 24; HERB+POLL+FEED+CALENDAR): grazing gives exploitation pairs in all three (153–290 pairs); pollination appears as `service` (107 pairs) in one world only (seed 20) and never overlaps a grazing pair.
+- Reading: pollination as built is one-sided. The carrier gets nothing, so it classifies as a service, not mutualism. A reward (nectar/pollen as food) is the first rule to add if we want mutualism to be readable. Parasites not yet in the ledger (they act on people via patches, not lineage pairs).
+- Next: carrier reward channel; seed dispersal channel; parasite as a lineage-pair channel; sessile-ingestor census.
