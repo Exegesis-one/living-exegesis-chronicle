@@ -1,7 +1,8 @@
 ## Missing actor crash — current request
-- [ ] Handle known referents with no recorded direct contact without inventing a partner or first encounter.
-- [ ] Resolve carried-over preview type errors and add a regression for sparse knowledge.
-- [ ] Verify resident inquiry and world opening on desktop/phone without a blank screen.
+- [x] Handle known referents with no recorded direct contact without inventing a partner or first encounter; unattributed held forms also stay unattributed.
+- [x] Resolve carried-over preview type errors; four sparse-inquiry regressions include canonical Seed 3's real held life:32701 with no direct contact.
+- [x] Thirty focused inquiry/portrait/archive tests and six ecology tests passed. Populated Seeds 15/3 opened, followed known-concept inquiries, answered Ask more and reloaded on desktop/384×679 phone without page errors or overflow; preview build OK.
+- Boundary: the existing voice stance-diversity test still finds one dominant stance, and the unrelated story-shapes fixture still expects an older three-key result. Both failures remain outside this missing-contact repair; no saved histories were rewritten.
 ## Grounded zoom and evolved face details — current request
 - [x] Terrain spot zoom places the eye at standing height on the selected ground; turning and optical zoom preserve it. Globe/flat double-clicks enter standing views; hidden model surfaces are excluded and arrival turns away from near walls.
 - [x] Woodblock facial support contours, existing sensory organs/grafts and distributed integument project evolved phenotypes and personal inheritance, with identical body/detail cuts and no stock fur helmet.
