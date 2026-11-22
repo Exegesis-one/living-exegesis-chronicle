@@ -188,9 +188,14 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
     else if (!on.length && !known) { add(pick(['That? I have nothing to tell of it. ', 'I have never met it. Ask someone who has. ', 'No. That is beyond what I know. ']), targetId); }
     else {
       add(`${it.charAt(0).toUpperCase()}${it.slice(1)}. `, ref);
-      if (heard && !on.length) { const s = p.stories.find(s => s.referent === ref && s.kind === 'received'); add('I only have it by telling, from '); if (s) add(nameIn(w, s.fromId), s.fromId); add(pick(['. I cannot vouch for it. ', '. I tell it the way it came. '])); }
+      if (!on.length) {
+        const s = heard ? p.stories.find(s => s.referent === ref && s.kind === 'received') : undefined;
+        if (s) { add('I only have it by telling, from '); add(nameIn(w, s.fromId), s.fromId); add(pick(['. I cannot vouch for it. ', '. I tell it the way it came. '])); }
+        else add('I know its form, but have no shared work with it to tell of. ', ref);
+      }
       else {
-        const first = on[0]!;
+        const first = on[0];
+        if (!first) return linkedSpeech(w, segs.map(s => s.text).join('').trim(), src);
         add(pick(['The first time I met it was with ', 'I learned it beside ']));
         const who = first.actor === p.id ? first.listener : first.actor; add(nameIn(w, who), who); add('. ', first.id);
         add(good === on.length ? 'I have kept coming back to it. ' : good === 0 ? 'I have tried it and had nothing for the trouble. ' : 'I have had both good and bad days with it. ', on.at(-1)?.id);

@@ -18,7 +18,7 @@ export interface UnforcedAnomaly {
   readonly etiologyId: string;
   readonly holderId: string;
   readonly practiceKey: string;
-  readonly expectation: { readonly causeKind: 'teller' | 'organism' | 'material'; readonly causeId: string };
+  readonly expectation: { readonly causeKind: 'teller' | 'organism' | 'material' | 'finder'; readonly causeId: string };
   readonly contradiction: { readonly receiptId: string; readonly observedSiteId: string; readonly tick: number; readonly success: boolean; readonly outcome: number };
   /** For GROUND_DIVERGENCE: the receipt with the opposite result on other ground. */
   readonly counterReceiptId?: string;

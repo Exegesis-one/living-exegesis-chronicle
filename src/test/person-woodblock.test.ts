@@ -13,7 +13,7 @@ import type { Phenotype } from '../lib/organism-phenotype';
 const p: NativePerson={id:'p',name:'P',siteId:'s',ancestorId:'a',nameParents:[],originEpisodeId:'o',known:{},stories:[],games:[],bornAt:0};
 const plan:BodyPlan={nodeId:'a',trunk:2,head:true,limbs:3,joints:2,arms:4,fingers:5,eyes:5,mouth:'jaw',grafts:[],ornaments:2,stores:1,buds:1,size:.5,mobility:.5,sensing:.5,manipulation:.5,cohesion:.5,ingestion:.5,darkSight:false,hue:100,sat:.3,inherited:1,why:[]};
 const appearance=lookAt(p,{pigment:.4,coat:0,curl:.3,tone:.7,stature:.3,girth:.4,reach:.6},2000);
-const phenotype:Phenotype={id:'a',niche:'ingestor',s:{support:'soft',form:'walking',branching:'single',surface:'smooth',organ:'jaws',display:'none',head:'single',spread:'none',store:'none',fruit:'none',scent:'none',hue:'a',cycle:'long-lived'},length:1,eyes:5,limbs:3,window:0,novel:[],palette:['green']};
+const phenotype:Phenotype={id:'a',niche:'ingestor',s:{support:'soft',form:'walking',branching:'single',surface:'smooth',organ:'jaws',display:'none',head:'single',spread:'none',store:'none',fruit:'none',scent:'none',hue:'a',cycle:'long-lived',symmetry:'bilateral',skeleton:'none',anchor:'none',defence:'none',rearing:'scatter',society:'solitary',diet:'none',activity:'any'},length:1,eyes:5,limbs:3,window:0,novel:[],palette:['green']};
 describe('emergent planar person blocks',()=>{
   it('retains anterior sensory graft origins in both body and face without adding organs',()=>{
     const grafts=[{id:'real-eye-graft',host:'eye' as const,index:0,w:.6,arose:'gene-1',originGen:2},{id:'real-limb-graft',host:'limb' as const,index:1,w:.4,arose:'gene-2',originGen:3}];

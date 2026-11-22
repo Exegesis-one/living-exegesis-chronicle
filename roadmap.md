@@ -1,3 +1,7 @@
+## Missing actor crash — current request
+- [ ] Handle known referents with no recorded direct contact without inventing a partner or first encounter.
+- [ ] Resolve carried-over preview type errors and add a regression for sparse knowledge.
+- [ ] Verify resident inquiry and world opening on desktop/phone without a blank screen.
 ## Grounded zoom and evolved face details — current request
 - [x] Terrain spot zoom places the eye at standing height on the selected ground; turning and optical zoom preserve it. Globe/flat double-clicks enter standing views; hidden model surfaces are excluded and arrival turns away from near walls.
 - [x] Woodblock facial support contours, existing sensory organs/grafts and distributed integument project evolved phenotypes and personal inheritance, with identical body/detail cuts and no stock fur helmet.

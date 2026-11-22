@@ -110,9 +110,10 @@ export function stepShelter(w: NativeCivilization, tick: number) {
   for (const s of Object.values(sh.at)) {
     if (isCivic(s)) continue;
     const here = alive.filter(p => p.home === s.id); if (!here.length || u(w.descent.seed, 'wk', s.id, tick) > SHELTER.WORK * here.length) continue;
-    const ground = materialsAt(m, s.tx, s.ty), f = nextFeature(w, s, withUses(w, s.siteId, ground)); if (!f) continue;
+    const siteId = here[0]?.siteId; if (!siteId) continue;
+    const ground = materialsAt(m, s.tx, s.ty), f = nextFeature(w, s, withUses(w, siteId, ground)); if (!f) continue;
     // What the ground lacks and the place's practices supply is named for the body it came from.
-    const given = f.uses.map(g => { const own = ground.includes(g) ? undefined : usedAt(w, s.siteId).find(x => USE[x.use].builds === g); return own ? { g, tok: own.token, say: `${g} (the ${own.use} of ${own.ref})` } : { g, tok: undefined, say: g }; });
+    const given = f.uses.map(g => { const own = ground.includes(g) ? undefined : usedAt(w, siteId).find(x => USE[x.use].builds === g); return own ? { g, tok: own.token, say: `${g} (the ${own.use} of ${own.ref})` } : { g, tok: undefined, say: g }; });
     s.features.push(f.feature); for (const x of f.uses) if (!s.materials.includes(x)) s.materials.push(x); for (const x of given) if (x.tok && !s.materials.includes(x.tok)) s.materials.push(x.tok); s.quality = Math.min(0.95, s.quality + SHELTER.Q_STEP); const grow = s.kind === 'built' ? 2 : 1; if (f.feature === 'wall') s.room += grow; if (f.feature === 'roof') s.room += grow;
     w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id)], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${given.map(x => x.say).join(' and ')} at hand.` });
   }

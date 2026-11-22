@@ -18,8 +18,8 @@ export function likeOf(w: NativeCivilization, p: NativePerson, id: string): Like
   let best: Likeness | undefined;
   for (const o of ns) {
     if (o.id === id || o.extinctAt !== undefined || o.niche !== n.niche || !p.known[o.id]) continue;
-    const ks = Object.keys(n.traits).filter(k => k in o.traits); if (!ks.length) continue;
-    const d = ks.map(k => [k, Math.abs((n.traits as Record<string, number>)[k]! - (o.traits as Record<string, number>)[k]!)] as const).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+    const ks = (Object.keys(n.traits) as (keyof typeof n.traits)[]).filter(k => k in o.traits); if (!ks.length) continue;
+    const d = ks.map(k => [k, Math.abs(n.traits[k] - o.traits[k])] as const).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
     const gap = d.reduce((s, x) => s + x[1], 0) / d.length;
     if (gap > LIKE.MAX || (best && best.gap <= gap)) continue;
     best = { kin: o.id, shared: d[0]![0], differs: d[d.length - 1]![0], gap };
