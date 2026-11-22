@@ -26,6 +26,8 @@ export const HERB = { on: false, RATE: 0.12, RADIUS: 10, COST: 0.4, /** what a k
 export const FEED = { on: false, PULL: 0.3, R: 6, FRUIT: 1.5, COVER: 1.6 };
 /** Pollination (engine posits, default off): a fruiting kind sets fruit as far as something carried its pollen. The carriers are the small, mobile eaters near the tile (a pressure that falls off with distance), active only when it is warm enough (insects are cold-blooded). How much a kind needs them follows how its lineage mates: carried by vectors (full need), broadcast (little: wind or water), else partial. Nothing says which insect serves which plant; a kind with no carriers near sets only FLOOR of its fruit. */
 export const POLL = { on: false, R: 8, K: 1.2, FLOOR: 0.15, COLD: 0.3, WIDTH: 0.3 };
+/** Plants near their own kind (engine posits, default off; the plant side of parasites and pathogens, after the Janzen-Connell idea from the literature, which is contested): enemies that build up where a kind is dense (its own cover on the tile and its four neighbours) kill adults there at RATE and seedlings at G, so seed that lands away from its parent does better. Nothing says what the kind is; it applies to all alike. */
+export const STAND = { on: false, RATE: 0.25, G: 1.0 };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
 export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
 export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
@@ -114,8 +116,9 @@ export function stepFlora(w: NativeCivilization, tick: number) {
     for (const k of kinds) {
       const p = prefOf(w, k.id), fi = fitOf(p, here), a = f.ab[k.id]![i]!, nx = next[k.id]!, fr = f.fruit[k.id]!, sd = f.seed[k.id]!;
       let v = a;
+      const nbr = STAND.on ? ((i % m.w > 0 ? f.ab[k.id]![i - 1]! : 0) + (i % m.w < m.w - 1 ? f.ab[k.id]![i + 1]! : 0) + (i >= m.w ? f.ab[k.id]![i - m.w]! : 0) + (i + m.w < N ? f.ab[k.id]![i + m.w]! : 0)) / 4 : 0, kin = STAND.on ? (a + nbr) / 2 : 0;
       // germination: seed that has fallen here takes up the room that is left, as well as the ground fits
-      const room = Math.max(0, cap - total[i]!); if (sd[i]! > 0) { v += Math.min(sd[i]!, 0.08) * fi * Math.min(1, room * 4); sd[i]! *= FLORA.DECAY; }
+      const room = Math.max(0, cap - total[i]!); if (sd[i]! > 0) { v += Math.min(sd[i]!, 0.08) * fi * Math.min(1, room * 4) * (STAND.on ? 1 - Math.min(0.9, STAND.G * kin) : 1); sd[i]! *= FLORA.DECAY; }
       if (a > 0) {
         if (cal ? cal.t < 0.35 : season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
         else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
@@ -128,6 +131,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
           if (root) fr[i]! = Math.min(1, fr[i]! + 0.15 * a * fi); // a store is filled, not dropped
         }
       }
+      if (STAND.on) v -= STAND.RATE * a * kin;
       if (cal) fr[i]! *= 1 - rot; // fruit spoils at the world's own decay rate
       if (graze) { v -= HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; v -= FLORA.GROW * HERB.COST * prot[k.id]! * a * fi; }
       nx[i] = c01(v);
