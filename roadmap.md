@@ -917,3 +917,17 @@ Cover and cover-weighted toxin at the end of the run, grazing off -> on:
 (Seed 12 produced no line in either arm.)
 
 Reading: grazing mostly cuts total plant cover (by a third to four fifths), and defended kinds do not systematically take over: cover-weighted toxin rises in two worlds and falls in two. Protection and its growth cost roughly offset at these settings, so plant defence is not selected for in play; it matters only world by world (seed 27, where the few plants left are much more toxic). Seed 23 lost its plants entirely, so with these rates a small, seasonless world can graze its flora to nothing. Rates (RATE 0.12, COST 0.4) are untuned. Note plants do not evolve in play (no descent), so this is differential survival of existing kinds only, and nothing downstream reads the plant layer yet.
+
+## The plant layer feeds the site (FEED, default off; needs FLORA)
+
+A site's standing plant food is pulled toward what the tiles within 6 of it carry: cover (x1.6) plus hanging fruit (x1.5), 30% per ecology step (`FEED`, `siteSupply` in native-flora.ts; diag-philosophy env FEED, FEEDCFG). With this on, the fruit and grazing results finally reach people. Live people at t6144, calendar on, one run each (FEED = plant feed only; FEED+HERB = with grazing; base = no feed, no grazing):
+
+| seed | base | FEED | FEED+HERB |
+|---|---|---|---|
+| 27 | 30 | 46 | 12 |
+| 14 | 39 | 38 | 11 |
+| 20 | 25 | 37 | 13 |
+| 33 | 48 | 22 | 17 |
+| 23 | 14 | 6 | 10 |
+
+The clean comparison is FEED vs FEED+HERB (same wiring): grazing cuts the living population in four of five worlds (by about two thirds in 27, 14 and 20) and raises it slightly in the smallest (23). Feed alone vs base goes both ways (+16, -1, +12, -26, -8), so wiring the plant layer in changes populations but not in one direction: it replaces the site's own plant number, which was gentler in some worlds. Single runs, untuned pull and weights; the population swings are large enough that a world-by-world bootstrap is the next step before reading much into them.
