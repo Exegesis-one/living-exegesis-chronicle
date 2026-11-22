@@ -38,7 +38,7 @@ import { noteThing } from './native-things';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteFirst } from './native-firsts';
 
-export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride' | 'tracking' | 'returning';
+export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride' | 'tracking' | 'returning' | 'trapping' | 'driving';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
@@ -230,13 +230,15 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   }
   e.hunted++; eco.stats.hunts++;
   const dep = (e.depl ??= {}), rel = FORAGE.real && tgt ? relAbundance(w, p.siteId, tgt) : 1, patch = PLACES.on && e.pl ? pickPatch(w, p, e, p.siteId) : -1, seen = FORAGE.real && tgt ? c01(0.15 + 6 * PLACES.GAIN * e.herb * rel * (patch >= 0 ? e.pl![patch]! : 1)) * (1 - (dep[tgt] ?? 0)) : 1;
-  const pHit = (0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen, u0 = r();
-  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), ret: holds(p, 'returning'), patch, pl: patch >= 0 ? (e.pl?.[patch] ?? 1) : 1, atlast: patch >= 0 && !!p.lastPatch && p.lastPatch.site === p.siteId && p.lastPatch.i === patch, lt: lean(w, p, 'tracking'), lr: lean(w, p, 'returning'), psr: patch >= 0 && e.ps ? e.ps[patch]! / Math.max(1e-9, ...e.ps) : 1, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
-  if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012)); if (patch >= 0) { p.lastPatch = { site: p.siteId, i: patch }; if (PLACES.SOCIAL) { const pk = (e.pk ??= Array.from({ length: PLACES.K }, () => 0)); pk[patch] = pk[patch]! + 1; } e.pl![patch] = Math.max(0.05, e.pl![patch]! * (1 - PLACES.THIN)); if (PARA.on && e.pa) { const ld = e.pa[patch]!; PARA.kills++; e.pa[patch] = Math.min(1, ld + PARA.USE); if (r() < PARA.INF * ld) { p.health = c01((p.health ?? 1) - PARA.HARM * ld); delete p.lastPatch; PARA.n++; } } } if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return 0.1 + 1.8 * e.herb; }
+  const trp = HUNTTECH.on && holds(p, 'trapping'), drv = HUNTTECH.on && holds(p, 'driving'), grp = drv ? w.people.filter(q => q.siteId === p.siteId && q.diedAt === undefined && holds(q, 'driving')).length : 0;
+  let trapGain = 0; if (trp && qr) for (let n = 0; n < HUNTTECH.N; n++) if (r() < HUNTTECH.TRAP * seen) { trapGain += HUNTTECH.SHARE * (0.2 + 0.9 * qr.size); e.herb = r4(c01(e.herb - 0.004)); }
+  const pHit = c01((0.3 + 0.4 * man) * (qr ? catchFactor(qr.mobility, mob) : 1) * seen * (trp ? HUNTTECH.TIME : 1) * (drv && grp >= 2 ? 1 + HUNTTECH.DRIVE * Math.min(1, (grp - 1) / (HUNTTECH.GROUP - 1)) * (0.5 + (qr?.mobility ?? 0.5)) : 1)), u0 = r();
+  if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), ret: holds(p, 'returning'), patch, pl: patch >= 0 ? (e.pl?.[patch] ?? 1) : 1, trp, drv, grp, atlast: patch >= 0 && !!p.lastPatch && p.lastPatch.site === p.siteId && p.lastPatch.i === patch, lt: lean(w, p, 'tracking'), lr: lean(w, p, 'returning'), psr: patch >= 0 && e.ps ? e.ps[patch]! / Math.max(1e-9, ...e.ps) : 1, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
+  if (u0 < pHit) { e.herb = r4(c01(e.herb - 0.012 - (drv && grp >= 2 ? HUNTTECH.SCARE : 0))); if (patch >= 0) { p.lastPatch = { site: p.siteId, i: patch }; if (PLACES.SOCIAL) { const pk = (e.pk ??= Array.from({ length: PLACES.K }, () => 0)); pk[patch] = pk[patch]! + 1; } e.pl![patch] = Math.max(0.05, e.pl![patch]! * (1 - PLACES.THIN)); if (PARA.on && e.pa) { const ld = e.pa[patch]!; PARA.kills++; e.pa[patch] = Math.min(1, ld + PARA.USE); if (r() < PARA.INF * ld) { p.health = c01((p.health ?? 1) - PARA.HARM * ld); delete p.lastPatch; PARA.n++; } } } if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return trapGain + (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return trapGain + 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   if (r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }
-  return 0.1;
+  return trapGain + 0.1;
 }
 
 const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) => boolean> = {
@@ -260,11 +262,15 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
   tracking: (_w, s) => SIGN.on && s.hunted >= SIGN_HUNTS && Object.keys(s.sign ?? {}).length > 0,
   // Those who hunted the same ground long enough find that the kind that gave them game once will give it again: they go back to it.
   returning: (_w, s) => RIVAL.on && s.hunted >= SIGN_HUNTS,
+  trapping: (w, s) => HUNTTECH.on && s.hunted >= 30 && s.herb < 0.6 * s.kh && (toolYield(w, 'interlaced') >= 0.2 || toolYield(w, 'tether') >= 0.2),
+  driving: (w, s, id) => HUNTTECH.on && s.hunted >= 40 && w.people.filter(q => q.siteId === id && q.diedAt === undefined).length >= HUNTTECH.GROUP,
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
 export const FIRE = { on: false, p: 0.012 };
-export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning'];
+/** Hunting techniques that need more than a skilled hunter (engine posits, default off; need FORAGE.real). TRAPPING is found where hunting has begun to cost (the herd is below 60% of what the ground carries) and a cord-like tool exists; a trapper sets N traps, each takes game with chance TRAP x what is there to be seen and brings in a share (SHARE) of a kill, and the tending costs TIME of her own hunt. DRIVING is found where GROUP or more people live and have hunted; each holder at the place raises every holder's chance of a kill (DRIVE x (g-1)/(GROUP-1), most against quarry that runs, where a line of people closes the way) but each kill from a drive thins the herd by SCARE more. Nothing says which pays; both spread by the same showing and copying as the other practices. */
+export const HUNTTECH = { on: false, N: 3, TRAP: 0.12, SHARE: 0.45, TIME: 0.75, GROUP: 4, DRIVE: 0.9, SCARE: 0.008 };
+export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning', 'trapping', 'driving'];
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
@@ -280,6 +286,8 @@ const WHY: Record<AccessKind, string> = {
   ride: 'A grazer long herded and big enough to bear weight was got to carry a person, and a place a day away became an hour.',
   herding: 'Those who hunted the same grazers until they ran short kept the young and drove off what hunts them, and the herd grew.',
   returning: 'Those who had taken a beast at some ground went back to that ground and that kind, and not to the one they had not tried.',
+  trapping: 'Where the hunting had grown poorer and cord could be made, snares and fall-traps were set along the paths and left to take beasts while the hunter was elsewhere.',
+  driving: 'Where enough people lived together, they spread out and closed the way, and the beasts that ran were turned onto those who waited.',
   tracking: 'Those who hunted the same ground again and again learned to read what the beasts left of their passing, and went to where it was fresh.',
 };
 
@@ -320,7 +328,7 @@ export function shareSkill(w: NativeCivilization, a: NativePerson, b: NativePers
   if (a.siteId !== b.siteId || !flags.skills) return;
   for (const [t, l] of [[a, b], [b, a]] as const) for (const k of t.skills ?? []) {
     if (holds(l, k) || !hasAccess(w, l.siteId, k)) continue;
-    const po = passOn(w, t, l), bias = COPY.on && (k === 'tracking' || k === 'returning') ? 1 + COPY.BIAS * Math.max(0, huntRate(t) - huntRate(l)) : 1; if (r() < DO_LEARN * (RIVAL.on ? RIVAL.LEARN : 1) * po.mult * bias * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k, po.how, t.id);
+    const po = passOn(w, t, l), bias = COPY.on && (k === 'tracking' || k === 'returning' || k === 'trapping' || k === 'driving') ? 1 + COPY.BIAS * Math.max(0, huntRate(t) - huntRate(l)) : 1; if (r() < DO_LEARN * (RIVAL.on ? RIVAL.LEARN : 1) * po.mult * bias * (0.5 + express(w, l, 'flexibility'))) learnSkill(w, l, k, po.how, t.id);
   }
   for (const q of [a, b]) for (const k of q.skills ?? []) if (hasAccess(w, q.siteId, k)) touch(w, q, skillRef(k), 0.05); // practising it keeps it
 }
