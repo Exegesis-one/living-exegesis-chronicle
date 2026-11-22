@@ -24,6 +24,8 @@ const ADAPT = 0.7;
 export const HERB = { on: false, RATE: 0.12, RADIUS: 10, COST: 0.4, /** what a kind is like to eat; set by native-ecology (importing native-preparation here would make a cycle) */ quality: undefined as ((w: NativeCivilization, id: string) => { toxin: number; fiber: number }) | undefined };
 /** The plant layer feeds the site layer (engine posits, default off; needs FLORA.on): a site's standing plant food is pulled toward what the tiles around it carry, the cover of the kinds there plus the fruit hanging on them, so grazing, seasons and spoilage reach what people and grazers find. Off: the site grows its own plant number, as before. */
 export const FEED = { on: false, PULL: 0.3, R: 6, FRUIT: 1.5, COVER: 1.6 };
+/** Pollination (engine posits, default off): a fruiting kind sets fruit as far as something carried its pollen. The carriers are the small, mobile eaters near the tile (a pressure that falls off with distance), active only when it is warm enough (insects are cold-blooded). How much a kind needs them follows how its lineage mates: carried by vectors (full need), broadcast (little: wind or water), else partial. Nothing says which insect serves which plant; a kind with no carriers near sets only FLOOR of its fruit. */
+export const POLL = { on: false, R: 8, K: 1.2, FLOOR: 0.15, COLD: 0.3, WIDTH: 0.3 };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
 export interface Flora { tick: number; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number> }
 export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, litter: Float32Array.from(f.litter), reach: { ...f.reach }, ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
@@ -94,6 +96,12 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
   for (const k of kinds) { next[k.id] = Float32Array.from(f.ab[k.id]!); seedIn[k.id] = new Float32Array(N); }
   const dx = Math.sin((wx.windDeg + 180) * Math.PI / 180), dy = -Math.cos((wx.windDeg + 180) * Math.PI / 180);
+  let carry: Float32Array | undefined; const act = POLL.on ? c01((((cal ? cal.t : wx.temperature)) - POLL.COLD) / POLL.WIDTH) : 0, need: Record<string, number> = {};
+  if (POLL.on) {
+    carry = new Float32Array(N); const R2 = 2 * POLL.R * POLL.R;
+    for (const e of eaters) { const nd = nodeOf(w, e.id); if (!nd || nd.traits.size >= 0.35 || nd.traits.mobility <= 0.2) continue; const eff = nd.traits.mobility * (0.5 + nd.traits.sensing); for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) carry[i]! += eff * Math.exp(-(dx * dx + dy * dy) / R2); } }
+    for (const k of kinds) { const md = (nodeOf(w, k.id) as any)?.mating?.mode; need[k.id] = md === 'vector' ? 1 : md === 'broadcast' ? 0.15 : 0.4; }
+  }
   let graze: Float32Array | undefined, prot: Record<string, number> = {};
   if (HERB.on) {
     graze = new Float32Array(N); const R2 = 2 * HERB.RADIUS * HERB.RADIUS;
@@ -112,7 +120,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
         if (cal ? cal.t < 0.35 : season === 'winter') v -= a * FLORA.DIE * Math.max(0, p.warm - here.warm - 1.2 * p.width) * 2; // cold only hurts what is colder than it can stand
         else v += FLORA.GROW * fi * a * (1 - total[i]! / cap) - FLORA.DIE * (1 - fi) * a * 0.5;
         const habit = (k.parts as string[]).includes('bud'), root = (k.parts as string[]).includes('store');
-        if (cal ? cal.d > -0.01 && here.warm >= p.warm - p.width : season === 'summer') { if (habit) fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi); }
+        if (cal ? cal.d > -0.01 && here.warm >= p.warm - p.width : season === 'summer') { if (habit) { const pf = carry ? 1 - need[k.id]! * (1 - (POLL.FLOOR + (1 - POLL.FLOOR) * (1 - Math.exp(-POLL.K * carry[i]! * act)))) : 1; fr[i]! = Math.min(1, fr[i]! + 0.4 * a * fi * pf); } }
         if (cal ? (cal.d < -0.01 || fr[i]! >= 1) : season === 'autumn') { // fruit ripens and falls; the plant sheds litter and stores
           const crop = fr[i]!; if (crop > 0.01) { disperse(w, m, f, k.id, i, crop * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); fr[i]! = 0; }
           if (!habit) disperse(w, m, f, k.id, i, a * fi * 0.15 * FLORA.SEEDING, wx, dx, dy, eaters, seedIn[k.id]!, tick); // plants without fruit shed bare seed
