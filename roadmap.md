@@ -1011,3 +1011,10 @@ Plan: (a) interaction layer = pairwise sign ledger + read-time relationship clas
 - Seeds 20, 2, 19, 9, NECTAR 0 vs 0.3: pollination pairs exist in only 1 of 4 worlds (seed 20). There 107 service pairs become 75 mutualism + 32 service (nectar below the zero threshold). Live population and flora mix unchanged (live 13 vs 13; shannon 0.601 both). Other worlds identical, since they have no eligible carriers.
 - Reading: the relationship type is now readable and flips with a plant-side payment, but carriers are rare (small, mobile eaters needed), and nothing yet feeds back on the carrier's population, so this shows classification, not selection.
 - Idea logged: affordance census. Cross every substrate resource/gradient with operations (harvest, store, time-shift, relocate, defend, hide, deceive, steal, trade, farm, engineer, parasitise, partner); cull by what the IAS values allow and by what a read-time classifier can detect; in runs, report cells with an unused resource and no exploiter as niche gaps.
+
+## Affordance grid (`scripts/affordance-grid.ts`, offline, changes nothing)
+- 41 resource x operation cells, each with a gate on the world's IAS/calendar values (posits stated beside it), an engine status (built/partial/none) and how it could be detected (ledger/trace/census).
+- Over seeds 1-40: 8 built, 7 partial, 26 none. A world has 25-36 open cells (mean 30.6), of which about 22.6 are not built; 38 of 40 worlds have a distinct open set.
+- World-specific cells: fire (25% of worlds, thin-gaseous posit), salt (20%), vent chemosynthesis (18%), flare-pulse feeding (25%), gut symbionts (28%), homing (30%), hibernation (38%), aquatic (45%).
+- Largest gaps open everywhere: mimicry/cheating, stand farming, refuges, bodyguards, bait lures, poison on prey, animal helpers, herding, scavenging, parasite lineage pairs, caching, calendar indicator reading.
+- Caveat: the cell list and gates are hand-written posits; "open" means the substrate does not forbid it, not that it will emerge.
