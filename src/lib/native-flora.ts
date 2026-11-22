@@ -175,3 +175,32 @@ export function siteSupply(w: NativeCivilization, siteId: string): { cover: numb
   }
   return n ? { cover: cover / n, fruit: fruit / n } : { cover: 0, fruit: 0 };
 }
+
+/**
+ * Niche census (read-only instrument, no switch needed): which lineages exist and which standing resources nothing is using.
+ * A resource counts as unused where it stands and no lineage that could take it is in reach (the same reach the dynamics use).
+ */
+export function censusReport(w: NativeCivilization) {
+  const f = w.flora, m = mapOf(w), nodes = w.descent.radiation.nodes.filter(n => n.extinctAt === undefined);
+  const byNiche: Record<string, number> = {}; for (const n of nodes) byNiche[n.niche] = (byNiche[n.niche] ?? 0) + 1;
+  const ing = nodes.filter(n => n.niche === 'ingestor'), tr = (n: typeof nodes[number]) => n.traits;
+  const sessile = ing.filter(n => tr(n).mobility <= 0.2), carriers = ing.filter(n => tr(n).size < 0.35 && tr(n).mobility > 0.2), large = ing.filter(n => tr(n).size >= 0.35 && tr(n).mobility > 0.2);
+  const out: Record<string, unknown> = { niches: byNiche, ingestors: { total: ing.length, sessile: sessile.length, smallMobile: carriers.length, largeMobile: large.length, sessileIds: sessile.map(n => ({ id: n.id, ingestion: +tr(n).ingestion.toFixed(2), size: +tr(n).size.toFixed(2), pop: n.population })).slice(0, 5) } };
+  if (!f) return out;
+  const N = m.w * m.h, ids = Object.keys(f.ab), eaters = m.kinds.filter(k => k.niche === 'ingestor'), sites = m.sites;
+  const near = (i: number, pts: { tx: number; ty: number }[], r: number) => { const x = i % m.w, y = (i / m.w) | 0; return pts.some(p => (p.tx - x) ** 2 + (p.ty - y) ** 2 <= r * r); };
+  let land = 0, cover = 0, ungrazed = 0, litterTiles = 0, litter = 0, fruit = 0, fruitFar = 0;
+  for (let i = 0; i < N; i++) {
+    if (m.sea[i]) continue; land++;
+    let c = 0, fr = 0; for (const id of ids) { c += f.ab[id]![i]!; fr += f.fruit[id]?.[i] ?? 0; }
+    if (c > 0.05) { cover++; if (!near(i, eaters, 2 * HERB.RADIUS)) ungrazed++; }
+    if (f.litter[i]! > 0.05) litterTiles++; litter += f.litter[i]!;
+    fruit += fr; if (fr > 0.02 && !near(i, sites, FEED.R)) fruitFar += fr;
+  }
+  out.resources = {
+    land, plantCoverShare: +(cover / land).toFixed(3), coverBeyondAnyGrazer: +(ungrazed / Math.max(1, cover)).toFixed(3),
+    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0,
+    fruitPerLandTile: +(fruit / land).toFixed(4), fruitBeyondAnySite: +(fruitFar / Math.max(1e-9, fruit)).toFixed(3),
+  };
+  return out;
+}

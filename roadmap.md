@@ -1018,3 +1018,9 @@ Plan: (a) interaction layer = pairwise sign ledger + read-time relationship clas
 - World-specific cells: fire (25% of worlds, thin-gaseous posit), salt (20%), vent chemosynthesis (18%), flare-pulse feeding (25%), gut symbionts (28%), homing (30%), hibernation (38%), aquatic (45%).
 - Largest gaps open everywhere: mimicry/cheating, stand farming, refuges, bodyguards, bait lures, poison on prey, animal helpers, herding, scavenging, parasite lineage pairs, caching, calendar indicator reading.
 - Caveat: the cell list and gates are hand-written posits; "open" means the substrate does not forbid it, not that it will emerge.
+
+## Niche census (`censusReport`, `CENSUS=1` in diag-philosophy; read-only)
+8 worlds (14 19 2 20 24 27 5 9), HERB+POLL+FEED+CALENDAR on:
+- Sessile ingestors (mobility <= 0.2; carnivorous-plant analogue) exist in 4/8 worlds (1, 3, 3, 1 lineages), all large-bodied with full ingestion. Small mobile eaters (pollinator-eligible under my posit size<0.35, mobility>0.2) exist in only 2/8 (14 and 1 lineages). So the carnivorous-plant idea can be tested without a descent change; pollinators are rare because the carrier test is a narrow posit.
+- Unused standing resources: plant cover outside any grazer's reach is 64-99% in 6/8 worlds (0.14 and 0.24 in the two sparse-cover worlds); litter covers 0.6-62% of land with 1-9 recyclers in every world but nothing in the engine uses it; 23-54% of fruit mass lies beyond any site's reach in 4 worlds.
+- Decision logged: do not tune IAS draws toward more pollinators (fitting). Widen the carrier test instead (any mobile eater that visits plants, carry scaled by smallness) behind a switch, and treat world differences in carriers as real. Any IAS sweep is reported as a property of worlds, not tuned.
