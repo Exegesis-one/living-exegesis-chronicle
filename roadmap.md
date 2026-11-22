@@ -931,3 +931,7 @@ A site's standing plant food is pulled toward what the tiles within 6 of it carr
 | 23 | 14 | 6 | 10 |
 
 The clean comparison is FEED vs FEED+HERB (same wiring): grazing cuts the living population in four of five worlds (by about two thirds in 27, 14 and 20) and raises it slightly in the smallest (23). Feed alone vs base goes both ways (+16, -1, +12, -26, -8), so wiring the plant layer in changes populations but not in one direction: it replaces the site's own plant number, which was gentler in some worlds. Single runs, untuned pull and weights; the population swings are large enough that a world-by-world bootstrap is the next step before reading much into them.
+
+### Replication of the grazing effect on people (10 worlds)
+
+FEED vs FEED+HERB, live people at t6144, one run each (seeds 12, 3 and 9 left no t6144 line and are excluded): 27 46->12, 14 38->11, 20 37->13, 33 22->17, 23 6->10, 24 18->8, 5 27->23, 2 48->15, 21 11->7, 13 33->37. Mean change -13.3 people, world-bootstrap 95% CI [-22.4, -4.8]; down in 8 of 10. The effect holds: grazing the plant layer lowers the population it can carry. Rates untuned; some worlds are small (6 to 11 live), so counts there are noisy.
