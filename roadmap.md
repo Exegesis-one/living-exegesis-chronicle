@@ -968,3 +968,14 @@ Cumulative stages (ladder.sh): 0 base ALL; 1 + patchy descent (PATCH, DANGER, SE
 Step changes: calendar +2, feed +12, grazing -17.8, pollination -9.3, practices +11.0, parasites -3.3; everything-on vs base -9. Mean fruit on the map falls from 24 (stage 0) to 4 at stage 4 and stays. Practice holders (tracking/returning) appear at stage 6: about 18 and 16 holding in seeds 14, 24, 27 (seed 20: 8 and 9 at stage 6, none at stage 7). Mean health stays 0.87 to 0.95 everywhere.
 
 Reading: nothing crashes and no world dies out with every switch on, so the combined stack is runnable. Grazing is the strongest single drain (it takes about 90% of the standing fruit in these worlds), pollination adds a smaller drain, and the practice layers give back about as much as pollination takes. Parasites cost about 3 people. This is one run per cell on 4 worlds: differences of under about 10 people are inside the run-to-run swing seen earlier (and the stage 2 vs 3 step reuses identical fruit, so the plant feed's +12 is population only), so read the order of the big steps, not the small ones. Not yet done: more seeds and a bootstrap; testing whether the practice recovery is real or the small populations recovering from a trough.
+
+## Plants near their own kind (STAND, default off): the plant side of parasites
+
+Enemies build up where a kind is dense (its own cover on the tile and its four neighbours): they kill adults there at RATE .25 x cover x neighbourhood density, and seedlings at G 1.0 x that density (cap .9), so seed that lands away from its parent does better. After the Janzen-Connell idea (contested in the literature; labelled a posit). Calendar and plant feed on, 8 worlds, STAND off vs on, one run each, end of run:
+
+- Per-tile Shannon diversity of kinds (tiles with cover): +0.40 [+0.29, +0.53], up in 8 of 8 (e.g. seed 14 0.36 -> 1.14, seed 5 0.10 -> 0.33).
+- Dominance (share of the commonest kind per tile): -0.19 [-0.24, -0.13], down in 8 of 8 (seed 14 0.87 -> 0.54).
+- Total plant cover: -0.038 [-0.060, -0.020], down in 8 of 8 (about 10 to 20 percent less ground cover).
+- Living people: -2.6 [-6.6, +1.9] (down in 6 of 8), not distinguishable from noise except one world: seed 12 fell from 9 to 1 alive (its cover fell from 0.135 to 0.028).
+
+Reading: this is the first clean emergent-diversity result in the plant layer: a density-dependent enemy, applied to every kind alike, turns near-monocultures (dominance 0.87 to 0.96) into mixed stands (0.5 to 0.85) in every world. The price is less total cover, and in a world where plants are already thin (seed 12) it can starve the people. One run per cell; rates untuned.
