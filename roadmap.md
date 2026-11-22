@@ -942,3 +942,11 @@ The clean comparison is FEED vs FEED+HERB (same wiring): grazing cuts the living
 ### Replication of the grazing effect on people (10 worlds)
 
 FEED vs FEED+HERB, live people at t6144, one run each (seeds 12, 3 and 9 left no t6144 line and are excluded): 27 46->12, 14 38->11, 20 37->13, 33 22->17, 23 6->10, 24 18->8, 5 27->23, 2 48->15, 21 11->7, 13 33->37. Mean change -13.3 people, world-bootstrap 95% CI [-22.4, -4.8]; down in 8 of 10. The effect holds: grazing the plant layer lowers the population it can carry. Rates untuned; some worlds are small (6 to 11 live), so counts there are noisy.
+
+## Pollination (POLL, default off)
+
+A fruiting kind sets fruit as far as carriers are near: small (size < .35), mobile (> .2) eaters, weighted by mobility x (.5 + sensing), pressure falling with distance (R 8), active only when warm (insects: activity rises from temperature .3 to .6). The kind's need follows its lineage's mating mode (vector 1, broadcast .15, else .4); with no carriers it sets FLOOR (.15) of its fruit. One run each, calendar and plant feed on.
+
+Mean fruit with pollination vs without (where a no-pollination run was recorded): seed 27 61.8 -> 42.0, 14 25.8 -> 24.9, 23 4.4 -> 2.9, 33 4.7 -> 3.3. Others with pollination only: 20 10.8, 24 16.3, 5 4.4, 2 12.2, 21 16.9, 13 5.6. Live people against the plant-feed-only runs: 27 46->36, 14 38->23, 20 37->34, 33 22->10, 23 6->24, 24 18->31, 5 27->29, 2 48->28, 21 11->13, 13 33->25; mean -3, no consistent direction.
+
+Reading: pollination takes about a third off the fruit supply in the worlds where it was measured, and the carrier field is plentiful enough that it rarely collapses fruit; its effect on people is within the noise of single runs. The mechanism is in place (warm-gated, mating-mode need), but it is not yet shown to bite: no world has a pollinator shortage. Next: look for worlds where small mobile eaters are rare or absent, and the flare-year mismatch.
