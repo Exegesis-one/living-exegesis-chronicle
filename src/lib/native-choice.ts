@@ -6,6 +6,7 @@
 //   health    - how well they are
 //   vigor     - size and manipulation: what a body can do (disposition, so a life's early stress shows)
 //   fame      - acclaim won by hard journeys and the tales told of them (native-acclaim.ts)
+//   repute    - how far the people around them believe they keep the customs (native-repute.ts; 0.5 where REPUTE is off)
 //   symmetry  - 1 minus the developmental noise they carry: mean |plastic|, the early perturbations of this life (how steadily they grew)
 // Drawn-to = the preference-weighted mean of the candidate's cues (0..1). It scales the chance two who are warm to each other bond, and
 // how much a held person values a newcomer over the bond she has; warmth is still what makes the first move (native-kinship.ts).
@@ -13,10 +14,11 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { copyError, disposition } from './native-temperament';
 import { standingOf } from './native-power';
 import { fameNow } from './native-acclaim';
+import { reputeOf } from './native-repute';
 import { hash } from './library';
 
 export const CHOICE = { on: false, LEAN: 0.8 };
-export const CUES = ['standing', 'health', 'vigor', 'fame', 'symmetry'] as const;
+export const CUES = ['standing', 'health', 'vigor', 'fame', 'symmetry', 'repute'] as const;
 export type Cue = typeof CUES[number];
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (tag: string) => (hash(tag) % 100000) / 100000;
@@ -31,7 +33,7 @@ export function prefsOf(w: NativeCivilization, p: NativePerson, depth = 0): numb
 /** What can be seen of someone, each 0..1. */
 export function cuesOf(w: NativeCivilization, p: NativePerson): Record<Cue, number> {
   const noise = p.plastic?.length ? p.plastic.reduce((s, x) => s + Math.abs(x), 0) / p.plastic.length : 0;
-  return { standing: c01(standingOf(w, p)), health: c01(p.health ?? 1), vigor: c01(disposition(p, 'size') * 0.5 + disposition(p, 'manipulation') * 0.5), fame: c01(fameNow(w, p) * 2), symmetry: c01(1 - noise * 5) };
+  return { standing: c01(standingOf(w, p)), health: c01(p.health ?? 1), vigor: c01(disposition(p, 'size') * 0.5 + disposition(p, 'manipulation') * 0.5), fame: c01(fameNow(w, p) * 2), repute: reputeOf(w, p), symmetry: c01(1 - noise * 5) };
 }
 /** How drawn x is to y (0..1): her weights over his cues. */
 export function drawn(w: NativeCivilization, x: NativePerson, y: NativePerson): number {

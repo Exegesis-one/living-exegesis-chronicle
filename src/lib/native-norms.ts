@@ -13,6 +13,7 @@ import { grudgeOf } from './native-grievance';
 import { standingOf } from './native-power';
 import { held } from './native-desire';
 import { ACCLAIM, acclaimTo } from './native-acclaim';
+import { REPUTE, show, slack } from './native-repute';
 
 export const NORMS = { on: false, DURK: true, BOEHM: true, EVERY: 8, GAIN: 0.08, COALITION: 3, SHARE: 0.25, LEVEL: 0.3, GIVE: 0.3, NEEDY: 0.4, GRUDGE: 0.1, FAME: 0.05 };
 export const NSTATS = { passes: 0, complaints: 0, durk: 0, boehm: 0, gifts: 0, giftSum: 0, forced: 0, held: 0 };
@@ -35,7 +36,7 @@ export function stepNorms(w: NativeCivilization, tick: number) {
       if (complainers.length) {
         const cohe = complainers.reduce((t, q) => t + express(w, q, 'cohesion'), 0) / complainers.length, share = complainers.length / here.length;
         let gain = 0;
-        if (NORMS.DURK && complainers.length >= 2) { gain += NORMS.GAIN * share * (0.4 + cohe); NSTATS.durk++; }
+        if (NORMS.DURK && complainers.length >= 2) { for (const q of complainers) show(w, q, REPUTE.VOICE, true); gain += NORMS.GAIN * share * (0.4 + cohe); NSTATS.durk++; }
         const mineStand = complainers.reduce((t, q) => t + standingOf(w, q), 0) / complainers.length;
         if (NORMS.BOEHM && complainers.length >= NORMS.COALITION && share >= NORMS.SHARE && standingOf(w, top) > mineStand) {
           // the coalition makes the dominant holder give, whatever he would have done
@@ -53,9 +54,9 @@ export function stepNorms(w: NativeCivilization, tick: number) {
     if (n && n.strength > 0.05) for (const h of holders) {
       const heed = (express(w, h, 'cohesion') + express(w, h, 'memory')) / 2, over = (h.store ?? 0) - mean, give = NORMS.GIVE * n.strength * heed * over, to = [...needy].sort((a, b) => (a.store ?? 0) - (b.store ?? 0))[0];
       held(h, 'goods', 0.05 * n.strength * (1 - heed)); NSTATS.held++;
-      if (!to || give <= 0.01) continue;
+      if (!to || give <= 0.01) { if (to && n.strength > 0.1) slack(h); continue; }
       h.store = (h.store ?? 0) - give; to.store = (to.store ?? 0) + give; NSTATS.gifts++; NSTATS.giftSum += give;
-      n.legit = { gave: (n.legit?.gave ?? 0) + 1, forced: n.legit?.forced ?? 0 };
+      n.legit = { gave: (n.legit?.gave ?? 0) + 1, forced: n.legit?.forced ?? 0 }; show(w, h, REPUTE.ACT * Math.min(2, give));
       if (ACCLAIM.on) acclaimTo(w, to, h, NORMS.FAME * give);
     }
   }

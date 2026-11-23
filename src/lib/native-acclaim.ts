@@ -6,6 +6,7 @@
 // A person driven this way (a) risks more: a leg told to be harmful puts them off less, (b) tells a larger tale (the boast grows with the drive and so does the cap on it),
 // and (c) gains fame from legs walked and from tales told of them that others hear; fame adds to standing (WEIGHT) and fades (KEEP).
 import type { NativeCivilization, NativePerson } from './native-civilization';
+import { REPUTE, reputeOf, show } from './native-repute';
 
 export const ACCLAIM = { on: false, K: 1, DARE: 1, FAME: 0.3, WEIGHT: 0.4, /** share of fame kept per tick */ KEEP: 0.995,
   /** Acclaim is given by someone to someone (off: it is just added to the subject). On: it is remembered as an audience, and a giver gives more the more of the people near them already acclaim the subject (prestige-biased copying, Henrich & Gil-White). */ AUDIENCE: false, PRESTIGE: 1, WINDOW: 1200,
@@ -36,13 +37,13 @@ export function stepTribute(w: NativeCivilization, tick: number) {
   const by = new Map<string, NativePerson[]>(); for (const p of w.people) if (p.diedAt === undefined && p.store !== undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const here of by.values()) {
     if (here.length < 4) continue; const mean = here.reduce((t, p) => t + (p.store ?? 0), 0) / here.length;
-    const star = here.reduce((b, p) => (fameNow(w, p) > fameNow(w, b) ? p : b), here[0]!); if (fameNow(w, star) < 0.02) continue;
+    const worth = (p: NativePerson) => fameNow(w, p) * (REPUTE.on ? 0.5 + reputeOf(w, p) : 1), star = here.reduce((b, p) => (worth(p) > worth(b) ? p : b), here[0]!); if (fameNow(w, star) < 0.02) continue;
     for (const g of here) {
       if (g.id === star.id || (g.store ?? 0) <= Math.max(1, 1.2 * mean)) continue;
       const give = ACCLAIM.TRIB * ((g.store ?? 0) - mean) * Math.min(1, fameNow(w, star) * 4); if (give < 0.01) continue;
       g.store = (g.store ?? 0) - give; star.store = (star.store ?? 0) + give; g.tribOut = (g.tribOut ?? 0) + give; star.tribIn = (star.tribIn ?? 0) + give; STATS.tribute++; STATS.tributeSum += give;
       const aff = (w.affinity ??= {}); aff[`${g.id}>${star.id}`] = (aff[`${g.id}>${star.id}`] ?? 0) + 0.05 * give;
-      acclaimTo(w, g, star, 0.01 * give);
+      acclaimTo(w, g, star, 0.01 * give); show(w, g, REPUTE.ACT * Math.min(2, give * 4));
     }
   }
 }
