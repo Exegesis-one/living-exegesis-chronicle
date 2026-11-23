@@ -9,7 +9,7 @@ export const INTERACT = { on: false, /** effects below this share of the largest
 
 /** channel -> accumulated effect on each partner, per ordered pair "actor>subject" (actor = the animal lineage, subject = the plant lineage) */
 /** channels measured in the same currency are netted before the pair is classified */
-export const UNIT: Record<string, string> = { pollination: 'fruit', nectar: 'fruit', grazing: 'biomass' };
+export const UNIT: Record<string, string> = { pollination: 'fruit', nectar: 'fruit', grazing: 'biomass', carbon: 'nutrient', mycorrhiza: 'nutrient', decomposition: 'nutrient' };
 export type Ledger = Record<string, { actor: number; subject: number; n: number }>;
 
 export const record = (led: Ledger | undefined, actor: string, subject: string, channel: string, onActor: number, onSubject: number): void => {

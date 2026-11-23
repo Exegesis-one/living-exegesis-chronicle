@@ -32,8 +32,10 @@ export const STAND = { on: false, RATE: 0.25, G: 1.0 };
 export const FLORA = { on: false, GROW: 0.35, DIE: 0.25, SEEDING: 0.5, DECAY: 0.6, LITTER: 0.02 };
 /** Decomposers (engine posits, default off; needs FLORA.on): litter does not fertilise the ground by itself. A recycler lineage breaks it down within R tiles of where it lives (plus a background rate from weather alone); what it frees is humus, which is what fertilises. BASE and REACH are per-step shares of the litter on a tile; wet and warm ground works faster; with CALENDAR on the rate scales with the world's own decay rate (rapid weathering faster, glass-static slower). YIELD is the share of what is broken down that returns as humus; the rest is what the recycler lives on. LEACH is humus lost each step. */
 export const DECOMP = { on: false, BASE: 0.01, REACH: 0.12, R: 8, YIELD: 0.8, LEACH: 0.995, WEATHER: 0.995 };
-export interface Flora { tick: number; humus?: Float32Array; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number>; /** interaction ledger (interactions.ts) */ ix?: Ledger }
-export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, humus: f.humus && Float32Array.from(f.humus), litter: Float32Array.from(f.litter), reach: { ...f.reach }, ix: f.ix && JSON.parse(JSON.stringify(f.ix)), ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
+/** Fungal network (engine posits, default off; needs FLORA.on and DECOMP.on). Mycelium is seeded around the recycler lineages (INOC per step by their reach), spreads to neighbouring ground (SPREAD), grows on the litter and humus there where it is wet and warm (G) and dies back (DIE). Where it stands it (a) breaks litter down as if a recycler were there (D), (b) carries humus between the tiles it joins, from rich to poor, in proportion to the thinner of the two stands (T), and (c) takes a share of the plant's growth as the price (COST). Plants thus gain where the network feeds them and lose where it only draws on them; that is read from the ledger, not assigned. Benefit is counted in humus and cost in growth, one for one (posit). */
+export const FUNG = { on: false, G: 0.5, DIE: 0.05, SPREAD: 0.15, INOC: 0.02, T: 0.3, COST: 0.15, D: 1.0 };
+export interface Flora { tick: number; myc?: Float32Array; humus?: Float32Array; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number>; /** interaction ledger (interactions.ts) */ ix?: Ledger }
+export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, humus: f.humus && Float32Array.from(f.humus), myc: f.myc && Float32Array.from(f.myc), litter: Float32Array.from(f.litter), reach: { ...f.reach }, ix: f.ix && JSON.parse(JSON.stringify(f.ix)), ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
 
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
@@ -101,7 +103,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   const next: Record<string, Float32Array> = {}, seedIn: Record<string, Float32Array> = {};
   for (const k of kinds) { next[k.id] = Float32Array.from(f.ab[k.id]!); seedIn[k.id] = new Float32Array(N); }
   const dx = Math.sin((wx.windDeg + 180) * Math.PI / 180), dy = -Math.cos((wx.windDeg + 180) * Math.PI / 180);
-  const DC = DECOMP.on, IX = INTERACT.on, cwe: Record<string, Float32Array> = {}, gwe: Record<string, Float32Array> = {}; if (IX) f.ix ??= {};
+  const DC = DECOMP.on, FG = DC && FUNG.on, IX = INTERACT.on, cwe: Record<string, Float32Array> = {}, gwe: Record<string, Float32Array> = {}; if (IX) f.ix ??= {};
   let carry: Float32Array | undefined; const act = POLL.on ? c01((((cal ? cal.t : wx.temperature)) - POLL.COLD) / POLL.WIDTH) : 0, need: Record<string, number> = {};
   if (POLL.on) {
     carry = new Float32Array(N); const R2 = 2 * POLL.R * POLL.R;
@@ -110,8 +112,8 @@ export function stepFlora(w: NativeCivilization, tick: number) {
   }
   let rfield: Float32Array | undefined; const rwe: Record<string, Float32Array> = {};
   if (DC) {
-    f.humus ??= new Float32Array(N); rfield = new Float32Array(N); const R2 = 2 * DECOMP.R * DECOMP.R;
-    for (const e of m.kinds.filter(k => k.niche === 'recycler')) { const rw = IX ? (rwe[e.id] = new Float32Array(N)) : undefined; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) { const g = Math.exp(-(dx * dx + dy * dy) / R2); rfield[i]! += g; if (rw) rw[i] = g; } } }
+    f.humus ??= new Float32Array(N); if (FG) f.myc ??= new Float32Array(N); rfield = new Float32Array(N); const R2 = 2 * DECOMP.R * DECOMP.R;
+    for (const e of m.kinds.filter(k => k.niche === 'recycler')) { const rw = (IX || FG) ? (rwe[e.id] = new Float32Array(N)) : undefined; for (let i = 0; i < N; i++) { const dx = (i % m.w) - e.tx, dy = ((i / m.w) | 0) - e.ty; if (dx * dx + dy * dy < 4 * R2) { const g = Math.exp(-(dx * dx + dy * dy) / R2); rfield[i]! += g; if (rw) rw[i] = g; } } }
   }
   let graze: Float32Array | undefined, prot: Record<string, number> = {};
   if (HERB.on) {
@@ -142,6 +144,7 @@ export function stepFlora(w: NativeCivilization, tick: number) {
       }
       if (STAND.on) v -= STAND.RATE * a * kin;
       if (cal) fr[i]! *= 1 - rot; // fruit spoils at the world's own decay rate
+      if (FG && f.myc![i]! > 0.01 && a > 0) { const c = FUNG.COST * f.myc![i]! * a * fi * FLORA.GROW; v -= c; if (IX) for (const id in rwe) { const sh = rfield![i]! > 1e-3 ? rwe[id]![i]! / rfield![i]! : 1 / Math.max(1, Object.keys(rwe).length); record(f.ix, id, k.id, 'carbon', c * sh, -c * sh); } }
       if (graze) { if (IX && graze[i]! > 0) { const L = HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; if (L > 0) for (const id in gwe) record(f.ix, id, k.id, 'grazing', L * gwe[id]![i]! / graze[i]!, -(L * gwe[id]![i]! / graze[i]!)); } v -= HERB.RATE * Math.min(2, graze[i]!) * (1 - prot[k.id]!) * a; v -= FLORA.GROW * HERB.COST * prot[k.id]! * a * fi; }
       nx[i] = c01(v);
     }
@@ -151,9 +154,21 @@ export function stepFlora(w: NativeCivilization, tick: number) {
     const tw = cal ? cal.t : wx.temperature, speed = cal ? calendarOf(w.descent.seed).rot / 0.2 : 1, hu = f.humus!;
     for (let i = 0; i < N; i++) {
       if (m.sea[i]) continue; const L = f.litter[i]!; if (L <= 0 && hu[i]! <= 0) continue;
-      const rate = c01((DECOMP.BASE + DECOMP.REACH * Math.min(2, rfield![i]!)) * speed * m.wet[i]! * c01(tw + 0.2)), moved = L * rate;
+      const rate = c01((DECOMP.BASE + DECOMP.REACH * Math.min(2, rfield![i]! + (FG ? FUNG.D * f.myc![i]! : 0))) * speed * m.wet[i]! * c01(tw + 0.2)), moved = L * rate;
       f.litter[i]! = (L - moved) * DECOMP.WEATHER; hu[i]! = Math.min(1, (hu[i]! + moved * DECOMP.YIELD) * DECOMP.LEACH);
       if (IX && moved > 0 && rfield![i]! > 0) { let tot = 0; for (const k of kinds) tot += f.ab[k.id]![i]!; for (const id in rwe) { const sh = rwe[id]![i]! / rfield![i]!, taken = moved * (1 - DECOMP.YIELD) * sh; for (const k of kinds) { const cs = tot > 0 ? f.ab[k.id]![i]! / tot : 0; if (cs > 0) record(f.ix, id, k.id, 'decomposition', taken * cs, moved * DECOMP.YIELD * sh * cs); } } }
+    }
+    if (FG) {
+      const my = f.myc!, nm = new Float32Array(N), dh = new Float32Array(N), nrec = Math.max(1, Object.keys(rwe).length);
+      for (let i = 0; i < N; i++) {
+        if (m.sea[i]) continue; const x = i % m.w; let nb = 0, c = 0;
+        if (x > 0 && !m.sea[i - 1]) { nb += my[i - 1]!; c++; } if (x < m.w - 1 && !m.sea[i + 1]) { nb += my[i + 1]!; c++; } if (i >= m.w && !m.sea[i - m.w]) { nb += my[i - m.w]!; c++; } if (i + m.w < N && !m.sea[i + m.w]) { nb += my[i + m.w]!; c++; }
+        const v0 = my[i]! + (c ? FUNG.SPREAD * (nb / c - my[i]!) : 0), food = c01((f.litter[i]! + hu[i]!) * 4), g = FUNG.G * food * m.wet[i]! * c01(tw + 0.2);
+        nm[i] = c01(v0 + g * (1 - v0) - FUNG.DIE * v0 + FUNG.INOC * Math.min(1, rfield![i]!));
+        const right = x < m.w - 1 && !m.sea[i + 1] ? i + 1 : -1, down = i + m.w < N && !m.sea[i + m.w] ? i + m.w : -1;
+        for (const j of [right, down]) if (j >= 0) { const fl = FUNG.T * Math.min(my[i]!, my[j]!) * (hu[i]! - hu[j]!) / 2; dh[i]! -= fl; dh[j]! += fl; }
+      }
+      for (let i = 0; i < N; i++) { f.myc![i] = nm[i]!; if (dh[i] !== 0) { hu[i]! = Math.max(0, hu[i]! + dh[i]!); if (IX && Math.abs(dh[i]!) > 1e-5) { let tot = 0; for (const k of kinds) tot += f.ab[k.id]![i]!; if (tot > 0) for (const id in rwe) { const sh = rfield![i]! > 1e-3 ? rwe[id]![i]! / rfield![i]! : 1 / nrec; for (const k of kinds) { const cs = f.ab[k.id]![i]! / tot; if (cs > 0) record(f.ix, id, k.id, 'mycorrhiza', 0, dh[i]! * sh * cs); } } } } }
     }
   } else for (let i = 0; i < N; i++) f.litter[i]! *= 0.98;
   if (FRUIT_PROBE.on) { let t = 0; for (const k of kinds) { const fr = f.fruit[k.id]!; for (let i = 0; i < N; i++) t += fr[i]!; } FRUIT_PROBE.log.push([tick, t]); }
@@ -196,7 +211,7 @@ export function siteSupply(w: NativeCivilization, siteId: string): { cover: numb
  * A resource counts as unused where it stands and no lineage that could take it is in reach (the same reach the dynamics use).
  */
 /** Humus and litter on land, mean per tile (instrument). */
-export function soilReport(w: NativeCivilization) { const f = w.flora, m = mapOf(w); if (!f) return undefined; let n = 0, l = 0, h = 0; for (let i = 0; i < m.w * m.h; i++) { if (m.sea[i]) continue; n++; l += f.litter[i]!; h += f.humus?.[i] ?? 0; } return { litter: +(l / n).toFixed(4), humus: +(h / n).toFixed(4) }; }
+export function soilReport(w: NativeCivilization) { const f = w.flora, m = mapOf(w); if (!f) return undefined; let n = 0, l = 0, h = 0, my = 0, net = 0, hs = 0, h2 = 0; for (let i = 0; i < m.w * m.h; i++) { if (m.sea[i]) continue; n++; l += f.litter[i]!; const x = f.humus?.[i] ?? 0; h += x; h2 += x * x; if ((f.myc?.[i] ?? 0) > 0.05) net++; my += f.myc?.[i] ?? 0; } hs = Math.sqrt(Math.max(0, h2 / n - (h / n) ** 2)); return { litter: +(l / n).toFixed(4), humus: +(h / n).toFixed(4), humusSd: +hs.toFixed(4), mycelium: +(my / n).toFixed(4), networkShare: +(net / n).toFixed(3) }; }
 
 export function censusReport(w: NativeCivilization) {
   const f = w.flora, m = mapOf(w), nodes = w.descent.radiation.nodes.filter(n => n.extinctAt === undefined);
