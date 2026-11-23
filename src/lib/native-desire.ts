@@ -9,7 +9,7 @@ import { standingOf } from './native-power';
 
 export type Desire = 'mate' | 'goods' | 'revenge' | 'standing' | 'belong';
 export const DESIRES: Desire[] = ['mate', 'goods', 'revenge', 'standing', 'belong'];
-export const DESIRE = { PENT: 0.5, HOLD: 0.06, FADE: 0.97 };
+export const DESIRE = { PENT: 0.5, HOLD: 0.06, FADE: 0.97, /** Off: desire is held only when a rare deed roll lands in the sliver the place's restraint covers (never, in measured runs). On: each step the leading desire builds by HOLD x its want x what her place holds against its deed. */ CONTINUOUS: false };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 export type Wants = Record<Desire, number>;
 /** Her desires now. `here` is those at her place. Cheap: a few passes over them. */
@@ -29,6 +29,7 @@ export const pullOf = (p: NativePerson, wants: Wants): Wants => Object.fromEntri
 /** The desire that leads now. */
 export const leadOf = (p: NativePerson, wants: Wants): Desire => { const pl = pullOf(p, wants); return DESIRES.reduce((b, d) => (pl[d] > pl[b] ? d : b), DESIRES[0]!); };
 /** A desire that led but was held back builds; one that is acted is eased. */
-export function held(p: NativePerson, d: Desire, amount: number) { p.pent = { ...(p.pent ?? {}), [d]: c01((p.pent?.[d] ?? 0) + amount) }; }
+export const HELD: Record<string, { n: number; sum: number }> = {};
+export function held(p: NativePerson, d: Desire, amount: number) { const h = (HELD[d] ??= { n: 0, sum: 0 }); h.n++; h.sum += amount; p.pent = { ...(p.pent ?? {}), [d]: c01((p.pent?.[d] ?? 0) + amount) }; }
 export function eased(p: NativePerson, d: Desire) { if (p.pent?.[d]) p.pent[d] = p.pent[d]! * 0.3; }
 export function fadePent(p: NativePerson) { if (!p.pent) return; for (const d of DESIRES) if (p.pent[d]) { p.pent[d]! *= DESIRE.FADE; if (p.pent[d]! < 0.01) delete p.pent[d]; } }

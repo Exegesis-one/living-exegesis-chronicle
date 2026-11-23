@@ -6,7 +6,7 @@
 // settlement from the next. The drives, the discovery chances and every rate are engine posits (stated), bounded; the occasions, the doers and the places are read off the world.
 import { tightenOf } from './native-coupling';
 import { CLAIMS, answer, noteClaim } from './native-claims';
-import { desiresOf, leadOf, pullOf, held, eased, fadePent } from './native-desire';
+import { desiresOf, leadOf, pullOf, held, eased, fadePent, DESIRE } from './native-desire';
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express, disposition } from './native-temperament';
@@ -51,6 +51,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       if (u(seed, 'inf', `${p.id}:${q.id}`, tick) < chance) { q.health = Math.max(0.05, (q.health ?? 1) - 0.15); const d = act('infect', p, [q], 'illness'); harmed(w, q, 0.2, `person:${p.id}`); void d; } }
     for (const p of adults) {
       const wants = desiresOf(w, p, here, adults), lead = leadOf(p, wants), pull = pullOf(p, wants);
+      if (DESIRE.CONTINUOUS) { const kind = ({ mate: 'take', goods: 'steal', revenge: 'poison', standing: 'injure' } as const)[lead as 'mate']; if (kind) { const rs = restraint(w, p, kind); if (rs > 0.02) held(p, lead, DESIRE.HOLD * wants[lead] * rs); } }
       const worst = Math.max(0, ...here.filter(q => q.id !== p.id).map(q => grudgeOf(p, q.id))), spite = c01(worst + 0.5 * (p.resent ?? 0));
       // Befouling the water: from spite, or carelessness; the more where water is scarce, where it would be felt.
       if (e.surface > 0.03 && u(seed, 'bf', p.id, tick) < DEEDS.BEFOUL * (spite + 0.3 * (1 - express(w, p, 'sensing'))) * (1 - restraint(w, p, 'befoul'))) { e.dirt = c01(e.dirt + 0.25); act('befoul', p, here.filter(q => q.id !== p.id), spite > 0.3 ? 'spite' : 'careless'); }

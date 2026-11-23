@@ -1098,3 +1098,8 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - `native-choice.ts`: heritable weights over cues standing/health/vigor/fame/symmetry (copyError on inheritance), `fancy(a,b)` scales bonding chance and courtship comparison. Unit tests pass.
 - Measured (CHOICE on, seeds 14/2/9): seed 14 has 5 sexed adults of 116 (clone world) and seed 9 none, so CHOICE cannot act there; the earlier "identical A/C lines" were the same five people, not a bug. Seed 2 (73 sexed): correlation of preference with partner cue is weak (standing −0.05, health 0.10, vigor 0.01, symmetry 0.08); partners are healthier than population (0.87 vs 0.77) but that may be selection, not choice.
 - Not yet shown to matter. Needs a sexed-world sweep with preference variance and cue variance before claiming an effect.
+
+## Why ACCLAIM's drive stays 0 (diagnosed)
+- `held()` is never called in seeds 2/14 (one world: 2 calls). Restraint exists only as norms, and norms form only after a deed is found and condemned. Measured norms are almost all `infect`/`befoul`; steal/take/injure/poison deeds number 1–2 per run, so no norm against them forms, restraint for those kinds is 0, and the held-back band in `stepDeeds` is empty.
+- Tried `DESIRE.CONTINUOUS` (default off): lead desire builds by HOLD × want × restraint each step. Still ~0 because restraint is 0. So the missing piece is a source of restraint for mate/property desires, not the accrual rule.
+- Next: let rules about mates and goods come from what already carries them (PROPERTY custom, bond custom, grudges after takings) so restraint is real; clone worlds then need a reproduction desire/custom (BUDLAW) on the same footing.
