@@ -72,6 +72,28 @@ export const CELLS: Cell[] = [
   { env: 'plague', domain: 'ground', norm: 'quarantine: avoid the sick or their ground', chain: 'sickness at a site -> avoidance -> custom', signal: 'infect norm strength', status: 'partial', where: 'infect norm exists; no avoidance', gate: any, gateWhy: 'always' },
 ];
 
+// Which accounts predict a norm in each cell, and by what path. Several per cell means competing predictions the engine can run as separate switches and compare.
+export const BY: Record<string, string[]> = {
+  'lean/goods': ['Durkheim: shared condemnation of the hoarder', 'Boehm: coalition against the hoarder', 'Mauss: gift obligation', 'Girard: hoarder as scapegoat', 'Ostrom: graduated sanction on a shared stock'],
+  'lean/budding': ['Durkheim: anomie when growth outruns norms', 'Elias: shame as interdependence rises', 'Habermas: licence is legitimate only if those bound could object'],
+  'lean/labour': ['Axelrod: reciprocity', 'Mauss: obligation to return', 'Henrich: copy the prestigious cacher'],
+  'glut/goods': ['Durkheim: property as social fact', 'Girard: rivalry over the same store', 'Freud: restraint builds pent desire'],
+  'glut/labour': ['Mauss: gift for standing', 'Bourdieu: symbolic capital', 'Habermas: system (wealth) replaces talk; legitimacy falls', 'Henrich: prestige'],
+  'rotting/goods': ['Mauss: gifts cost nothing so are expected', 'Boehm: levelling'],
+  'patch/ground': ['Ostrom: boundaries and monitoring', 'Girard: rivalry at the shared object'],
+  'patch/commons': ['Ostrom: monitoring and graduated sanction', 'Douglas: pollution as danger'],
+  'hazard/ground': ['Douglas: the dangerous place is marked', 'Durkheim: shared tale hardens into custom'],
+  'hazard/word': ['Habermas: truth and sincerity claims, redeemed by safe travellers', 'Henrich: prestige of the guide', 'Hawkes: show-off'],
+  'crowd/budding': ['Durkheim: anomie', 'Ostrom: quota', 'Elias: restraint'],
+  'crowd/violence': ['Elias: shame thresholds', 'Boehm: coalition against the bully', 'Girard: escalation and scapegoat'],
+  'skew/mates': ['Freud: restraint and return', 'Lacan: desire of the Other, the acclaimed are wanted', 'Girard: mimetic rivalry', 'Mauss: bride-service as exchange'],
+  'plague/violence': ['Girard: scapegoat', 'Douglas: matter out of place'],
+  'plague/goods': ['Douglas: taboo', 'Skinner: aversion learned from harm'],
+  'clonal/budding': ['Durkheim', 'Habermas: legitimacy of a licence', 'Ostrom: quota on a shared stock'],
+  'clonal/labour': ['Mauss: gift for the right to bud', 'Bourdieu: capital'],
+  'flare/word': ['Douglas: taboo after disorder', 'Skinner: superstition (false cause)'],
+};
+
 // Biology layer: a body fact does not make a norm; it moves the cost or benefit that a norm answers, the odds a harm is noticed, how long it is remembered,
 // and whether the norm's subject exists at all. `effects` read: domain -> '+' amplifies, '-' suppresses, 'o' opens (norm cannot form without it), 'x' closes.
 export type Fx = '+' | '-' | 'o' | 'x';
@@ -108,7 +130,7 @@ if (import.meta.main) {
   console.log('(b built, p partial, n none, . no cell)\n');
   for (const st of ['built', 'partial', 'none'] as Status[]) {
     console.log(`## ${st} (${CELLS.filter(c => c.status === st).length})`);
-    for (const c of CELLS.filter(c => c.status === st)) console.log(`- [${pct(worlds.filter(c.gate).length)} of worlds] ${c.env}/${c.domain}: ${c.norm}\n    chain: ${c.chain}\n    signal: ${c.signal} | ${c.where}`);
+    for (const c of CELLS.filter(c => c.status === st)) console.log(`- [${pct(worlds.filter(c.gate).length)} of worlds] ${c.env}/${c.domain}: ${c.norm}\n    chain: ${c.chain}\n    signal: ${c.signal} | ${c.where}${BY[`${c.env}/${c.domain}`] ? `\n    predicted by: ${BY[`${c.env}/${c.domain}`]!.join('; ')}` : ''}`);
     console.log();
   }
   console.log('## Biology layer (factor x domain: + amplifies, - suppresses, o opens, x closes)');
