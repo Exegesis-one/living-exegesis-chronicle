@@ -213,6 +213,15 @@ export function siteSupply(w: NativeCivilization, siteId: string): { cover: numb
 /** Humus and litter on land, mean per tile (instrument). */
 export function soilReport(w: NativeCivilization) { const f = w.flora, m = mapOf(w); if (!f) return undefined; let n = 0, l = 0, h = 0, my = 0, net = 0, hs = 0, h2 = 0; for (let i = 0; i < m.w * m.h; i++) { if (m.sea[i]) continue; n++; l += f.litter[i]!; const x = f.humus?.[i] ?? 0; h += x; h2 += x * x; if ((f.myc?.[i] ?? 0) > 0.05) net++; my += f.myc?.[i] ?? 0; } hs = Math.sqrt(Math.max(0, h2 / n - (h / n) ** 2)); return { litter: +(l / n).toFixed(4), humus: +(h / n).toFixed(4), humusSd: +hs.toFixed(4), mycelium: +(my / n).toFixed(4), networkShare: +(net / n).toFixed(3) }; }
 
+/** Per-tile view (instrument): for land tiles in the poorest third by bare-soil fertility, and for all land, mean fertility (soil + humus) and plant cover, split by whether mycelium stands there. */
+export function tileReport(w: NativeCivilization) {
+  const f = w.flora; if (!f) return undefined; const m = mapOf(w), S = soils(w, m), N = m.w * m.h, ids = Object.keys(f.ab), land: number[] = [];
+  for (let i = 0; i < N; i++) if (!m.sea[i]) land.push(i);
+  const sorted = [...land].sort((a, b) => S[a]!.fert - S[b]!.fert), poor = new Set(sorted.slice(0, Math.floor(sorted.length / 3)));
+  const acc = (set: (i: number) => boolean) => { const g = { net: [0, 0, 0], off: [0, 0, 0] }; for (const i of land) { if (!set(i)) continue; let c = 0; for (const id of ids) c += f.ab[id]![i]!; const fert = Math.min(1, S[i]!.fert + (f.humus?.[i] ?? 0)), k = (f.myc?.[i] ?? 0) > 0.05 ? g.net : g.off; k[0]!++; k[1]! += fert; k[2]! += Math.min(1, c); } const r = (k: number[]) => ({ n: k[0], fert: k[0] ? +(k[1]! / k[0]!).toFixed(3) : null, cover: k[0] ? +(k[2]! / k[0]!).toFixed(3) : null }); return { network: r(g.net), none: r(g.off) }; };
+  return { all: acc(() => true), poorThird: acc(i => poor.has(i)) };
+}
+
 export function censusReport(w: NativeCivilization) {
   const f = w.flora, m = mapOf(w), nodes = w.descent.radiation.nodes.filter(n => n.extinctAt === undefined);
   const byNiche: Record<string, number> = {}; for (const n of nodes) byNiche[n.niche] = (byNiche[n.niche] ?? 0) + 1;
@@ -232,7 +241,7 @@ export function censusReport(w: NativeCivilization) {
   }
   out.resources = {
     land, plantCoverShare: +(cover / land).toFixed(3), coverBeyondAnyGrazer: +(ungrazed / Math.max(1, cover)).toFixed(3),
-    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0, soil: soilReport(w),
+    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0, soil: soilReport(w), tiles: tileReport(w),
     fruitPerLandTile: +(fruit / land).toFixed(4), fruitBeyondAnySite: +(fruitFar / Math.max(1e-9, fruit)).toFixed(3),
   };
   return out;
