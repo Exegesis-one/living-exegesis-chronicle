@@ -72,6 +72,32 @@ export const CELLS: Cell[] = [
   { env: 'plague', domain: 'ground', norm: 'quarantine: avoid the sick or their ground', chain: 'sickness at a site -> avoidance -> custom', signal: 'infect norm strength', status: 'partial', where: 'infect norm exists; no avoidance', gate: any, gateWhy: 'always' },
 ];
 
+// Biology layer: a body fact does not make a norm; it moves the cost or benefit that a norm answers, the odds a harm is noticed, how long it is remembered,
+// and whether the norm's subject exists at all. `effects` read: domain -> '+' amplifies, '-' suppresses, 'o' opens (norm cannot form without it), 'x' closes.
+export type Fx = '+' | '-' | 'o' | 'x';
+export interface Bio { id: string; source: string; reads: 'built' | 'partial' | 'none'; effects: Partial<Record<Domain, [Fx, string]>> }
+export const BIO: Bio[] = [
+  { id: 'size', source: 'OrganismTraits.size; statureReport', reads: 'built', effects: { violence: ['+', 'big bodies make a blow costly, so display and rank replace it'], ground: ['+', 'large bodies need large ranges'], goods: ['+', 'big bodies eat more, so scarcity bites sooner'] } },
+  { id: 'mobility and gait', source: 'gaitOf (walk/climb/swim), TRAVEL', reads: 'built', effects: { ground: ['+', 'range sets the scale of territory and trail'], word: ['+', 'travellers carry tales and strangers need hospitality'], violence: ['-', 'those who can flee need less defence'] } },
+  { id: 'cohesion', source: 'express(cohesion), already in restraint()', reads: 'built', effects: { goods: ['+', 'sharing and condemnation spread faster'], violence: ['+', 'harm to one is felt by many'], commons: ['+', 'shared water is tended'] } },
+  { id: 'memory', source: 'express(memory), already in restraint()', reads: 'built', effects: { word: ['+', 'grudges and reputations last, so false boasts get found'], goods: ['+', 'debts and gifts are kept'], labour: ['+', 'reciprocity needs a ledger in the head'] } },
+  { id: 'sensing', source: 'express(sensing)', reads: 'built', effects: { violence: ['+', 'harm is noticed, so found-rate rises'], commons: ['+', 'fouling and sickness are traced'], ground: ['+', 'marks and scent bound a territory'] } },
+  { id: 'manipulation', source: 'OrganismTraits.manipulation; GRIP, CRAFT', reads: 'built', effects: { goods: ['o', 'caches, tools and goods can be owned, held and stolen only with hands'], labour: ['+', 'craft and division of labour'], violence: ['+', 'weapons and traps'] } },
+  { id: 'reproductive mode', source: 'reproductionOf: clonal / sexual / mixed', reads: 'built', effects: { mates: ['o', 'mate norms exist only where sexes exist'], budding: ['o', 'budding norms exist only where clones exist'], word: ['+', 'lineage honour in clones, courtship display in sexed'] } },
+  { id: 'provision', source: 'Repro.provision (how much each young is provisioned)', reads: 'partial', effects: { labour: ['+', 'heavy provisioning makes parental and kin duty'], goods: ['+', 'inheritance to the young'], budding: ['+', 'costly young make budding a matter for the line'] } },
+  { id: 'display', source: 'Repro.display (mate-signal elaboration)', reads: 'partial', effects: { mates: ['+', 'courtship, beauty and acclaim norms'], word: ['+', 'boasting and show-off'], violence: ['+', 'rival display'] } },
+  { id: 'dispersal', source: 'Repro.dispersal (how far young go)', reads: 'partial', effects: { mates: ['+', 'far dispersal makes exogamy the default'], ground: ['-', 'young leave, so kin territory is thin'], budding: ['+', 'dispersal duty is natural'] } },
+  { id: 'life span and juvenile period', source: 'juvenile(), REFRACTORY, diedAt', reads: 'partial', effects: { labour: ['+', 'long childhoods need carers and elders'], goods: ['+', 'elders hold estates; eldest/youngest grounds'], word: ['+', 'elders hold tales and authority'] } },
+  { id: 'sex ratio and dimorphism', source: 'femaleOdds, SEXRATIO, MATING', reads: 'partial', effects: { mates: ['+', 'scarce sex is guarded, bride-service, rivalry'], violence: ['+', 'rival contests'] } },
+  { id: 'store capacity and metabolism', source: 'p.store cap 8, BUDDING_STORE, hunger', reads: 'built', effects: { goods: ['+', 'how much one body can hold sets how much there is to hoard or give'], budding: ['+', 'the store is the budding currency'] } },
+  { id: 'toxin tolerance and ingestion', source: 'ingestion trait, INTOX, PREP', reads: 'partial', effects: { goods: ['+', 'what counts as food or poison; taboo'], commons: ['+', 'tainted water and food'] } },
+  { id: 'birth mode and nest', source: 'free attributes: birth (egg-clutch / live), cover', reads: 'partial', effects: { ground: ['o', 'nests and clutches are guarded sites'], labour: ['+', 'clutch-guarding duty'] } },
+  { id: 'cover and warmth', source: 'body cover, SHELTER, calendar amp', reads: 'partial', effects: { ground: ['+', 'shelter and hearth rights'], labour: ['+', 'sharing warmth in the cold'] } },
+  { id: 'appearance markers', source: 'native-appearance (pigment, coat, curl, tone)', reads: 'built', effects: { mates: ['+', 'kin and group recognition, in-group preference'], word: ['+', 'who counts as one of us'] } },
+  { id: 'temperament', source: 'LOCI genome, disposition, plastic', reads: 'built', effects: { violence: ['+', 'varying proneness to break a norm'], goods: ['+', 'varying proneness to take'], word: ['+', 'varying boldness'] } },
+  { id: 'immunity and disease load', source: 'sick/infect deeds; no immune trait', reads: 'none', effects: { commons: ['+', 'plague norms are stronger where sickness kills'], ground: ['+', 'quarantine'] } },
+];
+
 if (import.meta.main) {
   const n = +(process.argv[2] ?? 40), worlds = Array.from({ length: n }, (_, i) => worldOf(i + 1));
   const pct = (x: number) => `${Math.round((100 * x) / n)}%`;
@@ -85,6 +111,13 @@ if (import.meta.main) {
     for (const c of CELLS.filter(c => c.status === st)) console.log(`- [${pct(worlds.filter(c.gate).length)} of worlds] ${c.env}/${c.domain}: ${c.norm}\n    chain: ${c.chain}\n    signal: ${c.signal} | ${c.where}`);
     console.log();
   }
+  console.log('## Biology layer (factor x domain: + amplifies, - suppresses, o opens, x closes)');
+  console.log(['factor', 'reads', ...DOMAINS].join('\t'));
+  for (const b of BIO) console.log([b.id, b.reads, ...DOMAINS.map(d => b.effects[d]?.[0] ?? '.')].join('\t'));
+  console.log('\n## What biology does to each domain');
+  for (const d of DOMAINS) console.log(`- ${d}: ` + BIO.filter(b => b.effects[d]).map(b => `${b.id} (${b.effects[d]![0]} ${b.effects[d]![1]})`).join('; '));
+  const bm = BIO.filter(b => b.reads !== 'built');
+  console.log(`\n## Biology not yet read cleanly by the engine (${bm.length}): ${bm.map(b => `${b.id} [${b.reads}]`).join(', ')}`);
   const per = worlds.map(w => CELLS.filter(c => c.gate(w)).length);
   console.log(`## Per world: open norm cells min ${Math.min(...per)} max ${Math.max(...per)} mean ${(per.reduce((a, b) => a + b, 0) / n).toFixed(1)}`);
   const sig = (w: W) => CELLS.map(c => (c.gate(w) ? 1 : 0)).join('');
