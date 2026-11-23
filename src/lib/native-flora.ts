@@ -234,12 +234,13 @@ export function statureReport(w: NativeCivilization) {
   const st = (n: typeof nodes[number]) => n.traits.size * (0.5 + 0.5 * n.traits.branching);
   const lineages = nodes.map(n => ({ id: n.id, size: +n.traits.size.toFixed(2), branching: +n.traits.branching.toFixed(2), stature: +st(n).toFixed(2), habitat: (n as any).habitat, parts: (n.parts as string[]).filter(p => ['stalk', 'branch', 'crown', 'root', 'store'].includes(p)).length }));
   const stat = lineages.map(l => l.stature).sort((a, b) => a - b), q = (p: number) => stat.length ? stat[Math.min(stat.length - 1, Math.floor(p * stat.length))]! : 0;
-  const out: Record<string, unknown> = { plants: nodes.length, stature: { min: q(0), median: q(0.5), p90: q(0.9), max: stat[stat.length - 1] ?? 0 }, tall: lineages.filter(l => l.stature >= CANOPY).length };
+  const dry = lineages.filter(l => (l.habitat ?? 1) >= 0.5), sz = dry.map(l => l.size).sort((a, b) => a - b), qs = (p: number) => sz.length ? sz[Math.min(sz.length - 1, Math.floor(p * sz.length))]! : null;
+  const out: Record<string, unknown> = { dryPlants: dry.length, drySize: { p10: qs(0.1), median: qs(0.5), p90: qs(0.9), atCeiling: sz.filter(x => x >= 0.95).length }, plants: nodes.length, stature: { min: q(0), median: q(0.5), p90: q(0.9), max: stat[stat.length - 1] ?? 0 }, tall: lineages.filter(l => l.stature >= CANOPY).length };
   if (!f) return out;
   const m = mapOf(w), N = m.w * m.h, by = new Map(nodes.map(n => [n.id, st(n)])); let land = 0, covered = 0, forest = 0, tallCover = 0, allCover = 0;
   for (let i = 0; i < N; i++) { if (m.sea[i]) continue; land++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!, s = by.get(id) ?? 0; c += a; cs += a * s; if (s >= CANOPY) tallCover += a; allCover += a; } if (c > 0.05) { covered++; if (cs / c >= CANOPY && c > 0.3) forest++; } }
   out.land = { covered: +(covered / land).toFixed(3), forestShare: +(forest / land).toFixed(4), tallShareOfCover: +(tallCover / Math.max(1e-9, allCover)).toFixed(3) };
-  out.sites = m.sites.map(s2 => { let n = 0, fo = 0; for (let y = Math.max(0, s2.ty - 6); y <= Math.min(m.h - 1, s2.ty + 6); y++) for (let x = Math.max(0, s2.tx - 6); x <= Math.min(m.w - 1, s2.tx + 6); x++) { const i = y * m.w + x; if (m.sea[i]) continue; n++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!; c += a; cs += a * (by.get(id) ?? 0); } if (c > 0.3 && cs / c >= CANOPY) fo++; } return n ? +(fo / n).toFixed(3) : 0; });
+  out.sites = m.sites.map(s2 => { let n = 0, fo = 0; for (let y = Math.max(0, s2.ty - 6); y <= Math.min(m.h - 1, s2.ty + 6); y++) for (let x = Math.max(0, s2.tx - 6); x <= Math.min(m.w - 1, s2.tx + 6); x++) { const i = y * m.w + x; if (m.sea[i]) continue; n++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!; c += a; cs += a * (by.get(id) ?? 0); } if (c > 0.3 && cs / c >= CANOPY) fo++; } return { forest: n ? +(fo / n).toFixed(3) : 0, people: w.people.filter(q => q.diedAt === undefined && q.siteId === s2.id).length }; });
   return out;
 }
 
