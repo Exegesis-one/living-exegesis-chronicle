@@ -5,11 +5,12 @@
 //    fruit), game (animal lineages' reach), shelter (cliff and tall cover) and warmth (climate), each as a mean over the tiles around it.
 //  - What the parent lacks is the need: the site's own standing plants and animals (the ecology's measure of depletion), its water
 //    afforded by the map, and shelter in proportion to how strongly the IAS makes the year swing (calendar.ts).
-//  - Choice: need-weighted affordance, less the walk (DIST per RANGE walked). Sites stay MINSEP tiles apart. Ties by tile index.
+//  - Choice: need-weighted affordance, less the walk (DIST per RANGE walked; with TRAVEL on the walk is the people's own travel cost over the ground, and unreachable tiles are out). Sites stay MINSEP tiles apart. Ties by tile index.
 // The lineage the new site works is the standing producer, recycler or microbe nearest the chosen tile. Nothing is drawn.
 import type { NativeCivilization } from './native-civilization';
 import { mapOf } from './native-map';
 import { calendarOf } from './calendar';
+import { TRAVEL, fromSite } from './native-travel';
 
 export const SETTLE = { on: false, R: 5, RANGE: 0.3, DIST: 0.5, MINSEP: 6, CANOPY: 0.35 };
 
@@ -41,9 +42,9 @@ export function chooseSite(w: NativeCivilization, parentId: string): Choice | un
   const pe = w.eco?.sites[parentId], pi = ps.ty * m.w + ps.tx, amp = calendarOf(w.descent.seed).amp;
   const parent = Object.fromEntries(Object.keys(out).map(k => [k, +out[k]![pi]!.toFixed(3)]));
   const needs = { water: 1 - parent.water!, food: 1 - (pe?.plants ?? 0.5), game: 1 - (pe?.herb ?? 0.5), shelter: amp * (1 - parent.shelter!), warmth: amp * (1 - parent.warmth!) };
-  const range = SETTLE.RANGE * m.w; let best: Choice | undefined;
+  const range = SETTLE.RANGE * m.w, tr = TRAVEL.on ? fromSite(w, parentId) : undefined, budget = tr ? range / (tr.g.walk + TRAVEL.FLOOR) : 1; let best: Choice | undefined;
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    const i = y * m.w + x; if (m.sea[i]) continue; const d = Math.hypot(x - ps.tx, y - ps.ty); if (d > range || m.sites.some(s => Math.hypot(s.tx - x, s.ty - y) < SETTLE.MINSEP)) continue;
+    const i = y * m.w + x; if (m.sea[i]) continue; const d = tr ? tr.d[i]! * range / budget : Math.hypot(x - ps.tx, y - ps.ty); if (!isFinite(d) || d > range || m.sites.some(s => Math.hypot(s.tx - x, s.ty - y) < SETTLE.MINSEP)) continue;
     const aff = Object.fromEntries(Object.keys(out).map(k => [k, out[k]![i]!])) as Record<string, number>;
     const score = Object.entries(needs).reduce((a, [k, nv]) => a + nv * aff[k]!, 0) - SETTLE.DIST * d / range;
     if (!best || score > best.score + 1e-12) best = { tx: x, ty: y, score: +score.toFixed(4), needs: Object.fromEntries(Object.entries(needs).map(([k, v]) => [k, +v.toFixed(3)])), afford: Object.fromEntries(Object.entries(aff).map(([k, v]) => [k, +v.toFixed(3)])), parent };

@@ -13,6 +13,7 @@ import type { DescentWorld, DescentRecord } from './descent-types';
 import { coinWord, type LexiconContext } from './word-lineage';
 import { channelUnits } from './signal-channels';
 import { cloneEco, travelFactor } from './native-ecology';
+import { TRAVEL, trip } from './native-travel';
 import { cloneFlora } from './native-flora';
 import { cloneShelters } from './native-shelter';
 import { codex } from './native-codex';
@@ -380,12 +381,15 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const actor = alive[(w.ticks - 1) % alive.length];
   if (!actor) return;
   // A hungry actor, for whom another site has more room per head, goes there far more often (native-power.ts); otherwise as before.
-  const drive = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), others = w.sites.filter(s => s.id !== actor.siteId);
+  const drive0 = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), trips = TRAVEL.on ? new Map(w.sites.filter(s => s.id !== actor.siteId).map(s => [s.id, trip(w, actor.siteId, s.id)])) : undefined;
+  // TRAVEL: a site the people's own bodies cannot reach is not somewhere to go, and a long detour makes a visit proportionally less likely.
+  const drive = trips && drive0.to && !trips.get(drive0.to)?.reachable ? { ...drive0, to: undefined, chance: 0 } as typeof drive0 : drive0, others = w.sites.filter(s => s.id !== actor.siteId && (!trips || trips.get(s.id)?.reachable));
+  const ease = trips && others.length ? others.reduce((a, s) => a + 1 / trips.get(s.id)!.detour, 0) / others.length : 1;
   stepTaste(w, actor, r);
   let why: { why: string; ref?: string } | undefined;
   const errand = ERRAND.on && !(drive.to && drive.chance > 0) ? (d: number) => { const x = errandOf(w, actor, others, d); if (x) why = { why: x.why, ...(x.ref ? { ref: x.ref } : {}) }; return x ? w.sites.find(s => s.id === x.id) : undefined; } : undefined;
   const sentTo = TASTE.on && actor.sent ? w.sites.find(s => s.id === actor.sent!.site && s.id !== actor.siteId) : undefined;
-  const away = w.sites.length > 1 && (sentTo || r() < Math.max(0.12 * travelFactor(w, actor), drive.chance)) ? (sentTo ? (why = { why: 'sent', ref: actor.sent!.by }, sentTo) : drive.to && drive.chance > 0 ? (why = { why: 'food' }, w.sites.find(s => s.id === drive.to)) : errand ? errand(r()) : pick(others)) : undefined;
+  const away = w.sites.length > 1 && (sentTo || r() < Math.max(0.12 * travelFactor(w, actor) * ease, drive.chance)) ? (sentTo ? (why = { why: 'sent', ref: actor.sent!.by }, sentTo) : drive.to && drive.chance > 0 ? (why = { why: 'food' }, w.sites.find(s => s.id === drive.to)) : errand ? errand(r()) : pick(others)) : undefined;
   const site = away ?? w.sites.find(s => s.id === actor.siteId);
   if (!site) return;
   const candidates = alive.filter(p => p.id !== actor.id && p.siteId === site.id);

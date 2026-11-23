@@ -45,3 +45,21 @@ export function travelFrom(w: NativeCivilization, g: Gait, sx: number, sy: numbe
   }
   return dist;
 }
+
+/** The people's own gait (the sapient lineage's traits and habitat). */
+export function peopleGait(w: NativeCivilization): Gait | undefined {
+  const n = w.descent.radiation.nodes.find(x => x.id === w.descent.radiation.sapientId); return n ? gaitOf(n.traits, n.habitat ?? 1) : undefined;
+}
+const routes = new WeakMap<object, Map<string, Float32Array>>();
+/** Travel cost from one site to every tile for the people, cached per world and site tile (the ground does not change during a run). */
+export function fromSite(w: NativeCivilization, siteId: string): { d: Float32Array; g: Gait } | undefined {
+  const g = peopleGait(w), m = mapOf(w), s = m.sites.find(x => x.id === siteId); if (!g || !s) return undefined;
+  const memo = routes.get(m) ?? routes.set(m, new Map()).get(m)!, key = `${s.tx},${s.ty}`; let d = memo.get(key);
+  if (!d) { d = travelFrom(w, g, s.tx, s.ty); memo.set(key, d); } return { d, g };
+}
+/** How a trip between two sites goes for the people: the cost, and the detour over the straight line on flat ground (1 = straight, Infinity = cannot be made). */
+export function trip(w: NativeCivilization, from: string, to: string): { reachable: boolean; detour: number } {
+  const r = fromSite(w, from), m = mapOf(w), a = m.sites.find(x => x.id === from), b = m.sites.find(x => x.id === to); if (!r || !a || !b) return { reachable: true, detour: 1 };
+  const c = r.d[b.ty * m.w + b.tx]!; if (!isFinite(c)) return { reachable: false, detour: Infinity };
+  return { reachable: true, detour: Math.max(1, (c * (r.g.walk + TRAVEL.FLOOR)) / Math.max(1, Math.hypot(a.tx - b.tx, a.ty - b.ty))) };
+}
