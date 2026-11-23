@@ -1110,3 +1110,15 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - Results: seed 2 has few complaints (35), 7 DURK hits and no lasting norm (decays). Seed 9: DURK only 1 norm / 75 gifts; BOEHM only 4 norms / 279 gifts / 3 forced; both 7 norms / 559 gifts / 7 forced (more than the sum; one run, noisy). Legitimacy ≈ 0.98 everywhere: gifts are mostly given, not forced, so legitimacy does not yet discriminate.
 - Held-back goods desire now builds (737 held events in seed 9) and ACCLAIM's drive is non-zero for the first time (22 driven walks, 5069 driven tells, drive max 0.24, drive–fame r +0.21); effect small. Seed 2 still 0 (few complaints).
 - Next: sweep seeds and thresholds; make the complaint signal richer (seed 2); `overbud` kind for clonal worlds; compare paths over more seeds before claiming synergy.
+
+## NORMS sweep (6 seeds x 4 arms: off / DURK / BOEHM / both; ACCLAIM+TRAILS on; single runs)
+- Seeds 2 and 7 give no norms (35 and 0 complaints: too few hunger grudges). Seed 20 one norm (2 gifts). Seeds 9, 14, 5 give 0-7 hoard norms and 2-559 gifts.
+- Synergy NOT supported: both-paths beat the sum only in seed 9 (7 vs 1+4); seed 14 both = 5 < DURK alone 7; seed 5 both = DURK alone (5), BOEHM alone 0. Treat the earlier "more than the sum" as noise.
+- DURK alone gives gifts and norms but almost no held-back desire/drive (drive 0 in 3 of 4 seeds); the BOEHM coalition is what builds `pent` and drives acclaim (driven tells 128-5069). Legitimacy stays ~1 (0.67 in seed 20 on 3 events).
+- Needed: a richer complaint signal (seeds 2/7), and more seeds before any claim about paths.
+
+## ACCLAIM audience / tribute (default off; `ACCLAIM.AUDIENCE`, `PRESTIGE`, `TRIBUTE`; seeds 9, 14, 2)
+- Acclaim is now given by hearers/recipients and remembered as an audience; with PRESTIGE a giver gives up to (1 + PRESTIGE) times more as the share of the place already acclaiming the subject rises. Tribute: those with plenty give to the most acclaimed at their place.
+- Question: is acclaim superlinear in audience, and does it raise gifts and mating? Result so far: NO superlinear growth. End-state log-log slope of fame on audience: 0.44-1.06 (PRESTIGE 0: 0.45, 0.44, 1.06; PRESTIGE 1: 0.59, 1.02, run collapsed to 1 person). Reason is built in: the crowd cue saturates at 1 (gain at most x2), fame is clamped to 1, audiences fill the whole small place (max 14-18 of 26-43 alive), fame decays.
+- Tribute received tracks fame (r 0.39-0.75) but that is by construction (tribute goes to the most famed). Fame vs kids/bonds r 0.23-0.71 is confounded with age and exposure (it is as high with PRESTIGE 0). One run (seed 2, PRESTIGE 1) died out to one person; single runs chaotic.
+- Next: measure marginal acclaim per giver against current audience over time, control for age, make the cue relative (to others' audiences) instead of saturating, use larger populations, then ask again whether prestige raises gifts and mating.

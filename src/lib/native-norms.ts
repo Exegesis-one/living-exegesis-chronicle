@@ -12,7 +12,7 @@ import { express } from './native-temperament';
 import { grudgeOf } from './native-grievance';
 import { standingOf } from './native-power';
 import { held } from './native-desire';
-import { ACCLAIM, addFame } from './native-acclaim';
+import { ACCLAIM, acclaimTo } from './native-acclaim';
 
 export const NORMS = { on: false, DURK: true, BOEHM: true, EVERY: 8, GAIN: 0.08, COALITION: 3, SHARE: 0.25, LEVEL: 0.3, GIVE: 0.3, NEEDY: 0.4, GRUDGE: 0.1, FAME: 0.05 };
 export const NSTATS = { passes: 0, complaints: 0, durk: 0, boehm: 0, gifts: 0, giftSum: 0, forced: 0, held: 0 };
@@ -56,7 +56,7 @@ export function stepNorms(w: NativeCivilization, tick: number) {
       if (!to || give <= 0.01) continue;
       h.store = (h.store ?? 0) - give; to.store = (to.store ?? 0) + give; NSTATS.gifts++; NSTATS.giftSum += give;
       n.legit = { gave: (n.legit?.gave ?? 0) + 1, forced: n.legit?.forced ?? 0 };
-      if (ACCLAIM.on) addFame(w, h, NORMS.FAME * give);
+      if (ACCLAIM.on) acclaimTo(w, to, h, NORMS.FAME * give);
     }
   }
 }

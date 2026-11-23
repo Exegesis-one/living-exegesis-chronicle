@@ -12,7 +12,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf } from './native-map';
 import { peopleGait } from './native-travel';
 import { hash } from './library';
-import { ACCLAIM, STATS, driveOf, addFame } from './native-acclaim';
+import { ACCLAIM, STATS, driveOf, addFame, acclaimTo } from './native-acclaim';
 
 export const TRAILS = { on: false, RISK: 0.08, LOSS: 0.4, KEEP: 0.8, TELL: 0.5, BOAST: 0.35, MONSTER: 3 };
 export type Hazard = 'cliff' | 'river' | 'water' | 'steep' | 'thicket' | 'beasts';
@@ -60,7 +60,7 @@ export function tellLegs(w: NativeCivilization, a: NativePerson, b: NativePerson
       const src = from[k]; if (!src || src.told <= 0) continue;
       const teller = from === la ? a : b, dare = ACCLAIM.on ? 1 + ACCLAIM.K * driveOf(teller) : 1;
       const told = Math.min(TRAILS.MONSTER * dare * Math.max(src.seen, 0.05), src.told * (1 + TRAILS.BOAST * dare * u(k, teller, from === la ? b : a)));
-      if (ACCLAIM.on) { STATS.tells++; STATS.boastSum += dare; if (dare > 1.05) STATS.drivenTells++; if (src.n > 0) addFame(w, teller, ACCLAIM.FAME * clamp(told) * 0.02); }
+      if (ACCLAIM.on) { STATS.tells++; STATS.boastSum += dare; if (dare > 1.05) STATS.drivenTells++; if (src.n > 0) { const hearer = teller === a ? b : a; acclaimTo(w, hearer, teller, ACCLAIM.FAME * clamp(told) * 0.02); } }
       const dst = to[k] ?? (to[k] = { seen: 0, told: 0, n: 0, kind: src.kind });
       dst.told = dst.n > 0 ? Math.max(dst.told, dst.told + (told - dst.told) * TRAILS.TELL) : told; dst.kind = src.kind;
     }
