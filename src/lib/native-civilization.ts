@@ -135,7 +135,7 @@ export interface NativePerson {
 export type PositState = 'kept-other-way' | 'unattending' | 'came-to-trust' | 'knows-the-work' | 'delights';
 export interface NativePosit { id: string; aboutId: string; state: PositState; episodeId: string; grounds: string[]; teacherId?: string }
 export interface NativeEtiology { id: string; practiceId: string; causeKind: 'teller' | 'organism' | 'material' | 'finder'; causeId: string; grounds: string[] }
-export interface NativeSite { id: string; name: string; parentIds: string[]; ecologyId: string; x: number; y: number }
+export interface NativeSite { id: string; name: string; parentIds: string[]; ecologyId: string; x: number; y: number; /** the map tile a daughter settlement took when SETTLE chose it (native-settle.ts) */ at?: { tx: number; ty: number } }
 export interface NativeCivilization {
   version: 1; /** The shape of the saved file (world-migrate.ts); absent in worlds made before it was kept. */ format?: number | undefined; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
