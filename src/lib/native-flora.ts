@@ -222,6 +222,27 @@ export function tileReport(w: NativeCivilization) {
   return { all: acc(() => true), poorThird: acc(i => poor.has(i)) };
 }
 
+/**
+ * Stature (read-time classifier, no switch): what the descent already gives a plant lineage that bears on height. A plant's stature
+ * is its body size, raised by how much it branches (size x (0.5 + 0.5 branching)); a tile's canopy is the cover-weighted stature of
+ * what stands there. Nothing is assigned: size, branching and parts are inherited traits and body plan. Reported: the spread of stature
+ * among live plant lineages, and how much land carries a canopy above CANOPY (tall cover), and how much of the cover is tall.
+ */
+export const CANOPY = 0.35;
+export function statureReport(w: NativeCivilization) {
+  const f = w.flora, nodes = w.descent.radiation.nodes.filter(n => n.extinctAt === undefined && n.niche === 'harvester');
+  const st = (n: typeof nodes[number]) => n.traits.size * (0.5 + 0.5 * n.traits.branching);
+  const lineages = nodes.map(n => ({ id: n.id, size: +n.traits.size.toFixed(2), branching: +n.traits.branching.toFixed(2), stature: +st(n).toFixed(2), habitat: (n as any).habitat, parts: (n.parts as string[]).filter(p => ['stalk', 'branch', 'crown', 'root', 'store'].includes(p)).length }));
+  const stat = lineages.map(l => l.stature).sort((a, b) => a - b), q = (p: number) => stat.length ? stat[Math.min(stat.length - 1, Math.floor(p * stat.length))]! : 0;
+  const out: Record<string, unknown> = { plants: nodes.length, stature: { min: q(0), median: q(0.5), p90: q(0.9), max: stat[stat.length - 1] ?? 0 }, tall: lineages.filter(l => l.stature >= CANOPY).length };
+  if (!f) return out;
+  const m = mapOf(w), N = m.w * m.h, by = new Map(nodes.map(n => [n.id, st(n)])); let land = 0, covered = 0, forest = 0, tallCover = 0, allCover = 0;
+  for (let i = 0; i < N; i++) { if (m.sea[i]) continue; land++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!, s = by.get(id) ?? 0; c += a; cs += a * s; if (s >= CANOPY) tallCover += a; allCover += a; } if (c > 0.05) { covered++; if (cs / c >= CANOPY && c > 0.3) forest++; } }
+  out.land = { covered: +(covered / land).toFixed(3), forestShare: +(forest / land).toFixed(4), tallShareOfCover: +(tallCover / Math.max(1e-9, allCover)).toFixed(3) };
+  out.sites = m.sites.map(s2 => { let n = 0, fo = 0; for (let y = Math.max(0, s2.ty - 6); y <= Math.min(m.h - 1, s2.ty + 6); y++) for (let x = Math.max(0, s2.tx - 6); x <= Math.min(m.w - 1, s2.tx + 6); x++) { const i = y * m.w + x; if (m.sea[i]) continue; n++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!; c += a; cs += a * (by.get(id) ?? 0); } if (c > 0.3 && cs / c >= CANOPY) fo++; } return n ? +(fo / n).toFixed(3) : 0; });
+  return out;
+}
+
 export function censusReport(w: NativeCivilization) {
   const f = w.flora, m = mapOf(w), nodes = w.descent.radiation.nodes.filter(n => n.extinctAt === undefined);
   const byNiche: Record<string, number> = {}; for (const n of nodes) byNiche[n.niche] = (byNiche[n.niche] ?? 0) + 1;
@@ -241,7 +262,7 @@ export function censusReport(w: NativeCivilization) {
   }
   out.resources = {
     land, plantCoverShare: +(cover / land).toFixed(3), coverBeyondAnyGrazer: +(ungrazed / Math.max(1, cover)).toFixed(3),
-    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0, soil: soilReport(w), tiles: tileReport(w),
+    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0, soil: soilReport(w), tiles: tileReport(w), stature: statureReport(w),
     fruitPerLandTile: +(fruit / land).toFixed(4), fruitBeyondAnySite: +(fruitFar / Math.max(1e-9, fruit)).toFixed(3),
   };
   return out;
