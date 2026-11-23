@@ -7,6 +7,7 @@ import { slight } from './native-grievance';
 import { standingOf } from './native-power';
 import { willOf } from './native-psyche';
 import { wealthOf } from './native-property';
+import { fancy } from './native-choice';
 
 export const MATING = { on: false, CHOSEN: 1.3, LEFT: 0.35, JEALOUS: 0.12 };
 const alive = (p: NativePerson) => p.diedAt === undefined;
@@ -27,7 +28,7 @@ export function court(w: NativeCivilization, a: NativePerson, b: NativePerson): 
     const have = open(w, x.id);
     if (have.length < capacityOf(w, x)) continue;
     const weakest = have.map(bd => ({ bd, f: aff[`${x.id}>${partner(bd, x.id)}`] ?? 0 })).sort((p, q) => p.f - q.f)[0]!;
-    if ((aff[`${x.id}>${y.id}`] ?? 0) < MATING.CHOSEN * Math.max(0.1, weakest.f)) return false;
+    const old = w.people.find(q => q.id === partner(weakest.bd, x.id)); if ((aff[`${x.id}>${y.id}`] ?? 0) * fancy(w, x, y) < MATING.CHOSEN * Math.max(0.1, weakest.f) * (old ? fancy(w, x, old) : 1)) return false;
     left.push({ id: partner(weakest.bd, x.id), by: x.id }); weakest.bd.endedAt = w.ticks;
   }
   for (const l of left) { const q = w.people.find(p => p.id === l.id), winner = l.by === a.id ? b : a; if (q && alive(q)) slight(w, q, winner.id, MATING.LEFT, `bond:${a.id}:${b.id}`); }

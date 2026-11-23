@@ -28,6 +28,7 @@ import { rite } from './native-intoxicant';
 import { exposureLeft } from './native-shelter';
 import { stepRelief, tellPlaces } from './native-relief';
 import { tellLegs } from './native-trails';
+import { fancy } from './native-choice';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -163,7 +164,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       open.endedAt = w.ticks;
       w.records.push({ id: `bond-lapsed:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id], step: w.ticks, domain: 'usage', process: 'a bond lapsed', parts: ['tether'], values: { warmth: aff[ab] ?? 0 }, reason: 'Warmth soured between two who had chosen to live among one another.' });
     }
-  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (1 - kinAversion(w, a.id, b.id)) && court(w, a, b)) {
+  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
     if (moved) { noteMove(mover, 'mate'); mover.siteId = stays.siteId; }
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
