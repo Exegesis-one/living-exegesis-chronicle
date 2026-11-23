@@ -17,15 +17,15 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 
-const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow' };
-const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down' };
+const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved' };
+const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry' };
 export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.012, STEAL: 0.004, INJURE: 0.01, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
-export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure';
+export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure' | 'hoard';
 export type Motive = 'spite' | 'careless' | 'want' | 'illness' | 'need' | 'rank';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
 export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string; /** what the doer said when found out, and a lie that was believed and may come out */ said?: 'confessed' | 'denied' | 'blamed' | 'caught'; lie?: true; blamed?: string }
 export interface Link { t: number; e: 'origin' | 'found' | 'carried'; resp?: Response; actor?: string; by?: string[] }
-export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number; /** the custom's own history: the deed it began with and each time it was met (native-genealogy.ts reads this) */ chain?: Link[] }
+export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number; /** how the custom has been kept: given freely, or got by a coalition (legitimacy = gave / (gave + forced)) */ legit?: { gave: number; forced: number }; /** the custom's own history: the deed it began with and each time it was met (native-genealogy.ts reads this) */ chain?: Link[] }
 /** What a deed leaves owing: the doer to those it fell on (Nietzsche, Second Essay: guilt begins in debt). Paid by putting right, or by her own conscience. */
 export interface Debt { id: string; deedId: string; debtor: string; creditor: string; owed: number; paid: number; tick: number; by?: 'repair' | 'conscience' }
 export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number; debts?: Debt[] }
