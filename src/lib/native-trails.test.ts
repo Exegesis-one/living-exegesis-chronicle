@@ -8,3 +8,10 @@ describe('trails', () => {
     expect(deterrence(p, 'a', 'c')).toBe(1); expect(deterrence(p, 'a', 'b')).toBeLessThan(0.3);
   });
 });
+import { ACCLAIM, driveOf } from './native-acclaim';
+describe('acclaim', () => {
+  it('is off by default', () => { expect(ACCLAIM.on).toBe(false); });
+  it('reads the drive from the desires custom has held back, and from nothing else', () => {
+    expect(driveOf({} as any)).toBe(0); expect(driveOf({ pent: { mate: 0.4, goods: 0.2 } } as any)).toBeCloseTo(0.6); expect(driveOf({ pent: { revenge: 0.9 } } as any)).toBe(0);
+  });
+});

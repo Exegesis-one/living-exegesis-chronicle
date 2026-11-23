@@ -12,6 +12,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf } from './native-map';
 import { peopleGait } from './native-travel';
 import { hash } from './library';
+import { ACCLAIM, STATS, driveOf, addFame } from './native-acclaim';
 
 export const TRAILS = { on: false, RISK: 0.08, LOSS: 0.4, KEEP: 0.8, TELL: 0.5, BOAST: 0.35, MONSTER: 3 };
 export type Hazard = 'cliff' | 'river' | 'water' | 'steep' | 'thicket' | 'beasts';
@@ -47,6 +48,7 @@ export function walkLeg(w: NativeCivilization, p: NativePerson, from: string, to
   const hurt = r() < clamp(TRAILS.RISK * t) ? TRAILS.LOSS * clamp(t / 1.5) * (0.5 + r()) : 0;
   if (hurt > 0) p.health = Math.max(0, (p.health ?? 1) - hurt);
   const l = legs[key] ?? (legs[key] = { seen: 0, told: 0, n: 0, kind: worst(h) });
+  if (ACCLAIM.on) { const dv = driveOf(p); STATS.walks++; STATS.driveSum += dv; STATS.driveMax = Math.max(STATS.driveMax, dv); if (dv > 0.05) STATS.driven++; addFame(w, p, ACCLAIM.FAME * clamp(t / 1.5) * (hurt > 0 ? 0.5 : 1) * 0.05); }
   l.n++; l.seen = l.seen * TRAILS.KEEP + hurt * (1 - TRAILS.KEEP) * 10; l.told = Math.max(l.told * TRAILS.KEEP, l.seen); l.kind = worst(h);
 }
 /** Two people who meet trade what they remember of legs; a teller who has told it before tells it larger, and a listener takes the larger. */
@@ -56,14 +58,16 @@ export function tellLegs(w: NativeCivilization, a: NativePerson, b: NativePerson
   for (const k of new Set([...Object.keys(la), ...Object.keys(lb)])) {
     for (const [from, to] of [[la, lb], [lb, la]] as const) {
       const src = from[k]; if (!src || src.told <= 0) continue;
-      const told = Math.min(TRAILS.MONSTER * Math.max(src.seen, 0.05), src.told * (1 + TRAILS.BOAST * u(k, from === la ? a : b, from === la ? b : a)));
+      const teller = from === la ? a : b, dare = ACCLAIM.on ? 1 + ACCLAIM.K * driveOf(teller) : 1;
+      const told = Math.min(TRAILS.MONSTER * dare * Math.max(src.seen, 0.05), src.told * (1 + TRAILS.BOAST * dare * u(k, teller, from === la ? b : a)));
+      if (ACCLAIM.on) { STATS.tells++; STATS.boastSum += dare; if (dare > 1.05) STATS.drivenTells++; if (src.n > 0) addFame(w, teller, ACCLAIM.FAME * clamp(told) * 0.02); }
       const dst = to[k] ?? (to[k] = { seen: 0, told: 0, n: 0, kind: src.kind });
       dst.told = dst.n > 0 ? Math.max(dst.told, dst.told + (told - dst.told) * TRAILS.TELL) : told; dst.kind = src.kind;
     }
   }
 }
 /** How much what the actor has heard or suffered on the leg puts them off the visit (1 = not at all). */
-export const deterrence = (p: NativePerson, from: string, to: string) => { const l = p.legs?.[legKey(from, to)]; return l ? 1 / (1 + 4 * l.told) : 1; };
+export const deterrence = (p: NativePerson, from: string, to: string) => { const l = p.legs?.[legKey(from, to)]; const d = l ? 1 / (1 + 4 * l.told) : 1; return ACCLAIM.on ? 1 - (1 - d) * (1 - clamp(ACCLAIM.DARE * driveOf(p))) : d; };
 
 /** Read-time: legs whose told harm stands well above what anyone suffered on them, and what the story is about. */
 export function tales(w: NativeCivilization) {
