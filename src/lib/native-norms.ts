@@ -14,6 +14,7 @@ import { standingOf } from './native-power';
 import { held } from './native-desire';
 import { ACCLAIM, acclaimTo } from './native-acclaim';
 import { REPUTE, show, slack } from './native-repute';
+import { HYPO, poolOf, stepHypo } from './native-hypo';
 
 export const NORMS = { on: false, DURK: true, BOEHM: true, EVERY: 8, GAIN: 0.08, COALITION: 3, SHARE: 0.25, LEVEL: 0.3, GIVE: 0.3, NEEDY: 0.4, GRUDGE: 0.1, FAME: 0.05 };
 export const NSTATS = { passes: 0, complaints: 0, durk: 0, boehm: 0, gifts: 0, giftSum: 0, forced: 0, held: 0 };
@@ -21,6 +22,9 @@ const c01 = (x: number) => Math.max(0, Math.min(1, x));
 
 export function stepNorms(w: NativeCivilization, tick: number) {
   if (!NORMS.on || !w.mores || tick % NORMS.EVERY) return;
+  try { stepNormsInner(w, tick); } finally { stepHypo(w, tick, NORMS.EVERY, NORMS.NEEDY, id => w.mores!.norms.find(n => n.siteId === id && n.kind === 'hoard')?.strength ?? 0); }
+}
+function stepNormsInner(w: NativeCivilization, tick: number) {
   const md = w.mores;
   const alive = w.people.filter(p => p.diedAt === undefined && p.store !== undefined);
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
@@ -55,7 +59,7 @@ export function stepNorms(w: NativeCivilization, tick: number) {
       const heed = (express(w, h, 'cohesion') + express(w, h, 'memory')) / 2, over = (h.store ?? 0) - mean, give = NORMS.GIVE * n.strength * heed * over, to = [...needy].sort((a, b) => (a.store ?? 0) - (b.store ?? 0))[0];
       held(h, 'goods', 0.05 * n.strength * (1 - heed)); NSTATS.held++;
       if (!to || give <= 0.01) { if (to && n.strength > 0.1) slack(h); continue; }
-      h.store = (h.store ?? 0) - give; to.store = (to.store ?? 0) + give; NSTATS.gifts++; NSTATS.giftSum += give;
+      h.store = (h.store ?? 0) - give; if (HYPO.on) { const pl = poolOf(w, siteId); pl.stock += give; pl.inflow += give; } else to.store = (to.store ?? 0) + give; NSTATS.gifts++; NSTATS.giftSum += give;
       n.legit = { gave: (n.legit?.gave ?? 0) + 1, forced: n.legit?.forced ?? 0 }; show(w, h, REPUTE.ACT * Math.min(2, give));
       if (ACCLAIM.on) acclaimTo(w, to, h, NORMS.FAME * give);
     }

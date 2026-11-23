@@ -16,20 +16,23 @@ import { willOf } from './native-psyche';
 import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
+import { exposed } from './native-hypo';
 
-const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved' };
-const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry' };
+const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store' };
+const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry', skim: 'kept back part of what was held for all' };
 export const DEEDS = { on: false, BEFOUL: 0.004, POISON: 0.003, INFECT: 0.25, TAKE: 0.012, STEAL: 0.004, INJURE: 0.01, FIND: 0.35, CONDEMN: 0.3, FADE: 0.995, EXILE: 0.5, CARRY: 0.08, SICK: 0.6, SCAPE: 0.04 };
-export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure' | 'hoard';
+export type DeedKind = 'befoul' | 'poison' | 'infect' | 'take' | 'accuse' | 'steal' | 'injure' | 'hoard' | 'skim';
 export type Motive = 'spite' | 'careless' | 'want' | 'illness' | 'need' | 'rank';
 export type Response = 'ridicule' | 'shun' | 'repair' | 'expel' | 'hide' | 'accuse';
-export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string; /** what the doer said when found out, and a lie that was believed and may come out */ said?: 'confessed' | 'denied' | 'blamed' | 'caught'; lie?: true; blamed?: string }
+export interface Deed { id: string; tick: number; siteId: string; actor: string; kind: DeedKind; victims: string[]; found: boolean; motive?: Motive; /** how the place met it once found out (or kept it quiet) */ response?: Response; hidden?: true; foundAt?: number; accused?: string; /** what the doer said when found out, and a lie that was believed and may come out */ said?: 'confessed' | 'denied' | 'blamed' | 'caught'; lie?: true; blamed?: string; /** how much a hidden skim has taken so far */ size?: number }
 export interface Link { t: number; e: 'origin' | 'found' | 'carried'; resp?: Response; actor?: string; by?: string[] }
 export interface Norm { id: string; siteId: string; kind: DeedKind; since: number; by: string; strength: number; times: number; /** how the custom has been kept: given freely, or got by a coalition (legitimacy = gave / (gave + forced)) */ legit?: { gave: number; forced: number }; /** the custom's own history: the deed it began with and each time it was met (native-genealogy.ts reads this) */ chain?: Link[] }
 /** What a deed leaves owing: the doer to those it fell on (Nietzsche, Second Essay: guilt begins in debt). Paid by putting right, or by her own conscience. */
 export interface Debt { id: string; deedId: string; debtor: string; creditor: string; owed: number; paid: number; tick: number; by?: 'repair' | 'conscience' }
-export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number; debts?: Debt[] }
-export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { exiled: m.exiled, deeds: m.deeds.map(d => ({ ...d, victims: [...d.victims] })), norms: m.norms.map(n => ({ ...n, ...(n.chain ? { chain: n.chain.map(c => ({ ...c, ...(c.by ? { by: [...c.by] } : {}) })) } : {}) })), ...(m.debts ? { debts: m.debts.map(d => ({ ...d })) } : {}) };
+/** What a place holds in common and who keeps it (native-hypo.ts). `taken` is the truth, which only a shortfall shows. */
+export interface Pool { stock: number; inflow: number; given: number; taken: number; steward?: string; since?: number; sacked: string[] }
+export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number; debts?: Debt[]; pools?: Record<string, Pool> }
+export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { exiled: m.exiled, ...(m.pools ? { pools: Object.fromEntries(Object.entries(m.pools).map(([k, v]) => [k, { ...v, sacked: [...v.sacked] }])) } : {}), deeds: m.deeds.map(d => ({ ...d, victims: [...d.victims] })), norms: m.norms.map(n => ({ ...n, ...(n.chain ? { chain: n.chain.map(c => ({ ...c, ...(c.by ? { by: [...c.by] } : {}) })) } : {}) })), ...(m.debts ? { debts: m.debts.map(d => ({ ...d })) } : {}) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const normAt = (w: NativeCivilization, siteId: string, kind: DeedKind) => w.mores?.norms.find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
@@ -102,7 +105,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
     for (const d of md.deeds) {
       if (d.found || d.siteId !== siteId || tick - d.tick > ECO_FIND_WINDOW * (d.hidden ? 8 : 1)) continue; const actor = by.get(d.actor); if (!actor) continue;
       const watchers = here.filter(q => q.id !== d.actor), keen = watchers.length ? watchers.reduce((t, q) => t + (express(w, q, 'sensing') + express(w, q, 'memory')) / 2, 0) / watchers.length : 0;
-      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1)) continue;
+      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1) * (d.kind === 'skim' ? 0.5 + Math.min(3, d.size ?? 0) : 1)) continue;
       const touched = d.kind === 'befoul' ? watchers : d.victims.map(id => by.get(id)).filter(Boolean) as NativePerson[];
       const kinShare = watchers.length ? watchers.filter(q => actor.parentIds?.includes(q.id) || q.parentIds?.includes(actor.id) || (actor.parentIds ?? []).some(x => q.parentIds?.includes(x))).length / watchers.length : 0, rank = c01(standingOf(w, actor) / 2);
       for (const t of touched) slight(w, t, d.actor, 0.2, d.id);
@@ -119,7 +122,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
             w.records.push({ id: d.id + ':said', parents: [d.actor, ...d.victims], step: tick, domain: 'usage', process: a.said === 'denied' ? 'a deed denied and believed' : 'a deed laid on another and believed', parts: ['envelope'], values: { believed: 1 }, reason: `${actor.name} ${a.said === 'denied' ? 'said it was not so' : `said it was ${a.target?.name ?? 'another'}`}, and those who heard her believed it.` }); continue; }
           else { d.said = a.said; owed = a.said === 'blamed' ? 1.6 : 1.4; noteClaim(w, watchers, d.actor, false, a.said === 'blamed' ? 2 : 1); } }
       }
-      d.found = true; d.foundAt = tick;
+      d.found = true; d.foundAt = tick; if (d.kind === 'skim') exposed(w, actor, d, watchers);
       let n = md.norms.find(x => x.siteId === siteId && x.kind === d.kind);
       const care = watchers.length ? watchers.reduce((t, q) => t + express(w, q, 'cohesion'), 0) / watchers.length : 0.5;
       if (!n) { n = { id: `norm:${siteId}:${d.kind}`, siteId, kind: d.kind, since: tick, by: touched[0]?.id ?? d.actor, strength: 0, times: 0, chain: [{ t: tick, e: 'origin', actor: d.actor, by: touched.map(x => x.id).slice(0, 4) }] }; md.norms.push(n);
