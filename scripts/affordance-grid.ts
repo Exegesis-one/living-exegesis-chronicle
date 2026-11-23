@@ -7,7 +7,7 @@ import { calendarOf } from '../src/lib/calendar';
 const raw = (s: number, f: string) => rng(hash(`${s}:pav:${f}`))();
 const opt = (s: number, f: string, n: number) => Math.floor(raw(s, f) * n);
 export interface W { seed: number; amp: number; seasonal: boolean; flare: boolean; rot: number; flux: number; medium: number; mineral: number; density: number; inherit: number; decay: number }
-const worldOf = (seed: number): W => { const c = calendarOf(seed); return { seed, amp: c.amp, seasonal: c.seasonal, flare: c.flare, rot: c.rot, flux: opt(seed, 'energyFlux', 4), medium: opt(seed, 'fluidMedium', 4), mineral: opt(seed, 'mineralPrecipitation', 4), density: opt(seed, 'fluidDensity', 4), inherit: opt(seed, 'inheritanceChannel', 4), decay: opt(seed, 'dissipationRate', 3) }; };
+export const worldOf = (seed: number): W => { const c = calendarOf(seed); return { seed, amp: c.amp, seasonal: c.seasonal, flare: c.flare, rot: c.rot, flux: opt(seed, 'energyFlux', 4), medium: opt(seed, 'fluidMedium', 4), mineral: opt(seed, 'mineralPrecipitation', 4), density: opt(seed, 'fluidDensity', 4), inherit: opt(seed, 'inheritanceChannel', 4), decay: opt(seed, 'dissipationRate', 3) }; };
 // option order: flux [high-periodic, steady-thermal, chaotic-flaring, low-geothermal]; medium [aqueous-rapid, viscous-hydrocarbon, ammoniacal, vapor-sparse];
 // mineral [carbon-neutral, silica-heavy, ferrous-alkaline, evaporite-brine]; density [thin-gaseous, dense-supercritical, shallow-marine, deep-abyssal];
 // inherit [nucleic, mineral-epitaxy, hydrological-imprinting, symbiotic-inoculation]; decay [rapid-weathering, mineralizing-preservation, glass-static]

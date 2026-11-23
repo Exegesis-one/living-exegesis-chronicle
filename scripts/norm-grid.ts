@@ -1,0 +1,92 @@
+// Norm grid: environment x domain cells, each saying what norm could form there, the causal chain that would grow it (nothing assigned),
+// the engine state that would carry the signal, and what the engine has (status). Offline, deterministic; changes nothing in the engine.
+// Every norm is read to grow the same way: a COST or BENEFIT falls on someone (signal) -> it is felt as grievance or gratitude -> it is traced/told (found)
+// -> the place answers (condemn / reward / avoid) -> repeated answers harden into strength -> strength becomes RESTRAINT that holds a desire back (pent)
+// -> held desire seeks lawful outlets (acclaim, tribute, licence). The grid says, per environment, which costs arise and which responses are open.
+// Usage: bun scripts/norm-grid.ts [nSeeds=40]
+import { worldOf, type W } from './affordance-grid';
+
+export type Status = 'built' | 'partial' | 'none';
+export const DOMAINS = ['goods', 'mates', 'budding', 'violence', 'commons', 'ground', 'word', 'labour'] as const;
+export type Domain = typeof DOMAINS[number];
+export interface Cell { env: string; domain: Domain; norm: string; chain: string; signal: string; status: Status; where: string; gate: (w: W) => boolean; gateWhy: string }
+const any = () => true;
+export const ENVS: Record<string, string> = {
+  lean: 'seasonal scarcity: a lean season that bites',
+  glut: 'storable surplus: food keeps (slow spoilage)',
+  rotting: 'perishable glut: food spoils fast',
+  patch: 'patchy, defensible resource (water, grove, shore)',
+  diffuse: 'diffuse resource: food everywhere, thin',
+  hazard: 'hazardous ground: cliff, river, thicket, beasts',
+  crowd: 'crowding: more people than the place carries',
+  sparse: 'sparse and mobile: people far apart, travel costly',
+  flare: 'chaotic catastrophe: flares, sudden loss',
+  clonal: 'clonal people: budding, no sexes',
+  skew: 'sexed with a skewed ratio or scarce partners',
+  plague: 'contagion and toxin: sickness no one can trace',
+};
+export const CELLS: Cell[] = [
+  // lean season
+  { env: 'lean', domain: 'goods', norm: 'share-in-need: a holder with plenty must give to the starving; hoarding in the lean season is shameful', chain: 'someone starves while another holds -> slight on holder -> told -> condemned -> strength; holders who share gain standing', signal: 'store gap within a site in lean months (calendar amp x seasonal)', status: 'partial', where: 'goods desire + steal deed exist; no sharing norm, no lean-season trigger', gate: w => w.seasonal && w.amp > 0.3, gateWhy: 'needs a lean season' },
+  { env: 'lean', domain: 'goods', norm: 'first-fruits and stinted harvest: do not take the last of a stand', chain: 'stand stripped -> next lean season hungrier -> place hurt memory -> told', signal: 'flora depletion + hunger after', status: 'none', where: 'depletion exists (FLORA); no norm reads it', gate: w => w.seasonal, gateWhy: 'seasons' },
+  { env: 'lean', domain: 'budding', norm: 'no budding into a lean season: bud only above a store threshold', chain: 'bud boom -> famine -> memory of too many -> custom of a threshold', signal: 'births before lean vs deaths in it, per site', status: 'none', where: 'BUDLAW proposed', gate: w => w.seasonal && w.amp > 0.3, gateWhy: 'needs a lean season' },
+  { env: 'lean', domain: 'labour', norm: 'caching duty: the able lay by for the lean season and may be repaid in kind', chain: 'cachers survive lean -> copied (prestige) -> reciprocal claim', signal: 'cache stock vs survival', status: 'partial', where: 'KEEP/storage, no duty or claim', gate: w => w.seasonal && w.rot < 0.3, gateWhy: 'seasons and keepable food' },
+  // glut
+  { env: 'glut', domain: 'goods', norm: 'property in stores: what you laid by is yours; inheritance of stores', chain: 'raid on a cache -> grudge -> condemned -> strength; estates passed by weighted grounds', signal: 'store held x steal rate', status: 'built', where: 'PROPERTY custom, bequeath, steal deed', gate: w => w.rot < 0.3, gateWhy: 'keepable food' },
+  { env: 'glut', domain: 'labour', norm: 'tribute for closeness: surplus flows to the acclaimed for proximity or protection', chain: 'holder with surplus wants standing -> gives to the famed -> returned favour -> custom', signal: 'wealth gap + fame', status: 'none', where: 'tribute flow queued', gate: w => w.rot < 0.3, gateWhy: 'surplus exists' },
+  { env: 'glut', domain: 'goods', norm: 'debt and gift: unreturned gifts shame the taker', chain: 'gift -> unreturned -> grudge -> reciprocity norm', signal: 'give/take ledger per pair', status: 'none', where: 'unbuilt', gate: w => w.rot < 0.3, gateWhy: 'surplus exists' },
+  // rotting
+  { env: 'rotting', domain: 'goods', norm: 'no norm of hoarding: what cannot keep must be eaten or shared, so sharing is the cheap default', chain: 'glut spoils -> giving costs nothing -> gift gains standing -> expectation', signal: 'spoilage rate vs store gap', status: 'none', where: 'unbuilt', gate: w => w.rot >= 0.3, gateWhy: 'fast spoilage' },
+  { env: 'rotting', domain: 'violence', norm: 'feast-sharing of kills: the hunter apportions, the stingy are shamed', chain: 'kill too big to keep -> sharing -> stinginess felt -> shame', signal: 'carcass yield vs spoil', status: 'none', where: 'carcass scavenging unbuilt', gate: w => w.rot >= 0.3, gateWhy: 'fast spoilage' },
+  // patch
+  { env: 'patch', domain: 'ground', norm: 'rights to the patch: who may drink, fish or pick, and when', chain: 'crowding at the patch -> fight or fouling -> condemned -> order of use', signal: 'tile water/fruit density x people at tile', status: 'partial', where: 'water on tile map; no use-rights', gate: any, gateWhy: 'always' },
+  { env: 'patch', domain: 'commons', norm: 'do not foul the water', chain: 'befouling -> sickness -> found -> condemned -> strength', signal: 'water dirt (e.dirt) + sick count', status: 'built', where: 'befoul deed + norm', gate: any, gateWhy: 'always' },
+  { env: 'patch', domain: 'violence', norm: 'no blood at the water: truce at the shared patch', chain: 'killing at a patch drives others off -> shared loss -> truce', signal: 'injure at patch tile', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'always' },
+  // diffuse
+  { env: 'diffuse', domain: 'goods', norm: 'weak property: nothing worth defending, so little norm against taking', chain: 'taking costs little -> few grievances -> no norm', signal: 'resource density per tile', status: 'partial', where: 'falls out of absence of norms', gate: any, gateWhy: 'always' },
+  // hazard
+  { env: 'hazard', domain: 'ground', norm: 'trail custom: use the known way; the dangerous place is named, avoided or crossed with ritual', chain: 'harm on a leg -> told -> exaggerated -> deterrence; safe crossers correct', signal: 'hazardsOf per leg, harm draws', status: 'built', where: 'TRAILS legs, tales, deterrence', gate: any, gateWhy: 'always' },
+  { env: 'hazard', domain: 'word', norm: 'boast and warning: exaggeration earns acclaim; a false guide is shamed when found out', chain: 'tellers inflate -> followers harmed or safe -> trust adjusts', signal: 'seen vs told per leg', status: 'partial', where: 'inflation built; no correction or shame', gate: any, gateWhy: 'always' },
+  { env: 'hazard', domain: 'labour', norm: 'guide duty and toll: the one who knows the way leads, and is paid or honoured', chain: 'guided passage -> fewer losses -> gift to guide -> role', signal: 'legs known per person', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'always' },
+  { env: 'hazard', domain: 'violence', norm: 'blame of the beast: harm is put to a monster, not a person', chain: 'unexplained harm -> personified -> told', signal: 'beasts along route', status: 'partial', where: 'MONSTER scale queued', gate: any, gateWhy: 'always' },
+  // crowd
+  { env: 'crowd', domain: 'budding', norm: 'limits on budding or duty to found a daughter site', chain: 'crowding + famine -> grievance at new buds -> licence / dispersal duty', signal: 'founding crowding score', status: 'partial', where: 'founding exists; no norm', gate: any, gateWhy: 'always' },
+  { env: 'crowd', domain: 'ground', norm: 'territorial edge: who may forage where', chain: 'overlap -> contest -> truce line', signal: 'overlap of foraging reaches', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'always' },
+  { env: 'crowd', domain: 'violence', norm: 'rank order: contests settled by display and standing to avoid injury', chain: 'injury costs both -> display replaces blow -> rank', signal: 'injure deed vs standing gap', status: 'partial', where: 'standingOf, injure deed', gate: any, gateWhy: 'always' },
+  // sparse
+  { env: 'sparse', domain: 'word', norm: 'hospitality and safe passage for strangers', chain: 'traveller needs shelter -> host repaid later -> norm', signal: 'trips between sites, TRAVEL reach', status: 'none', where: 'TRAVEL exists, no hospitality', gate: any, gateWhy: 'always' },
+  { env: 'sparse', domain: 'mates', norm: 'exogamy: partners from far, to avoid kin', chain: 'near kin offspring weak -> avoid -> far bonds valued', signal: 'kin distance of bonds', status: 'partial', where: 'kin avoidance in bonding', gate: any, gateWhy: 'always' },
+  // flare
+  { env: 'flare', domain: 'labour', norm: 'shelter and mourning duties after loss; shared rebuilding', chain: 'flare destroys -> aid or none -> gratitude/grudge', signal: 'calendar flare events x losses', status: 'none', where: 'flare in calendar; no response', gate: w => w.flare, gateWhy: 'chaotic flaring' },
+  { env: 'flare', domain: 'word', norm: 'omen and taboo: avoid the place or act that preceded catastrophe', chain: 'event follows an act -> blamed -> taboo (false cause ok)', signal: 'flare tick vs prior deeds', status: 'none', where: 'unbuilt', gate: w => w.flare, gateWhy: 'chaotic flaring' },
+  // clonal
+  { env: 'clonal', domain: 'budding', norm: 'budding licence, quota, queue or dispersal duty', chain: 'see lean and crowd: surplus-bound budding creates grievance when it crowds', signal: 'store >= BUDDING_STORE vs site capacity', status: 'none', where: 'BUDLAW proposed', gate: any, gateWhy: 'applies where clones exist' },
+  { env: 'clonal', domain: 'labour', norm: 'surplus gift to kin or elders for the right to bud', chain: 'budding costs the line; kin claim a share', signal: 'store transfer at bud', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'applies where clones exist' },
+  { env: 'clonal', domain: 'word', norm: 'lineage honour: a line stands by the repute of its founder', chain: 'founder fame -> buds inherit standing', signal: 'lineId + fame', status: 'none', where: 'lineId exists', gate: any, gateWhy: 'applies where clones exist' },
+  // skew
+  { env: 'skew', domain: 'mates', norm: 'bride-service, courting rules, marriage rules, guarded partners', chain: 'scarce partners -> take deeds -> grudge -> condemned -> guarded; acclaim is the lawful route', signal: 'sex ratio per site, take deed', status: 'partial', where: 'MATING, take deed; norm only if take is found', gate: any, gateWhy: 'applies where sexes exist' },
+  { env: 'skew', domain: 'violence', norm: 'duel and display between rivals', chain: 'rivalry for a mate -> injure -> rank', signal: 'lead desire mate x crowd', status: 'partial', where: 'injure via standing', gate: any, gateWhy: 'applies where sexes exist' },
+  // plague
+  { env: 'plague', domain: 'violence', norm: 'blame and exile of the one held responsible', chain: 'untraced sickness -> accuse -> exile', signal: 'sick >= 2 in tight place', status: 'built', where: 'accuse deed, exile', gate: any, gateWhy: 'always' },
+  { env: 'plague', domain: 'goods', norm: 'food taboo: do not eat what sickened', chain: 'intox -> told -> taboo', signal: 'INTOX events', status: 'partial', where: 'INTOX/PREP; no taboo norm', gate: any, gateWhy: 'always' },
+  { env: 'plague', domain: 'ground', norm: 'quarantine: avoid the sick or their ground', chain: 'sickness at a site -> avoidance -> custom', signal: 'infect norm strength', status: 'partial', where: 'infect norm exists; no avoidance', gate: any, gateWhy: 'always' },
+];
+
+if (import.meta.main) {
+  const n = +(process.argv[2] ?? 40), worlds = Array.from({ length: n }, (_, i) => worldOf(i + 1));
+  const pct = (x: number) => `${Math.round((100 * x) / n)}%`;
+  console.log(`# Norm grid, ${CELLS.length} cells, ${Object.keys(ENVS).length} environments x ${DOMAINS.length} domains, ${n} worlds\n`);
+  console.log('## Matrix (cell count: built/partial/none per environment x domain)');
+  console.log(['env', ...DOMAINS].join('\t'));
+  for (const e of Object.keys(ENVS)) console.log([e, ...DOMAINS.map(d => { const cs = CELLS.filter(c => c.env === e && c.domain === d); return cs.length ? cs.map(c => c.status[0]).join('') : '.'; })].join('\t'));
+  console.log('(b built, p partial, n none, . no cell)\n');
+  for (const st of ['built', 'partial', 'none'] as Status[]) {
+    console.log(`## ${st} (${CELLS.filter(c => c.status === st).length})`);
+    for (const c of CELLS.filter(c => c.status === st)) console.log(`- [${pct(worlds.filter(c.gate).length)} of worlds] ${c.env}/${c.domain}: ${c.norm}\n    chain: ${c.chain}\n    signal: ${c.signal} | ${c.where}`);
+    console.log();
+  }
+  const per = worlds.map(w => CELLS.filter(c => c.gate(w)).length);
+  console.log(`## Per world: open norm cells min ${Math.min(...per)} max ${Math.max(...per)} mean ${(per.reduce((a, b) => a + b, 0) / n).toFixed(1)}`);
+  const sig = (w: W) => CELLS.map(c => (c.gate(w) ? 1 : 0)).join('');
+  console.log(`distinct norm sets across worlds: ${new Set(worlds.map(sig)).size} of ${n}`);
+}
