@@ -27,6 +27,7 @@ import { FORAGE } from './native-foraging';
 import { rite } from './native-intoxicant';
 import { exposureLeft } from './native-shelter';
 import { stepRelief, tellPlaces } from './native-relief';
+import { tellLegs } from './native-trails';
 import type { DescentRecord } from './descent-types';
 import type { LexiconContext } from './word-lineage';
 import { coinWord } from './word-lineage';
@@ -139,6 +140,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     }
   }
   tellPlaces(a, b);
+  tellLegs(w, a, b);
   if (a.diedAt !== undefined || b.diedAt !== undefined) return;
   for (const { learner, model } of learnCraft(a, b, e.success, r(), q => Math.min(1, express(w, q, 'memory') * (0.6 + 0.8 * attachOf(q))), w.ticks)) noteLife(w, 'craft', learner, craftOf(learner), model.id);
   // Scarcity made visible: a poorer visitor at a host's site takes from the host's store (native-power.ts).
