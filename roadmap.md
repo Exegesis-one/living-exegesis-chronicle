@@ -1143,3 +1143,8 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - Reading: holding the pool is itself a large advantage (stewards of either kind have ~2-3x the children of others), but that is mostly selection (the pool goes to the most reputable, highest-standing) plus the standing that comes with it. Skimmers beat honest stewards in 2 of 6 comparisons (seed 5 at 0.9, equal at seed 9 0.9) and lose in the rest; n is 4-25 per group, single runs. No consistent edge for the hypocrite yet.
 - Found share 0.43-1.0; sacked stewards 2-9 per run.
 - Not yet tested: whether skimming earns more when concealment is higher (HYPO.FIND < 1 or fewer keen watchers), tenure-matched comparison (kids per tenure), and kin and standing shields on the skim deed. The secret stray is still unbuilt.
+
+## HYPO concealment sweep (SKIM 0.9; HYPO.FIND 1 / 0.3 / 0.1; seeds 9 and 5)
+- Hiding works as a mechanism: seed 9 found share 0.43 / 0.33 / 0.11, sacked 9 / 4 / 1; seed 5 exposure 3 -> 0 (FIND 0.3 and 0.1 gave identical runs, no exposure either way).
+- It does not pay: seed 9 skimmers' children 1.60 / 1.71 / 1.07 vs honest stewards 1.61 / 1.62 / 1.63; per 1000 ticks of tenure skimmers are lower (10.2, 7.7, 4.7 vs 15.6, 18.4, 14.8). Seed 5's FIND 1 edge (2.8 vs 1.4) vanished at FIND 0.3 with the same number of skims (1.7 vs 1.68): noise.
+- Cause: the prize is trivial. Total skimmed over a run is 0.2-1.3 units against site mean stores of 0.1-0.5 and a pool that fills only ~10 units a run, so even unseen skimming does not move reproduction. Hypocrisy needs a prize of consequence: the extraction strategies (overharvest, mass kill, poisoning a fishery, stripping a stand) where private take is large and the cost falls on others or the resource. Queued next.
