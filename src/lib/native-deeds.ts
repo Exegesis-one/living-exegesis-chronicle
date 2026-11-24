@@ -17,7 +17,7 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
-import { worldview } from './native-dread';
+import { worldview, drive } from './native-dread';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store', raid: 'raid on a neighbouring place' };
 const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry', skim: 'kept back part of what was held for all', raid: 'led others against a neighbouring place and carried off its stores' };
@@ -70,7 +70,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       // Befouling the water: from spite, or carelessness; the more where water is scarce, where it would be felt.
       if (e.surface > 0.03 && u(seed, 'bf', p.id, tick) < DEEDS.BEFOUL * (spite + 0.3 * (1 - express(w, p, 'sensing'))) * (1 - restraint(w, p, 'befoul'))) { e.dirt = c01(e.dirt + 0.25); act('befoul', p, here.filter(q => q.id !== p.id), spite > 0.3 ? 'spite' : 'careless'); }
       // Poison for someone she holds a grudge against, once she has seen what hurts; she needs the will.
-      const poisonRoll = worst > 0.35 && e.pain > 0.5 && lead === 'revenge' ? u(seed, 'po', p.id, tick) : 1, poisonBase = DEEDS.POISON * willOf(w, p) * pull.revenge;
+      const poisonRoll = worst > 0.35 && e.pain > 0.5 && lead === 'revenge' ? u(seed, 'po', p.id, tick) : 1, poisonBase = DEEDS.POISON * drive(p) * willOf(w, p) * pull.revenge;
       if (poisonRoll < poisonBase && poisonRoll >= poisonBase * (1 - restraint(w, p, 'poison'))) held(p, 'revenge', 0.05 * wants.revenge);
       if (poisonRoll < poisonBase * (1 - restraint(w, p, 'poison'))) {
         const tgt = here.filter(q => q.id !== p.id).sort((a, b) => grudgeOf(p, b.id) - grudgeOf(p, a.id))[0]; if (tgt && grudgeOf(p, tgt.id) > 0.35) { tgt.health = Math.max(0.05, (tgt.health ?? 1) - 0.3); act('poison', p, [tgt], 'spite'); harmed(w, tgt, 0.35, `person:${p.id}`); } }
@@ -78,7 +78,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       const bonded = (id: string) => (w.bonds ?? []).some(b => !b.endedAt && (b.a === id || b.b === id));
       if (p.sex && p.sex !== 'clone' && !bonded(p.id)) {
         const mine = adults.filter(q => q.sex === p.sex).length, theirs = adults.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex).length, crowd = c01((mine - theirs) / Math.max(2, adults.length));
-        const takeRoll = crowd > 0 && lead === 'mate' ? u(seed, 'tk', p.id, tick) : 1, takeBase = DEEDS.TAKE * (0.5 * crowd + 0.5 * pull.mate) * (0.3 + willOf(w, p)) * (1.2 - express(w, p, 'cohesion'));
+        const takeRoll = crowd > 0 && lead === 'mate' ? u(seed, 'tk', p.id, tick) : 1, takeBase = DEEDS.TAKE * drive(p) * (0.5 * crowd + 0.5 * pull.mate) * (0.3 + willOf(w, p)) * (1.2 - express(w, p, 'cohesion'));
         if (takeRoll < takeBase && takeRoll >= takeBase * (1 - restraint(w, p, 'take'))) held(p, 'mate', 0.05 * wants.mate);
         if (takeRoll < takeBase * (1 - restraint(w, p, 'take'))) { eased(p, 'mate');
           const cands = here.filter(q => q.sex && q.sex !== 'clone' && q.sex !== p.sex && q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && (!juvenile(q, tick) || tick - (q.bornAt ?? 0) > 350));
@@ -87,13 +87,13 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
             const d = act('take', p, kin.length ? kin : [tgt], 'want'); for (const k of kin) slight(w, k, p.id, 0.45, d.id); } } }
       // Stealing: someone in want, or covetous of what another holds, takes from the best-stocked who is not her own; only if she can face them.
-      const stealBase = DEEDS.STEAL * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
+      const stealBase = DEEDS.STEAL * drive(p) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
       if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
       if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
         const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
         if (tgt) { const take = Math.min(1.5, 0.3 * (tgt.store ?? 0)); tgt.store = (tgt.store ?? 0) - take; p.store = Math.min(8, (p.store ?? 0) + take); eased(p, 'goods'); const d = act('steal', p, [tgt], (p.store ?? 0) < 0.4 ? 'need' : 'want'); slight(w, tgt, p.id, 0.2 + 0.3 * c01(take), d.id); } }
       // Striking: from a grudge or a wish to stand above, at one she can beat (by standing); it hurts, and who she hurt does not forget.
-      const strikeBase = DEEDS.INJURE * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
+      const strikeBase = DEEDS.INJURE * drive(p) * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
       if (strikeRoll < strikeBase && strikeRoll >= strikeBase * (1 - restraint(w, p, 'injure'))) held(p, lead, 0.05 * wants[lead]);
       if (strikeRoll < strikeBase * (1 - restraint(w, p, 'injure'))) {
         const mine = standingOf(w, p), tgt = here.filter(q => q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && standingOf(w, q) < mine + 0.05).sort((a, b) => (lead === 'revenge' ? grudgeOf(p, b.id) - grudgeOf(p, a.id) : standingOf(w, b) - standingOf(w, a)))[0];

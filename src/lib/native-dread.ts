@@ -11,7 +11,7 @@ import { BUDDING_STORE_REAL } from './native-kinship';
 import { express } from './native-temperament';
 import { hash } from './library';
 
-export const DREAD = { on: false, BASE: 0.2, TIMID: 0.25, WITNESS: 0.1, KIN: 0.3, OWN: 0.4, SICK: 0.3, DECAY: 0.96, WINDOW: 1536, WANT: 0.5, WORLD: 0.5, CAUTION: 0.6, BENT: 0.5, BUD: 0.8, SATED: 0.7 };
+export const DREAD = { on: false, BASE: 0.2, TIMID: 0.25, WITNESS: 0.1, KIN: 0.3, OWN: 0.4, SICK: 0.3, DECAY: 0.96, WINDOW: 1536, WANT: 0.5, WORLD: 0.5, CAUTION: 0.6, BENT: 0.5, BUD: 0.8, SATED: 0.7, DRIVE: 0 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (k: string) => (hash(k) % 2001) / 1000 - 1;
 const parents = (w: NativeCivilization, p: NativePerson) => (p.parentIds ?? []).map(id => w.people.find(q => q.id === id)).filter((q): q is NativePerson => !!q);
@@ -52,3 +52,6 @@ export function bendWants(w: NativeCivilization, p: NativePerson, base: Wants): 
 export const worldview = (p: NativePerson) => 1 + (DREAD.on ? DREAD.WORLD * dreadOf(p) : 0);
 /** How readily she goes where she might be killed. */
 export const caution = (p: NativePerson) => 1 - (DREAD.on ? DREAD.CAUTION * dreadOf(p) : 0);
+
+/** Terror makes her reach: the more she dreads death the harder she is pulled to take, strike and poison (Becker's immortality striving; mortality salience raises aggression toward those who threaten one's worldview). Off while DRIVE is 0. */
+export const drive = (p: NativePerson) => 1 + (DREAD.on ? DREAD.DRIVE * dreadOf(p) : 0);
