@@ -16,7 +16,7 @@ import { willOf } from './native-psyche';
 import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
-import { exposed } from './native-hypo';
+import { exposed, HYPO } from './native-hypo';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store' };
 const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry', skim: 'kept back part of what was held for all' };
@@ -105,7 +105,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
     for (const d of md.deeds) {
       if (d.found || d.siteId !== siteId || tick - d.tick > ECO_FIND_WINDOW * (d.hidden ? 8 : 1)) continue; const actor = by.get(d.actor); if (!actor) continue;
       const watchers = here.filter(q => q.id !== d.actor), keen = watchers.length ? watchers.reduce((t, q) => t + (express(w, q, 'sensing') + express(w, q, 'memory')) / 2, 0) / watchers.length : 0;
-      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1) * (d.kind === 'skim' ? 0.5 + Math.min(3, d.size ?? 0) : 1)) continue;
+      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1) * (d.kind === 'skim' ? (0.5 + Math.min(3, d.size ?? 0)) * HYPO.FIND : 1)) continue;
       const touched = d.kind === 'befoul' ? watchers : d.victims.map(id => by.get(id)).filter(Boolean) as NativePerson[];
       const kinShare = watchers.length ? watchers.filter(q => actor.parentIds?.includes(q.id) || q.parentIds?.includes(actor.id) || (actor.parentIds ?? []).some(x => q.parentIds?.includes(x))).length / watchers.length : 0, rank = c01(standingOf(w, actor) / 2);
       for (const t of touched) slight(w, t, d.actor, 0.2, d.id);

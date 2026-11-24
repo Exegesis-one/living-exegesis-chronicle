@@ -1135,3 +1135,11 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - Results: skim is real but small. Seed 9: 61 stewardships, 13 skims, 0.50 taken vs 10.9 given (4%), 11 skim deeds, 55% found, 6 stewards sacked. Seed 5: 27 stewardships, 3 skims, 50% found. Seed 14: pools almost empty (0.1 given), no skims. Seed 2: no custom forms so no pool. Stewards' stores at the end were 0 against site mean 0.2-0.3: no measurable private gain yet (tallied nowhere; the skim is spent or pooled in daily life).
 - Not yet built: the secret stray (extra-pair offspring), which needs births to allow a hidden sire and appearance traits as the evidence. Not built: per-steward lifetime gain, kin and standing shielding for skim, exposure of the grudge side (needy slights).
 - Next: tally lifetime skim per steward and compare its effect on survival, kin and standing; sweep SKIM and the found factor; then the stray.
+
+## HYPO sweep (steward skim), after fixing an over-draw bug (seeds 9 and 5, SKIM 0.3/0.6/0.9)
+- Bug: skim fraction was uncapped, so SKIM 3 and 8 let a steward take more than the pool held (seed 5 SKIM 8 had negative `given`). Those runs are invalid; fraction now capped at 0.9.
+- Lifetime tallies (`p.skimmed`, `p.stewed`). Groups compared per run: skimmers, honest stewards, everyone else (children per person):
+  seed 9: skimmers 0.2 / 1.0 / 1.6 vs honest stewards 1.65 / 1.59 / 1.61 vs others 0.75 / 0.73 / 0.64; seed 5: skimmers 2.0 / 1.29 / 2.8 vs honest 1.83 / 1.65 / 1.4 vs others 0.56-0.61.
+- Reading: holding the pool is itself a large advantage (stewards of either kind have ~2-3x the children of others), but that is mostly selection (the pool goes to the most reputable, highest-standing) plus the standing that comes with it. Skimmers beat honest stewards in 2 of 6 comparisons (seed 5 at 0.9, equal at seed 9 0.9) and lose in the rest; n is 4-25 per group, single runs. No consistent edge for the hypocrite yet.
+- Found share 0.43-1.0; sacked stewards 2-9 per run.
+- Not yet tested: whether skimming earns more when concealment is higher (HYPO.FIND < 1 or fewer keen watchers), tenure-matched comparison (kids per tenure), and kin and standing shields on the skim deed. The secret stray is still unbuilt.

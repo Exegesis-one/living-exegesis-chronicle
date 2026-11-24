@@ -12,7 +12,7 @@ import { standingOf } from './native-power';
 import { reputeOf } from './native-repute';
 import { noteClaim } from './native-claims';
 
-export const HYPO = { on: false, SKIM: 0.5, WANT: 0.3, SEEN: 0.7, FALL: 0.3, GRUDGE: 3, FEE: 0 };
+export const HYPO = { on: false, SKIM: 0.5, WANT: 0.3, SEEN: 0.7, FALL: 0.3, GRUDGE: 3, FIND: 1 };
 export const HSTATS = { passes: 0, stewards: 0, skims: 0, taken: 0, given: 0, exposed: 0, sacked: 0 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 export const poolOf = (w: NativeCivilization, siteId: string): Pool => { const m = w.mores!; return ((m.pools ??= {})[siteId] ??= { stock: 0, inflow: 0, given: 0, taken: 0, sacked: [] }); };
@@ -23,14 +23,14 @@ export function stepHypo(w: NativeCivilization, tick: number, every: number, nee
   for (const [siteId, pool] of Object.entries(md.pools!)) {
     const here = w.people.filter(p => p.diedAt === undefined && p.siteId === siteId && p.store !== undefined); if (here.length < 4) continue; HSTATS.passes++;
     let st = pool.steward ? here.find(p => p.id === pool.steward) : undefined;
-    if (!st) { const pick = here.filter(p => !pool.sacked.includes(p.id)).sort((a, b) => reputeOf(w, b) * (0.5 + standingOf(w, b)) - reputeOf(w, a) * (0.5 + standingOf(w, a)))[0]; if (!pick) continue; pool.steward = pick.id; pool.since = tick; st = pick; HSTATS.stewards++; }
+    if (!st) { const pick = here.filter(p => !pool.sacked.includes(p.id)).sort((a, b) => reputeOf(w, b) * (0.5 + standingOf(w, b)) - reputeOf(w, a) * (0.5 + standingOf(w, a)))[0]; if (!pick) continue; pool.steward = pick.id; pool.since = tick; st = pick; HSTATS.stewards++; pick.stewed = (pick.stewed ?? 0) + 1; }
     const needy = here.filter(p => p.id !== st!.id && (p.store ?? 0) < needy0); if (!needy.length || pool.stock < 0.05) continue;
     const want = desiresOf(w, st, here, here).goods ?? 0, heed = (express(w, st, 'cohesion') + express(w, st, 'memory')) / 2, hold = hoardStrength(siteId) * (0.4 + 0.6 * heed) + 0.5 * (st.guilt ?? 0);
     const others = here.filter(p => p.id !== st!.id), keen = others.reduce((t, p) => t + (express(w, p, 'sensing') + express(w, p, 'memory')) / 2, 0) / Math.max(1, others.length);
-    const frac = HYPO.SKIM * c01(want + HYPO.WANT - hold) * (1 - HYPO.SEEN * keen), pay = pool.stock, taken = pay * frac, share = (pay - taken) / needy.length;
+    const frac = Math.min(0.9, HYPO.SKIM * c01(want + HYPO.WANT - hold) * (1 - HYPO.SEEN * keen)), pay = pool.stock, taken = pay * frac, share = (pay - taken) / needy.length;
     pool.stock = 0; pool.given += pay - taken; HSTATS.given += pay - taken; for (const q of needy) q.store = (q.store ?? 0) + share;
     if (taken > 0.01) {
-      st.store = (st.store ?? 0) + taken; pool.taken += taken; HSTATS.taken += taken;
+      st.store = (st.store ?? 0) + taken; st.skimmed = (st.skimmed ?? 0) + taken; pool.taken += taken; HSTATS.taken += taken;
       let d = md.deeds.find(x => x.kind === 'skim' && x.actor === st!.id && x.siteId === siteId && !x.found);
       if (!d) { d = { id: `deed:skim:${st.id}:${tick}`, tick, siteId, actor: st.id, kind: 'skim', victims: needy.map(q => q.id).slice(0, 6), found: false, hidden: true, size: 0 } as Deed; md.deeds.push(d); HSTATS.skims++; }
       d.size = (d.size ?? 0) + taken;
