@@ -3,14 +3,14 @@
 // whether the doer comes before the one it fell on (the order habit of native-grammar.ts), where the verb falls, where the "not" goes, and
 // whether the word for how she knows opens or closes the line. Those leans start as an idiosyncrasy of the person (her own hash, or her parents'
 // mean with a little of her own) and move toward the people she lives among (speaking like one's neighbours), so a place settles a build of its
-// own and two places may not share it. Nothing is said in English here. `translate` is a separate reader: it reads the tokens back by what each
-// slot was coined for and lays them out in English, and it marks anything the speaker had no word for.
+// own and two places may not share it. Nothing is said in English here. `unpack` is a separate reader (she speaks English too): it says who and what the native words stand for, from the record, and
+// and lays it out in English; it names no one the speaker does not know, and says "someone" where she does not.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { orderHabit } from './native-grammar';
 import { hash } from './library';
 
-export interface Frame { pred: string; /** what was taken, fouled, carried (a slot) */ obj?: string; /** why: a motive slot, said after the word for because */ because?: string; agent?: string; patient?: string; siteId?: string; neg?: boolean; know?: 'saw' | 'told' | 'did'; past?: boolean }
+export interface Frame { pred: string; /** the deed or custom's own kind, which the English reader unpacks */ kind?: DeedKind; /** whether the speaker knows who did it */ actorKnown?: boolean; victims?: string[]; hidden?: boolean; /** what was taken, fouled, carried (a slot) */ obj?: string; /** why: a motive slot, said after the word for because */ because?: string; agent?: string; patient?: string; siteId?: string; neg?: boolean; know?: 'saw' | 'told' | 'did'; past?: boolean }
 export interface Tok { form: string[]; slot: string; gloss: string }
 export interface Spoken { frame: Frame; tokens: Tok[]; native: string; interlinear: string; english: string; missing: string[]; /** said without, for want of a word (the object, the reason) */ dropped: string[] }
 export const OBJ: Partial<Record<DeedKind, string>> = { steal: 'goods', raid: 'goods', skim: 'goods', hoard: 'goods', take: 'mate', befoul: 'water', poison: 'food', infect: 'sickness', accuse: 'sickness' };
@@ -55,18 +55,27 @@ export function say(w: NativeCivilization, p: NativePerson, fr: Frame): Spoken {
   const vi = verbed.indexOf(V), withNeg = lean.neg > 0 ? [...verbed.slice(0, vi + 1), N, ...verbed.slice(vi + 1)] : [...verbed.slice(0, vi), N, ...verbed.slice(vi)];
   const withTime = withNeg.flatMap(t => t === V && B ? (lean.neg > 0 ? [t, B] : [B, t]) : [t]);
   const core = [...withTime, L, ...(BQ && RS ? [BQ, RS] : [])].filter((t): t is Tok => !!t), tokens = E ? (lean.evid < 0 ? [E, ...core] : [...core, E]) : core;
-  return { frame: fr, tokens, native: tokens.map(t => show(t.form)).join(' '), interlinear: tokens.map(t => t.gloss).join(' '), english: translate(fr, A, P, L, O, BQ && RS ? RS : undefined), missing, dropped };
+  return { frame: fr, tokens, native: tokens.map(t => show(t.form)).join(' '), interlinear: tokens.map(t => t.gloss).join(' '), english: unpack(w, p, fr), missing, dropped };
 }
-const OBJ_EN: Record<string, string> = { goods: 'what was laid by', mate: 'the mate', water: 'the water', food: 'the food', sickness: 'the sickness' };
-const WHY_EN: Record<string, string> = { spite: 'out of spite', want: 'for want', rank: 'to be above the rest', careless: 'out of carelessness', illness: 'being ill' };
-/** The reader: lays the tokens out in English by what each slot was coined for. It is the only place English is used, and says "someone" where the speaker had no name or "another" where nobody is named. */
-export function translate(fr: Frame, A?: Tok, P?: Tok, L?: Tok, O?: Tok, R?: Tok): string {
-  const a = A?.gloss ?? 'someone', pa = P?.gloss, ob = O ? OBJ_EN[O.slot] ?? O.gloss : undefined, neg = !!fr.neg, who = A ? a : 'one', dos = neg ? 'does not ' : '';
-  const verb: Record<string, [string, string]> = { take: ['took', 'take'], hurt: ['hurt', 'hurt'], foul: ['fouled', 'foul'], sicken: ['carried', 'carry'], accuse: ['named', 'name'], die: ['died', 'die'], give: ['gave', 'give'] };
-  const v = verb[fr.pred] ?? [fr.pred, fr.pred], vv = neg ? v[1] : v[0];
-  const rest = fr.pred === 'take' ? `${ob ?? 'something'}${pa ? ' from ' + pa : ' from another'}` : fr.pred === 'foul' ? `${ob ?? 'the water'}${pa ? ' of ' + pa : ''}` : fr.pred === 'sicken' ? `${ob ?? 'sickness'}${pa ? ' to ' + pa : ' to another'}` : fr.pred === 'accuse' ? `${pa ?? 'another'} as sick` : fr.pred === 'hurt' ? `${pa ?? 'another'}${ob ? ' through ' + ob : ''}` : `${pa ?? ''}`;
-  const why = R ? `, ${WHY_EN[R.slot] ?? R.gloss}` : '', know = fr.know === 'saw' ? 'I saw it: ' : fr.know === 'told' ? 'I was told: ' : '', long = fr.past ? 'long ago, ' : '', place = L?.gloss && L.gloss !== 'here' ? ` at ${L.gloss}` : L ? ' here' : '';
-  return `${know}${long}${who} ${dos}${vv} ${rest}${place}${why}.`.replace(/\s+/g, ' ').replace(/ \./, '.').replace(/^([a-z])/, c => c.toUpperCase());
+const WHY_EN: Record<string, string> = { spite: 'out of spite', want: 'out of want', rank: 'to be above the rest', careless: 'out of carelessness', illness: 'being ill' };
+/** How she names someone: by what they are to her (mother, brother, mate) and then by name; "someone" where she does not know who it was. */
+export function named(w: NativeCivilization, p: NativePerson, id: string | undefined, known = true): string {
+  if (!id) return 'someone'; if (id === p.id) return 'I'; if (!known) return 'someone'; const q = w.people.find(x => x.id === id); if (!q) return 'someone';
+  const sx = q.sex, boy = sx === 'male', girl = sx === 'female', pick = (m: string, f: string, n: string) => boy ? m : girl ? f : n;
+  const sib = (p.parentIds ?? []).some(x => q.parentIds?.includes(x)), rel = p.parentIds?.includes(id) ? pick('my father', 'my mother', 'my parent') : q.parentIds?.includes(p.id) ? pick('my son', 'my daughter', 'my child') : sib ? pick('my brother', 'my sister', 'my sibling') : (w.bonds ?? []).some(b => !b.endedAt && (b.a === p.id && b.b === id || b.b === p.id && b.a === id)) ? 'my mate' : '';
+  return rel ? `${rel}, ${q.name}` : q.name;
 }
-export const frameOfDeed = (p: NativePerson, d: Deed, now: number): Frame => ({ pred: PRED[d.kind], ...(OBJ[d.kind] ? { obj: OBJ[d.kind] } : {}), ...(d.motive ? { because: WHYSLOT[d.motive] } : {}), agent: d.actor, patient: d.victims[0], siteId: d.siteId, know: d.actor === p.id ? 'did' : p.siteId === d.siteId ? 'saw' : 'told', past: now - d.tick > 2048 });
-export const frameOfNorm = (n: Norm): Frame => ({ pred: PRED[n.kind], ...(OBJ[n.kind] ? { obj: OBJ[n.kind] } : {}), siteId: n.siteId, neg: true });
+/** The reader: she speaks English as well as her own tongue, so she unpacks it. Where her words say "the doer" or "the one it fell on" she says who, and where "took" or "carried" she says what was done and to what. Nothing is added that the record does not hold: if she does not know who did it, she says someone did. */
+export function unpack(w: NativeCivilization, p: NativePerson, fr: Frame): string {
+  const me = fr.agent === p.id, who = named(w, p, fr.agent, fr.actorKnown ?? true), whom = fr.patient ? named(w, p, fr.patient) : undefined, his = (id?: string, plain = who) => id === p.id ? 'my' : `${plain}'s`;
+  const victimsOf = (fr.victims ?? []).length > 1 ? `${whom} and ${(fr.victims!.length - 1)} other${fr.victims!.length > 2 ? 's' : ''}` : whom, her = whom ? `${whom}'s` : "another's";
+  const did: Record<string, string> = { steal: `took what ${her === "another's" ? 'another' : whom} had stored`, raid: `raided ${whom ? whom + "'s people" : 'a neighbouring people'} and carried off their stores`, skim: 'took more than a share from what the place held in common', hoard: 'kept a store while others went without',
+    take: `took ${her} mate`, befoul: `fouled the water${whom ? ' that ' + whom + ' drank' : ''}`, poison: `put poison in ${her} food`, infect: `carried sickness to ${victimsOf ?? 'those who lived close'}`, accuse: `named ${whom ?? 'another'} for the sickness`, injure: `struck ${whom ?? 'another'} down` };
+  const not: Record<string, string> = { steal: 'take what another has stored', raid: 'raid a neighbouring people', skim: 'take more than a share of what is held in common', hoard: 'keep a store while others go without', take: "take another's mate", befoul: 'foul the water', poison: "put poison in anyone's food", infect: 'go among the well while sick', accuse: 'name one for sickness without knowing', injure: 'raise a hand against another' };
+  const kind = fr.kind ?? 'injure', place = fr.siteId ? (fr.siteId === p.siteId ? 'here' : `at ${w.sites.find(s => s.id === fr.siteId)?.name ?? 'that place'}`) : '', why = fr.because ? `, ${WHY_EN[fr.because] ?? ''}` : '';
+  const know = fr.know === 'saw' ? 'I saw it. ' : fr.know === 'told' ? 'I was told. ' : '', long = fr.past ? 'Long ago, ' : '';
+  const body = fr.neg ? `${place ? place[0]!.toUpperCase() + place.slice(1) : 'Here'} one does not ${not[kind]}` : `${long}${who} ${did[kind]}${place ? ' ' + place : ''}${why}`;
+  void his; return (know + body + '.').replace(/\s+/g, ' ').replace(/ ,/g, ',').replace(/^([a-z])/, c => c.toUpperCase());
+}
+export const frameOfDeed = (p: NativePerson, d: Deed, now: number): Frame => ({ kind: d.kind, actorKnown: d.found || d.actor === p.id || d.victims.includes(p.id), victims: d.victims, hidden: !!d.hidden && !d.found, pred: PRED[d.kind], ...(OBJ[d.kind] ? { obj: OBJ[d.kind] } : {}), ...(d.motive ? { because: WHYSLOT[d.motive] } : {}), agent: d.actor, patient: d.victims[0], siteId: d.siteId, know: d.actor === p.id ? 'did' : p.siteId === d.siteId ? 'saw' : 'told', past: now - d.tick > 2048 });
+export const frameOfNorm = (n: Norm): Frame => ({ kind: n.kind, pred: PRED[n.kind], ...(OBJ[n.kind] ? { obj: OBJ[n.kind] } : {}), siteId: n.siteId, neg: true });
