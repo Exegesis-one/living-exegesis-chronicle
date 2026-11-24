@@ -333,3 +333,18 @@ if (process.env.CLAUSEROLES) {
   for (const [role, p] of picks) { console.log(`\n== ${role}: ${p.name} at ${w.sites.find((s: any) => s.id === p.siteId)?.name}`); let n = 0;
     for (const fr of [...deedsOf(p).map((d: any) => frameOfDeed(p, d, w.ticks)), ...(w.mores?.norms ?? []).filter((x: any) => x.siteId === p.siteId).slice(0, 2).map((x: any) => frameOfNorm(x))]) { if (n >= 5) break; const sp = say(w, p, fr); if (!sp.native) continue; n++; console.log(`  ${sp.native}\n    = ${sp.interlinear}\n    “${sp.english}”`); } if (!n) console.log('  (nothing she can say yet)'); }
 }
+
+// TELLING=1: why people speak. Per site: what each person has reason to tell (motive-driven), how far two people at one place tell the same things, and whether the same deed is told with different stances.
+if (process.env.TELLING) {
+  const { tellings, tell, motivesOf } = await import('../src/lib/native-telling');
+  const live = w.people.filter((p: any) => p.diedAt === undefined), bySite = new Map<string, any[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
+  const stances: Record<string, number> = {}, jac: number[] = [], stanceByDeed = new Map<string, Set<string>>(), told = new Map<string, number>(), whyHist: Record<string, number> = {}; let speakers = 0, silent = 0, lies = 0;
+  for (const [sid, here] of bySite) { if (here.length < 3) continue; const sets: Set<string>[] = [];
+    for (const p of here) { const ts = tellings(w, p, 5); if (!ts.length) silent++; else speakers++; sets.push(new Set(ts.map(t => t.deedId ?? t.normId ?? ''))); for (const t of ts) { stances[t.stance] = (stances[t.stance] ?? 0) + 1; whyHist[t.why] = (whyHist[t.why] ?? 0) + 1; const k = t.deedId ?? t.normId ?? ''; (stanceByDeed.get(k) ?? stanceByDeed.set(k, new Set()).get(k)!).add(t.stance); told.set(k, (told.get(k) ?? 0) + 1); if (t.lie) lies++; } }
+    for (let i = 0; i < sets.length; i++) for (let j = i + 1; j < sets.length; j++) { const a = sets[i]!, b = sets[j]!, u = new Set([...a, ...b]); if (u.size) jac.push([...a].filter(x => b.has(x)).length / u.size); } }
+  const multi = [...told].filter(([, n]) => n >= 2).map(([k]) => k), split = multi.filter(k => stanceByDeed.get(k)!.size > 1).length, foundAll = (w.mores?.deeds ?? []).filter((d: any) => d.found).length, toldFound = (w.mores?.deeds ?? []).filter((d: any) => d.found && told.has(d.id)).length;
+  console.log(`TELLING speakers ${speakers} silent ${silent}; stances ${JSON.stringify(stances)}; reasons ${JSON.stringify(whyHist)}; lies ${lies}`);
+  console.log(`TELLING overlap: mean Jaccard of what two people at one place tell ${(jac.reduce((a, b) => a + b, 0) / Math.max(1, jac.length)).toFixed(2)} over ${jac.length} pairs; deeds told by 2+ people ${multi.length}, of which told with different stances ${split}; found deeds told by anyone ${toldFound}/${foundAll}`);
+  const site = [...bySite].sort((a, b) => b[1].length - a[1].length)[0]; if (site) { console.log(`\n-- ${site[0]}: ${site[1].length} people`);
+    for (const p of site[1].slice(0, 6)) { const m: any = motivesOf(w, p); console.log(`\n${p.name} motives ${Object.entries(m).filter(([, v]: any) => v > 0.15).map(([k, v]: any) => k + ' ' + v.toFixed(2)).join(', ') || 'none strong'}`); for (const t of tellings(w, p, 3)) { const s = tell(w, p, t); console.log(`  [${t.stance}/${t.why}${t.lie ? ' LIE' : ''}] ${s.native}\n      “${s.english}”`); } } }
+}

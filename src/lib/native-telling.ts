@@ -1,0 +1,77 @@
+// Why a person speaks. What she tells is not the record read out: it is what her own state gives her a reason to say, to this listener (a stranger, here),
+// and how she puts it. A wronged person tells what was done to her and who did it, and leaves out the doer's reasons if they were good. A doer who was found out
+// says why (if the reason was a fair one) or denies it, and one who was not found out keeps quiet unless guilt and openness together break her silence.
+// Someone afraid warns; someone proud tells what she took; someone with little pleads; an elder or keeper of the common store teaches the custom;
+// someone open and at ease with others passes on what is said. Nothing is added to the record: a denial is a lie the record shows (`lie`), and a deed nobody
+// has reason to tell goes untold. Each reason is read off what the world already holds on her: grudge, guilt, drive, standing, store, office, lens.
+// Weights are this engine's own posits (labelled), after the uses of testimony in Goffman (face-work), Trivers (self-deception and deceit) and Habermas (what a claim is for).
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import type { Deed, DeedKind, Norm } from './native-deeds';
+import { say, named, frameOfDeed, frameOfNorm, type Frame, type Spoken } from './native-clause';
+import { driveOf, fameNow } from './native-acclaim';
+import { lensOf } from './native-inner';
+import { grudgeOf } from './native-grievance';
+
+export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect';
+export interface Motives { grievance: number; fear: number; shame: number; guilt: number; pride: number; need: number; office: number; fellowship: number }
+export interface Telling { stance: Stance; why: keyof Motives; score: number; frame: Frame; deedId?: string; normId?: string; lie?: boolean }
+const c01 = (x: number) => Math.max(0, Math.min(1, x));
+const HARM: DeedKind[] = ['infect', 'poison', 'raid', 'injure', 'befoul'];
+
+/** What gives this person a reason to speak, each 0..1, read from what the world holds on her. */
+export function motivesOf(w: NativeCivilization, p: NativePerson): Motives {
+  const md = w.mores, lens = lensOf(w, p), grudges = Object.values(p.grudge ?? {}), mine = (md?.deeds ?? []).filter(d => d.actor === p.id), recent = (md?.deeds ?? []).filter(d => d.siteId === p.siteId && HARM.includes(d.kind) && w.ticks - d.tick < 4096).length;
+  const victim = (md?.deeds ?? []).some(d => d.victims.includes(p.id)), owes = (md?.debts ?? []).filter(d => d.debtor === p.id && d.paid < d.owed).length;
+  const mates = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), siteMean = mates.reduce((a, q) => a + (q.store ?? 0), 0) / Math.max(1, mates.length);
+  const age = p.bornAt === undefined ? 1 : c01((w.ticks - p.bornAt) / 8192);
+  return { grievance: c01(2 * Math.max(0, ...grudges)), fear: c01(0.5 * Math.min(1, recent / 8) + (victim ? 0.3 : 0) + 0.3 * (1 - lens.security)), shame: c01(0.3 * mine.filter(d => d.found).length + 0.3 * owes),
+    guilt: c01(p.guilt ?? 0), pride: c01(2 * driveOf(p) + 3 * fameNow(w, p)), need: c01((siteMean - (p.store ?? 0)) / (siteMean + 0.5)), office: c01(0.6 * ((p.judged ?? 0) > 0 || (p.stewed ?? 0) > 0 ? 1 : 0) + 0.4 * age), fellowship: c01(lens.openness) };
+}
+
+const normFor = (w: NativeCivilization, siteId: string, kind: DeedKind) => (w.mores?.norms ?? []).find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
+const GOOD: Record<string, boolean> = { need: true, want: false, illness: true, careless: true, spite: false, rank: false };
+
+/** What she has reason to tell, ranked. At most one telling per deed, and a stance is not repeated more than twice, so a person with one reason does not say only that. */
+export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telling[] {
+  const md = w.mores; if (!md) return []; const m = motivesOf(w, p), out: Telling[] = [], kin = (id: string) => { const q = w.people.find(x => x.id === id); return !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x))); };
+  for (const d of md.deeds) {
+    const mine = d.actor === p.id, vic = d.victims.includes(p.id), kinVic = d.victims.some(kin), here = d.siteId === p.siteId, seen = d.found && here, fr = frameOfDeed(p, d, w.ticks), g = grudgeOf(p, d.actor);
+    const add = (stance: Stance, why: keyof Motives, score: number, frame: Frame = fr, lie?: boolean) => { if (score > 0.05) out.push({ stance, why, score, frame, deedId: d.id, ...(lie ? { lie } : {}) }); };
+    if (mine) {
+      if (d.found) {
+        if (d.said === 'denied') add('deny', 'shame', 0.5 + 0.5 * m.shame, { ...fr, neg: true, know: 'did' }, true);
+        else if (d.said === 'blamed' && d.blamed) add('deflect', 'shame', 0.5 + 0.5 * m.shame, { ...fr, neg: true, know: 'did' }, true);
+        else add('justify', 'shame', 0.35 + 0.6 * m.shame + (d.motive && GOOD[d.motive] ? 0.2 : 0));
+        if (['take', 'steal', 'raid', 'skim', 'hoard'].includes(d.kind)) add('boast', 'pride', m.pride * 1.2 * (1 - 0.7 * normFor(w, d.siteId, d.kind)));
+      } else add('confess', 'guilt', m.guilt * (0.3 + 0.7 * lensOf(w, p).openness) * 1.1);
+    } else if (vic) { add('blame', 'grievance', 0.35 + 1.2 * g + 0.3 * m.grievance); if (['steal', 'raid', 'skim', 'take'].includes(d.kind)) add('plead', 'need', m.need * 0.9); }
+    else if (kinVic && (d.found || !d.hidden)) { add('blame', 'grievance', 0.25 + 1.2 * g); add('warn', 'fear', m.fear * 0.8); }
+    else if (seen) { add('warn', 'fear', 0.15 + 0.8 * m.fear); if (g > 0.15) add('blame', 'grievance', 0.2 + 1.2 * g); add('gossip', 'fellowship', 0.6 * m.fellowship); }
+    else if (d.found) add('gossip', 'fellowship', 0.4 * m.fellowship);
+  }
+  for (const n of md.norms) if (n.siteId === p.siteId && n.strength >= 0.25) out.push({ stance: 'teach', why: 'office', score: m.office * 0.9 + 0.3 * n.strength, frame: frameOfNorm(n), normId: n.id });
+  out.sort((a, b) => b.score - a.score || (a.deedId ?? a.normId ?? '') .localeCompare(b.deedId ?? b.normId ?? ''));
+  const seenDeed = new Set<string>(), per = new Map<Stance, number>(), pick: Telling[] = [];
+  for (const t of out) { if (!say(w, p, t.frame).native) continue; const key = t.deedId ?? t.normId ?? ''; if (seenDeed.has(key) || (per.get(t.stance) ?? 0) >= 2) continue; seenDeed.add(key); per.set(t.stance, (per.get(t.stance) ?? 0) + 1); pick.push(t); if (pick.length >= max) break; }
+  return pick;
+}
+
+const WARN: Record<string, string> = { befoul: 'Do not drink there without looking.', poison: 'Watch what is put in your food.', infect: 'Keep away from the sick.', raid: 'Do not sleep unguarded.', steal: 'Keep your stores close.', skim: 'Count what is given.', take: 'Keep your mate near.', injure: 'Go armed.', accuse: 'Do not trust a name given in fear.', hoard: 'Do not count on the common store.' };
+/** What she says, in her own words and in English: the same clause as before, taken up by her reason for telling it. */
+export function tell(w: NativeCivilization, p: NativePerson, t: Telling): Spoken & { stance: Stance; why: keyof Motives; lie?: boolean } {
+  const sp = say(w, p, t.frame), d = t.deedId ? w.mores?.deeds.find(x => x.id === t.deedId) : undefined; let en = sp.english;
+  const strip = (s: string) => s.replace(/^I (saw it|was told)\. /, ''), bad = d?.motive && !GOOD[d.motive], lc = (s: string) => s[0]!.toLowerCase() + s.slice(1);
+  switch (t.stance) {
+    case 'blame': { const g = d ? grudgeOf(p, d.actor) : 0; en = strip(bad || !d?.motive ? en : en.replace(/, (out of want|out of carelessness|being ill)\.$/, '.')); en += g > 0.3 ? ' I have not forgiven it.' : ' It was not right.'; break; }
+    case 'justify': en = strip(en.replace(/, (out of spite|to be above the rest)\.$/, '.')); en += d?.response === 'repair' ? ' I put it right.' : ''; break;
+    case 'deny': case 'deflect': en = `${strip(en.replace(/^Here, |^At [^,]+, /, '').replace(/^[Ll]ong ago, /, ''))}`; en = en.replace(/^I (does|do) not/, 'I did not'); if (d?.blamed) en += ` ${named(w, p, d.blamed)} did.`; break;
+    case 'confess': en = `I will tell you what I have told no one. ${strip(en)}`; break;
+    case 'warn': en = `${strip(en)} ${WARN[d?.kind ?? 'injure'] ?? ''}`; break;
+    case 'boast': en = `${strip(en)} ${d?.response ? 'They talk of it still.' : 'None stopped me.'}`; break;
+    case 'plead': en = `${strip(en)} I have little, and no one has put it right.`; break;
+    case 'teach': en = `${en} We keep it so.`; break;
+    case 'gossip': en = `They say that ${lc(strip(en))}`; break;
+  }
+  return { ...sp, english: en.replace(/\s+/g, ' ').replace(/\.\./g, '.').trim(), stance: t.stance, why: t.why, ...(t.lie ? { lie: true } : {}) };
+}
+void ({} as Deed | Norm);
