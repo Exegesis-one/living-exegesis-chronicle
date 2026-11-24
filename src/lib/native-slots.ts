@@ -1,0 +1,91 @@
+// The small words. The people already have words for things and for each other (native-naming.ts); a sentence also needs words for
+// what is done (take, hurt, give), for who speaks and where (I, you, here), and for the shape of a telling (not, before, saw, told, because).
+// None of these is a thing in the world to be shown, so they are coined where an event of that kind has happened often enough at a place
+// to need saying (default off, `SLOTS.on`). Each place coins its own, by the same lineage that coins every word (word-lineage.ts: copied from
+// the nearest word held, changed one unit, kept if it carries and keeps apart), so two places can come to say the same thing differently.
+// A word spreads by living near those who hold it, is misheard now and then (the same slip the nouns suffer), and is borrowed across a
+// journey. Later words need earlier ones: the verbs wait on I and you, the telling words on the verbs, "because" on "not" and "told".
+// Nothing is said in English here; the meaning of a form is only what its slot was coined for, and the translator (a later layer) reads that back.
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import type { Deed, DeedKind } from './native-deeds';
+import { coinWord, type LexiconContext, type Lexeme } from './word-lineage';
+import { hash, rng } from './library';
+
+export const SLOTS = { on: false, EVERY: 16, NEED: 0.04, MAXP: 0.5, LEARN: 0.25, MISHEAR: 0.18, BORROW: 0.1, VISIT: 0.5 };
+export const SLSTATS = { coined: 0, learned: 0, misheard: 0, borrowed: 0, visited: 0, byTier: {} as Record<string, number> };
+export interface SlotCtx { w: NativeCivilization; siteId: string; here: NativePerson[]; deeds: Deed[]; norms: number; found: Deed[]; carried: number; died: number; kin: number; paid: number }
+interface Slot { tier: 0 | 1 | 2 | 3; need: (c: SlotCtx) => number; after?: string[] }
+const kinds = (...k: DeedKind[]) => (c: SlotCtx) => c.deeds.filter(d => k.includes(d.kind)).length;
+/** The slots, in the order the need for them arises. `need` counts what at this place calls for the word; `after` are the words it waits on. */
+export const SLOT: Record<string, Slot> = {
+  self: { tier: 0, need: c => c.here.length }, you: { tier: 0, need: c => c.here.length - 1 }, here: { tier: 0, need: c => c.here.length - 1 }, kin: { tier: 0, need: c => c.kin }, eat: { tier: 0, need: c => c.here.length },
+  take: { tier: 1, need: kinds('steal', 'take', 'raid', 'skim'), after: ['self', 'you'] }, hurt: { tier: 1, need: kinds('injure', 'poison'), after: ['self', 'you'] },
+  foul: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] }, sicken: { tier: 1, need: kinds('infect'), after: ['self', 'you'] }, accuse: { tier: 1, need: kinds('accuse'), after: ['self', 'you'] },
+  die: { tier: 1, need: c => c.died, after: ['self', 'kin'] }, give: { tier: 1, need: c => c.paid, after: ['self', 'you'] },
+  not: { tier: 2, need: c => c.norms, after: ['take', 'hurt', 'foul', 'sicken'] }, saw: { tier: 2, need: c => c.found.length, after: ['self', 'here'] }, told: { tier: 2, need: c => c.carried, after: ['self', 'you'] },
+  before: { tier: 2, need: c => c.found.filter(d => (d.foundAt ?? 0) > d.tick).length, after: ['saw'] }, doer: { tier: 2, need: c => c.found.length, after: ['self'] }, place: { tier: 2, need: c => c.found.filter(d => d.response).length, after: ['here'] },
+  because: { tier: 3, need: c => c.found.filter(d => d.motive).length, after: ['not', 'told'] },
+};
+const SLOT_NAMES = Object.keys(SLOT);
+const c01 = (x: number) => Math.max(0, Math.min(1, x));
+const ctxOf = (d: NativeCivilization['descent']): LexiconContext | null => d.body && d.signals ? { worldSeed: d.seed, body: d.body, channels: d.body.channels, dense: d.pav.fluidDensity !== 'thin-gaseous', base: d.signals.best } : null;
+const refOf = (slot: string, siteId: string) => `fn:${slot}@${siteId}`;
+
+/** What a person holds for a slot, if anything. */
+export const slotOf = (p: NativePerson, slot: string) => p.slots?.[slot];
+
+export function stepSlots(w: NativeCivilization, tick: number) {
+  if (!SLOTS.on || tick % SLOTS.EVERY || !w.mores) return;
+  const ctx = ctxOf(w.descent); if (!ctx) return;
+  const r = rng(hash(`${w.descent.seed}:slots:${tick}`)), lex = w.descent.lexicon;
+  const by = new Map<string, NativePerson[]>(); for (const p of w.people) if (p.diedAt === undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
+  const unitsOf = (ref: string) => { const f = lex.find(l => l.referent === ref)?.form; return f ? new Set(lex.filter(l => l.form.channel === f.channel).flatMap(l => l.form.units)) : new Set<string>(); };
+  const hear = (f: string[], ref: string) => { // the slip: one unit heard as another that the people already say
+    if (r() >= SLOTS.MISHEAR || f.length === 0) return f; const pool = [...unitsOf(ref)].sort(); if (pool.length < 2) return f; const out = [...f]; out[Math.floor(r() * out.length)] = pool[Math.floor(r() * pool.length)]!; SLSTATS.misheard++; return out;
+  };
+  for (const [siteId, here] of by) {
+    const md = w.mores, deeds = md.deeds.filter(d => d.siteId === siteId), norms = md.norms.filter(n => n.siteId === siteId);
+    const c: SlotCtx = { w, siteId, here, deeds, norms: norms.length, found: deeds.filter(d => d.found), carried: norms.reduce((s, n) => s + (n.chain ?? []).filter(l => l.e === 'carried').length, 0),
+      died: w.people.filter(p => p.diedAt !== undefined && p.siteId === siteId).length, kin: here.filter(p => here.some(q => q.parentIds?.includes(p.id))).length, paid: (md.debts ?? []).filter(d => d.paid > 0 && w.people.find(p => p.id === d.debtor)?.siteId === siteId).length };
+    const held = new Set(here.flatMap(p => Object.keys(p.slots ?? {})));
+    // Coinage: a place that has need of a word and the words it waits on gives it a form, through one of those who is there.
+    for (const slot of SLOT_NAMES) {
+      const s = SLOT[slot]!; if (held.has(slot) || here.length < 2) continue; if (s.after && !s.after.every(a => held.has(a))) continue;
+      const need = s.need(c); if (need <= 0 || r() >= Math.min(SLOTS.MAXP, SLOTS.NEED * need)) continue;
+      const ref = refOf(slot, siteId), tier = `fn:tier${s.tier}`, existing = lex.some(l => l.referent === ref);
+      let word: Lexeme | undefined = existing ? lex.find(l => l.referent === ref) : undefined;
+      if (!word) { const coined = coinWord(ctx, { id: ref, features: [`slot:${slot}`, `site:${siteId}`, tier, ...(s.after ?? []).map(a => `fn:${a}`)], frequency: s.tier === 0 ? 0.8 : s.tier === 1 ? 0.5 : 0.35 }, lex, 8, 'derive'); word = { ...coined, trace: coined.trace.filter(x => x.kept) }; lex.push(word); w.records.push({ id: `coined:${ref}`, parents: [ref, ...(word.parent.startsWith('need:') ? [] : [word.parent])], step: tick, domain: 'usage', process: 'small word coined at a place that needed it', parts: ['template', 'tether'], values: { need }, reason: `"${slot}" was needed ${need} times at ${siteId}; copied and varied from the nearest word held.` }); }
+      const coiner = here[Math.floor(r() * here.length)]!; (coiner.slots ??= {})[slot] = { f: [...word.form.units], ref }; held.add(slot);
+      SLSTATS.coined++; SLSTATS.byTier[s.tier] = (SLSTATS.byTier[s.tier] ?? 0) + 1;
+    }
+    // Spread by living near: each who lacks a word may learn it from one who holds it, with the usual slip.
+    for (const slot of held) {
+      const holders = here.filter(p => p.slots?.[slot]); if (!holders.length) continue; const share = holders.length / here.length;
+      for (const p of here) { if (p.slots?.[slot] || r() >= SLOTS.LEARN * share) continue; const from = holders[Math.floor(r() * holders.length)]!.slots![slot]!; (p.slots ??= {})[slot] = { f: hear(from.f, from.ref), ref: from.ref }; SLSTATS.learned++; }
+    }
+  }
+  // Across a journey: a visitor and one of the place she walked to may teach each other, and take on each other's form where they differ.
+  const last = w.slotsLast ?? tick - SLOTS.EVERY; w.slotsLast = tick;
+  for (const e of w.episodes) {
+    if (e.tick <= last || e.tick > tick || !e.visitSiteId || r() >= SLOTS.VISIT) continue;
+    const a = w.people.find(p => p.id === e.actor), b = w.people.find(p => p.id === e.listener); if (!a || !b || a.diedAt !== undefined || b.diedAt !== undefined || a.siteId === b.siteId) continue;
+    SLSTATS.visited++;
+    for (const [from, to] of [[a, b], [b, a]] as const) for (const [slot, h] of Object.entries(from.slots ?? {})) {
+      const mine = to.slots?.[slot];
+      if (!mine) { if (r() < 0.5) { (to.slots ??= {})[slot] = { f: hear(h.f, h.ref), ref: h.ref }; SLSTATS.learned++; } }
+      else if (mine.f.join('|') !== h.f.join('|') && r() < SLOTS.BORROW) { to.slots![slot] = { f: hear(h.f, h.ref), ref: h.ref }; SLSTATS.borrowed++; }
+    }
+  }
+}
+
+/** Read-only: which slots have words, where, how many forms, and whether places differ. */
+export function slotsReport(w: NativeCivilization) {
+  const live = w.people.filter(p => p.diedAt === undefined), sites = [...new Set(live.map(p => p.siteId))];
+  const rows = SLOT_NAMES.map(slot => {
+    const holders = live.filter(p => p.slots?.[slot]), forms = new Set(holders.map(p => p.slots![slot]!.f.join('|'))), modal = new Map<string, string>();
+    for (const s of sites) { const m = new Map<string, number>(); for (const p of holders.filter(q => q.siteId === s)) { const k = p.slots![slot]!.f.join('|'); m.set(k, (m.get(k) ?? 0) + 1); } const top = [...m].sort((a, b) => b[1] - a[1])[0]; if (top) modal.set(s, top[0]); }
+    return { slot, tier: SLOT[slot]!.tier, share: +(holders.length / Math.max(1, live.length)).toFixed(2), sites: modal.size, forms: forms.size, siteForms: new Set(modal.values()).size };
+  });
+  const tiers = [0, 1, 2, 3].map(t => { const rs = rows.filter(x => x.tier === t); return { tier: t, slots: rs.length, withWord: rs.filter(x => x.share > 0).length, meanShare: +(rs.reduce((s, x) => s + x.share, 0) / rs.length).toFixed(2) }; });
+  return { people: live.length, sites: sites.length, tiers, rows, stats: SLSTATS };
+}
