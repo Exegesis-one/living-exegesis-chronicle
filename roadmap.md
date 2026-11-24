@@ -1186,3 +1186,8 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - DREAD: fear of death plus per-person bents widen leading-want diversity; clones' mate want = budding readiness. Fewer raids, but customs weaken (they only grew from found breaches).
 - UPKEEP: customs also gain from being kept (per-pass, tempted by a leading want, held back by place). GAIN 0.002–0.004 is a posit. 4 runs (seeds 9, 14, dread off/on): mean strength rose in all four; trajectories changed, so not a controlled comparison.
 - Next: 6 non-collapsing seeds, GAIN sensitivity, native stance words.
+
+## DAYS: ordinary acts, grounded (default off)
+- 10 acts/person/day tallied per ecology step (eat, rest, greet, swap, mark, mind, wash, share, play, work); a few notable ones kept in `dayRing` and told (boast, thank, praise, gossip).
+- Work and marks are grounded in what she knows of her own place: object = a concept she holds a word for at her site; verb = a practice her people have worked out (ORDER) or plain gathering. Native verbs `do:<practice>` are coined slots; objects are said by her own word for the thing.
+- English varies by act (3–4 ways each, fixed per act) and by how long ago; stance tails vary. Next: swaps and gifts move stores; occupations from practices; per-act native stance words.

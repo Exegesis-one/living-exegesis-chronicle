@@ -33,6 +33,8 @@ export const SLOT: Record<string, Slot> = {
   rank: { tier: 3, need: c => c.found.filter(d => d.motive === 'rank').length, after: ['because'] }, careless: { tier: 3, need: c => c.found.filter(d => d.motive === 'careless').length, after: ['because'] },
   illness: { tier: 3, need: c => c.found.filter(d => d.motive === 'illness').length, after: ['because'] },
 };
+// The practices her people have worked out (native-ecology ORDER, copied here so the two modules do not import each other) each get a verb once they are done where she lives.
+for (const k of ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning', 'trapping', 'driving', 'gather']) SLOT[`do:${k}`] = { tier: 1, need: c => c.ring[`do:${k}`] ?? 0, after: ['self'] };
 const SLOT_NAMES = Object.keys(SLOT);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const ctxOf = (d: NativeCivilization['descent']): LexiconContext | null => d.body && d.signals ? { worldSeed: d.seed, body: d.body, channels: d.body.channels, dense: d.pav.fluidDensity !== 'thin-gaseous', base: d.signals.best } : null;
@@ -52,7 +54,7 @@ export function stepSlots(w: NativeCivilization, tick: number) {
   };
   for (const [siteId, here] of by) {
     const md = w.mores, deeds = md.deeds.filter(d => d.siteId === siteId), norms = md.norms.filter(n => n.siteId === siteId);
-    const ring: Record<string, number> = {}; for (const p of here) for (const x of p.dayRing ?? []) ring[x.kind] = (ring[x.kind] ?? 0) + 1;
+    const ring: Record<string, number> = {}; for (const p of here) for (const x of p.dayRing ?? []) { const key = x.how ? `do:${x.how}` : x.kind; ring[key] = (ring[key] ?? 0) + 1; }
     const c: SlotCtx = { w, siteId, here, deeds, norms: norms.length, found: deeds.filter(d => d.found), carried: norms.reduce((s, n) => s + (n.chain ?? []).filter(l => l.e === 'carried').length, 0),
       died: w.people.filter(p => p.diedAt !== undefined && p.siteId === siteId).length, kin: here.filter(p => here.some(q => q.parentIds?.includes(p.id))).length, ring, paid: (md.debts ?? []).filter(d => d.paid > 0 && w.people.find(p => p.id === d.debtor)?.siteId === siteId).length };
     const held = new Set(here.flatMap(p => Object.keys(p.slots ?? {})));
