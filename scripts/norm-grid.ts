@@ -7,7 +7,7 @@
 import { worldOf, type W } from './affordance-grid';
 
 export type Status = 'built' | 'partial' | 'none';
-export const DOMAINS = ['goods', 'mates', 'budding', 'violence', 'commons', 'ground', 'word', 'labour'] as const;
+export const DOMAINS = ['goods', 'mates', 'budding', 'violence', 'commons', 'ground', 'word', 'labour', 'bound'] as const;
 export type Domain = typeof DOMAINS[number];
 export interface Cell { env: string; domain: Domain; norm: string; chain: string; signal: string; status: Status; where: string; gate: (w: W) => boolean; gateWhy: string }
 const any = () => true;
@@ -21,6 +21,8 @@ export const ENVS: Record<string, string> = {
   crowd: 'crowding: more people than the place carries',
   sparse: 'sparse and mobile: people far apart, travel costly',
   flare: 'chaotic catastrophe: flares, sudden loss',
+  raid: 'reachable neighbours: unequal stores, weak retaliation',
+  danger: 'protection scarce: hunted, famine, exile',
   clonal: 'clonal people: budding, no sexes',
   skew: 'sexed with a skewed ratio or scarce partners',
   plague: 'contagion and toxin: sickness no one can trace',
@@ -70,6 +72,14 @@ export const CELLS: Cell[] = [
   { env: 'plague', domain: 'violence', norm: 'blame and exile of the one held responsible', chain: 'untraced sickness -> accuse -> exile', signal: 'sick >= 2 in tight place', status: 'built', where: 'accuse deed, exile', gate: any, gateWhy: 'always' },
   { env: 'plague', domain: 'goods', norm: 'food taboo: do not eat what sickened', chain: 'intox -> told -> taboo', signal: 'INTOX events', status: 'partial', where: 'INTOX/PREP; no taboo norm', gate: any, gateWhy: 'always' },
   { env: 'plague', domain: 'ground', norm: 'quarantine: avoid the sick or their ground', chain: 'sickness at a site -> avoidance -> custom', signal: 'infect norm strength', status: 'partial', where: 'infect norm exists; no avoidance', gate: any, gateWhy: 'always' },
+  // bondage: five ways a person comes to be bound (consent differs; so does how long it lasts and how it ends)
+  { env: 'raid', domain: 'bound', norm: 'captive servitude: people taken in a raid are held to work, their children possibly too', chain: 'raid pays once -> keeping the taken pays for life -> custom of holding, of who may be held, of their children', signal: 'labour-scaled strategies, surplus that keeps, reach to captives\' home, marker difference', status: 'none', where: 'bound status, escape and revolt unbuilt', gate: any, gateWhy: 'where neighbours are reachable' },
+  { env: 'glut', domain: 'bound', norm: 'debt bondage: an unpaid debt becomes service to the creditor', chain: 'deed leaves a debt -> unpaid -> service -> a tier of the bound', signal: 'Debt ledger (debtor, creditor, owed, paid)', status: 'partial', where: 'Debt ledger exists; service does not follow', gate: w => w.rot < 0.3, gateWhy: 'keepable surplus' },
+  { env: 'crowd', domain: 'bound', norm: 'penal servitude: those found out serve those they wronged or the place', chain: 'deed found -> response set grows beyond shame, shun, putting right and exile -> binding', signal: 'responses to found deeds', status: 'none', where: 'Response set has no binding', gate: any, gateWhy: 'always' },
+  { env: 'danger', domain: 'bound', norm: 'willing clientage: service and loyalty given to a holder for protection or food (rare; voluntary at the start)', chain: 'a person hunted, starving or exiled has little to bargain with -> protector with surplus and force offers terms -> exit costs rise -> bond ratchets toward coercion', signal: 'need (hunger, hurt, exile) against a nearby holder\'s surplus and standing', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'always' },
+  { env: 'raid', domain: 'bound', norm: 'inherited status: the children of the bound are bound, or freed, or absorbed', chain: 'bound parents -> custom learned like property grounds (mother, father, holder) -> descent of status', signal: 'PROPERTY custom grounds extended to status', status: 'partial', where: 'inheritance grounds exist for goods only', gate: any, gateWhy: 'where bondage exists' },
+  { env: 'raid', domain: 'bound', norm: 'release and assimilation: the bound freed, adopted or married in', chain: 'long service -> kin ties form -> custom of release', signal: 'bonds between bound and free; years of service', status: 'none', where: 'unbuilt', gate: any, gateWhy: 'where bondage exists' },
+  { env: 'raid', domain: 'violence', norm: 'raiding as a habit, or a taboo against it, depending on payoff, retaliation and exchange ties', chain: 'payoff > cost of retaliation and no exchange ties -> habit; costly retaliation or kin ties -> taboo', signal: 'store gaps, reach, grudges across sites, mates exchanged', status: 'none', where: 'raid deed and cross-site grudge unbuilt', gate: any, gateWhy: 'where neighbours are reachable' },
 ];
 
 // Which accounts predict a norm in each cell, and by what path. Several per cell means competing predictions the engine can run as separate switches and compare.
@@ -91,6 +101,9 @@ export const BY: Record<string, string[]> = {
   'plague/goods': ['Douglas: taboo', 'Skinner: aversion learned from harm'],
   'clonal/budding': ['Durkheim', 'Habermas: legitimacy of a licence', 'Ostrom: quota on a shared stock'],
   'clonal/labour': ['Mauss: gift for the right to bud', 'Bourdieu: capital'],
+  'raid/bound': ['Nietzsche: guilt as debt (debt bondage twin)', 'Habermas: imposed norms lose legitimacy among the bound', 'Girard: the marked other as target', 'Elias: monopoly of force lets the holder relax'],
+  'danger/bound': ['Mauss: gift and obligation (the client cannot repay)', 'Weber: patrimonial authority from protection', 'Axelrod: dependency makes defection costly'],
+  'raid/violence': ['Boehm: coalition of raiders for prestige', 'Henrich: prestige from raiding is copied', 'Freud: displaced pent desire finds an outer outlet'],
   'flare/word': ['Douglas: taboo after disorder', 'Skinner: superstition (false cause)'],
 };
 
