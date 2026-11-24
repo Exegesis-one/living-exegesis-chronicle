@@ -36,6 +36,8 @@ export interface Mores { deeds: Deed[]; norms: Norm[]; exiled: number; debts?: D
 export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { exiled: m.exiled, ...(m.pools ? { pools: Object.fromEntries(Object.entries(m.pools).map(([k, v]) => [k, { ...v, sacked: [...v.sacked] }])) } : {}), deeds: m.deeds.map(d => ({ ...d, victims: [...d.victims] })), norms: m.norms.map(n => ({ ...n, ...(n.chain ? { chain: n.chain.map(c => ({ ...c, ...(c.by ? { by: [...c.by] } : {}) })) } : {}) })), ...(m.debts ? { debts: m.debts.map(d => ({ ...d })) } : {}) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
+/** Read-only tally of what moves a custom's strength: gains from found deeds met by the place, and the fade each pass. */
+export const NORMFLOW = { gain: 0, gains: 0, fade: 0 };
 const normAt = (w: NativeCivilization, siteId: string, kind: DeedKind) => w.mores?.norms.find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
 /** How much a person holds back: what her place holds against it, as far as she is one to heed it. */
 const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => Math.min(0.95, worldview(p) * normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2) + 0.5 * (p.guilt ?? 0)); // what her place holds against it, as far as she heeds it, and what she holds against herself
@@ -140,7 +142,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       if (resp === 'ridicule') { actor.mood = Math.max(-1, (actor.mood ?? 0) - 0.25); gain *= 0.6; }
       else if (resp === 'shun') { const aff = (w.affinity ??= {}); for (const q of watchers) aff[`${q.id}>${actor.id}`] = (aff[`${q.id}>${actor.id}`] ?? 0) - 0.6; gain *= 1.1; }
       else if (resp === 'repair') { if (d.kind === 'befoul') e.dirt = c01(e.dirt - 0.3); else { const give = 0.5 * (actor.store ?? 0); actor.store = (actor.store ?? 0) - give; const to = touched[0]; if (to) to.store = (to.store ?? 0) + give; } noteLife(w, 'deed', actor, 0.1, undefined, d.id); gain *= 0.7; }
-      n.strength = c01(n.strength + gain); n.times++;
+      NORMFLOW.gain += c01(n.strength + gain) - n.strength; NORMFLOW.gains++; n.strength = c01(n.strength + gain); n.times++;
       if (resp === 'expel' || (n.strength >= 0.5 && u(seed, 'exile', d.id, tick) < DEEDS.EXILE * (n.strength) * care * (1 - rank))) {
         d.response = 'expel'; const to = w.sites.filter(s => s.id !== siteId).sort((a, b) => (a.id < b.id ? -1 : 1))[Math.floor(u(seed, 'exto', d.id, tick) * Math.max(1, w.sites.length - 1))];
         if (to) { actor.siteId = to.id; actor.home = undefined; noteMove(actor, 'exile'); md.exiled++; noteLife(w, 'grievance', actor, 0.3, undefined, d.id);
@@ -154,7 +156,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       w.records.push({ id: `${db.id}:paid`, parents: [db.debtor, db.creditor], step: tick, domain: 'usage', process: 'a debt paid unasked', parts: ['tether'], values: { owed: db.owed }, reason: `${d.name} put right what she owed ${w.people.find(x => x.id === db.creditor)?.name ?? 'one she had wronged'}, though none had made her.` }); } }
   for (const p of alive) if (p.guilt) { p.guilt *= 0.985; if (p.guilt < 0.01) p.guilt = undefined; else p.mood = Math.max(-1, (p.mood ?? 0) - 0.006 * p.guilt); }
   // A custom is kept up by being re-found and fades when it is not; it travels with those who go between places (bonds and kin carry what their place holds).
-  for (const n of md.norms) n.strength *= DEEDS.FADE;
+  for (const n of md.norms) { NORMFLOW.fade += n.strength * (1 - DEEDS.FADE); n.strength *= DEEDS.FADE; }
   md.norms = md.norms.filter(n => n.strength > 0.03);
   for (const b of w.bonds ?? []) { if (b.endedAt) continue; const x = by.get(b.a), y = by.get(b.b); if (!x || !y || x.siteId === y.siteId) continue;
     for (const [from, to] of [[x, y], [y, x]] as const) for (const n of md.norms.filter(q => q.siteId === from.siteId)) if (u(seed, 'carry', `${n.id}:${to.id}`, tick) < DEEDS.CARRY && normAt(w, to.siteId, n.kind) < n.strength * 0.6) {
