@@ -11,6 +11,7 @@ import { say, named, frameOfDeed, frameOfNorm, type Frame, type Spoken } from '.
 import { driveOf, fameNow } from './native-acclaim';
 import { lensOf } from './native-inner';
 import { grudgeOf } from './native-grievance';
+import { TALK } from './native-talk';
 
 export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect';
 export interface Motives { grievance: number; fear: number; shame: number; guilt: number; pride: number; need: number; office: number; fellowship: number }
@@ -35,7 +36,10 @@ const GOOD: Record<string, boolean> = { need: true, want: false, illness: true, 
 export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telling[] {
   const md = w.mores; if (!md) return []; const m = motivesOf(w, p), out: Telling[] = [], kin = (id: string) => { const q = w.people.find(x => x.id === id); return !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x))); };
   for (const d of md.deeds) {
-    const mine = d.actor === p.id, vic = d.victims.includes(p.id), kinVic = d.victims.some(kin), here = d.siteId === p.siteId, seen = d.found && here, fr = frameOfDeed(p, d, w.ticks), g = grudgeOf(p, d.actor);
+    const mine = d.actor === p.id, vic = d.victims.includes(p.id), kinVic = d.victims.some(kin), here = d.siteId === p.siteId, seen = d.found && here, g = grudgeOf(p, d.actor), hd = p.heard?.[d.id];
+    let fr = frameOfDeed(p, d, w.ticks);
+    // With talk on, she only knows what she was in, saw, or was told: nobody is told of what she has no way to know, and what she was told is told as heard, with what was lost along the way lost.
+    if (TALK.on && !mine && !vic && !kinVic && !seen) { if (!hd) continue; fr = { ...fr, know: 'told', actorKnown: hd.agent, ...(hd.motive ? {} : { because: undefined }) }; }
     const add = (stance: Stance, why: keyof Motives, score: number, frame: Frame = fr, lie?: boolean) => { if (score > 0.05) out.push({ stance, why, score, frame, deedId: d.id, ...(lie ? { lie } : {}) }); };
     if (mine) {
       if (d.found) {
@@ -47,7 +51,7 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
     } else if (vic) { add('blame', 'grievance', 0.35 + 1.2 * g + 0.3 * m.grievance); if (['steal', 'raid', 'skim', 'take'].includes(d.kind)) add('plead', 'need', m.need * 0.9); }
     else if (kinVic && (d.found || !d.hidden)) { add('blame', 'grievance', 0.25 + 1.2 * g); add('warn', 'fear', m.fear * 0.8); }
     else if (seen) { add('warn', 'fear', 0.15 + 0.8 * m.fear); if (g > 0.15) add('blame', 'grievance', 0.2 + 1.2 * g); add('gossip', 'fellowship', 0.6 * m.fellowship); }
-    else if (d.found) add('gossip', 'fellowship', 0.4 * m.fellowship);
+    else if (d.found || hd) add('gossip', 'fellowship', 0.4 * m.fellowship);
   }
   for (const n of md.norms) if (n.siteId === p.siteId && n.strength >= 0.25) out.push({ stance: 'teach', why: 'office', score: m.office * 0.9 + 0.3 * n.strength, frame: frameOfNorm(n), normId: n.id });
   out.sort((a, b) => b.score - a.score || (a.deedId ?? a.normId ?? '') .localeCompare(b.deedId ?? b.normId ?? ''));
