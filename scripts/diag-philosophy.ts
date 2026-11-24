@@ -349,3 +349,12 @@ if (process.env.TELLING) {
   const site = [...bySite].sort((a, b) => b[1].length - a[1].length)[0]; if (site) { console.log(`\n-- ${site[0]}: ${site[1].length} people`);
     for (const p of site[1].slice(0, 6)) { const m: any = motivesOf(w, p); console.log(`\n${p.name} motives ${Object.entries(m).filter(([, v]: any) => v > 0.15).map(([k, v]: any) => k + ' ' + v.toFixed(2)).join(', ') || 'none strong'}`); for (const t of tellings(w, p, 3)) { const s = tell(w, p, t); console.log(`  [${t.stance}/${t.why}${t.lie ? ' LIE' : ''}] ${s.native}\n      “${s.english}”`); } } }
 }
+
+// OUT=1: end-of-run outcome line for on/off comparisons (what talk is meant to change).
+if (process.env.OUT) {
+  const { shapeNow } = await import('../src/lib/native-shape');
+  const live = w.people.filter((p: any) => p.diedAt === undefined), gr = live.flatMap((p: any) => Object.values<number>(p.grudge ?? {})), norms = w.mores?.norms ?? [];
+  const sh: any = shapeNow(w), aff = Object.values<number>(w.affinity ?? {});
+  const bySite = new Map<string, number>(); for (const n of norms) bySite.set(n.siteId, (bySite.get(n.siteId) ?? 0) + 1);
+  console.log('OUT ' + JSON.stringify({ people: live.length, sites: new Set(live.map((p: any) => p.siteId)).size, grudges: gr.length, grudgeMean: +(gr.reduce((a, b) => a + b, 0) / Math.max(1, gr.length)).toFixed(3), grudgeHigh: gr.filter(x => x > 0.3).length, norms: norms.length, normMean: +(norms.reduce((a: number, n: any) => a + n.strength, 0) / Math.max(1, norms.length)).toFixed(3), normsPerSite: [...bySite.values()].sort().join('/'), affMean: +(aff.reduce((a, b) => a + b, 0) / Math.max(1, aff.length)).toFixed(3), top1: sh.top1, gini: sh.giniStanding, deeds: (w.mores?.deeds ?? []).length, found: (w.mores?.deeds ?? []).filter((d: any) => d.found).length }));
+}
