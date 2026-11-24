@@ -12,6 +12,7 @@ import { driveOf, fameNow } from './native-acclaim';
 import { lensOf } from './native-inner';
 import { grudgeOf } from './native-grievance';
 import { TALK } from './native-talk';
+import { dreadOf } from './native-dread';
 
 export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect';
 export interface Motives { grievance: number; fear: number; shame: number; guilt: number; pride: number; need: number; office: number; fellowship: number }
@@ -25,7 +26,7 @@ export function motivesOf(w: NativeCivilization, p: NativePerson): Motives {
   const victim = (md?.deeds ?? []).some(d => d.victims.includes(p.id)), owes = (md?.debts ?? []).filter(d => d.debtor === p.id && d.paid < d.owed).length;
   const mates = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), siteMean = mates.reduce((a, q) => a + (q.store ?? 0), 0) / Math.max(1, mates.length);
   const age = p.bornAt === undefined ? 1 : c01((w.ticks - p.bornAt) / 8192);
-  return { grievance: c01(2 * Math.max(0, ...grudges)), fear: c01(0.5 * Math.min(1, recent / 8) + (victim ? 0.3 : 0) + 0.3 * (1 - lens.security)), shame: c01(0.3 * mine.filter(d => d.found).length + 0.3 * owes),
+  return { grievance: c01(2 * Math.max(0, ...grudges)), fear: c01(0.5 * Math.min(1, recent / 8) + (victim ? 0.3 : 0) + 0.3 * (1 - lens.security) + 0.4 * dreadOf(p)), shame: c01(0.3 * mine.filter(d => d.found).length + 0.3 * owes),
     guilt: c01(p.guilt ?? 0), pride: c01(2 * driveOf(p) + 3 * fameNow(w, p)), need: c01((siteMean - (p.store ?? 0)) / (siteMean + 0.5)), office: c01(0.6 * ((p.judged ?? 0) > 0 || (p.stewed ?? 0) > 0 ? 1 : 0) + 0.4 * age), fellowship: c01(lens.openness) };
 }
 

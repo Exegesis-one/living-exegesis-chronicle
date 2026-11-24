@@ -12,6 +12,7 @@ export const DESIRES: Desire[] = ['mate', 'goods', 'revenge', 'standing', 'belon
 export const DESIRE = { PENT: 0.5, HOLD: 0.06, FADE: 0.97, /** Off: desire is held only when a rare deed roll lands in the sliver the place's restraint covers (never, in measured runs). On: each step the leading desire builds by HOLD x its want x what her place holds against its deed. */ CONTINUOUS: false };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 export type Wants = Record<Desire, number>;
+import { bendWants } from './native-dread';
 /** Her desires now. `here` is those at her place. Cheap: a few passes over them. */
 export function desiresOf(w: NativeCivilization, p: NativePerson, here: NativePerson[], adults: NativePerson[]): Wants {
   const bonded = (w.bonds ?? []).some(b => !b.endedAt && (b.a === p.id || b.b === p.id));
@@ -22,7 +23,7 @@ export function desiresOf(w: NativeCivilization, p: NativePerson, here: NativePe
   const worst = Math.max(0, ...here.filter(q => q.id !== p.id).map(q => grudgeOf(p, q.id))), revenge = c01(worst + 0.5 * (p.resent ?? 0));
   const myStand = standingOf(w, p), best = Math.max(0, ...here.map(q => standingOf(w, q))), standing = c01(willOf(w, p) * 2 * (best - myStand) + 0.1 * willOf(w, p));
   const belong = c01(express(w, p, 'cohesion') * (bonded ? 0.5 : 1));
-  return { mate, goods, revenge, standing, belong };
+  return bendWants(w, p, { mate, goods, revenge, standing, belong });
 }
 /** The pull of each: the desire itself plus what has built up behind it. */
 export const pullOf = (p: NativePerson, wants: Wants): Wants => Object.fromEntries(DESIRES.map(d => [d, wants[d] + DESIRE.PENT * (p.pent?.[d] ?? 0)])) as Wants;

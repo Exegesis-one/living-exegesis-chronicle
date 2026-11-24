@@ -13,6 +13,7 @@ import { desiresOf } from './native-desire';
 import { driveOf, ACCLAIM, addFame } from './native-acclaim';
 import { grudgeOf, slight } from './native-grievance';
 import { hash } from './library';
+import { caution } from './native-dread';
 
 export const RAIDC = { GAP: 1.5, FORCE: 1, MINADULT: 3, DETOUR: 3 };
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -58,7 +59,7 @@ export function stepRaid(w: NativeCivilization, tick: number) {
       const score = payoff - cost; if (!best || score > best.score) best = { B, score, rev: rev && gap <= 1 };
     }
     if (!best || best.score <= 0) continue;
-    const p = c01(RAID.P * c01(lead.want + RAID.HOLD) * c01(best.score));
+    const p = c01(RAID.P * caution(lead.p) * c01(lead.want + RAID.HOLD) * c01(best.score));
     if ((hash(`${w.descent.seed}:raid:${tick}:${A.id}`) % 1000) / 1000 >= p) continue;
     const B = best.B, take = Math.min(RAID.TAKE * B.store * B.ps.length, B.ps.reduce((t, q) => t + (q.store ?? 0), 0)), ratio = B.force / Math.max(0.1, A.force);
     for (const q of B.ps) q.store = Math.max(0, (q.store ?? 0) - take / B.ps.length);

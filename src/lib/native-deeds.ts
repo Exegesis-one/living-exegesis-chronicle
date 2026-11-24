@@ -17,6 +17,7 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
+import { worldview } from './native-dread';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store', raid: 'raid on a neighbouring place' };
 const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry', skim: 'kept back part of what was held for all', raid: 'led others against a neighbouring place and carried off its stores' };
@@ -37,7 +38,7 @@ const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const normAt = (w: NativeCivilization, siteId: string, kind: DeedKind) => w.mores?.norms.find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
 /** How much a person holds back: what her place holds against it, as far as she is one to heed it. */
-const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => Math.min(0.95, normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2) + 0.5 * (p.guilt ?? 0)); // what her place holds against it, as far as she heeds it, and what she holds against herself
+const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => Math.min(0.95, worldview(p) * normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2) + 0.5 * (p.guilt ?? 0)); // what her place holds against it, as far as she heeds it, and what she holds against herself
 const sick = (p: NativePerson) => (p.health ?? 1) < DEEDS.SICK;
 
 export function stepDeeds(w: NativeCivilization, tick: number) {
