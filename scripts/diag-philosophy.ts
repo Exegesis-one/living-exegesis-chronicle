@@ -277,3 +277,25 @@ if (process.env.TESTIMONY) {
     try { for (const a of deedAccounts(w, p).slice(0, n)) console.log(`  [${a.role}] ${a.text}`); } catch (e: any) { console.log('  accounts failed: ' + e.message); }
   }
 }
+
+// LEXCOUNT=1: what words do they actually have? Read-only count of held forms by kind of meaning, and of the small words a sentence needs.
+if (process.env.LEXCOUNT) {
+  const live = w.people.filter((p: any) => p.diedAt === undefined);
+  const kind = (k: string) => k.split(':').slice(0, 1)[0]!;
+  const byKind = new Map<string, { keys: Set<string>; holders: number; forms: Set<string> }>();
+  for (const p of live) for (const [k, v] of Object.entries<any>(p.known)) { const e = byKind.get(kind(k)) ?? byKind.set(kind(k), { keys: new Set(), holders: 0, forms: new Set() }).get(kind(k))!; e.keys.add(k); e.holders++; e.forms.add(v.form.join('|')); }
+  console.log(`LEX people ${live.length} unitsInUse ${new Set(live.flatMap((p: any) => Object.values<any>(p.known).flatMap(v => v.form))).size}`);
+  for (const [k, e] of [...byKind].sort((a, b) => b[1].holders - a[1].holders).slice(0, 12)) console.log(`  kind ${k}: meanings ${e.keys.size}, holdings ${e.holders}, distinct forms ${e.forms.size}`);
+  // per meaning: how many distinct forms among holders (variants), and by site (do sites differ?)
+  let multi = 0, siteSplit = 0, n = 0;
+  const all = new Set(live.flatMap((p: any) => Object.keys(p.known)));
+  for (const k of all) { const fs = new Map<string, Set<string>>(); for (const p of live) { const v = p.known[k]; if (v) (fs.get(p.siteId) ?? fs.set(p.siteId, new Set()).get(p.siteId)!).add(v.form.join('|')); } const flat = new Set([...fs.values()].flatMap(s => [...s])); n++; if (flat.size > 1) multi++; const tops = [...fs.values()].filter(s => s.size === 1).map(s => [...s][0]); if (new Set(tops).size > 1) siteSplit++; }
+  console.log(`  meanings ${n}; with >1 form held ${multi}; with different single forms at different sites ${siteSplit}`);
+  // the small words a sentence needs: is there any held form keyed to them?
+  const NEED = ['self', 'you', 'kin', 'here', 'not', 'before', 'because', 'doer', 'place', 'saw', 'told', 'give', 'take', 'hurt', 'die', 'child', 'water', 'fire', 'eat'];
+  const keys = [...all].map(k => k.toLowerCase());
+  console.log('  small words with any held form: ' + NEED.map(x => `${x}:${keys.some(k => k === x || k.endsWith(':' + x) || k.includes(':' + x + ':')) ? 'yes' : 'no'}`).join(' '));
+  console.log('  sample keys: ' + [...all].slice(0, 12).join(', '));
+  const names = live.slice(0, 6).map((p: any) => p.name).join(' / '); console.log('  sample names: ' + names);
+  const utt = (w.utterances ?? []); console.log(`  utterances ${utt.length}; orders: ${JSON.stringify(utt.reduce((a: any, u: any) => (a[u.order] = (a[u.order] ?? 0) + 1, a), {}))}; sample: ${JSON.stringify(utt.slice(-2).map((u: any) => ({ form: u.form, order: u.order })))}`);
+}
