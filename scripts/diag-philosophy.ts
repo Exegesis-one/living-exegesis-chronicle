@@ -358,3 +358,27 @@ if (process.env.OUT) {
   const bySite = new Map<string, number>(); for (const n of norms) bySite.set(n.siteId, (bySite.get(n.siteId) ?? 0) + 1);
   console.log('OUT ' + JSON.stringify({ people: live.length, sites: new Set(live.map((p: any) => p.siteId)).size, grudges: gr.length, grudgeMean: +(gr.reduce((a, b) => a + b, 0) / Math.max(1, gr.length)).toFixed(3), grudgeHigh: gr.filter(x => x > 0.3).length, norms: norms.length, normMean: +(norms.reduce((a: number, n: any) => a + n.strength, 0) / Math.max(1, norms.length)).toFixed(3), normsPerSite: [...bySite.values()].sort().join('/'), affMean: +(aff.reduce((a, b) => a + b, 0) / Math.max(1, aff.length)).toFixed(3), top1: sh.top1, gini: sh.giniStanding, deeds: (w.mores?.deeds ?? []).length, found: (w.mores?.deeds ?? []).filter((d: any) => d.found).length }));
 }
+
+// PERSON=1: do people differ in what they want and fear? Read-only spread of lens, wants, pent, expectations and fixations among the living.
+if (process.env.PERSON) {
+  const { lensOf, LENS_FACETS } = await import('../src/lib/native-inner');
+  const { desiresOf, DESIRES } = await import('../src/lib/native-desire');
+  const live = w.people.filter((p: any) => p.diedAt === undefined), adults = live.filter((p: any) => (p.bornAt ?? -1e9) < w.ticks - 2048);
+  const bySite = new Map<string, any[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
+  const stat = (name: string, f: (p: any) => number) => { const v = live.map(f), m = v.reduce((a: number, b: number) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a: number, b: number) => a + (b - m) ** 2, 0) / v.length);
+    let within = 0; for (const [, ps] of bySite) { const vs = ps.map(f), mm = vs.reduce((a: number, b: number) => a + b, 0) / vs.length; within += vs.reduce((a: number, b: number) => a + (b - mm) ** 2, 0); }
+    const tot = v.reduce((a: number, b: number) => a + (b - m) ** 2, 0) || 1; return `${name} mean ${m.toFixed(2)} sd ${sd.toFixed(2)} between-sites ${(1 - within / tot).toFixed(2)}`; };
+  console.log(`PERSON ${live.length} living, ${bySite.size} sites`);
+  for (const f of LENS_FACETS) console.log('  lens  ' + stat(f, (p: any) => (lensOf(w, p) as any)[f]));
+  const wants = new Map<string, any>(); for (const p of live) wants.set(p.id, desiresOf(w, p, bySite.get(p.siteId)!, adults));
+  for (const d of DESIRES) console.log('  want  ' + stat(d, (p: any) => wants.get(p.id)[d] ?? 0));
+  for (const d of DESIRES) console.log('  pent  ' + stat(d, (p: any) => p.pent?.[d] ?? 0));
+  console.log('  fear  ' + stat('expectations held', (p: any) => Object.keys(p.expect ?? {}).length));
+  console.log('  fear  ' + stat('firm expectations', (p: any) => Object.values<any>(p.expect ?? {}).filter(e => e.s >= 0.6 && e.n >= 3).length));
+  console.log('  fear  ' + stat('breaks (met by surprise)', (p: any) => Object.values<any>(p.expect ?? {}).filter(e => e.miss > 0).length));
+  console.log('  self  ' + stat('guilt', (p: any) => p.guilt ?? 0) + '\n  self  ' + stat('resentment', (p: any) => p.resent ?? 0) + '\n  self  ' + stat('grudges held', (p: any) => Object.keys(p.grudge ?? {}).length));
+  const fx = w.fixations ?? []; console.log(`  fixations ${fx.length}: ${fx.slice(0, 6).map((f: any) => f.kind + ':' + f.cue + '@' + f.siteId).join(', ')}; holders per fixation ${fx.map((f: any) => Object.keys(f.holders ?? {}).length).join('/')}`);
+  const top = (p: any) => Object.entries(wants.get(p.id)).sort((a: any, b: any) => b[1] - a[1])[0]![0]; const lead = new Map<string, number>(); for (const p of live) lead.set(top(p), (lead.get(top(p)) ?? 0) + 1);
+  const keys = new Map<string, number>(); for (const p of live) for (const k of Object.keys(p.expect ?? {})) keys.set(k, (keys.get(k) ?? 0) + 1);
+  console.log(`  leading want: ${JSON.stringify([...lead])}; distinct expectation cues ${keys.size}; most shared ${[...keys].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => k + ' x' + n).join(', ')}; held by one person only ${[...keys.values()].filter(n => n === 1).length}`);
+}
