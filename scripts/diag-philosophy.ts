@@ -309,6 +309,8 @@ if (process.env.CLAUSE) {
   let said = 0, unsaid = 0; const miss = new Map<string, number>();
   for (const p of live) for (const d of (w.mores?.deeds ?? []).filter((d: any) => d.siteId === p.siteId).slice(0, 3)) { const s = say(w, p, frameOfDeed(p, d, w.ticks)); if (s.native) said++; else { unsaid++; for (const m of s.missing) miss.set(m, (miss.get(m) ?? 0) + 1); } }
   console.log(`CLAUSE said ${said} unsaid ${unsaid} missing ${JSON.stringify([...miss])}`);
+  { let withReason = 0, withObj = 0, droppedN = 0, ex: any, exObj: any; for (const p of live) for (const d of (w.mores?.deeds ?? []).filter((d: any) => d.siteId === p.siteId)) { const sp = say(w, p, frameOfDeed(p, d, w.ticks)); if (!sp.native) continue; if (sp.tokens.some((t: any) => t.slot === 'because')) { withReason++; ex ??= { p, sp }; } if (sp.tokens.some((t: any) => ['goods', 'mate', 'water', 'food', 'sickness'].includes(t.slot))) { withObj++; exObj ??= { p, sp }; } droppedN += sp.dropped.length; }
+    console.log(`CLAUSE2 sayable with object ${withObj}, with reason ${withReason}, words dropped ${droppedN}`); for (const e of [exObj, ex]) if (e) console.log(`  ${e.p.name}: ${e.sp.native}\n    ${e.sp.interlinear}\n    "${e.sp.english}"`); }
   for (const sid of sites) {
     const here = live.filter((p: any) => p.siteId === sid), nm = (w.sites.find((s: any) => s.id === sid) as any)?.name;
     console.log(`\n--- ${sid} (${nm}) ${here.length} people; mean lean ${JSON.stringify(Object.fromEntries(['verb', 'neg', 'evid'].map(a => [a, +(here.reduce((s: number, p: any) => s + (leanOf(w, p) as any)[a], 0) / here.length).toFixed(2)])))}`);

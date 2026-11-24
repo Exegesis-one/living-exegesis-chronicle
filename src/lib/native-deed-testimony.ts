@@ -10,8 +10,10 @@ import { ruleOf } from './native-property';
 import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
 import { CONCEPTS, conceptsOf, sayConcept, referentOf, nameOf as feelName, symbolOf, REL_WORDS, epithetFor, AXES, type Axis, type Concept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
+import { say, frameOfDeed, frameOfNorm, type Spoken } from './native-clause';
+import { SLOTS } from './native-slots';
 
-export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string }
+export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string; /** The same deed or custom said in her own words and build, with its gloss and free translation (native-clause.ts), when she has the words (SLOTS.on). */ spoken?: Spoken }
 export const DO: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness', steal: 'took what another had stored', injure: 'struck another down' };
 export const NOT: Record<DeedKind, string> = { befoul: 'foul the water', poison: 'put poison in anyone\'s food', infect: 'go among the well while sick', take: 'take another\'s mate', accuse: 'name one for sickness without knowing', steal: 'take what another has stored', injure: 'raise a hand against another' };
 export const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill', need: 'out of need', rank: 'to be above the rest' };
@@ -33,7 +35,12 @@ function closing(w: NativeCivilization, p: NativePerson, r: number, ref?: string
   return best ? turn(w, p, `feel:${best}`, FEEL[best]!.say, r) : '';
 }
 /** What this person has to say of deeds and customs, from where she stands to them. */
+/** What this person has to say of deeds and customs; each is also given in her own language when she can say it (SLOTS.on). */
 export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  const out = deedAccountsEnglish(w, p); if (!SLOTS.on || !w.mores) return out;
+  return out.map(a => { const d = w.mores!.deeds.find(x => x.id === a.id), n = d ? undefined : w.mores!.norms.find(x => x.id === a.id), fr = d ? frameOfDeed(p, d, w.ticks) : n ? frameOfNorm(n) : undefined; if (!fr) return a; const s = say(w, p, fr); return s.native ? { ...a, spoken: s } : a; });
+}
+function deedAccountsEnglish(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...conceptAccounts(w, p)];
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {

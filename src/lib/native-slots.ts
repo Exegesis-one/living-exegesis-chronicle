@@ -25,7 +25,12 @@ export const SLOT: Record<string, Slot> = {
   die: { tier: 1, need: c => c.died, after: ['self', 'kin'] }, give: { tier: 1, need: c => c.paid, after: ['self', 'you'] },
   not: { tier: 2, need: c => c.norms, after: ['take', 'hurt', 'foul', 'sicken'] }, saw: { tier: 2, need: c => c.found.length, after: ['self', 'here'] }, told: { tier: 2, need: c => c.carried, after: ['self', 'you'] },
   before: { tier: 2, need: c => c.found.filter(d => (d.foundAt ?? 0) > d.tick).length, after: ['saw'] }, doer: { tier: 2, need: c => c.found.length, after: ['self'] }, place: { tier: 2, need: c => c.found.filter(d => d.response).length, after: ['here'] },
+  goods: { tier: 1, need: kinds('steal', 'raid', 'skim', 'hoard'), after: ['self', 'you'] }, mate: { tier: 1, need: kinds('take'), after: ['self', 'you'] }, water: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] },
+  food: { tier: 1, need: kinds('poison'), after: ['self', 'you'] }, sickness: { tier: 1, need: kinds('infect', 'accuse'), after: ['self', 'you'] },
   because: { tier: 3, need: c => c.found.filter(d => d.motive).length, after: ['not', 'told'] },
+  spite: { tier: 3, need: c => c.found.filter(d => d.motive === 'spite').length, after: ['because'] }, want: { tier: 3, need: c => c.found.filter(d => d.motive === 'want' || d.motive === 'need').length, after: ['because'] },
+  rank: { tier: 3, need: c => c.found.filter(d => d.motive === 'rank').length, after: ['because'] }, careless: { tier: 3, need: c => c.found.filter(d => d.motive === 'careless').length, after: ['because'] },
+  illness: { tier: 3, need: c => c.found.filter(d => d.motive === 'illness').length, after: ['because'] },
 };
 const SLOT_NAMES = Object.keys(SLOT);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
