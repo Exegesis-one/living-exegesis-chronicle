@@ -60,7 +60,7 @@ export function stepTalk(w: NativeCivilization, tick: number) {
         const d = t.deedId ? w.mores.deeds.find(z => z.id === t.deedId) : undefined, n = t.normId ? w.mores.norms.find(z => z.id === t.normId) : undefined, l = lensOf(w, q);
         const prior = p.heard?.[key], hop = (prior?.hop ?? 0) + 1, told = t.frame.know === 'told' || !!prior, actor = d?.actor;
         // how far she believes it
-        const mod: Record<Stance, number> = { blame: 1 - 0.6 * c01(aff(w, q.id, actor ?? '') / 1.6) + 0.5 * (q.grudge?.[actor ?? ''] ?? 0), justify: 0.8, deny: 0.5, deflect: 0.5, confess: 1, warn: 1, boast: 0.7, plead: 0.9, teach: 0.8, gossip: 0.8 };
+        const mod: Record<Stance, number> = { blame: 1 - 0.6 * c01(aff(w, q.id, actor ?? '') / 1.6) + 0.5 * (q.grudge?.[actor ?? ''] ?? 0), justify: 0.8, deny: 0.5, deflect: 0.5, confess: 1, warn: 1, boast: 0.7, plead: 0.9, teach: 0.8, gossip: 0.8, thank: 1, praise: 0.9 };
         const cred = c01(credence(w, q.id, p.id) * Math.max(0.2, mod[t.stance]) * (told ? 0.8 : 1) * 0.9 ** (hop - 1) * (0.55 + 0.45 * l.credulity) * (1 - 0.3 * l.skepticism));
         const agent = u.agentOk && (prior ? prior.agent : true) && r() >= TALK.LOSS * (1 - c01(2 * (p.grudge?.[actor ?? ''] ?? 0))), motive = !!d?.motive && (prior ? prior.motive : true) && r() >= TALK.LOSS;
         if (!agent && (prior?.agent ?? true)) TSTATS.agentLost++; if (!motive && d?.motive && (prior?.motive ?? true)) TSTATS.motiveLost++;
@@ -72,7 +72,7 @@ export function stepTalk(w: NativeCivilization, tick: number) {
           if (d && actor && actor !== q.id && agent && (t.stance === 'blame' || t.stance === 'gossip' || t.stance === 'warn')) { const amt = TALK.GRUDGE * cred * (t.stance === 'blame' ? 1 : t.stance === 'gossip' ? 0.5 : 0.3); slight(w, q, actor, amt, d.id); TSTATS.grudge += amt; }
           if (d && actor === q.id && t.stance === 'blame') slight(w, q, p.id, TALK.GRUDGE * 0.5, d.id); // told to her face
           if (n) { const up = u.negOk, dv = TALK.NORM * cred * (0.5 + l.credulity) * (up ? 1 : -0.5); n.strength = c01(n.strength + dv); n.times++; if (dv > 0) TSTATS.normUp += dv; else TSTATS.normDown -= dv; if (!up) TSTATS.negLost++; }
-          if (t.stance === 'boast' && ACCLAIM.on) acclaimTo(w, q, p.id, 0.03 * cred);
+          if (t.stance === 'boast' && ACCLAIM.on) acclaimTo(w, q, p, 0.03 * cred);
           if (t.stance === 'confess') p.guilt = (p.guilt ?? 0) * 0.85;
           if (t.stance === 'blame' && (p.grudge?.[actor ?? ''] ?? 0) > 0) p.grudge = { ...p.grudge, [actor!]: (p.grudge![actor!] ?? 0) * 0.97 }; // saying it eases it a little
         }

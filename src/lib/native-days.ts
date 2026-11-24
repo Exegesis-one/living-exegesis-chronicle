@@ -11,7 +11,7 @@ import { express } from './native-temperament';
 import { noteAct, WORKS } from './native-works';
 import { juvenile } from './native-grammar';
 
-export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.02 };
+export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1 };
 export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, greets: 0, firstMet: 0, marks: 0 };
 export const KINDS = ['eat', 'rest', 'greet', 'swap', 'mark', 'mind', 'wash', 'share', 'play', 'work'] as const;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -24,7 +24,7 @@ export function stepDays(w: NativeCivilization, tick: number) {
   for (const [siteId, here] of bySite) {
     const e = w.eco.sites[siteId], mean = here.reduce((t, p) => t + (p.store ?? 0.4), 0) / here.length;
     for (const p of here) {
-      const young = juvenile(p, tick), others = here.filter(q => q.id !== p.id), minded = here.filter(q => q.id !== p.id && juvenile(q, tick) && (q.parentIds?.includes(p.id) || q.parentIds?.some(id => p.parentIds?.includes(id)))).length;
+      const young = juvenile(p, tick), others = here.filter(q => q.id !== p.id), kids = here.filter(q => q.id !== p.id && juvenile(q, tick) && (q.parentIds?.includes(p.id) || q.parentIds?.some(id => p.parentIds?.includes(id)))), minded = kids.length;
       const store = p.store ?? 0.4, needy = others.filter(q => (q.store ?? 0.4) < 0.25), diff = others.filter(q => Math.abs((q.store ?? 0.4) - store) > 0.15).length;
       const hands = express(w, p, 'manipulation'), social = 0.4 + 0.6 * express(w, p, 'cohesion');
       // Relative shares of her day, each read off what is here and what she is; scaled so the day holds PER acts.
@@ -46,6 +46,7 @@ export function stepDays(w: NativeCivilization, tick: number) {
             const known = (w.affinity ?? {})[`${q.id}>${p.id}`] !== undefined; warm(q, DAYS.WARM); DSTATS.greets++; if (!known) { DSTATS.firstMet++; note('greet', q.id); } } }
         else if (k === 'share' && needy.length && u(seed, 'sh', p.id, tick) < DAYS.GIFT * cnt) { const q = needy[Math.floor(u(seed, 'shq', p.id, tick) * needy.length)]!; warm(q, 0.02); note('share', q.id); DSTATS.gifts++; }
         else if (k === 'mark' && u(seed, 'mk', p.id, tick) < DAYS.KEEP * cnt) { note('mark'); DSTATS.marks++; }
+        else if (k === 'mind' && kids.length && u(seed, 'mn', p.id, tick) < DAYS.KEEP * cnt) note('mind', kids[Math.floor(u(seed, 'mnq', p.id, tick) * kids.length)]!.id);
         else if (k === 'swap' && u(seed, 'sw', p.id, tick) < DAYS.KEEP * cnt) { const q = others.find(x => Math.abs((x.store ?? 0.4) - store) > 0.15); if (q) note('swap', q.id); }
         // what she does a lot becomes what she is known for
         if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt);

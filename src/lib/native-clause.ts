@@ -11,7 +11,7 @@ import { orderHabit } from './native-grammar';
 import { hash } from './library';
 import { fameNow } from './native-acclaim';
 
-export interface Frame { pred: string; /** the deed or custom's own kind, which the English reader unpacks */ kind?: DeedKind; /** whether the speaker knows who did it */ actorKnown?: boolean; victims?: string[]; hidden?: boolean; /** what was taken, fouled, carried (a slot) */ obj?: string; /** why: a motive slot, said after the word for because */ because?: string; agent?: string; patient?: string; siteId?: string; neg?: boolean; know?: 'saw' | 'told' | 'did'; past?: boolean }
+export interface Frame { pred: string; /** an ordinary act of the day (native-days.ts), not a deed: greet, share, mark, swap, mind */ day?: string; /** the deed or custom's own kind, which the English reader unpacks */ kind?: DeedKind; /** whether the speaker knows who did it */ actorKnown?: boolean; victims?: string[]; hidden?: boolean; /** what was taken, fouled, carried (a slot) */ obj?: string; /** why: a motive slot, said after the word for because */ because?: string; agent?: string; patient?: string; siteId?: string; neg?: boolean; know?: 'saw' | 'told' | 'did'; past?: boolean }
 export interface Tok { form: string[]; slot: string; gloss: string }
 export interface Spoken { frame: Frame; tokens: Tok[]; native: string; interlinear: string; english: string; missing: string[]; /** said without, for want of a word (the object, the reason) */ dropped: string[] }
 export const OBJ: Partial<Record<DeedKind, string>> = { steal: 'goods', raid: 'goods', skim: 'goods', hoard: 'goods', take: 'mate', befoul: 'water', poison: 'food', infect: 'sickness', accuse: 'sickness' };
@@ -95,6 +95,7 @@ export function named(w: NativeCivilization, p: NativePerson, id: string | undef
 }
 /** The reader: she speaks English as well as her own tongue, so she unpacks it. Where her words say "the doer" or "the one it fell on" she says who, and where "took" or "carried" she says what was done and to what. Nothing is added that the record does not hold: if she does not know who did it, she says someone did. */
 export function unpack(w: NativeCivilization, p: NativePerson, fr: Frame): string {
+  if (fr.day) return unpackDay(w, p, fr);
   const me = fr.agent === p.id, who = named(w, p, fr.agent, fr.actorKnown ?? true, fr.kind), whom = fr.patient ? (fr.patient === p.id ? 'me' : named(w, p, fr.patient)) : undefined, his = (id?: string, plain = who) => id === p.id ? 'my' : `${plain}'s`;
   const victimsOf = (fr.victims ?? []).length > 1 ? `${whom} and ${(fr.victims!.length - 1)} other${fr.victims!.length > 2 ? 's' : ''}` : whom, her = whom ? `${whom}'s` : "another's";
   const did: Record<string, string> = { steal: `took what ${her === "another's" ? 'another' : whom} had stored`, raid: `raided ${whom ? 'the people of ' + whom : 'a neighbouring people'} and carried off their stores`, skim: 'took more than a share from what the place held in common', hoard: 'kept a store while others went without',
@@ -107,3 +108,17 @@ export function unpack(w: NativeCivilization, p: NativePerson, fr: Frame): strin
 }
 export const frameOfDeed = (p: NativePerson, d: Deed, now: number): Frame => ({ kind: d.kind, actorKnown: d.found || d.actor === p.id || d.victims.includes(p.id), victims: d.victims, hidden: !!d.hidden && !d.found, pred: PRED[d.kind], ...(OBJ[d.kind] ? { obj: OBJ[d.kind] } : {}), ...(d.motive ? { because: WHYSLOT[d.motive] } : {}), agent: d.actor, patient: d.victims[0], siteId: d.siteId, know: d.actor === p.id ? 'did' : p.siteId === d.siteId ? 'saw' : 'told', past: now - d.tick > 2048 });
 export const frameOfNorm = (n: Norm): Frame => ({ kind: n.kind, pred: PRED[n.kind], ...(OBJ[n.kind] ? { obj: OBJ[n.kind] } : {}), siteId: n.siteId, neg: true });
+
+/** The ordinary acts, said in English by one who was there: nothing but who did it, to whom, and what it was. */
+function unpackDay(w: NativeCivilization, p: NativePerson, fr: Frame): string {
+  const who = named(w, p, fr.agent), whom = fr.patient ? (fr.patient === p.id ? 'me' : named(w, p, fr.patient)) : undefined, me = fr.agent === p.id;
+  const lead = fr.siteId && fr.siteId !== p.siteId ? `At ${renderName(w.sites.find(s => s.id === fr.siteId)?.name ?? 'that place')}, ` : 'Here, ', v = (a: string, b: string) => me ? a : b;
+  const body: Record<string, string> = {
+    greet: `${who} ${v('greeted', 'greeted')} ${whom ?? 'a stranger'}${me ? ' for the first time' : ' for the first time'}`,
+    share: `${who} ${v('gave', 'gave')} food to ${whom ?? 'one who had little'}, who had little`,
+    mark: `${who} ${v('made', 'made')} a mark where others could see it`,
+    swap: `${who} ${v('swapped', 'swapped')} goods with ${whom ?? 'a neighbour'}`,
+    mind: `${who} ${v('minded', 'minded')} ${whom ?? 'the young'} while the others worked` };
+  return (lead + (body[fr.day!] ?? `${who} did something small`) + '.').replace(/\s+/g, ' ').replace(/, who had little\./, '.').replace(/ ,/g, ',');
+}
+export const DAYPRED: Record<string, { pred: string; obj?: string }> = { greet: { pred: 'greet' }, share: { pred: 'give', obj: 'eat' }, mark: { pred: 'mark' }, swap: { pred: 'swap', obj: 'goods' }, mind: { pred: 'mind' } };

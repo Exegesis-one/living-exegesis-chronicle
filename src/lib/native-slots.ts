@@ -14,15 +14,16 @@ import { conform } from './native-clause';
 
 export const SLOTS = { on: false, EVERY: 16, NEED: 0.04, MAXP: 0.5, LEARN: 0.25, MISHEAR: 0.18, BORROW: 0.1, VISIT: 0.5, CONFORM: 0.05 };
 export const SLSTATS = { coined: 0, learned: 0, misheard: 0, borrowed: 0, visited: 0, byTier: {} as Record<string, number> };
-export interface SlotCtx { w: NativeCivilization; siteId: string; here: NativePerson[]; deeds: Deed[]; norms: number; found: Deed[]; carried: number; died: number; kin: number; paid: number }
+export interface SlotCtx { w: NativeCivilization; siteId: string; here: NativePerson[]; deeds: Deed[]; norms: number; found: Deed[]; carried: number; died: number; kin: number; paid: number; ring: Record<string, number> }
 interface Slot { tier: 0 | 1 | 2 | 3; need: (c: SlotCtx) => number; after?: string[] }
 const kinds = (...k: DeedKind[]) => (c: SlotCtx) => c.deeds.filter(d => k.includes(d.kind)).length;
 /** The slots, in the order the need for them arises. `need` counts what at this place calls for the word; `after` are the words it waits on. */
 export const SLOT: Record<string, Slot> = {
   self: { tier: 0, need: c => c.here.length }, you: { tier: 0, need: c => c.here.length - 1 }, here: { tier: 0, need: c => c.here.length - 1 }, kin: { tier: 0, need: c => c.kin }, eat: { tier: 0, need: c => c.here.length },
+  greet: { tier: 1, need: c => c.ring.greet ?? 0, after: ['self', 'you'] }, mark: { tier: 1, need: c => c.ring.mark ?? 0, after: ['self'] }, swap: { tier: 1, need: c => c.ring.swap ?? 0, after: ['self', 'you'] }, mind: { tier: 1, need: c => c.ring.mind ?? 0, after: ['self', 'kin'] },
   take: { tier: 1, need: kinds('steal', 'take', 'raid', 'skim'), after: ['self', 'you'] }, hurt: { tier: 1, need: kinds('injure', 'poison'), after: ['self', 'you'] },
   foul: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] }, sicken: { tier: 1, need: kinds('infect'), after: ['self', 'you'] }, accuse: { tier: 1, need: kinds('accuse'), after: ['self', 'you'] },
-  die: { tier: 1, need: c => c.died, after: ['self', 'kin'] }, give: { tier: 1, need: c => c.paid, after: ['self', 'you'] },
+  die: { tier: 1, need: c => c.died, after: ['self', 'kin'] }, give: { tier: 1, need: c => c.paid + (c.ring.share ?? 0), after: ['self', 'you'] },
   not: { tier: 2, need: c => c.norms, after: ['take', 'hurt', 'foul', 'sicken'] }, saw: { tier: 2, need: c => c.found.length, after: ['self', 'here'] }, told: { tier: 2, need: c => c.carried, after: ['self', 'you'] },
   before: { tier: 2, need: c => c.found.filter(d => (d.foundAt ?? 0) > d.tick).length, after: ['saw'] }, doer: { tier: 2, need: c => c.found.length, after: ['self'] }, place: { tier: 2, need: c => c.found.filter(d => d.response).length, after: ['here'] },
   goods: { tier: 1, need: kinds('steal', 'raid', 'skim', 'hoard'), after: ['self', 'you'] }, mate: { tier: 1, need: kinds('take'), after: ['self', 'you'] }, water: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] },
@@ -51,8 +52,9 @@ export function stepSlots(w: NativeCivilization, tick: number) {
   };
   for (const [siteId, here] of by) {
     const md = w.mores, deeds = md.deeds.filter(d => d.siteId === siteId), norms = md.norms.filter(n => n.siteId === siteId);
+    const ring: Record<string, number> = {}; for (const p of here) for (const x of p.dayRing ?? []) ring[x.kind] = (ring[x.kind] ?? 0) + 1;
     const c: SlotCtx = { w, siteId, here, deeds, norms: norms.length, found: deeds.filter(d => d.found), carried: norms.reduce((s, n) => s + (n.chain ?? []).filter(l => l.e === 'carried').length, 0),
-      died: w.people.filter(p => p.diedAt !== undefined && p.siteId === siteId).length, kin: here.filter(p => here.some(q => q.parentIds?.includes(p.id))).length, paid: (md.debts ?? []).filter(d => d.paid > 0 && w.people.find(p => p.id === d.debtor)?.siteId === siteId).length };
+      died: w.people.filter(p => p.diedAt !== undefined && p.siteId === siteId).length, kin: here.filter(p => here.some(q => q.parentIds?.includes(p.id))).length, ring, paid: (md.debts ?? []).filter(d => d.paid > 0 && w.people.find(p => p.id === d.debtor)?.siteId === siteId).length };
     const held = new Set(here.flatMap(p => Object.keys(p.slots ?? {})));
     // Coinage: a place that has need of a word and the words it waits on gives it a form, through one of those who is there.
     for (const slot of SLOT_NAMES) {

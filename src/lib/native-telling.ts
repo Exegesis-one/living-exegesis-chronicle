@@ -7,14 +7,14 @@
 // Weights are this engine's own posits (labelled), after the uses of testimony in Goffman (face-work), Trivers (self-deception and deceit) and Habermas (what a claim is for).
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import type { Deed, DeedKind, Norm } from './native-deeds';
-import { say, named, frameOfDeed, frameOfNorm, type Frame, type Spoken } from './native-clause';
+import { say, named, frameOfDeed, frameOfNorm, DAYPRED, type Frame, type Spoken } from './native-clause';
 import { driveOf, fameNow } from './native-acclaim';
 import { lensOf } from './native-inner';
 import { grudgeOf } from './native-grievance';
 import { TALK } from './native-talk';
 import { dreadOf } from './native-dread';
 
-export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect';
+export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect' | 'thank' | 'praise';
 export interface Motives { grievance: number; fear: number; shame: number; guilt: number; pride: number; need: number; office: number; fellowship: number }
 export interface Telling { stance: Stance; why: keyof Motives; score: number; frame: Frame; deedId?: string; normId?: string; lie?: boolean }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -54,6 +54,13 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
     else if (seen) { add('warn', 'fear', 0.15 + 0.8 * m.fear); if (g > 0.15) add('blame', 'grievance', 0.2 + 1.2 * g); add('gossip', 'fellowship', 0.6 * m.fellowship); }
     else if (d.found || hd) add('gossip', 'fellowship', 0.4 * m.fellowship);
   }
+  // The ordinary acts of the day that she did, was done to, or saw (native-days.ts): she boasts of her own gifts and marks, thanks who fed her, praises another's.
+  for (const q of w.people) if (q.diedAt === undefined && q.siteId === p.siteId) for (const x of q.dayRing ?? []) {
+    const dp = DAYPRED[x.kind]; if (!dp || x.t < w.ticks - 1200) continue; const key = `day:${q.id}:${x.t}:${x.kind}`, mine = q.id === p.id, got = x.with === p.id, gift = x.kind === 'share' || x.kind === 'mark';
+    const fr: Frame = { pred: dp.pred, ...(dp.obj ? { obj: dp.obj } : {}), day: x.kind, agent: q.id, ...(x.with ? { patient: x.with } : {}), siteId: p.siteId, actorKnown: true, ...(mine || got ? {} : { know: 'saw' as const }) };
+    const add = (stance: Stance, why: keyof Motives, score: number) => { if (score > 0.05) out.push({ stance, why, score, frame: fr, deedId: key }); };
+    if (mine) { if (gift) add('boast', 'pride', 0.7 * m.pride + 0.1); } else if (got && x.kind === 'share') add('thank', 'need', 0.4 + 0.6 * m.need); else if (gift) add('praise', 'fellowship', 0.5 * m.fellowship); else add('gossip', 'fellowship', 0.25 * m.fellowship);
+  }
   for (const n of md.norms) if (n.siteId === p.siteId && n.strength >= 0.25) out.push({ stance: 'teach', why: 'office', score: m.office * 0.9 + 0.3 * n.strength, frame: frameOfNorm(n), normId: n.id });
   out.sort((a, b) => b.score - a.score || (a.deedId ?? a.normId ?? '') .localeCompare(b.deedId ?? b.normId ?? ''));
   const seenDeed = new Set<string>(), per = new Map<Stance, number>(), pick: Telling[] = [];
@@ -64,6 +71,7 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
 const WARN: Record<string, string> = { befoul: 'Do not drink there without looking.', poison: 'Watch what is put in your food.', infect: 'Keep away from the sick.', raid: 'Do not sleep unguarded.', steal: 'Keep your stores close.', skim: 'Count what is given.', take: 'Keep your mate near.', injure: 'Go armed.', accuse: 'Do not trust a name given in fear.', hoard: 'Do not count on the common store.' };
 /** What she says, in her own words and in English: the same clause as before, taken up by her reason for telling it. */
 export function tell(w: NativeCivilization, p: NativePerson, t: Telling): Spoken & { stance: Stance; why: keyof Motives; lie?: boolean } {
+  if (t.frame.day) { const sp = say(w, p, t.frame), en0 = sp.english.replace(/^I saw it\. /, ''), tail = t.stance === 'thank' ? ' I will not forget it.' : t.stance === 'praise' ? ' It was well done.' : t.stance === 'boast' ? ' Few do as much.' : ''; return { ...sp, english: (t.stance === 'gossip' ? `They say that ${en0[0]!.toLowerCase() + en0.slice(1)}` : en0 + tail).trim(), stance: t.stance, why: t.why }; }
   const sp = say(w, p, t.frame), d = t.deedId ? w.mores?.deeds.find(x => x.id === t.deedId) : undefined; let en = sp.english;
   const strip = (s: string) => s.replace(/^I (saw it|was told)\. /, ''), bad = d?.motive && !GOOD[d.motive], lc = (s: string) => s[0]!.toLowerCase() + s.slice(1);
   switch (t.stance) {
