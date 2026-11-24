@@ -37,7 +37,14 @@ export const cloneMores = (m: Mores | undefined): Mores | undefined => m && { ex
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 /** Read-only tally of what moves a custom's strength: gains from found deeds met by the place, and the fade each pass. */
-export const NORMFLOW = { gain: 0, gains: 0, fade: 0 };
+export const NORMFLOW = { gain: 0, gains: 0, fade: 0, keep: 0, keeps: {} as Record<string, number> };
+/** Upkeep (default off): a custom is also kept up by being kept. Each time her place's custom is what holds a person back from a deed she would otherwise have done, it gains a little, the more so the more she dreads death (she keeps the worldview of her place; Durkheim's reaffirmation, Becker's terror management). A custom that nobody keeps still fades, and none is made by this. */
+export const UPKEEP = { on: false, GAIN: 0.004 };
+function kept(w: NativeCivilization, p: NativePerson, kind: DeedKind, want = 1) {
+  NORMFLOW.keeps[kind] = (NORMFLOW.keeps[kind] ?? 0) + 1; if (!UPKEEP.on) return;
+  const n = w.mores?.norms.find(x => x.siteId === p.siteId && x.kind === kind); if (!n || n.strength <= 0.03) return;
+  const g = UPKEEP.GAIN * want * worldview(p); n.strength = c01(n.strength + g); NORMFLOW.keep += g;
+}
 const normAt = (w: NativeCivilization, siteId: string, kind: DeedKind) => w.mores?.norms.find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
 /** How much a person holds back: what her place holds against it, as far as she is one to heed it. */
 const restraint = (w: NativeCivilization, p: NativePerson, kind: DeedKind) => Math.min(0.95, worldview(p) * normAt(w, p.siteId, kind) * (0.4 + 0.6 * (express(w, p, 'cohesion') + express(w, p, 'memory')) / 2) + 0.5 * (p.guilt ?? 0)); // what her place holds against it, as far as she heeds it, and what she holds against herself
@@ -57,6 +64,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       if (u(seed, 'inf', `${p.id}:${q.id}`, tick) < chance) { q.health = Math.max(0.05, (q.health ?? 1) - 0.15); const d = act('infect', p, [q], 'illness'); harmed(w, q, 0.2, `person:${p.id}`); void d; } }
     for (const p of adults) {
       const wants = desiresOf(w, p, here, adults), lead = leadOf(p, wants), pull = pullOf(p, wants);
+      { const k = ({ goods: 'steal', revenge: 'poison', mate: 'take' } as Partial<Record<string, DeedKind>>)[lead]; if (k && !juvenile(p, tick)) kept(w, p, k, wants[lead]); } // tempted each pass and held back by what her place holds: that is what keeps a custom up
       if (DESIRE.CONTINUOUS) { const kind = ({ mate: 'take', goods: 'steal', revenge: 'poison', standing: 'injure' } as const)[lead as 'mate']; if (kind) { const rs = restraint(w, p, kind); if (rs > 0.02) held(p, lead, DESIRE.HOLD * wants[lead] * rs); } }
       const worst = Math.max(0, ...here.filter(q => q.id !== p.id).map(q => grudgeOf(p, q.id))), spite = c01(worst + 0.5 * (p.resent ?? 0));
       // Befouling the water: from spite, or carelessness; the more where water is scarce, where it would be felt.
