@@ -1179,3 +1179,10 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - Next: a null for lineage (precedent off), fees that scale with the loser's store and the case size, a "licence" or exemption sold by arbiters, and a ruler-vs-arbiter standing test over a longer run.
 
 - Own language (SLOTS + CLAUSE, default off): the testimony templates are English; the people had words only for things and names. native-slots.ts coins 19 small words (I, you, here, kin, eat; take, hurt, foul, sicken, accuse, die, give; not, saw, told, before, doer, place; because) per place when events there create the need and the words they wait on are held; spread by living near (LEARN, 18% mishear), borrowed across journeys. native-clause.ts says a frame (deed or norm) from the speaker's own words and build (agent/patient habit, verb position, negative position, evidence marker position; leans start from parents/hash and conform toward the place), with `translate` as the only English. Seed 9 at 12288 ticks: 17/19 slots have words, 36 coined, 1849 learned, 341 misheard, 92 borrowed; 48 of 66 sampled clauses sayable (missing mostly 'saw'). Open: leans rarely pass +-0.33 so verb position is mostly medial; patient/object of take is the victim only; 'because' and reasons are not yet clauses; no regular sound change; testimony UI still uses templates.
+
+## Tellings, talk, dread, upkeep (all default off)
+- TELLING: motives (grievance, fear, shame, guilt, pride, need, office, fellowship) choose what is told and in what stance.
+- TALK: NPCs retell to each other; listeners understand by near forms, believe by trust and stance; detail is lost per hop.
+- DREAD: fear of death plus per-person bents widen leading-want diversity; clones' mate want = budding readiness. Fewer raids, but customs weaken (they only grew from found breaches).
+- UPKEEP: customs also gain from being kept (per-pass, tempted by a leading want, held back by place). GAIN 0.002–0.004 is a posit. 4 runs (seeds 9, 14, dread off/on): mean strength rose in all four; trajectories changed, so not a controlled comparison.
+- Next: 6 non-collapsing seeds, GAIN sensitivity, native stance words.
