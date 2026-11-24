@@ -320,3 +320,16 @@ if (process.env.CLAUSE) {
     }
   }
 }
+
+// CLAUSEROLES=1: chosen people (by what the world made of them) say what they know, in their own words with the English reading. Read-only.
+if (process.env.CLAUSEROLES) {
+  const { say, frameOfDeed, frameOfNorm } = await import('../src/lib/native-clause');
+  const { standingOf } = await import('../src/lib/native-power');
+  const live = w.people.filter((p: any) => p.diedAt === undefined), by = (f: (p: any) => number) => [...live].sort((a: any, b: any) => f(b) - f(a));
+  const deedsOf = (p: any) => (w.mores?.deeds ?? []).filter((d: any) => d.actor === p.id || d.victims.includes(p.id) || (d.found && d.siteId === p.siteId));
+  const picks: [string, any][] = []; const add = (r: string, p: any) => { if (p && !picks.some(x => x[1].id === p.id)) picks.push([r, p]); };
+  add('arbiter', by((p: any) => p.judged ?? 0)[0]); add('highest standing', by((p: any) => standingOf(w, p))[0]); add('hurt most often', by((p: any) => (w.mores?.deeds ?? []).filter((d: any) => d.victims.includes(p.id)).length)[0]);
+  add('most deeds done', by((p: any) => (w.mores?.deeds ?? []).filter((d: any) => d.actor === p.id).length)[0]); add('steward who skimmed', by((p: any) => p.skimmed ?? 0)[0]); add('youngest', by((p: any) => -(p.bornAt ?? 0))[0]); add('poorest', by((p: any) => -(p.store ?? 0))[0]);
+  for (const [role, p] of picks) { console.log(`\n== ${role}: ${p.name} at ${w.sites.find((s: any) => s.id === p.siteId)?.name}`); let n = 0;
+    for (const fr of [...deedsOf(p).map((d: any) => frameOfDeed(p, d, w.ticks)), ...(w.mores?.norms ?? []).filter((x: any) => x.siteId === p.siteId).slice(0, 2).map((x: any) => frameOfNorm(x))]) { if (n >= 5) break; const sp = say(w, p, fr); if (!sp.native) continue; n++; console.log(`  ${sp.native}\n    = ${sp.interlinear}\n    “${sp.english}”`); } if (!n) console.log('  (nothing she can say yet)'); }
+}
