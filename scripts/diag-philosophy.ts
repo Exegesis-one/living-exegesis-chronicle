@@ -251,3 +251,29 @@ if (process.env.RAIDREP) process.on('exit', () => { const w: any = (globalThis a
 if (process.env.SHAPE) process.on('exit', () => console.log('SHAPE ' + JSON.stringify(SHAPE)));
 
 if (process.env.ARBITER) process.on('exit', () => { const { byArbiter, ...r } = ASTATS; const v = Object.values(byArbiter).sort((a, b) => b - a); console.log('ARB ' + JSON.stringify({ ...r, arbiters: v.length, top3Cases: v.slice(0, 3), totalCases: v.reduce((a, b) => a + b, 0) })); });
+
+// TESTIMONY=1: after the run, print what chosen people say (deed accounts, opening, asides). Read-only.
+if (process.env.TESTIMONY) {
+  const { deedAccounts } = await import('../src/lib/native-deed-testimony');
+  const { openingOf } = await import('../src/lib/native-opening');
+  const { fameNow } = await import('../src/lib/native-acclaim');
+  const { standingOf } = await import('../src/lib/native-power');
+  const live = w.people.filter((p: any) => p.diedAt === undefined);
+  const seg = (xs: any[]) => (xs ?? []).map((s: any) => s.text).join('');
+  const by = (f: (p: any) => number) => [...live].sort((a: any, b: any) => f(b) - f(a));
+  const picks: [string, any][] = [];
+  const add = (role: string, p: any) => { if (p && !picks.some(x => x[1].id === p.id)) picks.push([role, p]); };
+  add('most famed', by((p: any) => fameNow(w, p))[0]);
+  add('highest standing', by((p: any) => standingOf(w, p))[0]);
+  add('most grudges', by((p: any) => Object.keys(p.grudge ?? {}).length)[0]);
+  add('arbiter (most fees)', by((p: any) => p.fees ?? 0)[0]);
+  add('steward who skimmed', by((p: any) => p.skimmed ?? 0)[0]);
+  add('most deed accounts', by((p: any) => { try { return deedAccounts(w, p).length; } catch { return 0; } })[0]);
+  add('poorest store', [...live].sort((a: any, b: any) => (a.store ?? 0) - (b.store ?? 0))[0]);
+  const n = Number(process.env.TESTIMONY) > 1 ? Number(process.env.TESTIMONY) : 4;
+  for (const [role, p] of picks) {
+    console.log(`\n=== ${role}: ${p.name} (${w.sites.find((s: any) => s.id === p.siteId)?.name ?? '?'}; standing ${standingOf(w, p).toFixed(2)}, store ${(p.store ?? 0).toFixed(1)}, fame ${fameNow(w, p).toFixed(2)}, fees ${p.fees ?? 0}, skimmed ${(p.skimmed ?? 0).toFixed?.(1) ?? 0}) ===`);
+    try { const o = openingOf(w, p, 0); console.log(`  probe: ${seg(o.probe)}\n  says:  ${seg(o.segments)}`); } catch (e: any) { console.log('  opening failed: ' + e.message); }
+    try { for (const a of deedAccounts(w, p).slice(0, n)) console.log(`  [${a.role}] ${a.text}`); } catch (e: any) { console.log('  accounts failed: ' + e.message); }
+  }
+}
