@@ -11,7 +11,7 @@ import { BUDDING_STORE_REAL } from './native-kinship';
 import { express } from './native-temperament';
 import { hash } from './library';
 
-export const DREAD = { on: false, BASE: 0.2, TIMID: 0.25, WITNESS: 0.1, KIN: 0.3, OWN: 0.4, SICK: 0.3, DECAY: 0.96, WINDOW: 1536, WANT: 0.5, WORLD: 0.5, CAUTION: 0.6, BENT: 0.5, BUD: 0.8 };
+export const DREAD = { on: false, BASE: 0.2, TIMID: 0.25, WITNESS: 0.1, KIN: 0.3, OWN: 0.4, SICK: 0.3, DECAY: 0.96, WINDOW: 1536, WANT: 0.5, WORLD: 0.5, CAUTION: 0.6, BENT: 0.5, BUD: 0.8, SATED: 0.7 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (k: string) => (hash(k) % 2001) / 1000 - 1;
 const parents = (w: NativeCivilization, p: NativePerson) => (p.parentIds ?? []).map(id => w.people.find(q => q.id === id)).filter((q): q is NativePerson => !!q);
@@ -20,8 +20,8 @@ const parents = (w: NativeCivilization, p: NativePerson) => (p.parentIds ?? []).
 export function traitsOf(w: NativeCivilization, p: NativePerson): { bent: Record<Desire, number>; timid: number } {
   if (p.bent && p.timid !== undefined) return { bent: p.bent as Record<Desire, number>, timid: p.timid };
   const par = parents(w, p).map(q => traitsOf(w, q)), bent = {} as Record<Desire, number>;
-  for (const d of DESIRES) bent[d] = Math.max(0.3, par.length ? par.reduce((s, t) => s + t.bent[d], 0) / par.length + 0.15 * u(`${p.id}:bent:${d}`) : 1 + DREAD.BENT * u(`${p.id}:bent:${d}`));
-  const timid = Math.max(-1, Math.min(1, par.length ? par.reduce((s, t) => s + t.timid, 0) / par.length + 0.3 * u(`${p.id}:timid`) : u(`${p.id}:timid`)));
+  for (const d of DESIRES) bent[d] = Math.max(0.3, par.length ? par.reduce((s, t) => s + t.bent[d], 0) / par.length + 0.3 * u(`${p.id}:bent:${d}`) : 1 + DREAD.BENT * u(`${p.id}:bent:${d}`));
+  const timid = Math.max(-1, Math.min(1, par.length ? par.reduce((s, t) => s + t.timid, 0) / par.length + 0.45 * u(`${p.id}:timid`) : u(`${p.id}:timid`)));
   return { bent, timid };
 }
 /** Her dread of death now, 0..1. */
@@ -44,7 +44,8 @@ export function bendWants(w: NativeCivilization, p: NativePerson, base: Wants): 
   if (!DREAD.on) return base; const t = traitsOf(w, p), d = dreadOf(p), out = { ...base };
   if (p.sex === 'clone') { const ready = c01((p.store ?? 0) / BUDDING_STORE_REAL) * (0.5 + 0.5 * express(w, p, 'branching')) * c01(p.health ?? 1); out.mate = c01(DREAD.BUD * ready); }
   for (const k of DESIRES) out[k] = c01(out[k] * t.bent[k]);
-  out.belong = c01(out.belong + DREAD.WANT * d * 0.6); out.goods = c01(out.goods + DREAD.WANT * d * 0.4); out.standing = c01(out.standing + DREAD.WANT * d * 0.5); if (out.mate > 0 || p.sex !== 'clone') out.mate = c01(out.mate + DREAD.WANT * d * 0.4 * (out.mate > 0 ? 1 : 0));
+  const here = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId && q.id !== p.id), warm = here.length ? here.reduce((s, q) => s + Math.max(0, (w.affinity ?? {})[`${p.id}>${q.id}`] ?? 0), 0) / here.length : 0, sated = c01(warm / 1.6); // company already had is company no longer wanted
+  out.belong = c01(out.belong * (1 - DREAD.SATED * sated) + DREAD.WANT * d * 0.6); out.goods = c01(out.goods + DREAD.WANT * d * 0.4); out.standing = c01(out.standing + DREAD.WANT * d * 0.5); if (out.mate > 0 || p.sex !== 'clone') out.mate = c01(out.mate + DREAD.WANT * d * 0.4 * (out.mate > 0 ? 1 : 0));
   return out;
 }
 /** How hard she holds to the customs of her place: dread makes her keep them. */
