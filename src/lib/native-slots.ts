@@ -10,8 +10,9 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import type { Deed, DeedKind } from './native-deeds';
 import { coinWord, type LexiconContext, type Lexeme } from './word-lineage';
 import { hash, rng } from './library';
+import { conform } from './native-clause';
 
-export const SLOTS = { on: false, EVERY: 16, NEED: 0.04, MAXP: 0.5, LEARN: 0.25, MISHEAR: 0.18, BORROW: 0.1, VISIT: 0.5 };
+export const SLOTS = { on: false, EVERY: 16, NEED: 0.04, MAXP: 0.5, LEARN: 0.25, MISHEAR: 0.18, BORROW: 0.1, VISIT: 0.5, CONFORM: 0.05 };
 export const SLSTATS = { coined: 0, learned: 0, misheard: 0, borrowed: 0, visited: 0, byTier: {} as Record<string, number> };
 export interface SlotCtx { w: NativeCivilization; siteId: string; here: NativePerson[]; deeds: Deed[]; norms: number; found: Deed[]; carried: number; died: number; kin: number; paid: number }
 interface Slot { tier: 0 | 1 | 2 | 3; need: (c: SlotCtx) => number; after?: string[] }
@@ -58,6 +59,7 @@ export function stepSlots(w: NativeCivilization, tick: number) {
       const coiner = here[Math.floor(r() * here.length)]!; (coiner.slots ??= {})[slot] = { f: [...word.form.units], ref }; held.add(slot);
       SLSTATS.coined++; SLSTATS.byTier[s.tier] = (SLSTATS.byTier[s.tier] ?? 0) + 1;
     }
+    conform(w, here, SLOTS.CONFORM);
     // Spread by living near: each who lacks a word may learn it from one who holds it, with the usual slip.
     for (const slot of held) {
       const holders = here.filter(p => p.slots?.[slot]); if (!holders.length) continue; const share = holders.length / here.length;

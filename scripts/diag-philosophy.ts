@@ -300,3 +300,21 @@ if (process.env.LEXCOUNT) {
   const names = live.slice(0, 6).map((p: any) => p.name).join(' / '); console.log('  sample names: ' + names);
   const utt = (w.utterances ?? []); console.log(`  utterances ${utt.length}; orders: ${JSON.stringify(utt.reduce((a: any, u: any) => (a[u.order] = (a[u.order] ?? 0) + 1, a), {}))}; sample: ${JSON.stringify(utt.slice(-2).map((u: any) => ({ form: u.form, order: u.order })))}`);
 }
+
+// CLAUSE=1: after the run, each sampled person says a few deeds and customs in her own words and build, with interlinear gloss and a free translation. Read-only.
+if (process.env.CLAUSE) {
+  const { say, frameOfDeed, frameOfNorm, leanOf } = await import('../src/lib/native-clause');
+  const live = w.people.filter((p: any) => p.diedAt === undefined);
+  const sites = [...new Set(live.map((p: any) => p.siteId))].slice(0, 4);
+  let said = 0, unsaid = 0; const miss = new Map<string, number>();
+  for (const p of live) for (const d of (w.mores?.deeds ?? []).filter((d: any) => d.siteId === p.siteId).slice(0, 3)) { const s = say(w, p, frameOfDeed(p, d, w.ticks)); if (s.native) said++; else { unsaid++; for (const m of s.missing) miss.set(m, (miss.get(m) ?? 0) + 1); } }
+  console.log(`CLAUSE said ${said} unsaid ${unsaid} missing ${JSON.stringify([...miss])}`);
+  for (const sid of sites) {
+    const here = live.filter((p: any) => p.siteId === sid), nm = (w.sites.find((s: any) => s.id === sid) as any)?.name;
+    console.log(`\n--- ${sid} (${nm}) ${here.length} people; mean lean ${JSON.stringify(Object.fromEntries(['verb', 'neg', 'evid'].map(a => [a, +(here.reduce((s: number, p: any) => s + (leanOf(w, p) as any)[a], 0) / here.length).toFixed(2)])))}`);
+    const deeds = (w.mores?.deeds ?? []).filter((d: any) => d.siteId === sid && d.found).slice(-2), norms = (w.mores?.norms ?? []).filter((n: any) => n.siteId === sid).slice(0, 1);
+    for (const p of here.slice(0, 3)) {
+      for (const fr of [...deeds.map((d: any) => frameOfDeed(p, d, w.ticks)), ...norms.map((n: any) => frameOfNorm(n))]) { const s = say(w, p, fr); console.log(`${p.name}: ${s.native || '(cannot say: no word for ' + s.missing.join(', ') + ')'}\n    ${s.interlinear}\n    "${s.english}"`); }
+    }
+  }
+}
