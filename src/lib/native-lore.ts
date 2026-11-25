@@ -15,7 +15,7 @@ import { learn, fond } from './native-habit';
 import { acclaimTo } from './native-acclaim';
 import { noteAct } from './native-works';
 import { callingOf } from './native-calling';
-import { interestBoost } from './native-attune';
+import { interestBoost, circleMates } from './native-attune';
 import { ringOnce } from './native-greed';
 
 export const FUNCS = ['defend', 'distract', 'carry', 'find', 'persuade', 'conceal', 'feed', 'signal', 'follow', 'fear'] as const;
@@ -97,7 +97,7 @@ export function stepLore(w: NativeCivilization, tick: number) {
   for (const here of bySite.values()) for (const p of here) for (const [pr] of Object.entries(p.work ?? {}).filter(([k, v]) => NEED[k] && v >= LORE.MIN)) {
     const mine = (p.lore ??= {})[pr] ??= []; if (mine.length >= LORE.MAX) continue;
     const peer = here.filter(q => q.id !== p.id && (q.work?.[pr] ?? 0) >= LORE.MIN && loreGain(q, pr) > loreGain(p, pr) + 0.1).sort((a, b) => loreGain(b, pr) - loreGain(a, pr))[0]; if (!peer) continue;
-    const warm = c01(((w.affinity ?? {})[`${p.id}>${peer.id}`] ?? 0)) + 0.5 * fond(p, `p:${peer.id}`); if (u(w, 'cp', p.id, pr, tick) > LORE.COPY * (0.2 + warm)) continue;
+    const warm = c01(((w.affinity ?? {})[`${p.id}>${peer.id}`] ?? 0)) + 0.5 * fond(p, `p:${peer.id}`) + (circleMates(w, p).some(q => q.id === peer.id) ? 0.5 : 0); if (u(w, 'cp', p.id, pr, tick) > LORE.COPY * (0.2 + warm)) continue;
     const r = ((peer.lore ?? {})[pr] ?? []).find(x => !mine.some(m => m.key === x.key) && !x.parts.some(a => a.k !== 'act') ); if (!r) continue;
     mine.push({ ...r, parts: r.parts.map(a => ({ ...a })), t: tick, from: peer.id, hands: undefined }); LSTATS.copied++; learn(p, `p:${peer.id}`, 0.3);
     (p.dayRing ??= []).push({ t: tick, kind: 'learn', how: pr, with: peer.id, src: `${r.dom}|${r.parts.map(a => a.ref).join(',')}` }); if (p.dayRing.length > 8) p.dayRing.shift();

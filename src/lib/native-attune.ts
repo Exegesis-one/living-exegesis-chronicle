@@ -12,9 +12,11 @@ import { express, LOCI } from './native-temperament';
 import { callingOf } from './native-calling';
 import { juvenile } from './native-grammar';
 import { hash } from './library';
+import { noteAct } from './native-works';
+import { acclaimTo } from './native-acclaim';
 
-export const ATTUNE = { on: false, EVERY: 40, CHARM: 0.03, GROW: 0.12, FADE: 0.97, ABSORB: 0.6, BOND: 0.04, IRK: 0.03, SAY: 0.3, TAKE: 0.25 };
-export const ASTATS2 = { steps: 0, interests: {} as Record<string, number>, said: {} as Record<string, number>, bonds: 0, irks: 0, charmed: 0, absorbedSteps: 0 };
+export const ATTUNE = { on: false, TEACH: 0.5, RECRUIT: 0.08,  EVERY: 40, CHARM: 0.03, GROW: 0.12, FADE: 0.97, ABSORB: 0.6, BOND: 0.04, IRK: 0.03, SAY: 0.3, TAKE: 0.25 };
+export const ASTATS2 = { circles: 0, taught: 0, recruited: 0, steps: 0, interests: {} as Record<string, number>, said: {} as Record<string, number>, bonds: 0, irks: 0, charmed: 0, absorbedSteps: 0 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:att:${k.join(':')}`) % 100000) / 100000;
 const SIGN = (w: NativeCivilization, axis: string, l: string) => ((hash(`${w.descent.seed}:${axis}:${l}`) >>> 7) % 2 ? 1 : -1);
@@ -39,6 +41,10 @@ export function absorbMult(p: NativePerson, kind: string): number {
 export const interestBoost = (p: NativePerson, practice: string) => ATTUNE.on && p.interest?.kind === 'practice' && p.interest.ref === practice ? 1 + 1.5 * absorption(p) : 1;
 const PRACT: Record<string, string> = { give: 'giving', collect: 'collecting', mind: 'minding the young', swap: 'bargaining', greet: 'greeting', share: 'sharing', wash: 'washing', eat: 'cooking', play: 'play', gather: 'the gathering', hunt: 'the hunt', farm: 'the plots', herd: 'the herd', fish: 'the water', trade: 'trading', mark: 'the marks', host: 'the feasts', serve: 'service', steal: 'getting things', poison: 'what grows bitter' };
 export const practiceNoun = (r: string) => PRACT[r] ?? r;
+/** Those at her place who hold the same interest deeply enough that it binds them (read each step; cached). */
+const circles = new Map<string, NativePerson[]>(); let circlesTick = -1;
+const ikey = (p: NativePerson) => p.interest ? `${p.siteId}|${p.interest.kind}:${p.interest.ref}` : '';
+export const circleMates = (w: NativeCivilization, p: NativePerson): NativePerson[] => { if (!ATTUNE.on || !p.interest || Math.tanh(p.interest.depth) < 0.25) return []; if (circlesTick !== w.ticks) { circlesTick = w.ticks; circles.clear(); for (const q of w.people) if (q.diedAt === undefined && q.interest && Math.tanh(q.interest.depth) >= 0.25) (circles.get(ikey(q)) ?? circles.set(ikey(q), []).get(ikey(q))!).push(q); } return (circles.get(ikey(p)) ?? []).filter(q => q.id !== p.id); };
 const note = (p: NativePerson, tick: number, kind: string, extra: { obj?: string; src?: string; with?: string } = {}) => { const r = (p.dayRing ??= []); if (r.some(x => x.kind === kind && tick - x.t < 600)) return; r.push({ t: tick, kind, ...extra }); if (r.length > 8) r.shift(); ASTATS2.said[kind] = (ASTATS2.said[kind] ?? 0) + 1; };
 
 export function stepAttune(w: NativeCivilization, tick: number) {
@@ -72,4 +78,14 @@ export function stepAttune(w: NativeCivilization, tick: number) {
     if (az > 0.8 && here.length > 3 && u(w, 'chm', p.id, tick) < ATTUNE.SAY * 0.5) { note(p, tick, 'charm'); ASTATS2.charmed++; }
     if (az < -0.8 && here.length > 3 && u(w, 'awk', p.id, tick) < ATTUNE.SAY * 0.4) note(p, tick, 'plain');
   }
+  // circles: the one who knows most, and can be understood, teaches the rest; the easy with people draw in those who had no interest
+  const seen = new Set<string>();
+  for (const p of live) {
+    if (!p.interest || p.interest.kind !== 'practice' || seen.has(ikey(p)) || Math.tanh(p.interest.depth) < 0.25) continue; seen.add(ikey(p)); const mates = circleMates(w, p); const all = [p, ...mates]; if (all.length >= 2) ASTATS2.circles++;
+    const pr = p.interest.ref, teacher = all.sort((a, b) => (b.work?.[pr] ?? 0) * (0.5 + attuneRank(w, b)) - (a.work?.[pr] ?? 0) * (0.5 + attuneRank(w, a)))[0]!, level = teacher.work?.[pr] ?? 0; if (level < 6) continue;
+    const reach = ATTUNE.TEACH * (0.3 + 0.7 * attuneRank(w, teacher)), here = by.get(p.siteId) ?? [];
+    for (const l of all) { if (l.id === teacher.id) continue; const gap = level - (l.work?.[pr] ?? 0); if (gap <= 1 || u(w, 'tch', teacher.id, l.id, tick) > 0.5) continue; noteAct(l, pr, reach * 0.3 * gap); aff[`${l.id}>${teacher.id}`] = Math.min(1, (aff[`${l.id}>${teacher.id}`] ?? 0) + 0.03); acclaimTo(w, l, teacher, 0.01); ASTATS2.taught++; note(teacher, tick, 'teach', { src: pr, with: l.id }); note(l, tick, 'taught', { src: pr, with: teacher.id }); }
+    for (const o of here) { if (o.id === teacher.id || o.interest || juvenile(o, tick)) continue; const draw = c01(((aff[`${o.id}>${teacher.id}`] ?? 0) + 0.2) * (0.5 + attuneRank(w, teacher)) * Math.tanh(teacher.interest!.depth)); if (u(w, 'rec', o.id, tick) < ATTUNE.RECRUIT * draw) { o.interest = { kind: 'practice', ref: pr, depth: 0.25 }; ASTATS2.recruited++; ASTATS2.interests.practice = (ASTATS2.interests.practice ?? 0) + 1; note(o, tick, 'taught', { src: pr, with: teacher.id }); } }
+  }
+  for (const p of live) if (p.interest && circleMates(w, p).length >= 1) note(p, tick, 'circle', p.interest.kind === 'concept' ? { obj: p.interest.ref } : { src: p.interest.ref });
 }
