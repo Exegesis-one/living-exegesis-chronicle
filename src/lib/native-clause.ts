@@ -119,6 +119,7 @@ const DO: Record<string, string[]> = {
   trapping: ['set a trap for %', 'baited a trap with %'], driving: ['drove %', 'drove % before her'], vessel: ['made a vessel using %', 'shaped a vessel with %'], filter: ['strained water through %'],
   well: ['dug at the well, using %'], channel: ['cut the channel, using %', 'cleared the channel with %'], seep: ['drew water from the seep, using %'], 'fetch upstream': ['fetched water from upstream with %'] };
 const MARK = ['made a mark with %', 'scratched a sign with %', 'drew something with %', 'left a mark on %'];
+const FEASTS = ['gave a feast for everyone here', 'fed the whole place at a feast', 'laid out a feast for all of us'], FEASTED = ['fed us all at a feast', 'laid a feast before us', 'gave a feast and all ate'];
 const GREET = ['greeted %', 'called out to %', 'nodded to %', 'sat down beside %'], GIVE = ['gave food to %', 'put food in the hands of %', 'shared food with %'], SWAP = ['swapped goods with %', 'traded with %', 'bargained with %'], MIND = ['minded %', 'kept an eye on %', 'sat with %'];
 /** The ordinary acts, said in English by one who was there: who, to whom or of what, and how long ago. */
 function unpackDay(w: NativeCivilization, p: NativePerson, fr: Frame, t?: number, how?: string): string {
@@ -127,7 +128,7 @@ function unpackDay(w: NativeCivilization, p: NativePerson, fr: Frame, t?: number
   const lead = fr.siteId && fr.siteId !== p.siteId ? `At ${renderName(w.sites.find(s => s.id === fr.siteId)?.name ?? 'that place')}, ` : pickv(key + 'l', ago > 480 ? ['Some seasons back, ', 'Not this year, ', 'Long enough ago, '] : ago > 80 ? ['This season, ', 'Lately, ', 'Not long ago, '] : ['Here, ', 'Today, ', 'Just now, ']);
   const set = (xs: string[], x: string | undefined) => x ? pickv(key + 'v', xs).replace('%', x) : undefined;
   const body = fr.day === 'work' ? set(DO[how ?? 'gather'] ?? DO['gather']!, thing) : fr.day === 'mark' ? set(MARK, thing)
-    : fr.day === 'greet' ? set(GREET, whom ?? 'a stranger') : fr.day === 'share' ? set(GIVE, whom ?? 'one who had little') : fr.day === 'swap' ? (thing ? pickv(key + 'w', ['swapped % with', 'traded % to', 'offered % to']).replace('%', thing) + ' ' + (whom ?? 'a neighbour') : set(SWAP, whom ?? 'a neighbour')) : fr.day === 'mind' ? set(MIND, whom ?? 'the young') : undefined;
+    : fr.day === 'feast' ? pickv(key + 'f', FEASTS) : fr.day === 'feasted' ? pickv(key + 'g', FEASTED) : fr.day === 'greet' ? set(GREET, whom ?? 'a stranger') : fr.day === 'share' ? set(GIVE, whom ?? 'one who had little') : fr.day === 'swap' ? (thing ? pickv(key + 'w', ['swapped % with', 'traded % to', 'offered % to']).replace('%', thing) + ' ' + (whom ?? 'a neighbour') : set(SWAP, whom ?? 'a neighbour')) : fr.day === 'mind' ? set(MIND, whom ?? 'the young') : undefined;
   return (lead + `${who} ${body ?? 'did something small'}.`).replace(/\s+/g, ' ').trim();
 }
-export const DAYPRED: Record<string, { pred: string; obj?: string }> = { greet: { pred: 'greet' }, share: { pred: 'give', obj: 'eat' }, mark: { pred: 'mark' }, swap: { pred: 'swap', obj: 'goods' }, mind: { pred: 'mind' }, work: { pred: 'gather' } };
+export const DAYPRED: Record<string, { pred: string; obj?: string }> = { greet: { pred: 'greet' }, share: { pred: 'give', obj: 'eat' }, mark: { pred: 'mark' }, swap: { pred: 'swap', obj: 'goods' }, mind: { pred: 'mind' }, feast: { pred: 'give', obj: 'eat' }, feasted: { pred: 'eat' }, work: { pred: 'gather' } };

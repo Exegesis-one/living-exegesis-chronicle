@@ -57,10 +57,10 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
   }
   // The ordinary acts of the day that she did, was done to, or saw (native-days.ts): she boasts of her own gifts and marks, thanks who fed her, praises another's.
   for (const q of w.people) if (q.diedAt === undefined && q.siteId === p.siteId) for (const x of q.dayRing ?? []) {
-    const dp = DAYPRED[x.kind]; if (!dp || x.t < w.ticks - 1200) continue; const pred = x.how ? `do:${x.how}` : dp.pred; const key = `day:${q.id}:${x.t}:${x.kind}`, mine = q.id === p.id, got = x.with === p.id, gift = x.kind === 'share' || x.kind === 'mark' || x.kind === 'work';
-    const fr: Frame = { pred, ...(dp.obj ? { obj: dp.obj } : {}), ...(x.obj ? { objId: x.obj } : {}), dayT: x.t, ...(x.how ? { dayHow: x.how } : {}), day: x.kind, agent: q.id, ...(x.with ? { patient: x.with } : {}), siteId: p.siteId, actorKnown: true, ...(mine || got ? {} : { know: 'saw' as const }) };
+    const dp = DAYPRED[x.kind]; if (!dp || x.t < w.ticks - 1200 || (x.kind === 'feasted' && q.id !== p.id)) continue; const pred = x.how ? `do:${x.how}` : dp.pred; const key = `day:${q.id}:${x.t}:${x.kind}`, mine = q.id === p.id && x.kind !== 'feasted', got = x.with === p.id, gift = x.kind === 'share' || x.kind === 'mark' || x.kind === 'work' || x.kind === 'feast';
+    const fr: Frame = { pred, ...(dp.obj ? { obj: dp.obj } : {}), ...(x.obj ? { objId: x.obj } : {}), dayT: x.t, ...(x.how ? { dayHow: x.how } : {}), day: x.kind, agent: x.kind === 'feasted' ? x.with! : q.id, ...(x.with ? { patient: x.with } : {}), siteId: p.siteId, actorKnown: true, ...(mine || got ? {} : { know: 'saw' as const }) };
     const add = (stance: Stance, why: keyof Motives, score: number) => { if (score > 0.05) out.push({ stance, why, score, frame: fr, deedId: key }); };
-    if (mine) { if (gift) add('boast', 'pride', 0.7 * m.pride + 0.1); } else if (got && x.kind === 'share') add('thank', 'need', 0.4 + 0.6 * m.need); else if (gift) add('praise', 'fellowship', 0.5 * m.fellowship); else add('gossip', 'fellowship', 0.25 * m.fellowship);
+    if (mine) { if (gift) add('boast', 'pride', 0.7 * m.pride + 0.1); } else if ((got && x.kind === 'share') || x.kind === 'feasted') add('thank', 'need', 0.4 + 0.6 * m.need); else if (gift) add('praise', 'fellowship', 0.5 * m.fellowship); else add('gossip', 'fellowship', 0.25 * m.fellowship);
   }
   for (const n of md.norms) if (n.siteId === p.siteId && n.strength >= 0.25) out.push({ stance: 'teach', why: 'office', score: m.office * 0.9 + 0.3 * n.strength, frame: frameOfNorm(n), normId: n.id });
   out.sort((a, b) => b.score - a.score || (a.deedId ?? a.normId ?? '') .localeCompare(b.deedId ?? b.normId ?? ''));
