@@ -8,12 +8,13 @@
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express } from './native-temperament';
-import { noteAct, WORKS } from './native-works';
+import { noteAct, WORKS, occupationOf } from './native-works';
 import { juvenile } from './native-grammar';
+import { boundOf } from './native-greed';
 import { nativeConcepts } from './native-civilization';
 
 export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1, MOVE: 0.1 };
-export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, moved: 0, swapped: 0, works: 0, greets: 0, firstMet: 0, marks: 0 };
+export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, moved: 0, swapped: 0, works: 0, series: [] as { tick: number; n: number; store: number; hungry: number; bound: number; gini: number; occ: Record<string, number> }[], greets: 0, firstMet: 0, marks: 0 };
 export const KINDS = ['eat', 'rest', 'greet', 'swap', 'mark', 'mind', 'wash', 'share', 'play', 'work'] as const;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
@@ -35,7 +36,7 @@ export function stepDays(w: NativeCivilization, tick: number) {
       const raw: Record<string, number> = {
         eat: 2.5 + 1.5 * (1 - c01(store)), rest: young ? 3 : 2, greet: others.length ? social * Math.min(3, 0.8 + 0.5 * others.length) : 0, swap: diff ? 0.5 * Math.min(2, diff / 2) : 0,
         mark: slack * (0.15 + 0.7 * hands * express(w, p, 'memory')), mind: young ? 0 : 1.2 * Math.min(2, minded), wash: e && e.surface > 0.03 ? 0.5 + e.dirt : 0.1,
-        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : 2 + 1.5 * hands) * (1 + 3 * hunger) };
+        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : 2 + 1.5 * hands) * (1 + 3 * hunger) * (boundOf(p) ? 2 : 1) };
       const tot = Object.values(raw).reduce((a, b) => a + b, 0) || 1, ds = (p.days ??= {}), ring = (p.dayRing ??= []);
       for (const k of Object.keys(ds)) { ds[k] = ds[k]! * DAYS.DECAY; if (ds[k]! < 0.05) delete ds[k]; }
       for (const k of KINDS) {
@@ -60,10 +61,11 @@ export function stepDays(w: NativeCivilization, tick: number) {
           if (DAYS.MOVE) { const gap = store - (q.store ?? 0.4), amt = 0.3 * DAYS.MOVE * gap; p.store = store - amt; q.store = (q.store ?? 0.4) + amt; DSTATS.swapped += Math.abs(amt); } } }
         // What she does a lot becomes what she is known for, and what she does comes from need: the hungrier she is the more of her day is the work of getting food (and the more that work
         // is what she becomes known for), and only what she has to spare goes to marks, trading, minding and giving.
-        if (WORKS.on && k === 'work' && !young) noteAct(p, p.pursuit === 'hunt' ? 'hunt' : subsist(p), DAYS.OCC * cnt * (0.5 + 3 * hunger));
+        if (WORKS.on && k === 'work' && !young) noteAct(p, boundOf(p) ? 'serve' : p.pursuit === 'hunt' ? 'hunt' : subsist(p), DAYS.OCC * cnt * (0.5 + 3 * hunger));
         else if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt * slack * slack);
       }
     }
   }
   DSTATS.personDays += alive.length * days;
+  if (tick - (DSTATS.series.at(-1)?.tick ?? -4096) >= 4096 && alive.length) { const occ: Record<string, number> = {}; for (const p of alive) { const o = occupationOf(p); occ[o] = (occ[o] ?? 0) + 1; } const st = alive.map(p => p.store ?? 0.4).sort((a, b) => a - b), tot = st.reduce((a, b) => a + b, 0) || 1, gini = st.reduce((g, x, i) => g + (2 * (i + 1) - st.length - 1) * x, 0) / (st.length * tot); DSTATS.series.push({ tick, n: alive.length, bound: alive.filter(p => boundOf(p)).length, gini: +gini.toFixed(2), store: +(alive.reduce((t, p) => t + (p.store ?? 0.4), 0) / alive.length).toFixed(2), hungry: +(alive.filter(p => (p.store ?? 0.4) < 0.5).length / alive.length).toFixed(2), occ }); }
 }
