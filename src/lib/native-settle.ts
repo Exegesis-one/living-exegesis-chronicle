@@ -41,7 +41,7 @@ export function chooseSite(w: NativeCivilization, parentId: string): Choice | un
   const { m, out } = affordances(w), ps = m.sites.find(s => s.id === parentId); if (!ps) return undefined;
   const pe = w.eco?.sites[parentId], pi = ps.ty * m.w + ps.tx, amp = calendarOf(w.descent.seed).amp;
   const parent = Object.fromEntries(Object.keys(out).map(k => [k, +out[k]![pi]!.toFixed(3)]));
-  const needs = { water: 1 - parent.water!, food: 1 - (pe?.plants ?? 0.5), game: 1 - (pe?.herb ?? 0.5), shelter: amp * (1 - parent.shelter!), warmth: amp * (1 - parent.warmth!) };
+  const needs = { water: 1 - parent['water']!, food: 1 - (pe?.plants ?? 0.5), game: 1 - (pe?.herb ?? 0.5), shelter: amp * (1 - parent['shelter']!), warmth: amp * (1 - parent['warmth']!) };
   const range = SETTLE.RANGE * m.w, tr = TRAVEL.on ? fromSite(w, parentId) : undefined, budget = tr ? range / (tr.g.walk + TRAVEL.FLOOR) : 1; let best: Choice | undefined;
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
     const i = y * m.w + x; if (m.sea[i]) continue; const d = tr ? tr.d[i]! * range / budget : Math.hypot(x - ps.tx, y - ps.ty); if (!isFinite(d) || d > range || m.sites.some(s => Math.hypot(s.tx - x, s.ty - y) < SETTLE.MINSEP)) continue;

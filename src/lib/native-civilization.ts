@@ -390,7 +390,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   // A hungry actor, for whom another site has more room per head, goes there far more often (native-power.ts); otherwise as before.
   const drive0 = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), trips = TRAVEL.on ? new Map(w.sites.filter(s => s.id !== actor.siteId).map(s => [s.id, trip(w, actor.siteId, s.id)])) : undefined;
   // TRAVEL: a site the people's own bodies cannot reach is not somewhere to go, and a long detour makes a visit proportionally less likely.
-  const drive = trips && drive0.to && !trips.get(drive0.to)?.reachable ? { ...drive0, to: undefined, chance: 0 } as typeof drive0 : drive0, others = w.sites.filter(s => s.id !== actor.siteId && (!trips || trips.get(s.id)?.reachable));
+  const drive = trips && drive0.to && !trips.get(drive0.to)?.reachable ? { ...drive0, to: undefined, chance: 0 } as unknown as typeof drive0 : drive0, others = w.sites.filter(s => s.id !== actor.siteId && (!trips || trips.get(s.id)?.reachable));
   const ease0 = trips && others.length ? others.reduce((a, s) => a + 1 / trips.get(s.id)!.detour, 0) / others.length : 1, ease = TRAILS.on && others.length ? ease0 * others.reduce((a, s) => a + deterrence(actor, actor.siteId, s.id), 0) / others.length : ease0;
   stepTaste(w, actor, r);
   let why: { why: string; ref?: string } | undefined;

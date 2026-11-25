@@ -42,5 +42,5 @@ export function stepHypo(w: NativeCivilization, tick: number, every: number, nee
 export function exposed(w: NativeCivilization, actor: NativePerson, d: Deed, watchers: NativePerson[]) {
   if (!HYPO.on) return; HSTATS.exposed++;
   noteClaim(w, watchers, actor.id, false, HYPO.GRUDGE); if (actor.fame) actor.fame *= HYPO.FALL;
-  const pool = w.mores?.pools?.[d.siteId]; if (pool && pool.steward === actor.id) { pool.steward = undefined; pool.sacked.push(actor.id); HSTATS.sacked++; }
+  const pool = w.mores?.pools?.[d.siteId]; if (pool && pool.steward === actor.id) { delete pool.steward; pool.sacked.push(actor.id); HSTATS.sacked++; }
 }

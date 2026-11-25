@@ -16,7 +16,7 @@ describe('interactions', () => {
     const led: Ledger = {};
     record(led, 'g', 'p', 'grazing', 1, -1); record(led, 'g', 'p', 'pollination', 0, 0.2);
     const [r] = relations(led);
-    expect(r!.relation).toBe('mixed'); expect(r!.channels.pollination!.relation).toBe('service'); expect(r!.channels.grazing!.relation).toBe('exploitation');
+    expect(r!.relation).toBe('mixed'); expect(r!.channels['pollination']!.relation).toBe('service'); expect(r!.channels['grazing']!.relation).toBe('exploitation');
   });
   it('a pollinator that is never rewarded is a service, and a rewarded one a mutualism', () => {
     const a: Ledger = {}; record(a, 'x', 'p', 'pollination', 0, 0.5); expect(relations(a)[0]!.relation).toBe('service');

@@ -35,7 +35,7 @@ export const DECOMP = { on: false, BASE: 0.01, REACH: 0.12, R: 8, YIELD: 0.8, LE
 /** Fungal network (engine posits, default off; needs FLORA.on and DECOMP.on). Mycelium is seeded around the recycler lineages (INOC per step by their reach), spreads to neighbouring ground (SPREAD), grows on the litter and humus there where it is wet and warm (G) and dies back (DIE). Where it stands it (a) breaks litter down as if a recycler were there (D), (b) carries humus between the tiles it joins, from rich to poor, in proportion to the thinner of the two stands (T), and (c) takes a share of the plant's growth as the price (COST). Plants thus gain where the network feeds them and lose where it only draws on them; that is read from the ledger, not assigned. Benefit is counted in humus and cost in growth, one for one (posit). */
 export const FUNG = { on: false, G: 0.5, DIE: 0.05, SPREAD: 0.15, INOC: 0.02, T: 0.3, COST: 0.15, D: 1.0 };
 export interface Flora { tick: number; myc?: Float32Array; humus?: Float32Array; ab: Record<string, Float32Array>; fruit: Record<string, Float32Array>; seed: Record<string, Float32Array>; litter: Float32Array; reach: Record<string, number>; /** interaction ledger (interactions.ts) */ ix?: Ledger }
-export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && { tick: f.tick, humus: f.humus && Float32Array.from(f.humus), myc: f.myc && Float32Array.from(f.myc), litter: Float32Array.from(f.litter), reach: { ...f.reach }, ix: f.ix && JSON.parse(JSON.stringify(f.ix)), ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) };
+export const cloneFlora = (f: Flora | undefined): Flora | undefined => f && ({ tick: f.tick, humus: f.humus && Float32Array.from(f.humus), myc: f.myc && Float32Array.from(f.myc), litter: Float32Array.from(f.litter), reach: { ...f.reach }, ix: f.ix && JSON.parse(JSON.stringify(f.ix)), ab: Object.fromEntries(Object.entries(f.ab).map(([k, a]) => [k, Float32Array.from(a)])), fruit: Object.fromEntries(Object.entries(f.fruit).map(([k, a]) => [k, Float32Array.from(a)])), seed: Object.fromEntries(Object.entries(f.seed).map(([k, a]) => [k, Float32Array.from(a)])) }) as Flora;
 
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
@@ -239,8 +239,8 @@ export function statureReport(w: NativeCivilization) {
   if (!f) return out;
   const m = mapOf(w), N = m.w * m.h, by = new Map(nodes.map(n => [n.id, st(n)])); let land = 0, covered = 0, forest = 0, tallCover = 0, allCover = 0;
   for (let i = 0; i < N; i++) { if (m.sea[i]) continue; land++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!, s = by.get(id) ?? 0; c += a; cs += a * s; if (s >= CANOPY) tallCover += a; allCover += a; } if (c > 0.05) { covered++; if (cs / c >= CANOPY && c > 0.3) forest++; } }
-  out.land = { covered: +(covered / land).toFixed(3), forestShare: +(forest / land).toFixed(4), tallShareOfCover: +(tallCover / Math.max(1e-9, allCover)).toFixed(3) };
-  out.sites = m.sites.map(s2 => { let n = 0, fo = 0; for (let y = Math.max(0, s2.ty - 6); y <= Math.min(m.h - 1, s2.ty + 6); y++) for (let x = Math.max(0, s2.tx - 6); x <= Math.min(m.w - 1, s2.tx + 6); x++) { const i = y * m.w + x; if (m.sea[i]) continue; n++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!; c += a; cs += a * (by.get(id) ?? 0); } if (c > 0.3 && cs / c >= CANOPY) fo++; } return { forest: n ? +(fo / n).toFixed(3) : 0, people: w.people.filter(q => q.diedAt === undefined && q.siteId === s2.id).length }; });
+  out['land'] = { covered: +(covered / land).toFixed(3), forestShare: +(forest / land).toFixed(4), tallShareOfCover: +(tallCover / Math.max(1e-9, allCover)).toFixed(3) };
+  out['sites'] = m.sites.map(s2 => { let n = 0, fo = 0; for (let y = Math.max(0, s2.ty - 6); y <= Math.min(m.h - 1, s2.ty + 6); y++) for (let x = Math.max(0, s2.tx - 6); x <= Math.min(m.w - 1, s2.tx + 6); x++) { const i = y * m.w + x; if (m.sea[i]) continue; n++; let c = 0, cs = 0; for (const id of Object.keys(f.ab)) { const a = f.ab[id]![i]!; c += a; cs += a * (by.get(id) ?? 0); } if (c > 0.3 && cs / c >= CANOPY) fo++; } return { forest: n ? +(fo / n).toFixed(3) : 0, people: w.people.filter(q => q.diedAt === undefined && q.siteId === s2.id).length }; });
   return out;
 }
 
@@ -261,9 +261,9 @@ export function censusReport(w: NativeCivilization) {
     if (f.litter[i]! > 0.05) litterTiles++; litter += f.litter[i]!;
     fruit += fr; if (fr > 0.02 && !near(i, sites, FEED.R)) fruitFar += fr;
   }
-  out.resources = {
+  out['resources'] = {
     land, plantCoverShare: +(cover / land).toFixed(3), coverBeyondAnyGrazer: +(ungrazed / Math.max(1, cover)).toFixed(3),
-    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche.recycler ?? 0, soil: soilReport(w), tiles: tileReport(w), stature: statureReport(w),
+    litterTilesShare: +(litterTiles / land).toFixed(3), recyclers: byNiche['recycler'] ?? 0, soil: soilReport(w), tiles: tileReport(w), stature: statureReport(w),
     fruitPerLandTile: +(fruit / land).toFixed(4), fruitBeyondAnySite: +(fruitFar / Math.max(1e-9, fruit)).toFixed(3),
   };
   return out;

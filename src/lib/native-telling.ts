@@ -41,7 +41,7 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
     const mine = d.actor === p.id, vic = d.victims.includes(p.id), kinVic = d.victims.some(kin), here = d.siteId === p.siteId, seen = d.found && here, g = grudgeOf(p, d.actor), hd = p.heard?.[d.id];
     let fr = frameOfDeed(p, d, w.ticks);
     // With talk on, she only knows what she was in, saw, or was told: nobody is told of what she has no way to know, and what she was told is told as heard, with what was lost along the way lost.
-    if (TALK.on && !mine && !vic && !kinVic && !seen) { if (!hd) continue; fr = { ...fr, know: 'told', actorKnown: hd.agent, ...(hd.motive ? {} : { because: undefined }) }; }
+    if (TALK.on && !mine && !vic && !kinVic && !seen) { if (!hd) continue; { const { because: _b, ...rest } = fr; fr = { ...(hd.motive ? fr : rest), know: 'told', actorKnown: hd.agent }; } }
     const add = (stance: Stance, why: keyof Motives, score: number, frame: Frame = fr, lie?: boolean) => { if (score > 0.05) out.push({ stance, why, score, frame, deedId: d.id, ...(lie ? { lie } : {}) }); };
     if (mine) {
       if (d.found) {

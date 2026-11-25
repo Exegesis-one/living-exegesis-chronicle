@@ -18,7 +18,7 @@ export function stepGreed(w: NativeCivilization, tick: number) {
   const by = new Map<string, NativePerson[]>(); for (const p of w.people) if (p.diedAt === undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of w.people) if (p.levied) { for (const k of Object.keys(p.levied)) { p.levied[k] = p.levied[k]! * GREED.FADE; if (p.levied[k]! < 0.01) delete p.levied[k]; } }
   for (const here of by.values()) {
-    if (here.length < GREED.MIN) continue; const adults = here.filter(p => p.born === undefined || tick - p.born > 2000);
+    if (here.length < GREED.MIN) continue; const adults = here.filter(p => (p as { born?: number }).born === undefined || tick - (p as { born?: number }).born! > 2000);
     const might = (p: NativePerson) => (p.store ?? 0) + 0.5 * kinHere(p, here), order = [...adults].sort((a, b) => might(b) - might(a)), strong = order.slice(0, Math.max(1, Math.floor(order.length / 3)));
     for (const s of strong) {
       const g = desiresOf(w, s, here, adults).goods; if (g < 0.25) continue;

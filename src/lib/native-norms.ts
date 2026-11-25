@@ -25,7 +25,7 @@ export function stepNorms(w: NativeCivilization, tick: number) {
   try { stepNormsInner(w, tick); } finally { stepHypo(w, tick, NORMS.EVERY, NORMS.NEEDY, id => w.mores!.norms.find(n => n.siteId === id && n.kind === 'hoard')?.strength ?? 0); }
 }
 function stepNormsInner(w: NativeCivilization, tick: number) {
-  const md = w.mores;
+  const md = w.mores; if (!md) return;
   const alive = w.people.filter(p => p.diedAt === undefined && p.store !== undefined);
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const [siteId, here] of bySite) {
