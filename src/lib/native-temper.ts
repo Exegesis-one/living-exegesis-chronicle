@@ -20,6 +20,7 @@ import { hash } from './library';
 export const TEMPER = { on: false, EVERY: 40, R: 0.25, AMP: 1, AMB: 0.5, DEC: 0.12, TH: 0.25, RISK: 0.5, SAY: 0.5 };
 export const TSTATS = { steps: 0, said: {} as Record<string, number>, labels: {} as Record<string, number>, cells: {} as Record<string, Record<string, number>>, mixed: 0, seen: 0, series: [] as number[][] };
 export interface Feel { b: number; e: number }
+const levy = (p: NativePerson) => Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:tmp:${k.join(':')}`) % 100000) / 100000;
 const DIMS = ['threat', 'prospect', 'bid'] as const; type Dim = typeof DIMS[number];
@@ -46,8 +47,8 @@ export function stepTemper(w: NativeCivilization, tick: number) {
   const deeds = (w.mores?.deeds ?? []).filter(d => tick - d.tick <= TEMPER.EVERY), aff = (w.affinity ??= {}), by = new Map<string, NativePerson[]>();
   for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) {
-    const here = (by.get(p.siteId) ?? []).filter(q => q.id !== p.id), L = lensOf(w, p), last = (p.feelLast ??= { store: p.store ?? 0, fame: fameNow(w, p), health: p.health ?? 1, taken: p.taken ?? 0 }), f = (p.feel ??= { threat: { b: 0, e: 0 }, prospect: { b: 0.3, e: 0.3 }, bid: { b: 0.3, e: 0.3 } });
-    const harm = c01(deeds.filter(d => d.victims.includes(p.id)).length + Math.max(0, last.health - (p.health ?? 1)) * 2 + Math.max(0, (p.taken ?? 0) - last.taken)), menace = c01(deeds.filter(d => d.siteId === p.siteId && d.found && !d.victims.includes(p.id) && d.actor !== p.id).length / 3);
+    const here = (by.get(p.siteId) ?? []).filter(q => q.id !== p.id), L = lensOf(w, p), last = (p.feelLast ??= { store: p.store ?? 0, fame: fameNow(w, p), health: p.health ?? 1, taken: levy(p) }), f = (p.feel ??= { threat: { b: 0, e: 0 }, prospect: { b: 0.3, e: 0.3 }, bid: { b: 0.3, e: 0.3 } });
+    const harm = c01(deeds.filter(d => d.victims.includes(p.id)).length + Math.max(0, last.health - (p.health ?? 1)) * 2 + Math.max(0, levy(p) - last.taken)), menace = c01(deeds.filter(d => d.siteId === p.siteId && d.found && !d.victims.includes(p.id) && d.actor !== p.id).length / 3);
     const inc = here.length ? here.reduce((t, o) => t + (aff[`${o.id}>${p.id}`] ?? 0), 0) / here.length : 0, warm = c01((inc + 1) / 2), amp = TEMPER.AMP * (0.5 + 0.5 * L.skepticism + 0.5 * (1 - L.security) + 0.5 * L.acuity), check = TEMPER.DEC * (0.2 + L.reflexivity + 0.5 * warm);
     // threat: evidence is the harm that really came; belief takes harm and menace with the weight of her lens and is corrected slowly
     f.threat.e += 0.15 * (harm - f.threat.e); f.threat.b = c01(f.threat.b + TEMPER.R * (amp * harm + TEMPER.AMB * amp * menace) - check * f.threat.b);
@@ -56,7 +57,7 @@ export function stepTemper(w: NativeCivilization, tick: number) {
     f.prospect.b = c01(f.prospect.b + (dE > 0 ? 4.5 : 6.6) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
     // bid: evidence is the warmth she has; belief grows with insecurity and shortfall, falls when she is loved and sure
     f.bid.e += 0.3 * (warm - f.bid.e); f.bid.b = c01(f.bid.b + 0.25 * ((1 - L.security) * (1 - warm) * 1.4 + 0.2 * (p.days ? ((p.days.share ?? 0) + (p.days.greet ?? 0)) / Math.max(1, p.dayTotal ?? 1) : 0) - f.bid.b));
-    last.store = p.store ?? 0; last.fame = fameNow(w, p); last.health = p.health ?? 1; last.taken = p.taken ?? 0;
+    last.store = p.store ?? 0; last.fame = fameNow(w, p); last.health = p.health ?? 1; last.taken = levy(p);
     // what it looks like to others: now and then she does a thing that shows it
     const g = gapsOf(w, p), says = (k: string, x: number, withId?: string) => { if (x > TEMPER.TH && u(w, k, p.id, tick) < TEMPER.SAY * x) ring(p, tick, k, withId); };
     says('watch', g.threat); says('surge', g.prospect); says('low', -g.prospect);

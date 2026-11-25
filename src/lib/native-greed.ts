@@ -8,6 +8,8 @@ import { desiresOf } from './native-desire';
 import { grudgeOf } from './native-grievance';
 import { noteAct } from './native-works';
 
+/** One note of it now and then, so a run of small levies does not drown the rest of what she does. */
+export function ringOnce(p: NativePerson, t: number, kind: string, withId: string) { const r = (p.dayRing ??= []); if (r.some(x => x.kind === kind && t - x.t < 400)) return; r.push({ t, kind, with: withId }); if (r.length > 8) r.shift(); }
 export const GREED = { on: false, LEVY: 0.25, HOLD: 12, EVERY: 8, MIN: 4, SHIELD: 0.3, FADE: 0.99, BOUND: 0.35, SHARE: 0.6 };
 export const GSTATS = { levies: 0, taken: 0, holders: new Set<string>(), series: [] as { tick: number; bound: number; holders: number; gini: number }[] };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -27,7 +29,7 @@ export function stepGreed(w: NativeCivilization, tick: number) {
       if ((v.store ?? 0) < 0.1) continue; const reach = holders.filter(s => s.id !== v.id && !isKin(s, v) && might(v) <= 0.5 * might(s)); if (!reach.length) continue;
       const s = reach.reduce((b, c) => (might(c) + 2 * Math.max(0, (w.affinity ?? {})[`${v.id}>${c.id}`] ?? 0) > might(b) + 2 * Math.max(0, (w.affinity ?? {})[`${v.id}>${b.id}`] ?? 0) ? c : b)), g = desiresOf(w, s, here, adults).goods;
       const take = GREED.LEVY * g * (v.store ?? 0) * (1 - Math.min(0.9, GREED.SHIELD * kinHere(v, here))); if (take < 0.005) continue;
-      v.store = (v.store ?? 0) - take; s.store = (s.store ?? 0) + take; s.taken = (s.taken ?? 0) + take; noteAct(s, 'collect', 0.5); v.levied = { ...(v.levied ?? {}), [s.id]: ((v.levied ?? {})[s.id] ?? 0) + take }; GSTATS.levies++; GSTATS.taken += take; GSTATS.holders.add(s.id);
+      v.store = (v.store ?? 0) - take; s.store = (s.store ?? 0) + take; s.taken = (s.taken ?? 0) + take; noteAct(s, 'collect', 0.5); v.levied = { ...(v.levied ?? {}), [s.id]: ((v.levied ?? {})[s.id] ?? 0) + take }; ringOnce(s, w.ticks, 'levy', v.id); ringOnce(v, w.ticks, 'levied', s.id); GSTATS.levies++; GSTATS.taken += take; GSTATS.holders.add(s.id);
       v.grudge = { ...(v.grudge ?? {}), [s.id]: c01(grudgeOf(v, s.id) + 0.05 * take) }; const aff = (w.affinity ??= {}); aff[`${v.id}>${s.id}`] = (aff[`${v.id}>${s.id}`] ?? 0) - 0.02 * take;
     }
   }
