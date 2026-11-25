@@ -10,6 +10,7 @@ import { noteAct } from './native-works';
 import { HUNGRY_BELOW } from './native-power';
 import { juvenile } from './native-grammar';
 import { nativeConcepts } from './native-civilization';
+import { callingOf } from './native-calling';
 import { loreGain } from './native-lore';
 import { pullOf, fond, learn, fadeTaste } from './native-habit';
 
@@ -33,7 +34,7 @@ export function stepFeast(w: NativeCivilization, tick: number) {
       const pay = Math.min(amt, FEAST.PAYBACK * (g.store ?? 0)); g.store = (g.store ?? 0) - pay; h.store = (h.store ?? 0) + pay; g.owes[hid!] = amt - pay; FSTATS.repaid += pay; }
     const hosts = adults.filter(p => (p.store ?? 0) >= Math.max(FEAST.MINHOST, FEAST.SURPLUS * mean)).sort((a, b) => (b.store ?? 0) - (a.store ?? 0));
     for (const h of hosts) {
-      const d = desiresOf(w, h, here, adults), amb = Math.max(d.standing, d.goods); if (amb < 0.2 || u(w, 'fe', h.id, tick) > FEAST.P * (0.5 + amb) * pullOf(h, 'host') * (1 + 0.5 * loreGain(h, 'host'))) continue;
+      const d = desiresOf(w, h, here, adults), amb = Math.max(d.standing, d.goods); if (amb < 0.2 || u(w, 'fe', h.id, tick) > FEAST.P * (0.5 + amb) * pullOf(h, 'host') * callingOf(w, h, 'host') * (1 + 0.5 * loreGain(h, 'host'))) continue;
       // What she serves: the kind she has served and been served most (a taste carried from feast to feast), else something she knows of here that is food; and who comes: those who like her
       // or like the kind, more than those who do not. The ones who come learn to like both.
       const foods = concepts.filter(c => c.kind === 'organism' && c.siteIds.includes(h.siteId) && h.known[c.id]), liked = Object.entries(h.taste ?? {}).filter(([k]) => k.startsWith('style:')).sort((a, b) => b[1] - a[1])[0];

@@ -17,6 +17,7 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
+import { callingOf } from './native-calling';
 import { loreGain, LORE, guarded } from './native-lore';
 import { noteAct } from './native-works';
 import { worldview, drive } from './native-dread';
@@ -89,7 +90,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
             const d = act('take', p, kin.length ? kin : [tgt], 'want'); for (const k of kin) slight(w, k, p.id, 0.45, d.id); } } }
       // Stealing: someone in want, or covetous of what another holds, takes from the best-stocked who is not her own; only if she can face them.
-      const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
+      const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * callingOf(w, p, 'steal') * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
       if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
       if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
         const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !guarded(w, q, tick) && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
