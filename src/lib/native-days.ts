@@ -18,6 +18,8 @@ export const KINDS = ['eat', 'rest', 'greet', 'swap', 'mark', 'mind', 'wash', 's
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 
+/** The way of getting food she holds (her skills, as her people have worked them out), or plain gathering. */
+const subsist = (p: NativePerson) => { const sk = (p.skills ?? []) as string[]; return sk.includes('tending') ? 'farm' : sk.includes('herding') ? 'herd' : sk.includes('trapping') || sk.includes('tracking') ? 'hunt' : sk.includes('float') ? 'fish' : 'gather'; };
 export function stepDays(w: NativeCivilization, tick: number) {
   if (!DAYS.on || !w.eco) return;
   const cmap = nativeConcepts(w), seed = w.descent.seed, days = DAYS.EVERY / (DAYS.YEAR / 365), alive = w.people.filter(p => p.diedAt === undefined);
@@ -28,12 +30,12 @@ export function stepDays(w: NativeCivilization, tick: number) {
     for (const p of here) {
       const young = juvenile(p, tick), others = here.filter(q => q.id !== p.id), kids = here.filter(q => q.id !== p.id && juvenile(q, tick) && (q.parentIds?.includes(p.id) || q.parentIds?.some(id => p.parentIds?.includes(id)))), minded = kids.length;
       const store = p.store ?? 0.4, needy = others.filter(q => (q.store ?? 0.4) < 0.25), diff = others.filter(q => Math.abs((q.store ?? 0.4) - store) > 0.15).length;
-      const hands = express(w, p, 'manipulation'), social = 0.4 + 0.6 * express(w, p, 'cohesion');
+      const hunger = c01((0.5 - store) / 0.5), slack = 1 - hunger, hands = express(w, p, 'manipulation'), social = 0.4 + 0.6 * express(w, p, 'cohesion');
       // Relative shares of her day, each read off what is here and what she is; scaled so the day holds PER acts.
       const raw: Record<string, number> = {
         eat: 2.5 + 1.5 * (1 - c01(store)), rest: young ? 3 : 2, greet: others.length ? social * Math.min(3, 0.8 + 0.5 * others.length) : 0, swap: diff ? 0.5 * Math.min(2, diff / 2) : 0,
-        mark: 0.15 + 0.7 * hands * express(w, p, 'memory'), mind: young ? 0 : 1.2 * Math.min(2, minded), wash: e && e.surface > 0.03 ? 0.5 + e.dirt : 0.1,
-        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2, work: young ? 0.3 : 2 + 1.5 * hands };
+        mark: slack * (0.15 + 0.7 * hands * express(w, p, 'memory')), mind: young ? 0 : 1.2 * Math.min(2, minded), wash: e && e.surface > 0.03 ? 0.5 + e.dirt : 0.1,
+        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : 2 + 1.5 * hands) * (1 + 3 * hunger) };
       const tot = Object.values(raw).reduce((a, b) => a + b, 0) || 1, ds = (p.days ??= {}), ring = (p.dayRing ??= []);
       for (const k of Object.keys(ds)) { ds[k] = ds[k]! * DAYS.DECAY; if (ds[k]! < 0.05) delete ds[k]; }
       for (const k of KINDS) {
@@ -56,8 +58,10 @@ export function stepDays(w: NativeCivilization, tick: number) {
         else if (k === 'swap' && u(seed, 'sw', p.id, tick) < DAYS.KEEP * cnt) { const q = others.find(x => Math.abs((x.store ?? 0.4) - store) > 0.15); if (q) { const mine = things.filter(c => p.known[c.id] && c.kind !== 'ground'), o = mine.length ? mine[Math.floor(u(seed, 'swo', p.id, tick) * mine.length)] : undefined; note('swap', q.id, o?.id); warm(q, 0.01);
           // goods change hands toward each other's want: the better-off hands over a little, the poorer a little back (a swap redistributes, it does not make goods)
           if (DAYS.MOVE) { const gap = store - (q.store ?? 0.4), amt = 0.3 * DAYS.MOVE * gap; p.store = store - amt; q.store = (q.store ?? 0.4) + amt; DSTATS.swapped += Math.abs(amt); } } }
-        // what she does a lot becomes what she is known for
-        if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt);
+        // What she does a lot becomes what she is known for, and what she does comes from need: the hungrier she is the more of her day is the work of getting food (and the more that work
+        // is what she becomes known for), and only what she has to spare goes to marks, trading, minding and giving.
+        if (WORKS.on && k === 'work' && !young) noteAct(p, p.pursuit === 'hunt' ? 'hunt' : subsist(p), DAYS.OCC * cnt * (0.5 + 3 * hunger));
+        else if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt * slack * slack);
       }
     }
   }
