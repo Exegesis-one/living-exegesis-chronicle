@@ -23,10 +23,12 @@ export interface Feel { b: number; e: number }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:tmp:${k.join(':')}`) % 100000) / 100000;
 const DIMS = ['threat', 'prospect', 'bid'] as const; type Dim = typeof DIMS[number];
-export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e : 0, prospect: f ? f.prospect.b - f.prospect.e : 0, bid: f ? f.bid.b - f.bid.e : 0, worth: vainOf(w, p) } };
-export function temperName(g: Record<Dim | 'worth', number>): string[] {
+/** The need to be wanted is measured against how it sits in this world (nobody's need is zero, so the gap is read from the typical one). */
+let bidShift = 0;
+export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e : 0, prospect: f ? f.prospect.b - f.prospect.e : 0, bid: f ? f.bid.b - f.bid.e - bidShift : 0, worth: vainOf(w, p) } };
+export function temperName(g: Record<Dim | 'worth', number>, f0?: NativePerson['feel']): string[] {
   const t = TEMPER.TH, out: string[] = [];
-  if (g.threat > t) out.push('wary'); if (g.threat < -t) out.push('heedless'); if (g.prospect > t) out.push('bold'); if (g.prospect < -t) out.push('despairing'); if (g.bid > t) out.push('eager to please'); if (g.bid < -t) out.push('aloof'); if (g.worth > t) out.push('vain');
+  if (g.threat > t) out.push('wary'); if (g.threat < -t) out.push('heedless'); if (g.prospect > t) out.push('bold'); if (g.prospect < -t) out.push('despairing'); if (g.bid > t) out.push('eager to please'); if (g.bid < -t && (f0?.bid.e ?? 1) < 0.5) out.push('aloof'); if (g.worth > t) out.push('vain');
   return out;
 }
 /** How her state bends the share of her day she gives to an act. */
@@ -40,7 +42,8 @@ const ring = (p: NativePerson, t: number, kind: string, withId?: string) => { (p
 
 export function stepTemper(w: NativeCivilization, tick: number) {
   if (!TEMPER.on || tick % TEMPER.EVERY) return; TSTATS.steps++;
-  const live = w.people.filter(p => p.diedAt === undefined), deeds = (w.mores?.deeds ?? []).filter(d => tick - d.tick <= TEMPER.EVERY), aff = (w.affinity ??= {}), by = new Map<string, NativePerson[]>();
+  const live = w.people.filter(p => p.diedAt === undefined); { const fs = live.filter(p => p.feel); bidShift = fs.length ? fs.reduce((t, p) => t + p.feel!.bid.b - p.feel!.bid.e, 0) / fs.length : 0; }
+  const deeds = (w.mores?.deeds ?? []).filter(d => tick - d.tick <= TEMPER.EVERY), aff = (w.affinity ??= {}), by = new Map<string, NativePerson[]>();
   for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) {
     const here = (by.get(p.siteId) ?? []).filter(q => q.id !== p.id), L = lensOf(w, p), last = (p.feelLast ??= { store: p.store ?? 0, fame: fameNow(w, p), health: p.health ?? 1, taken: p.taken ?? 0 }), f = (p.feel ??= { threat: { b: 0, e: 0 }, prospect: { b: 0.3, e: 0.3 }, bid: { b: 0.3, e: 0.3 } });
@@ -50,7 +53,7 @@ export function stepTemper(w: NativeCivilization, tick: number) {
     f.threat.e += 0.15 * (harm - f.threat.e); f.threat.b = c01(f.threat.b + TEMPER.R * (amp * harm + TEMPER.AMB * amp * menace) - check * f.threat.b);
     // prospect: evidence is what she holds; belief runs with the change, more by a fall, and is corrected by self-checking
     const nowE = c01(0.6 * (p.store ?? 0) / 4 + 0.4 * fameNow(w, p)), dE = nowE - f.prospect.e; f.prospect.e += 0.3 * dE;
-    f.prospect.b = c01(f.prospect.b + (dE > 0 ? 1.5 : 2.2) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
+    f.prospect.b = c01(f.prospect.b + (dE > 0 ? 4.5 : 6.6) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
     // bid: evidence is the warmth she has; belief grows with insecurity and shortfall, falls when she is loved and sure
     f.bid.e += 0.3 * (warm - f.bid.e); f.bid.b = c01(f.bid.b + 0.25 * ((1 - L.security) * (1 - warm) * 1.4 + 0.2 * (p.days ? ((p.days.share ?? 0) + (p.days.greet ?? 0)) / Math.max(1, p.dayTotal ?? 1) : 0) - f.bid.b));
     last.store = p.store ?? 0; last.fame = fameNow(w, p); last.health = p.health ?? 1; last.taken = p.taken ?? 0;
@@ -59,8 +62,8 @@ export function stepTemper(w: NativeCivilization, tick: number) {
     says('watch', g.threat); says('surge', g.prospect); says('low', -g.prospect);
     if (g.bid > TEMPER.TH && here.length && (p.store ?? 0) > 0.5 && u(w, 'pl', p.id, tick) < TEMPER.SAY * g.bid) { const to = here.sort((a, b) => (aff[`${p.id}>${b.id}`] ?? 0) - (aff[`${p.id}>${a.id}`] ?? 0) || (b.store ?? 0) - (a.store ?? 0))[0]!, give = Math.min(0.3, 0.1 * (p.store ?? 0) * g.bid); p.store = (p.store ?? 0) - give; to.store = Math.min(8, (to.store ?? 0) + give); aff[`${to.id}>${p.id}`] = (aff[`${to.id}>${p.id}`] ?? 0) + 0.02; ring(p, tick, 'please', to.id); }
     // tallies: the names, and in what lens they fall
-    const names = temperName(g); TSTATS.seen++; for (const n of names) { TSTATS.labels[n] = (TSTATS.labels[n] ?? 0) + 1; const cell = `${L.security > 0.55 ? 'secure' : 'unsure'}/${L.skepticism > 0.3 ? 'doubting' : 'trusting'}/${L.reflexivity > 0.4 ? 'reflective' : 'unreflective'}`; ((TSTATS.cells[n] ??= {})[cell] = (TSTATS.cells[n]![cell] ?? 0) + 1); }
+    const names = temperName(g, p.feel); TSTATS.seen++; for (const n of names) { TSTATS.labels[n] = (TSTATS.labels[n] ?? 0) + 1; const cell = `${L.security > 0.55 ? 'secure' : 'unsure'}/${L.skepticism > 0.3 ? 'doubting' : 'trusting'}/${L.reflexivity > 0.4 ? 'reflective' : 'unreflective'}`; ((TSTATS.cells[n] ??= {})[cell] = (TSTATS.cells[n]![cell] ?? 0) + 1); }
     if (names.length > 1) TSTATS.mixed++;
   }
-  if (TSTATS.steps % 16 === 0) TSTATS.series.push([tick, live.length, ...(['wary', 'bold', 'eager to please', 'vain', 'despairing', 'aloof'] as const).map(n => live.filter(p => temperName(gapsOf(w, p)).includes(n)).length)]);
+  if (TSTATS.steps % 16 === 0) TSTATS.series.push([tick, live.length, ...(['wary', 'bold', 'eager to please', 'vain', 'despairing', 'aloof'] as const).map(n => live.filter(p => temperName(gapsOf(w, p), p.feel).includes(n)).length)]);
 }
