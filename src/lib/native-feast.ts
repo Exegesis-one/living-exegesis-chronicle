@@ -10,6 +10,7 @@ import { noteAct } from './native-works';
 import { HUNGRY_BELOW } from './native-power';
 import { juvenile } from './native-grammar';
 import { nativeConcepts } from './native-civilization';
+import { loreGain } from './native-lore';
 import { pullOf, fond, learn, fadeTaste } from './native-habit';
 
 export const FEAST = { on: false, EVERY: 40, P: 0.15, SPEND: 0.3, EATEN: 0.7, SURPLUS: 2, MINHOST: 1.0, OWE: 0.5, FAME: 0.15, WARM: 0.1, PAYBACK: 0.2, MAXSHORT: 0.4, MINGUESTS: 3 };
@@ -32,12 +33,12 @@ export function stepFeast(w: NativeCivilization, tick: number) {
       const pay = Math.min(amt, FEAST.PAYBACK * (g.store ?? 0)); g.store = (g.store ?? 0) - pay; h.store = (h.store ?? 0) + pay; g.owes[hid!] = amt - pay; FSTATS.repaid += pay; }
     const hosts = adults.filter(p => (p.store ?? 0) >= Math.max(FEAST.MINHOST, FEAST.SURPLUS * mean)).sort((a, b) => (b.store ?? 0) - (a.store ?? 0));
     for (const h of hosts) {
-      const d = desiresOf(w, h, here, adults), amb = Math.max(d.standing, d.goods); if (amb < 0.2 || u(w, 'fe', h.id, tick) > FEAST.P * (0.5 + amb) * pullOf(h, 'host')) continue;
+      const d = desiresOf(w, h, here, adults), amb = Math.max(d.standing, d.goods); if (amb < 0.2 || u(w, 'fe', h.id, tick) > FEAST.P * (0.5 + amb) * pullOf(h, 'host') * (1 + 0.5 * loreGain(h, 'host'))) continue;
       // What she serves: the kind she has served and been served most (a taste carried from feast to feast), else something she knows of here that is food; and who comes: those who like her
       // or like the kind, more than those who do not. The ones who come learn to like both.
       const foods = concepts.filter(c => c.kind === 'organism' && c.siteIds.includes(h.siteId) && h.known[c.id]), liked = Object.entries(h.taste ?? {}).filter(([k]) => k.startsWith('style:')).sort((a, b) => b[1] - a[1])[0];
       const style = liked && liked[1] > 0.3 && u(w, 'fs', h.id, tick) < 0.8 ? liked[0].slice(6) : foods.length ? foods[Math.floor(u(w, 'fk', h.id, tick) * foods.length)]!.id : undefined;
-      const guests = here.filter(q => q.id !== h.id && u(w, 'at', q.id, tick) < 0.25 + 0.75 * Math.max(fond(q, `p:${h.id}`), style ? fond(q, `style:${style}`) : 0)), spend = FEAST.SPEND * (h.store ?? 0), fed = spend * FEAST.EATEN;
+      const guests = here.filter(q => q.id !== h.id && u(w, 'at', q.id, tick) < 0.25 + 0.75 * Math.max(0, loreGain(h, 'host') * 0.3 + Math.max(fond(q, `p:${h.id}`), style ? fond(q, `style:${style}`) : 0))), spend = FEAST.SPEND * (h.store ?? 0), fed = spend * FEAST.EATEN;
       if (guests.length < FEAST.MINGUESTS) continue;
       h.store = (h.store ?? 0) - spend; if (style) learn(h, `style:${style}`);
       for (const q of guests) {
@@ -46,7 +47,7 @@ export function stepFeast(w: NativeCivilization, tick: number) {
         learn(q, `p:${h.id}`); if (style) learn(q, `style:${style}`);
         (q.dayRing ??= []).push({ t: tick, kind: 'feasted', with: h.id, ...(style ? { obj: style } : {}) }); if (q.dayRing.length > 8) q.dayRing.shift();
       }
-      addFame(w, h, FEAST.FAME * Math.min(1, guests.length / 8)); noteAct(h, 'host', 2); (h.dayRing ??= []).push({ t: tick, kind: 'feast', ...(style ? { obj: style } : {}) }); if (h.dayRing.length > 8) h.dayRing.shift();
+      addFame(w, h, FEAST.FAME * Math.min(1, guests.length / 8) * (1 + loreGain(h, 'host'))); noteAct(h, 'host', 2); (h.dayRing ??= []).push({ t: tick, kind: 'feast', ...(style ? { obj: style } : {}) }); if (h.dayRing.length > 8) h.dayRing.shift();
       h.hosted = (h.hosted ?? 0) + 1; FSTATS.feasts++; FSTATS.spent += spend; FSTATS.guests += guests.length; FSTATS.hosts.add(h.id); FSTATS.byHost[h.id] = (FSTATS.byHost[h.id] ?? 0) + 1; if (style) FSTATS.byStyle[style] = (FSTATS.byStyle[style] ?? 0) + 1;
       break; // one feast a place a pass
     }

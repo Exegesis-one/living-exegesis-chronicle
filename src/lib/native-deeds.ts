@@ -17,6 +17,8 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
+import { loreGain, LORE } from './native-lore';
+import { noteAct } from './native-works';
 import { worldview, drive } from './native-dread';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store', raid: 'raid on a neighbouring place' };
@@ -54,7 +56,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
   if (!DEEDS.on || !w.eco) return;
   const seed = w.descent.seed, md = (w.mores ??= { deeds: [], norms: [], exiled: 0 }), alive = w.people.filter(p => p.diedAt === undefined), by = new Map(alive.map(p => [p.id, p]));
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
-  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0, steal: 0.4, injure: 0.35, hoard: 0, skim: 0.3, raid: 0.45 }[kind] ?? 0; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
+  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); if (LORE.on && (kind === 'steal' || kind === 'poison')) noteAct(p, kind, 1); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0, steal: 0.4, injure: 0.35, hoard: 0, skim: 0.3, raid: 0.45 }[kind] ?? 0; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
   for (const p of alive) fadePent(p);
   for (const [siteId, here] of bySite) {
     const e = w.eco.sites[siteId]; if (!e) continue; const adults = here.filter(p => !juvenile(p, tick));
@@ -87,7 +89,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
             const d = act('take', p, kin.length ? kin : [tgt], 'want'); for (const k of kin) slight(w, k, p.id, 0.45, d.id); } } }
       // Stealing: someone in want, or covetous of what another holds, takes from the best-stocked who is not her own; only if she can face them.
-      const stealBase = DEEDS.STEAL * drive(p) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
+      const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
       if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
       if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
         const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
@@ -116,7 +118,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
     for (const d of md.deeds) {
       if (d.found || d.siteId !== siteId || tick - d.tick > ECO_FIND_WINDOW * (d.hidden ? 8 : 1)) continue; const actor = by.get(d.actor); if (!actor) continue;
       const watchers = here.filter(q => q.id !== d.actor), keen = watchers.length ? watchers.reduce((t, q) => t + (express(w, q, 'sensing') + express(w, q, 'memory')) / 2, 0) / watchers.length : 0;
-      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1) * (d.kind === 'skim' ? (0.5 + Math.min(3, d.size ?? 0)) * HYPO.FIND : 1)) continue;
+      if (u(seed, 'find', d.id, tick) >= DEEDS.FIND * (0.3 + keen) * (d.kind === 'take' ? 1.5 : 1) * (d.hidden ? 0.25 : 1) * (1 - Math.min(0.8, 0.5 * loreGain(actor, d.kind))) * (d.kind === 'skim' ? (0.5 + Math.min(3, d.size ?? 0)) * HYPO.FIND : 1)) continue;
       const touched = d.kind === 'befoul' ? watchers : d.victims.map(id => by.get(id)).filter(Boolean) as NativePerson[];
       const kinShare = watchers.length ? watchers.filter(q => actor.parentIds?.includes(q.id) || q.parentIds?.includes(actor.id) || (actor.parentIds ?? []).some(x => q.parentIds?.includes(x))).length / watchers.length : 0, rank = c01(standingOf(w, actor) / 2);
       for (const t of touched) slight(w, t, d.actor, 0.2, d.id);
