@@ -16,6 +16,7 @@ import { acclaimTo } from './native-acclaim';
 import { noteAct } from './native-works';
 import { callingOf } from './native-calling';
 import { interestBoost, circleMates } from './native-attune';
+import { trOf } from './native-traits';
 import { ringOnce } from './native-greed';
 
 export const FUNCS = ['defend', 'distract', 'carry', 'find', 'persuade', 'conceal', 'feed', 'signal', 'follow', 'fear'] as const;
@@ -87,6 +88,7 @@ export function stepLore(w: NativeCivilization, tick: number) {
       }
       if (!best) continue;
       if (best.parts.some(a => a.k === 'folk')) { const hands = poor.filter(q => q.hiredBy === undefined).sort((a, b) => (a.store ?? 0) - (b.store ?? 0)).slice(0, LORE.HANDS); if (hands.length < LORE.HANDS) continue; for (const q of hands) { q.hiredBy = p.id; ringOnce(q, tick, 'hired', p.id); } ringOnce(p, tick, 'hire', hands[0]!.id); best.hands = hands.map(q => q.id); LSTATS.hands += hands.length; }
+      { const tr = trOf(p); tr.cre = Math.min(1, tr.cre + 0.25 * (1 + 0.5 * (best.parts.length - 1) + (best.parts.some(a => a.k === 'device') ? 0.5 : 0))); }
       have.push(best); LSTATS.made++; LSTATS.byPractice[pr] = (LSTATS.byPractice[pr] ?? 0) + 1; LSTATS.byFunc[best.dom] = (LSTATS.byFunc[best.dom] ?? 0) + 1;
       const shape = best.parts.map(a => a.k === 'act' ? `act:${a.ref}` : a.k === 'beast' ? 'beast' : a.k).sort().join('+'); LSTATS.shapes[shape] = (LSTATS.shapes[shape] ?? 0) + 1; if (best.parts.some(a => a.k === 'device')) LSTATS.depth++;
       const beast = best.parts.find(a => a.k === 'beast');
