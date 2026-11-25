@@ -14,6 +14,7 @@ import { grudgeOf } from './native-grievance';
 import { TALK } from './native-talk';
 import { hash } from './library';
 import { dreadOf } from './native-dread';
+import { TEMPER, gapsOf } from './native-temper';
 
 export type Stance = 'blame' | 'justify' | 'deny' | 'confess' | 'warn' | 'boast' | 'plead' | 'teach' | 'gossip' | 'deflect' | 'thank' | 'praise';
 export interface Motives { grievance: number; fear: number; shame: number; guilt: number; pride: number; need: number; office: number; fellowship: number }
@@ -22,13 +23,16 @@ const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const HARM: DeedKind[] = ['infect', 'poison', 'raid', 'injure', 'befoul'];
 
 /** What gives this person a reason to speak, each 0..1, read from what the world holds on her. */
+/** How her temper bends what she has reason to say (native-temper.ts, native-greed.ts): the wary fear more, the vain and bold are proud, the eager are needy, the levied are aggrieved. */
+const bend = (w: NativeCivilization, p: NativePerson) => { const g = gapsOf(w, p); return { fear: 0.5 * Math.max(0, g.threat), pride: 0.5 * Math.max(0, g.worth) + 0.4 * Math.max(0, g.prospect), need: 0.6 * Math.max(0, g.bid) + 0.3 * Math.max(0, -g.prospect), grievance: 0.4 * c01(p.taken ?? 0), fellowship: 0.2 * c01(p.bent?.kind ?? 0) } };
 export function motivesOf(w: NativeCivilization, p: NativePerson): Motives {
+  const b = TEMPER.on ? bend(w, p) : { fear: 0, pride: 0, need: 0, grievance: 0, fellowship: 0 };
   const md = w.mores, lens = lensOf(w, p), grudges = Object.values(p.grudge ?? {}), mine = (md?.deeds ?? []).filter(d => d.actor === p.id), recent = (md?.deeds ?? []).filter(d => d.siteId === p.siteId && HARM.includes(d.kind) && w.ticks - d.tick < 4096).length;
   const victim = (md?.deeds ?? []).some(d => d.victims.includes(p.id)), owes = (md?.debts ?? []).filter(d => d.debtor === p.id && d.paid < d.owed).length;
   const mates = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), siteMean = mates.reduce((a, q) => a + (q.store ?? 0), 0) / Math.max(1, mates.length);
   const age = p.bornAt === undefined ? 1 : c01((w.ticks - p.bornAt) / 8192);
-  return { grievance: c01(2 * Math.max(0, ...grudges)), fear: c01(0.5 * Math.min(1, recent / 8) + (victim ? 0.3 : 0) + 0.3 * (1 - lens.security) + 0.4 * dreadOf(p)), shame: c01(0.3 * mine.filter(d => d.found).length + 0.3 * owes),
-    guilt: c01(p.guilt ?? 0), pride: c01(2 * driveOf(p) + 3 * fameNow(w, p)), need: c01((siteMean - (p.store ?? 0)) / (siteMean + 0.5)), office: c01(0.6 * ((p.judged ?? 0) > 0 || (p.stewed ?? 0) > 0 ? 1 : 0) + 0.4 * age), fellowship: c01(lens.openness) };
+  return { grievance: c01(2 * Math.max(0, ...grudges) + b.grievance), fear: c01(b.fear + 0.5 * Math.min(1, recent / 8) + (victim ? 0.3 : 0) + 0.3 * (1 - lens.security) + 0.4 * dreadOf(p)), shame: c01(0.3 * mine.filter(d => d.found).length + 0.3 * owes),
+    guilt: c01(p.guilt ?? 0), pride: c01(2 * driveOf(p) + 3 * fameNow(w, p) + b.pride), need: c01((siteMean - (p.store ?? 0)) / (siteMean + 0.5) + b.need), office: c01(0.6 * ((p.judged ?? 0) > 0 || (p.stewed ?? 0) > 0 ? 1 : 0) + 0.4 * age), fellowship: c01(lens.openness + b.fellowship) };
 }
 
 const normFor = (w: NativeCivilization, siteId: string, kind: DeedKind) => (w.mores?.norms ?? []).find(n => n.siteId === siteId && n.kind === kind)?.strength ?? 0;
@@ -57,10 +61,10 @@ export function tellings(w: NativeCivilization, p: NativePerson, max = 5): Telli
   }
   // The ordinary acts of the day that she did, was done to, or saw (native-days.ts): she boasts of her own gifts and marks, thanks who fed her, praises another's.
   for (const q of w.people) if (q.diedAt === undefined && q.siteId === p.siteId) for (const x of q.dayRing ?? []) {
-    const dp = DAYPRED[x.kind]; if (!dp || x.t < w.ticks - 1200 || (x.kind === 'feasted' && q.id !== p.id)) continue; const pred = x.kind === 'learn' ? 'learn' : x.how ? `do:${x.how}` : dp.pred; const key = `day:${q.id}:${x.t}:${x.kind}`, mine = q.id === p.id && x.kind !== 'feasted', got = x.with === p.id, gift = x.kind === 'share' || x.kind === 'mark' || x.kind === 'work' || x.kind === 'feast' || x.kind === 'learn';
+    const dp = DAYPRED[x.kind]; if (!dp || x.t < w.ticks - 1200 || (x.kind === 'feasted' && q.id !== p.id)) continue; const pred = x.kind === 'learn' ? 'learn' : x.how ? `do:${x.how}` : dp.pred; const key = `day:${q.id}:${x.t}:${x.kind}`, mine = q.id === p.id && x.kind !== 'feasted', got = x.with === p.id, gift = x.kind === 'share' || x.kind === 'mark' || x.kind === 'work' || x.kind === 'feast' || x.kind === 'learn' || x.kind === 'show' || x.kind === 'surge';
     const fr: Frame = { pred, ...(dp.obj ? { obj: dp.obj } : {}), ...(x.obj ? { objId: x.obj } : {}), dayT: x.t, ...(x.how ? { dayHow: x.how } : {}), ...(x.src ? { src: x.src } : {}), day: x.kind, agent: x.kind === 'feasted' ? x.with! : q.id, ...(x.with ? { patient: x.with } : {}), siteId: p.siteId, actorKnown: true, ...(mine || got ? {} : { know: 'saw' as const }) };
     const add = (stance: Stance, why: keyof Motives, score: number) => { if (score > 0.05) out.push({ stance, why, score, frame: fr, deedId: key }); };
-    if (mine) { if (gift) add('boast', 'pride', 0.7 * m.pride + 0.1); } else if ((got && x.kind === 'share') || x.kind === 'feasted') add('thank', 'need', 0.4 + 0.6 * m.need); else if (gift) add('praise', 'fellowship', 0.5 * m.fellowship); else add('gossip', 'fellowship', 0.25 * m.fellowship);
+    if (mine) { if (gift) add('boast', 'pride', 0.7 * m.pride + 0.1); else if (x.kind === 'watch') add('warn', 'fear', 0.6 * m.fear + 0.1); else if (x.kind === 'low') add('plead', 'need', 0.6 * m.need + 0.1); else if (x.kind === 'please') add('thank', 'need', 0.3 * m.need); } else if ((got && x.kind === 'share') || x.kind === 'feasted') add('thank', 'need', 0.4 + 0.6 * m.need); else if (gift) add('praise', 'fellowship', 0.5 * m.fellowship); else add('gossip', 'fellowship', 0.25 * m.fellowship);
   }
   for (const n of md.norms) if (n.siteId === p.siteId && n.strength >= 0.25) out.push({ stance: 'teach', why: 'office', score: m.office * 0.9 + 0.3 * n.strength, frame: frameOfNorm(n), normId: n.id });
   out.sort((a, b) => b.score - a.score || (a.deedId ?? a.normId ?? '') .localeCompare(b.deedId ?? b.normId ?? ''));
