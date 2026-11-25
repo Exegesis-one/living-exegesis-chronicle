@@ -20,7 +20,7 @@ export const DEVELOP = { on: false, EVERY: 40, P: 0.5, GAIN: 0.18, LOSS: 0.3, FA
 export const DSTATS = { acts: {} as Record<string, number>, caught: 0, punished: 0, forgiven: 0, taken: 0, steps: 0, cells: {} as Record<string, { n: number; v: number }>, bent: {} as Record<string, number[]> };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:dev:${k.join(':')}`) % 100000) / 100000;
-const SIGN = (w: NativeCivilization, l: string) => (hash(`${w.descent.seed}:face:${l}`) % 2 ? 1 : -1);
+const SIGN = (w: NativeCivilization, l: string) => ((hash(`${w.descent.seed}:face:${l}`) >>> 7) % 2 ? 1 : -1);
 /** Her face as the loci make it (heritable; the lineage's own spread is the yardstick). */
 export const faceOf = (w: NativeCivilization, p: NativePerson) => LOCI.reduce((t, l) => t + SIGN(w, l) * (express(w, p, l) - 0.5), 0) / LOCI.length;
 /** How strongly she leans to a small act (1 = not at all; more or less after what she has got by it). */

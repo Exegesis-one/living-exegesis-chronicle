@@ -19,7 +19,7 @@ export const PSTATS = { steps: 0, said: {} as Record<string, number>, pairs: {} 
 const W: Record<string, [Eff, Eff]> = {
   threat: [{ guard: 0.8, accuse: 0.5, withdraw: 0.5 }, { dare: 0.3 }], prospect: [{ dare: 0.8, boast: 0.5, flaunt: 0.3 }, { withdraw: 0.8 }], bid: [{ flatter: 0.8, give: 0.6 }, { withdraw: 0.3 }], worth: [{ flaunt: 0.8, boast: 0.6 }, { withdraw: 0.4, flatter: 0.3 }],
   fib: [{ scheme: 0.7 }, {}], filch: [{ scheme: 0.5 }, {}], tease: [{ bully: 0.8 }, {}], show: [{ flaunt: 0.4 }, {}], kind: [{ give: 0.7 }, {}],
-  goods: [{ guard: 0.4, scheme: 0.3 }, {}], standing: [{ boast: 0.3, bully: 0.3 }, {}], revenge: [{ accuse: 0.4, bully: 0.3 }, {}] };
+  strain: [{ withdraw: 0.6 }, {}], goods: [{ guard: 0.4, scheme: 0.3 }, {}], standing: [{ boast: 0.3, bully: 0.3 }, {}], revenge: [{ accuse: 0.4, bully: 0.3 }, {}] };
 /** What two features together push on beyond their parts: [feature a, side, feature b, side, effect] (posit). */
 const U: [string, 1 | -1, string, 1 | -1, Eff][] = [
   ['threat', 1, 'goods', 1, { guard: 0.6 }], ['threat', 1, 'fib', 1, { accuse: 0.6 }], ['prospect', 1, 'worth', 1, { boast: 0.5, flaunt: 0.4 }], ['prospect', -1, 'worth', 1, { flatter: 0.5, withdraw: -0.3 }],
@@ -43,7 +43,7 @@ const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.desce
 /** The features she carries now, signed 0..1 (negative side as negative). */
 function features(w: NativeCivilization, p: NativePerson, here: NativePerson[], adults: NativePerson[]): Record<string, number> {
   const g = gapsOf(w, p), d = desiresOf(w, p, here, adults) as unknown as Record<string, number>, b = p.bent ?? {};
-  return { threat: g.threat, prospect: g.prospect, bid: g.bid, worth: g.worth, fib: Math.tanh(b.fib ?? 0), filch: Math.tanh(b.filch ?? 0), tease: Math.tanh(b.tease ?? 0), show: Math.tanh(b.show ?? 0), kind: Math.tanh(b.kind ?? 0), goods: c01(d.goods ?? 0), standing: c01(d.standing ?? 0), revenge: c01(d.revenge ?? 0) };
+  return { threat: g.threat, prospect: g.prospect, bid: g.bid, worth: g.worth, fib: Math.tanh(b.fib ?? 0), filch: Math.tanh(b.filch ?? 0), tease: Math.tanh(b.tease ?? 0), show: Math.tanh(b.show ?? 0), kind: Math.tanh(b.kind ?? 0), strain: c01((p.strain ?? 0) - 0.3), goods: c01(d.goods ?? 0), standing: c01(d.standing ?? 0), revenge: c01(d.revenge ?? 0) };
 }
 export function channelsOf(f: Record<string, number>): Record<Ch, number> {
   const out = Object.fromEntries(CH.map(c => [c, 0])) as Record<Ch, number>;

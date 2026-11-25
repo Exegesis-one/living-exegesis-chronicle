@@ -15,6 +15,7 @@ import { learn, fond } from './native-habit';
 import { acclaimTo } from './native-acclaim';
 import { noteAct } from './native-works';
 import { callingOf } from './native-calling';
+import { interestBoost } from './native-attune';
 import { ringOnce } from './native-greed';
 
 export const FUNCS = ['defend', 'distract', 'carry', 'find', 'persuade', 'conceal', 'feed', 'signal', 'follow', 'fear'] as const;
@@ -73,7 +74,7 @@ export function stepLore(w: NativeCivilization, tick: number) {
     for (const ds2 of Object.values(lore)) for (const d of ds2) if (d.parts.length < 3) pool.push({ k: 'device', ref: d.key, f: Object.fromEntries(FUNCS.map(k => [k, (d.f[k] ?? 0) * 0.7])) as V, cost: d.cost });
     if (!pool.length) continue;
     for (const [pr, level] of practised) {
-      const have = (lore[pr] ??= []); if (have.length >= LORE.MAX || u(w, 'lo', p.id, pr, tick) > LORE.P * callingOf(w, p, pr) * (0.3 + open) * Math.min(2, level / LORE.MIN)) continue;
+      const have = (lore[pr] ??= []); if (have.length >= LORE.MAX || u(w, 'lo', p.id, pr, tick) > LORE.P * callingOf(w, p, pr) * interestBoost(p, pr) * (0.3 + open) * Math.min(2, level / LORE.MIN)) continue;
       let best: Device | undefined;
       for (let s = 0; s < LORE.SAMPLES; s++) {
         const size = 1 + Math.floor(u(w, 'ls', p.id, pr, tick, s) * Math.min(3, pool.length)), pick: Atom[] = [];

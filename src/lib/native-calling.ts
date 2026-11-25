@@ -33,7 +33,8 @@ function rawOf(w: NativeCivilization, p: NativePerson, kind: string, L: ReturnTy
   const share = s && s.n > 1 ? (s.occ.get(kind) ?? 0) / s.n : 0, kin = (p.parentIds ?? []).map(id => byId.get(id)).filter((q): q is NativePerson => !!q).filter(q => occupationOf(q) === kind).length / 2;
   const pressure = c01(2 * share + 0.5 * kin + (s?.top.get(kind) ?? 0)), sus = 0.4 + 0.6 * express(w, p, 'cohesion') * (1.2 - L.security);
   const bk = BENT[kind], bent = bk ? Math.tanh(p.bent?.[bk] ?? 0) : 0;
-  return 0.5 * bent + CALLING.WP * pred + CALLING.WL * lens + CALLING.WV * persp * 0.5 + CALLING.WS * sus * pressure;
+  const int = p.interest?.kind === 'practice' && p.interest.ref === kind ? 0.5 * Math.tanh(p.interest.depth) : 0;
+  return int + 0.5 * bent + CALLING.WP * pred + CALLING.WL * lens + CALLING.WV * persp * 0.5 + CALLING.WS * sus * pressure;
 }
 let byId = new Map<string, NativePerson>();
 /** Measured against the others in the world, so that the multiplier is near 1 for the typical person and moves with how far she stands from them (a z-score; no world's loci or lens sit at the same level). */

@@ -10,6 +10,7 @@ import { lensOf } from './native-inner';
 import { express } from './native-temperament';
 import { standingOf } from './native-power';
 import { hash } from './library';
+import { attuneRank } from './native-attune';
 
 export const SWITCH = { on: false, EVERY: 40, SHIFT: 0.6, LIKE: 0.04, FAVOUR: 0.02, STRAIN: 0.12, SLIP: 0.3, FADE: 0.9, MINSKILL: 0.2, SAY: 0.25 };
 export const SSTATS = { steps: 0, shifted: 0, slips: 0, byKind: {} as Record<string, number>, skillWill: { n: 0, skill: 0, will: 0, both: 0 }, strain: [] as number[], said: 0 };
@@ -18,7 +19,7 @@ const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.desce
 type Vec = Record<string, number>;
 const cos = (a: Vec, b: Vec) => { let d = 0, na = 0, nb = 0; for (const c of CH) { const x = a[c] ?? 0, y = b[c] ?? 0; d += x * y; na += x * x; nb += y * y; } return na && nb ? d / Math.sqrt(na * nb) : 0; };
 /** How well she can read a group and hold a face for it. */
-export const skillOf = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01((L.reflexivity + express(w, p, 'memory') + L.acuity) / 3); };
+export const skillOf = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01(((L.reflexivity + express(w, p, 'memory') + L.acuity) / 3) * (0.6 + 0.8 * attuneRank(w, p))); };
 /** How little it troubles her to be two things (the secure, the trusting and the unkind find it easy). */
 export const willOf2 = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01(0.2 + 0.8 * (1 - (0.5 * L.security + 0.3 * (1 - L.skepticism) + 0.2 * Math.tanh(1 + (p.bent?.kind ?? 0)) ))); };
 const top = (v: Vec) => Object.entries(v).sort((a, b) => b[1] - a[1])[0];
