@@ -19,6 +19,7 @@ import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
 import { callingOf } from './native-calling';
 import { bentOf } from './native-develop';
+import { riskOf } from './native-temper';
 import { loreGain, LORE, guarded } from './native-lore';
 import { noteAct } from './native-works';
 import { worldview, drive } from './native-dread';
@@ -91,13 +92,13 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
             if (old) old.endedAt = tick; (w.bonds ??= []).push({ a: p.id, b: tgt.id, tick, siteId }); tgt.mood = Math.max(-1, (tgt.mood ?? 0) - 0.3);
             const d = act('take', p, kin.length ? kin : [tgt], 'want'); for (const k of kin) slight(w, k, p.id, 0.45, d.id); } } }
       // Stealing: someone in want, or covetous of what another holds, takes from the best-stocked who is not her own; only if she can face them.
-      const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * callingOf(w, p, 'steal') * bentOf(p, 'filch') * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
+      const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * callingOf(w, p, 'steal') * bentOf(p, 'filch') * riskOf(w, p) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
       if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
       if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
         const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !guarded(w, q, tick) && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
         if (tgt) { const take = Math.min(1.5, 0.3 * (tgt.store ?? 0)); tgt.store = (tgt.store ?? 0) - take; p.store = Math.min(8, (p.store ?? 0) + take); eased(p, 'goods'); const d = act('steal', p, [tgt], (p.store ?? 0) < 0.4 ? 'need' : 'want'); slight(w, tgt, p.id, 0.2 + 0.3 * c01(take), d.id); } }
       // Striking: from a grudge or a wish to stand above, at one she can beat (by standing); it hurts, and who she hurt does not forget.
-      const strikeBase = DEEDS.INJURE * drive(p) * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
+      const strikeBase = DEEDS.INJURE * drive(p) * riskOf(w, p) * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
       if (strikeRoll < strikeBase && strikeRoll >= strikeBase * (1 - restraint(w, p, 'injure'))) held(p, lead, 0.05 * wants[lead]);
       if (strikeRoll < strikeBase * (1 - restraint(w, p, 'injure'))) {
         const mine = standingOf(w, p), tgt = here.filter(q => q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && !guarded(w, q, tick) && standingOf(w, q) < mine + 0.05).sort((a, b) => (lead === 'revenge' ? grudgeOf(p, b.id) - grudgeOf(p, a.id) : standingOf(w, b) - standingOf(w, a)))[0];
