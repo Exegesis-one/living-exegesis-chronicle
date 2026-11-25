@@ -61,6 +61,9 @@ export const OVERSHOOT = 1.4;
 export const BONDSEX = { on: false, SAME: 0.25 };
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
+/** Fertility answers conditions (default off): the sparser a place is against what it can feed, the better fed the pair, and the more kin at hand to help mind a child, the likelier a birth and the shorter the rest between; budding likewise.
+ *  The rates then settle where a place can hold them, not at one number. DENSITY: gain at an empty place (0 at capacity). SURPLUS: gain at a full store. HELP: gain per kin beside her (to 2). REFRAC: how much a full store shortens the rest. */
+export const FERTILE = { on: false, DENSITY: 1.5, SURPLUS: 1, HELP: 0.3, REFRAC: 0.5 };
 export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
 /** The most living people a run allows (a guard on the run's cost, not a fact of the world); raise it to let places fill to what their practices can feed. */
 export const POPCAP = { n: 48 };
@@ -179,7 +182,8 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       reason: 'Kin are made by choice: after contacts that went well on days that were good, two decided to live at one site.' });
   }
   if (liv.length >= POPCAP.n) return;
-  const idle = (p: typeof a) => !p.lastBirth || w.ticks - p.lastBirth > REFRACTORY;
+  const fertile = (ps: (typeof a)[]) => { if (!FERTILE.on) return 1; const sid = ps[0]!.siteId, load = Math.min(1, here(sid) / Math.max(1, capacityOf(w, sid, day))), fed = Math.min(1, ps.reduce((t, p) => t + p.store, 0) / ps.length / 2), kin = Math.min(2, liv.filter(q => q.siteId === sid && !ps.includes(q) && ps.some(p => q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(id => q.parentIds?.includes(id)))).length); return (1 + FERTILE.DENSITY * (1 - load)) * (1 + FERTILE.SURPLUS * fed) * (1 + FERTILE.HELP * kin); };
+  const idle = (p: typeof a) => !p.lastBirth || w.ticks - p.lastBirth > REFRACTORY * (FERTILE.on ? 1 - FERTILE.REFRAC * Math.min(1, p.store / 2) : 1);
   const room = (siteId: string) => here(siteId) < capacityOf(w, siteId, day) * OVERSHOOT;
   const bear = (parents: (typeof a)[], sex: NonNullable<NativePerson['sex']>, extra: Partial<NativePerson>) => {
     const from = parents[0]; if (!from) return;
@@ -203,9 +207,9 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
   // A pair who live together are together between the days the sampler happens to pick them: the chance is per day shared since they were last tried (CONCEIVE per day), so a bonded pair is not starved by how rarely its contact is drawn.
   const since = open ? Math.min(CONCEIVE_DAYS_MAX, w.ticks - (open.tried ?? open.tick)) : 0; if (open) open.tried = w.ticks;
-  const conceives = 1 - (1 - CONCEIVE * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b])) ** Math.max(1, since);
+  const conceives = 1 - (1 - Math.min(0.5, CONCEIVE * fertile([a, b]) * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b]))) ** Math.max(1, since);
   if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < conceives) { bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return; }
-  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
+  for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * fertile([c]) * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
 }
