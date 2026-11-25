@@ -25,12 +25,14 @@ const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:tmp:${k.join(':')}`) % 100000) / 100000;
 const DIMS = ['threat', 'prospect', 'bid'] as const; type Dim = typeof DIMS[number];
 /** The need to be wanted is measured against how it sits in this world (nobody's need is zero, so the gap is read from the typical one). */
-let worthSpread = 0.2;
+let worthSpread = 0.2, worthShift = 0;
+const med = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]!; };
+const iqr = (xs: number[]) => { if (xs.length < 4) return 0.2; const s = [...xs].sort((a, b) => a - b); return Math.max(0.02, (s[Math.floor(s.length * 0.75)]! - s[Math.floor(s.length * 0.25)]!) / 1.35); };
 const shift: Record<Dim, number> = { threat: 0, prospect: 0, bid: 0 }, spread: Record<Dim, number> = { threat: 0.2, prospect: 0.2, bid: 0.2 };
-export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e - shift.threat : 0, prospect: f ? f.prospect.b - f.prospect.e - shift.prospect : 0, bid: f ? f.bid.b - f.bid.e - shift.bid : 0, worth: vainOf(w, p) } };
+export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e - shift.threat : 0, prospect: f ? f.prospect.b - f.prospect.e - shift.prospect : 0, bid: f ? f.bid.b - f.bid.e - shift.bid : 0, worth: vainOf(w, p) - worthShift } };
 export function temperName(g: Record<Dim | 'worth', number>, f0?: NativePerson['feel']): string[] {
   const out: string[] = [], t = (d: Dim) => Math.max(TEMPER.TH * 0.5, TEMPER.Z * spread[d]);
-  if (g.threat > t('threat')) out.push('wary'); if (g.threat < -t('threat')) out.push('heedless'); if (g.prospect > t('prospect')) out.push('bold'); if (g.prospect < -t('prospect')) out.push('despairing'); if (g.bid > t('bid')) out.push('eager to please'); if (g.bid < -t('bid') && (f0?.bid.e ?? 1) < 0.5) out.push('aloof'); if (g.worth > Math.max(TEMPER.TH * 0.5, TEMPER.Z * worthSpread)) out.push('vain');
+  if (g.threat > t('threat')) out.push('wary'); if (g.threat < -t('threat')) out.push('heedless'); if (g.prospect > t('prospect')) out.push('bold'); if (g.prospect < -t('prospect')) out.push('despairing'); if (g.bid > t('bid')) out.push('eager to please'); if (g.bid < -t('bid')) out.push('aloof'); if (g.worth > Math.max(TEMPER.TH * 0.5, TEMPER.Z * worthSpread)) out.push('vain');
   return out;
 }
 /** How her state bends the share of her day she gives to an act. */
@@ -44,7 +46,7 @@ const ring = (p: NativePerson, t: number, kind: string, withId?: string) => { (p
 
 export function stepTemper(w: NativeCivilization, tick: number) {
   if (!TEMPER.on || tick % TEMPER.EVERY) return; TSTATS.steps++;
-  const live = w.people.filter(p => p.diedAt === undefined); { const fs = live.filter(p => p.feel); { const ws = live.map(p => vainOf(w, p)), m = ws.reduce((a, b) => a + b, 0) / Math.max(1, ws.length); worthSpread = Math.sqrt(ws.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, ws.length)); } for (const d of DIMS) { const xs = fs.map(p => p.feel![d].b - p.feel![d].e), mu = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0; shift[d] = mu; spread[d] = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, xs.length)); } }
+  const live = w.people.filter(p => p.diedAt === undefined); { const fs = live.filter(p => p.feel); { const ws = live.map(p => vainOf(w, p)); worthShift = med(ws); worthSpread = iqr(ws); } for (const d of DIMS) { const xs = fs.map(p => p.feel![d].b - p.feel![d].e); shift[d] = med(xs); spread[d] = iqr(xs); } }
   const deeds = (w.mores?.deeds ?? []).filter(d => tick - d.tick <= TEMPER.EVERY), aff = (w.affinity ??= {}), by = new Map<string, NativePerson[]>();
   for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) {

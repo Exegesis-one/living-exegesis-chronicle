@@ -74,8 +74,11 @@ export function stepPersona(w: NativeCivilization, tick: number) {
   if (!PERSONA.on || !TEMPER.on || tick % PERSONA.EVERY) return; PSTATS.steps++;
   const live = w.people.filter(p => p.diedAt === undefined), by = new Map<string, NativePerson[]>(); for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   const raw = new Map<string, Record<string, number>>(), mean: Record<string, number> = {}; for (const p of live) { if (juvenile(p, tick) || !p.feel) continue; const here = by.get(p.siteId) ?? [], f = features(w, p, here, here.filter(q => !juvenile(q, tick))); raw.set(p.id, f); for (const k of CENTRED) mean[k] = (mean[k] ?? 0) + (f[k] ?? 0) / Math.max(1, live.length); }
+  const cs = new Map<string, Record<Ch, number>>(), cm: Record<string, number> = {};
+  for (const p of live) { const f0 = raw.get(p.id); if (!f0) continue; const f = { ...f0 }; for (const k of CENTRED) f[k] = (f[k] ?? 0) - (mean[k] ?? 0); cs.set(p.id, channelsOf(f)); }
+  for (const k of CH) { const xs = [...cs.values()].map(c => c[k]).sort((a, b) => a - b); cm[k] = xs.length ? xs[Math.floor(xs.length / 2)]! : 0; }
   for (const p of live) {
-    const f0 = raw.get(p.id); if (!f0) continue; const f = { ...f0 }; for (const k of CENTRED) f[k] = (f[k] ?? 0) - (mean[k] ?? 0); const c = channelsOf(f);
+    const c0 = cs.get(p.id); if (!c0) continue; const c = { ...c0 }; for (const k of CH) c[k] = Math.max(0, c[k] - cm[k]!);
     stateRings(w, p, tick); p.persona = Object.fromEntries(CH.filter(k => c[k] >= 0.05).map(k => [k, +c[k].toFixed(2)])); PSTATS.people++;
     const top = Object.entries(c).filter(([, v]) => v >= PERSONA.MIN).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k as Ch); if (top.length >= 2) { PSTATS.withTwo++; const key = [...top].sort().join('+'); PSTATS.pairs[key] = (PSTATS.pairs[key] ?? 0) + 1; } for (const k of top) PSTATS.singles[k] = (PSTATS.singles[k] ?? 0) + 1;
     if (top.length && u(w, 'say', p.id, tick) < PERSONA.SAY * Math.min(1, c[top[0]!])) ring(p, tick, top.length >= 2 && u(w, 'two', p.id, tick) < 0.6 ? [...top].sort().join('+') : top[0]!);
