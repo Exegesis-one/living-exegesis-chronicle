@@ -5,6 +5,7 @@
 // mean with a little of her own) and move toward the people she lives among (speaking like one's neighbours), so a place settles a build of its
 // own and two places may not share it. Nothing is said in English here. `unpack` is a separate reader (she speaks English too): it says who and what the native words stand for, from the record, and
 // and lays it out in English; it names no one the speaker does not know, and says "someone" where she does not.
+import { analogy } from './native-resemblance';
 import { nativeConcepts, type NativeCivilization, type NativePerson } from './native-civilization';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { orderHabit } from './native-grammar';
@@ -122,7 +123,7 @@ const GREET = ['greeted %', 'called out to %', 'nodded to %', 'sat down beside %
 /** The ordinary acts, said in English by one who was there: who, to whom or of what, and how long ago. */
 function unpackDay(w: NativeCivilization, p: NativePerson, fr: Frame, t?: number, how?: string): string {
   const key = `${fr.agent}:${fr.day}:${fr.patient ?? ''}:${fr.objId ?? ''}:${t ?? ''}`, who = named(w, p, fr.agent), whom = fr.patient ? (fr.patient === p.id ? 'me' : named(w, p, fr.patient)) : undefined;
-  const thing = fr.objId ? nativeConcepts(w).get(fr.objId)?.describe.replace(/, kin to .*$/, '') : undefined, ago = t === undefined ? 0 : w.ticks - t;
+  const c = fr.objId ? nativeConcepts(w).get(fr.objId) : undefined, like = c && (c.kind === 'organism' || c.kind === 'remains') ? analogy(w, c.id) : undefined, thing = c ? (like ? (c.kind === 'remains' ? `the remains of ${like}` : `${like}`) : c.describe.replace(/, kin to .*$/, '')) : undefined, ago = t === undefined ? 0 : w.ticks - t;
   const lead = fr.siteId && fr.siteId !== p.siteId ? `At ${renderName(w.sites.find(s => s.id === fr.siteId)?.name ?? 'that place')}, ` : pickv(key + 'l', ago > 480 ? ['Some seasons back, ', 'Not this year, ', 'Long enough ago, '] : ago > 80 ? ['This season, ', 'Lately, ', 'Not long ago, '] : ['Here, ', 'Today, ', 'Just now, ']);
   const set = (xs: string[], x: string | undefined) => x ? pickv(key + 'v', xs).replace('%', x) : undefined;
   const body = fr.day === 'work' ? set(DO[how ?? 'gather'] ?? DO['gather']!, thing) : fr.day === 'mark' ? set(MARK, thing)
