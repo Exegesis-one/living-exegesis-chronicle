@@ -16,7 +16,7 @@ import { willOf, resentOf, attachOf } from './native-psyche';
 import { fameNow } from './native-acclaim';
 import { hash } from './library';
 
-export const DEVELOP = { on: false, EVERY: 40, P: 0.5, GAIN: 0.25, LOSS: 0.3, FADE: 0.998, IMIT: 0.04, HALO: 0.03, REGARD: 0.1, K: 0.8, ADULT: 0.25, VAIN: 0.8 };
+export const DEVELOP = { on: false, EVERY: 40, P: 0.5, GAIN: 0.18, LOSS: 0.3, FADE: 0.996, IMIT: 0.04, HALO: 0.03, REGARD: 0.1, K: 0.8, ADULT: 0.25, VAIN: 0.8 };
 export const DSTATS = { acts: {} as Record<string, number>, caught: 0, punished: 0, forgiven: 0, taken: 0, steps: 0, cells: {} as Record<string, { n: number; v: number }>, bent: {} as Record<string, number[]> };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:dev:${k.join(':')}`) % 100000) / 100000;
@@ -58,7 +58,7 @@ export function stepDevelop(w: NativeCivilization, tick: number) {
       DSTATS.caught++; const cg = carers.sort((a, b) => (c.parentIds?.includes(b.id) ? 1 : 0) - (c.parentIds?.includes(a.id) ? 1 : 0))[0] ?? victim; if (!cg) continue;
       const strict = c01(0.5 * (1 - lensOf(w, cg).security) + 0.5 * willOf(w, cg));
       if (u(w, 'pun', c.id, tick) < strict) { DSTATS.punished++; add(c, kind, -DEVELOP.LOSS * (1 + strict)); c.resent = Math.min(1, (c.resent ?? 0) + 0.05 * strict); aff[`${c.id}>${cg.id}`] = (aff[`${c.id}>${cg.id}`] ?? 0) - 0.05 * strict; }
-      else { DSTATS.forgiven++; add(c, kind, -DEVELOP.LOSS * 0.2); }
+      else { DSTATS.forgiven++; add(c, kind, -DEVELOP.LOSS * 0.4); }
       if (victim && kind !== 'fib') aff[`${victim.id}>${c.id}`] = (aff[`${victim.id}>${c.id}`] ?? 0) - 0.1;
     }
     // what is about her: the young take after the bents of those near them whom they like
