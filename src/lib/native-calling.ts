@@ -18,6 +18,7 @@ export const CSTATS = { lean: 0, leaders: {} as Record<string, { n: number; m: n
 const LOC: Record<string, Locus[]> = { host: ['cohesion', 'flexibility', 'memory'], steal: ['sensing', 'manipulation', 'mobility'], poison: ['memory', 'manipulation', 'sensing'], gather: ['harvest', 'sensing'], hunt: ['mobility', 'sensing', 'size'], trade: ['cohesion', 'memory'], farm: ['manipulation', 'memory', 'harvest'], herd: ['cohesion', 'sensing'], fish: ['sensing', 'manipulation'], mark: ['manipulation', 'memory', 'flexibility'], play: ['mobility', 'flexibility'], mind: ['cohesion', 'memory'], greet: ['cohesion'], swap: ['cohesion', 'memory'], share: ['cohesion'], wash: ['manipulation'], eat: ['ingestion'] };
 /** Facets a practice suits, with a minus where it suits their lack (posit). */
 const LENS: Record<string, [LensFacet, 1 | -1][]> = { host: [['openness', 1], ['security', 1]], steal: [['skepticism', 1], ['dexterity', 1], ['security', -1]], poison: [['skepticism', 1], ['reflexivity', -1]], gather: [['acuity', 1]], hunt: [['acuity', 1], ['anticipation', 1]], trade: [['skepticism', 1], ['retention', 1]], farm: [['anticipation', 1], ['retention', 1], ['security', 1]], herd: [['acuity', 1], ['security', 1]], fish: [['acuity', 1], ['anticipation', 1]], mark: [['dexterity', 1], ['reflexivity', 1], ['openness', 1]], play: [['openness', 1], ['security', 1]], mind: [['security', 1], ['reflexivity', 1]], greet: [['openness', 1], ['security', 1]], swap: [['skepticism', 1], ['retention', 1]], share: [['security', 1], ['credulity', 1]], wash: [['dexterity', 1]], eat: [] };
+const BENT: Record<string, string> = { steal: 'filch', poison: 'tease', trade: 'fib', mark: 'show', host: 'show', play: 'show', share: 'kind', mind: 'kind' };
 const LIVES_ON = new Set(['gather', 'hunt', 'farm', 'herd', 'fish']);
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 let cacheTick = -1; const site = new Map<string, { n: number; occ: Map<string, number>; top: Map<string, number>; know: Map<string, number> }>(), mem = new Map<string, number>();
@@ -31,7 +32,8 @@ function rawOf(w: NativeCivilization, p: NativePerson, kind: string, L: ReturnTy
   const s = site.get(p.siteId), persp = LIVES_ON.has(kind) ? c01(((s?.know.get(p.id) ?? 0)) / 6) : 0.5;
   const share = s && s.n > 1 ? (s.occ.get(kind) ?? 0) / s.n : 0, kin = (p.parentIds ?? []).map(id => byId.get(id)).filter((q): q is NativePerson => !!q).filter(q => occupationOf(q) === kind).length / 2;
   const pressure = c01(2 * share + 0.5 * kin + (s?.top.get(kind) ?? 0)), sus = 0.4 + 0.6 * express(w, p, 'cohesion') * (1.2 - L.security);
-  return CALLING.WP * pred + CALLING.WL * lens + CALLING.WV * persp * 0.5 + CALLING.WS * sus * pressure;
+  const bk = BENT[kind], bent = bk ? Math.tanh(p.bent?.[bk] ?? 0) : 0;
+  return 0.5 * bent + CALLING.WP * pred + CALLING.WL * lens + CALLING.WV * persp * 0.5 + CALLING.WS * sus * pressure;
 }
 let byId = new Map<string, NativePerson>();
 /** Measured against the others in the world, so that the multiplier is near 1 for the typical person and moves with how far she stands from them (a z-score; no world's loci or lens sit at the same level). */
