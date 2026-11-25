@@ -17,7 +17,7 @@ import { fameNow } from './native-acclaim';
 import { vainOf } from './native-develop';
 import { hash } from './library';
 
-export const TEMPER = { on: false, EVERY: 40, R: 0.25, AMP: 1, AMB: 0.5, DEC: 0.12, TH: 0.25, RISK: 0.5, SAY: 0.5 };
+export const TEMPER = { on: false, EVERY: 40, R: 0.25, AMP: 1, AMB: 0.5, DEC: 0.12, TH: 0.25, Z: 1.28, RISK: 0.5, SAY: 0.5 };
 export const TSTATS = { steps: 0, said: {} as Record<string, number>, labels: {} as Record<string, number>, cells: {} as Record<string, Record<string, number>>, mixed: 0, seen: 0, series: [] as number[][] };
 export interface Feel { b: number; e: number }
 const levy = (p: NativePerson) => Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0);
@@ -25,11 +25,11 @@ const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:tmp:${k.join(':')}`) % 100000) / 100000;
 const DIMS = ['threat', 'prospect', 'bid'] as const; type Dim = typeof DIMS[number];
 /** The need to be wanted is measured against how it sits in this world (nobody's need is zero, so the gap is read from the typical one). */
-let bidShift = 0;
-export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e : 0, prospect: f ? f.prospect.b - f.prospect.e : 0, bid: f ? f.bid.b - f.bid.e - bidShift : 0, worth: vainOf(w, p) } };
+const shift: Record<Dim, number> = { threat: 0, prospect: 0, bid: 0 }, spread: Record<Dim, number> = { threat: 0.2, prospect: 0.2, bid: 0.2 };
+export const gapsOf = (w: NativeCivilization, p: NativePerson): Record<Dim | 'worth', number> => { const f = p.feel; return { threat: f ? f.threat.b - f.threat.e - shift.threat : 0, prospect: f ? f.prospect.b - f.prospect.e - shift.prospect : 0, bid: f ? f.bid.b - f.bid.e - shift.bid : 0, worth: vainOf(w, p) } };
 export function temperName(g: Record<Dim | 'worth', number>, f0?: NativePerson['feel']): string[] {
-  const t = TEMPER.TH, out: string[] = [];
-  if (g.threat > t) out.push('wary'); if (g.threat < -t) out.push('heedless'); if (g.prospect > t) out.push('bold'); if (g.prospect < -t) out.push('despairing'); if (g.bid > t) out.push('eager to please'); if (g.bid < -t && (f0?.bid.e ?? 1) < 0.5) out.push('aloof'); if (g.worth > t) out.push('vain');
+  const out: string[] = [], t = (d: Dim) => Math.max(TEMPER.TH * 0.5, TEMPER.Z * spread[d]);
+  if (g.threat > t('threat')) out.push('wary'); if (g.threat < -t('threat')) out.push('heedless'); if (g.prospect > t('prospect')) out.push('bold'); if (g.prospect < -t('prospect')) out.push('despairing'); if (g.bid > t('bid')) out.push('eager to please'); if (g.bid < -t('bid') && (f0?.bid.e ?? 1) < 0.5) out.push('aloof'); if (g.worth > TEMPER.TH * 0.5) out.push('vain');
   return out;
 }
 /** How her state bends the share of her day she gives to an act. */
@@ -43,7 +43,7 @@ const ring = (p: NativePerson, t: number, kind: string, withId?: string) => { (p
 
 export function stepTemper(w: NativeCivilization, tick: number) {
   if (!TEMPER.on || tick % TEMPER.EVERY) return; TSTATS.steps++;
-  const live = w.people.filter(p => p.diedAt === undefined); { const fs = live.filter(p => p.feel); bidShift = fs.length ? fs.reduce((t, p) => t + p.feel!.bid.b - p.feel!.bid.e, 0) / fs.length : 0; }
+  const live = w.people.filter(p => p.diedAt === undefined); { const fs = live.filter(p => p.feel); for (const d of DIMS) { const xs = fs.map(p => p.feel![d].b - p.feel![d].e), mu = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0; shift[d] = mu; spread[d] = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, xs.length)); } }
   const deeds = (w.mores?.deeds ?? []).filter(d => tick - d.tick <= TEMPER.EVERY), aff = (w.affinity ??= {}), by = new Map<string, NativePerson[]>();
   for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) {
@@ -54,7 +54,7 @@ export function stepTemper(w: NativeCivilization, tick: number) {
     f.threat.e += 0.15 * (harm - f.threat.e); f.threat.b = c01(f.threat.b + TEMPER.R * (amp * harm + TEMPER.AMB * amp * menace) - check * f.threat.b);
     // prospect: evidence is what she holds; belief runs with the change, more by a fall, and is corrected by self-checking
     const nowE = c01(0.6 * (p.store ?? 0) / 4 + 0.4 * fameNow(w, p)), dE = nowE - f.prospect.e; f.prospect.e += 0.3 * dE;
-    f.prospect.b = c01(f.prospect.b + (dE > 0 ? 4.5 : 6.6) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
+    f.prospect.b = c01(f.prospect.b + (dE > 0 ? 2.5 : 3.6) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
     // bid: evidence is the warmth she has; belief grows with insecurity and shortfall, falls when she is loved and sure
     f.bid.e += 0.3 * (warm - f.bid.e); f.bid.b = c01(f.bid.b + 0.25 * ((1 - L.security) * (1 - warm) * 1.4 + 0.2 * (p.days ? ((p.days.share ?? 0) + (p.days.greet ?? 0)) / Math.max(1, p.dayTotal ?? 1) : 0) - f.bid.b));
     last.store = p.store ?? 0; last.fame = fameNow(w, p); last.health = p.health ?? 1; last.taken = levy(p);
