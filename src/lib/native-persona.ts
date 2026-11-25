@@ -9,6 +9,7 @@ import { gapsOf, TEMPER } from './native-temper';
 import { desiresOf } from './native-desire';
 import { juvenile } from './native-grammar';
 import { hash } from './library';
+import { occupationOf } from './native-works';
 
 export const CH = ['guard', 'flaunt', 'flatter', 'boast', 'accuse', 'bully', 'give', 'dare', 'withdraw', 'scheme'] as const;
 type Ch = typeof CH[number]; type Eff = Partial<Record<Ch, number>>;
@@ -63,13 +64,19 @@ export const personaRisk = (p: NativePerson, kind: 'steal' | 'injure') => { if (
 const ring = (p: NativePerson, t: number, src: string) => { (p.dayRing ??= []).push({ t, kind: 'persona', src }); if (p.dayRing.length > 8) p.dayRing.shift(); PSTATS.said[src] = (PSTATS.said[src] ?? 0) + 1; };
 export const personaLine = (src: string, seed: string): string => { const lines = PAIR[src] ?? (src.includes('+') ? undefined : SINGLE[src as Ch]); if (lines) return lines[hash(seed) % lines.length]!; const [a, b] = src.split('+') as [Ch, Ch]; return `${SINGLE[a]![hash(seed) % SINGLE[a]!.length]}, and ${SINGLE[b]![hash(seed + 'b') % SINGLE[b]!.length]}`; };
 
+/** What she is and how she is, said now and then: her work, her fairness, her sickness. */
+function stateRings(w: NativeCivilization, p: NativePerson, tick: number) {
+  const note = (kind: string, src?: string) => { const r = (p.dayRing ??= []); if (r.some(x => x.kind === kind && tick - x.t < 800)) return; r.push({ t: tick, kind, ...(src ? { src } : {}) }); if (r.length > 8) r.shift(); PSTATS.said[kind] = (PSTATS.said[kind] ?? 0) + 1; };
+  const o = occupationOf(p); if (o !== 'general' && u(w, 'ply', p.id, tick) < 0.2) note('ply', o);
+  if ((p.looks ?? 0) > 0.85 && u(w, 'fairr', p.id, tick) < 0.1) note('fair'); if ((p.health ?? 1) < 0.5 && u(w, 'ail', p.id, tick) < 0.3) note('ail');
+}
 export function stepPersona(w: NativeCivilization, tick: number) {
   if (!PERSONA.on || !TEMPER.on || tick % PERSONA.EVERY) return; PSTATS.steps++;
   const live = w.people.filter(p => p.diedAt === undefined), by = new Map<string, NativePerson[]>(); for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   const raw = new Map<string, Record<string, number>>(), mean: Record<string, number> = {}; for (const p of live) { if (juvenile(p, tick) || !p.feel) continue; const here = by.get(p.siteId) ?? [], f = features(w, p, here, here.filter(q => !juvenile(q, tick))); raw.set(p.id, f); for (const k of CENTRED) mean[k] = (mean[k] ?? 0) + (f[k] ?? 0) / Math.max(1, live.length); }
   for (const p of live) {
     const f0 = raw.get(p.id); if (!f0) continue; const f = { ...f0 }; for (const k of CENTRED) f[k] = (f[k] ?? 0) - (mean[k] ?? 0); const c = channelsOf(f);
-    p.persona = Object.fromEntries(CH.filter(k => c[k] >= 0.05).map(k => [k, +c[k].toFixed(2)])); PSTATS.people++;
+    stateRings(w, p, tick); p.persona = Object.fromEntries(CH.filter(k => c[k] >= 0.05).map(k => [k, +c[k].toFixed(2)])); PSTATS.people++;
     const top = Object.entries(c).filter(([, v]) => v >= PERSONA.MIN).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k as Ch); if (top.length >= 2) { PSTATS.withTwo++; const key = [...top].sort().join('+'); PSTATS.pairs[key] = (PSTATS.pairs[key] ?? 0) + 1; } for (const k of top) PSTATS.singles[k] = (PSTATS.singles[k] ?? 0) + 1;
     if (top.length && u(w, 'say', p.id, tick) < PERSONA.SAY * Math.min(1, c[top[0]!])) ring(p, tick, top.length >= 2 && u(w, 'two', p.id, tick) < 0.6 ? [...top].sort().join('+') : top[0]!);
   }

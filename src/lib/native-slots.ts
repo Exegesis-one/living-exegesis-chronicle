@@ -26,6 +26,7 @@ export const SLOT: Record<string, Slot> = {
   levy: { tier: 1, need: c => c.ring.levy ?? 0, after: ['self'] }, levied: { tier: 1, need: c => c.ring.levied ?? 0, after: ['self'] }, hire: { tier: 1, need: c => c.ring.hire ?? 0, after: ['self'] }, hired: { tier: 1, need: c => c.ring.hired ?? 0, after: ['self'] },
   persona: { tier: 1, need: c => c.ring.persona ?? 0, after: ['self'] },
   switch: { tier: 1, need: c => c.ring.switch ?? 0, after: ['self'] },
+  judge: { tier: 1, need: c => c.ring.judge ?? 0, after: ['self'] }, judged: { tier: 1, need: c => c.ring.judged ?? 0, after: ['self'] }, ply: { tier: 1, need: c => c.ring.ply ?? 0, after: ['self'] }, fair: { tier: 1, need: c => c.ring.fair ?? 0, after: ['self'] }, ail: { tier: 1, need: c => c.ring.ail ?? 0, after: ['self'] },
   show: { tier: 1, need: c => c.ring.show ?? 0, after: ['self'] },
   take: { tier: 1, need: kinds('steal', 'take', 'raid', 'skim'), after: ['self', 'you'] }, hurt: { tier: 1, need: kinds('injure', 'poison'), after: ['self', 'you'] },
   foul: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] }, sicken: { tier: 1, need: kinds('infect'), after: ['self', 'you'] }, accuse: { tier: 1, need: kinds('accuse'), after: ['self', 'you'] },

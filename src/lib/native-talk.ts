@@ -15,6 +15,9 @@ import { acclaimTo, ACCLAIM } from './native-acclaim';
 import { SLOTS } from './native-slots';
 import { hash, rng } from './library';
 
+/** What hearing of an ordinary act does to what the hearer thinks of the one who did it (posit): a lie, a theft, a tease, a taking, two faces lower it; a gift, a feast, a pleasing raise it. */
+const BADDAY: Record<string, number> = { fib: -1, filch: -1, tease: -0.7, switch: -0.8, levy: -0.8, watch: -0.2, judge: 0 };
+const GOODDAY: Record<string, number> = { share: 0.5, feast: 0.7, learn: 0.2, please: 0.3, hire: 0.1, greet: 0.1, fair: 0.4 };
 export const TALK = { on: false, P: 0.12, MIN: 0.3, LOSS: 0.12, GRUDGE: 0.12, NORM: 0.08, AFF: 0.03, NEED: 0.6, CRED: 0.35 };
 export const TSTATS = { talks: 0, understood: 0, partial: 0, failed: 0, negLost: 0, disbelieved: 0, believed: 0, newHeard: 0, retold: 0, maxHop: 0, grudge: 0, normUp: 0, normDown: 0, agentLost: 0, motiveLost: 0, crossSite: 0, byStance: {} as Record<string, number>, log: [] as { tick: number; from: string; to: string; stance: string; native: string; english: string; heard: string; cred: number }[] };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -72,6 +75,7 @@ export function stepTalk(w: NativeCivilization, tick: number) {
           if (d && actor && actor !== q.id && agent && (t.stance === 'blame' || t.stance === 'gossip' || t.stance === 'warn')) { const amt = TALK.GRUDGE * cred * (t.stance === 'blame' ? 1 : t.stance === 'gossip' ? 0.5 : 0.3); slight(w, q, actor, amt, d.id); TSTATS.grudge += amt; }
           if (d && actor === q.id && t.stance === 'blame') slight(w, q, p.id, TALK.GRUDGE * 0.5, d.id); // told to her face
           if (n) { const up = u.negOk, dv = TALK.NORM * cred * (0.5 + l.credulity) * (up ? 1 : -0.5); n.strength = c01(n.strength + dv); n.times++; if (dv > 0) TSTATS.normUp += dv; else TSTATS.normDown -= dv; if (!up) TSTATS.negLost++; }
+          { const dk = t.frame.day, ag = t.frame.agent; if (dk && ag && ag !== q.id && agent) { const tone = (BADDAY[dk] ?? (dk === 'persona' && /^(bully|scheme|accuse|guard)/.test(t.frame.src ?? '') ? -0.5 : GOODDAY[dk] ?? 0)); if (tone) { w.affinity = { ...(w.affinity ?? {}), [`${q.id}>${ag}`]: aff(w, q.id, ag) + TALK.AFF * 2 * tone * cred }; if (tone < 0 && q.feel) q.feel.threat.b = Math.min(1, q.feel.threat.b + 0.03 * cred); } } }
           if (t.stance === 'boast' && ACCLAIM.on) acclaimTo(w, q, p, 0.03 * cred);
           if (t.stance === 'confess') p.guilt = (p.guilt ?? 0) * 0.85;
           if (t.stance === 'blame' && (p.grudge?.[actor ?? ''] ?? 0) > 0) p.grudge = { ...p.grudge, [actor!]: (p.grudge![actor!] ?? 0) * 0.97 }; // saying it eases it a little

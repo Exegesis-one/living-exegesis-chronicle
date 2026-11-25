@@ -4,6 +4,7 @@
 // (evidence). Where none does, most often nothing is found and both ease; otherwise the richer party carries it, because fees are paid in goods
 // (favour). The loser makes good (compensation) and pays the arbiter a fee. A ruling that was favour breeds a grudge against the arbiter in the loser.
 // So the role pays (fees), can be passed on by kin (precedent), and loses the trust of those it wrongs. Nobody is made an arbiter: the role is whoever is asked.
+import { ringOnce } from './native-greed';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { grudgeOf, slight } from './native-grievance';
 import { standingOf } from './native-power';
@@ -34,6 +35,7 @@ export function stepArbiter(w: NativeCivilization, tick: number) {
     const comp = ARBITER.COMP * (lose.store ?? 0), fee = ARBITER.FEE * (lose.store ?? 0);
     lose.store = (lose.store ?? 0) - comp - fee; win.store = (win.store ?? 0) + comp; a.store = (a.store ?? 0) + fee; a.fees = (a.fees ?? 0) + fee; ASTATS.fees += fee; ASTATS.comp += comp;
     q.grudge = { ...q.grudge, [r.id]: grudgeOf(q, r.id) * ARBITER.EASE }; show(w, a, REPUTE.ACT);
+    ringOnce(a, tick, 'judge', lose.id); ringOnce(lose, tick, 'judged', a.id);
     if (!fair) { slight(w, lose, a.id, 0.15, `arbiter:${tick}`); ASTATS.resent++; }
   }
 }
