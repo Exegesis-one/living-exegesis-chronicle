@@ -405,3 +405,4 @@ if (process.env.PERSON) {
   console.log(`  leading want: ${JSON.stringify([...lead])}; distinct expectation cues ${keys.size}; most shared ${[...keys].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => k + ' x' + n).join(', ')}; held by one person only ${[...keys.values()].filter(n => n === 1).length}`);
 }
 import { administer as _adm, mix as _mix } from '../src/lib/native-test'; if (process.env.PTEST) process.on('exit', () => { const w: any = (globalThis as any).__w; if (!w) return; const rs = _adm(w); console.log('PTEST ' + JSON.stringify(_mix(rs))); const t: Record<string, number> = {}; for (const r of rs) t[r.type] = (t[r.type] ?? 0) + 1; console.log('PTYPES ' + JSON.stringify(Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 12))); });
+import { gaps as _gaps } from '../src/lib/native-test'; if (process.env.PTEST) process.on('exit', () => { const w: any = (globalThis as any).__w; if (w) console.log('PGAPS ' + JSON.stringify(_gaps(_adm(w)))); });

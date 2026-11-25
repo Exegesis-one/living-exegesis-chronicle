@@ -35,3 +35,24 @@ export function administer(w: NativeCivilization, TH = 1): Result[] {
 }
 /** Which poles the world has given anyone, and how many hold each. */
 export function mix(rs: Result[]) { const c: Record<string, number> = {}; for (const r of rs) for (const x of r.poles) c[x] = (c[x] ?? 0) + 1; const types = new Set(rs.map(r => r.type)); return { people: rs.length, poles: c, polesOpen: Object.keys(c).length, polesTotal: SCALES.length * 2, types: types.size, evenKeeled: rs.filter(r => !r.poles.length).length }; }
+
+/** The standard inventories (HEXACO facets, Dark Tetrad, and traits the literature adds), each with the scales that carry it here. `[]` = nothing in the world feeds it. */
+export const INVENTORY: [string, string, string[]][] = [
+  ['HEXACO', 'sincerity', ['fib']], ['HEXACO', 'fairness', ['filch']], ['HEXACO', 'greed avoidance', []], ['HEXACO', 'modesty', ['worth', 'show']],
+  ['HEXACO', 'fearfulness', ['threat']], ['HEXACO', 'anxiety', ['strain']], ['HEXACO', 'dependence', ['bid']], ['HEXACO', 'sentimentality', []],
+  ['HEXACO', 'social self-esteem', ['worth', 'prospect']], ['HEXACO', 'social boldness', ['prospect']], ['HEXACO', 'sociability', ['bid']], ['HEXACO', 'liveliness', []],
+  ['HEXACO', 'forgiveness', []], ['HEXACO', 'gentleness', ['tease']], ['HEXACO', 'flexibility', ['switch']], ['HEXACO', 'patience', []],
+  ['HEXACO', 'organization', []], ['HEXACO', 'diligence', []], ['HEXACO', 'perfectionism', []], ['HEXACO', 'prudence', ['threat']],
+  ['HEXACO', 'aesthetic appreciation', []], ['HEXACO', 'inquisitiveness', ['focus']], ['HEXACO', 'creativity', []], ['HEXACO', 'unconventionality', ['attune']],
+  ['Dark', 'machiavellianism', ['fib', 'switch']], ['Dark', 'narcissism', ['worth', 'show']], ['Dark', 'psychopathy', ['kind', 'filch']], ['Dark', 'sadism', ['tease']],
+  ['Other', 'empathy', ['attune', 'kind']], ['Other', 'envy', []], ['Other', 'jealousy', []], ['Other', 'grief', []], ['Other', 'loyalty', []], ['Other', 'piety', []],
+  ['Other', 'humour', []], ['Other', 'impulsivity', []], ['Other', 'curiosity', ['focus']], ['Other', 'grit', []], ['Other', 'gratitude', []], ['Other', 'spite', []], ['Other', 'shame', ['strain']],
+];
+const corr = (a: number[], b: number[]) => { const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let s = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { s += (a[i]! - ma) * (b[i]! - mb); va += (a[i]! - ma) ** 2; vb += (b[i]! - mb) ** 2; } return va && vb ? s / Math.sqrt(va * vb) : 0; };
+/** What the test says is missing: traits nothing feeds; poles nobody holds in this world; scales that say the same thing. */
+export function gaps(rs: Result[]) {
+  const m = mix(rs), held = new Set(Object.keys(m.poles)), emptyPoles = SCALES.flatMap(s => [s.lo, s.hi]).filter(x => !held.has(x));
+  const unfed = INVENTORY.filter(([, , f]) => !f.length).map(([g, n]) => `${g}:${n}`), thin = INVENTORY.filter(([, , f]) => f.length && f.every(k => SCALES.find(s => s.key === k) && SCALES.every(() => true)) && f.length === 1).map(([, n, f]) => `${n}<-${f[0]}`);
+  const redundant: string[] = []; for (let i = 0; i < SCALES.length; i++) for (let j = i + 1; j < SCALES.length; j++) { const r = corr(rs.map(x => x.z[SCALES[i]!.key]!), rs.map(x => x.z[SCALES[j]!.key]!)); if (Math.abs(r) > 0.6) redundant.push(`${SCALES[i]!.key}~${SCALES[j]!.key}:${r.toFixed(2)}`); }
+  return { emptyPoles, unfed, unfedShare: +(unfed.length / INVENTORY.length).toFixed(2), thin, redundant };
+}
