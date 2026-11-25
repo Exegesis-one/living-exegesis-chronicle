@@ -17,7 +17,7 @@ import { noteMove } from './native-journey';
 import { noteLife, standingOf } from './native-power';
 import { juvenile } from './native-grammar';
 import { exposed, HYPO } from './native-hypo';
-import { loreGain, LORE } from './native-lore';
+import { loreGain, LORE, guarded } from './native-lore';
 import { noteAct } from './native-works';
 import { worldview, drive } from './native-dread';
 
@@ -92,13 +92,13 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
       const stealBase = DEEDS.STEAL * drive(p) * (1 + loreGain(p, 'steal')) * pull.goods * (0.3 + willOf(w, p)), stealRoll = lead === 'goods' ? u(seed, 'st', p.id, tick) : 1;
       if (stealRoll < stealBase && stealRoll >= stealBase * (1 - restraint(w, p, 'steal'))) held(p, 'goods', 0.05 * wants.goods);
       if (stealRoll < stealBase * (1 - restraint(w, p, 'steal'))) {
-        const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
+        const tgt = here.filter(q => q.id !== p.id && (q.store ?? 0) > (p.store ?? 0) + 0.3 && !guarded(w, q, tick) && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id))).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0];
         if (tgt) { const take = Math.min(1.5, 0.3 * (tgt.store ?? 0)); tgt.store = (tgt.store ?? 0) - take; p.store = Math.min(8, (p.store ?? 0) + take); eased(p, 'goods'); const d = act('steal', p, [tgt], (p.store ?? 0) < 0.4 ? 'need' : 'want'); slight(w, tgt, p.id, 0.2 + 0.3 * c01(take), d.id); } }
       // Striking: from a grudge or a wish to stand above, at one she can beat (by standing); it hurts, and who she hurt does not forget.
       const strikeBase = DEEDS.INJURE * drive(p) * Math.max(pull.revenge, pull.standing) * (0.3 + willOf(w, p)), strikeRoll = lead === 'revenge' || lead === 'standing' ? u(seed, 'ij', p.id, tick) : 1;
       if (strikeRoll < strikeBase && strikeRoll >= strikeBase * (1 - restraint(w, p, 'injure'))) held(p, lead, 0.05 * wants[lead]);
       if (strikeRoll < strikeBase * (1 - restraint(w, p, 'injure'))) {
-        const mine = standingOf(w, p), tgt = here.filter(q => q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && standingOf(w, q) < mine + 0.05).sort((a, b) => (lead === 'revenge' ? grudgeOf(p, b.id) - grudgeOf(p, a.id) : standingOf(w, b) - standingOf(w, a)))[0];
+        const mine = standingOf(w, p), tgt = here.filter(q => q.id !== p.id && !(p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id)) && !guarded(w, q, tick) && standingOf(w, q) < mine + 0.05).sort((a, b) => (lead === 'revenge' ? grudgeOf(p, b.id) - grudgeOf(p, a.id) : standingOf(w, b) - standingOf(w, a)))[0];
         if (tgt && (lead === 'standing' || grudgeOf(p, tgt.id) > 0.2)) { tgt.health = Math.max(0.05, (tgt.health ?? 1) - 0.3 * (0.5 + c01(mine - standingOf(w, tgt)))); eased(p, lead); const d = act('injure', p, [tgt], lead === 'revenge' ? 'spite' : 'rank'); harmed(w, tgt, 0.4, `person:${p.id}`); slight(w, tgt, p.id, 0.4, d.id); } }
     }
     // The character of the place, from what presses on it and what its people are like (tight where threat is high, and where its people are cautious and bound to one another).
