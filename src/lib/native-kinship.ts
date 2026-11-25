@@ -57,6 +57,8 @@ export const kinAversion = (w: NativeCivilization, aId: string, bId: string) => 
 export const INBREEDING_COST = 0.8;
 /** Births are allowed past a site's capacity by this factor (people do overshoot), so crowding thins stores and hunger sets the limit. SAFETY_CEILING only guards the run's cost. */
 export const OVERSHOOT = 1.4;
+/** Bonds are sex-blind unless this is on: a same-sex pair is chosen as often as any other, and cannot bear. On, they form at SAME times the rate (default off). */
+export const BONDSEX = { on: false, SAME: 0.25 };
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
 export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
@@ -169,7 +171,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       open.endedAt = w.ticks;
       w.records.push({ id: `bond-lapsed:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id], step: w.ticks, domain: 'usage', process: 'a bond lapsed', parts: ['tether'], values: { warmth: aff[ab] ?? 0 }, reason: 'Warmth soured between two who had chosen to live among one another.' });
     }
-  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
+  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (BONDSEX.on && a.sex === b.sex && a.sex !== 'clone' ? BONDSEX.SAME : 1) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
     if (moved) { noteMove(mover, 'mate'); mover.siteId = stays.siteId; }
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
