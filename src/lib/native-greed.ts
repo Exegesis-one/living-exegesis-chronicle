@@ -6,8 +6,9 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { desiresOf } from './native-desire';
 import { grudgeOf } from './native-grievance';
+import { noteAct } from './native-works';
 
-export const GREED = { on: false, LEVY: 0.06, EVERY: 8, MIN: 4, SHIELD: 0.3, FADE: 0.99, BOUND: 0.35, SHARE: 0.6 };
+export const GREED = { on: false, LEVY: 0.25, HOLD: 12, EVERY: 8, MIN: 4, SHIELD: 0.3, FADE: 0.99, BOUND: 0.35, SHARE: 0.6 };
 export const GSTATS = { levies: 0, taken: 0, holders: new Set<string>(), series: [] as { tick: number; bound: number; holders: number; gini: number }[] };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const kinHere = (p: NativePerson, here: NativePerson[]) => here.filter(q => q.id !== p.id && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(id => q.parentIds?.includes(id)))).length;
@@ -16,18 +17,18 @@ const isKin = (p: NativePerson, q: NativePerson) => !!(q.parentIds?.includes(p.i
 export function stepGreed(w: NativeCivilization, tick: number) {
   if (!GREED.on || tick % GREED.EVERY) return;
   const by = new Map<string, NativePerson[]>(); for (const p of w.people) if (p.diedAt === undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
+  for (const p of w.people) if (p.taken) p.taken *= GREED.FADE;
   for (const p of w.people) if (p.levied) { for (const k of Object.keys(p.levied)) { p.levied[k] = p.levied[k]! * GREED.FADE; if (p.levied[k]! < 0.01) delete p.levied[k]; } }
   for (const here of by.values()) {
     if (here.length < GREED.MIN) continue; const adults = here.filter(p => (p as { born?: number }).born === undefined || tick - (p as { born?: number }).born! > 2000);
-    const might = (p: NativePerson) => (p.store ?? 0) + 0.5 * kinHere(p, here), order = [...adults].sort((a, b) => might(b) - might(a)), strong = order.slice(0, Math.max(1, Math.floor(order.length / 3)));
-    for (const s of strong) {
-      const g = desiresOf(w, s, here, adults).goods; if (g < 0.25) continue;
-      for (const v of adults) {
-        if (v.id === s.id || isKin(s, v) || might(v) > 0.5 * might(s) || (v.store ?? 0) < 0.1) continue;
-        const take = GREED.LEVY * g * (v.store ?? 0) * (1 - Math.min(0.9, GREED.SHIELD * kinHere(v, here))); if (take < 0.005) continue;
-        v.store = (v.store ?? 0) - take; s.store = (s.store ?? 0) + take; v.levied = { ...(v.levied ?? {}), [s.id]: ((v.levied ?? {})[s.id] ?? 0) + take }; GSTATS.levies++; GSTATS.taken += take; GSTATS.holders.add(s.id);
-        v.grudge = { ...(v.grudge ?? {}), [s.id]: c01(grudgeOf(v, s.id) + 0.05 * take) }; const aff = (w.affinity ??= {}); aff[`${v.id}>${s.id}`] = (aff[`${v.id}>${s.id}`] ?? 0) - 0.02 * take;
-      }
+    const might = (p: NativePerson) => (p.store ?? 0) + 0.5 * kinHere(p, here), order = [...adults].sort((a, b) => might(b) - might(a)), holders = order.slice(0, Math.max(1, Math.floor(order.length / GREED.HOLD))).filter(s => desiresOf(w, s, here, adults).goods >= 0.25);
+    // Each weak person falls to the one holder with most hold on her (their might, and any warmth she has for them), not to all of them: that is what lets her be bound to one.
+    for (const v of adults) {
+      if ((v.store ?? 0) < 0.1) continue; const reach = holders.filter(s => s.id !== v.id && !isKin(s, v) && might(v) <= 0.5 * might(s)); if (!reach.length) continue;
+      const s = reach.reduce((b, c) => (might(c) + 2 * Math.max(0, (w.affinity ?? {})[`${v.id}>${c.id}`] ?? 0) > might(b) + 2 * Math.max(0, (w.affinity ?? {})[`${v.id}>${b.id}`] ?? 0) ? c : b)), g = desiresOf(w, s, here, adults).goods;
+      const take = GREED.LEVY * g * (v.store ?? 0) * (1 - Math.min(0.9, GREED.SHIELD * kinHere(v, here))); if (take < 0.005) continue;
+      v.store = (v.store ?? 0) - take; s.store = (s.store ?? 0) + take; s.taken = (s.taken ?? 0) + take; noteAct(s, 'collect', 0.5); v.levied = { ...(v.levied ?? {}), [s.id]: ((v.levied ?? {})[s.id] ?? 0) + take }; GSTATS.levies++; GSTATS.taken += take; GSTATS.holders.add(s.id);
+      v.grudge = { ...(v.grudge ?? {}), [s.id]: c01(grudgeOf(v, s.id) + 0.05 * take) }; const aff = (w.affinity ??= {}); aff[`${v.id}>${s.id}`] = (aff[`${v.id}>${s.id}`] ?? 0) - 0.02 * take;
     }
   }
 }

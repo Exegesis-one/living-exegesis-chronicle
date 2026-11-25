@@ -36,7 +36,7 @@ export function stepDays(w: NativeCivilization, tick: number) {
       const raw: Record<string, number> = {
         eat: 2.5 + 1.5 * (1 - c01(store)), rest: young ? 3 : 2, greet: others.length ? social * Math.min(3, 0.8 + 0.5 * others.length) : 0, swap: diff ? 0.5 * Math.min(2, diff / 2) : 0,
         mark: slack * (0.15 + 0.7 * hands * express(w, p, 'memory')), mind: young ? 0 : 1.2 * Math.min(2, minded), wash: e && e.surface > 0.03 ? 0.5 + e.dirt : 0.1,
-        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : 2 + 1.5 * hands) * (1 + 3 * hunger) * (boundOf(p) ? 2 : 1) };
+        share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : (2 + 1.5 * hands) * (0.3 + 2.7 * hunger) * (boundOf(p) ? 2 : 1) / (1 + 2 * (p.taken ?? 0))) };
       const tot = Object.values(raw).reduce((a, b) => a + b, 0) || 1, ds = (p.days ??= {}), ring = (p.dayRing ??= []);
       for (const k of Object.keys(ds)) { ds[k] = ds[k]! * DAYS.DECAY; if (ds[k]! < 0.05) delete ds[k]; }
       for (const k of KINDS) {
@@ -61,8 +61,8 @@ export function stepDays(w: NativeCivilization, tick: number) {
           if (DAYS.MOVE) { const gap = store - (q.store ?? 0.4), amt = 0.3 * DAYS.MOVE * gap; p.store = store - amt; q.store = (q.store ?? 0.4) + amt; DSTATS.swapped += Math.abs(amt); } } }
         // What she does a lot becomes what she is known for, and what she does comes from need: the hungrier she is the more of her day is the work of getting food (and the more that work
         // is what she becomes known for), and only what she has to spare goes to marks, trading, minding and giving.
-        if (WORKS.on && k === 'work' && !young) noteAct(p, boundOf(p) ? 'serve' : p.pursuit === 'hunt' ? 'hunt' : subsist(p), DAYS.OCC * cnt * (0.5 + 3 * hunger));
-        else if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt * slack * slack);
+        if (WORKS.on && k === 'work' && !young) noteAct(p, boundOf(p) ? 'serve' : p.pursuit === 'hunt' ? 'hunt' : subsist(p), DAYS.OCC * cnt * 3 * hunger);
+        else if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt * slack * slack * 2);
       }
     }
   }
