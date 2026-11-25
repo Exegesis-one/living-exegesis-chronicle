@@ -78,6 +78,7 @@ export function stepLore(w: NativeCivilization, tick: number) {
         const size = 1 + Math.floor(u(w, 'ls', p.id, pr, tick, s) * Math.min(3, pool.length)), pick: Atom[] = [];
         for (let i = 0; i < size; i++) { const a = pool[Math.floor(u(w, 'la', p.id, pr, tick, s, i) * pool.length)]!; if (!pick.includes(a)) pick.push(a); }
         if (pick.filter(a => a.k === 'folk').length > 1) continue;
+        if (pick.every(a => a.k === 'device')) continue;
         const key = pick.map(a => `${a.k}:${a.ref}`).sort().join('+'); if (have.some(d => d.key === key)) continue;
         const f = combine(pick), fit = cos(f, NEED[pr]!), cost = pick.reduce((t, a) => t + a.cost, 0); if (fit < LORE.FIT || (p.store ?? 0) < cost * LORE.AFFORD) continue;
         const score = fit * Math.min(1, mag(f) / 2) - cost; if (!best || score > best.fit * Math.min(1, mag(best.f) / 2) - best.cost) best = { key, parts: pick, f, cost, fit, dom: dominant(f), t: tick };

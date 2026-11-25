@@ -26,15 +26,24 @@ function warm(w: NativeCivilization) {
   const orgs = new Set([...nativeConcepts(w).values()].filter(c => c.kind === 'organism').map(c => c.id));
   for (const p of w.people) { if (p.diedAt !== undefined) continue; const s = site.get(p.siteId) ?? site.set(p.siteId, { n: 0, occ: new Map(), top: new Map(), know: new Map() }).get(p.siteId)!; s.n++; const o = occupationOf(p); if (o !== 'general') { s.occ.set(o, (s.occ.get(o) ?? 0) + 1); s.top.set(o, Math.max(s.top.get(o) ?? 0, fameNow(w, p))); } let k = 0; for (const id of Object.keys(p.known)) if (orgs.has(id)) k++; s.know.set(p.id, k); }
 }
-export function callingOf(w: NativeCivilization, p: NativePerson, kind: string): number {
-  if (!CALLING.on || !LOC[kind]) return 1; warm(w); const key = `${p.id}:${kind}`, hit = mem.get(key); if (hit !== undefined) return hit;
-  const loci = LOC[kind]!, pred = loci.reduce((t, l) => t + express(w, p, l), 0) / loci.length, L = lensOf(w, p), fs = LENS[kind] ?? [], lens = fs.length ? fs.reduce((t, [f, s]) => t + (s > 0 ? L[f] : 1 - L[f]), 0) / fs.length : 0.5;
+function rawOf(w: NativeCivilization, p: NativePerson, kind: string, L: ReturnType<typeof lensOf>): number {
+  const loci = LOC[kind]!, pred = loci.reduce((t, l) => t + express(w, p, l), 0) / loci.length, fs = LENS[kind] ?? [], lens = fs.length ? fs.reduce((t, [f, s]) => t + (s > 0 ? L[f] : 1 - L[f]), 0) / fs.length : 0.5;
   const s = site.get(p.siteId), persp = LIVES_ON.has(kind) ? c01(((s?.know.get(p.id) ?? 0)) / 6) : 0.5;
-  const share = s && s.n > 1 ? (s.occ.get(kind) ?? 0) / s.n : 0, kin = (p.parentIds ?? []).map(id => w.people.find(q => q.id === id)).filter((q): q is NativePerson => !!q).filter(q => occupationOf(q) === kind).length / 2;
+  const share = s && s.n > 1 ? (s.occ.get(kind) ?? 0) / s.n : 0, kin = (p.parentIds ?? []).map(id => byId.get(id)).filter((q): q is NativePerson => !!q).filter(q => occupationOf(q) === kind).length / 2;
   const pressure = c01(2 * share + 0.5 * kin + (s?.top.get(kind) ?? 0)), sus = 0.4 + 0.6 * express(w, p, 'cohesion') * (1.2 - L.security);
-  const x = CALLING.WP * 2 * (pred - 0.5) + CALLING.WL * 2 * (lens - 0.5) + CALLING.WV * 2 * (persp - 0.5) + CALLING.WS * sus * (pressure - 0.1), m = Math.max(0.4, Math.min(2.5, Math.exp(CALLING.B * x)));
-  mem.set(key, m); return m;
+  return CALLING.WP * pred + CALLING.WL * lens + CALLING.WV * persp * 0.5 + CALLING.WS * sus * pressure;
 }
+let byId = new Map<string, NativePerson>();
+/** Measured against the others in the world, so that the multiplier is near 1 for the typical person and moves with how far she stands from them (a z-score; no world's loci or lens sit at the same level). */
+function fill(w: NativeCivilization) {
+  warm(w); if (mem.size) return; byId = new Map(w.people.map(p => [p.id, p])); const live = w.people.filter(p => p.diedAt === undefined); if (live.length < 3) return;
+  const Ls = new Map(live.map(p => [p.id, lensOf(w, p)]));
+  for (const kind of Object.keys(LOC)) {
+    const xs = live.map(p => rawOf(w, p, kind, Ls.get(p.id)!)), mu = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / xs.length);
+    live.forEach((p, i) => mem.set(`${p.id}:${kind}`, Math.max(0.4, Math.min(2.5, Math.exp(CALLING.B * 0.4 * (xs[i]! - mu) / Math.max(0.05, sd))))));
+  }
+}
+export function callingOf(w: NativeCivilization, p: NativePerson, kind: string): number { if (!CALLING.on || !LOC[kind]) return 1; fill(w); return mem.get(`${p.id}:${kind}`) ?? 1; }
 /** What she practises leans her toward what it asks; and the draw is tallied against who ends up leading in what. */
 export function stepCalling(w: NativeCivilization, tick: number) {
   if (!CALLING.on || tick % CALLING.EVERY) return; CSTATS.steps++;
