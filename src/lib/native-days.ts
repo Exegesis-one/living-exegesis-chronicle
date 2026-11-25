@@ -12,8 +12,8 @@ import { noteAct, WORKS } from './native-works';
 import { juvenile } from './native-grammar';
 import { nativeConcepts } from './native-civilization';
 
-export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1 };
-export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, works: 0, greets: 0, firstMet: 0, marks: 0 };
+export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1, MOVE: 0.1 };
+export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, moved: 0, swapped: 0, works: 0, greets: 0, firstMet: 0, marks: 0 };
 export const KINDS = ['eat', 'rest', 'greet', 'swap', 'mark', 'mind', 'wash', 'share', 'play', 'work'] as const;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
@@ -46,14 +46,16 @@ export function stepDays(w: NativeCivilization, tick: number) {
           const wt = others.map(q => 0.3 + Math.max(0, (w.affinity ?? {})[`${p.id}>${q.id}`] ?? 0)), sum = wt.reduce((a, b) => a + b, 0);
           for (let i = 0; i < Math.min(cnt, 3); i++) { let r = u(seed, 'gr', `${p.id}:${i}`, tick) * sum, q = others[others.length - 1]!; for (let j = 0; j < others.length; j++) { r -= wt[j]!; if (r <= 0) { q = others[j]!; break; } }
             const known = (w.affinity ?? {})[`${q.id}>${p.id}`] !== undefined; warm(q, DAYS.WARM); DSTATS.greets++; if (!known) { DSTATS.firstMet++; note('greet', q.id); } } }
-        else if (k === 'share' && needy.length && u(seed, 'sh', p.id, tick) < DAYS.GIFT * cnt) { const q = needy[Math.floor(u(seed, 'shq', p.id, tick) * needy.length)]!; warm(q, 0.02); note('share', q.id); DSTATS.gifts++; }
+        else if (k === 'share' && needy.length && u(seed, 'sh', p.id, tick) < DAYS.GIFT * cnt) { const q = needy[Math.floor(u(seed, 'shq', p.id, tick) * needy.length)]!; warm(q, 0.02); note('share', q.id); DSTATS.gifts++; if (DAYS.MOVE) { const amt = Math.max(0, Math.min(DAYS.MOVE * (store - (q.store ?? 0.4)), 0.5 * store)); p.store = store - amt; q.store = (q.store ?? 0.4) + amt; DSTATS.moved += amt; } }
         else if ((k === 'mark' || k === 'work') && u(seed, 'mk' + k, p.id, tick) < DAYS.KEEP * cnt) {
           // what she handles is something she knows that is here: her own knowledge of her own place picks it, and what she does with it is what her people have worked out (or plain gathering)
           const mine = things.filter(c => p.known[c.id] && (k === 'work' ? c.kind === 'organism' || c.kind === 'tool' || c.kind === 'remains' : c.kind !== 'organism'));
-          const o = mine.length ? mine[Math.floor(u(seed, 'mo' + k, p.id, tick) * mine.length)]! : undefined, sk = (p.skills ?? []) as string[];
+          const pool = k === 'mark' && mine.some(c => c.kind !== 'ground') ? mine.filter(c => c.kind !== 'ground') : mine, o = pool.length ? pool[Math.floor(u(seed, 'mo' + k, p.id, tick) * pool.length)]! : undefined, sk = (p.skills ?? []) as string[];
           if (o) { note(k, undefined, o.id, k === 'work' ? (sk.length ? sk[Math.floor(u(seed, 'mh', p.id, tick) * sk.length)]! : 'gather') : undefined); if (k === 'mark') DSTATS.marks++; else DSTATS.works++; } }
         else if (k === 'mind' && kids.length && u(seed, 'mn', p.id, tick) < DAYS.KEEP * cnt) note('mind', kids[Math.floor(u(seed, 'mnq', p.id, tick) * kids.length)]!.id);
-        else if (k === 'swap' && u(seed, 'sw', p.id, tick) < DAYS.KEEP * cnt) { const q = others.find(x => Math.abs((x.store ?? 0.4) - store) > 0.15); if (q) note('swap', q.id); }
+        else if (k === 'swap' && u(seed, 'sw', p.id, tick) < DAYS.KEEP * cnt) { const q = others.find(x => Math.abs((x.store ?? 0.4) - store) > 0.15); if (q) { const mine = things.filter(c => p.known[c.id] && c.kind !== 'ground'), o = mine.length ? mine[Math.floor(u(seed, 'swo', p.id, tick) * mine.length)] : undefined; note('swap', q.id, o?.id); warm(q, 0.01);
+          // goods change hands toward each other's want: the better-off hands over a little, the poorer a little back (a swap redistributes, it does not make goods)
+          if (DAYS.MOVE) { const gap = store - (q.store ?? 0.4), amt = 0.3 * DAYS.MOVE * gap; p.store = store - amt; q.store = (q.store ?? 0.4) + amt; DSTATS.swapped += Math.abs(amt); } } }
         // what she does a lot becomes what she is known for
         if (WORKS.on && (k === 'mark' || k === 'mind' || k === 'swap' || k === 'share')) noteAct(p, k === 'mark' ? 'mark' : k === 'mind' ? 'mind' : k === 'swap' ? 'trade' : 'give', DAYS.OCC * cnt);
       }
