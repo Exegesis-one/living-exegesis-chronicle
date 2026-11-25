@@ -15,6 +15,8 @@ export interface Models { pos: Float32Array; col: Uint8Array; count: number; peo
 
 export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const rnd = (s: string, i: number) => hash(`${s}#${i}`);
+/** The fewest divisions any curved form gets, so nothing reads as faceted even up close. */
+export const MIN_SEG = 14, MIN_RINGS = 8, MIN_LIMB = 10;
 export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Mesh {
@@ -23,14 +25,26 @@ export class Mesh {
   /** Everything above `pivot` leans forward by `pitch` (a person bent to their work); below it, untouched. */
   private w(q: V3): V3 { let p = q; if (this.pitch && q[1] > this.pivot) { const d = q[1] - this.pivot; p = [q[0], this.pivot + Math.cos(this.pitch) * d, q[2] + Math.sin(this.pitch) * d]; } const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
   /** One triangle, its normal turned to face away from the shape's own centre (set by centre()), so lighting is right whichever way it was wound. */
-  tri(a: V3, b: V3, c: V3, rgb: RGB) {
+  tri(a: V3, b: V3, c: V3, rgb: RGB) { this.triV(a, b, c, rgb, rgb, rgb); }
+  /** A triangle with its own colour and (optionally) its own surface normal at each corner, so curved forms shade and blend smoothly instead of in facets. Normals are given in the shape's local frame. */
+  triV(a: V3, b: V3, c: V3, ca: RGB, cb: RGB, cc: RGB, na?: V3, nb?: V3, nc?: V3) {
     const A = this.w(a), B = this.w(b), C = this.w(c), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const ctr = this.w([this.cx, this.cy, this.cz]), mx = (A[0] + B[0] + C[0]) / 3 - ctr[0], my = (A[1] + B[1] + C[1]) / 3 - ctr[1], mz = (A[2] + B[2] + C[2]) / 3 - ctr[2];
     if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    for (const P of [A, B, C]) { this.pos.push(P[0], P[1], P[2], nx, ny, nz); this.col.push(Math.min(255, rgb[0]), Math.min(255, rgb[1]), Math.min(255, rgb[2]), 255); }
+    const P = [A, B, C], K = [ca, cb, cc], N = [na, nb, nc];
+    for (let i = 0; i < 3; i++) { const p = P[i]!, k = K[i]!, q = N[i]; let n0 = nx, n1 = ny, n2 = nz; if (q) { const r = this.rot(q), d = r[0] * nx + r[1] * ny + r[2] * nz; if (d > -0.2) { n0 = r[0]; n1 = r[1]; n2 = r[2]; } else { n0 = -r[0]; n1 = -r[1]; n2 = -r[2]; } } this.pos.push(p[0], p[1], p[2], n0, n1, n2); this.col.push(Math.max(0, Math.min(255, k[0])), Math.max(0, Math.min(255, k[1])), Math.max(0, Math.min(255, k[2])), 255); }
   }
+  /** A local direction carried through the same pitch and yaw as the points, normalised. */
+  private rot(q: V3): V3 { const d = q; const c = Math.cos(this.yaw), s = Math.sin(this.yaw), r: V3 = [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c], l = Math.hypot(r[0], r[1], r[2]) || 1; return [r[0] / l, r[1] / l, r[2] / l]; }
   quad(a: V3, b: V3, c: V3, d: V3, rgb: RGB) { this.tri(a, b, c, rgb); this.tri(a, c, d, rgb); }
+  private quadV(a: V3, b: V3, c: V3, d: V3, ca: RGB, cb: RGB, cc: RGB, cd: RGB, na: V3, nb: V3, nc: V3, nd: V3) { this.triV(a, b, c, ca, cb, cc, na, nb, nc); this.triV(a, c, d, ca, cc, cd, na, nc, nd); }
+  /** A colour that drifts gradually across a form rather than sitting as one flat shade: t runs -1 (underside) to 1 (crown); a slow seeded wave across the surface keeps neighbouring tones related, never speckled. */
+  shade(rgb: RGB, t: number, p: V3, tag = 0): RGB {
+    const ph = rnd(this.seed, tag + 4242) * 6.283, w = 0.05 * Math.sin(p[0] * 2.1 + ph) * Math.sin(p[2] * 1.7 + p[1] * 1.3 + ph * 0.7);
+    const k = 0.86 + 0.16 * t + w, warm = Math.max(0, t) * 14, cool = Math.max(0, -t) * 10;
+    return [rgb[0] * k + warm, rgb[1] * k + warm * 0.7, rgb[2] * k - warm * 0.5 + cool * 0.4];
+  }
   centre(x: number, y: number, z: number) { this.cx = x; this.cy = y; this.cz = z; }
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, rgb: RGB) {
     this.centre((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -39,28 +53,36 @@ export class Mesh {
     this.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), mix(rgb, 0.96)); this.quad(p(x1, y0, z1), p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), mix(rgb, 0.96));
     this.quad(p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0), p(x0, y1, z0), mix(rgb, 1.08)); this.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1), mix(rgb, 0.6));
   }
-  /** A rounded lump: an ellipsoid whose points are nudged by the seed, each facet a little different in colour. */
+  /** A rounded lump: a finely divided ellipsoid (never fewer than MIN_SEG around and MIN_RINGS down), its surface gently nudged by the seed, with true curved normals and a colour that grades from underside to crown. */
   blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, rgb: RGB, jit = 0.18, seg = 7, rings = 4, tag = 0) {
-    this.centre(x, y, z); const pts: V3[][] = [];
-    for (let r = 0; r <= rings; r++) { const row: V3[] = [], phi = Math.PI * r / rings; for (let s = 0; s < seg; s++) { const th = 2 * Math.PI * s / seg, j = 1 + (rnd(this.seed, tag * 977 + r * 31 + s) - 0.5) * 2 * jit * (r === 0 || r === rings ? 0.3 : 1); row.push([x + Math.sin(phi) * Math.cos(th) * rx * j, y + Math.cos(phi) * ry * j, z + Math.sin(phi) * Math.sin(th) * rz * j]); } pts.push(row); }
-    for (let r = 0; r < rings; r++) for (let s = 0; s < seg; s++) { const s2 = (s + 1) % seg, k = 0.88 + 0.24 * rnd(this.seed, tag * 331 + r * 17 + s + 5000); this.quad(pts[r]![s]!, pts[r]![s2]!, pts[r + 1]![s2]!, pts[r + 1]![s]!, mix(rgb, k)); }
+    this.centre(x, y, z); seg = Math.max(seg, MIN_SEG); rings = Math.max(rings, MIN_RINGS); jit *= 0.55;
+    const pts: V3[][] = [], nrm: V3[][] = [], cl: RGB[][] = [];
+    // jitter is a few smooth lobes around the form, not independent per vertex, so the lump stays soft
+    const ph = rnd(this.seed, tag * 977 + 1) * 6.283, lobes = 2 + Math.floor(rnd(this.seed, tag * 977 + 2) * 3);
+    for (let r = 0; r <= rings; r++) { const row: V3[] = [], nr: V3[] = [], cr: RGB[] = [], phi = Math.PI * r / rings; for (let s = 0; s < seg; s++) { const th = 2 * Math.PI * s / seg, j = 1 + jit * Math.sin(th * lobes + ph) * Math.sin(phi * 2 + ph * 0.5) * Math.sin(phi), sx = Math.sin(phi) * Math.cos(th), cy = Math.cos(phi), sz = Math.sin(phi) * Math.sin(th), P: V3 = [x + sx * rx * j, y + cy * ry * j, z + sz * rz * j]; row.push(P); nr.push([sx / (rx || 1e-3), cy / (ry || 1e-3), sz / (rz || 1e-3)]); cr.push(this.shade(rgb, cy, P, tag)); } pts.push(row); nrm.push(nr); cl.push(cr); }
+    for (let r = 0; r < rings; r++) for (let s = 0; s < seg; s++) { const s2 = (s + 1) % seg; this.quadV(pts[r]![s]!, pts[r]![s2]!, pts[r + 1]![s2]!, pts[r + 1]![s]!, cl[r]![s]!, cl[r]![s2]!, cl[r + 1]![s2]!, cl[r + 1]![s]!, nrm[r]![s]!, nrm[r]![s2]!, nrm[r + 1]![s2]!, nrm[r + 1]![s]!); }
   }
-  /** A cylinder or cone frustum standing on y0. */
+  /** A cylinder or cone frustum standing on y0, round enough to read as round, graded from foot to top. */
   cyl(x: number, y0: number, z: number, r0: number, r1: number, h: number, rgb: RGB, seg = 7) {
-    this.centre(x, y0 + h / 2, z);
-    for (let s = 0; s < seg; s++) { const a = 2 * Math.PI * s / seg, b = 2 * Math.PI * (s + 1) / seg, k = 0.85 + 0.3 * rnd(this.seed, s + 9000);
-      this.quad([x + Math.cos(a) * r0, y0, z + Math.sin(a) * r0], [x + Math.cos(b) * r0, y0, z + Math.sin(b) * r0], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], mix(rgb, k));
-      if (r1 > 0.01) this.tri([x, y0 + h, z], [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1], [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], mix(rgb, 1.1)); }
+    this.centre(x, y0 + h / 2, z); seg = Math.max(seg, MIN_SEG); const slope = (r0 - r1) / (h || 1e-3);
+    const lo = this.shade(rgb, -0.7, [x, y0, z]), hi = this.shade(rgb, 0.8, [x, y0 + h, z]), cap = this.shade(rgb, 1, [x, y0 + h, z]);
+    for (let s = 0; s < seg; s++) { const a = 2 * Math.PI * s / seg, b = 2 * Math.PI * (s + 1) / seg, na: V3 = [Math.cos(a), slope, Math.sin(a)], nb: V3 = [Math.cos(b), slope, Math.sin(b)], A0: V3 = [x + Math.cos(a) * r0, y0, z + Math.sin(a) * r0], B0: V3 = [x + Math.cos(b) * r0, y0, z + Math.sin(b) * r0], B1: V3 = [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], A1: V3 = [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1];
+      this.quadV(A0, B0, B1, A1, lo, lo, hi, hi, na, nb, nb, na);
+      if (r1 > 0.01) this.triV([x, y0 + h, z], A1, B1, cap, hi, hi, [0, 1, 0], [0, 1, 0], [0, 1, 0]); }
   }
-  /** A tapered limb between two points (a leg, an arm, a neck): round, not a slab. */
+  /** A tapered limb between two points (a leg, an arm, a neck): round, not a slab, its tone running smoothly along its length. */
   limb(a: V3, b: V3, r0: number, r1: number, rgb: RGB, seg = 6) {
+    seg = Math.max(seg, MIN_LIMB);
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, ax = dx / L, ay = dy / L, az = dz / L;
     // two directions across the limb
     let ux = ay, uy = -ax, uz = 0; if (Math.hypot(ux, uy) < 0.1) { ux = 0; uy = az; uz = -ay; } const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
     const vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
     this.centre((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-    const ring = (c: V3, r: number, i: number): V3 => { const t = 2 * Math.PI * i / seg; return [c[0] + r * (Math.cos(t) * ux + Math.sin(t) * vx), c[1] + r * (Math.cos(t) * uy + Math.sin(t) * vy), c[2] + r * (Math.cos(t) * uz + Math.sin(t) * vz)]; };
-    for (let i = 0; i < seg; i++) { const k = 0.88 + 0.2 * rnd(this.seed, i + 7000 + Math.round(a[1] * 10)); this.quad(ring(a, r0, i), ring(a, r0, i + 1), ring(b, r1, i + 1), ring(b, r1, i), mix(rgb, k)); }
+    const dir = (i: number): V3 => { const t = 2 * Math.PI * i / seg; return [Math.cos(t) * ux + Math.sin(t) * vx, Math.cos(t) * uy + Math.sin(t) * vy, Math.cos(t) * uz + Math.sin(t) * vz]; };
+    const ring = (c: V3, r: number, i: number): V3 => { const d = dir(i); return [c[0] + r * d[0], c[1] + r * d[1], c[2] + r * d[2]]; };
+    const up = dy >= 0 ? 1 : -1, ca = this.shade(rgb, -0.3 * up, a), cb = this.shade(rgb, 0.3 * up, b), sl = (r0 - r1) / L;
+    for (let i = 0; i < seg; i++) { const d0 = dir(i), d1 = dir(i + 1), n0: V3 = [d0[0] + ax * sl, d0[1] + ay * sl, d0[2] + az * sl], n1: V3 = [d1[0] + ax * sl, d1[1] + ay * sl, d1[2] + az * sl], t0 = 0.12 * d0[1], t1 = 0.12 * d1[1];
+      this.quadV(ring(a, r0, i), ring(a, r0, i + 1), ring(b, r1, i + 1), ring(b, r1, i), mix(ca, 1 + t0), mix(ca, 1 + t1), mix(cb, 1 + t1), mix(cb, 1 + t0), n0, n1, n1, n0); }
   }
   /** A pitched roof over a rectangle, ridge running along x. */
   gable(x0: number, z0: number, x1: number, z1: number, yEave: number, yRidge: number, rgb: RGB) {

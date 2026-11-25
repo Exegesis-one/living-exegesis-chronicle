@@ -44,7 +44,7 @@ void main(){
   float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
   float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);
   // cel bands: three hard tones of light, the shadow one cool, with a narrow soft edge so it does not shimmer
-  float b1=smoothstep(0.52,0.58,lit), b2=smoothstep(0.86,0.92,lit); float light=mix(mix(0.62,0.92,b1),1.12,b2);
+  float b1=smoothstep(0.38,0.72,lit), b2=smoothstep(0.78,1.04,lit); float light=mix(mix(0.62,0.92,b1),1.12,b2);
   col=vc*grain*light; col*=mix(vec3(0.90,0.94,1.06),vec3(1.0),b1); col=mix(col,col*vec3(1.06,1.0,0.90),b2);
   // ink on the silhouette: surfaces turning edge-on to the eye (ridges, bluffs, bank lips) get a dark cool line, a little wider up close
   vec3 vv=normalize(eyef-vw); float ndv=dot(n,vv); float rim=1.0-smoothstep(0.07,0.20,ndv); col=mix(col,vec3(0.11,0.14,0.22),rim*0.62*(1.0-smoothstep(half_*0.9,half_*2.2,vd)));
