@@ -11,6 +11,7 @@ import { ledgerOf } from './native-ledger';
 import { craving } from './native-intoxicant';
 import { tasted } from './native-taste';
 import { express } from './native-temperament';
+import { FISH, aquaticOf } from './native-habitat';
 
 export const FORAGE = { real: false, coef: 0.10 };
 /** Per-kind abundance at a site (engine posits). Off: every kind that lives at a site is as common as every other. On: how common a kind is right now follows how well the ground suits its habitat (the site's height, made wetter by the soil's water, so a rain shifts which kinds boom), its body size (small bodies are more numerous), and how crowded its own sort is (kinds alike in body share what they live on). Read at the time, from the site and the lineage; nothing stored. */
@@ -59,13 +60,13 @@ export function roleOf(w: NativeCivilization, id: string): Role | undefined {
 }
 const kindsCache = new WeakMap<object, Map<string, string[]>>();
 /** The living kinds at a place that play a role for the people there. */
-export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'quarry'): string[] {
+export function kindsAt(w: NativeCivilization, siteId: string, role: Role | 'quarry' | 'fish' | 'shell' | 'weed'): string[] {
   const cs = nativeConcepts(w); let per = kindsCache.get(cs); if (!per) { per = new Map(); kindsCache.set(cs, per); }
   const key = `${siteId}|${role}`, hit = per.get(key); if (hit) return hit;
-  const ids = [...cs.values()].filter(c => c.kind === 'organism' && c.siteIds.includes(siteId)).map(c => c.id).filter(id => { const r = roleOf(w, id); return role === 'quarry' ? r === 'game' || r === 'grub' : r === role; }); per.set(key, ids); return ids;
+  const ids = [...cs.values()].filter(c => c.kind === 'organism' && c.siteIds.includes(siteId)).map(c => c.id).filter(id => { const r = roleOf(w, id); if (role === 'fish' || role === 'shell' || role === 'weed') { if (!FISH.on || !r || !aquaticOf(w, id)) return false; const n = w.descent.radiation.nodes.find(x => x.id === id)?.niche; return role === 'fish' ? n === 'ingestor' : role === 'shell' ? n === 'recycler' : n === 'harvester'; } if (FISH.on && aquaticOf(w, id)) return false; return role === 'quarry' ? r === 'game' || r === 'grub' : r === role; }); per.set(key, ids); return ids;
 }
 /** Which kind she goes after: what has fared well for her, a taste for what she has not tried. */
-export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry'): string | undefined {
+export function pickTarget(w: NativeCivilization, p: NativePerson, role: Role | 'quarry' | 'fish' | 'shell' | 'weed'): string | undefined {
   const xs = kindsAt(w, p.siteId, role); if (!xs.length) return;
   const led = p.ledger ?? {}, ws = xs.map(k => { const s = led[k]; return (0.3 + (s && s.work ? 1.5 * (s.ok + 0.5) / (s.work + 1) : 0.7) + craving(p, k)) * (SIGN.on && !PLACES.PLACEONLY && role === 'quarry' && p.skills?.includes('tracking' as never) ? 0.3 + SIGN.WEIGHT * readSign(w, p, k) : 1) * (RIVAL.on && role === 'quarry' && !PLACES.on && p.lastKill === k && p.skills?.includes('returning' as never) ? 1 + RIVAL.W : 1); });
   let x = rng(hash(`${w.descent.seed}:forage:${w.ticks}:${p.id}`))() * ws.reduce((a, b) => a + b, 0);
@@ -92,7 +93,7 @@ export function rideableAt(w: NativeCivilization, siteId: string): boolean {
 }
 export function threatMet(w: NativeCivilization, p: NativePerson, r: () => number, hunting: boolean, fireKept = false, night = 1): { id: string; kind: Threat } | undefined {
   const cs = nativeConcepts(w); const xs: { id: string; kind: Threat }[] = [];
-  for (const c of cs.values()) if (c.kind === 'organism' && c.siteIds.includes(p.siteId)) { const k = threatOf(w, c.id); if (k) xs.push({ id: c.id, kind: k }); }
+  for (const c of cs.values()) if (c.kind === 'organism' && c.siteIds.includes(p.siteId) && !(FISH.on && aquaticOf(w, c.id))) { const k = threatOf(w, c.id); if (k) xs.push({ id: c.id, kind: k }); }
   for (const x of xs) if (r() < MEET[x.kind] * (hunting ? 1 : x.kind === 'bug' ? 1 : 0.3) * (fireKept ? 0.5 : 1) * night) return x;
   return undefined;
 }

@@ -63,7 +63,7 @@ export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
-  kp: number; kh: number; kq: number; /** Fish in the water here, as a share of what it could carry (native-fishing.ts). */ fish?: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
+  kp: number; kh: number; kq: number; /** Fish in the water here, as a share of what it could carry (native-fishing.ts). */ fishk?: Record<string, number>; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
   /** How far each kind here has been taken down by recent gathering or hunting (0 untouched); it recovers between ecology steps. */
   depl?: Record<string, number>;
   /** What the kinds here have left of their passing (native-foraging.ts), per kind. */

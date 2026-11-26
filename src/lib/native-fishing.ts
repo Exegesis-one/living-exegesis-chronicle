@@ -6,10 +6,13 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf } from './native-map';
 import { express } from './native-temperament';
-import { kitOf, noteFish } from './native-technique';
+import { kitOf, kitAgainst, noteFish } from './native-technique';
+import { kindsAt, pickTarget, quarryOf, tried } from './native-foraging';
+import { FISH } from './native-habitat';
+import { hash } from './library';
 
-export const FISH = { on: false, SHARE: 0.5, RANGE: 6, TAKE: 0.02, RECOVER: 0.1, START: 0.8, HURT: 0.04 };
-export const FSTATS = { tries: 0, catches: 0, hurts: 0, stock: {} as Record<string, number> };
+export { FISH };
+export const FSTATS = { tries: 0, catches: 0, hurts: 0, byRole: {} as Record<string, number>, caught: {} as Record<string, number>, stock: {} as Record<string, number> };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 export interface Water { shore: number; deep: number; river: number; temp: number; share: number; cap: number }
 const MEMO = new WeakMap<object, Map<string, Water>>();
@@ -24,17 +27,37 @@ export function waterAt(w: NativeCivilization, siteId: string): Water {
   if (nw) { out.shore = sh / nw; out.deep = dp / nw; out.river = rv / nw; out.temp = tw / nw; } out.share = n ? nw / n : 0;
   out.cap = c01(out.share * 5) * (0.25 + 0.75 * c01(1 - Math.abs(out.temp - 0.55) * 1.7)) * (0.7 + 0.5 * out.river); c.set(siteId, out); return out;
 }
-/** One contact's work at the water, or undefined if she does not fish this time: the odds of going follow how much water is near. Returns the food it brings. */
+const sapSize = (w: NativeCivilization) => w.descent.radiation.nodes.find(n => n.id === w.descent.radiation.sapientId)?.traits.size ?? 0.5;
+/** What the water at a site can carry of one kind of creature: the water's richness, spread unevenly among the kinds that live there. */
+const capK = (w: NativeCivilization, site: string, k: string, wa: Water) => wa.cap * (0.4 + 0.9 * ((hash(`${w.descent.seed}:fk:${site}:${k}`) % 1000) / 1000));
+/** How much is left of what lives in the water at a site, as a share of what it could carry (1 if nothing there has been taken). */
+export function fishRel(w: NativeCivilization, site: string): number {
+  const e = w.eco?.sites[site], ks = e?.fishk; if (!e || !ks) return 1; const wa = waterAt(w, site); let t = 0, n = 0; for (const [k, v] of Object.entries(ks)) { t += v / Math.max(0.02, capK(w, site, k, wa)); n++; } return n ? Math.min(1, t / n) : 1;
+}
+/** Which of the water's kinds are about, by what she would do with them: swimmers (fish and the great beasts), things that cling in the shallows, weed. Returns the share of each kind of work and how many are big. */
+export function marineAt(w: NativeCivilization, site: string) {
+  const fish = kindsAt(w, site, 'fish'), shell = kindsAt(w, site, 'shell'), weed = kindsAt(w, site, 'weed'), mine = sapSize(w);
+  return { fish, shell, weed, big: fish.filter(k => quarryOf(w, k).size > mine * 1.15).length };
+}
+/** One contact's work at the water, or undefined if she does not fish this time: the odds of going follow how much water is near. She goes after one of the kinds that live there; what she meets is that kind's own size and speed. Returns the food it brings. */
 export function fishTry(w: NativeCivilization, p: NativePerson, r: () => number): number | undefined {
   if (!FISH.on) return undefined; const e = w.eco?.sites[p.siteId]; if (!e) return undefined; const wa = waterAt(w, p.siteId); if (wa.cap <= 0.02) return undefined;
   if (r() >= c01(FISH.SHARE * wa.share * 4 * (0.6 + 0.8 * express(w, p, 'manipulation')))) return undefined;
-  e.fish ??= FISH.START * wa.cap; const stock = e.fish / Math.max(0.05, wa.cap), kit = kitOf(w, p, 'fish'), boat = kitOf(w, p, 'boat') >= 0.25 ? 0.9 : 0, access = c01(wa.shore + wa.deep * Math.max(boat, 0.08 + 0.5 * kit));
-  FSTATS.tries++; const hit = r() < c01(0.1 + 0.75 * kit) * c01(0.25 + 0.9 * stock) * (0.3 + 0.7 * access); noteFish(w, p.siteId, !hit);
-  if (wa.deep * (1 - boat) < 0.5 && boat > 0 && r() < FISH.HURT * wa.deep * (1 - express(w, p, 'flexibility'))) { FSTATS.hurts++; p.health = c01((p.health ?? 1) - 0.1); } // cold water, a fall from the boat
-  if (!hit) return 0.05; FSTATS.catches++; e.fish = Math.max(0, e.fish - FISH.TAKE * wa.cap);
-  const rot = c01((wa.temp - 0.35) * 1.6) * 0.6 * (1 - 0.85 * kit); return (0.35 + 0.9 * stock) * (1 - rot);
+  const mz = marineAt(w, p.siteId), boat = kitOf(w, p, 'boat') >= 0.25 ? 0.9 : 0, wt = { fish: mz.fish.length * (wa.shore + wa.deep * Math.max(boat, 0.3)), shell: mz.shell.length * wa.shore * 0.8, weed: mz.weed.length * wa.shore * 0.6 }, tot = wt.fish + wt.shell + wt.weed; if (tot <= 0) return undefined;
+  let x = r() * tot; const role = (x -= wt.fish) < 0 ? 'fish' : (x -= wt.shell) < 0 ? 'shell' : 'weed', k = pickTarget(w, p, role); if (!k) return undefined;
+  const ks = (e.fishk ??= {}), cap = capK(w, p.siteId, k, wa); ks[k] ??= FISH.START * cap; const rel = ks[k]! / Math.max(0.02, cap), q = quarryOf(w, k), mine = sapSize(w), big = role === 'fish' && q.size > mine * 1.15;
+  const kit = role === 'fish' ? (big ? kitAgainst(w, p, 'fish', ['big', 'deep']) : kitAgainst(w, p, 'fish', ['deep', 'swift', 'wary'])) : role === 'shell' ? kitAgainst(w, p, 'fish', ['cling']) : kitOf(w, p, 'gather');
+  const access = role === 'fish' ? c01(wa.shore + wa.deep * Math.max(boat, 0.08 + 0.5 * kit)) : wa.shore;
+  FSTATS.tries++; FSTATS.byRole[role + (big ? ':big' : '')] = (FSTATS.byRole[role + (big ? ':big' : '')] ?? 0) + 1;
+  const pHit = role === 'fish' ? c01(0.1 + 0.75 * kit) * c01(0.25 + 0.9 * rel) * (0.3 + 0.7 * access) * (1 - 0.4 * q.mobility * (1 - kit)) * (big ? 0.5 + 0.5 * kit : 1) : c01(0.35 + 0.5 * kit) * c01(0.25 + 0.9 * rel) * (0.3 + 0.7 * access), hit = r() < pHit;
+  noteFish(w, p.siteId, !hit, big ? 'big' : role === 'shell' ? 'cling' : ''); tried(w, p, k, hit, hit);
+  if (big && r() < FISH.BIGHURT * (q.size / Math.max(0.1, mine)) * (1 - 0.7 * kit) * (1 - 0.5 * boat)) { FSTATS.hurts++; p.health = c01((p.health ?? 1) - 0.25); }
+  else if (role === 'fish' && !big && boat > 0 && r() < FISH.HURT * wa.deep * (1 - express(w, p, 'flexibility'))) { FSTATS.hurts++; p.health = c01((p.health ?? 1) - 0.1); }
+  if (!hit) return 0.05; FSTATS.catches++; FSTATS.caught[k] = (FSTATS.caught[k] ?? 0) + 1; ks[k] = Math.max(0, ks[k]! - FISH.TAKE * cap * (big ? 2 : 1));
+  const rot = role === 'weed' ? 0 : c01((wa.temp - 0.35) * 1.6) * 0.6 * (1 - 0.85 * kit), size = role === 'fish' ? 0.6 + 0.8 * Math.min(1.5, q.size / Math.max(0.1, mine)) : role === 'shell' ? 0.5 : 0.4;
+  return (0.2 + 0.9 * rel) * size * (1 - rot);
 }
-/** Stock comes back toward what the water there can carry. */
+/** What lives in the water comes back toward what the water there can carry. */
 export function stepFish(w: NativeCivilization, tick: number) {
-  if (!FISH.on || tick % 40 || !w.eco) return; for (const s of w.sites) { const e = w.eco.sites[s.id]; if (!e) continue; const wa = waterAt(w, s.id); if (wa.cap <= 0) continue; e.fish = (e.fish ?? FISH.START * wa.cap) + FISH.RECOVER * (wa.cap - (e.fish ?? 0)); FSTATS.stock[s.id] = +(e.fish / wa.cap).toFixed(2); }
+  if (!FISH.on || tick % 40 || !w.eco) return; for (const s of w.sites) { const e = w.eco.sites[s.id]; if (!e?.fishk) continue; const wa = waterAt(w, s.id); for (const k of Object.keys(e.fishk)) { const c = capK(w, s.id, k, wa); e.fishk[k] = e.fishk[k]! + FISH.RECOVER * (c - e.fishk[k]!); } FSTATS.stock[s.id] = +fishRel(w, s.id).toFixed(2); }
 }
