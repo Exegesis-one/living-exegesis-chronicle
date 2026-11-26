@@ -31,6 +31,7 @@ export const SLOT: Record<string, Slot> = {
   teach: { tier: 1, need: c => c.ring.teach ?? 0, after: ['self'] }, taught: { tier: 1, need: c => c.ring.taught ?? 0, after: ['self'] }, circle: { tier: 1, need: c => c.ring.circle ?? 0, after: ['self'] },
   envy: { tier: 1, need: c => c.ring.envy ?? 0, after: ['self'] }, jeal: { tier: 1, need: c => c.ring.jeal ?? 0, after: ['self'] }, grat: { tier: 1, need: c => c.ring.grat ?? 0, after: ['self'] }, loyal: { tier: 1, need: c => c.ring.loyal ?? 0, after: ['self'] }, grief: { tier: 1, need: c => c.ring.grief ?? 0, after: ['self'] }, steady: { tier: 1, need: c => c.ring.steady ?? 0, after: ['self'] }, fickle: { tier: 1, need: c => c.ring.fickle ?? 0, after: ['self'] },
   forgave: { tier: 1, need: c => c.ring.forgave ?? 0, after: ['self'] }, spite: { tier: 1, need: c => c.ring.spite ?? 0, after: ['self'] },
+  strayed: { tier: 1, need: c => c.ring.strayed ?? 0, after: ['self'] }, wronged: { tier: 1, need: c => c.ring.wronged ?? 0, after: ['self'] },
   show: { tier: 1, need: c => c.ring.show ?? 0, after: ['self'] },
   take: { tier: 1, need: kinds('steal', 'take', 'raid', 'skim'), after: ['self', 'you'] }, hurt: { tier: 1, need: kinds('injure', 'poison'), after: ['self', 'you'] },
   foul: { tier: 1, need: kinds('befoul'), after: ['self', 'you'] }, sicken: { tier: 1, need: kinds('infect'), after: ['self', 'you'] }, accuse: { tier: 1, need: kinds('accuse'), after: ['self', 'you'] },

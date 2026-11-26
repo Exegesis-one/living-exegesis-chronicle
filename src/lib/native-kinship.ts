@@ -40,6 +40,7 @@ import { stepEcology, drink, devise, forage, teachAccess, storeKeep, hasAccess }
 import { noteProvision, juvenile } from './native-grammar';
 import { occasion, PRIOR_CARE } from './native-expect';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
+import { ringOnce } from './native-greed';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
 export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number; tried?: number }
@@ -67,6 +68,19 @@ export function leanOf(w: NativeCivilization, p: NativePerson): number {
   const z = parents.length ? parents.reduce((t, q) => t + logit(leanOf(w, q)), 0) / parents.length + (u('d') - 0.5) * 2 * BONDSEX.NOISE : logit(u('t') < BONDSEX.TAIL ? 0.25 + 0.75 * u('w') : 0.1 * u('n') ** 2);
   return (p.orient = 1 / (1 + Math.exp(-z)));
 }
+/** Mating effort and the taste for new partners (default off). Trivers (1972) and Bateman (1948): the sex that pays less for a child gains more from more partners, so its drive for novelty runs higher, and the other sex gains more from guarding what it has.
+ *  Here the cost of a birth falls on the one who bears (BEAR: the mother pays in full, the father a tenth), and a person's drive is a heritable log-odds (`drive`, drawn from the seed, children from parents + drift) shifted at expression by K × the log of how much more the other sex pays.
+ *  A bonded person may bond again, and a pair who are not bonded may conceive, in proportion to both drives and to how new the other is; a partner left behind loses warmth and holds a grudge. Nothing sets who strays; it follows from the cost and the drive. */
+export const NOVELTY = { on: false, K: 0.5, SPREAD: 1.2, NOISE: 0.4, EXTRA: 6, FATHER: 0.1, HURT: 0.3, GRUDGE: 0.3 };
+export const NSTATS = { strayed: 0, second: 0, extraKids: 0 };
+const sigm = (z: number) => 1 / (1 + Math.exp(-z));
+export function driveOf(w: NativeCivilization, p: NativePerson): number {
+  const base = (() => { if (p.drive !== undefined) return p.drive; const seed = w.descent.seed, u = (t: string) => (hash(`${seed}:drive:${p.id}:${t}`) % 10000) / 10000, parents = (p.parentIds ?? []).map(id => w.people.find(q => q.id === id)).filter((q): q is NativePerson => !!q);
+    return (p.drive = parents.length ? parents.reduce((t, q) => t + (q.drive ?? 0), 0) / parents.length + (u('d') - 0.5) * 2 * NOVELTY.NOISE : (u('f') - 0.5) * 2 * NOVELTY.SPREAD); })();
+  const own = p.sex === 'female' ? 1 : p.sex === 'male' ? NOVELTY.FATHER : 0.5, other = p.sex === 'female' ? NOVELTY.FATHER : p.sex === 'male' ? 1 : 0.5; // what a birth costs her sex, in mothers' units
+  return sigm(base + NOVELTY.K * Math.log(own / other) * -0.5);
+}
+const partnersOf = (w: NativeCivilization, p: NativePerson) => (w.bonds ?? []).filter(x => !x.endedAt && (x.a === p.id || x.b === p.id)).map(x => (x.a === p.id ? x.b : x.a));
 const drawn = (w: NativeCivilization, a: NativePerson, b: NativePerson) => { if (a.sex === 'clone' || b.sex === 'clone') return 1; const f = (x: NativePerson) => { const l = leanOf(w, x); return a.sex === b.sex ? l : 1 - 0.5 * l; }; return Math.sqrt(f(a) * f(b)); };
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
@@ -183,7 +197,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       open.endedAt = w.ticks;
       w.records.push({ id: `bond-lapsed:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id], step: w.ticks, domain: 'usage', process: 'a bond lapsed', parts: ['tether'], values: { warmth: aff[ab] ?? 0 }, reason: 'Warmth soured between two who had chosen to live among one another.' });
     }
-  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (BONDSEX.on ? drawn(w, a, b) : 1) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
+  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (BONDSEX.on ? drawn(w, a, b) : 1) * (NOVELTY.on ? (partnersOf(w, a).some(x => x !== b.id) ? 0.15 + 0.85 * driveOf(w, a) : 1) * (partnersOf(w, b).some(x => x !== a.id) ? 0.15 + 0.85 * driveOf(w, b) : 1) : 1) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
     if (moved) { noteMove(mover, 'mate'); mover.siteId = stays.siteId; }
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
@@ -211,13 +225,20 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     w.people.push({ id, name, nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
       known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), order: inheritOrder(parents, id), ...(DISCOURSE.on ? { disc: inheritDisc(parents) } : {}), mood: 0.3, health: parents.length === 2 ? clamp(1 - INBREEDING_COST * relatedness(w, parents[0]!.id, parents[1]!.id), 0.2, 1) : 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
     note(w, 'b', id);
-    for (const p of parents) { p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2, 0, 1); p.store *= 0.5; }
+    for (const p of parents) { const share = NOVELTY.on && parents.length === 2 ? (p.sex === 'female' ? 1 : NOVELTY.FATHER) : 1; p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2 * share, 0, 1); p.store *= 1 - 0.5 * share; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');
   // A pair who live together are together between the days the sampler happens to pick them: the chance is per day shared since they were last tried (CONCEIVE per day), so a bonded pair is not starved by how rarely its contact is drawn.
   const since = open ? Math.min(CONCEIVE_DAYS_MAX, w.ticks - (open.tried ?? open.tick)) : 0; if (open) open.tried = w.ticks;
   const conceives = 1 - (1 - Math.min(0.5, CONCEIVE * fertile([a, b]) * (0.6 + (vigA + vigB) * 0.4) * reproductiveEstablishment(w, [a, b]))) ** Math.max(1, since);
   if (open && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && weatherOf(w, a.siteId, day) * Math.min(exposureLeft(w, a), exposureLeft(w, b)) > -0.1 && r() < conceives) { bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return; }
+  if (NOVELTY.on && !open && a.sex && b.sex && a.sex !== 'clone' && b.sex !== 'clone' && a.sex !== b.sex && well(a) && well(b) && idle(a) && idle(b) && !kinAversion(w, a.id, b.id)) {
+    const pa = partnersOf(w, a), pb = partnersOf(w, b), novel = 1 - Math.max(0, Math.min(1, (aff[ab] ?? 0) / WARM_AT)), tie = pa.length || pb.length ? 1 : 0.5;
+    if (r() < Math.min(0.25, CONCEIVE * NOVELTY.EXTRA * fertile([a, b]) * driveOf(w, a) * driveOf(w, b) * (0.3 + novel) * tie)) {
+      for (const [x, y, ps] of [[a, b, pa], [b, a, pb]] as const) for (const cid of ps) { const c = w.people.find(q => q.id === cid); if (!c || c.id === y.id) continue; aff[`${c.id}>${x.id}`] = (aff[`${c.id}>${x.id}`] ?? 0) - NOVELTY.HURT; (c.grudge ??= {})[x.id] = Math.min(1, (c.grudge[x.id] ?? 0) + NOVELTY.GRUDGE); if (c.tr) c.tr.jeal = Math.min(1, c.tr.jeal + 0.3); ringOnce(x, w.ticks, 'strayed', y.id); ringOnce(c, w.ticks, 'wronged', x.id); NSTATS.strayed++; }
+      NSTATS.extraKids++; bear([a, b], r() < femaleOdds(w) ? 'female' : 'male', {}); return;
+    }
+  }
   for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * fertile([c]) * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
