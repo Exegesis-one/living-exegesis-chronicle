@@ -40,6 +40,7 @@ import { stepSwitch } from './native-switch';
 import { stepAttune } from './native-attune';
 import { stepTraits } from './native-traits';
 import { stepTechnique } from './native-technique';
+import { stepFish, fishTry } from './native-fishing';
 import { stepDread } from './native-dread';
 import { stepFixations } from './native-fixation';
 import { stepImprints } from './native-concepts';
@@ -62,7 +63,7 @@ export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
-  kp: number; kh: number; kq: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
+  kp: number; kh: number; kq: number; /** Fish in the water here, as a share of what it could carry (native-fishing.ts). */ fish?: number; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
   /** How far each kind here has been taken down by recent gathering or hunting (0 untouched); it recovers between ecology steps. */
   depl?: Record<string, number>;
   /** What the kinds here have left of their passing (native-foraging.ts), per kind. */
@@ -166,7 +167,7 @@ export function stepEcology(w: NativeCivilization) {
     eco.tick += ECO_STEP;
     for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
-    stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
+    stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepFish(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
@@ -230,6 +231,7 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
 }
 function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
+  { const fv = fishTry(w, p, r); if (fv !== undefined) return fv; }
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
   if (WORKS.on && (!p.pursuit || p.pursuit === 'gather' || p.pursuit === 'hunt')) noteAct(p, hunter ? 'hunt' : 'gather');
