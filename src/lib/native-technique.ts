@@ -92,7 +92,7 @@ export function legWater(w: NativeCivilization, a: string, b: string): Record<st
 }
 /** A crossing in her own best boat: how it would fare against what that very crossing asks (null if she has none, or the water is the easier way). */
 export function boatTrip(w: NativeCivilization, p: NativePerson, a: string, b: string) {
-  if (!TECH.on || !p.tech?.length) return undefined; const pr = { ...legWater(w, a, b), pitch: pitchOf(w, a) }; if (pr.water <= 0) return undefined; let bt: Tech | undefined, bf = -1;
+  if (!TECH.on || !p.tech?.length) return undefined; const pr: Record<string, number> = { ...legWater(w, a, b), pitch: pitchOf(w, a) }; if ((pr['water'] ?? 0) <= 0) return undefined; let bt: Tech | undefined, bf = -1;
   for (const t of p.tech) if (t.domain === 'boat') { const f = fitOf(t, pr); if (f > bf) { bf = f; bt = t; } } if (!bt) return undefined;
   const h = hullOf(bt.material, bt.method, k => bt!.form[k] ?? 0.5, pr); if (!h) return undefined; const S = (1 - h.pSink) * (1 - h.pCap) * (1 - h.pFill); return { boat: bt, hull: h, S, pr };
 }
@@ -137,7 +137,7 @@ const draw = (w: NativeCivilization, p: NativePerson, d: Domain, pr: Record<stri
 export function stepTechnique(w: NativeCivilization, tick: number) {
   if (!TECH.on || tick % TECH.EVERY || !w.sites.length) return; const m = mapOf(w), live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   const probs: Record<string, Record<string, number>> = {}, stuff: Record<string, string[]> = {};
-  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || lw.water > wb.water!) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
+  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || (lw['water'] ?? 0) > (wb['water'] ?? 0)) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
   for (const p of live) {
     if (juvenile(p, tick) || !probs[p.siteId]) continue; const pr = probs[p.siteId]!, here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick)), L = lensOf(w, p), keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.3 * (L.reflexivity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
     const mine = (p.tech ??= []), aff = (w.affinity ??= {});
