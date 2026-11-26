@@ -11,6 +11,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf } from './native-map';
 import { peopleGait } from './native-travel';
+import { boatCut } from './native-technique';
 import { hash } from './library';
 import { ACCLAIM, STATS, driveOf, addFame, acclaimTo } from './native-acclaim';
 
@@ -44,7 +45,7 @@ const worst = (h: Record<Hazard, number>) => (Object.entries(h).sort((x, y) => y
 /** A visit from `from` to `to`: risk the leg's harm (a draw from the actor's own stream), and remember what it cost and what it was. */
 export function walkLeg(w: NativeCivilization, p: NativePerson, from: string, to: string, r: () => number) {
   if (!TRAILS.on || from === to) return;
-  const h = hazardsOf(w, from, to), t = total(h), key = legKey(from, to), legs = (p.legs ??= {});
+  const h = { ...hazardsOf(w, from, to) }, cut = boatCut(w, p, from, to); if (cut > 0) { h.water *= 1 - cut; h.river *= 1 - cut; } const t = total(h), key = legKey(from, to), legs = (p.legs ??= {});
   const hurt = r() < clamp(TRAILS.RISK * t) ? TRAILS.LOSS * clamp(t / 1.5) * (0.5 + r()) : 0;
   if (hurt > 0) p.health = Math.max(0, (p.health ?? 1) - hurt);
   const l = legs[key] ?? (legs[key] = { seen: 0, told: 0, n: 0, kind: worst(h) });
