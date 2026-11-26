@@ -90,6 +90,8 @@ export const FERTILE = { on: false, DENSITY: 1.5, SURPLUS: 1, HELP: 0.3, REFRAC:
 export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
 /** The most living people a run allows (a guard on the run's cost, not a fact of the world); raise it to let places fill to what their practices can feed. */
 /** `n` is the floor every world may reach; above it, a world may hold only what its own sites can feed together (their practice-raised capacities), up to `hard`, a guard on the browser's cost and never a fact of the world. Without real tending/herding/channels capacity stays near forage level, so towns cannot be forced. */
+import { FISH } from './native-habitat';
+import { seaHeadroom } from './native-fishing';
 export const POPCAP = { n: 48, hard: 160 };
 export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
@@ -122,7 +124,8 @@ export const capacityOf = (w: NativeCivilization, siteId: string, day: number) =
 /** The living ceiling a world has earned: the sum of its sites' capacities (engine posit), never below POPCAP.n nor above POPCAP.hard. */
 export function popCeiling(w: NativeCivilization, day: number): number {
   const fed = w.sites.reduce((t, s) => t + capacityOf(w, s.id, day), 0);
-  return Math.max(POPCAP.n, Math.min(POPCAP.hard, fed));
+  const base = Math.max(POPCAP.n, Math.min(POPCAP.hard, fed));
+  return FISH.on ? Math.round(base + (POPCAP.hard - base) * Math.min(1, seaHeadroom(w))) : base;
 }
 const clamp = (x: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
 const stateOf = (w: NativeCivilization, p: NativePerson) => { ensureGenome(w, p); p.mood ??= 0; p.health ??= 1; p.store ??= 0; return p as NativePerson & { mood: number; health: number; store: number; genes: number[]; plastic: number[] }; };

@@ -59,5 +59,10 @@ export function fishTry(w: NativeCivilization, p: NativePerson, r: () => number)
 }
 /** What lives in the water comes back toward what the water there can carry. */
 export function stepFish(w: NativeCivilization, tick: number) {
-  if (!FISH.on || tick % 40 || !w.eco) return; for (const s of w.sites) { const e = w.eco.sites[s.id]; if (!e?.fishk) continue; const wa = waterAt(w, s.id); for (const k of Object.keys(e.fishk)) { const c = capK(w, s.id, k, wa); e.fishk[k] = e.fishk[k]! + FISH.RECOVER * (c - e.fishk[k]!); } FSTATS.stock[s.id] = +fishRel(w, s.id).toFixed(2); }
+  if (!FISH.on || tick % 40 || !w.eco) return; for (const s of w.sites) { const e = w.eco.sites[s.id]; if (!e?.fishk) continue; const wa = waterAt(w, s.id); const days = 40 / Math.max(1, w.people.filter(p => p.diedAt === undefined).length), g = 1 - Math.pow(1 - FISH.RECOVER, days); for (const k of Object.keys(e.fishk)) { const c = capK(w, s.id, k, wa); e.fishk[k] = e.fishk[k]! + g * (c - e.fishk[k]!); } FSTATS.stock[s.id] = +fishRel(w, s.id).toFixed(2); }
+}
+
+/** How much more the world can hold because of its seas: the sea's size and richness at its sites, times how much of the stock is still there. Overfished water holds less, so a people that has grown past what its sea can feed shrinks the room it grew into. */
+export function seaHeadroom(w: NativeCivilization): number {
+  if (!FISH.on || FISH.HEADROOM <= 0) return 0; let t = 0, n = 0; for (const s of w.sites) { const wa = waterAt(w, s.id); t += Math.min(1, wa.cap * 1.5) * fishRel(w, s.id); n++; } return n ? FISH.HEADROOM * t / n : 0;
 }
