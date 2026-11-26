@@ -43,6 +43,7 @@ import { ERRAND } from '../src/lib/native-errand';
 import { TASTE } from '../src/lib/native-taste';
 import { CRAFT } from '../src/lib/native-craft';
 import { mapSnapshot } from '../src/lib/native-map';
+import { townAt } from '../src/lib/town-readiness';
 import { DISCOURSE, JEST } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL;
@@ -61,11 +62,12 @@ for (const seed of seeds) {
   const t0 = Date.now();
   let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
   if (w.descent.faults.length) { console.log(`seed ${seed}: faulted, skipped`); continue; }
-  for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
-    if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready) break;
+  for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (ALL ? 96000 : DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
+    if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready && (!ALL || townAt(w))) break;
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
   }
   { const rd = nativeReadiness(w); if (!rd.ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
+  if (ALL && !townAt(w)) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(stampPacked(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
