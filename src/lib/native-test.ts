@@ -5,6 +5,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { gapsOf } from './native-temper';
 import { attuneZ, focusZ } from './native-attune';
 import { skillOf, willOf2 } from './native-switch';
+import { leanOf } from './native-kinship';
 
 export interface Scale { key: string; lo: string; hi: string; read: (w: NativeCivilization, p: NativePerson) => number }
 const b = (p: NativePerson, k: string) => Math.tanh(p.bent?.[k] ?? 0);
@@ -31,6 +32,7 @@ export const SCALES: Scale[] = [
   { key: 'forg', lo: 'grudging', hi: 'forgiving', read: (_w, p) => p.tr?.forg ?? 0 },
   { key: 'spite', lo: 'spiteless', hi: 'spiteful', read: (_w, p) => p.tr?.spite ?? 0 },
   { key: 'cre', lo: 'conventional', hi: 'inventive', read: (_w, p) => p.tr?.cre ?? 0 },
+  { key: 'lean', lo: 'drawn to the other sex', hi: 'drawn to the same sex', read: (w, p) => leanOf(w, p) },
   { key: 'strain', lo: 'at ease', hi: 'strained', read: (_w, p) => p.strain ?? 0 },
 ];
 const med = (xs: number[]) => { const s = [...xs].sort((a, c) => a - c); return s.length ? s[Math.floor(s.length / 2)]! : 0; };

@@ -58,7 +58,14 @@ export const INBREEDING_COST = 0.8;
 /** Births are allowed past a site's capacity by this factor (people do overshoot), so crowding thins stores and hunger sets the limit. SAFETY_CEILING only guards the run's cost. */
 export const OVERSHOOT = 1.4;
 /** Bonds are sex-blind unless this is on: a same-sex pair is chosen as often as any other, and cannot bear. On, they form at SAME times the rate (default off). */
-export const BONDSEX = { on: false, SAME: 0.25 };
+export const BONDSEX = { on: false, TAIL: 0.12, NOISE: 0.15 };
+/** Whom a person is drawn to, 0 (the other sex only) .. 1 (the same sex only), in between both. A founder draws it from the world's seed (most near 0, a minority spread wider, as a population's is); a child takes the mean of her parents' and a small drift, so it runs in families and settles by who bears and who is helped (FERTILE). */
+export function leanOf(w: NativeCivilization, p: NativePerson): number {
+  if (p.orient !== undefined) return p.orient; const seed = w.descent.seed, u = (t: string) => (hash(`${seed}:lean:${p.id}:${t}`) % 10000) / 10000, parents = (p.parentIds ?? []).map(id => w.people.find(q => q.id === id)).filter((q): q is NativePerson => !!q);
+  const base = parents.length ? parents.reduce((t, q) => t + leanOf(w, q), 0) / parents.length + (u('d') - 0.5) * 2 * BONDSEX.NOISE : u('t') < BONDSEX.TAIL ? 0.25 + 0.75 * u('w') : 0.1 * u('n') ** 2;
+  return (p.orient = Math.max(0, Math.min(1, base)));
+}
+const drawn = (w: NativeCivilization, a: NativePerson, b: NativePerson) => { if (a.sex === 'clone' || b.sex === 'clone') return 1; const f = (x: NativePerson) => { const l = leanOf(w, x); return a.sex === b.sex ? l : 1 - 0.5 * l; }; return Math.sqrt(f(a) * f(b)); };
 /** A site's forage is drawn down by those over its capacity: per contact step each person pays DEPLETION × (load − 0.9) from their store when load (living here ÷ capacity) exceeds 0.9. Stores also have a ceiling, so plenty cannot pile up without limit (engine posits). */
 export const DEPLETION = 0.4, STORE_CAP = 8;
 /** Fertility answers conditions (default off): the sparser a place is against what it can feed, the better fed the pair, and the more kin at hand to help mind a child, the likelier a birth and the shorter the rest between; budding likewise.
@@ -174,7 +181,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       open.endedAt = w.ticks;
       w.records.push({ id: `bond-lapsed:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id], step: w.ticks, domain: 'usage', process: 'a bond lapsed', parts: ['tether'], values: { warmth: aff[ab] ?? 0 }, reason: 'Warmth soured between two who had chosen to live among one another.' });
     }
-  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (BONDSEX.on && a.sex === b.sex && a.sex !== 'clone' ? BONDSEX.SAME : 1) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
+  } else if ((aff[ab] ?? 0) >= WARM_AT && (aff[ba] ?? 0) >= WARM_AT && well(a) && well(b) && r() < 0.3 * (0.5 + (socA + socB) / 2) * (BONDSEX.on ? drawn(w, a, b) : 1) * (1 - kinAversion(w, a.id, b.id)) * (fancy(w, a, b) + fancy(w, b, a)) / 2 && court(w, a, b)) {
     const mover = a.store <= b.store ? a : b, stays = mover === a ? b : a, moved = mover.siteId !== stays.siteId ? mover.id : undefined;
     if (moved) { noteMove(mover, 'mate'); mover.siteId = stays.siteId; }
     bonds.push({ a: a.id, b: b.id, tick: w.ticks, siteId: stays.siteId, ...(moved ? { moved } : {}) });
