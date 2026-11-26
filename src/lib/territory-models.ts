@@ -12,7 +12,7 @@ import { meshRock } from './landscape-material';
 type V3 = [number, number, number]; type RGB = [number, number, number];
 export interface PlaceIn { shelter: Shelter; features: string[] }
 export interface FolkIn { id: string; name: string; tx: number; ty: number; home?: Shelter; app?: Appearance; work?: string; /** Draw the already-derived 2D print at this anchor, not another 3D body. */ planar?: boolean; /** the body this world's lineage has (native-bodyplan.ts), and how much of its display and brood organs this person shows; absent: the old human outline */ plan?: BodyPlan; show?: Show; size?: number }
-export interface Models { pos: Float32Array; col: Uint8Array; count: number; people: { id: string; gx: number; gy: number; gz: number; yaw: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
+export interface Models { pos: Float32Array; col: Uint8Array; mv: Float32Array; count: number; people: { id: string; gx: number; gy: number; gz: number; yaw: number }[]; places: { id: string; gx: number; gy: number; gz: number }[] }
 
 export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const rnd = (s: string, i: number) => hash(`${s}#${i}`);
@@ -21,7 +21,7 @@ export const MIN_SEG = 14, MIN_RINGS = 8, MIN_LIMB = 10;
 export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Mesh {
-  pos: number[] = []; col: number[] = []; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
+  pos: number[] = []; col: number[] = []; /** per-vertex motion: anchor x,y,z and kind+phase (0 still, 1 plant sway, 2 roaming beast, 3 ambling person, 4 person at work) — read only by the shader */ mv: number[] = []; motion: [number, number, number, number] = [0, 0, 0, 0]; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
   at(x: number, y: number, z: number, yaw: number, seed: string) { this.ox = x; this.oy = y; this.oz = z; this.yaw = yaw; this.seed = seed; }
   /** Everything above `pivot` leans forward by `pitch` (a person bent to their work); below it, untouched. */
   private w(q: V3): V3 { let p = q; if (this.pitch && q[1] > this.pivot) { const d = q[1] - this.pivot; p = [q[0], this.pivot + Math.cos(this.pitch) * d, q[2] + Math.sin(this.pitch) * d]; } const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
@@ -34,7 +34,7 @@ export class Mesh {
     const ctr = this.w([this.cx, this.cy, this.cz]), mx = (A[0] + B[0] + C[0]) / 3 - ctr[0], my = (A[1] + B[1] + C[1]) / 3 - ctr[1], mz = (A[2] + B[2] + C[2]) / 3 - ctr[2];
     if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; }
     const P = [A, B, C], K = [ca, cb, cc], N = [na, nb, nc];
-    for (let i = 0; i < 3; i++) { const p = P[i]!, k = K[i]!, q = N[i]; let n0 = nx, n1 = ny, n2 = nz; if (q) { const r = this.rot(q), d = r[0] * nx + r[1] * ny + r[2] * nz; if (d > -0.2) { n0 = r[0]; n1 = r[1]; n2 = r[2]; } else { n0 = -r[0]; n1 = -r[1]; n2 = -r[2]; } } this.pos.push(p[0], p[1], p[2], n0, n1, n2); this.col.push(Math.max(0, Math.min(255, k[0])), Math.max(0, Math.min(255, k[1])), Math.max(0, Math.min(255, k[2])), 255); }
+    for (let i = 0; i < 3; i++) { const p = P[i]!, k = K[i]!, q = N[i]; let n0 = nx, n1 = ny, n2 = nz; if (q) { const r = this.rot(q), d = r[0] * nx + r[1] * ny + r[2] * nz; if (d > -0.2) { n0 = r[0]; n1 = r[1]; n2 = r[2]; } else { n0 = -r[0]; n1 = -r[1]; n2 = -r[2]; } } this.pos.push(p[0], p[1], p[2], n0, n1, n2); this.mv.push(this.motion[0], this.motion[1], this.motion[2], this.motion[3]); this.col.push(Math.max(0, Math.min(255, k[0])), Math.max(0, Math.min(255, k[1])), Math.max(0, Math.min(255, k[2])), 255); }
   }
   /** A local direction carried through the same pitch and yaw as the points, normalised. */
   private rot(q: V3): V3 { const d = q; const c = Math.cos(this.yaw), s = Math.sin(this.yaw), r: V3 = [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c], l = Math.hypot(r[0], r[1], r[2]) || 1; return [r[0] / l, r[1] / l, r[2] / l]; }
@@ -217,7 +217,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   }
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
   for (const q of props) {
-    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
+    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.motion = [q.gx, y, q.gz, (q.kind === 'beast' ? 2 : q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft' || q.kind === 'reed' || (q.organism && q.kind !== 'rock') ? 1 : 0) + rnd(q.seed, 77) * 0.98]; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
     if(q.organism) { meshOrganism(m,q.organism,sc,q.lean,q.fruit??true); }
     else if (q.kind === 'tree') {
       // A trunk with a lean, and a canopy of several lumps heaped in tiers: how wide and how many follow how branched the kind is, each lump lighter toward the top, so the light reads in steps.
@@ -246,6 +246,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     else if (q.kind === 'pen') { const R = 3.6 * sc, N = 12; for (let i = 0; i < N; i++) { const a = i * 6.283 / N, b = (i + 1) * 6.283 / N; m.cyl(Math.cos(a) * R, 0, Math.sin(a) * R, 0.16, 0.12, 1.7 * sc, TIMBER, 5); if (i !== 3) m.limb([Math.cos(a) * R, 1.15 * sc, Math.sin(a) * R], [Math.cos(b) * R, 1.15 * sc, Math.sin(b) * R], 0.07, 0.07, TIMBER, 4); } }
     // A beast without retained biology stays unresolved, never a stock dog.
   }
+  m.motion = [0, 0, 0, 0];
   // People stand at their own door, or about the settlement's tile if they have no place of their own.
   const peopleOut: Models['people'] = [], used = new Map<string, number>();
   for (const q of folk) {
@@ -257,9 +258,11 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     if (q.work) { let best: Prop | undefined, bd = 1e9; for (const o of props) if (o.kind === q.work) { const d = Math.hypot(o.gx - gx, o.gz - gz); if (d < bd) { bd = d; best = o; } }
       if (best && bd < 60) { const k = used.get('w:' + best.seed) ?? 0; used.set('w:' + best.seed, k + 1); const a = rnd(q.id, 4) * 6.283 + k * 2.1, r = 2.1 + 0.5 * k; gx = best.gx + Math.cos(a) * r; gz = best.gz + Math.sin(a) * r; yaw = Math.atan2(best.gx - gx, best.gz - gz); bend = q.work === 'post' ? 0.12 : 0.55; } }
     if (!inside(gx, gz)) continue; let y = ground(gx, gz); if (y < sea + 0.2) { const [cx, cz] = home ? [home.gx, home.gz] : tileOf(q); gx = cx + (gx - cx) * 0.4; gz = cz + (gz - cz) * 0.4; y = ground(gx, gz); }
+    m.motion = [gx, y, gz, (bend ? 4 : 3) + rnd(q.id, 78) * 0.98];
     m.at(gx, y, gz, yaw, q.id); shadow(gx, y, gz, 0.9);
     if (!q.planar) { m.at(gx, y, gz, yaw, q.id); m.pitch = bend; m.pivot = 1.5; if (q.plan) creature(m, q.id, q.app, q.plan, q.show ?? { display: 0, investment: 0, female: false }, q.size ?? q.plan.size); else person(m, q.id, q.app); m.pitch = 0; }
     peopleOut.push({ id: q.id, gx, gy: y, gz, yaw });
   }
-  return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), count: m.pos.length / 6, people: peopleOut, places };
+  m.motion = [0, 0, 0, 0];
+  return { pos: Float32Array.from(m.pos), col: Uint8Array.from(m.col), mv: Float32Array.from(m.mv), count: m.pos.length / 6, people: peopleOut, places };
 }

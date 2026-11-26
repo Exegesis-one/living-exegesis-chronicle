@@ -79,7 +79,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
       const k = world ? workOf(world, q.id) : undefined, me = world?.people.find(p=>p.id===q.id), plan = world && me ? personBodyPlanOf(world,me) : undefined;
       const rm = world && me ? reproductiveMorphology(world,me) : null, state = world && me ? portraitState(world,me) : undefined;
       return {...q,...(k?{work:k}:{}),...(plan?{plan,show:{display:rm?.display??0,investment:rm?.investment??0,organ:rm?.organ,care:rm?.care,female:me?.sex==='female',aged:state?.aged??0,...(state?.tool?{tool:state.tool}:{})}}:{})};
-    }), field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count);
+    }), field.ground, t.seaLevel * ZV, field.groundCol, props); scenery.current = props; models.current = mdl; R.setModels(mdl.pos, mdl.col, mdl.count, mdl.mv);
     // First time here: look at where the people are, not at the middle of the map.
     const pts = mdl.people.length ? mdl.people : mdl.places;
     const me = personId ? mdl.people.find(q => q.id === personId) : undefined;
@@ -93,7 +93,7 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     if (ov.width !== Math.round(W * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
-    const view = R.draw(cam, W, H), ctx = ov.getContext('2d'); if (!view || !ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const view = R.draw(cam, W, H, performance.now() / 1000), ctx = ov.getContext('2d'); if (!view || !ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     shapes.current = []; if (!M) return;
     // Where each person and place is on the screen, for tapping; the chosen person is ringed.
     for (const q of M.people) { const head = view.project(q.gx, q.gy + 3, q.gz), foot = view.project(q.gx, q.gy, q.gz); if (!head || !foot || !view.visible(q.gx, q.gz)) continue; shapes.current.push({ id: q.id, kind: 'person', x: head[0], y: head[1], r: Math.max(10, (foot[1] - head[1]) * 0.9) });
@@ -110,6 +110,15 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     }
 
   }, [t, cam, stands, folk, personId, size, field]);
+
+  // Keep the water running and the living things moving: redraw only the land (not the tap targets) about 30 times a second while the page is visible.
+  const camNow = useRef(cam); camNow.current = cam;
+  useEffect(() => {
+    if (!t || typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0, last = 0;
+    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (document.hidden || now - last < 33) return; last = now; const cv = glRef.current, R = renderer.current; if (!cv || !R || !cv.clientWidth) return; R.draw(camNow.current, cv.clientWidth, cv.clientHeight, now / 1000); };
+    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
+  }, [t]);
 
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">

@@ -45,9 +45,15 @@ export function shadeTerritory(t: Territory, COL: Record<string, RGB>): Uint8Arr
   return out;
 }
 
-const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; uniform mat4 vp; uniform vec3 eye; uniform float ol; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
-void main(){ vc=c.rgb; vs=c.a; vn=nr; vw=p; vd=length(p-eye); gl_Position=vp*vec4(p+nr*ol,1.0); gl_Position.z+=ol*6.0; }`;
-const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef;
+const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; attribute vec4 mv; uniform mat4 vp; uniform vec3 eye; uniform float ol; uniform float tm; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
+vec2 rot(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
+void main(){ vec3 q=p; vec3 nn=nr; float k=floor(mv.w+0.001), ph=fract(mv.w)*6.2832;
+  if(k>0.5&&k<1.5){ float h=max(0.0,q.y-mv.y); float sw=(sin(tm*1.4+ph+mv.x*0.07)+0.4*sin(tm*3.1+ph*1.7))*0.018*h*h/(h+3.0); q.x+=sw; q.z+=sw*0.6; }
+  else if(k>1.5&&k<4.5){ // walking things: amble back and forth on an arc about a point beside where they stand, bobbing with each step
+    float R=k<2.5?3.2:1.6, sp=k<2.5?0.32:0.18; float a=k>3.5?0.0:sin(tm*sp+ph)*1.1; vec2 c0=mv.xz+rot(vec2(R,0.0),ph);
+    q.xz=c0+rot(q.xz-c0,a); nn.xz=rot(nn.xz,a); float stp=k>3.5?abs(sin(tm*1.6+ph))*0.06:abs(sin(tm*5.5+ph))*0.11*abs(cos(tm*sp+ph)); q.y+=stp*min(1.0,max(0.0,q.y-mv.y)); }
+  vc=c.rgb; vs=c.a; vn=nn; vw=q; vd=length(q-eye); gl_Position=vp*vec4(q+nn*ol,1.0); gl_Position.z+=ol*6.0; }`;
+const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef; uniform float tm;
 float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 float vn2(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
 void main(){
@@ -55,8 +61,11 @@ void main(){
   vec3 col;
   if(mode>1.5){ float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); gl_FragColor=vec4(mix(vec3(0.10,0.08,0.07),fogc,max(fog*0.9,edge)),1.0); return; }
   if(mode>0.5){ // water: deeper and darker looking straight down, paler and brighter at a glancing angle, with a moving-free ripple of light
-    vec3 v=normalize(eyef-vw); float fr=pow(1.0-clamp(v.y,0.0,1.0),3.0); float rip=vn2(vw.xz*0.9)*0.5+vn2(vw.xz*3.1)*0.25;
-    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30,dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
+    vec3 v=normalize(eyef-vw); float fr=pow(1.0-clamp(v.y,0.0,1.0),3.0); vec2 fl=vn.xz; // the way the water runs here (downhill on its own surface)
+    float p0=fract(tm*0.35), p1=fract(tm*0.35+0.5), wgt=abs(1.0-2.0*p0); vec2 dr=vec2(0.13,0.07)*tm*0.2;
+    float r0=vn2(vw.xz*0.9-fl*p0*2.4+dr)*0.5+vn2(vw.xz*3.1-fl*p0*6.0-dr)*0.25, r1=vn2(vw.xz*0.9-fl*p1*2.4+dr+3.7)*0.5+vn2(vw.xz*3.1-fl*p1*6.0-dr+5.1)*0.25;
+    float rip=mix(r0,r1,wgt)+length(fl)*0.12*(vn2(vw.xz*6.0-fl*tm*3.0)-0.5);
+    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30+0.06*sin(tm*1.3-dp*9.0+vw.x*0.2),dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
     float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
   float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
   float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);
@@ -78,7 +87,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   gl.useProgram(prog);
   const loc = (n: string) => gl.getAttribLocation(prog, n), U = (n: string) => gl.getUniformLocation(prog, n);
   const fogc: RGB = [0.84, 0.89, 0.94];
-  let models: { pos: WebGLBuffer; col: WebGLBuffer; count: number } | null = null;
+  let models: { pos: WebGLBuffer; col: WebGLBuffer; mv: WebGLBuffer; count: number } | null = null;
   let modelMesh=new Float32Array();
   let geo: { pos: WebGLBuffer; col: WebGLBuffer; idx: WebGLBuffer; count: number; water: WebGLBuffer; wcol: WebGLBuffer; n: number; sea: number; h: Float32Array } | null = null;
 
@@ -93,16 +102,20 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     // The water is a surface over the same grid: where there is water it stands at its own height (sea level, or the level of the river or pool), and its depth over the ground is carried to the shader; where there is none it lies below the ground, out of sight.
     const sea = t.seaLevel * ZV, wp = new Float32Array(n * n * 6), wc = new Uint8Array(n * n * 4);
     for (let k = 0; k < n * n; k++) { const w = t.water[k]!, wet = !Number.isNaN(w), d = wet ? Math.max(0, (w - h[k]!) * ZV) : 0; wp[k * 6] = k % n; wp[k * 6 + 1] = wet ? w * ZV : h[k]! * ZV - 3; wp[k * 6 + 2] = Math.floor(k / n); wp[k * 6 + 4] = 1; wc[k * 4 + 3] = Math.min(255, Math.round(d * 36)); }
+    // Which way the water runs: down the slope of its own surface, so rivers carry their ripples downstream and still water barely drifts.
+    const fx0 = new Float32Array(n * n), fz0 = new Float32Array(n * n), W = (i: number, j: number, k0: number) => { const kk = Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i)), w = t.water[kk]!; return Number.isNaN(w) ? t.water[k0]! : w; };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (Number.isNaN(t.water[k]!) || t.sea[k]) continue; const gx = W(i - 1, j, k) - W(i + 1, j, k), gz = W(i, j - 1, k) - W(i, j + 1, k), l = Math.hypot(gx, gz); if (l < 1e-7) continue; const sp = t.river[k] ? 1 : 0.25; fx0[k] = gx / l * sp; fz0[k] = gz / l * sp; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; let ax = 0, az = 0, c = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = i + u, y = j + v; if (x < 0 || y < 0 || x >= n || y >= n) continue; const kk = y * n + x; ax += fx0[kk]!; az += fz0[kk]!; c++; } wp[k * 6 + 3] = ax / c; wp[k * 6 + 5] = az / c; }
     if (geo) { gl.deleteBuffer(geo.pos); gl.deleteBuffer(geo.col); gl.deleteBuffer(geo.idx); gl.deleteBuffer(geo.water); gl.deleteBuffer(geo.wcol); }
     geo = { pos: mk(gl.ARRAY_BUFFER, pos), col: mk(gl.ARRAY_BUFFER, colours), idx: mk(gl.ELEMENT_ARRAY_BUFFER, idx), count: idx.length, water: mk(gl.ARRAY_BUFFER, wp), wcol: mk(gl.ARRAY_BUFFER, wc), n, sea, h: Float32Array.from(h) };
   };
 
-  const setModels = (pos: Float32Array, col: Uint8Array, count: number) => {
+  const setModels = (pos: Float32Array, col: Uint8Array, count: number, mv?: Float32Array) => {
     modelMesh=Float32Array.from(pos);
-    if (models) { gl.deleteBuffer(models.pos); gl.deleteBuffer(models.col); models = null; } if (!count) return;
-    const a = gl.createBuffer()!, b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, a); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW); models = { pos: a, col: b, count };
+    if (models) { gl.deleteBuffer(models.pos); gl.deleteBuffer(models.col); gl.deleteBuffer(models.mv); models = null; } if (!count) return;
+    const a = gl.createBuffer()!, b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, a); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW); const mb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, mv && mv.length === count * 4 ? mv : new Float32Array(count * 4), gl.STATIC_DRAW); models = { pos: a, col: b, mv: mb, count };
   };
-  const draw = (cam: Cam, cssW: number, cssH: number): View | null => {
+  const draw = (cam: Cam, cssW: number, cssH: number, time = 0): View | null => {
     if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
     const heights=geo.h, groundAt = (x:number,z:number)=>terrainHeight(n,heights,x,z,ZV);
     const rig=terrainCameraRig(cam,n,groundAt),{eyeX,eyeY,eyeZ}=rig;
@@ -115,12 +128,12 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95)*(cam.standing?Math.max(.65,Math.min(2.3,34/cam.dist)):1), near = .15, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const vp = mul(proj, view);
     gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half);
-    const p = loc('p'), nr = loc('nr'), c = loc('c'); gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
+    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half); gl.uniform1f(U('tm'), time % 3600);
+    const p = loc('p'), nr = loc('nr'), c = loc('c'), mvl = loc('mv'); if (mvl >= 0) { gl.disableVertexAttribArray(mvl); gl.vertexAttrib4f(mvl, 0, 0, 0, 0); } gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
     gl.uniform1f(U('ol'), 0); gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
-    if (models) { gl.uniform1f(U('mode'), 2); gl.uniform1f(U('ol'), 0.05); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, models.count); gl.uniform1f(U('ol'), 0); }
-    if (models) { gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, models.count); }
+    if (models) { gl.uniform1f(U('mode'), 2); gl.uniform1f(U('ol'), 0.05); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); if (mvl >= 0) { gl.enableVertexAttribArray(mvl); gl.bindBuffer(gl.ARRAY_BUFFER, models.mv); gl.vertexAttribPointer(mvl, 4, gl.FLOAT, false, 0, 0); } gl.drawArrays(gl.TRIANGLES, 0, models.count); if (mvl >= 0) { gl.disableVertexAttribArray(mvl); gl.vertexAttrib4f(mvl, 0, 0, 0, 0); } gl.uniform1f(U('ol'), 0); }
+    if (models) { gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, models.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, models.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); if (mvl >= 0) { gl.enableVertexAttribArray(mvl); gl.bindBuffer(gl.ARRAY_BUFFER, models.mv); gl.vertexAttribPointer(mvl, 4, gl.FLOAT, false, 0, 0); } gl.drawArrays(gl.TRIANGLES, 0, models.count); if (mvl >= 0) { gl.disableVertexAttribArray(mvl); gl.vertexAttrib4f(mvl, 0, 0, 0, 0); } }
     // the water, over it
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U('mode'), 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.water); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, geo.wcol); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
