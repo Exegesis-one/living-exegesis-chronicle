@@ -60,12 +60,20 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour;
 }
 const WATER = (m: WorldMap, i: number) => !!(m.sea[i] || m.river[i]);
+/** How hard the prevailing wind reaches a place: it falls off with what stands upwind (woods, higher ground) and rises with open water upwind and with standing proud of the land around. */
+function windAt(m: WorldMap, tx: number, ty: number): number {
+  const d = m.climate.dir, h0 = m.height[ty * m.w + tx] ?? 0; let block = 0, sea = 0, n = 0, around = 0, na = 0;
+  for (let k = 1; k <= 8; k++) { const x = Math.round(tx - d.x * k), y = Math.round(ty - d.y * k); if (x < 0 || y < 0 || x >= m.w || y >= m.h) break; const j = y * m.w + x; n++; if (m.sea[j]) sea++; else if (WOODED.has(coverAt(m, j))) block += 1 / (1 + 0.15 * k); else if ((m.height[j] ?? 0) > h0 + 0.03) block += 1 / (1 + 0.1 * k); }
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; around += m.height[y * m.w + x] ?? 0; na++; }
+  const proud = na ? Math.max(0, h0 - around / na) : 0, shelter = n ? Math.min(1, block / Math.max(1, n * 0.5)) : 0, fetch = n ? sea / n : 0;
+  return c01(0.15 + 0.55 * (1 - shelter) + 0.25 * fetch + 3 * proud);
+}
 /** What a place asks of its builders, read from the map around her tile. */
 export function problemsAt(m: WorldMap, tx: number, ty: number): Record<string, number> {
   const i = ty * m.w + tx, rain = m.rain[i] ?? 0.3, temp = m.temp[i] ?? 0.5; let river = 99, sea = 99, grav = 0, n = 0, slope = 0, open = 0;
   for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const j = y * m.w + x, d = Math.max(Math.abs(dx), Math.abs(dy)); if (m.river[j]) river = Math.min(river, d); if (m.sea[j]) sea = Math.min(sea, d); if (d <= 2) { n++; if (LAYERS[m.strata[j]!] === 'gravel') grav++; slope = Math.max(slope, Math.abs((m.height[j] ?? 0) - (m.height[i] ?? 0))); if (!WOODED.has(coverAt(m, j))) open++; } }
   const wet = c01(rain * 1.2), flood = c01(river <= 2 || sea <= 2 ? 0.7 : (m.wet[i] ?? 0) > 0.7 ? 0.5 : (m.wet[i] ?? 0) * 0.3), gravF = n ? grav / n : 0, near = Math.min(river, sea);
-  return { wet, cold: c01(1 - temp * 1.2), heat: c01((temp - 0.55) * 2.2), wind: c01(0.2 + 0.5 * (n ? open / n : 0) + 0.5 * (m.height[i] ?? 0)), flood, mud: c01(wet * (1 - gravF)), steep: c01(slope * 10), load: 0.5, gap: near <= 4 ? c01(0.3 + 0.1 * (4 - near)) : 0, water: near <= 4 ? c01(0.5 + 0.1 * (4 - near)) : 0, rough: near <= 4 ? c01(0.3 + 0.4 * (m.height[i] ?? 0) + 0.3 * (n ? open / n : 0)) : 0, rub: 0.5 };
+  return { wet, cold: c01(1 - temp * 1.2), heat: c01((temp - 0.55) * 2.2), wind: windAt(m, tx, ty), flood, mud: c01(wet * (1 - gravF)), steep: c01(slope * 10), load: 0.5, gap: near <= 4 ? c01(0.3 + 0.1 * (4 - near)) : 0, water: near <= 4 ? c01(0.5 + 0.1 * (4 - near)) : 0, rough: near <= 4 ? c01(0.3 + 0.4 * (m.height[i] ?? 0) + 0.3 * (n ? open / n : 0)) : 0, rub: 0.5 };
 }
 /** What can be had at a place for building: the ground's own, snow where it is cold, hide where there is hunting, reed by water, earth and gravel. */
 function stuffAt(w: NativeCivilization, m: WorldMap, tx: number, ty: number, here: NativePerson[]): string[] {
