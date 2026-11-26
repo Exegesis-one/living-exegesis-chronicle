@@ -83,6 +83,7 @@ const ledOf = (w: NativeCivilization, id: string): Ledger => { const all = LED.g
 export function noteHunt(w: NativeCivilization, site: string, o: { escaped: boolean; hurt: boolean; mob: number; size: number; seen: number }) { if (!TECH.on) return; const l = ledOf(w, site); l.h++; if (o.escaped) l.esc++; if (o.hurt) l.hurt++; l.mob += o.mob; l.size += o.size; l.seen += o.seen; }
 export function noteGather(w: NativeCivilization, site: string, o: { miss: boolean; sick: boolean }) { if (!TECH.on) return; const l = ledOf(w, site); l.g++; if (o.miss) l.miss++; if (o.sick) l.sick++; }
 const PRS = new WeakMap<object, Record<string, Record<string, number>>>();
+export const probsOf = (w: NativeCivilization) => PRS.get(w) ?? {};
 /** How well her best way of this kind answers what this place has actually put in her way (0 if she has none or craft is off). */
 export function kitOf(w: NativeCivilization, p: NativePerson, d: Domain): number { if (!TECH.on || !p.tech?.length) return 0; const pr = PRS.get(w)?.[p.siteId]; if (!pr) return 0; return best(p, d, pr)?.f ?? 0; }
 /** What a place asks of its builders, read from the map around her tile. */
