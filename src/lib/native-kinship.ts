@@ -89,7 +89,8 @@ export const DEPLETION = 0.4, STORE_CAP = 8;
 export const FERTILE = { on: false, DENSITY: 1.5, SURPLUS: 1, HELP: 0.3, REFRAC: 0.5 };
 export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
 /** The most living people a run allows (a guard on the run's cost, not a fact of the world); raise it to let places fill to what their practices can feed. */
-export const POPCAP = { n: 48 };
+/** `n` is the floor every world may reach; above it, a world may hold only what its own sites can feed together (their practice-raised capacities), up to `hard`, a guard on the browser's cost and never a fact of the world. Without real tending/herding/channels capacity stays near forage level, so towns cannot be forced. */
+export const POPCAP = { n: 48, hard: 160 };
 export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
 const unit = (seed: number, tag: string) => (hash(`${seed}:${tag}`) % 10000) / 10000;
@@ -118,6 +119,11 @@ export function richness(w: NativeCivilization, siteId: string): number {
 export const HOLDS = { on: false, GAIN: { tending: 0.35, herding: 0.3, channel: 0.2, well: 0.15, seep: 0.1, vessel: 0.1, trapping: 0.15, float: 0.2, fire: 0.1, filter: 0.05 } as Record<string, number> };
 const held = (w: NativeCivilization, siteId: string) => HOLDS.on ? 1 + Object.entries(HOLDS.GAIN).reduce((t, [k, g]) => t + (hasAccess(w, siteId, k as never) ? g : 0), 0) : 1;
 export const capacityOf = (w: NativeCivilization, siteId: string, day: number) => Math.max(2, Math.round((2 + 4 * richness(w, siteId)) * (1 + 0.4 * weatherOf(w, siteId, day)) * held(w, siteId)));
+/** The living ceiling a world has earned: the sum of its sites' capacities (engine posit), never below POPCAP.n nor above POPCAP.hard. */
+export function popCeiling(w: NativeCivilization, day: number): number {
+  const fed = w.sites.reduce((t, s) => t + capacityOf(w, s.id, day), 0);
+  return Math.max(POPCAP.n, Math.min(POPCAP.hard, fed));
+}
 const clamp = (x: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
 const stateOf = (w: NativeCivilization, p: NativePerson) => { ensureGenome(w, p); p.mood ??= 0; p.health ??= 1; p.store ??= 0; return p as NativePerson & { mood: number; health: number; store: number; genes: number[]; plastic: number[] }; };
 
@@ -204,7 +210,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     w.records.push({ id: `bond:${a.id}:${b.id}:${w.ticks}`, parents: [a.id, b.id, e.id], step: w.ticks, domain: 'usage', process: 'two chose to live among one another', parts: ['tether'], values: { warmth: Math.min(aff[ab] ?? 0, aff[ba] ?? 0), mood: (a.mood + b.mood) / 2, attractionA, attractionB },
       reason: 'Kin are made by choice: after contacts that went well on days that were good, two decided to live at one site.' });
   }
-  if (liv.length >= POPCAP.n) return;
+  if (liv.length >= popCeiling(w, day)) return;
   const fertile = (ps: (typeof a)[]) => { if (!FERTILE.on) return 1; const sid = ps[0]!.siteId, load = Math.min(1, here(sid) / Math.max(1, capacityOf(w, sid, day))), fed = Math.min(1, ps.reduce((t, p) => t + p.store, 0) / ps.length / 2), kin = Math.min(2, liv.filter(q => q.siteId === sid && !(ps as NativePerson[]).includes(q) && ps.some(p => q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(id => q.parentIds?.includes(id)))).length); return (1 + FERTILE.DENSITY * (1 - load)) * (1 + FERTILE.SURPLUS * fed) * (1 + FERTILE.HELP * kin); };
   const idle = (p: typeof a) => !p.lastBirth || w.ticks - p.lastBirth > REFRACTORY * (FERTILE.on ? 1 - FERTILE.REFRAC * Math.min(1, p.store / 2) : 1);
   const room = (siteId: string) => here(siteId) < capacityOf(w, siteId, day) * OVERSHOOT;

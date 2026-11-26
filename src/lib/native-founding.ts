@@ -10,7 +10,7 @@ import { mapOf } from './native-map';
 
 /** instrument: where each SETTLE founding went and why */
 export const FOUNDED: { tick: number; id: string; from: string; tx: number; ty: number; score: number; needs: Record<string, number>; afford: Record<string, number>; parentAfford: Record<string, number> }[] = [];
-export const FOUNDING_EVERY = 256, MAX_SITES = 9, CROWDING = 1.3;
+export const FOUNDING_EVERY = 256, MAX_SITES = 16, CROWDING = 1.3;
 
 /** Called once per tick; acts only on the founding cadence. Mutates the working copy `w`. */
 export function foundDaughterSites(w: NativeCivilization, ctx: LexiconContext) {
