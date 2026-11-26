@@ -19,16 +19,16 @@ import { ringOnce } from './native-greed';
 import { hazardsOf, legKey } from './native-trails';
 import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
+export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
 export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
-export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack';
+export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack' | 'hunt' | 'gather';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number }
-const DOMAINS: Domain[] = ['dwell', 'road', 'span', 'boat', 'tack'];
-const FORMS: Record<Domain, string[]> = { dwell: ['pitch', 'thick', 'raise'], road: ['camber', 'bed', 'width'], span: ['length', 'support', 'deck'], boat: ['length', 'beam', 'freeboard', 'seal'], tack: ['pad', 'girth', 'frame'] };
-const PROBS: Record<Domain, string[]> = { dwell: ['wet', 'cold', 'heat', 'wind', 'flood'], road: ['mud', 'steep', 'load'], span: ['gap', 'flood', 'load'], boat: ['water', 'rough', 'haul'], tack: ['load', 'rub', 'steep'] };
+const DOMAINS: Domain[] = ['dwell', 'road', 'span', 'boat', 'tack', 'hunt', 'gather'];
+const FORMS: Record<Domain, string[]> = { dwell: ['pitch', 'thick', 'raise'], road: ['camber', 'bed', 'width'], span: ['length', 'support', 'deck'], boat: ['length', 'beam', 'freeboard', 'seal'], tack: ['pad', 'girth', 'frame'], hunt: ['reach', 'edge', 'set'], gather: ['reach', 'hold', 'sort'] };
+const PROBS: Record<Domain, string[]> = { dwell: ['wet', 'cold', 'heat', 'wind', 'flood'], road: ['mud', 'steep', 'load'], span: ['gap', 'flood', 'load'], boat: ['water', 'rough', 'haul'], tack: ['load', 'rub', 'steep'], hunt: ['flee', 'fierce', 'thin'], gather: ['hidden', 'toxic'] };
 /** What a boat-maker who has met a failure tries to mend, as she reads it: a form and which way (+1 more of it). The better she reads her trouble, the likelier she mends the right thing the right way; otherwise she fumbles as ever. */
 const MEND: Record<string, [string, number][]> = { capsized: [['beam', 1], ['freeboard', -1]], swamped: [['freeboard', 1], ['length', 1]], leaked: [['seal', 1]], sank: [['freeboard', 1], ['length', 1], ['beam', 1]] };
-const DOM_RATE: Record<Domain, number> = { dwell: 1, road: 0.3, span: 0.25, boat: 0.3, tack: 0.3 };
+const DOM_RATE: Record<Domain, number> = { dwell: 1, road: 0.3, span: 0.25, boat: 0.3, tack: 0.3, hunt: 0.6, gather: 0.6 };
 interface Mat { insul: number; dry: number; strong: number; mass: number; float: number; flex: number }
 const MAT: Record<string, Mat> = {
   wood: { insul: 0.5, dry: 0.55, strong: 0.6, mass: 0.4, float: 0.8, flex: 0.6 }, stone: { insul: 0.35, dry: 0.9, strong: 0.95, mass: 0.95, float: 0, flex: 0 }, clay: { insul: 0.55, dry: 0.5, strong: 0.55, mass: 0.8, float: 0, flex: 0.1 },
@@ -36,12 +36,14 @@ const MAT: Record<string, Mat> = {
   earth: { insul: 0.8, dry: 0.3, strong: 0.45, mass: 0.9, float: 0, flex: 0 }, snow: { insul: 0.85, dry: 0.7, strong: 0.5, mass: 0.6, float: 0, flex: 0 }, gravel: { insul: 0.2, dry: 0.9, strong: 0.7, mass: 0.8, float: 0, flex: 0 }, reed: { insul: 0.5, dry: 0.4, strong: 0.3, mass: 0.1, float: 0.9, flex: 0.8 },
 };
 /** Methods: which materials they take, how strong a thing they make, how much labour, what tool they need (edge = a cutting edge, bind = a way to bind or weave), and, for spans, how far they reach. */
-interface Meth { mats: string[]; k: number; labour: number; needs?: 'edge' | 'bind' | 'both'; reach?: number }
+interface Meth { mats: string[]; k: number; labour: number; needs?: 'edge' | 'bind' | 'both'; reach?: number; pas?: number; proc?: number }
 const METH: Record<Domain, Record<string, Meth>> = {
   dwell: { stack: { mats: ['stone', 'clay', 'earth', 'snow'], k: 1, labour: 0.8 }, post: { mats: ['wood', 'thatch', 'hide', 'fibre'], k: 0.8, labour: 0.6, needs: 'edge' }, weave: { mats: ['thatch', 'fibre', 'wood', 'clay', 'reed'], k: 0.6, labour: 0.5, needs: 'bind' }, pack: { mats: ['earth', 'clay', 'stone'], k: 0.7, labour: 0.5 }, hang: { mats: ['hide', 'fibre'], k: 0.4, labour: 0.2, needs: 'bind' }, pile: { mats: ['wood', 'stone', 'thatch', 'earth'], k: 0.35, labour: 0.2 } },
   road: { pack: { mats: ['earth', 'gravel', 'clay'], k: 0.5, labour: 0.3 }, pave: { mats: ['stone', 'gravel'], k: 1, labour: 0.9, needs: 'edge' }, log: { mats: ['wood'], k: 0.6, labour: 0.6, needs: 'edge' } },
   span: { lay: { mats: ['wood', 'stone'], k: 0.7, labour: 0.3, reach: 0.3 }, beam: { mats: ['wood', 'stone'], k: 0.8, labour: 0.5, needs: 'edge', reach: 0.5 }, arch: { mats: ['stone'], k: 1, labour: 0.9, needs: 'edge', reach: 1 }, hang: { mats: ['fibre', 'reed', 'wood'], k: 0.6, labour: 0.6, needs: 'bind', reach: 0.8 }, steps: { mats: ['stone'], k: 0.6, labour: 0.4, reach: 0.2 } },
   boat: { bundle: { mats: ['reed', 'fibre'], k: 0.3, labour: 0.3, needs: 'bind' }, hollow: { mats: ['wood'], k: 0.7, labour: 0.7, needs: 'edge' }, skin: { mats: ['hide'], k: 0.5, labour: 0.6, needs: 'both' }, plank: { mats: ['wood'], k: 0.9, labour: 0.9, needs: 'both' }, raft: { mats: ['wood', 'reed'], k: 0.5, labour: 0.3, needs: 'bind' } },
+  hunt: { spear: { mats: ['wood'], k: 0.7, labour: 0.4, needs: 'edge', reach: 0.45 }, throw: { mats: ['wood', 'stone'], k: 0.5, labour: 0.3, reach: 0.8 }, club: { mats: ['wood', 'stone'], k: 0.6, labour: 0.15, reach: 0.1 }, snare: { mats: ['fibre', 'hide'], k: 0.4, labour: 0.3, needs: 'bind', pas: 0.8 }, net: { mats: ['fibre'], k: 0.45, labour: 0.7, needs: 'bind', reach: 0.15, pas: 0.7 }, pit: { mats: ['earth'], k: 0.5, labour: 0.8, pas: 0.9 } },
+  gather: { stick: { mats: ['wood'], k: 0.5, labour: 0.15, reach: 0.4 }, hook: { mats: ['wood', 'stone'], k: 0.6, labour: 0.35, needs: 'edge', reach: 0.9 }, basket: { mats: ['reed', 'thatch', 'fibre'], k: 0.4, labour: 0.5, needs: 'bind', reach: 0.1 }, pot: { mats: ['clay'], k: 0.6, labour: 0.6, proc: 1, reach: 0 }, press: { mats: ['stone', 'wood'], k: 0.5, labour: 0.4, proc: 0.6, reach: 0.1 } },
   tack: { pad: { mats: ['hide', 'fibre'], k: 0.4, labour: 0.2 }, frame: { mats: ['wood', 'hide'], k: 0.8, labour: 0.7, needs: 'edge' }, strap: { mats: ['hide', 'fibre'], k: 0.6, labour: 0.4, needs: 'bind' } },
 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -58,6 +60,8 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   else if (d === 'road') { sat['mud'] = m.dry * (0.4 + 0.6 * F('camber')) * (0.4 + 0.6 * F('bed')); sat['steep'] = m.strong * (0.4 + 0.6 * F('bed')) * (1 - 0.4 * F('width')); sat['load'] = m.strong * (0.5 + 0.5 * F('bed')) * (0.5 + 0.5 * F('width')); }
   else if (d === 'span') { const cap = m.strong * (me.reach ?? 0.3) * (0.4 + 0.6 * F('support')) * (0.5 + 0.5 * F('length')); sat['gap'] = c01(cap / (0.15 + (pr['gap'] ?? 0.3))); sat['flood'] = 0.2 + 0.8 * F('deck'); sat['load'] = m.strong * (0.5 + 0.5 * F('support')); }
   else if (d === 'boat') { const h = hullOf(t.material, t.method, F, pr); if (h) { sat['water'] = (1 - h.pSink) * (1 - h.pFill * h.seamShare); sat['rough'] = (1 - h.pCap) * (1 - h.pFill * (1 - h.seamShare)); sat['haul'] = (1 - h.pSink) * c01(h.speed / 3.5) * (1 - h.wash); } }
+  else if (d === 'hunt') { const rch = me.reach ?? 0, pas = me.pas ?? 0, kill = 0.55 + 0.45 * F('edge') * (0.5 + 0.5 * m.strong); sat['flee'] = c01(0.15 + 0.6 * rch * (0.4 + 0.6 * F('reach')) + 0.65 * pas * (0.4 + 0.6 * F('set'))) * kill; sat['fierce'] = c01(0.1 + 0.7 * rch * (0.5 + 0.5 * F('reach')) + 0.6 * pas) * kill; sat['thin'] = c01(0.2 + 0.7 * pas * (0.5 + 0.5 * F('set')) + 0.1 * rch) * kill; }
+  else if (d === 'gather') { const rch = me.reach ?? 0, prc = me.proc ?? 0; sat['hidden'] = c01(0.2 + 0.75 * rch * (0.4 + 0.6 * F('reach')) + 0.25 * F('hold') * (me.mats.includes('reed') ? 1 : 0.4)); sat['toxic'] = c01(0.12 + 0.85 * prc * (0.4 + 0.6 * F('sort'))); }
   else { sat['load'] = m.strong * (0.4 + 0.6 * F('frame')) * (0.5 + 0.5 * F('girth')); sat['rub'] = F('pad') * (0.4 + 0.6 * m.flex); sat['steep'] = F('girth') * (0.5 + 0.5 * F('frame')); }
   let num = 0, den = 0; for (const k of PROBS[d]) { const i = pr[k] ?? 0; num += i * c01(sat[k] ?? 0); den += i; }
   const answer = den > 0 ? num / den : 0.5, durable = c01(m.strong * me.k), labour = 1 - 0.15 * me.labour * (0.4 + 0.6 * (d === 'boat' ? F('length') + F('seal') + F('beam') : F('thick') + F('bed') + F('length')) / 3);
@@ -72,6 +76,15 @@ function windAt(m: WorldMap, tx: number, ty: number): number {
   const proud = na ? Math.max(0, h0 - around / na) : 0, shelter = n ? Math.min(1, block / Math.max(1, n * 0.5)) : 0, fetch = n ? sea / n : 0;
   return c01(0.15 + 0.55 * (1 - shelter) + 0.25 * fetch + 3 * proud);
 }
+/** What hunting and gathering have actually run into at a place, kept as running tallies that fade (the ecology reports each outcome). Problems are read from these: nobody is told what is hard. */
+export interface Ledger { h: number; esc: number; hurt: number; mob: number; size: number; seen: number; g: number; miss: number; sick: number }
+const LED = new WeakMap<object, Record<string, Ledger>>();
+const ledOf = (w: NativeCivilization, id: string): Ledger => { const all = LED.get(w) ?? LED.set(w, {}).get(w)!; return all[id] ??= { h: 0, esc: 0, hurt: 0, mob: 0, size: 0, seen: 0, g: 0, miss: 0, sick: 0 }; };
+export function noteHunt(w: NativeCivilization, site: string, o: { escaped: boolean; hurt: boolean; mob: number; size: number; seen: number }) { if (!TECH.on) return; const l = ledOf(w, site); l.h++; if (o.escaped) l.esc++; if (o.hurt) l.hurt++; l.mob += o.mob; l.size += o.size; l.seen += o.seen; }
+export function noteGather(w: NativeCivilization, site: string, o: { miss: boolean; sick: boolean }) { if (!TECH.on) return; const l = ledOf(w, site); l.g++; if (o.miss) l.miss++; if (o.sick) l.sick++; }
+const PRS = new WeakMap<object, Record<string, Record<string, number>>>();
+/** How well her best way of this kind answers what this place has actually put in her way (0 if she has none or craft is off). */
+export function kitOf(w: NativeCivilization, p: NativePerson, d: Domain): number { if (!TECH.on || !p.tech?.length) return 0; const pr = PRS.get(w)?.[p.siteId]; if (!pr) return 0; return best(p, d, pr)?.f ?? 0; }
 /** What a place asks of its builders, read from the map around her tile. */
 export function problemsAt(m: WorldMap, tx: number, ty: number): Record<string, number> {
   const i = ty * m.w + tx, rain = m.rain[i] ?? 0.3, temp = m.temp[i] ?? 0.5; let river = 99, sea = 99, grav = 0, n = 0, slope = 0, open = 0;
@@ -91,7 +104,7 @@ export function legWater(w: NativeCivilization, a: string, b: string): Record<st
   c.set(key, out); return out;
 }
 
-const FORMW: Record<string, [string, string]> = { pitch: ['flat-roofed', 'steep-roofed'], thick: ['thin-walled', 'thick-walled'], raise: ['set low', 'raised off the ground'], camber: ['flat', 'crowned'], bed: ['shallow-bedded', 'deep-bedded'], width: ['narrow', 'broad'], length: ['short', 'long'], support: ['unpropped', 'well propped'], deck: ['low-decked', 'high-decked'], beam: ['narrow in the beam', 'broad in the beam'], freeboard: ['low-sided', 'high-sided'], seal: ['left unsealed at the seams', 'sealed at every seam'], pad: ['thinly padded', 'thickly padded'], girth: ['slack', 'tight-girthed'], frame: ['soft-framed', 'stiff-framed'] };
+const FORMW: Record<string, [string, string]> = { pitch: ['flat-roofed', 'steep-roofed'], thick: ['thin-walled', 'thick-walled'], raise: ['set low', 'raised off the ground'], camber: ['flat', 'crowned'], bed: ['shallow-bedded', 'deep-bedded'], width: ['narrow', 'broad'], length: ['short', 'long'], support: ['unpropped', 'well propped'], deck: ['low-decked', 'high-decked'], beam: ['narrow in the beam', 'broad in the beam'], freeboard: ['low-sided', 'high-sided'], seal: ['left unsealed at the seams', 'sealed at every seam'], reach: ['short-reached', 'long-reached'], edge: ['blunt', 'keen-edged'], set: ['held in the hand', 'set to work unattended'], hold: ['small', 'deep'], sort: ['unsorted', 'carefully sorted'], pad: ['thinly padded', 'thickly padded'], girth: ['slack', 'tight-girthed'], frame: ['soft-framed', 'stiff-framed'] };
 const MISH: Record<string, string[]> = { sank: ['went down with it and came ashore with nothing', 'watched it fill and go under, and swam'], capsized: ['was rolled out of it by the water', 'went over in it, too narrow for that sea'], leaked: ['bailed the whole way, for it let the water in at the seams', 'crossed half sunk, with it weeping at every join'], swamped: ['took the sea over its side until it sat too low', 'shipped the waves and was lucky to land'] };
 /** What she can say of her craft, from what is true of it: what she made and against what, what shape it ended in, whose way it was, how it serves, and what the water did to her. */
 export function craftLines(w: NativeCivilization, p: NativePerson, pick: (k: string, n: number) => number): { id: string; text: string }[] {
@@ -132,10 +145,12 @@ const nameOf = (t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>) => {
   if (d === 'road') return `${{ pack: 'beaten', pave: 'paved', log: 'log-laid' }[t.method]} ${F('camber') > 0.6 ? 'crowned ' : ''}${mat === 'gravel' || mat === 'earth' ? '' : mat + ' '}road`.replace('  ', ' ');
   if (d === 'span') return `${{ lay: 'laid', beam: 'beamed', arch: 'arched', hang: 'hung', steps: 'stepping-stone' }[t.method]} ${mat} ${t.method === 'steps' ? 'crossing' : 'bridge'}`;
   if (d === 'boat') return `${mat} ${{ bundle: 'bundle-boat', hollow: 'dugout', skin: 'skin boat', plank: 'plank boat', raft: 'raft' }[t.method]}`;
+  if (d === 'hunt') return `${F('edge') > 0.7 ? 'keen ' : F('reach') > 0.7 && ['spear', 'throw'].includes(t.method) ? 'long ' : ''}${mat === 'earth' ? '' : mat + ' '}${{ spear: 'spear', throw: 'throwing stick', club: 'club', snare: 'snare', net: 'net', pit: 'pit-trap' }[t.method]}`;
+  if (d === 'gather') return `${mat} ${{ stick: 'digging stick', hook: 'reaching hook', basket: 'basket', pot: 'cooking pot', press: 'pressing stone' }[t.method]}`;
   return `${{ pad: 'padded', frame: 'framed', strap: 'strapped' }[t.method]} ${mat} saddle`;
 };
-const NOUN: Record<Domain, string> = { dwell: 'a way of building', road: 'a way of making roads', span: 'a way of crossing water', boat: 'a way of making boats', tack: 'a way of fitting a beast to a load' };
-const AGAINST: Record<string, string> = { wet: 'the rain', cold: 'the cold', heat: 'the heat', wind: 'the wind', flood: 'the flood water', mud: 'the mud', steep: 'the steep ground', load: 'the weight', haul: 'the long haul', gap: 'the river', water: 'the water', rough: 'the rough water', rub: 'the chafing' };
+const NOUN: Record<Domain, string> = { hunt: 'a way of taking game', gather: 'a way of gathering', dwell: 'a way of building', road: 'a way of making roads', span: 'a way of crossing water', boat: 'a way of making boats', tack: 'a way of fitting a beast to a load' };
+const AGAINST: Record<string, string> = { wet: 'the rain', cold: 'the cold', heat: 'the heat', wind: 'the wind', flood: 'the flood water', mud: 'the mud', steep: 'the steep ground', load: 'the weight', haul: 'the long haul', gap: 'the river', water: 'the water', rough: 'the rough water', rub: 'the chafing', flee: 'the game that runs', fierce: 'the beast that turns', thin: 'the thin game', hidden: 'the food out of reach', toxic: 'the food that sickens' };
 export const techNoun = (d: string) => NOUN[d as Domain] ?? 'a way of working';
 export const againstWord = (k: string) => AGAINST[k] ?? 'the trouble';
 const note = (p: NativePerson, tick: number, kind: string, src: string, obj: string, withId?: string) => { ringOnce(p, tick, kind, withId ?? p.id); const r = p.dayRing; const x = r?.[r.length - 1]; if (x && x.kind === kind && x.t === tick) { x.src = src; x.obj = obj; } TSTATS.said[kind] = (TSTATS.said[kind] ?? 0) + 1; };
@@ -151,7 +166,8 @@ const draw = (w: NativeCivilization, p: NativePerson, d: Domain, pr: Record<stri
 export function stepTechnique(w: NativeCivilization, tick: number) {
   if (!TECH.on || tick % TECH.EVERY || !w.sites.length) return; const m = mapOf(w), live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   const probs: Record<string, Record<string, number>> = {}, stuff: Record<string, string[]> = {};
-  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || (lw['water'] ?? 0) > (wb['water'] ?? 0)) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
+  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || (lw['water'] ?? 0) > (wb['water'] ?? 0)) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } { const l = ledOf(w, s.id), P = probs[s.id]!; P['flee'] = c01(l.esc / (l.h + 4) * (0.5 + l.mob / Math.max(1, l.h))); P['fierce'] = c01(l.hurt / (l.h + 4) * 4 * (0.5 + l.size / Math.max(1, l.h))); P['thin'] = c01(1 - l.seen / Math.max(1, l.h)) * Math.min(1, l.h / 10); P['hidden'] = c01(l.miss / (l.g + 4)); P['toxic'] = c01(l.sick / (l.g + 4) * 5); for (const k of ['h', 'esc', 'hurt', 'mob', 'size', 'seen', 'g', 'miss', 'sick'] as const) l[k] *= 0.9; } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
+  PRS.set(w, probs);
   for (const p of live) {
     if (juvenile(p, tick) || !probs[p.siteId]) continue; const pr = probs[p.siteId]!, here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick)), L = lensOf(w, p), keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.3 * (L.reflexivity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
     const mine = (p.tech ??= []), aff = (w.affinity ??= {});
