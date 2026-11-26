@@ -76,13 +76,13 @@ void main(){
     float rip=mix(r0,r1,wgt)+length(fl)*0.12*(vn2(vw.xz*6.0-fl*tm*3.0)-0.5);
     float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30+0.06*sin(tm*1.3-dp*9.0+vw.x*0.2),dp+rip*0.12); float cur=smoothstep(0.62,0.70,vn2(vw.xz*1.4-fl*tm*1.8))*length(fl)*0.35; col=mix(col, vec3(0.95,0.98,0.98), max(step(0.5,foam)*0.9,cur)); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93)*wrv;
     float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
-  float grain=0.96+0.08*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
+  float grain=0.985+0.03*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
   float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);
   // cel bands: three hard tones of light, the shadow one cool, with a narrow soft edge so it does not shimmer
-  float b1=smoothstep(0.50,0.55,lit), b2=smoothstep(0.92,0.96,lit); float light=mix(mix(0.66,0.98,b1),1.10,b2);
+  float b1=smoothstep(0.52,0.56,lit), b2=smoothstep(0.98,1.02,lit); float light=mix(mix(0.62,1.0,b1),1.06,b2);
   col=vc*grain*light; col*=mix(vec3(0.90,0.94,1.06),vec3(1.0),b1); col=mix(col,col*vec3(1.06,1.0,0.90),b2);
   // ink on the silhouette: surfaces turning edge-on to the eye (ridges, bluffs, bank lips) get a dark cool line, a little wider up close
-  vec3 vv=normalize(eyef-vw); float ndv=dot(n,vv); float rim=1.0-smoothstep(0.07,0.20,ndv); col=mix(col,vec3(0.11,0.14,0.22),rim*0.62*(1.0-smoothstep(half_*0.9,half_*2.2,vd)));
+  vec3 vv=normalize(eyef-vw); float ndv=dot(n,vv); float rim=1.0-smoothstep(0.16,0.26,ndv); col=mix(col,vec3(0.09,0.10,0.16),rim*0.85*(1.0-smoothstep(half_*0.9,half_*2.2,vd)));
   // aerial haze: a cool blue wash that steps in with distance, thicker over what lies lower than the eye
   float lowr=clamp((eyef.y-vw.y)/(half_*0.45)+0.25,0.0,1.0); float hz=smoothstep(half_*0.35,half_*1.9,vd)*lowr; hz=floor(hz*4.0+0.5)/4.0; col=mix(col,vec3(0.50,0.68,0.86),hz*0.16);
   float fog=clamp((vd-half_*1.5)/(half_*2.6),0.0,1.0); col=mix(col,fogc,max(fog*0.75,edge)); gl_FragColor=vec4(col,1.0); }`;

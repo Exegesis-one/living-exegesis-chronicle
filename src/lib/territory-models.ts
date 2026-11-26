@@ -17,7 +17,9 @@ export interface Models { pos: Float32Array; col: Uint8Array; mv: Float32Array; 
 export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const rnd = (s: string, i: number) => hash(`${s}#${i}`);
 /** The fewest divisions any curved form gets, so nothing reads as faceted even up close. */
-export const MIN_SEG = 8, MIN_RINGS = 5, MIN_LIMB = 6;
+export const MIN_SEG = 8, MIN_RINGS = 5, MIN_LIMB = 5;
+/** Chunky style: limbs, trunks and stalks are drawn this much thicker than their recorded proportions, so forms read as heavy and substantial. Display only. */
+export const CHUNK = 1.35;
 export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Mesh {
@@ -65,7 +67,7 @@ export class Mesh {
   }
   /** A cylinder or cone frustum standing on y0, round enough to read as round, graded from foot to top. */
   cyl(x: number, y0: number, z: number, r0: number, r1: number, h: number, rgb: RGB, seg = 7) {
-    this.centre(x, y0 + h / 2, z); seg = Math.max(seg, MIN_SEG); const slope = (r0 - r1) / (h || 1e-3);
+    this.centre(x, y0 + h / 2, z); seg = Math.max(seg, MIN_SEG); r0 *= CHUNK; r1 *= CHUNK; const slope = (r0 - r1) / (h || 1e-3);
     const lo = this.shade(rgb, -0.7, [x, y0, z]), hi = this.shade(rgb, 0.8, [x, y0 + h, z]), cap = this.shade(rgb, 1, [x, y0 + h, z]);
     for (let s = 0; s < seg; s++) { const a = 2 * Math.PI * s / seg, b = 2 * Math.PI * (s + 1) / seg, na: V3 = [Math.cos(a), slope, Math.sin(a)], nb: V3 = [Math.cos(b), slope, Math.sin(b)], A0: V3 = [x + Math.cos(a) * r0, y0, z + Math.sin(a) * r0], B0: V3 = [x + Math.cos(b) * r0, y0, z + Math.sin(b) * r0], B1: V3 = [x + Math.cos(b) * r1, y0 + h, z + Math.sin(b) * r1], A1: V3 = [x + Math.cos(a) * r1, y0 + h, z + Math.sin(a) * r1];
       this.quadV(A0, B0, B1, A1, lo, lo, hi, hi, na, nb, nb, na);
@@ -73,7 +75,7 @@ export class Mesh {
   }
   /** A tapered limb between two points (a leg, an arm, a neck): round, not a slab, its tone running smoothly along its length. */
   limb(a: V3, b: V3, r0: number, r1: number, rgb: RGB, seg = 6) {
-    seg = Math.max(seg, MIN_LIMB);
+    seg = Math.max(seg, MIN_LIMB); r0 *= CHUNK; r1 *= CHUNK;
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, ax = dx / L, ay = dy / L, az = dz / L;
     // two directions across the limb
     let ux = ay, uy = -ax, uz = 0; if (Math.hypot(ux, uy) < 0.1) { ux = 0; uy = az; uz = -ay; } const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
