@@ -5,7 +5,7 @@ import { territoryOf, type Territory } from '@/lib/native-territory';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
-import { ISO, isometricTiles, isoPoint, spriteStep, type IsoTile } from '@/lib/isometric-scene';
+import { ISO, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
 import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
@@ -90,6 +90,17 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
             ctx.fillStyle=rgb(rock,tone);ctx.fill(blk);ctx.strokeStyle=`color-mix(in srgb, ${ink} 38%, ${rgb(rock,k*.6)})`;ctx.lineWidth=.4;ctx.stroke(blk);
             const [hx,hy]=at(u+.02,v0+.8),[ex,ey]=at(u+wv-.02,v0+.8);ctx.strokeStyle=rgb(rock,tone*1.25);ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();u+=wv;n++;}}
           ctx.restore();ctx.strokeStyle=ink;ctx.lineWidth=.8;ctx.stroke(face);
+          // Where a worn path actually crosses this edge, the face carries the
+          // crossing its people would make: a ramp, cut steps or a ladder.
+          const nb=grid.get(side===1?`${q.i+1}:${q.j}`:`${q.i}:${q.j+1}`),here=worn.get(`${q.i}:${q.j}`),there=nb&&worn.get(`${nb.i}:${nb.j}`);
+          if(nb&&layersShown.settle>0&&(here?.wear??0)>=WEAR.trail&&(there?.wear??0)>=WEAR.trail&&!Number.isFinite(nb.water)){
+            const kind=passageBetween(q,nb),road=(here?.wear??0)>=WEAR.road,tread=road?rgb(rock,1.15):token('--toca-wood');ctx.globalAlpha=layersShown.settle;
+            if(kind==='ramp'){const r=polygon([at(.28,0),at(.72,0),at(.72,drop),at(.28,drop)]);ctx.fillStyle=tread;ctx.fill(r);ctx.strokeStyle=ink;ctx.lineWidth=.6;ctx.stroke(r);}
+            else if(kind==='steps'){const n=Math.max(2,Math.round(drop/6));for(let r=0;r<n;r++){const v0=r*drop/n,v1=(r+1)*drop/n,t0=polygon([at(.26,v0),at(.74,v0),at(.74,v0+(v1-v0)*.45),at(.26,v0+(v1-v0)*.45)]),r0=polygon([at(.26,v0+(v1-v0)*.45),at(.74,v0+(v1-v0)*.45),at(.74,v1),at(.26,v1)]);
+              ctx.fillStyle=tread;ctx.fill(t0);ctx.fillStyle=rgb(rock,k*.7);ctx.fill(r0);ctx.strokeStyle=ink;ctx.lineWidth=.45;ctx.stroke(t0);}}
+            else{ctx.strokeStyle=token('--toca-wood-dark');ctx.lineWidth=1.2;const [a0,a1]=[at(.42,-2),at(.42,drop)],[b0,b1]=[at(.58,-2),at(.58,drop)];ctx.beginPath();ctx.moveTo(...a0);ctx.lineTo(...a1);ctx.moveTo(...b0);ctx.lineTo(...b1);
+              for(let v=3;v<drop;v+=5){const [l0,l1]=at(.42,v),[r0,r1]=at(.58,v);ctx.moveTo(l0,l1);ctx.lineTo(r0,r1);}ctx.stroke();}
+            ctx.globalAlpha=1;}
           // Overhanging lip of the top cover, jagged where turf spills over.
           if(q.cover!=='rock'&&q.cover!=='sand'&&!Number.isFinite(q.water)){ctx.fillStyle=rgb(color,1.05);ctx.beginPath();ctx.moveTo(x,y+hh);
             for(let t=0;t<=8;t++){const u=t/8,d=1.2+(phaseOf(`l${q.gx}:${q.gz}:${side}:${t}`)/6.283)*3.2;const [px,py]=at(u,t%2?d:.6);ctx.lineTo(px,py);}
@@ -174,7 +185,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const draw=(now:number)=>{
       raf=requestAnimationFrame(draw);if(document.hidden||now-last<1000/ISO.fps)return;last=now;
       const s=scene.current;if(!s)return;const time=reduce.matches?0:now/1000;
-      const focus=s.point((tx+.5-s.t.x0)*s.t.S,(ty+.5-s.t.y0)*s.t.S),scale=reveal?Math.min(size.w/(s.box.w*.78),size.h/(s.box.h*.85)):zoom;
+      const focus=s.point((tx+.5-s.t.x0)*s.t.S,(ty+.5-s.t.y0)*s.t.S),scale=reveal?Math.min(size.w/(s.box.w*.45),size.h/(s.box.h*.5)):zoom;
       const ox=size.w/2-focus[0]*scale+pan.current.x,oy=size.h*.52-focus[1]*scale+pan.current.y;camera.current={zoom:scale,x:ox,y:oy};
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size.w,size.h);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.drawImage(s.image,s.box.x,s.box.y);
       // Surface-only current strokes. Direction comes from neighbouring liquid
@@ -185,7 +196,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const phase=(time*.35+phaseOf(`${q.i}:${q.j}`))%1,dir=dx<dy?1:-1;ctx.save();ctx.clip(diamond(x,y));ctx.beginPath();ctx.moveTo(x-8+phase*14,y-2);ctx.lineTo(x-2+phase*14,y-2+dir*2);ctx.stroke();ctx.restore();}
       targets.current=[];
       const moving=s.walkers.map(w=>{
-        const height=s.ground(w.gx,w.gz),start=s.grid.get(`${Math.floor(w.gx/ISO.stride)}:${Math.floor(w.gz/ISO.stride)}`),swimming=!w.person&&Number.isFinite(start?.water),allowed=(x:number,z:number)=>{const q=s.grid.get(`${Math.floor(x/ISO.stride)}:${Math.floor(z/ISO.stride)}`);return !!q&&Number.isFinite(q.water)===swimming&&Math.abs(s.ground(x,z)-height)<ISO.terrace;};
+        const height=s.ground(w.gx,w.gz),start=s.grid.get(`${Math.floor(w.gx/ISO.stride)}:${Math.floor(w.gz/ISO.stride)}`),swimming=!w.person&&Number.isFinite(start?.water),allowed=(x:number,z:number)=>{const q=s.grid.get(`${Math.floor(x/ISO.stride)}:${Math.floor(z/ISO.stride)}`);if(!q||Number.isFinite(q.water)!==swimming||!start)return false;const way=passageBetween(start,q);return way==='level'||way==='ramp'||(w.person&&way==='steps');};
         const [gx,gz]=spriteStep(w.gx,w.gz,time,w.phase,allowed),[x,y]=s.point(gx,gz),sprite=w.frames[Math.floor(time*4+w.phase)%w.frames.length]??w.frames[0];
         return {...w,gx,gz,x,y,depth:(gx+gz)/ISO.stride-1,sprite};
       }).sort((a,b)=>a.depth-b.depth);

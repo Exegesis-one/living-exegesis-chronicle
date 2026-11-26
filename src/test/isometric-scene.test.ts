@@ -30,4 +30,15 @@ describe('fixed isometric drawing', () => {
     expect(Math.abs(x-12)).toBeLessThanOrEqual(1.6); expect(Math.abs(z-18)).toBeLessThanOrEqual(1.1);
     expect([x,z]).not.toEqual([12,18]);
   });
+});import { passageBetween, type IsoTile } from '@/lib/isometric-scene';
+const tileAt = (z: number, rise: number): IsoTile => ({ i: 0, j: 0, gx: 0, gz: 0, z, rise, water: NaN, cover: 'grass', layer: 'bedrock', river: false });
+describe('crossings between terraces', () => {
+  it('a gentle hill that quantized into one step is a ramp', () => expect(passageBetween(tileAt(36, 40), tileAt(54, 55))).toBe('ramp'));
+  it('a short real drop gets steps', () => expect(passageBetween(tileAt(36, 36), tileAt(90, 95))).toBe('steps'));
+  it('a tall cliff is climbed', () => expect(passageBetween(tileAt(0, 0), tileAt(180, 180))).toBe('climb'));
+  it('nearby tiles settle onto one large terrace', () => {
+    const h = new Float32Array(36).fill(.4); h[0] = .42; h[14] = .43;
+    const t = { n: 6, span: 3, S: 2, x0: 0, y0: 0, seaLevel: .25, height: h, water: new Float32Array(36).fill(NaN), sea: new Uint8Array(36), river: new Uint8Array(36), cliff: new Uint8Array(36), cover: new Uint8Array(36), covers: ['grass'] } as Territory;
+    expect(new Set(isometricTiles(t).map(q => q.z)).size).toBe(1);
+  });
 });
