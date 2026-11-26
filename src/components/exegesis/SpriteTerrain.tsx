@@ -10,6 +10,8 @@ import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
 import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-sprites';
+import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
+import { paintIsometricProp } from '@/lib/isometric-props';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
 import { sceneReferent } from './scene-inquiry';
@@ -30,7 +32,7 @@ const phaseOf = (id:string) => {let h=2166136261;for(const c of id)h=Math.imul(h
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, onBack, compact, reveal }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene=useRef<Scene | null>(null);
   const [terrain,setTerrain]=useState<Territory | null>(null), [ready,setReady]=useState(false), [error,setError]=useState(false);
-  const [zoom,setZoom]=useState(.85), [size,setSize]=useState({w:0,h:0});
+  const [zoom,setZoom]=useState(1.05), [size,setSize]=useState({w:0,h:0});
   const pan=useRef({x:0,y:0}), pointers=useRef(new Map<number,{x:number;y:number}>()), moved=useRef(0), pinch=useRef(0);
   const targets=useRef<(Box & {id:string; person:boolean})[]>([]), camera=useRef({zoom:1,x:0,y:0});
   const selected=useRef(personId); selected.current=personId;
@@ -55,6 +57,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     if(!terrain)return;
     const css=getComputedStyle(document.documentElement),token=(name:string)=>css.getPropertyValue(name).trim();
     const ink=token('--ink'),paper=token('--paper'),water=token('--toca-water'),deep=token('--indigo');
+    const buildingPalette={ink,paper,wall:token('--toca-wall'),wallShade:token('--toca-wall-shade'),wood:token('--toca-wood'),woodDark:token('--toca-wood-dark'),mustard:token('--toca-mustard'),teal:token('--toca-teal'),vermilion:token('--vermilion')};
+    const propPalette={ink,paper,wood:buildingPalette.wood,woodDark:buildingPalette.woodDark,stone:buildingPalette.wallShade,water,fire:token('--toca-fire'),mustard:buildingPalette.mustard};
     const tiles=isometricTiles(terrain),grid=new Map(tiles.map(q=>[`${q.i}:${q.j}`,q]));
     const ground=(x:number,z:number)=> (grid.get(`${Math.max(0,Math.min(47,Math.floor(x/ISO.stride)))}:${Math.max(0,Math.min(47,Math.floor(z/ISO.stride)))}`)?.z??0)*layersShown.land;
     const point=(x:number,z:number)=>isoPoint(x/ISO.stride,z/ISO.stride,ground(x,z));
@@ -80,10 +84,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const wash=ctx.createLinearGradient(x,y,x,y+drop+hh);wash.addColorStop(0,rgb(rock,k*1.1));wash.addColorStop(1,rgb(rock,k*.8));ctx.fillStyle=wash;ctx.fill(face);
           // Fitted masonry-like blocks: rows follow the face, widths come from
           // fixed per-tile hashes, so the cliff reads as stacked real stone.
-          ctx.save();ctx.clip(face);const at=(u:number,v:number):[number,number]=>[x+side*hw*u,y+hh-hh*u+v],rows=Math.ceil((drop+hh)/5);
-          for(let r=0;r<rows;r++){let u=(r%2)*-.08;let n=0;while(u<1&&n<12){const wv=.16+((phaseOf(`${q.gx}:${q.gz}:${side}:${r}:${n}`)/6.283)*.22),v0=r*5,v1=v0+5;
+          ctx.save();ctx.clip(face);const at=(u:number,v:number):[number,number]=>[x+side*hw*u,y+hh-hh*u+v],rows=Math.ceil((drop+hh)/8);
+          for(let r=0;r<rows;r++){let u=(r%2)*-.12;let n=0;while(u<1&&n<8){const wv=.26+((phaseOf(`${q.gx}:${q.gz}:${side}:${r}:${n}`)/6.283)*.26),v0=r*8,v1=v0+8;
             const blk=polygon([at(u,v0),at(u+wv,v0),at(u+wv,v1),at(u,v1)]),tone=k*(.82+(phaseOf(`b${q.gx}:${q.gz}:${r}:${n}`)/6.283)*.4);
-            ctx.fillStyle=rgb(rock,tone);ctx.fill(blk);ctx.strokeStyle=`color-mix(in srgb, ${ink} 60%, ${rgb(rock,k*.6)})`;ctx.lineWidth=.55;ctx.stroke(blk);
+            ctx.fillStyle=rgb(rock,tone);ctx.fill(blk);ctx.strokeStyle=`color-mix(in srgb, ${ink} 38%, ${rgb(rock,k*.6)})`;ctx.lineWidth=.4;ctx.stroke(blk);
             const [hx,hy]=at(u+.02,v0+.8),[ex,ey]=at(u+wv-.02,v0+.8);ctx.strokeStyle=rgb(rock,tone*1.25);ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();u+=wv;n++;}}
           ctx.restore();ctx.strokeStyle=ink;ctx.lineWidth=.8;ctx.stroke(face);
           // Overhanging lip of the top cover, jagged where turf spills over.
@@ -114,6 +118,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           else{ctx.strokeStyle=rgb(rock,.6);ctx.lineWidth=.6;for(let b=0;b<4;b++){const px=x+(R(b+20)-.5)*hw*1.4,py=y+(R(b+30)-.5)*hh*1.2;ctx.beginPath();ctx.moveTo(px-3,py);ctx.lineTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();ctx.fillStyle=rgb(rock,1.2);ctx.beginPath();ctx.ellipse(px+3,py+1,1.4,.8,0,0,7);ctx.fill();}}}
         ctx.restore();
         if(hasWater){const wy=y-(liquid-z),p=diamond(x,wy);ctx.globalAlpha=layersShown.water;const blue=ctx.createLinearGradient(x,wy-hh,x,wy+hh);blue.addColorStop(0,water);blue.addColorStop(1,`color-mix(in srgb, ${water} 82%, ${deep})`);ctx.fillStyle=blue;ctx.fill(p);
+          ctx.save();ctx.clip(p);ctx.lineCap='round';
+          for(let r=0;r<(q.river?5:3);r++){const R=phaseOf(`${seed}:water:${q.gx}:${q.gz}:${r}`)/6.283,px=x+(R-.5)*hw*1.35,py=wy+(phaseOf(`wave:${q.gx}:${q.gz}:${r}`)/6.283-.5)*hh*1.2,len=3+R*7;
+            ctx.strokeStyle=`color-mix(in srgb, ${r%2?deep:paper} ${q.river?48:30}%, transparent)`;ctx.lineWidth=r%2?.55:.85;ctx.beginPath();ctx.moveTo(px-len/2,py);ctx.quadraticCurveTo(px,py-1.5,px+len/2,py);ctx.stroke();}
+          ctx.restore();
           ctx.strokeStyle=`color-mix(in srgb, ${paper} 75%, ${water})`;ctx.lineWidth=1.1;
           for(const [di,dj,side] of [[1,0,1],[0,1,-1]] as const){if(Number.isFinite(grid.get(`${q.i+di}:${q.j+dj}`)?.water))continue;ctx.beginPath();ctx.moveTo(x,wy+hh);ctx.lineTo(x+side*hw,wy);ctx.stroke();}ctx.globalAlpha=1;}
       };
@@ -134,21 +142,17 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const h=16*q.s,w=22*q.s,c=q.rock?.color??q.col;
         layers.push({x:x-w/2,y:y-h,w,h,depth,id:q.seed,kind:'thing',paint:ctx=>{ctx.fillStyle=rgb(c,.7);ctx.strokeStyle=ink;ctx.lineWidth=.9;const p=polygon([[x-w/2,y-2],[x-w*.42,y-h*.8],[x+w*.08,y-h],[x+w*.45,y-h*.64],[x+w/2,y],[x,y+2]]);ctx.fill(p);ctx.stroke(p);ctx.fillStyle=rgb(c,1.18);ctx.fill(polygon([[x-w*.42,y-h*.8],[x+w*.08,y-h],[x+w*.45,y-h*.64],[x,y-h*.52]]));if(q.rock?.form==='laminated')for(let b=3;b<h;b+=4){ctx.beginPath();ctx.moveTo(x-w*.36,y-b);ctx.lineTo(x+w*.4,y-b-2);ctx.stroke();}}});
       }else if(layersShown.settle>0){
-        // Retained work props are tiny printed marks, not additional buildings.
-        const h=14*q.s,w=18*q.s;
-        layers.push({x:x-w/2,y:y-h,w,h,depth,id:sceneReferent(q.seed,ids),kind:'thing',paint:ctx=>{ctx.strokeStyle=ink;ctx.fillStyle=token('--toca-wood');ctx.lineWidth=2;ctx.fill(polygon([[x-w/2,y],[x-w/2,y-h*.6],[x+w/2,y-h],[x+w/2,y-h*.4]]));ctx.stroke(polygon([[x-w/2,y],[x-w/2,y-h*.6],[x+w/2,y-h],[x+w/2,y-h*.4]]));}});
+        // Every retained work record has its own printed object, not a generic crate.
+        const h=28*q.s,w=28*q.s;
+        layers.push({x:x-w/2,y:y-h,w,h,depth,id:sceneReferent(q.seed,ids),kind:'thing',paint:ctx=>paintIsometricProp(ctx,q.kind,x,y,q.s*layersShown.settle,{...propPalette,stone:rgb(q.col,.95)})});
       }
     }
-    if(layersShown.settle>0)for(const stand of stands){const {gx,gz}=tile(stand.shelter);if(gx<0||gz<0||gx>=terrain.n||gz>=terrain.n)continue;const [x,y]=point(gx,gz),u=layersShown.settle;
-      layers.push({x:x-52*u,y:y-74*u,w:104*u,h:80*u,depth:(gx+gz)/ISO.stride-1,id:stand.shelter.id,kind:'place',paint:ctx=>{
+    if(layersShown.settle>0)for(const stand of stands){const {gx,gz}=tile(stand.shelter);if(gx<0||gz<0||gx>=terrain.n||gz>=terrain.n)continue;const [x,y]=point(gx,gz),u=layersShown.settle*1.18,plan=buildingPlan(stand.shelter,stand.features);
+      const bw=(plan.awning?96:78)*plan.width*u,bh=(plan.wallHeight+plan.roofHeight+(plan.chimney?30:14))*u;
+      layers.push({x:x-bw/2,y:y-bh,w:bw,h:bh+12*u,depth:(gx+gz)/ISO.stride-1,id:stand.shelter.id,kind:'place',paint:ctx=>{
         if(!stand.features.includes('wall')){drawPlaces(ctx,[stand],[],undefined,()=>[x,y],2*u,()=>0);return;}
-        const wall=token('--toca-wall'),shade=token('--toca-wall-shade'),wood=token('--toca-wood-dark');ctx.save();ctx.translate(x,y);ctx.scale(u,u);ctx.strokeStyle=ink;ctx.lineWidth=1.3;
-        const left=polygon([[-31,-13],[0,1],[0,-36],[-31,-50]]),right=polygon([[0,1],[31,-13],[31,-50],[0,-36]]);
-        ctx.fillStyle=shade;ctx.fill(left);ctx.stroke(left);ctx.fillStyle=wall;ctx.fill(right);ctx.stroke(right);
-        if(stand.shelter.materials.includes('stone')){for(let r=0;r<4;r++){ctx.beginPath();ctx.moveTo(-31,-43+r*9);ctx.lineTo(0,-29+r*9);ctx.lineTo(31,-43+r*9);ctx.stroke();for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*(r%2?12:21),-40+r*9);ctx.lineTo(side*(r%2?12:21),-33+r*9);ctx.stroke();}}}
-        ctx.fillStyle=wood;ctx.fill(polygon([[8,-3],[19,-8],[19,-30],[8,-25]]));
-        if(stand.features.includes('roof')){ctx.fillStyle=token('--toca-mustard');ctx.fill(polygon([[-36,-49],[-4,-73],[36,-54],[0,-33]]));ctx.stroke(polygon([[-36,-49],[-4,-73],[36,-54],[0,-33]]));ctx.fillStyle=wood;ctx.fill(polygon([[-36,-49],[-4,-73],[-4,-57],[0,-33]]));for(let r=0;r<5;r++){ctx.beginPath();ctx.moveTo(-24+r*12,-50+r*2);ctx.lineTo(-2+r*7,-68+r*3);ctx.stroke();}}
-        ctx.restore();}});
+        paintIsometricBuilding(ctx,x,y,u,stand.shelter,stand.features,buildingPalette);
+      }});
     }
     const counts=new Map<string,number>();
     if(layersShown.settle>0)for(const f of folk){if(!f.plate)continue;const at=tile(f);if(at.gx<0||at.gz<0||at.gx>=terrain.n||at.gz>=terrain.n)continue;const key=`${f.tx}:${f.ty}`,count=counts.get(key)??0;counts.set(key,count+1);
@@ -215,7 +219,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       <Button variant="ghost" size="icon" title="Whole world" aria-label="Whole world" onClick={onBack}><ArrowLeft size={17}/></Button>
       <Button variant="ghost" size="icon" title="Zoom out" aria-label="Zoom out" onClick={()=>changeZoom(1/1.2)}><Minus size={17}/></Button>
       <Button variant="ghost" size="icon" title="Zoom in" aria-label="Zoom in" onClick={()=>changeZoom(1.2)}><Plus size={17}/></Button>
-      <Button variant="ghost" size="icon" title="Settlement" aria-label="Settlement" onClick={()=>{pan.current={x:0,y:0};setZoom(.85);}}><Focus size={17}/></Button>
+      <Button variant="ghost" size="icon" title="Settlement" aria-label="Settlement" onClick={()=>{pan.current={x:0,y:0};setZoom(1.05);}}><Focus size={17}/></Button>
       {!compact&&<span className="text-sm text-muted-foreground">{map.sites.find(q=>q.tx===tx&&q.ty===ty)?.name??''}</span>}
     </div>}
   </div>;

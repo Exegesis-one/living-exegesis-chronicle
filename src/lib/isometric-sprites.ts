@@ -18,6 +18,7 @@ function trim(canvas: HTMLCanvasElement): Sprite {
 }
 export function personSprites(plate: WoodblockPlate): Sprite[] {
   const hit = people.get(plate); if (hit) return hit;
+  const css = getComputedStyle(document.documentElement), paper = css.getPropertyValue('--paper').trim(), ink = css.getPropertyValue('--ink').trim();
   const frames = Array.from({ length: 4 }, (_, frame) => {
     const image = document.createElement('canvas'); image.width = 144; image.height = 196;
     const ctx = image.getContext('2d'); if (!ctx) return { image, aspect: 144 / 196 };
@@ -30,6 +31,16 @@ export function personSprites(plate: WoodblockPlate): Sprite[] {
       return b.feature === 'limb' || b.feature === 'arm' || b.feature === 'fingers' ? { ...b, x: b.x + step * (b.feature === 'limb' ? 5 : -3), y: b.y - Math.max(0, step) * 2 } : b;
     });
     paintWoodblock(ctx, image.width, image.height, { ...plate, blocks });
+    // A second translucent pigment pass and sparse gouges give the small world
+    // figures the same printed grain as their portraits without changing anatomy.
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+    const glaze = ctx.createLinearGradient(0, 0, image.width, image.height);
+    glaze.addColorStop(0, `color-mix(in srgb, ${paper} 16%, transparent)`);
+    glaze.addColorStop(1, `color-mix(in srgb, ${ink} 12%, transparent)`);
+    ctx.fillStyle = glaze; ctx.fillRect(0, 0, image.width, image.height);
+    ctx.strokeStyle = `color-mix(in srgb, ${ink} 18%, transparent)`; ctx.lineWidth = .45;
+    for (let y = 8; y < image.height; y += 11) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(image.width, y - 13); ctx.stroke(); }
+    ctx.restore();
     return trim(image);
   });
   people.set(plate, frames); return frames;
@@ -52,7 +63,22 @@ export function organismSprites(e: OrganismExpression, ink: string, paper: strin
       if (/limb|foot|leg/.test(cut.kind)) { const phase = (limb++ % 2) * Math.PI, step = Math.sin(frame * Math.PI / 2 + phase); ctx.translate(step * 1.3, -Math.max(0, step) * .6); }
       const path = new Path2D(cut.d), wash = ctx.createLinearGradient(x, y, x + w * .75, y + h);
       wash.addColorStop(0, `color-mix(in srgb, ${tones[cut.ink]} 65%, ${paper})`); wash.addColorStop(.45, tones[cut.ink]); wash.addColorStop(1, `color-mix(in srgb, ${tones[cut.ink]} 74%, ${ink})`);
-      ctx.fillStyle = wash; ctx.strokeStyle = `color-mix(in srgb, ${ink} 65%, ${tones[cut.ink]})`; ctx.lineWidth = Math.max(.1, .65 / s); ctx.fill(path); ctx.stroke(path); ctx.restore();
+      // A broad pigment edge gives evolved foliage and display organs volume;
+      // it expands their retained cuts rather than adding stock leaves or limbs.
+      if (e.phenotype.niche === 'harvester' && /leaf|frond|crown|petal|display|branch|blade/.test(cut.kind)) {
+        ctx.strokeStyle = tones[cut.ink]; ctx.lineWidth = Math.max(.2, 3.2 / s); ctx.stroke(path);
+      }
+      ctx.fillStyle = wash; ctx.strokeStyle = `color-mix(in srgb, ${ink} 78%, ${tones[cut.ink]})`; ctx.lineWidth = Math.max(.1, .85 / s); ctx.fill(path); ctx.stroke(path);
+      // Fine engraved veins, fibres and surface hatching stay clipped to the
+      // actual inherited part. Their rhythm is fixed, never random per frame.
+      ctx.clip(path); ctx.strokeStyle = `color-mix(in srgb, ${cut.ink === 'eye' ? paper : ink} 30%, transparent)`;
+      ctx.lineWidth = Math.max(.08, .38 / s); ctx.globalAlpha = cut.ink === 'eye' ? .35 : .65;
+      const density = /leaf|frond|crown|petal|display/.test(cut.kind) ? 6 : 3;
+      for (let g = 0; g < density; g++) {
+        const gy = y + h * (g + 1) / (density + 1), slant = (g % 2 ? 1 : -1) * w * .08;
+        ctx.beginPath(); ctx.moveTo(x + w * .08, gy); ctx.quadraticCurveTo(x + w * .48 + slant, gy - h * .06, x + w * .92, gy + h * .025); ctx.stroke();
+      }
+      ctx.restore();
     }
     return trim(image);
   });

@@ -1,3 +1,8 @@
+## Reference-density isometric illustration — current request
+- [x] Enrich actual recorded buildings with material-specific masonry, timber joints, apertures, roof courses, workshop awnings and hearth chimneys; no unrecorded buildings or technology.
+- [x] Give retained plants, animals and residents finer cached pigment/engraving passes, distinguish real work props, and add water glints without changing hydrology or ancestry. Broader foliage cuts, larger buildings and quieter cliff courses keep the detail legible.
+- [x] Fourteen focused tests and strict typecheck pass; a populated world reached its illustrated scene in about 15 seconds and rendered at desktop and 384×679 without browser errors or horizontal overflow; preview build OK.
+- Boundary: this is the game's causal procedural interpretation, not the reference's hand-painted assets. Actual-device frame rate and every world's appearance remain unmeasured.
 ## Fixed illustrated isometric world — current request
 - [x] Close-up and opening use cached evolved organism/personal woodblock sprites with a fixed RPG projection, trimmed ground anchors and bounded four-frame walks; static land/vegetation is painted once, not meshed per organism.
 - [x] Existing catchment draws as 96-sample chunky terraces with uniform vertical exaggeration, substrate cliff bands and real liquid/current surfaces; existing saved ground, ecology and ancestry are unchanged.

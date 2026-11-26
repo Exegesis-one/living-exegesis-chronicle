@@ -152,3 +152,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 
 - Native population ceiling is `popCeiling`: the sum of practice-raised site capacities between `POPCAP.n` and the `POPCAP.hard` cost guard; live systems enable `HOLDS`/`FERTILE`, so towns grow only from real tending, herding and water work.
 - `worn-paths.ts` and `tended-fields.ts` derive trails/roads/steps and plots/terraces at draw time from real homes, shared-building use and practised tending; never saved, nothing placed without that cause.
+- `isometric-architecture.ts` and `isometric-props.ts` are cached print elevations of recorded shelter materials/features and real work objects; roof courses, masonry, timber joints, apertures and pigment hatching may add legibility but never another building, organ, technology or historical event.
