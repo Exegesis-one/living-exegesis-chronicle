@@ -17,14 +17,17 @@ import { mapOf, LAYERS, WOODED, GRASSY, coverAt, type WorldMap } from './native-
 import { materialsAt } from './native-shelter';
 import { ringOnce } from './native-greed';
 import { hazardsOf, legKey } from './native-trails';
+import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, CARRY: 0.8, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
-export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, byDomain: {} as Record<string, number> };
+export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.15, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
+export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number }
 const DOMAINS: Domain[] = ['dwell', 'road', 'span', 'boat', 'tack'];
-const FORMS: Record<Domain, string[]> = { dwell: ['pitch', 'thick', 'raise'], road: ['camber', 'bed', 'width'], span: ['length', 'support', 'deck'], boat: ['length', 'beam', 'freeboard'], tack: ['pad', 'girth', 'frame'] };
+const FORMS: Record<Domain, string[]> = { dwell: ['pitch', 'thick', 'raise'], road: ['camber', 'bed', 'width'], span: ['length', 'support', 'deck'], boat: ['length', 'beam', 'freeboard', 'seal'], tack: ['pad', 'girth', 'frame'] };
 const PROBS: Record<Domain, string[]> = { dwell: ['wet', 'cold', 'heat', 'wind', 'flood'], road: ['mud', 'steep', 'load'], span: ['gap', 'flood', 'load'], boat: ['water', 'rough', 'haul'], tack: ['load', 'rub', 'steep'] };
+/** What a boat-maker who has met a failure tries to mend, as she reads it: a form and which way (+1 more of it). The better she reads her trouble, the likelier she mends the right thing the right way; otherwise she fumbles as ever. */
+const MEND: Record<string, [string, number][]> = { capsized: [['beam', 1], ['freeboard', -1]], swamped: [['freeboard', 1], ['length', 1]], leaked: [['seal', 1]], sank: [['freeboard', 1], ['length', 1], ['beam', 1]] };
 const DOM_RATE: Record<Domain, number> = { dwell: 1, road: 0.3, span: 0.25, boat: 0.3, tack: 0.3 };
 interface Mat { insul: number; dry: number; strong: number; mass: number; float: number; flex: number }
 const MAT: Record<string, Mat> = {
@@ -54,10 +57,10 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   if (d === 'dwell') { sat['wet'] = m.dry * (0.45 + 0.55 * F('pitch')); sat['cold'] = m.insul * (0.35 + 0.65 * F('thick')); sat['heat'] = m.mass * (0.3 + 0.7 * F('thick')) * 0.8 + 0.2; sat['wind'] = (0.4 + 0.6 * F('thick')) * (0.3 + 0.7 * m.strong) * (1 - 0.4 * F('pitch')); sat['flood'] = 0.15 + 0.85 * F('raise') * (0.5 + 0.5 * m.strong); }
   else if (d === 'road') { sat['mud'] = m.dry * (0.4 + 0.6 * F('camber')) * (0.4 + 0.6 * F('bed')); sat['steep'] = m.strong * (0.4 + 0.6 * F('bed')) * (1 - 0.4 * F('width')); sat['load'] = m.strong * (0.5 + 0.5 * F('bed')) * (0.5 + 0.5 * F('width')); }
   else if (d === 'span') { const cap = m.strong * (me.reach ?? 0.3) * (0.4 + 0.6 * F('support')) * (0.5 + 0.5 * F('length')); sat['gap'] = c01(cap / (0.15 + (pr['gap'] ?? 0.3))); sat['flood'] = 0.2 + 0.8 * F('deck'); sat['load'] = m.strong * (0.5 + 0.5 * F('support')); }
-  else if (d === 'boat') { sat['water'] = (0.2 + 0.8 * m.float) * (0.4 + 0.6 * F('freeboard')) * (0.5 + 0.5 * m.dry); sat['rough'] = F('freeboard') * (0.4 + 0.6 * F('beam')) * (0.3 + 0.7 * m.strong); sat['haul'] = (0.3 + 0.7 * F('beam')) * (0.4 + 0.6 * F('length')) * (0.3 + 0.7 * m.strong); }
+  else if (d === 'boat') { const h = hullOf(t.material, t.method, F, pr); if (h) { sat['water'] = (1 - h.pSink) * (1 - h.pFill * h.seamShare); sat['rough'] = (1 - h.pCap) * (1 - h.pFill * (1 - h.seamShare)); sat['haul'] = (1 - h.pSink) * c01(h.speed / 3.5) * (1 - h.wash); } }
   else { sat['load'] = m.strong * (0.4 + 0.6 * F('frame')) * (0.5 + 0.5 * F('girth')); sat['rub'] = F('pad') * (0.4 + 0.6 * m.flex); sat['steep'] = F('girth') * (0.5 + 0.5 * F('frame')); }
   let num = 0, den = 0; for (const k of PROBS[d]) { const i = pr[k] ?? 0; num += i * c01(sat[k] ?? 0); den += i; }
-  const answer = den > 0 ? num / den : 0.5, durable = c01(m.strong * me.k), labour = 1 - 0.15 * me.labour * (0.4 + 0.6 * (F('thick') + F('bed') + F('length')) / 3);
+  const answer = den > 0 ? num / den : 0.5, durable = c01(m.strong * me.k), labour = 1 - 0.15 * me.labour * (0.4 + 0.6 * (d === 'boat' ? F('length') + F('seal') + F('beam') : F('thick') + F('bed') + F('length')) / 3);
   return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour;
 }
 const WATER = (m: WorldMap, i: number) => !!(m.sea[i] || m.river[i]);
@@ -87,11 +90,21 @@ export function legWater(w: NativeCivilization, a: string, b: string): Record<st
   out.water = c01(hz.water + hz.river); if (sea + riv) { out.rough = c01((sea * (wsum / Math.max(1, sea)) + riv * 0.15) / (sea + riv) * (0.5 + sea / (sea + riv))); out.haul = c01(0.15 + (sea + riv) / Math.max(4, 0.25 * m.w)); }
   c.set(key, out); return out;
 }
-/** What a boat takes off the water in a leg for one who has one: the share her best boat answers what that very crossing asks. */
-export function boatCut(w: NativeCivilization, p: NativePerson, a: string, b: string): number {
-  if (!TECH.on || !p.tech?.length) return 0; const pr = legWater(w, a, b); if (pr.water <= 0) return 0; let f = 0;
-  for (const t of p.tech) if (t.domain === 'boat') f = Math.max(f, fitOf(t, pr)); return TECH.CARRY * f;
+/** A crossing in her own best boat: how it would fare against what that very crossing asks (null if she has none, or the water is the easier way). */
+export function boatTrip(w: NativeCivilization, p: NativePerson, a: string, b: string) {
+  if (!TECH.on || !p.tech?.length) return undefined; const pr = { ...legWater(w, a, b), pitch: pitchOf(w, a) }; if (pr.water <= 0) return undefined; let bt: Tech | undefined, bf = -1;
+  for (const t of p.tech) if (t.domain === 'boat') { const f = fitOf(t, pr); if (f > bf) { bf = f; bt = t; } } if (!bt) return undefined;
+  const h = hullOf(bt.material, bt.method, k => bt!.form[k] ?? 0.5, pr); if (!h) return undefined; const S = (1 - h.pSink) * (1 - h.pCap) * (1 - h.pFill); return { boat: bt, hull: h, S, pr };
 }
+/** A walked leg that is a crossing: she takes her boat if it is a safer way than the water for her body, and may meet what a boat meets (it sinks, tips, fills). Returns the harm and what befell her. */
+export function crossBoat(w: NativeCivilization, p: NativePerson, a: string, b: string, swim: number, r: () => number, tick: number) {
+  const x = boatTrip(w, p, a, b); if (!x || (1 - x.S) * 1.5 >= swim) return undefined; TSTATS.crossings++;
+  const mode = r() < (1 - x.S) * TECH.MISHAP ? failureOf(x.hull, r() * (1 - x.S)) ?? 'swamped' : undefined; if (!mode) return { harm: 0 };
+  TSTATS.mishaps[mode] = (TSTATS.mishaps[mode] ?? 0) + 1; p.mish = { mode, tick }; note(p, tick, 'mishap', x.boat.name, mode);
+  return { harm: { sank: 0.7, capsized: 0.45, leaked: 0.15, swamped: 0.2 }[mode] * (0.5 + r()), mode };
+}
+/** Whether pitch or resin is to be had near a site: seams can only be sealed as well as that allows (1 where conifers or forest stand near, less elsewhere). */
+function pitchOf(w: NativeCivilization, id: string): number { const m = mapOf(w), s = m.sites.find(x => x.id === id); if (!s) return 0; let n = 0, k = 0; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = s.tx + dx, y = s.ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; k++; const c = coverAt(m, y * m.w + x); if (c === 'boreal') n += 1.5; else if (c === 'forest' || c === 'rainforest') n += 0.7; } return c01(n / Math.max(1, k) * 3); }
 /** What can be had at a place for building: the ground's own, snow where it is cold, hide where there is hunting, reed by water, earth and gravel. */
 function stuffAt(w: NativeCivilization, m: WorldMap, tx: number, ty: number, here: NativePerson[]): string[] {
   const out = new Set(materialsAt(m, tx, ty)), i = ty * m.w + tx; out.add('earth'); if ((m.temp[i] ?? 0.5) < 0.28) out.add('snow');
@@ -124,7 +137,7 @@ const draw = (w: NativeCivilization, p: NativePerson, d: Domain, pr: Record<stri
 export function stepTechnique(w: NativeCivilization, tick: number) {
   if (!TECH.on || tick % TECH.EVERY || !w.sites.length) return; const m = mapOf(w), live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   const probs: Record<string, Record<string, number>> = {}, stuff: Record<string, string[]> = {};
-  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || lw.water > wb.water!) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
+  for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || lw.water > wb.water!) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
   for (const p of live) {
     if (juvenile(p, tick) || !probs[p.siteId]) continue; const pr = probs[p.siteId]!, here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick)), L = lensOf(w, p), keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.3 * (L.reflexivity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
     const mine = (p.tech ??= []), aff = (w.affinity ??= {});
@@ -146,7 +159,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
       // a small change to her best way: a form moved, or, now and then, another material or method
       const base = cur.t, v: Tech = { ...base, form: { ...base.form }, id: `${d}:${p.id}:${tick}`, by: p.id, tick, from: base.id, gen: base.gen + 1 }; let what = '', dir = '';
       if (u(w, 'sw', p.id, d, tick) < TECH.SWAP) { const alts = Object.entries(METH[d]).flatMap(([mm, me]) => can(w, me) ? me.mats.filter(x => stuff[p.siteId]!.includes(x)).map(x => [mm, x] as const) : []).filter(([mm, x]) => mm !== base.method || x !== base.material); if (alts.length) { const a = alts[Math.floor(u(w, 'sa', p.id, d, tick) * alts.length)]!; v.method = a[0]; v.material = a[1]; what = 'material'; dir = 'swap'; } }
-      if (!what) { const k = FORMS[d][Math.floor(u(w, 'fk', p.id, d, tick) * FORMS[d].length)]!, step = (u(w, 'fd', p.id, d, tick) - 0.5) * 2 * TECH.DRIFT; v.form[k] = c01((v.form[k] ?? 0.5) + step); what = k; dir = step > 0 ? 'up' : 'down'; }
+      if (!what) { const ms = d === 'boat' && p.mish && tick - p.mish.tick < 600 ? MEND[p.mish.mode] : undefined, sure = ms && u(w, 'mq', p.id, tick) < 0.3 + 0.6 * (L.acuity ?? 0.5), k = sure ? ms![Math.floor(u(w, 'mp', p.id, tick) * ms!.length)]![0] : FORMS[d][Math.floor(u(w, 'fk', p.id, d, tick) * FORMS[d].length)]!, step = sure ? (u(w, 'mu', p.id, tick) < 0.3 + 0.6 * (L.acuity ?? 0.5) ? 1 : -1) * ms!.find(q => q[0] === k)![1] * (0.4 + 0.6 * u(w, 'fd', p.id, d, tick)) * TECH.DRIFT : (u(w, 'fd', p.id, d, tick) - 0.5) * 2 * TECH.DRIFT; v.form[k] = c01((v.form[k] ?? 0.5) + step); what = k; dir = step > 0 ? 'up' : 'down'; }
       v.fit = fitOf(v, pr); v.name = nameOf(v);
       if (v.fit > fit + 0.01) { mine.push(v); prune(mine, d, pr); TSTATS.refined++; if (dir === 'swap') TSTATS.swapped++; const worst = PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]; note(p, tick, 'refine', `${d}:${what}:${dir}`, worst); } else TSTATS.failed++;
     }

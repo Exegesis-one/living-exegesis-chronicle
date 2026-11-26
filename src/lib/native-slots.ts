@@ -33,6 +33,7 @@ export const SLOT: Record<string, Slot> = {
   forgave: { tier: 1, need: c => c.ring['forgave'] ?? 0, after: ['self'] },
   strayed: { tier: 1, need: c => c.ring['strayed'] ?? 0, after: ['self'] }, wronged: { tier: 1, need: c => c.ring['wronged'] ?? 0, after: ['self'] },
   devise: { tier: 1, need: c => c.ring['devise'] ?? 0, after: ['self'] }, refine: { tier: 1, need: c => c.ring['refine'] ?? 0, after: ['self'] },
+  mishap: { tier: 1, need: c => c.ring['mishap'] ?? 0, after: ['self'] },
   copyerr: { tier: 1, need: c => c.ring['copyerr'] ?? 0, after: ['self'] },
   show: { tier: 1, need: c => c.ring['show'] ?? 0, after: ['self'] },
   take: { tier: 1, need: kinds('steal', 'take', 'raid', 'skim'), after: ['self', 'you'] }, hurt: { tier: 1, need: kinds('injure', 'poison'), after: ['self', 'you'] },

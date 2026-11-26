@@ -11,7 +11,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf } from './native-map';
 import { peopleGait } from './native-travel';
-import { boatCut } from './native-technique';
+import { crossBoat } from './native-technique';
 import { hash } from './library';
 import { ACCLAIM, STATS, driveOf, addFame, acclaimTo } from './native-acclaim';
 
@@ -45,9 +45,9 @@ const worst = (h: Record<Hazard, number>) => (Object.entries(h).sort((x, y) => y
 /** A visit from `from` to `to`: risk the leg's harm (a draw from the actor's own stream), and remember what it cost and what it was. */
 export function walkLeg(w: NativeCivilization, p: NativePerson, from: string, to: string, r: () => number) {
   if (!TRAILS.on || from === to) return;
-  const h = { ...hazardsOf(w, from, to) }, cut = boatCut(w, p, from, to); if (cut > 0) { h.water *= 1 - cut; h.river *= 1 - cut; } const t = total(h), key = legKey(from, to), legs = (p.legs ??= {});
+  const h = { ...hazardsOf(w, from, to) }, swim = h.water + h.river, tick = w.ticks, sail = swim > 0 ? crossBoat(w, p, from, to, swim, r, tick) : undefined; if (sail) { h.water = 0; h.river = 0; } const t = total(h), key = legKey(from, to), legs = (p.legs ??= {});
   const hurt = r() < clamp(TRAILS.RISK * t) ? TRAILS.LOSS * clamp(t / 1.5) * (0.5 + r()) : 0;
-  if (hurt > 0) p.health = Math.max(0, (p.health ?? 1) - hurt);
+  if (hurt > 0) p.health = Math.max(0, (p.health ?? 1) - hurt); if (sail && sail.harm) p.health = Math.max(0, (p.health ?? 1) - sail.harm);
   const l = legs[key] ?? (legs[key] = { seen: 0, told: 0, n: 0, kind: worst(h) });
   if (ACCLAIM.on) { const dv = driveOf(p); STATS.walks++; STATS.driveSum += dv; STATS.driveMax = Math.max(STATS.driveMax, dv); if (dv > 0.05) STATS.driven++; addFame(w, p, ACCLAIM.FAME * clamp(t / 1.5) * (hurt > 0 ? 0.5 : 1) * 0.05); }
   l.n++; l.seen = l.seen * TRAILS.KEEP + hurt * (1 - TRAILS.KEEP) * 10; l.told = Math.max(l.told * TRAILS.KEEP, l.seen); l.kind = worst(h);
