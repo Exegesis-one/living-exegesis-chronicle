@@ -21,7 +21,7 @@ import { ringOnce } from './native-greed';
 
 export const FUNCS = ['defend', 'distract', 'carry', 'find', 'persuade', 'conceal', 'feed', 'signal', 'follow', 'fear'] as const;
 type Fn = typeof FUNCS[number]; type V = Partial<Record<Fn, number>>;
-export const LORE = { on: false, EVERY: 40, P: 0.1, MIN: 3, FIT: 0.55, GAIN: 0.5, MAX: 4, COPY: 0.05, SAMPLES: 8, SYNK: 0.5, AFFORD: 8, PAY: 0.05, HANDS: 2, ACCLAIM: 0.01, GUARD: 0.6, COSTK: 1, RESERVE: 0 };
+export const LORE = { on: false, EVERY: 40, P: 0.1, MIN: 3, FIT: 0.55, GAIN: 0.5, MAX: 4, COPY: 0.05, SAMPLES: 8, SYNK: 0.5, AFFORD: 8, PAY: 0.05, HANDS: 2, ACCLAIM: 0.01, GUARD: 0.6, COSTK: 1, RESERVE: 1 };
 export const LSTATS = { made: 0, copied: 0, lapsed: 0, byPractice: {} as Record<string, number>, byFunc: {} as Record<string, number>, shapes: {} as Record<string, number>, hands: 0, paid: 0, depth: 0 };
 export interface Atom { k: 'beast' | 'act' | 'folk' | 'device'; ref: string; f: V; cost: number }
 export interface Device { key: string; parts: Atom[]; f: V; cost: number; fit: number; dom: Fn; t: number; from?: string | undefined; hands?: string[] | undefined }
