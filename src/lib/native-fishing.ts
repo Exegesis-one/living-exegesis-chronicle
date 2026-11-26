@@ -42,13 +42,14 @@ export function marineAt(w: NativeCivilization, site: string) {
 /** One contact's work at the water, or undefined if she does not fish this time: the odds of going follow how much water is near. She goes after one of the kinds that live there; what she meets is that kind's own size and speed. Returns the food it brings. */
 export function fishTry(w: NativeCivilization, p: NativePerson, r: () => number): number | undefined {
   if (!FISH.on) return undefined; const e = w.eco?.sites[p.siteId]; if (!e) return undefined; const wa = waterAt(w, p.siteId); if (wa.cap <= 0.02) return undefined;
-  if (r() >= c01(FISH.SHARE * wa.share * 4 * (0.6 + 0.8 * express(w, p, 'manipulation')))) return undefined;
+  const ret = p.ret ?? { sea: 0.5, land: 0.5 }, pull = 2 * ret.sea / Math.max(0.05, ret.sea + ret.land); // she goes where food has come: the sea in proportion to what it has brought her against the land
+  if (r() >= c01(FISH.SHARE * wa.share * 4 * (0.6 + 0.8 * express(w, p, 'manipulation')) * Math.min(1.6, Math.max(0.15, pull)))) return undefined;
   const mz = marineAt(w, p.siteId), boat = kitOf(w, p, 'boat') >= 0.25 ? 0.9 : 0, wt = { fish: mz.fish.length * (wa.shore + wa.deep * Math.max(boat, 0.3)), shell: mz.shell.length * wa.shore * 0.8, weed: mz.weed.length * wa.shore * 0.6 }, tot = wt.fish + wt.shell + wt.weed; if (tot <= 0) return undefined;
   let x = r() * tot; const role = (x -= wt.fish) < 0 ? 'fish' : (x -= wt.shell) < 0 ? 'shell' : 'weed', k = pickTarget(w, p, role); if (!k) return undefined;
   const ks = (e.fishk ??= {}), cap = capK(w, p.siteId, k, wa); ks[k] ??= FISH.START * cap; const rel = ks[k]! / Math.max(0.02, cap), q = quarryOf(w, k), mine = sapSize(w), big = role === 'fish' && q.size > mine * 1.15;
   const kit = role === 'fish' ? (big ? kitAgainst(w, p, 'fish', ['big', 'deep']) : kitAgainst(w, p, 'fish', ['deep', 'swift', 'wary'])) : role === 'shell' ? kitAgainst(w, p, 'fish', ['cling']) : kitOf(w, p, 'gather');
   const access = role === 'fish' ? c01(wa.shore + wa.deep * Math.max(boat, 0.08 + 0.5 * kit)) : wa.shore;
-  FSTATS.tries++; FSTATS.byRole[role + (big ? ':big' : '')] = (FSTATS.byRole[role + (big ? ':big' : '')] ?? 0) + 1;
+  LAST = true; FSTATS.tries++; FSTATS.byRole[role + (big ? ':big' : '')] = (FSTATS.byRole[role + (big ? ':big' : '')] ?? 0) + 1;
   const pHit = role === 'fish' ? c01(0.1 + 0.75 * kit) * c01(0.25 + 0.9 * rel) * (0.3 + 0.7 * access) * (1 - 0.4 * q.mobility * (1 - kit)) * (big ? 0.5 + 0.5 * kit : 1) : c01(0.35 + 0.5 * kit) * c01(0.25 + 0.9 * rel) * (0.3 + 0.7 * access), hit = r() < pHit;
   noteFish(w, p.siteId, !hit, big ? 'big' : role === 'shell' ? 'cling' : ''); tried(w, p, k, hit, hit);
   if (big && r() < FISH.BIGHURT * (q.size / Math.max(0.1, mine)) * (1 - 0.7 * kit) * (1 - 0.5 * boat)) { FSTATS.hurts++; p.health = c01((p.health ?? 1) - 0.25); }
@@ -57,6 +58,9 @@ export function fishTry(w: NativeCivilization, p: NativePerson, r: () => number)
   const rot = role === 'weed' ? 0 : c01((wa.temp - 0.35) * 1.6) * 0.6 * (1 - 0.85 * kit), size = role === 'fish' ? 0.6 + 0.8 * Math.min(1.5, q.size / Math.max(0.1, mine)) : role === 'shell' ? 0.5 : 0.4;
   return (0.2 + 0.9 * rel) * size * (1 - rot);
 }
+let LAST = false;
+/** What this contact brought home, remembered by kind of work: a running average of the food each of the sea and the land has given her. */
+export function noteReturn(p: NativePerson, v: number) { if (!FISH.on) return; const r = (p.ret ??= { sea: 0.5, land: 0.5 }), k = LAST ? 'sea' : 'land'; r[k] += 0.1 * (v - r[k]); LAST = false; }
 /** What lives in the water comes back toward what the water there can carry. */
 export function stepFish(w: NativeCivilization, tick: number) {
   if (!FISH.on || tick % 40 || !w.eco) return; for (const s of w.sites) { const e = w.eco.sites[s.id]; if (!e?.fishk) continue; const wa = waterAt(w, s.id); const days = 40 / Math.max(1, w.people.filter(p => p.diedAt === undefined).length), g = 1 - Math.pow(1 - FISH.RECOVER, days); for (const k of Object.keys(e.fishk)) { const c = capK(w, s.id, k, wa); e.fishk[k] = e.fishk[k]! + g * (c - e.fishk[k]!); } FSTATS.stock[s.id] = +fishRel(w, s.id).toFixed(2); }

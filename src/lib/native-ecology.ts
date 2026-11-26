@@ -40,7 +40,7 @@ import { stepSwitch } from './native-switch';
 import { stepAttune } from './native-attune';
 import { stepTraits } from './native-traits';
 import { stepTechnique } from './native-technique';
-import { stepFish, fishTry } from './native-fishing';
+import { stepFish, fishTry, noteReturn } from './native-fishing';
 import { stepDread } from './native-dread';
 import { stepFixations } from './native-fixation';
 import { stepImprints } from './native-concepts';
@@ -226,7 +226,7 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
 function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); noteFirst(w, p, 'ill', kind); }
 /** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
-  const v = forage0(w, p, r); if (!WORKS.on || v <= 0.05) return v;
+  const v0 = forage0(w, p, r); noteReturn(p, v0); const v = v0; if (!WORKS.on || v <= 0.05) return v;
   return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) * (p.pursuit && p.pursuit !== 'gather' && p.pursuit !== 'hunt' ? WANT.TIME : 1); // her time goes elsewhere
 }
 function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
