@@ -5,6 +5,7 @@ import { PAINT, skinColour, coatColour, type Appearance } from './native-appeara
 import type { BodyPlan } from './native-bodyplan';
 import { creature, type Show } from './territory-creature';
 import { meshOrganism } from './territory-organism';
+import { meshRock } from './landscape-material';
 // The places and people of a territory as low-poly 3D models, built from what the world recorded: what each shelter is and what has been made over it (wall, roof, hearth...), in what material, and who lives in it.
 // Nothing here is invented: kind, features and materials come from the shelter record; where a thing stands inside its tile, and the look of one person against another, is cosmetic and fixed by the record's id.
 // Units are the territory's fine tiles. Things are drawn larger than life so they read from a distance; closing in shows them properly.
@@ -232,7 +233,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     else if (q.kind === 'bush') { const n = 3 + Math.round(2 * (q.shape ?? 0.5)); for (let k = 0; k < n; k++) { const a = 6.283 * k / n + rnd(q.seed, 70 + k) * 0.8, r = (0.5 + 0.8 * rnd(q.seed, 80 + k)) * sc, z = (0.8 + 0.5 * rnd(q.seed, 90 + k)) * sc; m.blob(Math.cos(a) * r, 0.7 * sc + 0.3 * k * 0.3 * sc, Math.sin(a) * r, z, z * 0.7, z, mix(c, 0.86 + 0.07 * (k % 3)), 0.3, 6, 3, 1 + k); } if (q.fruit) m.blob(0.2, 1.3 * sc, 1.2 * sc, 0.3, 0.3, 0.3, [214, 160, 60], 0.1, 5, 2, 3); }
     else if (q.kind === 'tuft') for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(q.seed, i); m.cyl(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, 0.18, 0.02, (1.3 + 0.6 * rnd(q.seed, i + 5)) * sc, mix(c, 0.9 + 0.3 * rnd(q.seed, i + 9)), 4); }
     else if (q.kind === 'reed') for (let i = 0; i < 3; i++) m.cyl(i * 0.35 - 0.3, 0, (i % 2) * 0.3, 0.1, 0.03, (2.6 + i * 0.5) * sc, c, 4);
-    else if (q.kind === 'rock') m.blob(0, 0.5 * sc, 0, 1.4 * sc, 0.9 * sc, 1.2 * sc, c, 0.24, 6, 3, 1);
+    else if (q.kind === 'rock') { if(q.rock)meshRock(m,q.rock,sc);else m.blob(0, 0.5 * sc, 0, 1.4 * sc, 0.9 * sc, 1.2 * sc, c, 0.24, 6, 3, 1); }
     else if (q.kind === 'fire') { for (let i = 0; i < 7; i++) { const a = i * 0.9; m.blob(Math.cos(a) * 1.5, 0.3, Math.sin(a) * 1.5, 0.45, 0.35, 0.45, STONE, 0.2, 5, 2, i); } m.cyl(0, 0, 0, 0.9, 0.2, 1.4, [230, 120, 40], 6); m.cyl(0, 0, 0, 0.5, 0.1, 2, [250, 190, 70], 5); m.box(-0.9, 0, -0.2, 0.9, 0.25, 0.2, [50, 36, 26]); }
     else if (q.kind === 'rack') { for (const x of [-2, 2]) m.cyl(x, 0, 0, 0.18, 0.14, 3.2, TIMBER, 5); m.box(-2.1, 3, -0.12, 2.1, 3.2, 0.12, TIMBER); for (let i = 0; i < 6; i++) m.box(-1.8 + i * 0.7, 1.9, -0.05, -1.65 + i * 0.7, 3, 0.05, [186, 136, 74]); }
     else if (q.kind === 'mortar') { m.blob(0, 0.6, 0, 1.2, 0.8, 1.2, mix(STONE, 0.9), 0.14, 7, 3, 1); m.blob(0, 1.2, 0, 0.7, 0.3, 0.7, DARK, 0.05, 6, 2, 2); m.cyl(1.4, 0, 0.4, 0.2, 0.2, 1.6, mix(STONE, 1.1), 5); }

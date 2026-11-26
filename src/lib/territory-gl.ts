@@ -18,11 +18,28 @@ export function shadeTerritory(t: Territory, COL: Record<string, RGB>): Uint8Arr
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { // a soft edge to the shadow
     const k = j * n + i; let a = 0, c = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const x = i + u, y = j + v; if (x < 0 || y < 0 || x >= n || y >= n) continue; a += sh[y * n + x]!; c++; }
-    const base = t.covers[t.cover[k]!] ?? 'rock', col = COL[base] ?? [90, 90, 90], gr = 0.92 + 0.16 * (((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0) % 1000) / 1000;
-    let c3: RGB = [col[0] * gr, col[1] * gr, col[2] * gr];
+    const base = t.covers[t.cover[k]!] ?? 'rock', col = COL[base] ?? [90, 90, 90];
+    const x=t.x0+(i+.5)/t.S,y=t.y0+(j+.5)/t.S;
+    const gr=.94+.045*Math.sin(x*7.1+y*2.3)+.035*Math.sin(y*11.3-x*3.7);
+    // Blend only actual neighbouring cover; retain geological boundaries in
+    // the data while removing grid-shaped colour steps in its illustration.
+    const blended:RGB=[0,0,0];let weight=0;
+    const r=Math.min(10,Math.max(1,Math.round(t.S*.15)));
+    for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++) {
+      const xx=Math.max(0,Math.min(n-1,i+u*r)),yy=Math.max(0,Math.min(n-1,j+v*r)),q=yy*n+xx;
+      if(Boolean(t.sea[q])!==Boolean(t.sea[k]))continue;
+      const c=COL[t.covers[t.cover[q]??0]??'rock']??col,w=u===0&&v===0?4:1;
+      blended[0]+=c[0]*w;blended[1]+=c[1]*w;blended[2]+=c[2]*w;weight+=w;
+    }
+    let c3: RGB = [blended[0]/weight*gr,blended[1]/weight*gr,blended[2]/weight*gr];
     if (t.sea[k]) { const d = Math.max(0, Math.min(1, (t.seaLevel - h[k]!) * 5)); c3 = [168 - 90 * d, 150 - 60 * d, 112 - 24 * d]; } // the sea floor, seen through the water
     else if (t.river[k] || !Number.isNaN(t.water[k]!)) c3 = [112 * gr, 102 * gr, 84 * gr]; // the bed of a river or pool: gravel, seen through the water
-    else if (t.cliff[k]) c3 = [c3[0] * 0.72, c3[1] * 0.72, c3[2] * 0.72];
+    else if (t.cliff[k] || base==='rock') {
+      const layer=t.layers?.[t.strata?.[k]??0]??'bedrock';
+      const material=layer==='ash'?COL['barrens']:layer==='sand'?COL['desert']:layer==='clay'?COL['steppe']:COL['rock'];
+      const rock=material??col,band=.84+.09*Math.sin((h[k]??0)*340+x*.4+y*.3);
+      c3=[rock[0]*band*gr,rock[1]*band*gr,rock[2]*band*gr];
+    }
     out[k * 4] = Math.min(255, c3[0]); out[k * 4 + 1] = Math.min(255, c3[1]); out[k * 4 + 2] = Math.min(255, c3[2]); out[k * 4 + 3] = Math.round(255 * (0.35 + 0.65 * a / c));
   }
   return out;
@@ -39,7 +56,7 @@ void main(){
   if(mode>1.5){ float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); gl_FragColor=vec4(mix(vec3(0.10,0.08,0.07),fogc,max(fog*0.9,edge)),1.0); return; }
   if(mode>0.5){ // water: deeper and darker looking straight down, paler and brighter at a glancing angle, with a moving-free ripple of light
     vec3 v=normalize(eyef-vw); float fr=pow(1.0-clamp(v.y,0.0,1.0),3.0); float rip=vn2(vw.xz*0.9)*0.5+vn2(vw.xz*3.1)*0.25;
-    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); deep=floor(deep*3.0+0.5)/3.0; vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30,dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
+    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30,dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
     float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
   float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
   float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);

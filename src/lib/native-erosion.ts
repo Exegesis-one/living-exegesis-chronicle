@@ -12,16 +12,51 @@
 // posits. Pure and deterministic.
 export const EROS = { steps: 40, K: 0.06, M: 0.5, D: 0.012, DEPOSIT: 0.7, UPLIFT: 0.004, CRIT0: 0.03, CRIT1: 0.14, CLIFF: 0.05 };
 export interface Drain { filled: Float32Array; to: Int32Array; order: number[]; acc: Float32Array }
-/** Every tile drains: priority-flood from the sea and the edge, then accumulate along steepest descent. */
-export function drain(height: Float32Array, sea: Uint8Array, n: number): Drain {
-  const N = n * n, filled = Float32Array.from(height), done = new Uint8Array(N), order: number[] = [], heap: number[] = [], to = new Int32Array(N).fill(-1), acc = new Float32Array(N).fill(1);
-  const push = (i: number) => { heap.push(i); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (filled[heap[p]!]! <= filled[heap[c]!]!) break; [heap[p], heap[c]] = [heap[c]!, heap[p]!]; c = p; } };
-  const pop = () => { const top = heap[0]!, last = heap.pop()!; if (heap.length) { heap[0] = last; let c = 0; for (;;) { let m = c; const l = 2 * c + 1, r = l + 1; if (l < heap.length && filled[heap[l]!]! < filled[heap[m]!]!) m = l; if (r < heap.length && filled[heap[r]!]! < filled[heap[m]!]!) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c]!, heap[m]!]; c = m; } } return top; };
-  for (let i = 0; i < N; i++) { const x = i % n, y = (i / n) | 0; if (sea[i] || x === 0 || y === 0 || x === n - 1 || y === n - 1) { done[i] = 1; push(i); } }
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
-  while (heap.length) { const i = pop(); order.push(i); const x = i % n, y = (i / n) | 0; for (const [dx, dy] of dirs) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; const j = ny * n + nx; if (done[j]) continue; done[j] = 1; to[j] = i; filled[j] = Math.max(filled[j]!, filled[i]! + 1e-5); push(j); } }
-  for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (to[i]! >= 0) acc[to[i]!]! += acc[i]!; }
-  return { filled, to, order, acc };
+/** Priority flood (Barnes et al. 2014): the whole domain supplies outlets;
+ * a viewer's crop must never supply new ones. Optional sources are net runoff
+ * volumes, not a uniform tile count. Default preserves legacy callers. */
+export function drain(height: Float32Array, sea: Uint8Array, n: number, sources?: ArrayLike<number>): Drain {
+  const N = n * n, filled = Float32Array.from(height), done = new Uint8Array(N), order: number[] = [], heap: number[] = [];
+  const to = new Int32Array(N).fill(-1), acc = new Float32Array(N);
+  const value = (i: number) => filled[i] ?? Infinity;
+  const push = (i: number) => {
+    heap.push(i); let c = heap.length - 1;
+    while (c > 0) { const p = (c - 1) >>> 1, a = heap[p], b = heap[c]; if (a === undefined || b === undefined || value(a) <= value(b)) break; heap[p] = b; heap[c] = a; c = p; }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length && last !== undefined) { heap[0] = last; let c = 0;
+      for (;;) { let m = c; const l = 2*c+1, r = l+1, left = heap[l], right = heap[r], mid = heap[m];
+        if (left !== undefined && mid !== undefined && value(left) < value(mid)) m = l;
+        const next = heap[m]; if (right !== undefined && next !== undefined && value(right) < value(next)) m = r;
+        const a = heap[c], b = heap[m]; if (m === c || a === undefined || b === undefined) break; heap[c] = b; heap[m] = a; c = m;
+      }
+    } return top;
+  };
+  for (let i = 0; i < N; i++) {
+    acc[i] = sources ? Math.max(0, sources[i] ?? 0) : 1;
+    const x = i % n, y = Math.floor(i/n);
+    if (sea[i] || x === 0 || y === 0 || x === n-1 || y === n-1) { done[i] = 1; push(i); }
+  }
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]] as const;
+  while (heap.length) {
+    const i = pop(); if (i === undefined) break; order.push(i); const x = i%n, y = Math.floor(i/n);
+    for (const [dx,dy] of dirs) { const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=n||ny>=n) continue;
+      const j=ny*n+nx; if(done[j]) continue; done[j]=1; to[j]=i; filled[j]=Math.max(value(j),value(i)+1e-5); push(j);
+    }
+  }
+  for(let k=order.length-1;k>=0;k--) { const i=order[k]; if(i===undefined) continue; const j=to[i]; if(j!==undefined&&j>=0) acc[j]=(acc[j]??0)+(acc[i]??0); }
+  return {filled,to,order,acc};
+}
+/** Net rainfall after infiltration and evaporation. Dimensionless engine
+ * hypothesis: hard substrate sheds more, warm dry ground evaporates more. */
+export function runoffSources(rain: ArrayLike<number>, hardness: ArrayLike<number>, temp?: ArrayLike<number>): Float32Array {
+  return Float32Array.from({length:rain.length}, (_,i) => Math.max(0,(rain[i]??0)-.18*(temp?.[i]??.5))*(.2+.8*Math.max(0,Math.min(1,hardness[i]??.4))));
+}
+/** A single discharge threshold keeps every selected channel connected to its
+ * downstream channel or a genuine domain outlet; never a per-biome cutoff. */
+export function riverMask(d: Drain, sea: Uint8Array, threshold: number): Uint8Array {
+  return Uint8Array.from(d.acc, (a,i) => !sea[i] && a>0 && a>=threshold ? 1 : 0);
 }
 /** `scale` is how many tiles here make one tile of the 96-tile map the rates were set for: slopes are read per coarse tile and flow counts per coarse area, so a finer grid wears the same way, not less. */
 export interface ErosionIn { n: number; height: Float32Array; sea: Uint8Array; hardness: Float32Array; uplift: Uint8Array; rain: Float32Array; scale?: number; steps?: number }
@@ -31,7 +66,7 @@ export function erode(c: ErosionIn): Eroded {
   const { n, height, sea, hardness, uplift, rain } = c, S = c.scale ?? 1, steps = c.steps ?? EROS.steps, N = n * n, carved = new Float32Array(N), laid = new Float32Array(N), start = Float32Array.from(height);
   const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let step = 0; step < steps; step++) {
-    const d = drain(height, sea, n), sed = new Float32Array(N), dh = new Float32Array(N);
+    const d = drain(height, sea, n, runoffSources(rain, hardness)), sed = new Float32Array(N), dh = new Float32Array(N);
     // stream power cuts the bed; the cut rock becomes sediment carried downstream
     for (let k = d.order.length - 1; k >= 0; k--) {
       const i = d.order[k]!, j = d.to[i]!; if (sea[i] || j < 0) continue;

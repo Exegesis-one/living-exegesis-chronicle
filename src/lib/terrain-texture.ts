@@ -35,8 +35,10 @@ export function buildTexture(m: TexMap, per = 8, seed = 1, scale = 1, piece?: Pi
       const base = COLOUR[cn] ?? [90, 90, 90], grain = 0.9 + 0.2 * fbm(uc * 6, vc * 6, seed + 3);
       c = [base[0] * grain, base[1] * grain, base[2] * grain];
       if (TREED.has(cn) && hash(Math.floor((u + P.ox) * per * 0.5), Math.floor((v + P.oy) * per * 0.5), seed + 5) < 0.45) { c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.62]; }
-      // Rivers wander through their tiles on a noise path.
-      if (m.river[idx] && (S > 1 || Math.abs(fbm(u * 1.3, v * 1.3, seed + 21) - 0.5) < 0.09)) c = [70, 130, 205];
+      // Water stays at its actual unwarped drainage cell; decorative noise must
+      // never erase river segments or move them onto disconnected land.
+      const waterId=Math.max(0,Math.min(rows-1,Math.floor(v)))*n+col(Math.floor(u));
+      if (m.river[waterId]) c = [70, 130, 205];
       // Slope light from the north-west.
       const dh = hAt(u - eps, v - eps) - hAt(u + eps, v + eps), steep = Math.abs(hAt(u - eps, v) - hAt(u + eps, v)) + Math.abs(hAt(u, v - eps) - hAt(u, v + eps)), cliff = m.cliff[idx] ? Math.min(0.35, steep / (2 * eps) * 2.2 * S) : 0;
       const lit = Math.max(0.45, Math.min(1.5, 0.95 + dh / (2 * eps) * 3.2 * S - cliff)); c = [c[0] * lit, c[1] * lit, c[2] * lit];

@@ -9,7 +9,7 @@ import { startFlow, stepFlow, PROLOGUE_SECONDS } from './primordial-flow';
 import { settleTerrain, placeLineages, foundSiteCells, type Terrain, type TerrainCell } from './world-canvas';
 import { planGeology, terrainAt } from './geology';
 import { hash } from './library';
-import { EROS, drain, erode } from './native-erosion';
+import { EROS, drain, erode, runoffSources, riverMask } from './native-erosion';
 import { CLIM, climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
 import type { NativeCivilization } from './native-civilization';
 
@@ -90,10 +90,14 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   // Climate is a large-scale thing: on a finer grid it is worked out on the 96-tile map from block-averaged ground, then spread smoothly over the fine tiles, with each tile's own height
   // adjusting its temperature and altitude. (Moisture swept tile by tile would change with the tile count, and noise peaks would drag every altitude down.)
   const clim = fine ? fineClimate({ n, S, height, sea: seaA, seaLevel, seed, pav: w.descent.pav }) : climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
+  // Catchment area remains `acc` for existing ecology readers; discharge is
+  // separately accumulated net rain. Dry worlds do not acquire tile-count rivers.
+  const discharge=drain(height,seaA,n,runoffSources(clim.rain,hard,clim.temp));
+  river.set(riverMask(discharge,seaA,.0015*N));
   const brine = (w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation === 'evaporite-brine';
   for (let i = 0; i < N; i++) {
     const c = cells[cellA[i]!]!, flowW = Math.min(1, Math.log1p(accA[i]!) / Math.log1p(maxAcc)), lake = filled[i]! - height[i]! > 0.004;
-    river[i] = !seaA[i] && accA[i]! / N >= MAP.riverAt ? 1 : 0; wet[i] = Math.min(1, 0.6 * clim.rain[i]! + 0.45 * flowW + (lake ? 0.3 : 0));
+    wet[i] = Math.min(1, 0.6 * clim.rain[i]! + 0.45 * flowW + (lake ? 0.3 : 0));
     const h = height[i]!, rock = c.rock;
     // Strata: what lies at the top follows the ground: rivers lay gravel and sand, wet low ground clay and soil, ridges and volcanoes show their rock.
     strata[i] = rock === 'volcano' ? LAYERS.indexOf('ash') : rock === 'orogen' ? LAYERS.indexOf('orogen') : river[i] ? LAYERS.indexOf('gravel') : (c.substrate?.hardness ?? 0.4) > 0.7 ? LAYERS.indexOf('bedrock') : wet[i]! > 0.6 && h < 0.45 ? LAYERS.indexOf('clay') : h < 0.3 && wet[i]! < 0.4 ? LAYERS.indexOf('sand') : LAYERS.indexOf('soil');

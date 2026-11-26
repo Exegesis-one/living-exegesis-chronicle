@@ -5,6 +5,7 @@ import { herdsOf, type HerdIn } from './territory-herd';
 import { craftLineage } from './native-craft';
 import { hasAccess } from './native-ecology';
 import { organismExpression, organismPigment, type OrganismExpression } from './organism-expression';
+import { rockExpression, type RockExpression } from './landscape-material';
 // The ground between the shelters: what grows there, the stone, the animals, and what people have set up to live by. Every item is read from the record:
 //   plants   each living grower's abundance on each tile (the flora the world kept), drawn by its own size and branching, coloured by its own id
 //   fruit    where the world kept fruit on that tile
@@ -15,7 +16,7 @@ import { organismExpression, organismPigment, type OrganismExpression } from './
 //   works    what its people actually do: a fire ring where they put things to the fire, a drying rack where they dry, a mortar where they pound, a trough where they soak, a mound where they bury, a notched post where they count by notches
 // Where a thing stands inside its tile is cosmetic, fixed by the world seed and the thing's id; what stands, and how much, is the record.
 export type PropKind = 'tree' | 'bush' | 'tuft' | 'reed' | 'rock' | 'fire' | 'rack' | 'mortar' | 'trough' | 'mound' | 'post' | 'beast' | 'plot' | 'jar' | 'well' | 'pen';
-export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; organism?: OrganismExpression; crop?: OrganismExpression; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; heading?: number; role?: 'herb' | 'hunt'; lean?: [number, number]; crown?: [number, number]; forks?: number }
+export interface Prop { kind: PropKind; gx: number; gz: number; s: number; col: [number, number, number]; seed: string; rock?: RockExpression; organism?: OrganismExpression; crop?: OrganismExpression; fruit?: boolean; shape?: number; /** grown plants (territory-stand.ts): years old, lean from the wind it grew in, which way the crown reaches, how many times it forked */ age?: number; heading?: number; role?: 'herb' | 'hunt'; lean?: [number, number]; crown?: [number, number]; forks?: number }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 const MAX = 2200;
 
@@ -63,7 +64,12 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
     if (nearBuilt(gx, gz, 6) || wet[i]) continue;
     // A river is not evidence that a reed lineage evolved here. Only retained
     // growers produce vegetation above; never add unnamed Earth plants.
-    if (t.cliff[i] || ground(gx + 2, gz) - ground(gx - 2, gz) > 1.6) out.push({ kind: 'rock', gx, gz, s: 0.7 + hash(`${k}:s`) * 1.2, col: [124, 120, 114], seed: `rock:${k}` });
+    const layer=t.layers?.[t.strata?.[i]??0]??'bedrock';
+    const slope=Math.hypot(ground(gx+2,gz)-ground(gx-2,gz),ground(gx,gz+2)-ground(gx,gz-2));
+    if (t.cliff[i] || slope > 1.6 || (layer==='gravel' && hash(`${k}:gravel`)<.2)) {
+      const rock=rockExpression(w.descent.pav,layer,Math.exp(-(dist[i]??60)/12));
+      out.push({kind:'rock',gx,gz,s:layer==='gravel'?.25+hash(`${k}:s`)*.4:.7+hash(`${k}:s`)*1.2,col:rock.color,rock,seed:`rock:${k}`});
+    }
   }
   // What the people of each settlement have set up, from what they do.
   for (const [siteId, c] of sites) {
