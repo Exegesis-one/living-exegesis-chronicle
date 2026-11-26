@@ -17,7 +17,7 @@ export interface Models { pos: Float32Array; col: Uint8Array; mv: Float32Array; 
 export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const rnd = (s: string, i: number) => hash(`${s}#${i}`);
 /** The fewest divisions any curved form gets, so nothing reads as faceted even up close. */
-export const MIN_SEG = 14, MIN_RINGS = 8, MIN_LIMB = 10;
+export const MIN_SEG = 8, MIN_RINGS = 5, MIN_LIMB = 6;
 export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Mesh {

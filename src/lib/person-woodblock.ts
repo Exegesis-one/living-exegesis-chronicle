@@ -119,14 +119,17 @@ export function woodblockPair(plan: BodyPlan, a: Appearance, life: PrintLife) {
   const normal:[number,number]=upright?[1,0]:[lean,-1];
   const at=(t:number,side:number,dist:number):[number,number]=>{const q=point(t);return [q[0]+normal[0]*side*dist,q[1]+normal[1]*side*dist];};
   const section=(t:number)=>bw*(.58+.42*Math.sin(Math.PI*(.12+.75*t)))*(1+(ph?.s.support==='mineralised'?.1:.025)*Math.cos(t*Math.PI*2*plan.trunk));
-  const edge=(side:number)=>Array.from({length:17},(_,i)=>{const t=i/16;return at(t,side,section(t));});
+  // Faceted like the world's blocky figures: few straight planes snapped to a
+  // coarse carving grid, while ink cuts keep the woodblock hand.
+  const snap=(p:[number,number]):[number,number]=>[Math.round(p[0]/3)*3,Math.round(p[1]/3)*3];
+  const edge=(side:number)=>Array.from({length:7},(_,i)=>{const t=i/6;return snap(at(t,side,section(t)));});
   const outline=[...edge(1),...edge(-1).reverse()];
   const torso=outline.map((p,i)=>`${i?'L':'M'}${p[0]},${p[1]}`).join('')+'Z';
   const leg=42*(.7+.6*a.reach)*a.grown*(plan.form?.limbReach??1);
   for(let i=0;i<plan.limbs;i++) {
     const side=i%2?1:-1, t=upright?.03:.12+.68*Math.floor(i/2)/Math.max(1,Math.ceil(plan.limbs/2)-1), root=at(t,side,section(t)*.7);
     const x=root[0],y=root[1],endX=x+side*(14+leg*.35),endY=upright?y+leg:y+leg*.65+side*5;
-    const cuts=[cut(`M${x-4},${y}Q${x+side*leg*.3},${y+leg*.25} ${endX-4},${endY}q4,5 9,0Q${x+side*leg*.45},${y+leg*.2} ${x+4},${y}Z`,'flesh',true,1)];
+    const cuts=[cut(`M${x-5},${y}L${x+side*leg*.3-5},${y+leg*.45}L${endX-5},${endY}L${endX+5},${endY+4}L${x+side*leg*.3+5},${y+leg*.45}L${x+5},${y}Z`,'flesh',true,1)];
     for(let j=1;j<plan.joints;j++)cuts.push(cut(`M${x+(endX-x)*j/plan.joints-3},${y+(endY-y)*j/plan.joints}q4,2 7,0`,'ink',false,.6,.6));
     blocks.push(block('limb',`${plan.nodeId}/limb:${i}`,cuts));
   }
@@ -136,7 +139,7 @@ export function woodblockPair(plan: BodyPlan, a: Appearance, life: PrintLife) {
   for(let i=0;i<plan.arms;i++) {
     const side=i%2?-1:1,t=.86-.12*Math.floor(i/2),root=at(t,side,section(t)*.75),x=root[0]+side*(22+15*a.reach),y=root[1]+27;
     if(i===0)hand=[x,y];
-    blocks.push(block('arm',`${plan.nodeId}/arm:${i}`,[cut(`M${root[0]},${root[1]}Q${x+side*5},${root[1]+7} ${x},${y}q${-side*5},4 ${-side*8},0Q${x-side*3},${root[1]+16} ${root[0]-5},${root[1]+4}Z`,'flesh',true,.95)]));
+    blocks.push(block('arm',`${plan.nodeId}/arm:${i}`,[cut(`M${root[0]},${root[1]}L${x+side*5},${root[1]+9}L${x},${y}L${x-side*8},${y+3}L${x-side*6},${root[1]+15}L${root[0]-5},${root[1]+5}Z`,'flesh',true,.95)]));
     const fingers:Cut[]=[];for(let j=0;j<plan.fingers;j++)fingers.push(cut(`M${x-side*3},${y}q${side*(j-1)*1.6},5 ${side*(j-1)*2},${7+Math.sin(j/Math.max(1,plan.fingers-1)*Math.PI)*3}`,'ink',false,.65));
     blocks.push(block('fingers',`${plan.nodeId}/arm:${i}`,fingers));
   }
