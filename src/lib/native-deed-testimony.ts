@@ -10,6 +10,7 @@ import { ruleOf } from './native-property';
 import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
 import { CONCEPTS, conceptsOf, sayConcept, referentOf, nameOf as feelName, symbolOf, REL_WORDS, epithetFor, AXES, type Axis, type Concept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
+import { craftLines } from './native-technique';
 import { say, frameOfDeed, frameOfNorm, type Spoken } from './native-clause';
 
 export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string; /** The same deed or custom said in her own words and build, with its gloss and free translation (native-clause.ts), when she has the words (SLOTS.on). */ spoken?: Spoken }
@@ -40,7 +41,7 @@ export function deedAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
   return out.map(a => { const d = w.mores!.deeds.find(x => x.id === a.id), n = d ? undefined : w.mores!.norms.find(x => x.id === a.id), fr = d ? frameOfDeed(p, d, w.ticks) : n ? frameOfNorm(n) : undefined; if (!fr) return a; const s = say(w, p, fr); return s.native ? { ...a, spoken: s } : a; });
 }
 function deedAccountsEnglish(w: NativeCivilization, p: NativePerson): DeedAccount[] {
-  const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...conceptAccounts(w, p)];
+  const md = w.mores, out: DeedAccount[] = []; if (!md) return [...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...craftAccounts(w, p), ...conceptAccounts(w, p)];
   const r = (k: string) => (hash(`${w.descent.seed}:${p.id}:${k}`) % 1000) / 1000, kin = (q?: NativePerson) => !!q && (q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(x => q.parentIds?.includes(x)));
   for (const d of md.deeds) {
     if (d.kind === 'infect' && d.actor !== p.id && !d.victims.includes(p.id)) continue; // sickness among the many is not told of each case
@@ -68,7 +69,7 @@ function deedAccountsEnglish(w: NativeCivilization, p: NativePerson): DeedAccoun
     out.push({ id: n.id, role: young ? 'raised' : 'told', text: `${(() => { const v = negVp(w, p, n.kind, NOT[n.kind]!); return (v.bare ? turn(w, p, 'normframe', NORM_FRAME, r(n.id + 'n')) : NORM_FRAME[0]!)(siteOf(w, n.siteId), v.neg, v.bare); })()} ${kept}${shift}${inner}${n.strength > 0.6 ? turn(w, p, 'strong', NORM_STRONG, r(n.id + 's')) : turn(w, p, 'weak', NORM_WEAK, r(n.id + 'w'))} ${closing(w, p, r(n.id))}`.replace(/ +/g, ' ').trim() });
     void elder;
   }
-  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...claimAccounts(w, p), ...conceptAccounts(w, p)];
+  return [...out, ...fixationAccounts(w, p), ...inheritanceAccounts(w, p), ...desireAccounts(w, p), ...craftAccounts(w, p), ...claimAccounts(w, p), ...conceptAccounts(w, p)];
 }
 export type { Deed, Norm };
 
@@ -114,6 +115,11 @@ function claimAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
     else if (d.siteId === p.siteId && p.diedAt === undefined && out.length < 2) out.push({ id: d.id + ':say', role: 'saw', text: `${doer} said it was ${d.blamed ? nameOf(w, d.blamed) : 'not so'}, and ${fate === 'caught' ? 'we believed it, and then we learned it was so; I look at what ' + doer + ' says differently now' : fate === 'believed' ? 'we took it as said' : 'we did not believe it'}. ${cl}` });
   }
   return out;
+}
+
+/** What she has made, learned and suffered at the craft of building, boating and the rest (native-technique.ts). */
+function craftAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
+  if (p.diedAt !== undefined) return []; return craftLines(w, p, (k, n) => hash(`${w.descent.seed}:${p.id}:${k}`) % n).map(c => ({ id: c.id, role: 'told' as const, text: c.text }));
 }
 
 /** What her days have come to mean to her, said in her own qualities (native-concepts.ts): the symbol chains, and what each stands for. */

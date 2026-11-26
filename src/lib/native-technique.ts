@@ -19,7 +19,7 @@ import { ringOnce } from './native-greed';
 import { hazardsOf, legKey } from './native-trails';
 import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.15, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
+export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
 export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number }
@@ -90,6 +90,20 @@ export function legWater(w: NativeCivilization, a: string, b: string): Record<st
   out.water = c01(hz.water + hz.river); if (sea + riv) { out.rough = c01((sea * (wsum / Math.max(1, sea)) + riv * 0.15) / (sea + riv) * (0.5 + sea / (sea + riv))); out.haul = c01(0.15 + (sea + riv) / Math.max(4, 0.25 * m.w)); }
   c.set(key, out); return out;
 }
+
+const FORMW: Record<string, [string, string]> = { pitch: ['flat-roofed', 'steep-roofed'], thick: ['thin-walled', 'thick-walled'], raise: ['set low', 'raised off the ground'], camber: ['flat', 'crowned'], bed: ['shallow-bedded', 'deep-bedded'], width: ['narrow', 'broad'], length: ['short', 'long'], support: ['unpropped', 'well propped'], deck: ['low-decked', 'high-decked'], beam: ['narrow in the beam', 'broad in the beam'], freeboard: ['low-sided', 'high-sided'], seal: ['left unsealed at the seams', 'sealed at every seam'], pad: ['thinly padded', 'thickly padded'], girth: ['slack', 'tight-girthed'], frame: ['soft-framed', 'stiff-framed'] };
+const MISH: Record<string, string[]> = { sank: ['went down with it and came ashore with nothing', 'watched it fill and go under, and swam'], capsized: ['was rolled out of it by the water', 'went over in it, too narrow for that sea'], leaked: ['bailed the whole way, for it let the water in at the seams', 'crossed half sunk, with it weeping at every join'], swamped: ['took the sea over its side until it sat too low', 'shipped the waves and was lucky to land'] };
+/** What she can say of her craft, from what is true of it: what she made and against what, what shape it ended in, whose way it was, how it serves, and what the water did to her. */
+export function craftLines(w: NativeCivilization, p: NativePerson, pick: (k: string, n: number) => number): { id: string; text: string }[] {
+  const out: { id: string; text: string }[] = []; if (!TECH.on) return out; const own = (p.tech ?? []).filter(t => t.by === p.id), got = (p.tech ?? []).filter(t => t.by !== p.id);
+  const mine = [...own].sort((a, b) => b.tick - a.tick)[0], theirs = [...got].sort((a, b) => b.tick - a.tick)[0];
+  const shape = (t: Tech) => Object.entries(t.form).filter(([k, v]) => FORMW[k] && (v < 0.25 || v > 0.75)).slice(0, 2).map(([k, v]) => FORMW[k]![v > 0.5 ? 1 : 0]);
+  const verdict = (t: Tech) => t.fit > 0.7 ? 'It serves us well.' : t.fit > 0.45 ? 'It does what it must, and no more.' : 'It serves poorly, and I know it.';
+  if (mine) { const sh = shape(mine), the = sh.length ? `${sh.join(', ')} ` : ''; out.push({ id: `craft:${mine.id}`, text: [`I made the ${the}${mine.name} myself. ${verdict(mine)}`, `The ${mine.name} is my making${sh.length ? ', ' + sh.join(' and ') : ''}. ${verdict(mine)}`][pick('cm', 2)]! }); }
+  if (theirs) { const who = w.people.find(x => x.id === (theirs.from ?? theirs.by)), sh = shape(theirs); out.push({ id: `craft:${theirs.id}:learned`, text: `${who ? `${who.name} showed me` : 'I learned'} the ${theirs.name}${sh.length ? ', ' + sh.join(' and ') : ''}. ${theirs.gen > 1 ? 'It has passed through several hands, and it is not quite what it was. ' : ''}${verdict(theirs)}` }); }
+  if (p.mish && w.ticks - p.mish.tick < 2400) { const m = MISH[p.mish.mode] ?? MISH['swamped']!; out.push({ id: `craft:mish:${p.id}`, text: `On the water I ${m[pick('mi', m.length)]}${p.mish.boat ? `, in the ${p.mish.boat}` : ''}. I do not cross as I did.` }); }
+  return out;
+}
 /** A crossing in her own best boat: how it would fare against what that very crossing asks (null if she has none, or the water is the easier way). */
 export function boatTrip(w: NativeCivilization, p: NativePerson, a: string, b: string) {
   if (!TECH.on || !p.tech?.length) return undefined; const pr: Record<string, number> = { ...legWater(w, a, b), pitch: pitchOf(w, a) }; if ((pr['water'] ?? 0) <= 0) return undefined; let bt: Tech | undefined, bf = -1;
@@ -100,7 +114,7 @@ export function boatTrip(w: NativeCivilization, p: NativePerson, a: string, b: s
 export function crossBoat(w: NativeCivilization, p: NativePerson, a: string, b: string, swim: number, r: () => number, tick: number) {
   const x = boatTrip(w, p, a, b); if (!x || (1 - x.S) * 1.5 >= swim) return undefined; TSTATS.crossings++;
   const mode = r() < (1 - x.S) * TECH.MISHAP ? failureOf(x.hull, r() * (1 - x.S)) ?? 'swamped' : undefined; if (!mode) return { harm: 0 };
-  TSTATS.mishaps[mode] = (TSTATS.mishaps[mode] ?? 0) + 1; p.mish = { mode, tick }; note(p, tick, 'mishap', x.boat.name, mode);
+  TSTATS.mishaps[mode] = (TSTATS.mishaps[mode] ?? 0) + 1; p.mish = { mode, tick, boat: x.boat.name }; note(p, tick, 'mishap', x.boat.name, mode);
   return { harm: { sank: 0.7, capsized: 0.45, leaked: 0.15, swamped: 0.2 }[mode] * (0.5 + r()), mode };
 }
 /** Whether pitch or resin is to be had near a site: seams can only be sealed as well as that allows (1 where conifers or forest stand near, less elsewhere). */

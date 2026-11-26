@@ -82,7 +82,7 @@ export interface NativePerson {
   heired?: number | undefined;
   /** Desires that led but were held back, built up and still pulling (native-desire.ts). */
   pent?: Partial<Record<import('./native-desire').Desire, number>> | undefined;
-  /** Ways of building, roads, spans, boats and tack she has worked out or learned (native-technique.ts). */ tech?: import('./native-technique').Tech[] | undefined; /** The last mishap a boat brought her (native-hull.ts). */ mish?: { mode: string; tick: number } | undefined;
+  /** Ways of building, roads, spans, boats and tack she has worked out or learned (native-technique.ts). */ tech?: import('./native-technique').Tech[] | undefined; /** The last mishap a boat brought her (native-hull.ts). */ mish?: { mode: string; tick: number; boat?: string } | undefined;
   /** Heritable taste for new partners, log-odds before the sex-borne shift (native-kinship.ts driveOf). */ drive?: number | undefined;
   /** Whom she is drawn to, 0 other sex .. 1 same sex (native-kinship.ts leanOf). */ orient?: number | undefined;
   /** Diligence, impulsivity, envy, jealousy, gratitude, loyalty, grief (native-traits.ts). */ tr?: import('./native-traits').Traits | undefined;
