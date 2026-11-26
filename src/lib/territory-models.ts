@@ -21,7 +21,7 @@ export const MIN_SEG = 8, MIN_RINGS = 5, MIN_LIMB = 6;
 export const mix = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Mesh {
-  pos: number[] = []; col: number[] = []; /** per-vertex motion: anchor x,y,z and kind+phase (0 still, 1 plant sway, 2 roaming beast, 3 ambling person, 4 person at work) — read only by the shader */ mv: number[] = []; motion: [number, number, number, number] = [0, 0, 0, 0]; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
+  pos: number[] = []; col: number[] = []; /** per-vertex motion: anchor x,y,z and kind+phase (0 still, 1 plant sway, 2 roaming beast, 3 ambling person, 4 person at work, 5 still dwelling revealed with its settlement) — read only by the shader */ mv: number[] = []; motion: [number, number, number, number] = [0, 0, 0, 0]; ox = 0; oy = 0; oz = 0; yaw = 0; cx = 0; cy = 0; cz = 0; seed = ''; pitch = 0; pivot = 0;
   at(x: number, y: number, z: number, yaw: number, seed: string) { this.ox = x; this.oy = y; this.oz = z; this.yaw = yaw; this.seed = seed; }
   /** Everything above `pivot` leans forward by `pitch` (a person bent to their work); below it, untouched. */
   private w(q: V3): V3 { let p = q; if (this.pitch && q[1] > this.pivot) { const d = q[1] - this.pivot; p = [q[0], this.pivot + Math.cos(this.pitch) * d, q[2] + Math.sin(this.pitch) * d]; } const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.ox + p[0] * c + p[2] * s, this.oy + p[1], this.oz - p[0] * s + p[2] * c]; }
@@ -203,7 +203,7 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
   }
   const shadow = (x: number, y: number, z: number, r: number) => { const c = groundCol(x, z); m.at(x, y, z, 0, 'shadow'); m.centre(0, -1, 0); const k = 0.78, col: RGB = [c[0] * k, c[1] * k, c[2] * k]; for (let i = 0; i < 16; i++) { const a = 2 * Math.PI * i / 16, b = 2 * Math.PI * (i + 1) / 16; m.tri([0, 0.12, 0], [Math.cos(a) * r, 0.12, Math.sin(a) * r], [Math.cos(b) * r, 0.12, Math.sin(b) * r], col); } };
   for (const p of stands) {
-    const a = at.get(p.shelter.id); if (!a) continue; const y = ground(a.gx, a.gz), sl = p.shelter;
+    const a = at.get(p.shelter.id); if (!a) continue; const y = ground(a.gx, a.gz), sl = p.shelter; m.motion = [a.gx, y, a.gz, 5];
     if (sl.kind === 'built' || isCivic(sl)) { m.at(a.gx, y - 1.6, a.gz, a.yaw, sl.id); m.box(-dim(sl).w / 2 - 0.3, 0, -dim(sl).d / 2 - 0.3, dim(sl).w / 2 + 0.3, 1.7, dim(sl).d / 2 + 0.3, mix(EARTH, 0.7)); m.at(a.gx, y, a.gz, a.yaw, sl.id); shadow(a.gx, y, a.gz, dim(sl).w * 0.75); m.at(a.gx, y, a.gz, a.yaw, sl.id); building(m, sl, p.features); }
     else if (sl.kind === 'overhang' || sl.kind === 'cave') { m.at(a.gx, y - 1.2, a.gz, a.yaw, sl.id); rock(m, sl); }
     else { m.at(a.gx, y - 0.4, a.gz, a.yaw, sl.id); plant(m, sl); }
@@ -215,9 +215,10 @@ export function buildModels(t: Territory, stands: PlaceIn[], folk: FolkIn[], gro
     }
     places.push({ id: sl.id, gx: a.gx, gy: y + 2, gz: a.gz });
   }
+  m.motion = [0, 0, 0, 0];
   // The ground between: plants, stone, animals and the works people have set up (territory-scenery.ts).
   for (const q of props) {
-    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.motion = [q.gx, y, q.gz, (q.kind === 'beast' ? 2 : q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft' || q.kind === 'reed' || (q.organism && q.kind !== 'rock') ? 1 : 0) + rnd(q.seed, 77) * 0.98]; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
+    const y = ground(q.gx, q.gz), c = q.col as RGB, sc = q.s; m.motion = [q.gx, y, q.gz, (q.kind === 'beast' ? 2 : q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft' || q.kind === 'reed' || (q.organism && q.kind !== 'rock') ? 1 : q.kind === 'rock' ? 0 : 5) + rnd(q.seed, 77) * 0.98]; m.at(q.gx, y - 0.1, q.gz, q.heading !== undefined ? -q.heading : rnd(q.seed, 1) * 6.28, q.seed);
     if(q.organism) { meshOrganism(m,q.organism,sc,q.lean,q.fruit??true); }
     else if (q.kind === 'tree') {
       // A trunk with a lean, and a canopy of several lumps heaped in tiers: how wide and how many follow how branched the kind is, each lump lighter toward the top, so the light reads in steps.

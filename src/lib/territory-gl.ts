@@ -1,5 +1,6 @@
 import type { Territory } from './native-territory';
 import { terrainCameraRig, terrainHeight, sceneryBlocksGround, type TerrainCamera } from './terrain-focus';
+import { FULL_REVEAL, WALK, type Reveal } from './territory-motion';
 // A territory drawn as a real 3D mesh on the graphics card (WebGL): one vertex per fine tile, smooth normals, the sun's shadows baked in, water as a plane, grain and haze in the shader.
 // Pure drawing: it reads the territory (native-territory.ts) and adds no facts. Returns null where the browser has no WebGL, and the caller falls back to the CPU view.
 export const ZV = 34; // height exaggeration: one unit of height is this many tiles
@@ -45,15 +46,22 @@ export function shadeTerritory(t: Territory, COL: Record<string, RGB>): Uint8Arr
   return out;
 }
 
-const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; attribute vec4 mv; uniform mat4 vp; uniform vec3 eye; uniform float ol; uniform float tm; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
+const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; attribute vec4 mv; uniform mat4 vp; uniform vec3 eye; uniform float ol; uniform float tm; uniform vec4 rv; uniform float rs; uniform float seaY; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd;
 vec2 rot(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
 void main(){ vec3 q=p; vec3 nn=nr; float k=floor(mv.w+0.001), ph=fract(mv.w)*6.2832;
+  // reveal: each kind of thing grows from its own anchor as the opening reaches it (1 = fully shown)
+  float g=k>0.5&&k<1.5?rv.z:(k>1.5&&k<2.5?rv.w:(k>2.5&&k<5.5?rs:1.0)); if(g<0.999){ q=mv.xyz+(q-mv.xyz)*g; }
   if(k>0.5&&k<1.5){ float h=max(0.0,q.y-mv.y); float sw=(sin(tm*1.4+ph+mv.x*0.07)+0.4*sin(tm*3.1+ph*1.7))*0.018*h*h/(h+3.0); q.x+=sw; q.z+=sw*0.6; }
-  else if(k>1.5&&k<4.5){ // walking things: amble back and forth on an arc about a point beside where they stand, bobbing with each step
-    float R=k<2.5?3.2:1.6, sp=k<2.5?0.32:0.18; float a=k>3.5?0.0:sin(tm*sp+ph)*1.1; vec2 c0=mv.xz+rot(vec2(R,0.0),ph);
-    q.xz=c0+rot(q.xz-c0,a); nn.xz=rot(nn.xz,a); float stp=k>3.5?abs(sin(tm*1.6+ph))*0.06:abs(sin(tm*5.5+ph))*0.11*abs(cos(tm*sp+ph)); q.y+=stp*min(1.0,max(0.0,q.y-mv.y)); }
+  else if(k>1.5&&k<4.5){ // walking things: legs stride in alternation along the way they are going, the body rises on each step, and the whole amble follows an arc beside where they stand
+    float beast=k<2.5?1.0:0.0, R=beast>0.5?3.2:1.6, sp=beast>0.5?0.32:0.18, work=k>3.5?1.0:0.0; float sweep=sin(tm*sp+ph); float a=work>0.5?0.0:sweep*1.1; vec2 c0=mv.xz+rot(vec2(R,0.0),ph);
+    float leg=beast>0.5?${WALK.beast.leg.toFixed(3)}:${WALK.person.leg.toFixed(3)}, stride=beast>0.5?${WALK.beast.stride.toFixed(3)}:${WALK.person.stride.toFixed(3)}, cad=beast>0.5?${WALK.beast.cadence.toFixed(3)}:${WALK.person.cadence.toFixed(3)};
+    vec2 rad=mv.xz-c0; vec2 dir=normalize(vec2(-rad.y,rad.x)+vec2(1e-4,0.0))*(cos(tm*sp+ph)>=0.0?1.0:-1.0); vec2 side=vec2(-dir.y,dir.x);
+    float h=max(0.0,q.y-mv.y), f=max(0.0,1.0-h/leg), sgn=dot(q.xz-mv.xz,side)>=0.0?1.0:-1.0; float moving=work>0.5?0.0:abs(cos(tm*sp+ph));
+    q.xz+=dir*sin(tm*cad+ph+(sgn>0.0?0.0:3.14159))*stride*f*moving; q.y+=max(0.0,sin(tm*cad+ph+(sgn>0.0?0.0:3.14159)))*0.12*f*moving;
+    q.xz=c0+rot(q.xz-c0,a); nn.xz=rot(nn.xz,a); float stp=work>0.5?abs(sin(tm*1.6+ph))*0.06:abs(sin(tm*cad*2.0+ph))*0.07*moving; q.y+=stp*min(1.0,h); }
+  q.y=seaY+(q.y-seaY)*(0.12+0.88*rv.x);
   vc=c.rgb; vs=c.a; vn=nn; vw=q; vd=length(q-eye); gl_Position=vp*vec4(q+nn*ol,1.0); gl_Position.z+=ol*6.0; }`;
-const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef; uniform float tmf;
+const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef; uniform float tmf; uniform float wrv;
 #define tm tmf
 float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 float vn2(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
@@ -66,18 +74,18 @@ void main(){
     float p0=fract(tm*0.35), p1=fract(tm*0.35+0.5), wgt=abs(1.0-2.0*p0); vec2 dr=vec2(0.13,0.07)*tm*0.2;
     float r0=vn2(vw.xz*0.9-fl*p0*2.4+dr)*0.5+vn2(vw.xz*3.1-fl*p0*6.0-dr)*0.25, r1=vn2(vw.xz*0.9-fl*p1*2.4+dr+3.7)*0.5+vn2(vw.xz*3.1-fl*p1*6.0-dr+5.1)*0.25;
     float rip=mix(r0,r1,wgt)+length(fl)*0.12*(vn2(vw.xz*6.0-fl*tm*3.0)-0.5);
-    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30+0.06*sin(tm*1.3-dp*9.0+vw.x*0.2),dp+rip*0.12); col=mix(col, vec3(0.95,0.98,0.98), foam*0.85); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93);
+    float dp=vs*7.08; float deep=smoothstep(0.0,2.2,dp); vec3 body=mix(vec3(0.40,0.66,0.64), vec3(0.05,0.19,0.36), deep); col=mix(body, vec3(0.66,0.79,0.90), fr*0.65)+rip*0.06; float foam=1.0-smoothstep(0.18,0.30+0.06*sin(tm*1.3-dp*9.0+vw.x*0.2),dp+rip*0.12); float cur=smoothstep(0.62,0.70,vn2(vw.xz*1.4-fl*tm*1.8))*length(fl)*0.35; col=mix(col, vec3(0.95,0.98,0.98), max(step(0.5,foam)*0.9,cur)); float a=clamp(0.18+0.85*smoothstep(0.0,0.9,dp),0.0,0.93)*wrv;
     float fog=clamp((vd-half_*1.2)/(half_*2.2),0.0,1.0); col=mix(col,fogc,max(fog,edge)); gl_FragColor=vec4(col,a*(1.0-edge)); return; }
-  float grain=0.88+0.24*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
+  float grain=0.96+0.08*(vn2(vw.xz*1.7)*0.6+vn2(vw.xz*5.3)*0.4); // fine ground texture finer than a tile
   float diff=max(dot(n,sun),0.0); float lit=0.34+0.92*diff*vs+0.12*(1.0-vs);
   // cel bands: three hard tones of light, the shadow one cool, with a narrow soft edge so it does not shimmer
-  float b1=smoothstep(0.38,0.72,lit), b2=smoothstep(0.78,1.04,lit); float light=mix(mix(0.62,0.92,b1),1.12,b2);
+  float b1=smoothstep(0.50,0.55,lit), b2=smoothstep(0.92,0.96,lit); float light=mix(mix(0.66,0.98,b1),1.10,b2);
   col=vc*grain*light; col*=mix(vec3(0.90,0.94,1.06),vec3(1.0),b1); col=mix(col,col*vec3(1.06,1.0,0.90),b2);
   // ink on the silhouette: surfaces turning edge-on to the eye (ridges, bluffs, bank lips) get a dark cool line, a little wider up close
   vec3 vv=normalize(eyef-vw); float ndv=dot(n,vv); float rim=1.0-smoothstep(0.07,0.20,ndv); col=mix(col,vec3(0.11,0.14,0.22),rim*0.62*(1.0-smoothstep(half_*0.9,half_*2.2,vd)));
   // aerial haze: a cool blue wash that steps in with distance, thicker over what lies lower than the eye
-  float lowr=clamp((eyef.y-vw.y)/(half_*0.45)+0.25,0.0,1.0); float hz=smoothstep(half_*0.35,half_*1.9,vd)*lowr; hz=floor(hz*4.0+0.5)/4.0; col=mix(col,vec3(0.50,0.68,0.86),hz*0.34);
-  float fog=clamp((vd-half_*1.1)/(half_*2.4),0.0,1.0); col=mix(col,fogc,max(fog*0.9,edge)); gl_FragColor=vec4(col,1.0); }`;
+  float lowr=clamp((eyef.y-vw.y)/(half_*0.45)+0.25,0.0,1.0); float hz=smoothstep(half_*0.35,half_*1.9,vd)*lowr; hz=floor(hz*4.0+0.5)/4.0; col=mix(col,vec3(0.50,0.68,0.86),hz*0.16);
+  float fog=clamp((vd-half_*1.5)/(half_*2.6),0.0,1.0); col=mix(col,fogc,max(fog*0.75,edge)); gl_FragColor=vec4(col,1.0); }`;
 
 const mul = (a: number[], b: number[]) => { const o = new Array<number>(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!; return o; };
 
@@ -116,7 +124,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     if (models) { gl.deleteBuffer(models.pos); gl.deleteBuffer(models.col); gl.deleteBuffer(models.mv); models = null; } if (!count) return;
     const a = gl.createBuffer()!, b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, a); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW); const mb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, mv && mv.length === count * 4 ? mv : new Float32Array(count * 4), gl.STATIC_DRAW); models = { pos: a, col: b, mv: mb, count };
   };
-  const draw = (cam: Cam, cssW: number, cssH: number, time = 0): View | null => {
+  const draw = (cam: Cam, cssW: number, cssH: number, time = 0, reveal: Reveal = FULL_REVEAL): View | null => {
     if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
     const heights=geo.h, groundAt = (x:number,z:number)=>terrainHeight(n,heights,x,z,ZV);
     const rig=terrainCameraRig(cam,n,groundAt),{eyeX,eyeY,eyeZ}=rig;
@@ -129,7 +137,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95)*(cam.standing?Math.max(.65,Math.min(2.3,34/cam.dist)):1), near = .15, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const vp = mul(proj, view);
     gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half); gl.uniform1f(U('tm'), time % 3600); gl.uniform1f(U('tmf'), time % 600);
+    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half); gl.uniform1f(U('tm'), time % 3600); gl.uniform1f(U('tmf'), time % 600); gl.uniform4f(U('rv'), reveal.land, reveal.water, reveal.plants, reveal.animals); gl.uniform1f(U('rs'), reveal.settle); gl.uniform1f(U('wrv'), reveal.water); gl.uniform1f(U('seaY'), geo.sea);
     const p = loc('p'), nr = loc('nr'), c = loc('c'), mvl = loc('mv'); if (mvl >= 0) { gl.disableVertexAttribArray(mvl); gl.vertexAttrib4f(mvl, 0, 0, 0, 0); } gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
     gl.uniform1f(U('ol'), 0); gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);

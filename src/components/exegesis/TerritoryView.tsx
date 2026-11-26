@@ -19,17 +19,19 @@ import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import { terrainFocus, clearStandingCamera, terrainHeight, terrainCameraRig } from '@/lib/terrain-focus';
+import type { Reveal } from '@/lib/territory-motion';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
  * One finger turns the view round the place, up and down tilts it, pinch or wheel moves in and out. Without WebGL the older CPU view (TerritoryRay) is used. */
-interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?: boolean }
+interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?: boolean; /** Opening only: how much of the recorded land, water, life and settlement is shown; the camera drifts slowly round and controls are hidden. */ reveal?: Reveal }
 
 export function TerritoryView(p: Props) {
   const ok = useMemo(() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } }, []);
-  return ok ? <TerritoryGL {...p} /> : <TerritoryRay {...p} />;
+  return ok ? <TerritoryGL {...p} /> : p.reveal ? <div className="genesis-waiting" role="status">This device cannot draw the land in 3D.</div> : <TerritoryRay {...p} />;
 }
 
-function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry }: Props) {
+function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry, reveal }: Props) {
+  const revealRef = useRef(reveal); revealRef.current = reveal; const [ready, setReady] = useState(false);
   const glRef = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null), renderer = useRef<ReturnType<typeof createTerritoryGL>>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.62, dist: 210 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true), [size, setSize] = useState(0);
   const dragCam = useFrameUpdates(setCam);
@@ -93,8 +95,8 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     if (ov.width !== Math.round(W * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
-    const view = R.draw(cam, W, H, performance.now() / 1000), ctx = ov.getContext('2d'); if (!view || !ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    shapes.current = []; if (!M) return;
+    const now = performance.now() / 1000, shown = reveal ? { ...cam, yaw: cam.yaw + now * 0.025 } : cam, view = R.draw(shown, W, H, now, reveal), ctx = ov.getContext('2d'); if (!view || !ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    shapes.current = []; if (!M) return; if (!ready) setReady(true); if (reveal) return;
     // Where each person and place is on the screen, for tapping; the chosen person is ringed.
     for (const q of M.people) { const head = view.project(q.gx, q.gy + 3, q.gz), foot = view.project(q.gx, q.gy, q.gz); if (!head || !foot || !view.visible(q.gx, q.gz)) continue; shapes.current.push({ id: q.id, kind: 'person', x: head[0], y: head[1], r: Math.max(10, (foot[1] - head[1]) * 0.9) });
       if (q.id === personId) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(foot[0], foot[1], Math.max(6, (foot[1] - head[1]) * 0.5), Math.max(3, (foot[1] - head[1]) * 0.2), 0, 0, 7); ctx.stroke(); } }
@@ -109,23 +111,23 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
       }
     }
 
-  }, [t, cam, stands, folk, personId, size, field]);
+  }, [t, cam, stands, folk, personId, size, field, reveal]);
 
   // Keep the water running and the living things moving: redraw only the land (not the tap targets) about 30 times a second while the page is visible.
   const camNow = useRef(cam); camNow.current = cam;
   useEffect(() => {
-    if (!t || typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!t || typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return; const opening = !!revealRef.current;
     let raf = 0, last = 0;
-    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (document.hidden || now - last < 33) return; last = now; const cv = glRef.current, R = renderer.current; if (!cv || !R || !cv.clientWidth) return; R.draw(camNow.current, cv.clientWidth, cv.clientHeight, now / 1000); };
+    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (document.hidden || now - last < 33) return; last = now; const cv = glRef.current, R = renderer.current; if (!cv || !R || !cv.clientWidth) return; const c = camNow.current; R.draw(opening ? { ...c, yaw: c.yaw + now / 1000 * 0.025 } : c, cv.clientWidth, cv.clientHeight, now / 1000, revealRef.current); };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, [t]);
 
   const dist = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   return <div className="w-full">
-    <div className="territory-surface relative h-[34rem] w-full touch-none cursor-grab overflow-hidden rounded border border-ink bg-background"
+    <div className={`territory-surface relative w-full touch-none overflow-hidden ${reveal ? 'iso-opening-surface' : 'h-[34rem] cursor-grab rounded border border-ink'} bg-background`} data-scene-ready={ready ? '1' : undefined}
       data-camera-distance={cam.dist} data-focus-x={cam.fx} data-focus-z={cam.fz} data-camera-mode={cam.standing?'standing':'survey'} data-eye-height={t&&field?terrainCameraRig(cam,t.n,field.ground).eyeY:undefined} data-ground-height={t&&field?terrainCameraRig(cam,t.n,field.ground).floor:undefined}
-      onDoubleClick={e=>{e.preventDefault();const cv=glRef.current,R=renderer.current,M=models.current;if(!cv||!R||!M||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.navigable);if(spot)setCam(c=>clearStandingCamera(c,spot.gx,spot.gz,field.ground,M.pos));}}
-      onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
+      onDoubleClick={e=>{e.preventDefault();if(reveal)return;const cv=glRef.current,R=renderer.current,M=models.current;if(!cv||!R||!M||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.navigable);if(spot)setCam(c=>clearStandingCamera(c,spot.gx,spot.gz,field.ground,M.pos));}}
+      onPointerDown={e => { if (reveal) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; dragCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
         const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); dragCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.04, Math.min(1.45, c.tilt + dy * 0.004)) })); }}
@@ -143,14 +145,14 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
       }}
 
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
-      data-wheel-zoom onWheel={e => setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))}>
+      data-wheel-zoom onWheel={e => reveal ? undefined : setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist * (e.deltaY < 0 ? 0.9 : 1.1))) }))}>
       <canvas ref={glRef} aria-label="Territory" className="absolute inset-0 h-full w-full" />
       <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
     </div>
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+    {reveal ? (busy && <span role="status" className="iso-opening-status">Shaping this ground…</span>) : <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
       <Button variant="ghost" size="icon" title="Back to the globe" aria-label="Back to the globe" onClick={onBack}><ArrowLeft size={17} /></Button><Button variant="ghost" size="icon" title="Whole ground" aria-label="Whole ground" onClick={() => setCam(c => ({ yaw: c.yaw, tilt: 0.62, dist: 210 }))}><Maximize size={17} /></Button>
       {busy && <span role="status">Making this ground…</span>}{!compact && !busy && <span className="min-w-0 truncate opacity-80">{tip}</span>}
 
-    </div>
+    </div>}
   </div>;
 }

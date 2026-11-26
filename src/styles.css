@@ -704,3 +704,8 @@ body { isolation:isolate; background-image:none; }
 .native-askable:hover, .native-askable:focus-visible { text-decoration-style: solid; }
 .native-ask-q { background: none; border: 0; padding: 0.1rem 0; font: inherit; cursor: pointer; text-align: left; opacity: 0.85; }
 .native-ask-q:hover, .native-ask-q:focus-visible { opacity: 1; text-decoration: underline; }
+
+/* Isometric opening: the playable land itself, revealed as the record reaches each layer. */
+.iso-opening-surface { height:min(72svh,820px); min-height:280px; }
+.genesis-scene .iso-opening-status { position:absolute; left:16px; bottom:14px; font-family:var(--font-mono); font-size:11px; color:var(--indigo); background:color-mix(in oklch,var(--paper) 80%,transparent); padding:4px 8px; }
+@media(max-width:760px) { .iso-opening-surface { height:44svh; } }

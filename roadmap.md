@@ -1,3 +1,8 @@
+## Isometric opening and living world — current request
+- [x] Opening plays on the playable isometric land; recorded stages reveal relief and water, then plants, animals, and only then dwellings, works and residents.
+- [x] Crisper two-tone light, lighter grain and haze, sharper foam and current streaks; walkers stride with alternating legs and step lift.
+- [x] Six new reveal/walk tests plus 17 terrain/model tests passed; World 3 replay on a phone-sized preview showed land then spreading plants with no page errors.
+- Boundary: the first territory build still takes several seconds; the margin's organism tracker is empty during the new opening; walk feel and frame rate need a real device.
 ## Detailed causal landscape — current request
 - [x] Close-up territories sample one whole-domain rainfall/runoff watershed; uniform discharge thresholds preserve downstream channels, and confluence surfaces follow downstream order. Coarse map generation also reads discharge; globe texture no longer noise-erases river cells.
 - [x] IAS chemistry/substrate/weathering express laminated, columnar, crystalline, rounded and fractured rocks. Inherited leaves gain laminae, midribs and curled margins; flexible stems bend; coincident graft solids draw once without altering ancestry.

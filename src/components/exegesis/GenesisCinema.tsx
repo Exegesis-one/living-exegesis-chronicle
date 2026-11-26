@@ -3,7 +3,8 @@ import { Pause, Play, FastForward, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { GenesisFrame, GenesisHistory } from '@/lib/genesis-history';
 import { frameDuration, nextFrame, playbackDecision } from '@/lib/genesis-playback';
-import { WorldCanvas } from './WorldCanvas';
+import { IsoOpening } from './IsoOpening';
+import { openingReveal } from '@/lib/territory-motion';
 import { glossText } from '@/lib/native-gloss';
 import type { TrackRow } from '@/lib/world-canvas';
 import { BiologyPane } from './BiologyPane';
@@ -11,14 +12,16 @@ import { ExegesisIntro } from './ExegesisIntro';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 export function GenesisCinema({ history, records, progress, ready, onEnter, blocked = false, world = null, onOpenSeed, onRollSeed, seed = 23 }: { seed?: number; onOpenSeed?: (seed: number) => void; onRollSeed?: () => void; history: GenesisHistory | null; records: GenesisFrame[]; progress: number; ready: boolean; onEnter: () => void; blocked?: boolean; world?: NativeCivilization | null }) {
-  const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked, setTracked] = useState<TrackRow[]>([]), [caption, setCaption] = useState('');
+  const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked] = useState<TrackRow[]>([]), [caption] = useState('');
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
   const [seedText, setSeedText] = useState(''), [copied, setCopied] = useState(false);
-  const [localFrames, setLocalFrames] = useState<string[]>([]);
-  const localSignatures = useMemo(() => frames.map(f => f.epoch === 'Ecological radiation' ? localFrames[Number(f.id.match(/:(\d+)$/)?.[1] ?? 0)] : undefined), [frames, localFrames]);
+  const localSignatures = undefined;
   // The opening division sequence plays before the recorded descent frames begin.
   const [prologue, setPrologue] = useState(true), endPrologue = useCallback(() => setPrologue(false), []), [resetKey, setResetKey] = useState(0);
+  // A short title beat, then the recorded descent plays over the land itself.
+  useEffect(() => { if (!prologue) return; const t = setTimeout(endPrologue, 1600); return () => clearTimeout(t); }, [prologue, endPrologue, resetKey]);
+  const reveal = useMemo(() => prologue ? openingReveal(frames, -1) : openingReveal(frames, index), [frames, index, prologue]);
   const firstCells = world?.descent.origin.cells;
   useEffect(() => {
     if (!frame || paused || prologue) return;
@@ -39,10 +42,10 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     <ExegesisIntro key={resetKey} seed={history?.seed ?? seed} />
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
     <div className="genesis-split">
-      <section className="genesis-scene"><WorldCanvas seed={history?.seed ?? seed} frames={frames} index={index} paused={paused} speed={speed} world={world} prologue={prologue} onPrologueDone={endPrologue} resetKey={resetKey} onTrack={setTracked} onCaption={setCaption} onLocalFrames={setLocalFrames} quickPrologue />
+      <section className="genesis-scene"><IsoOpening key={resetKey} seed={history?.seed ?? seed} world={world} reveal={reveal} />
       </section>
       <aside className="genesis-margin" aria-label="World observations">
-    <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'The first divisions, from this world\'s substrate' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'One body divides') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
+    <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'This world\'s ground' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'Land rises from the water') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
       <BiologyPane world={world ?? undefined} seed={history?.seed} pav={world?.descent.pav} cells={firstCells} tracked={tracked} speed={speed} paused={paused} resetKey={resetKey} frames={frames} index={index} body={world?.descent.body} lineages={world?.descent.radiation.nodes} sapient={world?.descent.radiation.nodes.find(n => n.id === world.descent.radiation.sapientId)} />
     {blocked && history && <section className="genesis-recovery" aria-label="Unresolved world">
       <p className="genesis-eyebrow">Unresolved transition · World seed {history.seed}</p>
