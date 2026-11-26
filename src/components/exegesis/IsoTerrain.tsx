@@ -1,3 +1,4 @@
+import { useFrameUpdates, useFrameLatest } from '@/hooks/use-frame-updates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
 import type { NativeCivilization } from '@/lib/native-civilization';
@@ -141,6 +142,7 @@ export interface TerrainProps { map: Snap; world?: NativeCivilization; personId?
 function FlatTerrain({ map, world, personId, onPerson, stands, folk, onEnter }: TerrainProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ rot: 0, zoom: 1, ox: 0, oy: 0 }), [tip, setTip] = useState('');
+  const panView = useFrameUpdates(setView);
   const drag = useRef<{ x: number; y: number } | null>(null), tapTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>{if(tapTimer.current)clearTimeout(tapTimer.current);},[]);
   const n = map.w, TW = 14, TH = 7, Z = 110;
@@ -190,13 +192,14 @@ function FlatTerrain({ map, world, personId, onPerson, stands, folk, onEnter }: 
     let bestS: Stand | undefined, bs = (16 * Math.max(1, k * 1.2)) ** 2; for (const st of stands) { const [x, y] = spot(st.shelter.tx, st.shelter.ty), d = (x - sx) ** 2 + (y - 4 * u - sy) ** 2; if (d < bs) { bs = d; bestS = st; } }
     if (bestS) { const live = folk.filter(q => q.home?.id === bestS!.shelter.id).map(q => q.name); setTip(`${describeShelter({ ...bestS.shelter, features: bestS.features })} · since ${bestS.shelter.since}${live.length ? ` · ${live.join(', ')}` : ''}`); }
   };
-  const pick = (e: React.MouseEvent) => {
+  const pick = (e: { clientX: number; clientY: number }) => {
     const cv = ref.current; if (!cv) return; const r = cv.getBoundingClientRect(), W = r.width, H = r.height, { k, top } = frame(W, H, view.zoom);
     const sx = e.clientX - r.left - W / 2 - view.ox, sy = e.clientY - r.top - top - view.oy; let best = '', bd = 1e9;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [mx, my] = toMap(i, j, view.rot), idx = my * n + mx, z = map.sea[idx] ? 0.1 * Z : map.height[idx]! * Z, x = (i - j) * TW / 2 * k, y = ((i + j) * TH / 2 - z) * k + TH / 2 * k, d = (x - sx) ** 2 + (y - sy) ** 2 * 4;
       if (d < bd) { bd = d; best = `${map.covers[map.cover[idx]!]}${map.river[idx] && !map.sea[idx] ? ' · river' : ''}${map.cliff[idx] ? ' · cliff' : ''} · ${map.layers[map.strata[idx]!] ?? ''} · height ${(map.height[idx]! * 100) | 0}`; } }
     setTip(best);
   };
+  const hover = useFrameLatest((clientX: number, clientY: number) => pick({ clientX, clientY }));
   return <div className="w-full">
     <canvas ref={ref} aria-label="Isometric terrain" className="h-[34rem] w-full touch-none cursor-grab rounded border border-ink bg-[#12161e]"
       onDoubleClick={e=>{e.preventDefault();if(tapTimer.current)clearTimeout(tapTimer.current);const cv=ref.current;if(!cv||!onEnter)return;const r=cv.getBoundingClientRect(),{k,top}=frame(r.width,r.height,view.zoom),sx=e.clientX-r.left,sy=e.clientY-r.top;let hit:{tx:number;ty:number}|undefined;
@@ -204,7 +207,7 @@ function FlatTerrain({ map, world, personId, onPerson, stands, folk, onEnter }: 
         for(let sum=0;sum<2*n-1;sum++)for(let j=0;j<n;j++){const i=sum-j;if(i<0||i>=n)continue;const [tx,ty]=toMap(i,j,view.rot),idx=ty*n+tx,z=map.sea[idx] ? .1*Z : (map.height[idx]??0)*Z,x=r.width/2+view.ox+(i-j)*TW/2*k,y=top+view.oy+((i+j)*TH/2-z)*k+TH/2*k;if(Math.abs(sx-x)/(TW/2*k)+Math.abs(sy-y)/(TH/2*k)<=1)hit={tx,ty};}
         if(hit)onEnter(hit.tx,hit.ty);}}
       onPointerDown={e => { moved.current = 0; drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
-      onPointerMove={e => { if (drag.current) { const d = drag.current; drag.current = { x: e.clientX, y: e.clientY }; moved.current += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); setView(v => ({ ...v, ox: v.ox + e.clientX - d.x, oy: v.oy + e.clientY - d.y })); } else pick(e); }}
+      onPointerMove={e => { if (drag.current) { const d = drag.current; drag.current = { x: e.clientX, y: e.clientY }; moved.current += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); const ddx = e.clientX - d.x, ddy = e.clientY - d.y; panView(v => ({ ...v, ox: v.ox + ddx, oy: v.oy + ddy })); } else hover(e.clientX, e.clientY); }}
       onPointerUp={e => { drag.current = null; if (moved.current < 6) {if(tapTimer.current)clearTimeout(tapTimer.current);tapTimer.current=setTimeout(()=>tap(e),260);} }}
       data-wheel-zoom onWheel={e => setView(v => ({ ...v, zoom: Math.min(6, Math.max(0.6, v.zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }))} />
     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

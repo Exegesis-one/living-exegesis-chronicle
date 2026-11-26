@@ -1,3 +1,4 @@
+import { useFrameUpdates } from '@/hooks/use-frame-updates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
@@ -31,6 +32,7 @@ export function TerritoryView(p: Props) {
 function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry }: Props) {
   const glRef = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null), renderer = useRef<ReturnType<typeof createTerritoryGL>>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.62, dist: 210 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true), [size, setSize] = useState(0);
+  const dragCam = useFrameUpdates(setCam);
   const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place' | 'thing'; x: number; y: number; r: number }[]>([]);
 
   // The ground to make: wide enough to hold the people who live round the place that was chosen (they spread over several coarse tiles), centred on them.
@@ -116,8 +118,8 @@ function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onB
       onDoubleClick={e=>{e.preventDefault();const cv=glRef.current,R=renderer.current,M=models.current;if(!cv||!R||!M||!t||!field)return;const rect=cv.getBoundingClientRect(),view=R.draw(cam,rect.width,rect.height);if(!view)return;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>view.project(x,field.ground(x,z),z),view.navigable);if(spot)setCam(c=>clearStandingCamera(c,spot.gx,spot.gz,field.ground,M.pos));}}
       onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
-        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.04, Math.min(1.45, c.tilt + dy * 0.004)) })); }}
+        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; dragCam(c => ({ ...c, dist: Math.min(420, Math.max(25, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
+        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); dragCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.04, Math.min(1.45, c.tilt + dy * 0.004)) })); }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0;
         if (was === 1 && moved.current < 6) { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best: (typeof shapes.current)[number] | undefined, bd = Infinity;
           for (const q of shapes.current) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r * (q.kind === 'person' ? 1 : 1.4) && d - (q.kind === 'person' ? 100 : 0) < bd) { bd = d - (q.kind === 'person' ? 100 : 0); best = q; } }

@@ -1,3 +1,4 @@
+import { useFrameUpdates } from '@/hooks/use-frame-updates';
 import { useEffect, useRef, useState } from 'react';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
@@ -19,6 +20,7 @@ const FAR = 320;
 export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry }: { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?:boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), off = useRef<HTMLCanvasElement | null>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.7, dist: 170 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true);
+  const dragCam = useFrameUpdates(setCam);
   const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
   const lit = useRef<{ col: Uint32Array; sh: Float32Array } | null>(null), shapes = useRef<{ id: string; x: number; y: number }[]>([]);
 
@@ -116,8 +118,8 @@ export function TerritoryRay({ map, world, tx, ty, stands, folk, personId, onPer
       onDoubleClick={e=>{e.preventDefault();const cv=ref.current;if(!cv||!t)return;const rect=cv.getBoundingClientRect(),ground=(x:number,z:number)=>terrainHeight(t.n,t.height,x,z,Z),rig=terrainCameraRig(cam,t.n,ground),dx=rig.target[0]-rig.eyeX,dz=rig.target[2]-rig.eyeZ,len=Math.hypot(dx,dz),fx=dx/len,fz=dz/len,focal=rect.width*.9,horizon=rect.height/2-Math.tan(cam.tilt)*focal;const spot=terrainFocus(t.n,e.clientX-rect.left,e.clientY-rect.top,(x,z)=>{const rx=x-rig.eyeX,rz=z-rig.eyeZ,d=rx*fx+rz*fz;if(d<2)return null;return [rect.width*(.5+(rx*-fz+rz*fx)/(d*1.2)),(rig.eyeY-ground(x,z))/d*focal+horizon,d];},(x,z)=>{const distance=Math.hypot(x-rig.eyeX,z-rig.eyeZ);for(let step=1;step<distance;step++){const u=step/distance;if(ground(rig.eyeX+(x-rig.eyeX)*u,rig.eyeZ+(z-rig.eyeZ)*u)>rig.eyeY+(ground(x,z)-rig.eyeY)*u+.4)return false;}return true;});if(spot)setCam(c=>standingCamera(c,spot.gx,spot.gz));}}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = 0; pinch.current = dist(); }}
       onPointerMove={e => { const last = pointers.current.get(e.pointerId); if (!last) return; pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
-        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); setCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.05, Math.min(1.2, c.tilt + dy * 0.004)) })); }}
+        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; dragCam(c => ({ ...c, dist: Math.min(300, Math.max(30, c.dist / f)) })); } pinch.current = d; moved.current += 99; return; }
+        const dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy); dragCam(c => ({ ...c, yaw: c.yaw - dx * 0.006, tilt: Math.max(c.standing?-1.2:0.05, Math.min(1.2, c.tilt + dy * 0.004)) })); }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0;
         if (was === 1 && moved.current < 6) { const r = ref.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = '', bd = 26 ** 2; for (const s of shapes.current) { const d = (s.x - x) ** 2 + (s.y - 6 - y) ** 2; if (d < bd) { bd = d; best = s.id; } }
           if (best) { onPerson?.(best); const q = folk.find(f => f.id === best); setTip(`${q?.name ?? ''}${q?.home ? ` · lives in a ${describeShelter(q.home)}` : ''}`); } } }}

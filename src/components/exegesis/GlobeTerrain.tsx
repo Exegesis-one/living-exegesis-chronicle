@@ -1,3 +1,4 @@
+import { useFrameUpdates } from '@/hooks/use-frame-updates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { installWheelLock } from '@/lib/wheel-lock';
 installWheelLock();
@@ -26,6 +27,7 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
   const ref = useRef<HTMLCanvasElement>(null), tapTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>()=>{if(tapTimer.current)clearTimeout(tapTimer.current);},[]);
   const [view, setView] = useState<View>({ yaw: 0, pitch: 0.35, zoom: 1 }), [tip, setTip] = useState('');
+  const dragView = useFrameUpdates(setView);
   const pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0);
   const n = map.w, m = map.h, off = useRef<HTMLCanvasElement | null>(null), [fine, setFine] = useState(true);
   const tex = useMemo(() => detail ? buildTexture(detail, 3, 1, detail.scale) : buildTexture(map), [map, detail]);
@@ -135,10 +137,10 @@ export function GlobeTerrain({ map, world, personId, onPerson, stands, folk, det
       onPointerMove={e => {
         const last = pointers.current.get(e.pointerId); if (!last) return;
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); const cv = ref.current; if (!cv) return;
-        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; setView(v => ({ ...v, zoom: Math.min(30, Math.max(0.7, v.zoom * f)) })); } pinch.current = d; moved.current += 99; return; }
+        if (pointers.current.size >= 2) { const d = dist(); if (pinch.current > 0 && d > 0) { const f = d / pinch.current; dragView(v => ({ ...v, zoom: Math.min(30, Math.max(0.7, v.zoom * f)) })); } pinch.current = d; moved.current += 99; return; }
         const { R } = geometry(cv.clientWidth, cv.clientHeight, view), dx = e.clientX - last.x, dy = e.clientY - last.y; moved.current += Math.abs(dx) + Math.abs(dy);
         // Dragging moves the surface under the finger: the grab point follows it.
-        flight.current++; setView(v => ({ ...v, yaw: v.yaw - dx / R / Math.max(0.2, Math.cos(v.pitch)), pitch: Math.max(-1.45, Math.min(1.45, v.pitch + dy / R)) }));
+        flight.current++; dragView(v => ({ ...v, yaw: v.yaw - dx / R / Math.max(0.2, Math.cos(v.pitch)), pitch: Math.max(-1.45, Math.min(1.45, v.pitch + dy / R)) }));
       }}
       onPointerUp={e => { const was = pointers.current.size; pointers.current.delete(e.pointerId); pinch.current = 0; if (was === 1 && moved.current < 6) {if(tapTimer.current)clearTimeout(tapTimer.current);tapTimer.current=setTimeout(()=>tap(e),260);} }}
       onPointerCancel={e => { pointers.current.delete(e.pointerId); pinch.current = 0; }}
