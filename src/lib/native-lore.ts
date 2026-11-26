@@ -21,7 +21,7 @@ import { ringOnce } from './native-greed';
 
 export const FUNCS = ['defend', 'distract', 'carry', 'find', 'persuade', 'conceal', 'feed', 'signal', 'follow', 'fear'] as const;
 type Fn = typeof FUNCS[number]; type V = Partial<Record<Fn, number>>;
-export const LORE = { on: false, EVERY: 40, P: 0.1, MIN: 3, FIT: 0.55, GAIN: 0.5, MAX: 4, COPY: 0.05, SAMPLES: 8, SYNK: 0.5, AFFORD: 8, PAY: 0.05, HANDS: 2, ACCLAIM: 0.01, GUARD: 0.6, COSTK: 1 };
+export const LORE = { on: false, EVERY: 40, P: 0.1, MIN: 3, FIT: 0.55, GAIN: 0.5, MAX: 4, COPY: 0.05, SAMPLES: 8, SYNK: 0.5, AFFORD: 8, PAY: 0.05, HANDS: 2, ACCLAIM: 0.01, GUARD: 0.6, COSTK: 1, RESERVE: 0 };
 export const LSTATS = { made: 0, copied: 0, lapsed: 0, byPractice: {} as Record<string, number>, byFunc: {} as Record<string, number>, shapes: {} as Record<string, number>, hands: 0, paid: 0, depth: 0 };
 export interface Atom { k: 'beast' | 'act' | 'folk' | 'device'; ref: string; f: V; cost: number }
 export interface Device { key: string; parts: Atom[]; f: V; cost: number; fit: number; dom: Fn; t: number; from?: string | undefined; hands?: string[] | undefined }
@@ -54,7 +54,7 @@ export function stepLore(w: NativeCivilization, tick: number) {
   const concepts = [...nativeConcepts(w).values()].filter(c => c.kind === 'organism'), node = (id: string) => w.descent.radiation.nodes.find(n => n.id === id);
   // upkeep first: beasts are fed and hands paid out of her store; when she cannot, they go
   for (const p of alive) for (const [pr, ds] of Object.entries(p.lore ?? {})) for (const d of [...ds]) {
-    if (d.cost <= 0) continue; if ((p.store ?? 0) < d.cost * 2) { ds.splice(ds.indexOf(d), 1); LSTATS.lapsed++; for (const h of d.hands ?? []) { const q = byId.get(h); if (q && q.hiredBy === p.id) delete q.hiredBy; } continue; }
+    if (d.cost <= 0) continue; if ((p.store ?? 0) < d.cost * 2 + LORE.RESERVE) { ds.splice(ds.indexOf(d), 1); LSTATS.lapsed++; for (const h of d.hands ?? []) { const q = byId.get(h); if (q && q.hiredBy === p.id) delete q.hiredBy; } continue; }
     p.store = (p.store ?? 0) - d.cost * LORE.COSTK; const hands = (d.hands ?? []).map(h => byId.get(h)).filter((q): q is NativePerson => !!q && q.siteId === p.siteId && q.hiredBy === p.id);
     for (const q of hands) { const pay = d.cost / Math.max(1, d.hands!.length); q.store = Math.min(8, (q.store ?? 0) + pay); LSTATS.paid += pay; noteAct(q, 'serve', 0.5); if ((d.f.persuade ?? 0) > 0) acclaimTo(w, q, p, LORE.ACCLAIM * Math.min(2, d.f.persuade!)); const aff = (w.affinity ??= {}); aff[`${q.id}>${p.id}`] = (aff[`${q.id}>${p.id}`] ?? 0) + 0.02; }
     void pr;
