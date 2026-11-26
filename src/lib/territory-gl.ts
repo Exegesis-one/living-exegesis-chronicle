@@ -1,5 +1,5 @@
 import type { Territory } from './native-territory';
-import { terrainCameraRig, terrainHeight, sceneryBlocksGround, type TerrainCamera } from './terrain-focus';
+import { terrainCameraRig, tiledTerrainHeight, tileHeight, sceneryBlocksGround, type TerrainCamera } from './terrain-focus';
 import { FULL_REVEAL, WALK, type Reveal } from './territory-motion';
 // A territory drawn as a real 3D mesh on the graphics card (WebGL): one vertex per fine tile, smooth normals, the sun's shadows baked in, water as a plane, grain and haze in the shader.
 // Pure drawing: it reads the territory (native-territory.ts) and adds no facts. Returns null where the browser has no WebGL, and the caller falls back to the CPU view.
@@ -101,7 +101,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   let geo: { pos: WebGLBuffer; col: WebGLBuffer; idx: WebGLBuffer; count: number; water: WebGLBuffer; wcol: WebGLBuffer; n: number; sea: number; h: Float32Array } | null = null;
 
   const load = (t: Territory, colours: Uint8Array) => {
-    const n = t.n, h = t.height, pos = new Float32Array(n * n * 6), idx = new Uint16Array((n - 1) * (n - 1) * 6), g = (x: number, y: number) => h[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))]! * ZV;
+    const n = t.n, h = t.height, pos = new Float32Array(n * n * 6), idx = new Uint16Array((n - 1) * (n - 1) * 6), g = (x: number, y: number) => tileHeight(h[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))]! * ZV);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = (j * n + i) * 6, nx = -(g(i + 1, j) - g(i - 1, j)) / 2, nz = -(g(i, j + 1) - g(i, j - 1)) / 2, nl = Math.hypot(nx, 1, nz);
       pos[k] = i; pos[k + 1] = g(i, j); pos[k + 2] = j; pos[k + 3] = nx / nl; pos[k + 4] = 1 / nl; pos[k + 5] = nz / nl;
@@ -126,7 +126,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
   };
   const draw = (cam: Cam, cssW: number, cssH: number, time = 0, reveal: Reveal = FULL_REVEAL): View | null => {
     if (!geo) return null; const n = geo.n, half = (n - 1) / 2, W = canvas.width, H = canvas.height;
-    const heights=geo.h, groundAt = (x:number,z:number)=>terrainHeight(n,heights,x,z,ZV);
+    const heights=geo.h, groundAt = (x:number,z:number)=>tiledTerrainHeight(n,heights,x,z,ZV);
     const rig=terrainCameraRig(cam,n,groundAt),{eyeX,eyeY,eyeZ}=rig;
     const [tx0,cy,tz0]=rig.target;
     // look-at

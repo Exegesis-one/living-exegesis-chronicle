@@ -18,7 +18,7 @@ import { sceneryOf, workOf } from '@/lib/territory-scenery';
 import { COL, type Folk, type Stand, type Snap } from './IsoTerrain';
 import { TerritoryRay } from './TerritoryRay';
 import type { NativeCivilization } from '@/lib/native-civilization';
-import { terrainFocus, clearStandingCamera, terrainHeight, terrainCameraRig } from '@/lib/terrain-focus';
+import { terrainFocus, clearStandingCamera, terrainHeight, tiledTerrainHeight, terrainCameraRig } from '@/lib/terrain-focus';
 import type { Reveal } from '@/lib/territory-motion';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
@@ -68,7 +68,7 @@ function TerritoryGL({ map, world, seed: seedHint, tx, ty, stands, folk, personI
   // The ground's height and colour under any point, for standing things on it.
   const field = useMemo(() => {
     if (!t) return null; const n = t.n, h = t.height, colours = shadeTerritory(t, COL);
-    const ground = (gx:number,gz:number)=>terrainHeight(n,h,gx,gz,ZV);
+    const ground = (gx:number,gz:number)=>tiledTerrainHeight(n,h,gx,gz,ZV);
     const groundCol = (gx: number, gz: number): [number, number, number] => { const k = Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx))); return [colours[k * 4]!, colours[k * 4 + 1]!, colours[k * 4 + 2]!]; };
     return { ground, groundCol };
   }, [t]);

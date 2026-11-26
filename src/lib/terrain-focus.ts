@@ -21,6 +21,16 @@ export function terrainHeight(n:number,heights:ArrayLike<number>,x:number,z:numb
   const h00=heights[k]??0,h10=heights[k+1]??h00,h01=heights[k+n]??h00,h11=heights[k+n+1]??h00;
   return (a+b<=1?h00+(h10-h00)*a+(h01-h00)*b:h11+(h01-h11)*(1-a)+(h10-h11)*(1-b))*scale;
 }
+/** Tile-work display: land settles onto flat terraces with short steep risers (display only; saved heights never change). Never raises ground, so nothing under water surfaces. */
+export const TILE_STEP=1.1;
+export function tileHeight(y:number){ const k=Math.floor(y/TILE_STEP),f=y/TILE_STEP-k,r=Math.min(1,Math.max(0,(f-0.78)/0.22)); return Math.min(y,(k+r*r*(3-2*r))*TILE_STEP); }
+/** terrainHeight over tiled corners, matching the tiled mesh triangle for triangle. */
+export function tiledTerrainHeight(n:number,heights:ArrayLike<number>,x:number,z:number,scale=34) {
+  const gx=Math.max(0,Math.min(n-1.001,x)),gz=Math.max(0,Math.min(n-1.001,z));
+  const i=Math.floor(gx),j=Math.floor(gz),a=gx-i,b=gz-j,k=j*n+i,T=(v:number)=>tileHeight(v*scale);
+  const h00=T(heights[k]??0),h10=T(heights[k+1]??heights[k]??0),h01=T(heights[k+n]??heights[k]??0),h11=T(heights[k+n+1]??heights[k]??0);
+  return a+b<=1?h00+(h10-h00)*a+(h01-h00)*b:h11+(h01-h11)*(1-a)+(h10-h11)*(1-b);
+}
 export const STANDING_EYE_HEIGHT=3;
 export function standingCamera(c:TerrainCamera,x:number,z:number):TerrainCamera {
   return {...c,fx:x,fz:z,dist:34,tilt:.08,standing:true};
