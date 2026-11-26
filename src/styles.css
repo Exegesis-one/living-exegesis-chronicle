@@ -709,3 +709,14 @@ body { isolation:isolate; background-image:none; }
 .iso-opening-surface { height:min(72svh,820px); min-height:280px; }
 .genesis-scene .iso-opening-status { position:absolute; left:16px; bottom:14px; font-family:var(--font-mono); font-size:11px; color:var(--indigo); background:color-mix(in oklch,var(--paper) 80%,transparent); padding:4px 8px; }
 @media(max-width:760px) { .iso-opening-surface { height:44svh; } }
+
+.growth-prologue { display: flex; align-items: center; justify-content: center; }
+.growth-prologue-svg { width: min(90%, 32rem); height: auto; }
+.growth-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: growth-draw 0.9s ease-out forwards; }
+.growth-cell { fill: var(--accent); }
+.growth-cell-split { animation: growth-split 0.6s ease-out forwards; }
+.iso-opening-fade { animation: growth-fade 0.8s ease-out; }
+@keyframes growth-draw { to { stroke-dashoffset: 0; } }
+@keyframes growth-split { to { transform: translateX(6px); } }
+@keyframes growth-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .growth-stroke { animation: none; stroke-dashoffset: 0; } }

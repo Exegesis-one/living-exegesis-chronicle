@@ -115,19 +115,27 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
   return { stands, folk };
 }
 
+/** The busiest settlement on the light map, so the game opens standing on that ground rather than on the whole globe. */
+function busiestSpot(map: Snap): { tx: number; ty: number; standing: boolean } | null {
+  const pts: { tx: number; ty: number }[] = map.people.length ? map.people : map.sites; if (!pts.length) return null;
+  let best = pts, top = 0;
+  for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
+  return { tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length), standing: true };
+}
+
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
 export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact = false }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; onInquire?: (id: string) => void; compact?: boolean }) {
-  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(null);
+  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(() => busiestSpot(map));
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
   // Opens close in on the most populated settlement, so only that ground has to load; "Whole world" widens it again.
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!world) return; const key = personId ?? ''; if (opened.current === key) return; const pts: { tx: number; ty: number }[] = folk.length ? folk : stands.map(x => x.shelter); if (!pts.length) return;
     opened.current = key; const first = personId ? folk.find(q => q.id === personId) : undefined;
-    if (first) { setPlace({ tx: first.tx, ty: first.ty }); return; } // the person already chosen (at the start, the eldest) is the ground to open on
+    if (first) { setPlace({ tx: first.tx, ty: first.ty, standing: true }); return; } // the person already chosen (at the start, the eldest) is the ground to open on
     let best = pts, top = 0;
     for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
-    setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length) });
+    setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length), standing: true });
   }, [world, folk, stands, personId]);
   const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty, standing:true }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
