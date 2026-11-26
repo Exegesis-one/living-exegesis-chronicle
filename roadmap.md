@@ -1,3 +1,8 @@
+## Fixed illustrated isometric world — current request
+- [x] Close-up and opening use cached evolved organism/personal woodblock sprites with a fixed RPG projection, trimmed ground anchors and bounded four-frame walks; static land/vegetation is painted once, not meshed per organism.
+- [x] Existing catchment draws as 96-sample chunky terraces with uniform vertical exaggeration, substrate cliff bands and real liquid/current surfaces; existing saved ground, ecology and ancestry are unchanged.
+- [x] Canonical populated World 3 opened at desktop and 384×679 phone sizes without page errors/overflow; sprite tap changed the selected resident and their account, pan/zoom worked, and Replay descent displayed the fixed isometric opening. Thirty-six Vitest checks plus three Bun drainage checks passed; preview build OK.
+- Boundary: this is a procedural interpretation of the reference, not copied fantasy assets. The full history download is unchanged, only the territory drawing is lighter. Phone frame rate, complete replay timing and additional live-world appearances remain unmeasured; check World and Replay descent on the actual device.
 ## Isometric opening and living world — current request
 - [x] Opening plays on the playable isometric land; recorded stages reveal relief and water, then plants, animals, and only then dwellings, works and residents.
 - [x] Crisper two-tone light, lighter grain and haze, sharper foam and current streaks; walkers stride with alternating legs and step lift.

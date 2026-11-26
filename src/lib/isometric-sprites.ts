@@ -1,0 +1,60 @@
+import { organismDrawing } from './organism-drawing';
+import type { OrganismExpression, OrganismInk } from './organism-expression';
+import { paintWoodblock } from './paint-woodblock';
+import type { WoodblockPlate } from './person-woodblock';
+
+export interface Sprite { image: HTMLCanvasElement; aspect: number }
+const organisms = new WeakMap<OrganismExpression, Sprite[]>(), people = new WeakMap<WoodblockPlate, Sprite[]>();
+/** Trim transparent printer margins so the lowest actual cut touches ground. */
+function trim(canvas: HTMLCanvasElement): Sprite {
+  const ctx = canvas.getContext('2d'); if (!ctx) return { image: canvas, aspect: canvas.width / canvas.height };
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+  for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) if ((data[(y * canvas.width + x) * 4 + 3] ?? 0) > 15) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
+  if (left > right) return { image: canvas, aspect: 1 };
+  const out = document.createElement('canvas'); out.width = right - left + 3; out.height = bottom - top + 3;
+  out.getContext('2d')?.drawImage(canvas, left, top, right - left + 1, bottom - top + 1, 1, 1, out.width - 2, out.height - 2);
+  return { image: out, aspect: out.width / out.height };
+}
+export function personSprites(plate: WoodblockPlate): Sprite[] {
+  const hit = people.get(plate); if (hit) return hit;
+  const frames = Array.from({ length: 4 }, (_, frame) => {
+    const image = document.createElement('canvas'); image.width = 144; image.height = 196;
+    const ctx = image.getContext('2d'); if (!ctx) return { image, aspect: 144 / 196 };
+    let limb = 0, arm = 0;
+    // Translate separate inherited carvings; never replace them with a human
+    // skeleton. Garments and held tools remain the resident's actual holdings.
+    const blocks = plate.blocks.map(b => {
+      const side = b.feature === 'limb' ? limb++ % 2 : arm++ % 2;
+      const step = Math.sin(frame * Math.PI / 2 + side * Math.PI);
+      return b.feature === 'limb' || b.feature === 'arm' || b.feature === 'fingers' ? { ...b, x: b.x + step * (b.feature === 'limb' ? 5 : -3), y: b.y - Math.max(0, step) * 2 } : b;
+    });
+    paintWoodblock(ctx, image.width, image.height, { ...plate, blocks });
+    return trim(image);
+  });
+  people.set(plate, frames); return frames;
+}
+export function organismSprites(e: OrganismExpression, ink: string, paper: string): Sprite[] {
+  const hit = organisms.get(e); if (hit) return hit;
+  const d = organismDrawing(e), [x, y, w, h] = d.box;
+  const pigment = `rgb(${d.pigment.join(' ')})`, tones: Record<OrganismInk, string> = {
+    body: pigment, support: `color-mix(in srgb, ${pigment} 70%, ${ink})`, organ: `color-mix(in srgb, ${pigment} 80%, ${paper})`, display: pigment, eye: ink,
+  };
+  const frames = Array.from({ length: e.phenotype.niche === 'ingestor' ? 4 : 1 }, (_, frame) => {
+    const image = document.createElement('canvas'); image.width = 192; image.height = 224;
+    const ctx = image.getContext('2d'); if (!ctx) return { image, aspect: 1 };
+    const s = Math.min(184 / w, 216 / h); ctx.translate((192 - w * s) / 2 - x * s, (224 - h * s) / 2 - y * s); ctx.scale(s, s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const seen = new Set<string>(); let limb = 0;
+    for (const cut of d.cuts) {
+      if (seen.has(cut.d + cut.ink)) continue; seen.add(cut.d + cut.ink);
+      ctx.save();
+      if (/limb|foot|leg/.test(cut.kind)) { const phase = (limb++ % 2) * Math.PI, step = Math.sin(frame * Math.PI / 2 + phase); ctx.translate(step * 1.3, -Math.max(0, step) * .6); }
+      const path = new Path2D(cut.d), wash = ctx.createLinearGradient(x, y, x + w * .75, y + h);
+      wash.addColorStop(0, `color-mix(in srgb, ${tones[cut.ink]} 65%, ${paper})`); wash.addColorStop(.45, tones[cut.ink]); wash.addColorStop(1, `color-mix(in srgb, ${tones[cut.ink]} 74%, ${ink})`);
+      ctx.fillStyle = wash; ctx.strokeStyle = `color-mix(in srgb, ${ink} 65%, ${tones[cut.ink]})`; ctx.lineWidth = Math.max(.1, .65 / s); ctx.fill(path); ctx.stroke(path); ctx.restore();
+    }
+    return trim(image);
+  });
+  organisms.set(e, frames); return frames;
+}
