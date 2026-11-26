@@ -77,10 +77,19 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         ctx.lineJoin='round';ctx.lineWidth=.65;ctx.strokeStyle=ink;
         for(const [side,drop,k] of [[1,dropX,.7],[-1,dropY,.48]] as const){if(drop<.2)continue;
           const face=polygon([[x,y+hh],[x+side*hw,y],[x+side*hw,y+drop],[x,y+hh+drop]]);
-          const wash=ctx.createLinearGradient(x,y,x,y+drop+hh);wash.addColorStop(0,rgb(rock,k*1.1));wash.addColorStop(1,rgb(rock,k));ctx.fillStyle=wash;ctx.fill(face);ctx.stroke(face);
-          ctx.save();ctx.clip(face);ctx.strokeStyle=`color-mix(in srgb, ${ink} 45%, ${rgb(rock)})`;
-          for(let band=ISO.terrace;band<drop+hh;band+=ISO.terrace){ctx.beginPath();ctx.moveTo(x-side*hw,y+band+hh);ctx.lineTo(x+side*hw,y+band-hh);ctx.stroke();}
-          if(drop>ISO.terrace){ctx.beginPath();ctx.moveTo(x+side*hw*.5,y+hh*.5);ctx.lineTo(x+side*hw*.62,y+drop*.7);ctx.stroke();}ctx.restore();
+          const wash=ctx.createLinearGradient(x,y,x,y+drop+hh);wash.addColorStop(0,rgb(rock,k*1.1));wash.addColorStop(1,rgb(rock,k*.8));ctx.fillStyle=wash;ctx.fill(face);
+          // Fitted masonry-like blocks: rows follow the face, widths come from
+          // fixed per-tile hashes, so the cliff reads as stacked real stone.
+          ctx.save();ctx.clip(face);const at=(u:number,v:number):[number,number]=>[x+side*hw*u,y+hh-hh*u+v],rows=Math.ceil((drop+hh)/5);
+          for(let r=0;r<rows;r++){let u=(r%2)*-.08;let n=0;while(u<1&&n<12){const wv=.16+((phaseOf(`${q.gx}:${q.gz}:${side}:${r}:${n}`)/6.283)*.22),v0=r*5,v1=v0+5;
+            const blk=polygon([at(u,v0),at(u+wv,v0),at(u+wv,v1),at(u,v1)]),tone=k*(.82+(phaseOf(`b${q.gx}:${q.gz}:${r}:${n}`)/6.283)*.4);
+            ctx.fillStyle=rgb(rock,tone);ctx.fill(blk);ctx.strokeStyle=`color-mix(in srgb, ${ink} 60%, ${rgb(rock,k*.6)})`;ctx.lineWidth=.55;ctx.stroke(blk);
+            const [hx,hy]=at(u+.02,v0+.8),[ex,ey]=at(u+wv-.02,v0+.8);ctx.strokeStyle=rgb(rock,tone*1.25);ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();u+=wv;n++;}}
+          ctx.restore();ctx.strokeStyle=ink;ctx.lineWidth=.8;ctx.stroke(face);
+          // Overhanging lip of the top cover, jagged where turf spills over.
+          if(q.cover!=='rock'&&q.cover!=='sand'&&!Number.isFinite(q.water)){ctx.fillStyle=rgb(color,1.05);ctx.beginPath();ctx.moveTo(x,y+hh);
+            for(let t=0;t<=8;t++){const u=t/8,d=1.2+(phaseOf(`l${q.gx}:${q.gz}:${side}:${t}`)/6.283)*3.2;const [px,py]=at(u,t%2?d:.6);ctx.lineTo(px,py);}
+            ctx.lineTo(x+side*hw,y);ctx.closePath();ctx.fill();}
         }
         const top=diamond(x,y),wash=ctx.createLinearGradient(x-hw,y-hh,x+hw,y+hh);
         wash.addColorStop(0,rgb(color,1.18));wash.addColorStop(1,rgb(color,.88));ctx.fillStyle=wash;ctx.fill(top);
@@ -95,9 +104,15 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           for(let r=-3;r<=3;r++){ctx.beginPath();ctx.moveTo(x-hw+r*4,y+r*2);ctx.lineTo(x+r*4,y-hh+r*2+hh);ctx.stroke();}
           if(plot.terrace){ctx.strokeStyle=ink;ctx.lineWidth=1.1;ctx.stroke(top);}
           if(plot.ditch){ctx.strokeStyle=water;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x-hw,y);ctx.lineTo(x,y+hh);ctx.stroke();}ctx.restore();}
-        // Quiet carved grass/stone texture, fixed in world coordinates.
-        ctx.save();ctx.clip(top);ctx.strokeStyle=rgb(color,.65);ctx.lineWidth=.6;
-        if(!hasWater)for(let b=0;b<3;b++){const a=phaseOf(`${seed}:${q.gx}:${q.gz}:${b}`),px=x+Math.sin(a)*10,py=y+Math.cos(a)*4;ctx.beginPath();ctx.moveTo(px-1,py+1);ctx.lineTo(px,py-1.5);if(q.cover==='rock')ctx.lineTo(px+3,py);ctx.stroke();}ctx.restore();
+        // Dense hashed ground texture: two-tone patches, grass tufts and the odd
+        // flower on soft cover, pebbles and cracks on stone. Fixed per tile.
+        ctx.save();ctx.clip(top);
+        if(!hasWater){const soft=q.cover!=='rock'&&q.cover!=='sand',R=(k:number)=>phaseOf(`${seed}:${q.gx}:${q.gz}:${k}`)/6.283;
+          for(let b=0;b<3;b++){ctx.fillStyle=rgb(color,R(b+40)>.5?1.12:.9);ctx.globalAlpha=.55;ctx.beginPath();ctx.ellipse(x+(R(b)-.5)*hw*1.4,y+(R(b+9)-.5)*hh*1.2,3+R(b+3)*5,1.5+R(b+5)*2,0,0,7);ctx.fill();}ctx.globalAlpha=1;
+          if(soft){for(let b=0;b<9;b++){const px=x+(R(b+20)-.5)*hw*1.6,py=y+(R(b+30)-.5)*hh*1.6,hgt=2+R(b+50)*2.5;ctx.strokeStyle=rgb(color,b%3?.68:1.3);ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(px-1.4,py-hgt*.7);ctx.lineTo(px,py);ctx.lineTo(px+.2,py-hgt);ctx.moveTo(px,py);ctx.lineTo(px+1.5,py-hgt*.6);ctx.stroke();}
+            if(R(60)>.72){const fl=[token('--vermilion'),token('--toca-mustard'),paper];for(let b=0;b<2;b++){ctx.fillStyle=fl[Math.floor(R(61+b)*3)]??paper;ctx.beginPath();ctx.arc(x+(R(70+b)-.5)*hw,y+(R(72+b)-.5)*hh,1.1,0,7);ctx.fill();}}}
+          else{ctx.strokeStyle=rgb(rock,.6);ctx.lineWidth=.6;for(let b=0;b<4;b++){const px=x+(R(b+20)-.5)*hw*1.4,py=y+(R(b+30)-.5)*hh*1.2;ctx.beginPath();ctx.moveTo(px-3,py);ctx.lineTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();ctx.fillStyle=rgb(rock,1.2);ctx.beginPath();ctx.ellipse(px+3,py+1,1.4,.8,0,0,7);ctx.fill();}}}
+        ctx.restore();
         if(hasWater){const wy=y-(liquid-z),p=diamond(x,wy);ctx.globalAlpha=layersShown.water;const blue=ctx.createLinearGradient(x,wy-hh,x,wy+hh);blue.addColorStop(0,water);blue.addColorStop(1,`color-mix(in srgb, ${water} 82%, ${deep})`);ctx.fillStyle=blue;ctx.fill(p);
           ctx.strokeStyle=`color-mix(in srgb, ${paper} 75%, ${water})`;ctx.lineWidth=1.1;
           for(const [di,dj,side] of [[1,0,1],[0,1,-1]] as const){if(Number.isFinite(grid.get(`${q.i+di}:${q.j+dj}`)?.water))continue;ctx.beginPath();ctx.moveTo(x,wy+hh);ctx.lineTo(x+side*hw,wy);ctx.stroke();}ctx.globalAlpha=1;}
