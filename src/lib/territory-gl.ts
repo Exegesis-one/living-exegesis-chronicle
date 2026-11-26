@@ -53,7 +53,8 @@ void main(){ vec3 q=p; vec3 nn=nr; float k=floor(mv.w+0.001), ph=fract(mv.w)*6.2
     float R=k<2.5?3.2:1.6, sp=k<2.5?0.32:0.18; float a=k>3.5?0.0:sin(tm*sp+ph)*1.1; vec2 c0=mv.xz+rot(vec2(R,0.0),ph);
     q.xz=c0+rot(q.xz-c0,a); nn.xz=rot(nn.xz,a); float stp=k>3.5?abs(sin(tm*1.6+ph))*0.06:abs(sin(tm*5.5+ph))*0.11*abs(cos(tm*sp+ph)); q.y+=stp*min(1.0,max(0.0,q.y-mv.y)); }
   vc=c.rgb; vs=c.a; vn=nn; vw=q; vd=length(q-eye); gl_Position=vp*vec4(q+nn*ol,1.0); gl_Position.z+=ol*6.0; }`;
-const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef; uniform float tm;
+const FS = `precision mediump float; varying vec3 vc; varying float vs; varying vec3 vn; varying vec3 vw; varying float vd; uniform vec3 sun; uniform vec3 fogc; uniform float half_; uniform float mode; uniform vec3 eyef; uniform float tmf;
+#define tm tmf
 float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7)))*43758.5453); }
 float vn2(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
 void main(){
@@ -83,7 +84,7 @@ const mul = (a: number[], b: number[]) => { const o = new Array<number>(16).fill
 export function createTerritoryGL(canvas: HTMLCanvasElement) {
   const gl = (canvas.getContext('webgl', { antialias: true, alpha: false }) ?? null) as WebGLRenderingContext | null; if (!gl) return null;
   const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader'); return s; };
-  const prog = gl.createProgram()!; try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null; } catch { return null; }
+  const prog = gl.createProgram()!; try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('Territory shader link failed:', gl.getProgramInfoLog(prog)); return null; } } catch (e) { console.error('Territory shader failed:', e); return null; }
   gl.useProgram(prog);
   const loc = (n: string) => gl.getAttribLocation(prog, n), U = (n: string) => gl.getUniformLocation(prog, n);
   const fogc: RGB = [0.84, 0.89, 0.94];
@@ -128,7 +129,7 @@ export function createTerritoryGL(canvas: HTMLCanvasElement) {
     const aspect = W / H, f = 1 / Math.tan(0.5 * 0.95)*(cam.standing?Math.max(.65,Math.min(2.3,34/cam.dist)):1), near = .15, far = 900, proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const vp = mul(proj, view);
     gl.viewport(0, 0, W, H); gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half); gl.uniform1f(U('tm'), time % 3600);
+    gl.uniformMatrix4fv(U('vp'), false, new Float32Array(vp)); gl.uniform3f(U('eye'), eyeX, eyeY, eyeZ); gl.uniform3f(U('eyef'), eyeX, eyeY, eyeZ); gl.uniform3f(U('sun'), ...(() => { const s = [0.62, 0.78, 0.5], l = Math.hypot(...s); return [s[0]! / l, s[1]! / l, s[2]! / l] as RGB; })()); gl.uniform3f(U('fogc'), ...fogc); gl.uniform1f(U('half_'), half); gl.uniform1f(U('tm'), time % 3600); gl.uniform1f(U('tmf'), time % 600);
     const p = loc('p'), nr = loc('nr'), c = loc('c'), mvl = loc('mv'); if (mvl >= 0) { gl.disableVertexAttribArray(mvl); gl.vertexAttrib4f(mvl, 0, 0, 0, 0); } gl.enableVertexAttribArray(p); gl.enableVertexAttribArray(nr); gl.enableVertexAttribArray(c);
     gl.uniform1f(U('ol'), 0); gl.uniform1f(U('mode'), 0); gl.bindBuffer(gl.ARRAY_BUFFER, geo.pos); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(nr, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, geo.col); gl.vertexAttribPointer(c, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.idx); gl.drawElements(gl.TRIANGLES, geo.count, gl.UNSIGNED_SHORT, 0);
