@@ -17,8 +17,8 @@ import { mapOf, LAYERS, WOODED, GRASSY, coverAt, type WorldMap } from './native-
 import { materialsAt } from './native-shelter';
 import { ringOnce } from './native-greed';
 
-export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.12, SPREAD: 0.25, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
-export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, said: {} as Record<string, number>, byDomain: {} as Record<string, number> };
+export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
+export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number }
 const DOMAINS: Domain[] = ['dwell', 'road', 'span', 'boat', 'tack'];
@@ -56,8 +56,8 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   else if (d === 'boat') { sat.water = (0.2 + 0.8 * m.float) * (0.4 + 0.6 * F('freeboard')) * (0.5 + 0.5 * m.dry); sat.rough = F('freeboard') * (0.4 + 0.6 * F('beam')) * (0.3 + 0.7 * m.strong); sat.load = (0.3 + 0.7 * F('beam')) * (0.4 + 0.6 * F('length')) * (0.3 + 0.7 * m.strong); }
   else { sat.load = m.strong * (0.4 + 0.6 * F('frame')) * (0.5 + 0.5 * F('girth')); sat.rub = F('pad') * (0.4 + 0.6 * m.flex); sat.steep = F('girth') * (0.5 + 0.5 * F('frame')); }
   let num = 0, den = 0; for (const k of PROBS[d]) { const i = pr[k] ?? 0; num += i * c01(sat[k] ?? 0); den += i; }
-  const answer = den > 0 ? num / den : 0.5, durable = 0.5 + 0.5 * c01(m.strong * me.k), labour = 1 - 0.3 * me.labour * (0.4 + 0.6 * (F('thick') + F('bed') + F('length')) / 3);
-  return c01(answer * durable * labour);
+  const answer = den > 0 ? num / den : 0.5, durable = c01(m.strong * me.k), labour = 1 - 0.15 * me.labour * (0.4 + 0.6 * (F('thick') + F('bed') + F('length')) / 3);
+  return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour;
 }
 const WATER = (m: WorldMap, i: number) => !!(m.sea[i] || m.river[i]);
 /** What a place asks of its builders, read from the map around her tile. */
@@ -102,12 +102,20 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
   for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
   for (const p of live) {
     if (juvenile(p, tick) || !probs[p.siteId]) continue; const pr = probs[p.siteId]!, here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick)), L = lensOf(w, p), keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.3 * (L.reflexivity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
-    const mine = (p.tech ??= []);
+    const mine = (p.tech ??= []), aff = (w.affinity ??= {});
     for (const d of DOMAINS) {
       const need = d === 'tack' ? (Object.values(p.lore ?? {}).some(ds => ds.some(x => x.parts.some(a => a.k === 'beast'))) ? 0.6 : 0) : PROBS[d].reduce((t, k) => Math.max(t, pr[k] ?? 0), 0) * (d === 'span' || d === 'boat' ? (pr.gap || pr.water ? 1 : 0) : 1);
       if (need < TECH.NEED) continue; const cur = best(p, d, pr), fit = cur?.f ?? 0;
-      // learn from those near her whose way answers this place better than hers
-      if (here.length && u(w, 'cp', p.id, d, tick) < TECH.SPREAD) { const q = here[Math.floor(u(w, 'cq', p.id, d, tick) * here.length)]!, theirs = q.tech ? best(q, d, pr) : undefined; if (theirs && theirs.f > fit + 0.03) { const t = { ...theirs.t, form: { ...theirs.t.form } }; for (const k of Object.keys(t.form)) t.form[k] = c01(t.form[k]! + (u(w, 'ce', p.id, k, tick) - 0.5) * 0.1); mine.push({ ...t, id: `${d}:${p.id}:${tick}`, fit: fitOf(t, pr), from: q.id, by: p.id, tick, gen: theirs.t.gen + 1, name: nameOf(t) }); TSTATS.copied++; prune(mine, d, pr); continue; } }
+      // learn from those near her whose way answers this place clearly better than hers; a copy is seldom exact
+      if (here.length && u(w, 'cp', p.id, d, tick) < TECH.SPREAD) { const q = here[Math.floor(u(w, 'cq', p.id, d, tick) * here.length)]!, theirs = q.tech ? best(q, d, pr) : undefined;
+        if (theirs && theirs.f > fit + TECH.MARGIN) {
+          const t = { ...theirs.t, form: { ...theirs.t.form } }, me = METH[d][t.method], hard = me ? me.labour : 0.5, slip = TECH.MISTAKE * (1.3 - (L.acuity ?? 0.5)) * (0.5 + hard) * (1 - 0.5 * Math.min(1, (aff[`${p.id}>${q.id}`] ?? 0))); let blunder = '';
+          for (const k of Object.keys(t.form)) t.form[k] = c01(t.form[k]! + (u(w, 'ce', p.id, k, tick) - 0.5) * 0.06);
+          if (!stuff[p.siteId]!.includes(t.material)) { const alt = (me?.mats ?? []).filter(x => stuff[p.siteId]!.includes(x)); if (alt.length) { t.material = alt[Math.floor(u(w, 'cm', p.id, d, tick) * alt.length)]!; TSTATS.substituted++; blunder = 'material'; } else continue; }
+          if (u(w, 'ms', p.id, d, tick) < slip) { if (u(w, 'mt', p.id, d, tick) < 0.2) { const alts = Object.entries(METH[d]).filter(([mm, mx]) => mm !== t.method && can(w, mx) && mx.mats.includes(t.material)); if (alts.length) { t.method = alts[Math.floor(u(w, 'mm', p.id, d, tick) * alts.length)]![0]; blunder = 'method'; } } else { const k = FORMS[d][Math.floor(u(w, 'mk', p.id, d, tick) * FORMS[d].length)]!; t.form[k] = c01(t.form[k]! + (u(w, 'mj', p.id, d, tick) - 0.5) * 0.8); blunder = k; } }
+          const f2 = fitOf(t, pr); mine.push({ ...t, id: `${d}:${p.id}:${tick}`, fit: f2, from: q.id, by: p.id, tick, gen: theirs.t.gen + 1, name: nameOf(t) }); TSTATS.copied++;
+          if (blunder && blunder !== 'material') { const better = f2 > theirs.f + 0.01; if (better) TSTATS.hits++; else if (f2 < theirs.f - 0.05) TSTATS.slips++; if (better || f2 < theirs.f - 0.05) note(p, tick, 'copyerr', `${theirs.t.name}`, better ? 'better' : 'worse', q.id); }
+          prune(mine, d, pr); continue; } }
       if (u(w, 'try', p.id, d, tick) > TECH.TRY * DOM_RATE[d] * need * (1.1 - fit) * keen) continue;
       if (!cur) { const t = draw(w, p, d, pr, stuff[p.siteId]!, tick); if (!t) continue; mine.push(t); TSTATS.devised++; TSTATS.byDomain[d] = (TSTATS.byDomain[d] ?? 0) + 1; note(p, tick, 'devise', t.name, PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]); continue; }
       // a small change to her best way: a form moved, or, now and then, another material or method
