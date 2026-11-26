@@ -24,7 +24,7 @@ const HARM: DeedKind[] = ['infect', 'poison', 'raid', 'injure', 'befoul'];
 
 /** What gives this person a reason to speak, each 0..1, read from what the world holds on her. */
 /** How her temper bends what she has reason to say (native-temper.ts, native-greed.ts): the wary fear more, the vain and bold are proud, the eager are needy, the levied are aggrieved. */
-const bend = (w: NativeCivilization, p: NativePerson) => { const g = gapsOf(w, p); return { fear: 0.5 * Math.max(0, g.threat), pride: 0.5 * Math.max(0, g.worth) + 0.4 * Math.max(0, g.prospect), need: 0.6 * Math.max(0, g.bid) + 0.3 * Math.max(0, -g.prospect), grievance: 0.4 * c01(Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0)), fellowship: 0.2 * c01(p.bent?.kind ?? 0) } };
+const bend = (w: NativeCivilization, p: NativePerson) => { const g = gapsOf(w, p); return { fear: 0.5 * Math.max(0, g.threat), pride: 0.5 * Math.max(0, g.worth) + 0.4 * Math.max(0, g.prospect), need: 0.6 * Math.max(0, g.bid) + 0.3 * Math.max(0, -g.prospect), grievance: 0.4 * c01(Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0)), fellowship: 0.2 * c01(p.bent?.['kind'] ?? 0) } };
 export function motivesOf(w: NativeCivilization, p: NativePerson): Motives {
   const b = TEMPER.on ? bend(w, p) : { fear: 0, pride: 0, need: 0, grievance: 0, fellowship: 0 };
   const md = w.mores, lens = lensOf(w, p), grudges = Object.values(p.grudge ?? {}), mine = (md?.deeds ?? []).filter(d => d.actor === p.id), recent = (md?.deeds ?? []).filter(d => d.siteId === p.siteId && HARM.includes(d.kind) && w.ticks - d.tick < 4096).length;

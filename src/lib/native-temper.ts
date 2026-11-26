@@ -59,7 +59,7 @@ export function stepTemper(w: NativeCivilization, tick: number) {
     const nowE = c01(0.6 * (p.store ?? 0) / 4 + 0.4 * fameNow(w, p)), dE = nowE - f.prospect.e; f.prospect.e += 0.3 * dE;
     f.prospect.b = c01(f.prospect.b + (dE > 0 ? 2.5 : 3.6) * dE * (1.2 - L.reflexivity) - TEMPER.DEC * (0.3 + L.reflexivity) * (f.prospect.b - f.prospect.e));
     // bid: evidence is the warmth she has; belief grows with insecurity and shortfall, falls when she is loved and sure
-    f.bid.e += 0.3 * (warm - f.bid.e); f.bid.b = c01(f.bid.b + 0.25 * ((1 - L.security) * (1 - warm) * 1.4 + 0.2 * (p.days ? ((p.days.share ?? 0) + (p.days.greet ?? 0)) / Math.max(1, p.dayTotal ?? 1) : 0) - f.bid.b));
+    f.bid.e += 0.3 * (warm - f.bid.e); f.bid.b = c01(f.bid.b + 0.25 * ((1 - L.security) * (1 - warm) * 1.4 + 0.2 * (p.days ? ((p.days['share'] ?? 0) + (p.days['greet'] ?? 0)) / Math.max(1, p.dayTotal ?? 1) : 0) - f.bid.b));
     last.store = p.store ?? 0; last.fame = fameNow(w, p); last.health = p.health ?? 1; last.taken = levy(p);
     // what it looks like to others: now and then she does a thing that shows it
     const g = gapsOf(w, p), says = (k: string, x: number, withId?: string) => { if (x > TEMPER.TH && u(w, k, p.id, tick) < TEMPER.SAY * x) ring(p, tick, k, withId); };

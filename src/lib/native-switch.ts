@@ -21,7 +21,7 @@ const cos = (a: Vec, b: Vec) => { let d = 0, na = 0, nb = 0; for (const c of CH)
 /** How well she can read a group and hold a face for it. */
 export const skillOf = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01(((L.reflexivity + express(w, p, 'memory') + L.acuity) / 3) * (0.6 + 0.8 * attuneRank(w, p))); };
 /** How little it troubles her to be two things (the secure, the trusting and the unkind find it easy). */
-export const willOf2 = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01(0.2 + 0.8 * (1 - (0.5 * L.security + 0.3 * (1 - L.skepticism) + 0.2 * Math.tanh(1 + (p.bent?.kind ?? 0)) ))); };
+export const willOf2 = (w: NativeCivilization, p: NativePerson) => { const L = lensOf(w, p); return c01(0.2 + 0.8 * (1 - (0.5 * L.security + 0.3 * (1 - L.skepticism) + 0.2 * Math.tanh(1 + (p.bent?.['kind'] ?? 0)) ))); };
 const top = (v: Vec) => Object.entries(v).sort((a, b) => b[1] - a[1])[0];
 
 export function stepSwitch(w: NativeCivilization, tick: number) {
@@ -45,7 +45,7 @@ export function stepSwitch(w: NativeCivilization, tick: number) {
         const faces = Object.keys(shown); if (faces.length >= 2) p.strain = (p.strain ?? 0) + 0.5 * SWITCH.STRAIN;
         // a slip: those who see the other face think less of her; the strain falls away a little
         if (faces.length >= 2 && u(w, 'slip', p.id, tick) < SWITCH.SLIP * c01(p.strain ?? 0) * (1 - skill)) { SSTATS.slips++; for (const m of here) if (m.id !== p.id && u(w, 'sees', p.id, m.id, tick) < 0.3) aff[`${m.id}>${p.id}`] = Math.max(-1, (aff[`${m.id}>${p.id}`] ?? 0) - 0.08); p.strain = (p.strain ?? 0) * 0.5; }
-        if (faces.length >= 2 && u(w, 'say', p.id, tick) < SWITCH.SAY * skill) { const a = top(shown.strong ?? shown[faces[0]!]!)?.[0], b = top(shown.small ?? shown[faces[1]!]!)?.[0]; if (a && b && a !== b) { (p.dayRing ??= []).push({ t: tick, kind: 'switch', src: `${a}|${b}|${shown.strong ? 'strong' : faces[0]}|${shown.small ? 'small' : faces[1]}` }); if (p.dayRing.length > 8) p.dayRing.shift(); SSTATS.said++; } }
+        if (faces.length >= 2 && u(w, 'say', p.id, tick) < SWITCH.SAY * skill) { const a = top(shown['strong'] ?? shown[faces[0]!]!)?.[0], b = top(shown['small'] ?? shown[faces[1]!]!)?.[0]; if (a && b && a !== b) { (p.dayRing ??= []).push({ t: tick, kind: 'switch', src: `${a}|${b}|${shown['strong'] ? 'strong' : faces[0]}|${shown['small'] ? 'small' : faces[1]}` }); if (p.dayRing.length > 8) p.dayRing.shift(); SSTATS.said++; } }
       }
     }
   }

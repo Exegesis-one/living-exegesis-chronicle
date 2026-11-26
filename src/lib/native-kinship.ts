@@ -205,7 +205,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
       reason: 'Kin are made by choice: after contacts that went well on days that were good, two decided to live at one site.' });
   }
   if (liv.length >= POPCAP.n) return;
-  const fertile = (ps: (typeof a)[]) => { if (!FERTILE.on) return 1; const sid = ps[0]!.siteId, load = Math.min(1, here(sid) / Math.max(1, capacityOf(w, sid, day))), fed = Math.min(1, ps.reduce((t, p) => t + p.store, 0) / ps.length / 2), kin = Math.min(2, liv.filter(q => q.siteId === sid && !ps.includes(q) && ps.some(p => q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(id => q.parentIds?.includes(id)))).length); return (1 + FERTILE.DENSITY * (1 - load)) * (1 + FERTILE.SURPLUS * fed) * (1 + FERTILE.HELP * kin); };
+  const fertile = (ps: (typeof a)[]) => { if (!FERTILE.on) return 1; const sid = ps[0]!.siteId, load = Math.min(1, here(sid) / Math.max(1, capacityOf(w, sid, day))), fed = Math.min(1, ps.reduce((t, p) => t + p.store, 0) / ps.length / 2), kin = Math.min(2, liv.filter(q => q.siteId === sid && !(ps as NativePerson[]).includes(q) && ps.some(p => q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id) || (p.parentIds ?? []).some(id => q.parentIds?.includes(id)))).length); return (1 + FERTILE.DENSITY * (1 - load)) * (1 + FERTILE.SURPLUS * fed) * (1 + FERTILE.HELP * kin); };
   const idle = (p: typeof a) => !p.lastBirth || w.ticks - p.lastBirth > REFRACTORY * (FERTILE.on ? 1 - FERTILE.REFRAC * Math.min(1, p.store / 2) : 1);
   const room = (siteId: string) => here(siteId) < capacityOf(w, siteId, day) * OVERSHOOT;
   const bear = (parents: (typeof a)[], sex: NonNullable<NativePerson['sex']>, extra: Partial<NativePerson>) => {

@@ -43,7 +43,7 @@ const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.desce
 /** The features she carries now, signed 0..1 (negative side as negative). */
 function features(w: NativeCivilization, p: NativePerson, here: NativePerson[], adults: NativePerson[]): Record<string, number> {
   const g = gapsOf(w, p), d = desiresOf(w, p, here, adults) as unknown as Record<string, number>, b = p.bent ?? {};
-  return { threat: g.threat, prospect: g.prospect, bid: g.bid, worth: g.worth, fib: Math.tanh(b.fib ?? 0), filch: Math.tanh(b.filch ?? 0), tease: Math.tanh(b.tease ?? 0), show: Math.tanh(b.show ?? 0), kind: Math.tanh(b.kind ?? 0), strain: c01((p.strain ?? 0) - 0.3), goods: c01(d.goods ?? 0), standing: c01(d.standing ?? 0), revenge: c01(d.revenge ?? 0) };
+  return { threat: g.threat, prospect: g.prospect, bid: g.bid, worth: g.worth, fib: Math.tanh(b['fib'] ?? 0), filch: Math.tanh(b['filch'] ?? 0), tease: Math.tanh(b['tease'] ?? 0), show: Math.tanh(b['show'] ?? 0), kind: Math.tanh(b['kind'] ?? 0), strain: c01((p.strain ?? 0) - 0.3), goods: c01(d['goods'] ?? 0), standing: c01(d['standing'] ?? 0), revenge: c01(d['revenge'] ?? 0) };
 }
 export function channelsOf(f: Record<string, number>): Record<Ch, number> {
   const out = Object.fromEntries(CH.map(c => [c, 0])) as Record<Ch, number>;
@@ -56,11 +56,11 @@ export function channelsOf(f: Record<string, number>): Record<Ch, number> {
 export const personaOf = (p: NativePerson): string => { const ch = Object.entries(p.persona ?? {}).filter(([, v]) => v >= PERSONA.MIN).sort((a, b) => b[1] - a[1]).slice(0, 2); return ch.length ? ch.map(([c]) => WORD[c as Ch]).join(' and ') : ''; };
 /** How her channels bend the share of her day she gives to an act. */
 export function personaMult(p: NativePerson, kind: string): number {
-  const c = p.persona; if (!PERSONA.on || !c) return 1; const g = c.guard ?? 0, f = c.flaunt ?? 0, l = c.flatter ?? 0, v = c.give ?? 0, a = c.withdraw ?? 0, d = c.dare ?? 0;
+  const c = p.persona; if (!PERSONA.on || !c) return 1; const g = c['guard'] ?? 0, f = c['flaunt'] ?? 0, l = c['flatter'] ?? 0, v = c['give'] ?? 0, a = c['withdraw'] ?? 0, d = c['dare'] ?? 0;
   switch (kind) { case 'share': return Math.max(0.2, (1 - 0.6 * Math.min(1, g)) * (1 + 0.8 * Math.min(1.5, v)) * (1 + 0.3 * Math.min(1, l))); case 'swap': return Math.max(0.3, 1 - 0.4 * Math.min(1, g)); case 'greet': return Math.max(0.2, (1 - 0.3 * Math.min(1, g)) * (1 + 0.6 * Math.min(1, l)) * (1 - 0.5 * Math.min(1, a))); case 'play': case 'mark': return 1 + 0.6 * Math.min(1.5, f); case 'rest': return 1 + 0.5 * Math.min(1, a); case 'work': return 1 + 0.3 * Math.min(1, d); default: return 1; }
 }
 /** How far she will risk a wrong, and a blow, by what she is. */
-export const personaRisk = (p: NativePerson, kind: 'steal' | 'injure') => { if (!PERSONA.on || !p.persona) return 1; const c = p.persona; return kind === 'steal' ? 1 + 0.4 * Math.min(1.5, c.dare ?? 0) + 0.4 * Math.min(1.5, c.scheme ?? 0) : 1 + 0.5 * Math.min(1.5, c.bully ?? 0); };
+export const personaRisk = (p: NativePerson, kind: 'steal' | 'injure') => { if (!PERSONA.on || !p.persona) return 1; const c = p.persona; return kind === 'steal' ? 1 + 0.4 * Math.min(1.5, c['dare'] ?? 0) + 0.4 * Math.min(1.5, c['scheme'] ?? 0) : 1 + 0.5 * Math.min(1.5, c['bully'] ?? 0); };
 const ring = (p: NativePerson, t: number, src: string) => { (p.dayRing ??= []).push({ t, kind: 'persona', src }); if (p.dayRing.length > 8) p.dayRing.shift(); PSTATS.said[src] = (PSTATS.said[src] ?? 0) + 1; };
 export const personaLine = (src: string, seed: string): string => { const lines = PAIR[src] ?? (src.includes('+') ? undefined : SINGLE[src as Ch]); if (lines) return lines[hash(seed) % lines.length]!; const [a, b] = src.split('+') as [Ch, Ch]; return `${SINGLE[a]![hash(seed) % SINGLE[a]!.length]}, and ${SINGLE[b]![hash(seed + 'b') % SINGLE[b]!.length]}`; };
 

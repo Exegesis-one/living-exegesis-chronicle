@@ -21,7 +21,7 @@ const kinOf = (p: NativePerson, q: NativePerson) => !!(p.parentIds?.includes(q.i
 const GRIEVED = ['eat', 'rest'];
 /** How her traits bend the share of her day an act gets. Centred on the world's mean so the world sets what is ordinary. */
 export function traitMult(p: NativePerson, kind: string): number {
-  const t = p.tr; if (!TRAITS.on || !t) return 1; const m = TRSTATS.mean, dil = t.dil - (m.dil ?? 0), imp = t.imp - (m.imp ?? 0);
+  const t = p.tr; if (!TRAITS.on || !t) return 1; const m = TRSTATS.mean, dil = t.dil - (m['dil'] ?? 0), imp = t.imp - (m['imp'] ?? 0);
   let x = 1; if (kind === t.top) x *= Math.max(0.4, 1 + TRAITS.DIL * dil - TRAITS.IMP * imp); else if (!GRIEVED.includes(kind)) x *= Math.max(0.6, 1 - 0.3 * dil + 0.3 * imp);
   if (t.grief > 0.05) x *= kind === 'rest' ? 1 + t.grief : kind === 'work' || kind === 'play' || kind === 'greet' ? 1 - 0.5 * t.grief : 1;
   return x;
@@ -36,7 +36,7 @@ export function stepTraits(w: NativeCivilization, tick: number) {
     // days: stayed with one task, or flitted
     const cur = { ...(p.days ?? {}) }, last = t.last ?? cur, d: Record<string, number> = {}; let tot = 0, top = '', topN = 0;
     for (const k of Object.keys(cur)) { if (GRIEVED.includes(k)) continue; const n = Math.max(0, cur[k]! - (last[k] ?? 0)); d[k] = n; tot += n; if (n > topN) { topN = n; top = k; } }
-    t.last = cur; if (tot > 0) { const share = topN / tot, same = top === t.top; t.dil = ema(t.dil, same ? share : 0.2 * share); t.imp = ema(t.imp, same ? 0 : 1 - share + 0.3); t.top = top; t.give = ema(t.give, (d.share ?? 0) / tot); t.live = ema(t.live, ((d.play ?? 0) + (d.greet ?? 0)) / tot); t.art = ema(t.art, (d.mark ?? 0) / tot); t.perf = ema(t.perf, same ? Math.min(1, (p.work?.[top] ?? 0) / 10) * share : 0); } else t.top = t.top;
+    t.last = cur; if (tot > 0) { const share = topN / tot, same = top === t.top; t.dil = ema(t.dil, same ? share : 0.2 * share); t.imp = ema(t.imp, same ? 0 : 1 - share + 0.3); t.top = top; t.give = ema(t.give, (d['share'] ?? 0) / tot); t.live = ema(t.live, ((d['play'] ?? 0) + (d['greet'] ?? 0)) / tot); t.art = ema(t.art, (d['mark'] ?? 0) / tot); t.perf = ema(t.perf, same ? Math.min(1, (p.work?.[top] ?? 0) / 10) * share : 0); }
     // envy: the nearest above her among those she is not warm to
     const above = here.filter(q => !kinOf(p, q) && a(p.id, q.id) < 0.3 && (q.store ?? 0.4) > (p.store ?? 0.4)).map(q => (q.store ?? 0.4) - (p.store ?? 0.4)).sort((x, y) => x - y)[0] ?? 0; t.envy = ema(t.envy, Math.min(1, above * 2) * (1 + TRAITS.ENVY * (1 - (p.store ?? 0.4))));
     // jealousy: a friend of hers warmer to a third than to her
@@ -49,14 +49,14 @@ export function stepTraits(w: NativeCivilization, tick: number) {
     // grief: someone close has died
     t.grief *= TRAITS.FADE; for (const q of dead) { if (t.mourned?.includes(q.id)) continue; const bond = Math.max(a(p.id, q.id), kinOf(p, q) ? 0.6 : 0); if (bond < TRAITS.MOURN) continue; (t.mourned ??= []).push(q.id); t.grief = Math.min(1, t.grief + TRAITS.GRIEF * bond); TRSTATS.grieved++; note(p, tick, 'grief', q.id); }
     // forgiveness: how fast a grudge is let go (reflexive, warm, kind people let go sooner); spite: the envious and hard strike at the one above
-    const L = lensOf(w, p), kind = Math.tanh(p.bent?.kind ?? 0), gr = (p.grudge ??= {}); let fs = 0, nf = 0;
+    const L = lensOf(w, p), kind = Math.tanh(p.bent?.['kind'] ?? 0), gr = (p.grudge ??= {}); let fs = 0, nf = 0;
     for (const [qid, g] of Object.entries(gr)) { if (g <= 0.02) continue; const rate = 0.02 + 0.1 * L.reflexivity + 0.1 * c01(a(p.id, qid)) + 0.05 * Math.max(0, kind); gr[qid] = g * (1 - rate); fs += rate; nf++; if (g > 0.15 && gr[qid]! <= 0.15 && u(w, 'fg', p.id, qid, tick) < 0.5) note(p, tick, 'forgave', qid); }
     if (nf) t.forg = ema(t.forg, fs / nf);
-    t.spite *= 0.9; if (t.envy > TRAITS.SPITE && kind < (TRSTATS.mean.kind ?? 0) && (p.store ?? 0.4) > 0.15) { const tg = here.filter(q => !kinOf(p, q) && a(p.id, q.id) < 0.3 && (q.store ?? 0.4) > (p.store ?? 0.4)).sort((x, y) => (y.store ?? 0.4) - (x.store ?? 0.4))[0]; if (tg && u(w, 'sp', p.id, tick) < 0.3 * t.envy) { p.store = (p.store ?? 0.4) - 0.02; tg.store = Math.max(0, (tg.store ?? 0.4) - 0.05); aff[`${tg.id}>${p.id}`] = a(tg.id, p.id) - 0.05; (tg.grudge ??= {})[p.id] = Math.min(1, (tg.grudge[p.id] ?? 0) + 0.1); t.spite = Math.min(1, t.spite + 0.3); TRSTATS.spited++; note(p, tick, 'spite', tg.id); } }
+    t.spite *= 0.9; if (t.envy > TRAITS.SPITE && kind < (TRSTATS.mean['kind'] ?? 0) && (p.store ?? 0.4) > 0.15) { const tg = here.filter(q => !kinOf(p, q) && a(p.id, q.id) < 0.3 && (q.store ?? 0.4) > (p.store ?? 0.4)).sort((x, y) => (y.store ?? 0.4) - (x.store ?? 0.4))[0]; if (tg && u(w, 'sp', p.id, tick) < 0.3 * t.envy) { p.store = (p.store ?? 0.4) - 0.02; tg.store = Math.max(0, (tg.store ?? 0.4) - 0.05); aff[`${tg.id}>${p.id}`] = a(tg.id, p.id) - 0.05; (tg.grudge ??= {})[p.id] = Math.min(1, (tg.grudge[p.id] ?? 0) + 0.1); t.spite = Math.min(1, t.spite + 0.3); TRSTATS.spited++; note(p, tick, 'spite', tg.id); } }
     t.cre *= 0.97;
     if (t.envy > 0.35 && u(w, 'env', p.id, tick) < TRAITS.SAY * t.envy) { const tgt = here.filter(q => (q.store ?? 0.4) > (p.store ?? 0.4) && !kinOf(p, q)).sort((x, y) => (x.store ?? 0.4) - (y.store ?? 0.4))[0]; if (tgt) note(p, tick, 'envy', tgt.id); }
     if (t.jeal > 0.5) { const q = here.find(q => a(p.id, q.id) > 0.3); if (q) note(p, tick, 'jeal', q.id); }
     if (t.dil > 0.6 && t.top && u(w, 'dil', p.id, tick) < TRAITS.SAY * 0.5) note(p, tick, 'steady'); if (t.imp > 0.7 && u(w, 'imp', p.id, tick) < TRAITS.SAY * 0.5) note(p, tick, 'fickle');
   }
-  const ts = live.map(p => p.tr).filter(Boolean) as Traits[]; TRSTATS.mean.kind = live.length ? live.reduce((s, p) => s + Math.tanh(p.bent?.kind ?? 0), 0) / live.length : 0; for (const k of ['dil', 'imp', 'envy', 'jeal', 'grat', 'loyal', 'grief', 'forg', 'spite', 'cre', 'give', 'live', 'art', 'perf'] as const) TRSTATS.mean[k] = ts.length ? ts.reduce((s, x) => s + x[k], 0) / ts.length : 0;
+  const ts = live.map(p => p.tr).filter(Boolean) as Traits[]; TRSTATS.mean['kind'] = live.length ? live.reduce((s, p) => s + Math.tanh(p.bent?.['kind'] ?? 0), 0) / live.length : 0; for (const k of ['dil', 'imp', 'envy', 'jeal', 'grat', 'loyal', 'grief', 'forg', 'spite', 'cre', 'give', 'live', 'art', 'perf'] as const) TRSTATS.mean[k] = ts.length ? ts.reduce((s, x) => s + x[k], 0) / ts.length : 0;
 }
