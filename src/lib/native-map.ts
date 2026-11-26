@@ -9,6 +9,7 @@ import { startFlow, stepFlow, PROLOGUE_SECONDS } from './primordial-flow';
 import { settleTerrain, placeLineages, foundSiteCells, type Terrain, type TerrainCell } from './world-canvas';
 import { planGeology, terrainAt } from './geology';
 import { hash } from './library';
+import { TERRACE, terrace } from './native-terrace';
 import { EROS, drain, erode, runoffSources, riverMask } from './native-erosion';
 import { CLIM, climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
 import type { NativeCivilization } from './native-civilization';
@@ -85,6 +86,8 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   // The ground is worn by water over time (native-erosion.ts): valleys cut, ranges held up, hard rock left in faces, silt laid on low flat ground and at river mouths.
   const hard = new Float32Array(N), upl = new Uint8Array(N), rainA = new Float32Array(N); for (let i = 0; i < N; i++) { const c = cells[cellA[i]!]!; hard[i] = c.substrate?.hardness ?? 0.4; upl[i] = c.rock === 'orogen' || c.rock === 'volcano' ? 1 : 0; rainA[i] = Math.min(1, 0.3 + c.moist); }
   const eroded = MAP.erode ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA, scale: Math.sqrt(S), steps: Math.round(EROS.steps * Math.sqrt(S)) }) : undefined;
+  // Beds of hard and soft rock leave the slopes as treads and risers (native-terrace.ts); done before drainage so streams run level along a tread and fall over a riser.
+  const terr = TERRACE.on ? terrace(height, seaA, hard, n, seaLevel, seed) : undefined; if (terr && eroded) for (let i = 0; i < N; i++) if (terr.face[i] && hard[i]! > 0.3) eroded.cliff[i] = 1;
   const dr = drain(height, seaA, n), filled = dr.filled, accA = dr.acc;
   let maxAcc = 0; for (let i = 0; i < accA.length; i++) if (accA[i]! > maxAcc) maxAcc = accA[i]!;
   // Climate is a large-scale thing: on a finer grid it is worked out on the 96-tile map from block-averaged ground, then spread smoothly over the fine tiles, with each tile's own height
