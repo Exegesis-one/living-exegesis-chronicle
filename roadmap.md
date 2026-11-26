@@ -1201,3 +1201,6 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - 10 acts/person/day tallied per ecology step (eat, rest, greet, swap, mark, mind, wash, share, play, work); a few notable ones kept in `dayRing` and told (boast, thank, praise, gossip).
 - Work and marks are grounded in what she knows of her own place: object = a concept she holds a word for at her site; verb = a practice her people have worked out (ORDER) or plain gathering. Native verbs `do:<practice>` are coined slots; objects are said by her own word for the thing.
 - English varies by act (3–4 ways each, fixed per act) and by how long ago; stance tails vary. Next: swaps and gifts move stores; occupations from practices; per-act native stance words.
+
+- [ ] Preview sheet of the animation style: various assets rendered chunky and substantial, in motion (requested 2026-11-26)
+- [x] Fix /index 404 and the long "World developing 95%" wait on first open

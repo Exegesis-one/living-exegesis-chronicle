@@ -23,19 +23,19 @@ import type { Reveal } from '@/lib/territory-motion';
 
 /** One territory seen from the ground up: made when you arrive (native-territory.ts, in a worker), drawn as a 3D mesh on the graphics card (territory-gl.ts) with the people and shelters standing on it.
  * One finger turns the view round the place, up and down tilts it, pinch or wheel moves in and out. Without WebGL the older CPU view (TerritoryRay) is used. */
-interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?: boolean; /** Opening only: how much of the recorded land, water, life and settlement is shown; the camera drifts slowly round and controls are hidden. */ reveal?: Reveal }
+interface Props { map: Snap; world?: NativeCivilization; tx: number; ty: number; stands: Stand[]; folk: Folk[]; personId?: string; onPerson?: (id: string) => void; onBack: () => void; onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined; groundEntry?: boolean; /** Used for the ground's fine detail when the world itself has not arrived yet. */ seed?: number; /** Opening only: how much of the recorded land, water, life and settlement is shown; the camera drifts slowly round and controls are hidden. */ reveal?: Reveal }
 
 export function TerritoryView(p: Props) {
   const ok = useMemo(() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } }, []);
   return ok ? <TerritoryGL {...p} /> : p.reveal ? <div className="genesis-waiting" role="status">This device cannot draw the land in 3D.</div> : <TerritoryRay {...p} />;
 }
 
-function TerritoryGL({ map, world, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry, reveal }: Props) {
+function TerritoryGL({ map, world, seed: seedHint, tx, ty, stands, folk, personId, onPerson, onBack, onInquire, compact, groundEntry, reveal }: Props) {
   const revealRef = useRef(reveal); revealRef.current = reveal; const [ready, setReady] = useState(false);
   const glRef = useRef<HTMLCanvasElement>(null), overlay = useRef<HTMLCanvasElement>(null), renderer = useRef<ReturnType<typeof createTerritoryGL>>(null);
   const [t, setT] = useState<Territory | null>(null), [cam, setCam] = useState<Cam>({ yaw: 0.6, tilt: 0.62, dist: 210 }), [tip, setTip] = useState(''), [busy, setBusy] = useState(true), [size, setSize] = useState(0);
   const dragCam = useFrameUpdates(setCam);
-  const seed = world?.descent.seed ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place' | 'thing'; x: number; y: number; r: number }[]>([]);
+  const seed = world?.descent.seed ?? seedHint ?? 0, pointers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef(0), moved = useRef(0), shapes = useRef<{ id: string; kind: 'person' | 'place' | 'thing'; x: number; y: number; r: number }[]>([]);
 
   // The ground to make: wide enough to hold the people who live round the place that was chosen (they spread over several coarse tiles), centred on them.
   const frame = useMemo(() => {

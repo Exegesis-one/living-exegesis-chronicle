@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as Char91indexChar93RouteImport } from './routes/[index]'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AldenRouteImport } from './routes/alden'
 import { Route as AmnesiacRouteImport } from './routes/amnesiac'
@@ -21,6 +22,11 @@ import { Route as RoomRouteImport } from './routes/room'
 import { Route as WeirRouteImport } from './routes/weir'
 import { Route as WikiRouteImport } from './routes/wiki'
 
+const Char91indexChar93Route = Char91indexChar93RouteImport.update({
+  id: '/index',
+  path: '/index',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
+  '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
+  '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/caf-lab': typeof CafLabRoute
   '/cottage': typeof CottageRoute
   '/folio': typeof FolioRoute
+  '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/caf-lab'
     | '/cottage'
     | '/folio'
+    | '/index'
     | '/interrogate'
     | '/resident'
     | '/room'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/caf-lab'
     | '/cottage'
     | '/folio'
+    | '/index'
     | '/interrogate'
     | '/resident'
     | '/room'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/caf-lab'
     | '/cottage'
     | '/folio'
+    | '/index'
     | '/interrogate'
     | '/resident'
     | '/room'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   CafLabRoute: typeof CafLabRoute
   CottageRoute: typeof CottageRoute
   FolioRoute: typeof FolioRoute
+  Char91indexChar93Route: typeof Char91indexChar93Route
   InterrogateRoute: typeof InterrogateRoute
   ResidentRoute: typeof ResidentRoute
   RoomRoute: typeof RoomRoute
@@ -175,6 +188,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/index': {
+      id: '/index'
+      path: '/index'
+      fullPath: '/index'
+      preLoaderRoute: typeof Char91indexChar93RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -262,6 +282,7 @@ const rootRouteChildren: RootRouteChildren = {
   CafLabRoute: CafLabRoute,
   CottageRoute: CottageRoute,
   FolioRoute: FolioRoute,
+  Char91indexChar93Route: Char91indexChar93Route,
   InterrogateRoute: InterrogateRoute,
   ResidentRoute: ResidentRoute,
   RoomRoute: RoomRoute,
