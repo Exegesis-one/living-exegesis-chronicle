@@ -10,10 +10,10 @@ import { lensOf } from './native-inner';
 
 export const TRAITS = { on: false, EVERY: 40, RATE: 0.25, DIL: 0.6, IMP: 0.4, ENVY: 0.4, SPITE: 0.4, GRAT: 0.3, LOYAL: 0.2, GIVE: 0.04, GRIEF: 0.5, FADE: 0.88, MOURN: 0.3, SAY: 0.3 };
 export const TRSTATS = { steps: 0, grieved: 0, gave: 0, thanked: 0, spited: 0, said: {} as Record<string, number>, mean: {} as Record<string, number> };
-export interface Traits { last?: Record<string, number>; top?: string; dil: number; imp: number; envy: number; jeal: number; grat: number; loyal: number; grief: number; forg: number; spite: number; cre: number; mourned?: string[] }
+export interface Traits { last?: Record<string, number>; top?: string; dil: number; imp: number; envy: number; jeal: number; grat: number; loyal: number; grief: number; forg: number; spite: number; cre: number; give: number; live: number; art: number; perf: number; mourned?: string[] }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:trt:${k.join(':')}`) % 100000) / 100000;
-const blank = (): Traits => ({ dil: 0, imp: 0, envy: 0, jeal: 0, grat: 0, loyal: 0, grief: 0, forg: 0, spite: 0, cre: 0 });
+const blank = (): Traits => ({ dil: 0, imp: 0, envy: 0, jeal: 0, grat: 0, loyal: 0, grief: 0, forg: 0, spite: 0, cre: 0, give: 0, live: 0, art: 0, perf: 0 });
 export const trOf = (p: NativePerson): Traits => (p.tr ??= blank());
 const ema = (a: number, s: number) => a + TRAITS.RATE * (s - a);
 const note = (p: NativePerson, tick: number, kind: string, withId?: string) => { const r = (p.dayRing ??= []); if (r.some(x => x.kind === kind && tick - x.t < 600)) return; r.push({ t: tick, kind, ...(withId ? { with: withId } : {}) }); if (r.length > 8) r.shift(); TRSTATS.said[kind] = (TRSTATS.said[kind] ?? 0) + 1; };
@@ -36,7 +36,7 @@ export function stepTraits(w: NativeCivilization, tick: number) {
     // days: stayed with one task, or flitted
     const cur = { ...(p.days ?? {}) }, last = t.last ?? cur, d: Record<string, number> = {}; let tot = 0, top = '', topN = 0;
     for (const k of Object.keys(cur)) { if (GRIEVED.includes(k)) continue; const n = Math.max(0, cur[k]! - (last[k] ?? 0)); d[k] = n; tot += n; if (n > topN) { topN = n; top = k; } }
-    t.last = cur; if (tot > 0) { const share = topN / tot, same = top === t.top; t.dil = ema(t.dil, same ? share : 0.2 * share); t.imp = ema(t.imp, same ? 0 : 1 - share + 0.3); t.top = top; } else t.top = t.top;
+    t.last = cur; if (tot > 0) { const share = topN / tot, same = top === t.top; t.dil = ema(t.dil, same ? share : 0.2 * share); t.imp = ema(t.imp, same ? 0 : 1 - share + 0.3); t.top = top; t.give = ema(t.give, (d.share ?? 0) / tot); t.live = ema(t.live, ((d.play ?? 0) + (d.greet ?? 0)) / tot); t.art = ema(t.art, (d.mark ?? 0) / tot); t.perf = ema(t.perf, same ? Math.min(1, (p.work?.[top] ?? 0) / 10) * share : 0); } else t.top = t.top;
     // envy: the nearest above her among those she is not warm to
     const above = here.filter(q => !kinOf(p, q) && a(p.id, q.id) < 0.3 && (q.store ?? 0.4) > (p.store ?? 0.4)).map(q => (q.store ?? 0.4) - (p.store ?? 0.4)).sort((x, y) => x - y)[0] ?? 0; t.envy = ema(t.envy, Math.min(1, above * 2) * (1 + TRAITS.ENVY * (1 - (p.store ?? 0.4))));
     // jealousy: a friend of hers warmer to a third than to her
@@ -58,5 +58,5 @@ export function stepTraits(w: NativeCivilization, tick: number) {
     if (t.jeal > 0.5) { const q = here.find(q => a(p.id, q.id) > 0.3); if (q) note(p, tick, 'jeal', q.id); }
     if (t.dil > 0.6 && t.top && u(w, 'dil', p.id, tick) < TRAITS.SAY * 0.5) note(p, tick, 'steady'); if (t.imp > 0.7 && u(w, 'imp', p.id, tick) < TRAITS.SAY * 0.5) note(p, tick, 'fickle');
   }
-  const ts = live.map(p => p.tr).filter(Boolean) as Traits[]; TRSTATS.mean.kind = live.length ? live.reduce((s, p) => s + Math.tanh(p.bent?.kind ?? 0), 0) / live.length : 0; for (const k of ['dil', 'imp', 'envy', 'jeal', 'grat', 'loyal', 'grief', 'forg', 'spite', 'cre'] as const) TRSTATS.mean[k] = ts.length ? ts.reduce((s, x) => s + x[k], 0) / ts.length : 0;
+  const ts = live.map(p => p.tr).filter(Boolean) as Traits[]; TRSTATS.mean.kind = live.length ? live.reduce((s, p) => s + Math.tanh(p.bent?.kind ?? 0), 0) / live.length : 0; for (const k of ['dil', 'imp', 'envy', 'jeal', 'grat', 'loyal', 'grief', 'forg', 'spite', 'cre', 'give', 'live', 'art', 'perf'] as const) TRSTATS.mean[k] = ts.length ? ts.reduce((s, x) => s + x[k], 0) / ts.length : 0;
 }
