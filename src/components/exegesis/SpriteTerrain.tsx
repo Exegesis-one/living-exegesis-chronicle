@@ -6,6 +6,9 @@ import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
 import { ISO, isometricTiles, isoPoint, spriteStep, type IsoTile } from '@/lib/isometric-scene';
+import { plotsAround } from '@/lib/tended-fields';
+import { hasAccess } from '@/lib/native-ecology';
+import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
 import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-sprites';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
@@ -56,6 +59,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const ground=(x:number,z:number)=> (grid.get(`${Math.max(0,Math.min(47,Math.floor(x/ISO.stride)))}:${Math.max(0,Math.min(47,Math.floor(z/ISO.stride)))}`)?.z??0)*layersShown.land;
     const point=(x:number,z:number)=>isoPoint(x/ISO.stride,z/ISO.stride,ground(x,z));
     const layers:Layer[]=[],walkers:Walker[]=[];
+    // Worn ground from real homes and the shared buildings their people use.
+    const cellOf=(sh:{tx:number;ty:number}):[number,number]=>[Math.floor((sh.tx+.5-terrain.x0)*terrain.S/ISO.stride),Math.floor((sh.ty+.5-terrain.y0)*terrain.S/ISO.stride)];
+    const side=terrain.n/ISO.stride,worn=world?wearGrid(side,(i,j)=>grid.get(`${i}:${j}`)?.z??0,(i,j)=>Number.isFinite(grid.get(`${i}:${j}`)?.water),
+      tripsOf(world,stands.map(st=>st.shelter)).map(t=>({a:cellOf(t.from),b:cellOf(t.to),users:t.users})),ISO.terrace):new Map();
+    const fields=new Map((world?plotsAround(stands.filter(st=>!['workshop','hall'].includes(st.shelter.kind)).map(st=>{const rs=world.people.filter(p=>p.diedAt===undefined&&p.home===st.shelter.id),site=rs[0]?.siteId??'';
+      return {cell:cellOf(st.shelter),residents:rs.length,tends:!!site&&hasAccess(world,site,'tending' as never),channels:!!site&&hasAccess(world,site,'channel' as never)};}),side,(i,j)=>grid.get(`${i}:${j}`)?.z??0,
+      (i,j)=>!grid.has(`${i}:${j}`)||Number.isFinite(grid.get(`${i}:${j}`)?.water),(i,j)=>(worn.get(`${i}:${j}`)?.wear??0)>=WEAR.trail,ISO.terrace):[]).map(p=>[`${p.i}:${p.j}`,p]));
     for(const q of tiles){
       const z=q.z*layersShown.land,[x,y]=isoPoint(q.i+.5,q.j+.5,z),hw=ISO.width/2,hh=ISO.height/2;
       const color=COL[q.cover]??COL['rock']??[120,120,120];
@@ -74,6 +84,17 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         }
         const top=diamond(x,y),wash=ctx.createLinearGradient(x-hw,y-hh,x+hw,y+hh);
         wash.addColorStop(0,rgb(color,1.18));wash.addColorStop(1,rgb(color,.88));ctx.fillStyle=wash;ctx.fill(top);
+        const path=worn.get(`${q.i}:${q.j}`);
+        if(path&&path.wear>=WEAR.trail&&!hasWater&&layersShown.settle>0){ctx.save();ctx.clip(top);const road=path.wear>=WEAR.road;
+          ctx.globalAlpha=road?.85:.55;ctx.fillStyle=road?rgb(rock,1.05):token('--toca-wood');ctx.fill(diamond(x,y));ctx.globalAlpha=1;
+          if(road){ctx.strokeStyle=ink;ctx.lineWidth=.5;for(const [u,v] of [[-6,-1],[2,-3],[-1,3],[7,1]] as const){ctx.beginPath();ctx.ellipse(x+u,y+v,3.2,1.6,0,0,7);ctx.stroke();}}
+          if(path.step){ctx.strokeStyle=ink;ctx.lineWidth=.9;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.moveTo(x-8+k*3,y+k*2-2);ctx.lineTo(x+8+k*3,y+k*2+2);ctx.stroke();}}
+          ctx.restore();}
+        const plot=fields.get(`${q.i}:${q.j}`);
+        if(plot&&layersShown.settle>0){ctx.save();ctx.clip(top);ctx.globalAlpha=.7;ctx.fillStyle=token('--toca-mustard');ctx.fill(top);ctx.globalAlpha=1;ctx.strokeStyle=rgb(color,.6);ctx.lineWidth=.8;
+          for(let r=-3;r<=3;r++){ctx.beginPath();ctx.moveTo(x-hw+r*4,y+r*2);ctx.lineTo(x+r*4,y-hh+r*2+hh);ctx.stroke();}
+          if(plot.terrace){ctx.strokeStyle=ink;ctx.lineWidth=1.1;ctx.stroke(top);}
+          if(plot.ditch){ctx.strokeStyle=water;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x-hw,y);ctx.lineTo(x,y+hh);ctx.stroke();}ctx.restore();}
         // Quiet carved grass/stone texture, fixed in world coordinates.
         ctx.save();ctx.clip(top);ctx.strokeStyle=rgb(color,.65);ctx.lineWidth=.6;
         if(!hasWater)for(let b=0;b<3;b++){const a=phaseOf(`${seed}:${q.gx}:${q.gz}:${b}`),px=x+Math.sin(a)*10,py=y+Math.cos(a)*4;ctx.beginPath();ctx.moveTo(px-1,py+1);ctx.lineTo(px,py-1.5);if(q.cover==='rock')ctx.lineTo(px+3,py);ctx.stroke();}ctx.restore();

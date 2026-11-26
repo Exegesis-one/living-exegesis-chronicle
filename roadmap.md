@@ -1210,4 +1210,5 @@ Mean fertility (soil+humus) and cover (min(1,cover) per tile) on those tiles, de
 - [x] Preview sheet of the animation style: various assets rendered chunky and substantial, in motion (requested 2026-11-26)
 - [x] Fix /index 404 and the long "World developing 95%" wait on first open
 - [x] Emergent growth step 1-2: practice-raised capacity and land-fed population ceiling (up to 160), up to 16 sites
-- [ ] Emergent growth: household aggregation, worn paths/roads/steps, fields/terraces, native architecture styles, isometric drawing of them, longer pre-wake runs
+- [x] Emergent growth: worn trails/roads/steps from real home→shared-building trips; fields/terraces/ditches from practised tending
+- [ ] Emergent growth: household aggregation, native architecture styles, isometric drawing of them, longer pre-wake runs
