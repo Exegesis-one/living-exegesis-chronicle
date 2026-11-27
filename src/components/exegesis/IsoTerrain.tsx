@@ -15,6 +15,7 @@ import { TerritoryView } from './TerritoryView';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
 import { settlementOpening } from '@/lib/settlement-opening';
+import type { ExplorationRef } from '@/lib/player-navigation';
 
 /** The world's tile map (scripts/bake-worlds.ts, ALL=1 writes /worlds/map-<seed>.json), drawn isometrically. Read-only: nothing here is evidence, it is a view of the baked ground. */
 export interface Snap { w: number; h: number; seaLevel: number; covers: string[]; layers: string[]; height: number[]; cover: number[]; river: number[]; cliff: number[]; strata: number[]; sea: number[]; wet: number[]; temp: number[]; rain: number[];
@@ -117,7 +118,7 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
 }
 
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
-export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact = false }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; onInquire?: (id: string) => void; compact?: boolean }) {
+export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact = false, exploration }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; onInquire?: (id: string) => void; compact?: boolean; exploration?: ExplorationRef }) {
   const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(() => ({ ...settlementOpening(map, world), standing: true }));
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
   // Choose once per world, not on every selection or active tick. Navigation never mutates the chosen resident.
@@ -129,7 +130,7 @@ export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact 
   }, [world, map]);
   const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty, standing:true }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
-    {place ? <TerritoryView groundEntry={place.standing??false} map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onInquire={onInquire} compact={compact} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
+    {place ? <TerritoryView groundEntry={place.standing??false} map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} {...(exploration ? { exploration } : {})} onInquire={onInquire} compact={compact} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
     {!place && <div className="flex flex-wrap items-start gap-2"><Button variant="ghost" onClick={() => setFlat(f => !f)}>{flat ? 'Globe' : 'Flat'}</Button><TerritoryList map={map} onEnter={(tx, ty) => setPlace({ tx, ty })} /></div>}
     {!compact && world && world.ticks > 0 && <label className="mt-2 flex items-center gap-3 text-sm"><span className="whitespace-nowrap">Tick {T}</span>
       <input type="range" min={0} max={world.ticks} step={Math.max(1, Math.round(world.ticks / 400))} value={T} onChange={e => setTick(Number(e.target.value) >= world.ticks ? null : Number(e.target.value))} className="w-full" aria-label="Time" /></label>}

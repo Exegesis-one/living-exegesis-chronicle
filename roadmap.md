@@ -1,3 +1,9 @@
+## Fixed-camera human exploration — current request
+- [ ] Remove zoom, pinch and free-pan controls from close play; keep one close isometric camera following the controlled human.
+- [ ] Let tap/click and keyboard movement cross the opening settlement into continuously loaded real terrain, with grounded passage rules and no invented history.
+- [ ] Add richer multi-stop color gradation to terrain, water, buildings, props, rocks, plants, animals and people without changing biology or records.
+- [ ] Test movement, chunk continuity, camera following and shading; verify real desktop/phone play and reload.
+- Boundary: opening remains a recorded-growth presentation; walking is a visual/player navigation layer, not fabricated travel events or settlement growth.
 ## Cohesive illustrated landforms — current request
 - [x] Replaced square-block leveling with connected gentle-ground contours; wet channels/banks, sharp escarpments and original relief remain intact.
 - [x] Shared surface lighting, softly blended cover, quieter continuous cliff strata and closed raster seams reduce tile patchwork without changing history.

@@ -1,4 +1,5 @@
 import type { PropKind } from './territory-scenery';
+import { addTokenStops } from './color-gradation';
 
 export interface PropPalette { ink: string; paper: string; wood: string; woodDark: string; stone: string; water: string; fire: string; mustard: string }
 const polygon = (points: readonly (readonly [number, number])[]) => {
@@ -11,8 +12,11 @@ const box = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   const top = polygon([[x, y - h - w * .22], [x + w, y - h], [x, y - h + w * .22], [x - w, y - h]]);
   const left = polygon([[x - w, y - h], [x, y - h + w * .22], [x, y + w * .22], [x - w, y]]);
   const right = polygon([[x, y - h + w * .22], [x + w, y - h], [x + w, y], [x, y + w * .22]]);
-  ctx.fillStyle = p.woodDark; ctx.fill(left); ctx.stroke(left); ctx.fillStyle = p.wood; ctx.fill(right); ctx.stroke(right);
-  ctx.fillStyle = `color-mix(in srgb, ${p.wood} 76%, ${p.paper})`; ctx.fill(top); ctx.stroke(top);
+  const leftWash = ctx.createLinearGradient(x - w, y - h, x, y + w * .22); addTokenStops(leftWash, p.woodDark, p.wood, p.ink);
+  const rightWash = ctx.createLinearGradient(x, y - h, x + w, y + w * .22); addTokenStops(rightWash, p.wood, p.paper, p.woodDark);
+  const topWash = ctx.createLinearGradient(x - w, y - h, x + w, y - h); addTokenStops(topWash, p.wood, p.paper, p.woodDark);
+  ctx.fillStyle = leftWash; ctx.fill(left); ctx.stroke(left); ctx.fillStyle = rightWash; ctx.fill(right); ctx.stroke(right);
+  ctx.fillStyle = topWash; ctx.fill(top); ctx.stroke(top);
 };
 
 /** Distinct drawings for things the simulation actually recorded. No generic
@@ -24,7 +28,8 @@ export function paintIsometricProp(ctx: CanvasRenderingContext2D, kind: PropKind
     ctx.fillStyle = p.stone;
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 7, Math.sin(a) * 2.7, 2.3, 1.4, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     ctx.strokeStyle = p.woodDark; ctx.lineWidth = 2; stroke(ctx, [[-5, 0], [5, -3]]); stroke(ctx, [[-5, -3], [5, 0]]);
-    ctx.fillStyle = p.fire; ctx.beginPath(); ctx.moveTo(-4, -2); ctx.quadraticCurveTo(-5, -9, 0, -15); ctx.quadraticCurveTo(1, -8, 5, -7); ctx.quadraticCurveTo(5, -2, 0, 0); ctx.fill();
+    const flameWash = ctx.createRadialGradient(0, -4, 1, 0, -7, 11); addTokenStops(flameWash, p.fire, p.mustard, p.woodDark);
+    ctx.fillStyle = flameWash; ctx.beginPath(); ctx.moveTo(-4, -2); ctx.quadraticCurveTo(-5, -9, 0, -15); ctx.quadraticCurveTo(1, -8, 5, -7); ctx.quadraticCurveTo(5, -2, 0, 0); ctx.fill();
     ctx.fillStyle = p.mustard; ctx.beginPath(); ctx.moveTo(-1, -2); ctx.quadraticCurveTo(-2, -7, 1, -10); ctx.quadraticCurveTo(4, -4, 2, -1); ctx.fill();
   } else if (kind === 'rack') {
     ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.7;
@@ -41,18 +46,21 @@ export function paintIsometricProp(ctx: CanvasRenderingContext2D, kind: PropKind
     box(ctx, 0, 0, 9, 5, p); ctx.fillStyle = p.water; ctx.beginPath(); ctx.ellipse(0, -5, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = p.paper; ctx.lineWidth = .6; stroke(ctx, [[-3, -5], [2, -6]]);
   } else if (kind === 'mound') {
-    ctx.fillStyle = p.stone; ctx.beginPath(); ctx.moveTo(-9, 1); ctx.quadraticCurveTo(-6, -10, 0, -10); ctx.quadraticCurveTo(7, -9, 10, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const moundWash = ctx.createLinearGradient(-8, -10, 8, 2); addTokenStops(moundWash, p.stone, p.paper, p.ink);
+    ctx.fillStyle = moundWash; ctx.beginPath(); ctx.moveTo(-9, 1); ctx.quadraticCurveTo(-6, -10, 0, -10); ctx.quadraticCurveTo(7, -9, 10, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = p.paper; ctx.lineWidth = .55; for (let i = 0; i < 4; i++) stroke(ctx, [[-6 + i * 3, -3 - (i % 2) * 2], [-3 + i * 3, -5 - (i % 2) * 2]]);
   } else if (kind === 'post') {
     ctx.fillStyle = p.wood; ctx.fill(polygon([[-2, 1], [2, 0], [2, -25], [-2, -24]])); ctx.stroke(polygon([[-2, 1], [2, 0], [2, -25], [-2, -24]]));
     ctx.strokeStyle = p.paper; ctx.lineWidth = .65; for (let i = 0; i < 7; i++) stroke(ctx, [[-1, -4 - i * 2.5], [1 + (i % 3), -5 - i * 2.5]]);
   } else if (kind === 'jar') {
-    ctx.fillStyle = p.mustard; ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(-6, -10); ctx.quadraticCurveTo(-10, -1, -5, 2); ctx.quadraticCurveTo(0, 5, 5, 2); ctx.quadraticCurveTo(10, -1, 6, -10); ctx.lineTo(4, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const jarWash = ctx.createLinearGradient(-8, -14, 8, 3); addTokenStops(jarWash, p.mustard, p.paper, p.woodDark);
+    ctx.fillStyle = jarWash; ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(-6, -10); ctx.quadraticCurveTo(-10, -1, -5, 2); ctx.quadraticCurveTo(0, 5, 5, 2); ctx.quadraticCurveTo(10, -1, 6, -10); ctx.lineTo(4, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = p.woodDark; ctx.beginPath(); ctx.ellipse(0, -14, 4.5, 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = p.paper; ctx.lineWidth = .7; ctx.beginPath(); ctx.arc(0, -5, 6, .2, 2.8); ctx.stroke();
   } else if (kind === 'well') {
     ctx.fillStyle = p.stone; ctx.beginPath(); ctx.ellipse(0, -5, 9, 4, 0, 0, Math.PI * 2); ctx.lineTo(9, 1); ctx.ellipse(0, 1, 9, 4, 0, 0, Math.PI); ctx.lineTo(-9, -5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = p.water; ctx.beginPath(); ctx.ellipse(0, -5, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const wellWash = ctx.createLinearGradient(-6, -8, 6, -2); addTokenStops(wellWash, p.water, p.paper, p.ink);
+    ctx.fillStyle = wellWash; ctx.beginPath(); ctx.ellipse(0, -5, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.4; stroke(ctx, [[-9, -4], [-9, -22], [9, -22], [9, -4]]); stroke(ctx, [[-11, -22], [11, -22]]);
     stroke(ctx, [[0, -22], [0, -8]]); ctx.fillStyle = p.wood; ctx.fillRect(-2, -9, 4, 4);
   } else if (kind === 'pen') {

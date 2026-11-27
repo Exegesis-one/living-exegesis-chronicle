@@ -27,6 +27,7 @@ import { settlementTensions, tensionWord } from '@/lib/settlement-tension';
 import { saveNativeWorld } from '@/lib/native-storage';
 import { WorldCustoms } from './WorldCustoms';
 import { deriveGlossProfile, glossText, glossForm as rawGlossForm, glossToken } from '@/lib/native-gloss';
+import type { ExplorationState } from '@/lib/player-navigation';
 
 const TIER: Record<number, string> = { 100: 'Tier 100 · Planetary substrate', 80: 'Tier 80 · Biological ground', 60: 'Tier 60 · Social practice', 30: 'Tier 30 · Folk account' };
 const channelName = (raw: string) => /[ʘǀǃǁ]/.test(raw) ? 'Click sequence' : raw.includes('@') ? 'Gesture sequence' : 'Voiced sequence';
@@ -38,6 +39,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
   const [baked, setBaked] = useState<WorldManifest['seeds']>([]);
   useEffect(() => { let live = true; loadWorldManifest().then(m => { if (live && m) setBaked(m.seeds.slice().sort((a, b) => a.seed - b.seed)); }); return () => { live = false; }; }, []);
   const [world, setWorld] = useState(initial), [personId, setPersonId] = useState(eldestOf(initial)?.id ?? initial.people[0]?.id ?? '');
+  const exploration = useRef<ExplorationState | null>(null);
   useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   const [telemetry, setTelemetry] = useState(false), [advancing, setAdvancing] = useState(false);
   const worldMap = useWorldMap(initial.descent.seed, initial), [terrain, setTerrain] = useState(true), [oldAtlas, setOldAtlas] = useState(false);
@@ -118,7 +120,7 @@ export function NativeWorld({ initial, onReplay, onNewWorld, onOpenSeed }: { ini
     <ConsultationTelemetry world={world} open={telemetry} onOpenChange={setTelemetry} nameOf={id => g_(nameOf(id))} />
     {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
     {<div className={tab === 'world' ? 'native-layout native-focus' : 'native-layout native-panel-layout'}>
-      {tab === 'world' && <section aria-label="Terrain" className="native-terrain">{worldMap ? <IsoTerrain map={worldMap} world={world} personId={personId} onPerson={goPerson} onInquire={inquire} compact /> : <WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: goPerson, onRecord: inquire, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} />}</section>}
+      {tab === 'world' && <section aria-label="Terrain" className="native-terrain">{worldMap ? <IsoTerrain map={worldMap} world={world} personId={personId} onPerson={goPerson} onInquire={inquire} exploration={exploration} compact /> : <WorldCanvas seed={world.descent.seed} frames={[]} index={0} paused={false} speed={1} world={world} prologue={false} onPrologueDone={() => {}} resetKey={0} settled interact={{ personId, label: g_, onPerson: goPerson, onRecord: inquire, groundOf: siteId => [...concepts.values()].find(c => c.kind === 'ground' && c.siteIds.includes(siteId))?.id }} />}</section>}
       {tab === 'journey' && person && worldMap && <JourneyPanel key={person.id} world={world} person={person} label={g_} map={worldMap as never} />}
       {tab === 'customs' && leans.some(([, l]) => l.length) && <details aria-label="What pulls at each place" className="mt-2"><summary>What pulls at each place</summary><ul>{world.sites.filter(x => leans.some(([id, l]) => id === x.id && l.length)).map(x => <li key={x.id}>{g_(x.name)}: {(basins[x.id] ?? []).slice(0, 2).map(l => PULL_WORDS[l.pull]).join(', ')}</li>)}</ul></details>}
       {tab === 'customs' && <WorldCustoms world={world} g_={g_} />}

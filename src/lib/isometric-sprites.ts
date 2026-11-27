@@ -2,6 +2,7 @@ import { organismDrawing } from './organism-drawing';
 import type { OrganismExpression, OrganismInk } from './organism-expression';
 import { paintWoodblock } from './paint-woodblock';
 import type { WoodblockPlate } from './person-woodblock';
+import { addTokenStops, PIGMENT_STOPS } from './color-gradation';
 
 export interface Sprite { image: HTMLCanvasElement; aspect: number }
 const organisms = new WeakMap<OrganismExpression, Sprite[]>(), people = new WeakMap<WoodblockPlate, Sprite[]>();
@@ -35,9 +36,13 @@ export function personSprites(plate: WoodblockPlate): Sprite[] {
     // figures the same printed grain as their portraits without changing anatomy.
     ctx.save(); ctx.globalCompositeOperation = 'source-atop';
     const glaze = ctx.createLinearGradient(0, 0, image.width, image.height);
-    glaze.addColorStop(0, `color-mix(in srgb, ${paper} 16%, transparent)`);
-    glaze.addColorStop(1, `color-mix(in srgb, ${ink} 12%, transparent)`);
+    PIGMENT_STOPS.forEach((t, i) => glaze.addColorStop(t, i < 3
+      ? `color-mix(in srgb, ${paper} ${20 - i * 3}%, transparent)`
+      : `color-mix(in srgb, ${ink} ${5 + i * 2}%, transparent)`));
     ctx.fillStyle = glaze; ctx.fillRect(0, 0, image.width, image.height);
+    const bloom = ctx.createRadialGradient(image.width * .34, image.height * .24, 2, image.width * .42, image.height * .38, image.height * .7);
+    PIGMENT_STOPS.forEach((t, i) => bloom.addColorStop(t, `color-mix(in srgb, ${i < 3 ? paper : ink} ${Math.max(2, 10 - i)}%, transparent)`));
+    ctx.fillStyle = bloom; ctx.fillRect(0, 0, image.width, image.height);
     ctx.strokeStyle = `color-mix(in srgb, ${ink} 18%, transparent)`; ctx.lineWidth = .45;
     for (let y = 8; y < image.height; y += 11) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(image.width, y - 13); ctx.stroke(); }
     ctx.restore();
@@ -62,7 +67,7 @@ export function organismSprites(e: OrganismExpression, ink: string, paper: strin
       ctx.save();
       if (/limb|foot|leg/.test(cut.kind)) { const phase = (limb++ % 2) * Math.PI, step = Math.sin(frame * Math.PI / 2 + phase); ctx.translate(step * 1.3, -Math.max(0, step) * .6); }
       const path = new Path2D(cut.d), wash = ctx.createLinearGradient(x, y, x + w * .75, y + h);
-      wash.addColorStop(0, `color-mix(in srgb, ${tones[cut.ink]} 65%, ${paper})`); wash.addColorStop(.45, tones[cut.ink]); wash.addColorStop(1, `color-mix(in srgb, ${tones[cut.ink]} 74%, ${ink})`);
+      addTokenStops(wash, tones[cut.ink], paper, ink);
       // A broad pigment edge gives evolved foliage and display organs volume;
       // it expands their retained cuts rather than adding stock leaves or limbs.
       if (e.phenotype.niche === 'harvester' && /leaf|frond|crown|petal|display|branch|blade/.test(cut.kind)) {

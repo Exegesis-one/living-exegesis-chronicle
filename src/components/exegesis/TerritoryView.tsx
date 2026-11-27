@@ -1,5 +1,6 @@
 import type { NativeCivilization } from '@/lib/native-civilization';
 import type { Reveal } from '@/lib/territory-motion';
+import type { ExplorationRef } from '@/lib/player-navigation';
 import type { Folk, Stand, Snap } from './IsoTerrain';
 import { SpriteTerrain } from './SpriteTerrain';
 
@@ -8,7 +9,7 @@ export interface TerritoryViewProps {
   personId?: string; onPerson?: (id: string) => void; onBack: () => void;
   onInquire?: ((id: string) => void) | undefined; compact?: boolean | undefined;
   /** Legacy callers may still supply this; fixed isometric navigation replaces orbit/standing camera modes. */
-  groundEntry?: boolean; seed?: number; reveal?: Reveal;
+  groundEntry?: boolean; seed?: number; reveal?: Reveal; exploration?: ExplorationRef;
 }
 /** Opening and play share the same lightweight, ancestry-grounded sprite view. */
 export function TerritoryView(props: TerritoryViewProps) { return <SpriteTerrain {...props}/>; }

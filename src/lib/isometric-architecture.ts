@@ -1,4 +1,5 @@
 import type { Shelter } from './native-shelter';
+import { addTokenStops } from './color-gradation';
 
 /** A printer's elevation of a recorded shelter. These are graphic conventions,
  * not extra rooms, technologies or buildings added to the world's history. */
@@ -107,7 +108,8 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
   // A hearth's chimney belongs behind the roof and is made from its recorded stone.
   if (plan.chimney) {
     const chimney = path([[hw * .36, -wh - hh - plan.roofHeight + 3], [hw * .58, -wh - hh - plan.roofHeight - 2], [hw * .58, -wh - hh - plan.roofHeight - 24], [hw * .36, -wh - hh - plan.roofHeight - 19]]);
-    ctx.fillStyle = p.wallShade; ctx.fill(chimney); ctx.stroke(chimney);
+    const chimneyWash = ctx.createLinearGradient(hw * .36, -wh - hh - plan.roofHeight - 24, hw * .58, -wh - hh - plan.roofHeight + 3); addTokenStops(chimneyWash, p.wallShade, p.wall, p.ink);
+    ctx.fillStyle = chimneyWash; ctx.fill(chimney); ctx.stroke(chimney);
     for (let r = 0; r < 4; r++) line(ctx, [[hw * .37, -wh - hh - plan.roofHeight - r * 5], [hw * .57, -wh - hh - plan.roofHeight - r * 5 - 4]]);
     const cap = path([[hw * .32, -wh - hh - plan.roofHeight - 19], [hw * .47, -wh - hh - plan.roofHeight - 25], [hw * .63, -wh - hh - plan.roofHeight - 21], [hw * .48, -wh - hh - plan.roofHeight - 15]]);
     ctx.fillStyle = p.wall; ctx.fill(cap); ctx.stroke(cap);
@@ -115,8 +117,8 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
 
   const left = path([[-hw, -hh], [0, 1], [0, -wh], [-hw, -wh - hh]]);
   const right = path([[0, 1], [hw, -hh], [hw, -wh - hh], [0, -wh]]);
-  const leftWash = ctx.createLinearGradient(-hw, -wh, 0, 0); leftWash.addColorStop(0, p.wallShade); leftWash.addColorStop(1, `color-mix(in srgb, ${p.wallShade} 78%, ${p.ink})`);
-  const rightWash = ctx.createLinearGradient(0, -wh, hw, 0); rightWash.addColorStop(0, `color-mix(in srgb, ${p.wall} 90%, ${p.paper})`); rightWash.addColorStop(1, p.wallShade);
+  const leftWash = ctx.createLinearGradient(-hw, -wh, 0, 0); addTokenStops(leftWash, p.wallShade, p.wall, p.ink);
+  const rightWash = ctx.createLinearGradient(0, -wh, hw, 0); addTokenStops(rightWash, p.wall, p.paper, p.wallShade);
   ctx.fillStyle = leftWash; ctx.fill(left); ctx.stroke(left); ctx.fillStyle = rightWash; ctx.fill(right); ctx.stroke(right);
   if (plan.masonry) {
     masonry(ctx, left, [-hw, -hh], [0, 1], [0, -wh], p, `${shelter.id}:l`);
@@ -125,7 +127,8 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
 
   // Foundation and floor beams bind the two visible faces into one weighty mass.
   const footing = path([[-hw - 2, -hh + 2], [0, 4], [hw + 2, -hh + 2], [hw + 2, -hh + 7], [0, 9], [-hw - 2, -hh + 7]]);
-  ctx.fillStyle = plan.masonry ? p.wallShade : p.woodDark; ctx.fill(footing); ctx.stroke(footing);
+  const footingWash = ctx.createLinearGradient(0, -hh, 0, 9); addTokenStops(footingWash, plan.masonry ? p.wallShade : p.woodDark, p.wall, p.ink);
+  ctx.fillStyle = footingWash; ctx.fill(footing); ctx.stroke(footing);
   for (let k = -2; k <= 2; k++) line(ctx, [[k * hw / 5, 5 - Math.abs(k) * 1.5], [k * hw / 5 + hw / 5, 1 - Math.abs(k) * 1.5]]);
 
   if (plan.timber) {
@@ -154,7 +157,8 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
   // One actual entrance; additional apertures are elevations of the same walls.
   const doorX = hw * .34;
   const door = path([[doorX - 6, -1], [doorX + 6, -7], [doorX + 6, -29], [doorX - 6, -23]]);
-  ctx.fillStyle = p.woodDark; ctx.fill(door); ctx.stroke(door);
+  const doorWash = ctx.createLinearGradient(doorX - 6, -29, doorX + 6, 0); addTokenStops(doorWash, p.woodDark, p.wood, p.ink);
+  ctx.fillStyle = doorWash; ctx.fill(door); ctx.stroke(door);
   ctx.strokeStyle = p.wood; ctx.lineWidth = .65;
   for (let k = 0; k < 4; k++) line(ctx, [[doorX - 5 + k * 3, -2 - k * 1.5], [doorX - 5 + k * 3, -24 - k * 1.5]]);
   ctx.fillStyle = p.mustard; ctx.beginPath(); ctx.arc(doorX + 3, -14, 1, 0, Math.PI * 2); ctx.fill();
@@ -168,8 +172,9 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
     const rh = plan.roofHeight, L: [number, number] = [-hw - 5, -wh - hh], T: [number, number] = [-4, -wh - hh - rh], R: [number, number] = [hw + 5, -wh - hh + 1], F: [number, number] = [0, -wh + 5];
     const roofLeft = path([L, T, F]), roofRight = path([T, R, F]);
     const roofPigment = plan.thatch ? p.mustard : p.wood;
-    ctx.fillStyle = `color-mix(in srgb, ${roofPigment} 72%, ${p.woodDark})`; ctx.fill(roofLeft); ctx.stroke(roofLeft);
-    const roofWash = ctx.createLinearGradient(T[0], T[1], R[0], F[1]); roofWash.addColorStop(0, `color-mix(in srgb, ${roofPigment} 82%, ${p.paper})`); roofWash.addColorStop(1, roofPigment);
+    const roofLeftWash = ctx.createLinearGradient(L[0], L[1], F[0], F[1]); addTokenStops(roofLeftWash, roofPigment, p.paper, p.woodDark);
+    ctx.fillStyle = roofLeftWash; ctx.fill(roofLeft); ctx.stroke(roofLeft);
+    const roofWash = ctx.createLinearGradient(T[0], T[1], R[0], F[1]); addTokenStops(roofWash, roofPigment, p.paper, p.woodDark);
     ctx.fillStyle = roofWash; ctx.fill(roofRight); ctx.stroke(roofRight);
     ctx.save(); ctx.clip(roofRight); ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 52%, ${roofPigment})`; ctx.lineWidth = .55;
     for (let r = 0; r < 6; r++) {
