@@ -158,3 +158,5 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 - `isometric-scene.ts` simplifies connected gentle dry ground into sea-anchored broad display contours, retaining original rises, exact wet channels/banks and sharp escarpments; shared sprite grounding and quiet continuous cliff strata must never write back to the watershed or saved geography.
 
 - `cached-isometric-layer.ts` bakes bounded scenery bitmaps and merges them once with depth-sorted walkers; no moving occlusion masks or duplicate alpha composites, because repainting translucent scenery changes its apparent weight. `earth-human-sprites.ts` is a player-only illustration override; it never alters native phenotypes, identities, ancestry or history.
+
+- `isometric-scene.ts` `isoPoint`/`VIEW` is a fixed 3/4 top-down (Sea of Stars) projection: tiles paint by row (j) back to front, walls face south only, and scene depth is `gz / ISO.stride`; `groundAtPoint` inverts the same projection, because the user chose SoS over diamond isometric.

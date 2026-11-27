@@ -8,8 +8,11 @@ export function reliefHeight(height: number, sea: number): number {
   const y = (height - sea) * ISO.relief;
   return Math.floor(y / ISO.terrace) * ISO.terrace;
 }
+/** Sea of Stars style 3/4 top-down view: square tile tops, south-facing walls
+ * whose height is the real relief scaled by `lift`. Rows paint back to front. */
+export const VIEW = { tile: 24, depth: 22, lift: .5 } as const;
 export function isoPoint(x: number, y: number, z: number): [number, number] {
-  return [(x - y) * ISO.width / 2, (x + y) * ISO.height / 2 - z];
+  return [x * VIEW.tile, y * VIEW.depth - z * VIEW.lift];
 }
 export function isometricTiles(t: Territory): IsoTile[] {
   const out: IsoTile[] = [];
@@ -27,7 +30,7 @@ export function isometricTiles(t: Territory): IsoTile[] {
       cover: t.covers[t.cover[k] ?? 0] ?? 'rock', layer: t.layers?.[t.strata?.[k] ?? 0] ?? 'bedrock', river });
   }
   settleTerraces(out);
-  return out.sort((a, b) => a.i + a.j - b.i - b.j || a.i - b.i);
+  return out.sort((a, b) => a.j - b.j || a.i - b.i);
 }
 export function isoGround(tiles: readonly IsoTile[], n: number, gx: number, gz: number): number {
   const i = Math.max(0, Math.min(n / ISO.stride - 1, Math.floor(gx / ISO.stride))), j = Math.max(0, Math.min(n / ISO.stride - 1, Math.floor(gz / ISO.stride)));

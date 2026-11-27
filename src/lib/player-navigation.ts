@@ -1,4 +1,4 @@
-import { ISO, passageBetween, type IsoTile } from './isometric-scene';
+import { ISO, VIEW, passageBetween, type IsoTile } from './isometric-scene';
 
 export interface WorldPoint { x: number; y: number }
 /** Transient human navigation, deliberately separate from resident inspection
@@ -109,10 +109,9 @@ export function groundAtPoint(tiles: readonly IsoTile[], x: number, y: number, l
   for (let k = tiles.length - 1; k >= 0; k--) {
     const q = tiles[k]; if (!q) continue;
     const z = Math.max(q.z, Number.isFinite(q.water) ? q.water : -Infinity) * land;
-    const cx = (q.i - q.j) * ISO.width / 2, cy = (q.i + q.j + 1) * ISO.height / 2 - z;
-    if (Math.abs(x - cx) / (ISO.width / 2) + Math.abs(y - cy) / (ISO.height / 2) > 1) continue;
-    const sx = x / (ISO.width / 2), sy = (y + z) / (ISO.height / 2);
-    return { x: ((sx + sy) / 2) * ISO.stride, y: ((sy - sx) / 2) * ISO.stride };
+    const top = q.j * VIEW.depth - z * VIEW.lift;
+    if (x < q.i * VIEW.tile || x >= (q.i + 1) * VIEW.tile || y < top || y >= top + VIEW.depth) continue;
+    return { x: x / VIEW.tile * ISO.stride, y: (y - top) / VIEW.depth * ISO.stride + q.j * ISO.stride };
   }
   return undefined;
 }

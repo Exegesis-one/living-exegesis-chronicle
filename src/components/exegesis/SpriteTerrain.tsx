@@ -3,7 +3,7 @@ import { territoryOf, type Territory } from '@/lib/native-territory';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
-import { ISO, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
+import { ISO, VIEW, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
 import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
@@ -29,7 +29,7 @@ type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layer
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
-const diamond = (x: number, y: number, pad = 0) => polygon([[x, y - ISO.height / 2 - pad], [x + ISO.width / 2 + pad, y], [x, y + ISO.height / 2 + pad], [x - ISO.width / 2 - pad, y]]);
+const diamond = (x: number, y: number, pad = 0) => { const p = new Path2D(); p.roundRect(x - VIEW.tile / 2 - pad, y - VIEW.depth / 2 - pad, VIEW.tile + pad * 2, VIEW.depth + pad * 2, 3); return p; };
 const phaseOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 * Math.PI * 2; };
 const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
@@ -107,98 +107,125 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     }), side, (i, j) => grid.get(`${i}:${j}`)?.z ?? 0,
       (i, j) => !grid.has(`${i}:${j}`) || Number.isFinite(grid.get(`${i}:${j}`)?.water), (i, j) => (worn.get(`${i}:${j}`)?.wear ?? 0) >= WEAR.trail, ISO.terrace) : []).map(p => [`${p.i}:${p.j}`, p]));
     for (const q of tiles) {
-      const z = q.z * layersShown.land, [x, y] = isoPoint(q.i + .5, q.j + .5, z), hw = ISO.width / 2, hh = ISO.height / 2;
+      // Sea of Stars style 3/4 view: a square top and, when the row in front is
+      // lower, one solid south-facing wall of coursed stone. Display only.
+      const L = VIEW.lift, T = VIEW.tile, D = VIEW.depth;
+      const z = q.z * layersShown.land, x0 = q.i * T, y0 = q.j * D - z * L, x = x0 + T / 2, y = y0 + D / 2;
       const ownColor = COL[q.cover] ?? COL['rock'] ?? [120, 120, 120];
-      const neighbours = [q, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([di, dj]) => { const n = grid.get(`${q.i + (di ?? 0)}:${q.j + (dj ?? 0)}`); return n && !Number.isFinite(n.water) && Math.abs(n.z - q.z) <= ISO.plateau ? [n] : []; })];
+      const at = (di: number, dj: number) => grid.get(`${q.i + di}:${q.j + dj}`);
+      const neighbours = [q, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([di, dj]) => { const n = at(di ?? 0, dj ?? 0); return n && !Number.isFinite(n.water) && Math.abs(n.z - q.z) <= ISO.plateau ? [n] : []; })];
       const color = ownColor.map((v, c) => v * .65 + neighbours.reduce((s, n) => s + (COL[n.cover]?.[c] ?? v), 0) / neighbours.length * .35);
       const mineral = world ? rockExpression(world.descent.pav, q.layer, q.river ? .8 : .2) : null, rock = mineral?.color ?? color;
-      const nextX = (grid.get(`${q.i + 1}:${q.j}`)?.z ?? Math.min(-18, q.z)) * layersShown.land, nextY = (grid.get(`${q.i}:${q.j + 1}`)?.z ?? Math.min(-18, q.z)) * layersShown.land;
-      const dropX = Math.max(0, z - nextX), dropY = Math.max(0, z - nextY), hasWater = Number.isFinite(q.water) && layersShown.water > 0;
-      const liquid = hasWater ? Math.max(z, q.water * layersShown.land) : z;
+      const zOf = (n: IsoTile | undefined) => (n ? Math.max(n.z, Number.isFinite(n.water) ? n.water : -Infinity) : Math.min(-18, q.z)) * layersShown.land;
+      const hasWater = Number.isFinite(q.water) && layersShown.water > 0;
+      const liquid = hasWater ? Math.max(z, q.water * layersShown.land) : z, ly = y0 - (liquid - z) * L;
+      const drop = Math.max(0, (liquid - zOf(at(0, 1))) * L), north = Math.max(0, (zOf(at(0, -1)) - liquid) * L);
+      const eastLow = zOf(at(1, 0)) < liquid - 1, westLow = zOf(at(-1, 0)) < liquid - 1;
+      const R = (k: number) => phaseOf(`${seed}:${q.gx}:${q.gz}:${k}`) / 6.283;
+      const soft = q.cover !== 'rock' && q.cover !== 'sand';
+      const path = worn.get(`${q.i}:${q.j}`), plot = fields.get(`${q.i}:${q.j}`);
       const paint = (ctx: CanvasRenderingContext2D) => {
-        ctx.lineJoin = 'round'; ctx.lineWidth = .65; ctx.strokeStyle = ink;
-        for (const [side, drop, k] of [[1, dropX, .7], [-1, dropY, .48]] as const) {
-          if (drop < .2) continue;
-          const face = polygon([[x, y + hh], [x + side * hw, y], [x + side * hw, y + drop], [x, y + hh + drop]]);
-          const shaded = pigmentTone(rock, .7, k), wash = ctx.createLinearGradient(x, y - hh * .2, x, y + drop + hh);
-          addPigmentStops(wash, shaded, .9); ctx.fillStyle = wash; ctx.fill(face);
-          const at = (u: number, v: number): [number, number] => [x + side * hw * u, y + hh - hh * u + v];
-          ctx.save(); ctx.clip(face);
-          for (let h = Math.floor(z / 24) * 24; h > z - drop; h -= 24) {
-            const v = z - h, band = pigmentTone(rock, .52 + Math.sin(h * .035) * .12, k);
-            const stratum = ctx.createLinearGradient(x, y + v, x + side * hw, y + v + 24); addPigmentStops(stratum, band, .45);
-            ctx.fillStyle = stratum; ctx.fill(polygon([at(0, v), at(1, v), at(1, v + 24), at(0, v + 24)]));
-            ctx.strokeStyle = `color-mix(in srgb, ${ink} 12%, transparent)`; ctx.lineWidth = .45; ctx.beginPath(); ctx.moveTo(...at(0, v)); ctx.lineTo(...at(1, v)); ctx.stroke();
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        // South wall: coursed blocks, lit top edge, dark mortar, deepening toward the foot.
+        if (drop > .5) {
+          const fy = ly + D, wall = ctx.createLinearGradient(0, fy, 0, fy + drop);
+          wall.addColorStop(0, rgb(rock, .95)); wall.addColorStop(.5, rgb(rock, .72)); wall.addColorStop(1, rgb(rock, .45));
+          ctx.fillStyle = wall; ctx.fillRect(x0, fy, T, drop);
+          ctx.save(); ctx.beginPath(); ctx.rect(x0, fy, T, drop); ctx.clip();
+          const course = 9;
+          for (let r = 0, v = 0; v < drop; r++, v += course) {
+            const off = ((q.i + r + Math.floor(z / course)) % 2) * T / 4, k = .95 - v / Math.max(1, drop) * .45;
+            for (let bx = x0 - T / 2 + off; bx < x0 + T; bx += T / 2) {
+              const w = T / 2 - 1.2, h = course - 1.2, sx = bx + .6, sy = fy + v + .6, tone = .85 + phaseOf(`b:${q.gx}:${q.gz}:${r}:${bx}`) / 6.283 * .3;
+              ctx.fillStyle = rgb(rock, k * tone); ctx.beginPath(); ctx.roundRect(sx, sy, w, h, 2); ctx.fill();
+              ctx.fillStyle = rgb(rock, k * tone * 1.25); ctx.fillRect(sx + 1, sy, w - 2, 1.3);
+              ctx.fillStyle = rgb(rock, k * tone * .6); ctx.fillRect(sx + 1, sy + h - 1.2, w - 2, 1.2);
+            }
           }
-          if (phaseOf(`fracture:${q.gx}:${q.gz}`) < .55) { ctx.strokeStyle = rgb(rock, k * .85); ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(...at(.55, 5)); ctx.lineTo(...at(.48, Math.min(drop, 28))); ctx.stroke(); }
-          ctx.restore(); ctx.strokeStyle = `color-mix(in srgb, ${ink} 28%, ${rgb(rock, k)})`; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(x, y + hh); ctx.lineTo(x + side * hw, y); ctx.stroke();
-          const nb = grid.get(side === 1 ? `${q.i + 1}:${q.j}` : `${q.i}:${q.j + 1}`), here = worn.get(`${q.i}:${q.j}`), there = nb && worn.get(`${nb.i}:${nb.j}`);
-          if (nb && layersShown.settle > 0 && (here?.wear ?? 0) >= WEAR.trail && (there?.wear ?? 0) >= WEAR.trail && !Number.isFinite(nb.water)) {
-            const kind = passageBetween(q, nb), road = (here?.wear ?? 0) >= WEAR.road, tread = road ? rgb(rock, 1.15) : token('--toca-wood'); ctx.globalAlpha = layersShown.settle;
-            if (kind === 'ramp') { const r = polygon([at(.28, 0), at(.72, 0), at(.72, drop), at(.28, drop)]); const g = ctx.createLinearGradient(x, y, x, y + drop); addPigmentStops(g, pigmentTone(rock, .5), .65); ctx.fillStyle = road ? g : tread; ctx.fill(r); ctx.strokeStyle = ink; ctx.lineWidth = .6; ctx.stroke(r); }
-            else if (kind === 'steps') {
-              const n = Math.max(2, Math.round(drop / 6));
-              for (let r = 0; r < n; r++) {
-                const v0 = r * drop / n, v1 = (r + 1) * drop / n, t0 = polygon([at(.26, v0), at(.74, v0), at(.74, v0 + (v1 - v0) * .45), at(.26, v0 + (v1 - v0) * .45)]), r0 = polygon([at(.26, v0 + (v1 - v0) * .45), at(.74, v0 + (v1 - v0) * .45), at(.74, v1), at(.26, v1)]);
-                ctx.fillStyle = tread; ctx.fill(t0); const rise = ctx.createLinearGradient(x, y + v0, x, y + v1); addPigmentStops(rise, pigmentTone(rock, .85, k), .55); ctx.fillStyle = rise; ctx.fill(r0); ctx.strokeStyle = ink; ctx.lineWidth = .45; ctx.stroke(t0);
-              }
+          ctx.restore();
+          ctx.fillStyle = `color-mix(in srgb, ${ink} 55%, transparent)`; ctx.fillRect(x0, fy + drop - 1.6, T, 1.6);
+          if (eastLow) { ctx.fillStyle = `color-mix(in srgb, ${ink} 30%, transparent)`; ctx.fillRect(x0 + T - 1.5, fy, 1.5, drop); }
+          // Worn routes cut steps, ramps or a ladder into the wall.
+          const nb = at(0, 1), there = nb && worn.get(`${nb.i}:${nb.j}`);
+          if (nb && layersShown.settle > 0 && (path?.wear ?? 0) >= WEAR.trail && (there?.wear ?? 0) >= WEAR.trail && !Number.isFinite(nb.water)) {
+            const kind = passageBetween(q, nb), sx = x0 + T * .22, sw = T * .56;
+            ctx.globalAlpha = layersShown.settle;
+            if (kind === 'climb') {
+              ctx.strokeStyle = token('--toca-wood-dark'); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(sx + 3, fy - 2); ctx.lineTo(sx + 3, fy + drop); ctx.moveTo(sx + sw - 3, fy - 2); ctx.lineTo(sx + sw - 3, fy + drop);
+              for (let v = 3; v < drop; v += 5) { ctx.moveTo(sx + 3, fy + v); ctx.lineTo(sx + sw - 3, fy + v); } ctx.stroke();
             } else {
-              ctx.strokeStyle = token('--toca-wood-dark'); ctx.lineWidth = 1.2; const [a0, a1] = [at(.42, -2), at(.42, drop)], [b0, b1] = [at(.58, -2), at(.58, drop)]; ctx.beginPath(); ctx.moveTo(...a0); ctx.lineTo(...a1); ctx.moveTo(...b0); ctx.lineTo(...b1);
-              for (let v = 3; v < drop; v += 5) { const [l0, l1] = at(.42, v), [r0, r1] = at(.58, v); ctx.moveTo(l0, l1); ctx.lineTo(r0, r1); } ctx.stroke();
+              const n = kind === 'ramp' ? 1 : Math.max(2, Math.round(drop / 5));
+              for (let s = 0; s < n; s++) {
+                const v0 = s * drop / n, v1 = (s + 1) * drop / n;
+                ctx.fillStyle = rgb(rock, 1.18); ctx.fillRect(sx, fy + v0, sw, (v1 - v0) * .5);
+                ctx.fillStyle = rgb(rock, .7); ctx.fillRect(sx, fy + v0 + (v1 - v0) * .5, sw, (v1 - v0) * .5);
+              }
+              ctx.strokeStyle = `color-mix(in srgb, ${ink} 60%, transparent)`; ctx.lineWidth = .8; ctx.strokeRect(sx, fy, sw, drop);
             }
             ctx.globalAlpha = 1;
           }
-          if (q.cover !== 'rock' && q.cover !== 'sand' && !Number.isFinite(q.water)) {
-            ctx.fillStyle = pigmentCss(color, .22, .6); ctx.beginPath(); ctx.moveTo(x, y + hh);
-            for (let t = 0; t <= 4; t++) { const u = t / 4, d = 1.5 + Math.sin((q.i + q.j + u) * .7) * .5; const [px, py] = at(u, d); ctx.lineTo(px, py); }
-            ctx.lineTo(x + side * hw, y); ctx.closePath(); ctx.fill();
+        }
+        if (hasWater) {
+          const blue = ctx.createLinearGradient(0, ly, 0, ly + D);
+          blue.addColorStop(0, `color-mix(in srgb, ${water} 88%, ${paper})`); blue.addColorStop(1, `color-mix(in srgb, ${water} 70%, ${deep})`);
+          ctx.globalAlpha = layersShown.water; ctx.fillStyle = blue; ctx.fillRect(x0 - 1, ly - 1, T + 2, D + 2);
+          if (north > 0) { const sh = ctx.createLinearGradient(0, ly, 0, ly + D * .5); sh.addColorStop(0, `color-mix(in srgb, ${deep} 55%, transparent)`); sh.addColorStop(1, 'transparent'); ctx.fillStyle = sh; ctx.fillRect(x0, ly, T, D * .5); }
+          for (let r = 0; r < (q.river ? 3 : 2); r++) {
+            const px = x0 + R(r + 70) * T, py = ly + R(r + 80) * D, len = 3 + R(r + 90) * 6;
+            ctx.strokeStyle = `color-mix(in srgb, ${paper} ${q.river ? 55 : 38}%, transparent)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px - len / 2, py); ctx.quadraticCurveTo(px, py - 1.5, px + len / 2, py); ctx.stroke();
           }
-        }
-        const top = diamond(x, y, .35), wash = ctx.createLinearGradient(-ISO.width * 24, -ISO.height * 24, ISO.width * 24, ISO.height * 24);
-        addPigmentStops(wash, color, .72); ctx.fillStyle = wash; ctx.fill(top);
-        const path = worn.get(`${q.i}:${q.j}`);
-        if (path && path.wear >= WEAR.trail && !hasWater && layersShown.settle > 0) {
-          ctx.save(); ctx.clip(top); const road = path.wear >= WEAR.road;
-          ctx.globalAlpha = road ? 1 : .9;
-          if (road) { const paving = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh); addPigmentStops(paving, rock, .55); ctx.fillStyle = paving; } else ctx.fillStyle = token('--toca-wood');
-          ctx.fill(diamond(x, y, road ? 1 : -2)); ctx.globalAlpha = 1; ctx.strokeStyle = `color-mix(in srgb, ${ink} ${road ? 55 : 35}%, transparent)`; ctx.lineWidth = road ? 1 : .7; ctx.stroke(diamond(x, y, road ? 1 : -2));
-          if (road) { ctx.strokeStyle = ink; ctx.lineWidth = .5; for (const [u, v] of [[-6, -1], [2, -3], [-1, 3], [7, 1]] as const) { ctx.beginPath(); ctx.ellipse(x + u, y + v, 3.2, 1.6, 0, 0, 7); ctx.stroke(); } }
-          if (path.step) { ctx.strokeStyle = ink; ctx.lineWidth = .9; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x - 8 + k * 3, y + k * 2 - 2); ctx.lineTo(x + 8 + k * 3, y + k * 2 + 2); ctx.stroke(); } }
-          ctx.restore();
-        }
-        const plot = fields.get(`${q.i}:${q.j}`);
-        if (plot && layersShown.settle > 0) {
-          ctx.save(); ctx.clip(top); ctx.globalAlpha = .7; ctx.fillStyle = token('--toca-mustard'); ctx.fill(top); ctx.globalAlpha = 1; ctx.strokeStyle = rgb(color, .6); ctx.lineWidth = .8;
-          for (let r = -3; r <= 3; r++) { ctx.beginPath(); ctx.moveTo(x - hw + r * 4, y + r * 2); ctx.lineTo(x + r * 4, y - hh + r * 2 + hh); ctx.stroke(); }
-          if (plot.terrace) { ctx.strokeStyle = ink; ctx.lineWidth = 1.1; ctx.stroke(top); }
-          if (plot.ditch) { ctx.strokeStyle = water; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x, y + hh); ctx.stroke(); } ctx.restore();
-        }
-        ctx.save(); ctx.clip(top);
-        if (!hasWater && !plot && (path?.wear ?? 0) < WEAR.trail) {
-          const soft = q.cover !== 'rock' && q.cover !== 'sand', R = (k: number) => phaseOf(`${seed}:${q.gx}:${q.gz}:${k}`) / 6.283;
-          ctx.fillStyle = pigmentCss(color, R(40), .5); ctx.globalAlpha = .2; ctx.beginPath(); ctx.ellipse(x + (R(0) - .5) * hw * 1.4, y + (R(9) - .5) * hh * 1.2, 3 + R(3) * 5, 1.5 + R(5) * 2, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-          if (soft) {
-            for (let b = 0; b < 3; b++) { const px = x + (R(b + 20) - .5) * hw * 1.6, py = y + (R(b + 30) - .5) * hh * 1.6, hgt = 2 + R(b + 50) * 2.5; ctx.strokeStyle = pigmentCss(color, b / 2, .9); ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(px - 1.4, py - hgt * .7); ctx.lineTo(px, py); ctx.lineTo(px + .2, py - hgt); ctx.moveTo(px, py); ctx.lineTo(px + 1.5, py - hgt * .6); ctx.stroke(); }
-          } else {
-            ctx.strokeStyle = rgb(rock, .6); ctx.lineWidth = .6;
-            for (let b = 0; b < 4; b++) { const px = x + (R(b + 20) - .5) * hw * 1.4, py = y + (R(b + 30) - .5) * hh * 1.2; ctx.beginPath(); ctx.moveTo(px - 3, py); ctx.lineTo(px, py - 1); ctx.lineTo(px + 2, py + 1); ctx.stroke(); ctx.fillStyle = pigmentCss(rock, R(b + 60), .7); ctx.beginPath(); ctx.ellipse(px + 3, py + 1, 1.4, .8, 0, 0, 7); ctx.fill(); }
+          // Foam where water meets land.
+          ctx.strokeStyle = `color-mix(in srgb, ${paper} 85%, ${water})`; ctx.lineWidth = 1.6;
+          for (const [di, dj, ax, ay, bx, by] of [[0, -1, 0, 0, T, 0], [-1, 0, 0, 0, 0, D], [1, 0, T, 0, T, D], [0, 1, 0, D, T, D]] as const) {
+            const n = at(di, dj); if (!n || Number.isFinite(n.water)) continue;
+            ctx.beginPath(); ctx.moveTo(x0 + ax, ly + ay + (dj === -1 ? 1 : dj === 1 ? -1 : 0)); ctx.lineTo(x0 + bx, ly + by + (dj === -1 ? 1 : dj === 1 ? -1 : 0)); ctx.stroke();
           }
+          ctx.globalAlpha = 1;
+          return;
+        }
+        // Ground top: graded fill with clustered mottling, not a flat swatch.
+        const wash = ctx.createLinearGradient(0, -400, 0, 1200); addPigmentStops(wash, color, .5); ctx.fillStyle = wash; ctx.fillRect(x0 - 1, ly - 1, T + 2, D + 2);
+        ctx.save(); ctx.beginPath(); ctx.rect(x0 - 1, ly - 1, T + 2, D + 2); ctx.clip();
+        for (let b = 0; b < 5; b++) { ctx.fillStyle = pigmentCss(color, R(b + 40) > .5 ? .1 : .9, .9); ctx.globalAlpha = .28; ctx.beginPath(); ctx.ellipse(x0 + R(b) * T, ly + R(b + 9) * D, 4 + R(b + 3) * 6, 2.5 + R(b + 5) * 3, 0, 0, 7); ctx.fill(); }
+        ctx.globalAlpha = 1;
+        // Shade cast by a higher row behind.
+        if (north > 0) { const sh = ctx.createLinearGradient(0, ly, 0, ly + D * .55); sh.addColorStop(0, `color-mix(in srgb, ${ink} 32%, transparent)`); sh.addColorStop(1, 'transparent'); ctx.fillStyle = sh; ctx.fillRect(x0, ly, T, D * .55); }
+        if (path && path.wear >= WEAR.trail && layersShown.settle > 0) {
+          const road = path.wear >= WEAR.road; ctx.globalAlpha = layersShown.settle;
+          const conn = (di: number, dj: number) => (worn.get(`${q.i + di}:${q.j + dj}`)?.wear ?? 0) >= WEAR.trail;
+          const m = road ? 2 : 5, base = road ? rgb(rock, 1.05) : token('--toca-wood');
+          const shape = new Path2D(); shape.roundRect(x0 + (conn(-1, 0) ? -1 : m), ly + (conn(0, -1) ? -1 : m), T + 2 - (conn(-1, 0) ? 0 : m) - (conn(1, 0) ? 0 : m) - (conn(-1, 0) ? 1 : 0) + (conn(1, 0) ? 0 : -1), D + 2 - (conn(0, -1) ? 0 : m) - (conn(0, 1) ? 0 : m) - (conn(0, -1) ? 1 : 0) + (conn(0, 1) ? 0 : -1), road ? 2 : 6);
+          ctx.fillStyle = base; ctx.fill(shape);
+          if (road) { ctx.save(); ctx.clip(shape); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const sx = x0 + c * T / 4 + (r % 2) * T / 8, sy = ly + r * D / 4; ctx.fillStyle = rgb(rock, .9 + phaseOf(`c:${q.gx}:${q.gz}:${r}:${c}`) / 6.283 * .3); ctx.beginPath(); ctx.roundRect(sx + .6, sy + .6, T / 4 - 1.2, D / 4 - 1.2, 1.5); ctx.fill(); ctx.fillStyle = rgb(rock, 1.3); ctx.fillRect(sx + 1.2, sy + .8, T / 4 - 2.4, .8); } ctx.restore(); }
+          else { ctx.fillStyle = `color-mix(in srgb, ${ink} 18%, transparent)`; for (let b = 0; b < 3; b++) { ctx.beginPath(); ctx.ellipse(x0 + T * (.25 + R(b + 100) * .5), ly + D * (.25 + R(b + 110) * .5), 1.2, .8, 0, 0, 7); ctx.fill(); } }
+          ctx.globalAlpha = 1;
+        } else if (plot && layersShown.settle > 0) {
+          ctx.fillStyle = `color-mix(in srgb, ${token('--toca-wood')} 80%, ${ink})`; ctx.fillRect(x0 + 1, ly + 1, T - 2, D - 2);
+          for (let r = 0; r < 4; r++) { const ry = ly + 3 + r * (D - 4) / 4; ctx.fillStyle = `color-mix(in srgb, ${token('--toca-wood-dark')} 85%, ${ink})`; ctx.fillRect(x0 + 2, ry + 2.5, T - 4, 1.5); ctx.fillStyle = pigmentCss(COL['grass'] ?? color, .3, .8); for (let c = 0; c < 5; c++) { ctx.beginPath(); ctx.arc(x0 + 4 + c * (T - 8) / 4, ry + 1.5, 1.6, 0, 7); ctx.fill(); } }
+          if (plot.ditch) { ctx.fillStyle = water; ctx.fillRect(x0, ly + D - 2.5, T, 2.5); }
+        } else if (soft) {
+          for (let b = 0; b < 4; b++) {
+            const px = x0 + 3 + R(b + 20) * (T - 6), py = ly + 4 + R(b + 30) * (D - 5), h = 3 + R(b + 50) * 2.5;
+            ctx.strokeStyle = pigmentCss(color, .95, 1.1); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(px - 2, py - h * .6); ctx.lineTo(px, py); ctx.lineTo(px + .3, py - h); ctx.moveTo(px, py); ctx.lineTo(px + 2.2, py - h * .65); ctx.stroke();
+            ctx.strokeStyle = pigmentCss(color, .05, 1.1); ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(px + .3, py - h); ctx.lineTo(px + .2, py - h * .5); ctx.stroke();
+          }
+          if (R(77) > .86) { const fx = x0 + R(78) * T, fy2 = ly + R(79) * D; ctx.fillStyle = R(80) > .5 ? token('--vermilion') : paper; for (let p = 0; p < 4; p++) { ctx.beginPath(); ctx.arc(fx + Math.cos(p * 1.57) * 1.3, fy2 + Math.sin(p * 1.57) * 1.3, 1, 0, 7); ctx.fill(); } ctx.fillStyle = token('--toca-mustard'); ctx.beginPath(); ctx.arc(fx, fy2, .8, 0, 7); ctx.fill(); }
+        } else {
+          for (let b = 0; b < 3; b++) { const px = x0 + R(b + 20) * T, py = ly + R(b + 30) * D; ctx.fillStyle = rgb(rock, .6); ctx.beginPath(); ctx.ellipse(px + .6, py + .8, 2, 1.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = pigmentCss(rock, R(b + 60), .7); ctx.beginPath(); ctx.ellipse(px, py, 1.8, 1.1, 0, 0, 7); ctx.fill(); }
         }
         ctx.restore();
-        if (hasWater) {
-          const wy = y - (liquid - z), p = diamond(x, wy); ctx.globalAlpha = layersShown.water;
-          const blue = ctx.createLinearGradient(x - hw, wy - hh, x + hw, wy + hh);
-          [0, .16, .38, .62, .84, 1].forEach((t, i) => blue.addColorStop(t, `color-mix(in srgb, ${water} ${92 - i * 7}%, ${i < 2 ? paper : deep})`));
-          ctx.fillStyle = blue; ctx.fill(p); ctx.save(); ctx.clip(p); ctx.lineCap = 'round';
-          for (let r = 0; r < (q.river ? 5 : 3); r++) {
-            const R = phaseOf(`${seed}:water:${q.gx}:${q.gz}:${r}`) / 6.283, px = x + (R - .5) * hw * 1.35, py = wy + (phaseOf(`wave:${q.gx}:${q.gz}:${r}`) / 6.283 - .5) * hh * 1.2, len = 3 + R * 7;
-            ctx.strokeStyle = `color-mix(in srgb, ${r % 2 ? deep : paper} ${q.river ? 48 : 30}%, transparent)`; ctx.lineWidth = r % 2 ? .55 : .85; ctx.beginPath(); ctx.moveTo(px - len / 2, py); ctx.quadraticCurveTo(px, py - 1.5, px + len / 2, py); ctx.stroke();
-          }
-          ctx.restore(); ctx.strokeStyle = `color-mix(in srgb, ${paper} 75%, ${water})`; ctx.lineWidth = 1.1;
-          for (const [di, dj, side] of [[1, 0, 1], [0, 1, -1]] as const) { if (Number.isFinite(grid.get(`${q.i + di}:${q.j + dj}`)?.water)) continue; ctx.beginPath(); ctx.moveTo(x, wy + hh); ctx.lineTo(x + side * hw, wy); ctx.stroke(); } ctx.globalAlpha = 1;
+        // Turf lip overhanging a lower edge, plus side rims.
+        if (drop > .5) {
+          ctx.fillStyle = soft ? pigmentCss(color, .1, 1.1) : rgb(rock, 1.2); ctx.beginPath(); ctx.moveTo(x0, ly + D - 1.5);
+          for (let t = 0; t <= 6; t++) ctx.lineTo(x0 + t * T / 6, ly + D + (soft ? 1.5 + Math.sin((q.i * 6 + t) * 1.9) * 1.4 : .6));
+          ctx.lineTo(x0 + T, ly + D - 1.5); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = `color-mix(in srgb, ${ink} 40%, transparent)`; ctx.lineWidth = .7; ctx.stroke();
         }
+        if (westLow) { ctx.fillStyle = `color-mix(in srgb, ${paper} 30%, transparent)`; ctx.fillRect(x0, ly, 1.2, D); }
+        if (eastLow) { ctx.fillStyle = `color-mix(in srgb, ${ink} 35%, transparent)`; ctx.fillRect(x0 + T - 1.6, ly, 1.6, D); }
       };
-      layers.push({ x: x - hw - 1, y: y - hh - Math.max(0, liquid - z) - 1, w: ISO.width + 2, h: ISO.height + Math.max(dropX, dropY, liquid - z) + 2, depth: q.i + q.j, ...(hasWater ? { waterTile: q } : {}), paint });
+      void x; void y;
+      layers.push({ x: x0 - 2, y: ly - 2, w: T + 4, h: D + drop + 6, depth: q.j, ...(hasWater ? { waterTile: q } : {}), paint });
     }
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + .5 - terrain.x0) * terrain.S, gz: (a.ty + .5 - terrain.y0) * terrain.S });
     const anchors = world ? [...stands.map(s => ({ ...tile(s.shelter), siteId: world.people.find(p => p.home === s.shelter.id)?.siteId })), ...folk.map(f => ({ ...tile(f), siteId: world.people.find(p => p.id === f.id)?.siteId }))] : [];
@@ -206,19 +233,26 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const props = world ? sceneryOf(world, map.w, terrain, anchors, physical, terrain.seaLevel * 34) : [];
     const ids = world ? [...nativeConcepts(world).keys()].sort((a, b) => b.length - a.length) : [];
     for (const q of props) {
-      const [x, y] = point(q.gx, q.gz), depth = (q.gx + q.gz) / ISO.stride - 1;
+      const [x, y] = point(q.gx, q.gz), depth = q.gz / ISO.stride;
       if (q.organism) {
         const frames = organismSprites(q.organism, ink, paper), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
         const sprite = frames[0]; if (!sprite || layersShown.plants <= 0) continue; const h = height * layersShown.plants, w = h * sprite.aspect;
         layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
       } else if (q.kind === 'rock') {
-        const h = 16 * q.s, w = 22 * q.s, c = q.rock?.color ?? q.col;
-        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: q.seed, kind: 'thing', paint: ctx => {
-          ctx.strokeStyle = ink; ctx.lineWidth = .9; const p = polygon([[x - w / 2, y - 2], [x - w * .42, y - h * .8], [x + w * .08, y - h], [x + w * .45, y - h * .64], [x + w / 2, y], [x, y + 2]]);
-          const shade = ctx.createLinearGradient(x, y - h, x, y + 2); addPigmentStops(shade, c, 1.1); ctx.fillStyle = shade; ctx.fill(p); ctx.stroke(p);
-          const crown = polygon([[x - w * .42, y - h * .8], [x + w * .08, y - h], [x + w * .45, y - h * .64], [x, y - h * .52]]), light = ctx.createLinearGradient(x - w / 2, y - h, x + w / 2, y - h / 2); addPigmentStops(light, c, .65); ctx.fillStyle = light; ctx.fill(crown);
-          if (q.rock?.form === 'laminated') for (let b = 3; b < h; b += 4) { ctx.beginPath(); ctx.moveTo(x - w * .36, y - b); ctx.lineTo(x + w * .4, y - b - 2); ctx.stroke(); }
+        const h = 16 * q.s, w = 22 * q.s, c = q.rock?.color ?? q.col, laminated = q.rock?.form === 'laminated';
+        layers.push({ x: x - w / 2 - 2, y: y - h - 2, w: w + 4, h: h + 6, depth, id: q.seed, kind: 'thing', paint: ctx => {
+          // Solid boulder: cast shadow, rounded mass, lit crown, dark underside, ink rim.
+          ctx.fillStyle = `color-mix(in srgb, ${ink} 30%, transparent)`; ctx.beginPath(); ctx.ellipse(x + 2, y + 1, w * .55, 3.5, 0, 0, 7); ctx.fill();
+          const body = new Path2D(); body.moveTo(x - w / 2, y); body.bezierCurveTo(x - w * .58, y - h * .6, x - w * .25, y - h * 1.05, x + w * .08, y - h); body.bezierCurveTo(x + w * .5, y - h * .95, x + w * .6, y - h * .35, x + w / 2, y); body.closePath();
+          const g = ctx.createLinearGradient(x - w / 2, y - h, x + w / 3, y); g.addColorStop(0, rgb(c, 1.35)); g.addColorStop(.45, rgb(c, 1)); g.addColorStop(1, rgb(c, .55)); ctx.fillStyle = g; ctx.fill(body);
+          ctx.save(); ctx.clip(body);
+          ctx.fillStyle = rgb(c, .5); ctx.beginPath(); ctx.ellipse(x + w * .1, y + h * .1, w * .6, h * .35, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = rgb(c, 1.55); ctx.globalAlpha = .7; ctx.beginPath(); ctx.ellipse(x - w * .15, y - h * .78, w * .22, h * .12, -.3, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = rgb(c, .55); ctx.lineWidth = .9;
+          if (laminated) for (let b = 4; b < h; b += 4) { ctx.beginPath(); ctx.moveTo(x - w / 2, y - b); ctx.quadraticCurveTo(x, y - b - 1.5, x + w / 2, y - b + 1); ctx.stroke(); }
+          else { ctx.beginPath(); ctx.moveTo(x + w * .05, y - h * .95); ctx.lineTo(x + w * .12, y - h * .55); ctx.lineTo(x + w * .3, y - h * .3); ctx.stroke(); }
+          ctx.restore(); ctx.strokeStyle = ink; ctx.lineWidth = 1.3; ctx.stroke(body);
         } });
       } else if (layersShown.settle > 0) {
         const h = 28 * q.s, w = 28 * q.s;
@@ -229,7 +263,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const { gx, gz } = tile(stand.shelter); if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
       const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features);
       const bw = (plan.awning ? 96 : 78) * plan.width * u, bh = (plan.wallHeight + plan.roofHeight + (plan.chimney ? 30 : 14)) * u;
-      layers.push({ x: x - bw / 2, y: y - bh, w: bw, h: bh + 12 * u, depth: (gx + gz) / ISO.stride - 1, id: stand.shelter.id, kind: 'place', paint: ctx => {
+      layers.push({ x: x - bw / 2, y: y - bh, w: bw, h: bh + 12 * u, depth: gz / ISO.stride, id: stand.shelter.id, kind: 'place', paint: ctx => {
         if (!stand.features.includes('wall')) { drawPlaces(ctx, [stand], [], undefined, () => [x, y], 2 * u, () => 0); return; }
         paintIsometricBuilding(ctx, x, y, u, stand.shelter, stand.features, buildingPalette);
       } });
@@ -329,12 +363,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const way = passageBetween(start, q); return way === 'level' || way === 'ramp' || (w.person && way === 'steps');
         };
         const [gx, gz] = spriteStep(w.gx, w.gz, time, w.phase, allowed), [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * 4 + w.phase) % w.frames.length] ?? w.frames[0];
-        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: (gx + gz) / ISO.stride - 1, sprite, controlled: false }] : [];
+        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: gz / ISO.stride, sprite, controlled: false }] : [];
       });
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
         const sprite = art.frames[walking.current ? Math.floor(now / 115) % art.frames.length : 0] ?? art.frames[0];
-        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: (gx + gz) / ISO.stride - .02, sprite, controlled: true });
+        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: gz / ISO.stride + .01, sprite, controlled: true });
       }
       moving.sort((a, b) => a.depth - b.depth);
       const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
@@ -373,7 +407,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     p.route = walkingRoute(s.tiles, start, scenePoint).map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S }));
   };
   return <div className="w-full">
-    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[34rem] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-isometric" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
+    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[34rem] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
       onPointerDown={e => { if (reveal) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
       onPointerUp={e => {
         const start = tap.current; tap.current = null; if (!start || reveal || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;

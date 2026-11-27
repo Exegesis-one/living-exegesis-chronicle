@@ -9,9 +9,9 @@ describe('fixed isometric drawing', () => {
     expect(isoGround(tiles, 4, 2, 0)).toBe(252);
     expect(isoGround(tiles, 4, 0, 2)).toBe(108);
   });
-  it('uses a fixed diamond projection with visible vertical relief', () => {
-    expect(isoPoint(2, 0, 0)).toEqual([30, 15]);
-    expect(isoPoint(2, 0, 108)).toEqual([30, -93]);
+  it('uses a fixed 3/4 top-down projection with visible vertical relief', () => {
+    expect(isoPoint(2, 1, 0)).toEqual([48, 22]);
+    expect(isoPoint(2, 1, 108)).toEqual([48, -32]);
     expect(ISO.stride).toBe(2);
   });
   it('keeps a real narrow water channel and does not invent liquid on dry ground', () => {
