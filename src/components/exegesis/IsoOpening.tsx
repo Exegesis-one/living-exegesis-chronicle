@@ -1,19 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import type { Reveal } from '@/lib/territory-motion';
 import { usePlaces, useWorldMap } from './IsoTerrain';
 import { TerritoryView } from './TerritoryView';
+import { settlementOpening } from '@/lib/settlement-opening';
+import { BARE_GROUND, growOpening } from '@/lib/opening-growth';
 
 /** The opening, drawn as the same isometric land the game is played on: the world's own map, evolved organisms and recorded
  *  settlements, revealed layer by layer as the recorded descent reaches them. A view only; nothing here is saved.
  *  The light map file arrives long before the full world, so the ground is drawn from it at once and rises while the rest loads. */
-export function IsoOpening({ seed, world, reveal }: { seed: number; world: NativeCivilization | null; reveal: Reveal }) {
+export function IsoOpening({ seed, world, reveal, paused = false, onSettled }: { seed: number; world: NativeCivilization | null; reveal: Reveal; paused?: boolean; onSettled: (settled: boolean) => void }) {
   const map = useWorldMap(seed, world ?? undefined);
   const [held, setHeld] = useState(true);
   useEffect(() => { const t = setTimeout(() => setHeld(false), 3200); return () => clearTimeout(t); }, []);
   const early = useRisingGround(!world && !!map && !held);
+  const target = useRef(reveal); target.current = world ? reveal : early;
+  const [grown, setGrown] = useState<Reveal>(BARE_GROUND);
+  useEffect(() => {
+    if (!map || held || paused) return;
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now(), seconds = (now - last) / 1000; last = now;
+      if (!document.hidden) setGrown(current => growOpening(current, target.current, seconds));
+    }, 120);
+    return () => clearInterval(timer);
+  }, [map, held, paused]);
+  useEffect(() => { onSettled(Object.values(grown).every(v => v >= 1)); }, [grown, onSettled]);
   if (!map || held) return <GrowthPrologue seed={seed} />;
-  return <div className="iso-opening-fade"><OpeningGround map={map} world={world} seed={seed} reveal={world ? reveal : early} /></div>;
+  return <div className="iso-opening-fade"><OpeningGround map={map} world={world} seed={seed} reveal={grown} /></div>;
 }
 
 /** Before the world's records arrive only bare ground and gathering water can honestly be shown: no life, no people. */
@@ -25,19 +39,13 @@ function useRisingGround(active: boolean): Reveal {
     tick(); return () => clearTimeout(id);
   }, [active]);
   const e = (v: number) => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
-  return { land: e(0.15 + t / 6), water: e((t - 3) / 6), plants: 0, animals: 0, settle: 0 };
+  return { land: 1, water: e((t - 3) / 6), plants: 0, animals: 0, settle: 0 };
 }
 
 function OpeningGround({ map, world, seed, reveal }: { map: NonNullable<ReturnType<typeof useWorldMap>>; world: NativeCivilization | null; seed: number; reveal: Reveal }) {
   const { stands, folk } = usePlaces(map, world ?? undefined, world?.ticks ?? 0);
-  // The busiest settlement, chosen once from the map's own sites so the shot never jumps when the world's records arrive.
-  const spot = useMemo(() => {
-    const pts: { tx: number; ty: number }[] = map.people.length ? map.people : map.sites;
-    if (!pts.length) return { tx: Math.floor(map.w / 2), ty: Math.floor(map.h / 2) };
-    let best = pts, top = 0;
-    for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
-    return { tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length) };
-  }, [map]);
+  // The lightweight map has no craft records; refine once those arrive, using the same ranking as play.
+  const spot = useMemo(() => settlementOpening(map, world ?? undefined), [map, world]);
   return <TerritoryView map={map} {...(world ? { world } : {})} seed={seed} tx={spot.tx} ty={spot.ty} stands={stands} folk={folk} onBack={() => {}} compact reveal={reveal} />;
 }
 
@@ -57,7 +65,7 @@ function GrowthPrologue({ seed }: { seed: number }) {
     };
     const tones = ['var(--primary)', 'var(--accent)', 'var(--foreground)'];
     const k = 3 + Math.floor(rnd() * 3);
-    for (let i = 0; i < k; i++) grow(30 + (140 / (k - 1 || 1)) * i + (rnd() - 0.5) * 10, 150, -Math.PI / 2 + (rnd() - 0.5) * 0.5, 22 + rnd() * 16, 4 + Math.floor(rnd() * 2), 0.5 + i * 0.15, tones[i % 3]!);
+    for (let i = 0; i < k; i++) grow(30 + (140 / (k - 1 || 1)) * i + (rnd() - 0.5) * 10, 150, -Math.PI / 2 + (rnd() - 0.5) * 0.5, 22 + rnd() * 16, 4 + Math.floor(rnd() * 2), 0.5 + i * 0.15, tones[i % 3] ?? 'var(--foreground)');
     return out;
   }, [seed]);
   return <div className="genesis-waiting iso-opening-surface growth-prologue" role="status">

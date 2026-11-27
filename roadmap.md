@@ -1,3 +1,8 @@
+## Developed settlement opening — current request
+- [x] Shared recorded construction/craft camera ranking across opening and play; history and selected resident unchanged.
+- [x] Fixed 1.55 close framing and taller phone scene; ground holds its final shape and forward-only layers finish before cinematic entry.
+- [x] 25 focused tests pass; populated Seed 3 phone/desktop, zoom reset, Replay descent layer progression and return to play verified without page errors; preview build OK.
+- Boundary: saved/baked worlds still resume directly; their loading placeholder may refine the focus once construction records arrive. No simulation growth, new buildings or rebaking in this presentation change.
 ## Reference-density isometric illustration — current request
 - [x] Enrich actual recorded buildings with material-specific masonry, timber joints, apertures, roof courses, workshop awnings and hearth chimneys; no unrecorded buildings or technology.
 - [x] Give retained plants, animals and residents finer cached pigment/engraving passes, distinguish real work props, and add water glints without changing hydrology or ancestry. Broader foliage cuts, larger buildings and quieter cliff courses keep the detail legible.

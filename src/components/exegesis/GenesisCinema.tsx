@@ -15,6 +15,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
   const [index, setIndex] = useState(0), [paused, setPaused] = useState(false), [speed, setSpeed] = useState(4), [tracked] = useState<TrackRow[]>([]), [caption] = useState('');
   const frames = useMemo(() => [...(history?.frames ?? []), ...records], [history, records]), frame = frames[index];
   const entered = useRef(false), completed = useRef(new Set<string>());
+  const [landSettled, setLandSettled] = useState(false);
   const [seedText, setSeedText] = useState(''), [copied, setCopied] = useState(false);
   const localSignatures = undefined;
   // The opening division sequence plays before the recorded descent frames begin.
@@ -27,7 +28,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     if (!frame || paused || prologue) return;
     const timer = setTimeout(() => {
       completed.current.add(frame.id);
-      const decision = playbackDecision(index, frames.length, paused, ready, blocked || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
+      const decision = playbackDecision(index, frames.length, paused, ready, blocked || !landSettled || frames.some(f => f.gap), completed.current, frames.map(f => f.id));
       if (decision === 'advance') { const { next, skipped } = nextFrame(frames, index, localSignatures); skipped.forEach(k => { const skippedFrame = frames[k]; if (skippedFrame) completed.current.add(skippedFrame.id); }); setIndex(next); }
       else if (decision === 'wait' && ready && !blocked && !frames.some(f => f.gap)) {
         const missing = frames.findIndex(f => !completed.current.has(f.id));
@@ -37,12 +38,12 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
       else if (decision === 'enter' && !entered.current) { entered.current = true; onEnter(); }
     }, frameDuration(frame, frames, index) / speed);
     return () => clearTimeout(timer);
-  }, [paused, speed, index, frame, frames, ready, blocked, onEnter, prologue, localSignatures]);
+  }, [paused, speed, index, frame, frames, ready, blocked, landSettled, onEnter, prologue, localSignatures]);
   return <main className="genesis-page">
     <ExegesisIntro key={resetKey} seed={history?.seed ?? seed} />
     <header className="genesis-header"><div><span className="genesis-eyebrow">The living manuscript</span><h1>EXEGESIS</h1></div><span className="genesis-seed">{history ? `World ${history.seed}` : 'Opening the book'}</span></header>
     <div className="genesis-split">
-      <section className="genesis-scene"><IsoOpening key={resetKey} seed={history?.seed ?? seed} world={world} reveal={reveal} />
+      <section className="genesis-scene"><IsoOpening key={resetKey} seed={history?.seed ?? seed} world={world} reveal={reveal} paused={paused} onSettled={setLandSettled} />
       </section>
       <aside className="genesis-margin" aria-label="World observations">
     <div className="genesis-title"><div className="min-w-0"><p className="genesis-eyebrow">{prologue ? 'This world\'s ground' : frame?.epoch ?? 'Genesis'}</p><h2>{prologue ? (caption || 'Land rises from the water') : glossText(frame?.label ?? 'The first pattern')}</h2>{!prologue && frame?.epoch === 'History of interpretation' && <p className="text-sm text-muted-foreground max-w-prose" aria-live="polite">{glossText(frame.detail)}</p>}</div><span className="genesis-seed">{prologue ? 'Opening' : `${index + 1} / ${Math.max(1, frames.length)}`}</span></div>
@@ -66,7 +67,7 @@ export function GenesisCinema({ history, records, progress, ready, onEnter, bloc
     <footer className="genesis-footer"><div className="genesis-controls">
       <Button variant="outline" size="icon" onClick={() => setPaused(v => !v)} title={paused ? 'Resume descent' : 'Pause descent'} aria-label={paused ? 'Resume descent' : 'Pause descent'}>{paused ? <Play /> : <Pause />}</Button>
       <Button variant="outline" size="icon" onClick={() => setSpeed(v => v === 4 ? 16 : v === 16 ? 1 : 4)} title={`Replay speed ${speed}×`} aria-label={`Replay speed ${speed}×`}><FastForward /></Button><span className="genesis-seed">{speed}×</span>
-      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); setPrologue(true); setResetKey(k => k + 1); completed.current.clear(); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
+      <Button variant="ghost" size="icon" onClick={() => { setIndex(0); setPaused(false); setLandSettled(false); setPrologue(true); setResetKey(k => k + 1); completed.current.clear(); }} title="Replay origins" aria-label="Replay origins"><RotateCcw /></Button>
     </div><div className="genesis-progress"><span>{ready ? 'World recorded' : progress >= 0.94 ? 'Unpacking the world…' : `World developing · ${Math.round(progress * 100)}%`}</span><progress value={progress} max={1} aria-label="World preparation" /></div>
     </footer>
   </main>;

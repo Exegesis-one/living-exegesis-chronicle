@@ -691,7 +691,7 @@ body { isolation:isolate; background-image:none; }
   .native-topbar h1 { font-size:20px; }
   .native-focus { grid-template-columns:minmax(0,1fr); }
   .native-terrain { padding:10px 0 0; }
-  .native-focus .territory-surface { height:32svh; min-height:200px; }
+  .native-focus .territory-surface { height:44svh; min-height:280px; }
   .native-focus .native-conversation { padding:8px 0 20px; max-height:none; }
   .native-focus .person-portrait { width:100%; }
   .native-focus .person-portrait .person-woodblock { height:170px; }

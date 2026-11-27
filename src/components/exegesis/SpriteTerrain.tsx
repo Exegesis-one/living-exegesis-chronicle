@@ -14,6 +14,7 @@ import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architectu
 import { paintIsometricProp } from '@/lib/isometric-props';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
+import { SETTLEMENT_ZOOM } from '@/lib/settlement-opening';
 import { sceneReferent } from './scene-inquiry';
 import type { TerritoryViewProps } from './TerritoryView';
 
@@ -32,7 +33,7 @@ const phaseOf = (id:string) => {let h=2166136261;for(const c of id)h=Math.imul(h
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, onBack, compact, reveal }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene=useRef<Scene | null>(null);
   const [terrain,setTerrain]=useState<Territory | null>(null), [ready,setReady]=useState(false), [error,setError]=useState(false);
-  const [zoom,setZoom]=useState(1.05), [size,setSize]=useState({w:0,h:0});
+  const [zoom,setZoom]=useState(SETTLEMENT_ZOOM), [size,setSize]=useState({w:0,h:0});
   const pan=useRef({x:0,y:0}), pointers=useRef(new Map<number,{x:number;y:number}>()), moved=useRef(0), pinch=useRef(0);
   const targets=useRef<(Box & {id:string; person:boolean})[]>([]), camera=useRef({zoom:1,x:0,y:0});
   const selected=useRef(personId); selected.current=personId;
@@ -185,8 +186,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const draw=(now:number)=>{
       raf=requestAnimationFrame(draw);if(document.hidden||now-last<1000/ISO.fps)return;last=now;
       const s=scene.current;if(!s)return;const time=reduce.matches?0:now/1000;
-      const focus=s.point((tx+.5-s.t.x0)*s.t.S,(ty+.5-s.t.y0)*s.t.S),scale=reveal?Math.min(size.w/(s.box.w*.45),size.h/(s.box.h*.5)):zoom;
-      const ox=size.w/2-focus[0]*scale+pan.current.x,oy=size.h*.52-focus[1]*scale+pan.current.y;camera.current={zoom:scale,x:ox,y:oy};
+      const focus=s.point((tx+.5-s.t.x0)*s.t.S,(ty+.5-s.t.y0)*s.t.S),scale=zoom;
+      const ox=size.w/2-focus[0]*scale+pan.current.x,oy=size.h*.68-focus[1]*scale+pan.current.y;camera.current={zoom:scale,x:ox,y:oy};
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size.w,size.h);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.drawImage(s.image,s.box.x,s.box.y);
       // Surface-only current strokes. Direction comes from neighbouring liquid
       // levels in the real drainage, never an invented river path.
@@ -215,7 +216,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const changeZoom=(factor:number)=>setZoom(z=>Math.min(2.2,Math.max(.35,z*factor)));
   const distance=()=>{const [a,b]=[...pointers.current.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;};
   return <div className="w-full">
-    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal?'iso-opening-surface':'h-[34rem] border border-ink cursor-grab'}`} data-scene-ready={ready?'1':undefined} data-camera-mode="fixed-isometric" data-selected-person={personId} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
+    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal?'iso-opening-surface':'h-[34rem] border border-ink cursor-grab'}`} data-scene-ready={ready?'1':undefined} data-camera-mode="fixed-isometric" data-camera-zoom={zoom} data-focus-x={tx} data-focus-y={ty} data-growth={stage} data-selected-person={personId} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
       onPointerDown={e=>{if(reveal)return;e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});moved.current=0;pinch.current=distance();}}
       onPointerMove={e=>{const last=pointers.current.get(e.pointerId);if(!last)return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.current.size>1){const d=distance();if(pinch.current>0)changeZoom(d/pinch.current);pinch.current=d;moved.current=99;return;}const dx=e.clientX-last.x,dy=e.clientY-last.y;pan.current.x+=dx;pan.current.y+=dy;moved.current+=Math.abs(dx)+Math.abs(dy);}}
       onPointerUp={e=>{const count=pointers.current.size;pointers.current.delete(e.pointerId);pinch.current=0;if(count!==1||moved.current>6||reveal)return;const r=e.currentTarget.getBoundingClientRect(),c=camera.current,x=(e.clientX-r.left-c.x)/c.zoom,y=(e.clientY-r.top-c.y)/c.zoom;
@@ -230,7 +231,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       <Button variant="ghost" size="icon" title="Whole world" aria-label="Whole world" onClick={onBack}><ArrowLeft size={17}/></Button>
       <Button variant="ghost" size="icon" title="Zoom out" aria-label="Zoom out" onClick={()=>changeZoom(1/1.2)}><Minus size={17}/></Button>
       <Button variant="ghost" size="icon" title="Zoom in" aria-label="Zoom in" onClick={()=>changeZoom(1.2)}><Plus size={17}/></Button>
-      <Button variant="ghost" size="icon" title="Settlement" aria-label="Settlement" onClick={()=>{pan.current={x:0,y:0};setZoom(1.05);}}><Focus size={17}/></Button>
+      <Button variant="ghost" size="icon" title="Settlement" aria-label="Settlement" onClick={()=>{pan.current={x:0,y:0};setZoom(SETTLEMENT_ZOOM);}}><Focus size={17}/></Button>
       {!compact&&<span className="text-sm text-muted-foreground">{map.sites.find(q=>q.tx===tx&&q.ty===ty)?.name??''}</span>}
     </div>}
   </div>;

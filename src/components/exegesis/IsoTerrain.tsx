@@ -14,6 +14,7 @@ import { TerritoryList } from './TerritoryList';
 import { TerritoryView } from './TerritoryView';
 import { describeShelter, type Shelter } from '@/lib/native-shelter';
 import { Button } from '@/components/ui/button';
+import { settlementOpening } from '@/lib/settlement-opening';
 
 /** The world's tile map (scripts/bake-worlds.ts, ALL=1 writes /worlds/map-<seed>.json), drawn isometrically. Read-only: nothing here is evidence, it is a view of the baked ground. */
 export interface Snap { w: number; h: number; seaLevel: number; covers: string[]; layers: string[]; height: number[]; cover: number[]; river: number[]; cliff: number[]; strata: number[]; sea: number[]; wet: number[]; temp: number[]; rain: number[];
@@ -115,28 +116,17 @@ export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: n
   return { stands, folk };
 }
 
-/** The busiest settlement on the light map, so the game opens standing on that ground rather than on the whole globe. */
-function busiestSpot(map: Snap): { tx: number; ty: number; standing: boolean } | null {
-  const pts: { tx: number; ty: number }[] = map.people.length ? map.people : map.sites; if (!pts.length) return null;
-  let best = pts, top = 0;
-  for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
-  return { tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length), standing: true };
-}
-
 /** The terrain view: a globe (turn it with one finger, pinch to zoom) or the flat isometric ground, with the same people, shelters and time slider. */
 export function IsoTerrain({ map, world, personId, onPerson, onInquire, compact = false }: { map: Snap; world?: NativeCivilization; personId?: string; onPerson?: (id: string) => void; onInquire?: (id: string) => void; compact?: boolean }) {
-  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(() => busiestSpot(map));
+  const [tick, setTick] = useState<number | null>(null), T = tick ?? world?.ticks ?? 0, [flat, setFlat] = useState(false), [place, setPlace] = useState<{ tx: number; ty: number; standing?:boolean } | null>(() => ({ ...settlementOpening(map, world), standing: true }));
   const { stands, folk } = usePlaces(map, world, T), detail = useDetail(world?.descent.seed);
-  // Opens close in on the most populated settlement, so only that ground has to load; "Whole world" widens it again.
-  const opened = useRef<string | null>(null);
+  // Choose once per world, not on every selection or active tick. Navigation never mutates the chosen resident.
+  const opened = useRef<number | null>(world?.descent.seed ?? null);
   useEffect(() => {
-    if (!world) return; const key = personId ?? ''; if (opened.current === key) return; const pts: { tx: number; ty: number }[] = folk.length ? folk : stands.map(x => x.shelter); if (!pts.length) return;
-    opened.current = key; const first = personId ? folk.find(q => q.id === personId) : undefined;
-    if (first) { setPlace({ tx: first.tx, ty: first.ty, standing: true }); return; } // the person already chosen (at the start, the eldest) is the ground to open on
-    let best = pts, top = 0;
-    for (const q of pts) { const near = pts.filter(o => Math.abs(o.tx - q.tx) + Math.abs(o.ty - q.ty) <= 12); if (near.length > top) { top = near.length; best = near; } }
-    setPlace({ tx: Math.round(best.reduce((a, q) => a + q.tx, 0) / best.length), ty: Math.round(best.reduce((a, q) => a + q.ty, 0) / best.length), standing: true });
-  }, [world, folk, stands, personId]);
+    if (!world || opened.current === world.descent.seed) return;
+    opened.current = world.descent.seed;
+    setPlace({ ...settlementOpening(map, world), standing: true });
+  }, [world, map]);
   const props = { onEnter: (tx: number, ty: number) => setPlace({ tx, ty, standing:true }), map, stands, folk, ...(detail ? { detail } : {}), ...(world ? { world } : {}), ...(personId ? { personId } : {}), ...(onPerson ? { onPerson } : {}) };
   return <div className="w-full">
     {place ? <TerritoryView groundEntry={place.standing??false} map={map} {...(world ? { world } : {})} tx={place.tx} ty={place.ty} stands={stands} folk={folk} {...(personId ? { personId } : {})} {...(onPerson ? { onPerson } : {})} onInquire={onInquire} compact={compact} onBack={() => setPlace(null)} /> : flat ? <FlatTerrain {...props} /> : <GlobeTerrain {...props} />}
