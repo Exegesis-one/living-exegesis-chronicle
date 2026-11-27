@@ -21,7 +21,8 @@ const box = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 
 /** Distinct drawings for things the simulation actually recorded. No generic
  * crate is substituted for a hearth, vessel, well, pen or other work. */
-export function paintIsometricProp(ctx: CanvasRenderingContext2D, kind: PropKind, x: number, y: number, scale: number, p: PropPalette) {
+export type MadeKind = 'basket' | 'spear' | 'bundle' | 'windbreak';
+export function paintIsometricProp(ctx: CanvasRenderingContext2D, kind: PropKind | MadeKind, x: number, y: number, scale: number, p: PropPalette) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.strokeStyle = p.ink; ctx.fillStyle = p.wood; ctx.lineWidth = .9; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.globalAlpha = .15; ctx.fillStyle = p.ink; ctx.beginPath(); ctx.ellipse(0, 2, 10, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   if (kind === 'fire') {
@@ -70,6 +71,21 @@ export function paintIsometricProp(ctx: CanvasRenderingContext2D, kind: PropKind
   } else if (kind === 'plot') {
     ctx.strokeStyle = p.mustard; ctx.lineWidth = 1;
     for (let i = 0; i < 5; i++) { const px = -8 + i * 4; stroke(ctx, [[px, 1], [px + 2, -8]]); stroke(ctx, [[px + 1, -4], [px - 2, -7]]); stroke(ctx, [[px + 1, -5], [px + 4, -8]]); }
+  } else if (kind === 'basket') {
+    const wash = ctx.createLinearGradient(-8, -12, 8, 2); addTokenStops(wash, p.mustard, p.wood, p.woodDark);
+    ctx.fillStyle = wash; ctx.beginPath(); ctx.moveTo(-8, -11); ctx.lineTo(-6, 1); ctx.quadraticCurveTo(0, 3, 6, 1); ctx.lineTo(8, -11); ctx.quadraticCurveTo(0, -8, -8, -11); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = p.woodDark; ctx.lineWidth = .6; for (let b = -8; b < 0; b += 2.5) stroke(ctx, [[-7.5, b], [7.5, b]]);
+    ctx.fillStyle = p.woodDark; ctx.beginPath(); ctx.ellipse(0, -11, 8, 2.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = p.ink; ctx.stroke();
+  } else if (kind === 'spear') {
+    ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.8; stroke(ctx, [[-6, 1], [5, -24]]); stroke(ctx, [[2, 1], [9, -20]]);
+    ctx.fillStyle = p.stone; for (const [tx, ty, dx, dy] of [[5, -24, 1, -5], [9, -20, 1, -4.5]] as const) { ctx.beginPath(); ctx.moveTo(tx - 1.6, ty + 1); ctx.lineTo(tx + dx, ty + dy); ctx.lineTo(tx + 1.8, ty + .5); ctx.closePath(); ctx.fill(); ctx.lineWidth = .7; ctx.strokeStyle = p.ink; ctx.stroke(); }
+  } else if (kind === 'bundle') {
+    const wash = ctx.createLinearGradient(-9, -8, 9, 2); addTokenStops(wash, p.mustard, p.wood, p.woodDark);
+    ctx.fillStyle = wash; ctx.beginPath(); ctx.ellipse(0, -4, 10, 4.5, -.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.4; stroke(ctx, [[-4, -8.5], [-3, .5]]); stroke(ctx, [[4, -8.8], [4.5, .2]]);
+  } else if (kind === 'windbreak') {
+    for (let i = 0; i < 6; i++) { const px = -12 + i * 4.6, h = 9 + (i * 7 % 5); const wash = ctx.createLinearGradient(px, -h, px + 4, 0); addTokenStops(wash, p.stone, p.paper, p.woodDark);
+      ctx.fillStyle = wash; ctx.beginPath(); ctx.ellipse(px + 2, -h / 2, 3, h / 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   } else {
     // Natural reed/tuft records and any future record retain a readable mark.
     ctx.strokeStyle = p.wood; ctx.lineWidth = 1.1;

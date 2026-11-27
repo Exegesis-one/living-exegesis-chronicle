@@ -17,6 +17,7 @@ import { phenotypeOf } from '@/lib/organism-phenotype';
 import { organismPigment } from '@/lib/organism-expression';
 import { USE } from '@/lib/native-uses';
 import { paintIsometricProp } from '@/lib/isometric-props';
+import { tileMarks } from '@/lib/tile-history';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
 import { SETTLEMENT_ZOOM } from '@/lib/settlement-opening';
@@ -66,6 +67,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
   const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1);
   const selected = useRef(personId); selected.current = personId;
+  const markText = useRef(new Map<string, string>()), [noted, setNoted] = useState('');
   const seed = world?.descent.seed ?? hint ?? 0;
   const layersShown = reveal ?? FULL_REVEAL;
   // Quantize the opening's drawing changes, not its historical clock.
@@ -304,6 +306,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         paintIsometricBuilding(ctx, x, y, u, stand.shelter, stand.features, palette, grounds);
       } });
     }
+    // What residents actually made, lying where it is kept (tile-history.ts).
+    markText.current = new Map();
+    if (world && layersShown.settle > 0) for (const m of tileMarks(world, stands[0]?.tick ?? world.ticks)) {
+      const gx = (m.tx + .5 + m.ox - terrain.x0) * terrain.S, gz = (m.ty + .5 + m.oy - terrain.y0) * terrain.S; if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
+      const [x, y] = point(gx, gz), sc = 1.15 * layersShown.settle, w = 30 * sc, h = 30 * sc; markText.current.set(m.id, m.text);
+      layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: gz / ISO.stride + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
+    }
     const counts = new Map<string, number>();
     if (layersShown.settle > 0) for (const f of folk) {
       if (!f.plate) continue; const at = tile(f); if (at.gx < 0 || at.gz < 0 || at.gx >= terrain.n || at.gz >= terrain.n) continue;
@@ -443,7 +452,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     p.route = walkingRoute(s.tiles, start, scenePoint).map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S }));
   };
   return <div className="w-full">
-    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[34rem] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
+    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[max(34rem,calc(100svh-11rem))] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
       onPointerDown={e => { if (reveal) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
       onPointerUp={e => {
         const start = tap.current; tap.current = null; if (!start || reveal || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
@@ -452,11 +461,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (hit?.person) { onPerson?.(hit.id); return; }
         // Scenery remains inspectable, but a tap among dense plants or buildings
         // is also a walking destination rather than a dead end for touch play.
-        if (hit) onInquire?.(hit.id);
+        const made = hit ? markText.current.get(hit.id) : undefined; setNoted(made ?? '');
+        if (hit && !made) onInquire?.(hit.id);
         const ground = groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground);
       }}
       onPointerCancel={() => { tap.current = null; }}>
       <canvas ref={cv} tabIndex={reveal ? undefined : 0} aria-label={reveal ? 'Illustrated isometric territory' : 'Walkable isometric world. Click ground or use WASD and arrow keys to walk.'} className="absolute inset-0 h-full w-full outline-none" />
+      {noted && <p role="status" aria-label="What happened here" className="absolute left-3 right-3 top-3 max-w-md border border-ink bg-background/95 px-3 py-2 text-sm text-foreground" onPointerUp={e => { e.stopPropagation(); setNoted(''); }}>{noted}</p>}
       {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
     </div>
     {!reveal && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">

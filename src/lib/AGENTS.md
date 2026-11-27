@@ -161,3 +161,4 @@ Ad populum corroboration weighting: `Ground` now carries an optional `corroborat
 
 - `isometric-scene.ts` `isoPoint`/`VIEW` is a fixed 3/4 top-down (Sea of Stars) projection: tiles paint by row (j) back to front, walls face south only, and scene depth is `gz / ISO.stride`; `groundAtPoint` inverts the same projection, because the user chose SoS over diamond isometric.
 - `isometric-scene.ts` `applyTileRules()` is the display tile grammar (no lone pillars/pits; gentle seams at most one plateau, real cliffs kept); `SpriteTerrain.tsx` prebakes and caches neighbouring crops on a fixed grid so edge crossings reuse finished ground instead of loading.
+- `tile-history.ts` projects recorded artifacts and shelter features onto their keeping home's tile with maker/tick/need; never saved, never invents pieces.
