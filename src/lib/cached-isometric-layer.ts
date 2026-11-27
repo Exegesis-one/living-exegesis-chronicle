@@ -18,7 +18,7 @@ export function pixelate(src: HTMLCanvasElement, px: number, outline: boolean): 
   for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) {
     const i = (y * w0 + x) * 4, j = ((y + pad) * w + x + pad) * 4, a = d[i + 3]!;
     // A soft shadow stays a shadow: one flat dark tone at partial strength, never a fringe of the object's own colour.
-    if (a < 110) { if (a >= 22) { o[j] = 20; o[j + 1] = 16; o[j + 2] = 12; o[j + 3] = 70; } continue; }
+    if (a < 110) { if (outline && a >= 22) { o[j] = 20; o[j + 1] = 16; o[j + 2] = 12; o[j + 3] = 70; } continue; }
     o[j + 3] = 255;
     const t = (BAYER[(y & 3) * 4 + (x & 3)]! / 16 - 0.47) * PIXEL.dither;
     // Light and dark fall to a few bands while hue and saturation are kept (stepping each channel on its own turns pale greys pink).
@@ -37,10 +37,11 @@ export function pixelate(src: HTMLCanvasElement, px: number, outline: boolean): 
 }
 /** Rasterize once with printer bleed included; the frame loop never calls paint. */
 export function bakeIsometricLayer(box: RasterBox, paint: (ctx: CanvasRenderingContext2D) => void, style?: { px?: number; outline?: boolean }) {
-  const x = Math.floor(box.x) - 3, y = Math.floor(box.y) - 6;
+  // With the pixel look the canvas origin sits on the art grid, so a shape snapped to that grid (iso-wall-art.ts) lands on whole art pixels in every layer.
+  const g = PIXEL.on && style ? (style.px ?? PIXEL.px) : 1, x = Math.floor((box.x - 3) / g) * g, y = Math.floor((box.y - 6) / g) * g;
   const image = document.createElement('canvas');
-  image.width = Math.ceil(box.x + box.w) - x + 3;
-  image.height = Math.ceil(box.y + box.h) - y + 10;
+  image.width = Math.ceil((Math.ceil(box.x + box.w) - x + 3) / g) * g;
+  image.height = Math.ceil((Math.ceil(box.y + box.h) - y + 10) / g) * g;
   const ctx = image.getContext('2d');
   if (!ctx) return null;
   ctx.translate(-x, -y); paint(ctx);

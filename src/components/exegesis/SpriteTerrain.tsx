@@ -10,6 +10,8 @@ import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
 import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-sprites';
 import { earthHumanSprites } from '@/lib/earth-human-sprites';
+import { paintWall, paintLip, paintFall } from '@/lib/iso-wall-art';
+import { paintPlant } from '@/lib/iso-tree-art';
 import { PIXEL, pixelate, bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
 import { builderTechniques } from '@/lib/building-grammar';
@@ -154,23 +156,9 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         // South wall: coursed blocks, lit top edge, dark mortar, deepening toward the foot.
         if (drop > .5) {
-          const fy = ly + D, wall = ctx.createLinearGradient(0, fy, 0, fy + drop);
-          wall.addColorStop(0, rgb(rock, .95)); wall.addColorStop(.5, rgb(rock, .72)); wall.addColorStop(1, rgb(rock, .45));
-          ctx.fillStyle = wall; ctx.fillRect(x0, fy, T, drop);
-          ctx.save(); ctx.beginPath(); ctx.rect(x0, fy, T, drop); ctx.clip();
-          const course = 9;
-          for (let r = 0, v = 0; v < drop; r++, v += course) {
-            const off = ((q.i + r + Math.floor(z / course)) % 2) * T / 4, k = .95 - v / Math.max(1, drop) * .45;
-            for (let bx = x0 - T / 2 + off; bx < x0 + T; bx += T / 2) {
-              const w = T / 2 - 1.2, h = course - 1.2, sx = bx + .6, sy = fy + v + .6, tone = .85 + phaseOf(`b:${q.gx}:${q.gz}:${r}:${bx}`) / 6.283 * .3;
-              ctx.fillStyle = rgb(rock, k * tone); ctx.beginPath(); ctx.roundRect(sx, sy, w, h, 2); ctx.fill();
-              ctx.fillStyle = rgb(rock, k * tone * 1.25); ctx.fillRect(sx + 1, sy, w - 2, 1.3);
-              ctx.fillStyle = rgb(rock, k * tone * .6); ctx.fillRect(sx + 1, sy + h - 1.2, w - 2, 1.2);
-            }
-          }
-          ctx.restore();
-          ctx.fillStyle = `color-mix(in srgb, ${ink} 55%, transparent)`; ctx.fillRect(x0, fy + drop - 1.6, T, 1.6);
-          if (eastLow) { ctx.fillStyle = `color-mix(in srgb, ${ink} 30%, transparent)`; ctx.fillRect(x0 + T - 1.5, fy, 1.5, drop); }
+          const fy = ly + D, u = PIXEL.on ? PIXEL.px : 1, wkey = `${seed}:${q.gx}:${q.gz}`;
+          paintWall(ctx, { x0, fy, T, drop, rock, top: color, soft, key: wkey, eastLow, westLow, ink, u });
+          if (hasWater && q.river && drop > 8) paintFall(ctx, x0, fy, T, drop, [70, 150, 190], wkey, u);
           // Worn routes cut steps, ramps or a ladder into the wall.
           const nb = at(0, 1), there = nb && worn.get(`${nb.i}:${nb.j}`);
           if (nb && layersShown.settle > 0 && (path?.wear ?? 0) >= WEAR.trail && (there?.wear ?? 0) >= WEAR.trail && !Number.isFinite(nb.water)) {
@@ -242,10 +230,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         ctx.restore();
         // Turf lip overhanging a lower edge, plus side rims.
         if (drop > .5) {
-          ctx.fillStyle = soft ? pigmentCss(color, .1, 1.1) : rgb(rock, 1.2); ctx.beginPath(); ctx.moveTo(x0, ly + D - 1.5);
-          for (let t = 0; t <= 6; t++) ctx.lineTo(x0 + t * T / 6, ly + D + (soft ? 1.5 + Math.sin((q.i * 6 + t) * 1.9) * 1.4 : .6));
-          ctx.lineTo(x0 + T, ly + D - 1.5); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = `color-mix(in srgb, ${ink} 40%, transparent)`; ctx.lineWidth = .7; ctx.stroke();
+          if (soft) paintLip(ctx, x0, ly + D, T, color, `${seed}:${q.gx}:${q.gz}`, PIXEL.on ? PIXEL.px : 1);
+          else { ctx.fillStyle = rgb(rock, 1.2); ctx.fillRect(x0, ly + D - 1.5, T, 2.5); }
         }
         if (westLow) { ctx.fillStyle = `color-mix(in srgb, ${paper} 30%, transparent)`; ctx.fillRect(x0, ly, 1.2, D); }
         if (eastLow) { ctx.fillStyle = `color-mix(in srgb, ${ink} 35%, transparent)`; ctx.fillRect(x0 + T - 1.6, ly, 1.6, D); }
@@ -260,7 +246,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const ids = world ? [...nativeConcepts(world).keys()].sort((a, b) => b.length - a.length) : [];
     for (const q of props) {
       const [x, y] = point(q.gx, q.gz), depth = q.gz / ISO.stride;
-      if (q.organism) {
+      if (q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft') {
+        // Plants are bold lobed shapes in their lineage's own colour (iso-tree-art.ts), sized by the plant; the lineage's phenotype still sets colour and size.
+        if (layersShown.plants <= 0) continue;
+        const k = q.s * layersShown.plants, w = (q.kind === 'tree' ? 34 : 26) * Math.max(.6, k) + 8, h = (q.kind === 'tree' ? 62 : 34) * Math.max(.6, k) + 8;
+        layers.push({ x: x - w / 2, y: y - h, w, h: h + 6, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => paintPlant(ctx, q.kind as 'tree' | 'bush' | 'tuft', x, y, k, q.col, q.seed) });
+      } else if (q.organism) {
         const frames = chunky(organismSprites(q.organism, ink, paper)), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
         const sprite = frames[0]; if (!sprite || layersShown.plants <= 0) continue; const h = height * layersShown.plants, w = h * sprite.aspect;
