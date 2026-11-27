@@ -10,14 +10,14 @@ export interface MoveResult { point: WorldPoint; moving: boolean; passage: 'leve
 const length = (x: number, y: number) => Math.hypot(x, y);
 const keyOf = (i: number, j: number) => `${i}:${j}`;
 
-/** Screen-relative directions on the fixed isometric projection. */
+/** Screen-relative directions: the ground view is the 3/4 oblique one (x runs right, y runs down the screen), so up is up and right is right. */
 export function keyboardDirection(keys: ReadonlySet<string>): WorldPoint {
   const has = (...names: string[]) => names.some(k => keys.has(k));
   let x = 0, y = 0;
-  if (has('w', 'arrowup')) { x -= 1; y -= 1; }
-  if (has('s', 'arrowdown')) { x += 1; y += 1; }
-  if (has('a', 'arrowleft')) { x -= 1; y += 1; }
-  if (has('d', 'arrowright')) { x += 1; y -= 1; }
+  if (has('w', 'arrowup')) y -= 1;
+  if (has('s', 'arrowdown')) y += 1;
+  if (has('a', 'arrowleft')) x -= 1;
+  if (has('d', 'arrowright')) x += 1;
   const n = length(x, y) || 1;
   return { x: x / n, y: y / n };
 }

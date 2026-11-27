@@ -19,22 +19,28 @@ export function earthHumanToken(frame: number): TokenPart[] {
   ];
 }
 
-let cached: { key: string; frames: Sprite[] } | undefined;
-export function earthHumanSprites(): Sprite[] {
+const cached = new Map<string, Sprite[]>();
+/** Headings the figure is drawn for: the way the walker is going, in steps of a sixteenth of a turn (0 = down the screen, toward the viewer). */
+export const HEADINGS = 16;
+export function earthHumanSprites(dir = 0): Sprite[] {
   const css = getComputedStyle(document.documentElement), token = (name: string) => css.getPropertyValue(name).trim();
   const ink = token('--ink'), paper = token('--paper'), wood = token('--toca-wood');
   const pigment: Record<TokenPart['kind'], string> = {
     shadow: ink, foot: token('--toca-wood-dark'), arm: token('--toca-teal'), hand: `color-mix(in srgb, ${paper} 62%, ${wood})`,
     body: token('--toca-teal'), collar: token('--indigo'), head: `color-mix(in srgb, ${paper} 62%, ${wood})`, hair: `color-mix(in srgb, ${ink} 70%, ${wood})`,
   };
-  const key = JSON.stringify([ink, paper, pigment]);
-  if (cached?.key === key) return cached.frames;
+  const key = JSON.stringify([ink, paper, pigment, dir]), hit = cached.get(key);
+  if (hit) return hit;
+  const angle = dir * Math.PI * 2 / HEADINGS;
   const frames = Array.from({ length: 4 }, (_, frame) => {
     // One fixed box for every frame so the token never shifts on the ground.
     const image = document.createElement('canvas'); image.width = 100; image.height = 100;
     const ctx = image.getContext('2d');
     if (ctx) {
-      for (const p of earthHumanToken(frame)) {
+      // The cast shadow stays where the light puts it; the body turns to face the way it goes.
+      const parts = earthHumanToken(frame);
+      for (const p of [...parts.filter(q => q.kind === 'shadow'), ...parts.filter(q => q.kind !== 'shadow')]) {
+        if (p.kind !== 'shadow') { ctx.save(); ctx.translate(50, 52); ctx.rotate(angle); ctx.translate(-50, -52); }
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot ?? 0);
         ctx.beginPath(); ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
         if (p.kind === 'shadow') { ctx.globalAlpha = .28; ctx.filter = 'blur(4px)'; ctx.fillStyle = ink; ctx.fill(); ctx.restore(); continue; }
@@ -44,12 +50,12 @@ export function earthHumanSprites(): Sprite[] {
         ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = ink; ctx.stroke();
         if (p.kind === 'hair') { ctx.lineWidth = 1; ctx.globalAlpha = .5; for (let a = -1; a <= 1; a += .5) { ctx.beginPath(); ctx.moveTo(a * 9, -9); ctx.quadraticCurveTo(a * 5, 0, a * 7, 9); ctx.stroke(); } }
         if (p.kind === 'body') { ctx.lineWidth = 1.2; ctx.globalAlpha = .45; ctx.beginPath(); ctx.moveTo(-20, -6); ctx.quadraticCurveTo(0, 4, 20, -6); ctx.stroke(); }
-        ctx.restore();
+        ctx.restore(); ctx.restore();
       }
-      // Nose tip visible below the hairline: the face points toward the viewer.
-      ctx.fillStyle = ink; ctx.globalAlpha = .6; ctx.beginPath(); ctx.ellipse(48, 56, 2, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      // Nose tip past the hairline, in the direction of travel.
+      ctx.save(); ctx.translate(50, 52); ctx.rotate(angle); ctx.translate(-50, -52); ctx.fillStyle = ink; ctx.globalAlpha = .6; ctx.beginPath(); ctx.ellipse(48, 56, 2, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
     return { image, aspect: 1 };
   });
-  cached = { key, frames }; return frames;
+  cached.set(key, frames); return frames;
 }
