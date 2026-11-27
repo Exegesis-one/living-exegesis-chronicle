@@ -9,7 +9,7 @@ import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
 import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-sprites';
 import { earthHumanSprites } from '@/lib/earth-human-sprites';
-import { bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
+import { PIXEL, pixelate, bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
 import { builderTechniques } from '@/lib/building-grammar';
 import { problemsAt } from '@/lib/native-technique';
@@ -20,7 +20,7 @@ import { paintIsometricProp } from '@/lib/isometric-props';
 import { tileMarks } from '@/lib/tile-history';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
-import { SETTLEMENT_ZOOM } from '@/lib/settlement-opening';
+import { SETTLEMENT_ZOOM, FRAME_SPAN } from '@/lib/settlement-opening';
 import { sceneReferent } from './scene-inquiry';
 import { addPigmentStops, pigmentCss, pigmentTone } from '@/lib/color-gradation';
 import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRoute, type ExplorationRef, type ExplorationState, type WorldPoint } from '@/lib/player-navigation';
@@ -37,6 +37,7 @@ const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
 const diamond = (x: number, y: number, pad = 0) => { const p = new Path2D(); p.roundRect(x - VIEW.tile / 2 - pad, y - VIEW.depth / 2 - pad, VIEW.tile + pad * 2, VIEW.depth + pad * 2, 3); return p; };
 const phaseOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 * Math.PI * 2; };
+const chunky = (frames: Sprite[]): Sprite[] => PIXEL.on ? frames.map(f => ({ ...f, image: pixelate(f.image, PIXEL.small, true) })) : frames;
 const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
 /** Scenery is rasterized once per scene. Each bitmap and walker composites once
@@ -61,7 +62,7 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
-  const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: 12 });
+  const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
@@ -75,7 +76,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
 
   useEffect(() => {
     if (player.current && player.current.seed !== seed) player.current = null;
-    if (reveal && !player.current) setFrame({ cx: tx, cy: ty, span: 12 });
+    if (reveal && !player.current) setFrame({ cx: tx, cy: ty, span: FRAME_SPAN });
   }, [seed, tx, ty, reveal, player]);
 
   useEffect(() => {
@@ -259,7 +260,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     for (const q of props) {
       const [x, y] = point(q.gx, q.gz), depth = q.gz / ISO.stride;
       if (q.organism) {
-        const frames = organismSprites(q.organism, ink, paper), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
+        const frames = chunky(organismSprites(q.organism, ink, paper)), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
         const sprite = frames[0]; if (!sprite || layersShown.plants <= 0) continue; const h = height * layersShown.plants, w = h * sprite.aspect;
         layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
@@ -318,7 +319,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       if (!f.plate) continue; const at = tile(f); if (at.gx < 0 || at.gz < 0 || at.gx >= terrain.n || at.gz >= terrain.n) continue;
       const key = `${f.tx}:${f.ty}`, count = counts.get(key) ?? 0; counts.set(key, count + 1);
       const gx = at.gx + (count % 4 - 1.5) * 2, gz = at.gz + 2 + Math.floor(count / 4) * 2;
-      const frames = personSprites(f.plate), aspect = frames[0]?.aspect ?? 1;
+      const frames = chunky(personSprites(f.plate)), aspect = frames[0]?.aspect ?? 1;
       walkers.push({ id: f.id, person: true, gx, gz, height: Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)) * layersShown.settle, phase: phaseOf(f.id), frames });
     }
     let playerArt: PlayerArt | undefined;
@@ -341,13 +342,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       }
       const current = player.current;
       if (current) {
-        playerArt = { id: current.id, person: true, height: 52, phase: phaseOf(current.id), frames: earthHumanSprites() };
+        playerArt = { id: current.id, person: true, height: 52, phase: phaseOf(current.id), frames: chunky(earthHumanSprites()) };
       }
     }
     layers.sort((a, b) => a.depth - b.depth);
     const left = Math.floor(Math.min(...layers.map(q => q.x))) - 4, top = Math.floor(Math.min(...layers.map(q => q.y))) - 80, right = Math.ceil(Math.max(...layers.map(q => q.x + q.w))) + 4, bottom = Math.ceil(Math.max(...layers.map(q => q.y + q.h))) + 8;
     const cachedLayers: CachedLayer[] = layers.flatMap(layer => {
-      const raster = bakeIsometricLayer(layer, layer.paint);
+      const raster = bakeIsometricLayer(layer, layer.paint, { px: layer.kind ? PIXEL.small : PIXEL.px, outline: !!layer.kind });
       if (!raster) return [];
       const { paint: _paint, ...metadata } = layer;
       return [{ ...metadata, ...raster }];
@@ -387,16 +388,16 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           if (result.moving) { const lean = (direction.x - direction.y) / magnitude; if (Math.abs(lean) > .35) facing.current = lean > 0 ? 1 : -1; }
           else if (p.route.length) p.route = [];
         }
-        const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 5;
+        const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 14;
         if (!shifting.current && (lx < margin || ly < margin || lx > s.t.n - margin || ly > s.t.n - margin)) {
           const cx = Math.max(0, Math.min(map.w - 1, Math.floor(p.gx / s.t.S))), cy = Math.max(0, Math.min(map.h - 1, Math.floor(p.gz / s.t.S)));
-          const q = 6, sx = Math.round(cx / q) * q, sy = Math.round(cy / q) * q; if (sx !== frame.cx || sy !== frame.cy) { shifting.current = true; setFrame({ cx: sx, cy: sy, span: 12 }); }
+          const q = FRAME_SPAN / 2, sx = Math.round(cx / q) * q, sy = Math.round(cy / q) * q; if (sx !== frame.cx || sy !== frame.cy) { shifting.current = true; setFrame({ cx: sx, cy: sy, span: FRAME_SPAN }); }
         }
         canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0'; canvas.dataset['playerAppearance'] = 'earth-human'; canvas.dataset['renderer'] = 'single-pass-bitmaps';
       }
       const focus = p && s.playerArt && !reveal ? s.point(p.gx - s.t.x0 * s.t.S, p.gz - s.t.y0 * s.t.S) : s.point((tx + .5 - s.t.x0) * s.t.S, (ty + .5 - s.t.y0) * s.t.S), scale = SETTLEMENT_ZOOM;
       const ox = Math.round((size.w / 2 - focus[0] * scale) * dpr) / dpr, oy = Math.round((size.h * .62 - focus[1] * scale) * dpr) / dpr; camera.current = { zoom: scale, x: ox, y: oy };
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';       if (p?.route.length && !reveal) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = !PIXEL.on; ctx.imageSmoothingQuality = 'high';       if (p?.route.length && !reveal) {
         const destination = p.route.at(-1);
         if (destination) { const [x, y] = s.point(destination.x - s.t.x0 * s.t.S, destination.y - s.t.y0 * s.t.S); ctx.strokeStyle = vermilion; ctx.lineWidth = 1; ctx.globalAlpha = .75; ctx.stroke(diamond(x, y, -ISO.width * .22)); ctx.globalAlpha = 1; }
       }

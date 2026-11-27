@@ -11,7 +11,8 @@ interface OpeningRecords {
   shelters?: { at: Record<string, { id: string; kind: string; tx: number; ty: number; features: string[]; materials: string[]; by: string[]; owner?: string | undefined }> } | undefined;
   techSite?: Record<string, Record<string, { fit: number; name: string; by: string }>> | undefined;
 }
-export const SETTLEMENT_ZOOM = .9;
+/** Camera scale, and how many coarse tiles one baked crop spans: a wider view needs a wider crop so its edge is never on screen (12 at .9; 20 at .6). */
+export const SETTLEMENT_ZOOM = .6, FRAME_SPAN = 20;
 
 export function settlementOpening(map: OpeningMap, world?: OpeningRecords) {
   const people = new Map(world?.people.map(p => [p.id, p]) ?? []);
