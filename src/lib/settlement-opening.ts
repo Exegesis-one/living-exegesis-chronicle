@@ -11,7 +11,7 @@ interface OpeningRecords {
   shelters?: { at: Record<string, { id: string; kind: string; tx: number; ty: number; features: string[]; materials: string[]; by: string[]; owner?: string | undefined }> } | undefined;
   techSite?: Record<string, Record<string, { fit: number; name: string; by: string }>> | undefined;
 }
-export const SETTLEMENT_ZOOM = 1.2;
+export const SETTLEMENT_ZOOM = .9;
 
 export function settlementOpening(map: OpeningMap, world?: OpeningRecords) {
   const people = new Map(world?.people.map(p => [p.id, p]) ?? []);

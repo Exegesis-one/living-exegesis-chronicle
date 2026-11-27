@@ -40,10 +40,27 @@ const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowlef
 
 /** Scenery is rasterized once per scene. Each bitmap and walker composites once
  * in depth order: no vector repainting or moving overlap masks. */
+/** Prebaked crops, shared across mounts: a crop is computed once per world and reused. */
+const crops = new Map<string, Promise<Territory>>();
+function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, cy: number, span: number): Promise<Territory> {
+  const key = `${seed}:${coarse.w}:${cx}:${cy}:${span}`, hit = crops.get(key); if (hit) return hit;
+  const job = new Promise<Territory>((resolve, reject) => {
+    const local = () => { try { resolve(territoryOf(coarse, seed, cx, cy, { span, n: span * 12 })); } catch (e) { reject(e); } };
+    try {
+      const worker = new Worker(new URL('../../lib/territory-worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ t: Territory }>) => { resolve(e.data.t); worker.terminate(); };
+      worker.onerror = () => { worker.terminate(); local(); };
+      worker.postMessage({ id: 1, coarse, seed, cx, cy, span, n: span * 12 });
+    } catch { local(); }
+  });
+  job.catch(() => crops.delete(key));
+  if (crops.size > 48) crops.delete(crops.keys().next().value!);
+  crops.set(key, job); return job;
+}
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
-  const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: 8 });
+  const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: 12 });
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
@@ -56,7 +73,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
 
   useEffect(() => {
     if (player.current && player.current.seed !== seed) player.current = null;
-    if (reveal && !player.current) setFrame({ cx: tx, cy: ty, span: 8 });
+    if (reveal && !player.current) setFrame({ cx: tx, cy: ty, span: 12 });
   }, [seed, tx, ty, reveal, player]);
 
   useEffect(() => {
@@ -67,15 +84,15 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     }
     const done = (t: Territory) => { if (live) { setTerrain(t); shifting.current = false; } };
     const coarse = { ...map };
-    let worker: Worker | undefined;
-    const fallback = () => { try { done(territoryOf(coarse, seed, frame.cx, frame.cy, { span: frame.span, n: 96 })); } catch { if (live) setError(true); shifting.current = false; } };
-    try {
-      worker = new Worker(new URL('../../lib/territory-worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (e: MessageEvent<{ t: Territory }>) => { done(e.data.t); worker?.terminate(); };
-      worker.onerror = () => { worker?.terminate(); fallback(); };
-      worker.postMessage({ id: 1, coarse, seed, cx: frame.cx, cy: frame.cy, span: frame.span, n: 96 });
-    } catch { fallback(); }
-    return () => { live = false; worker?.terminate(); };
+    const bake = (cx: number, cy: number) => bakeCrop(coarse, seed, cx, cy, frame.span);
+    bake(frame.cx, frame.cy).then(done, () => { if (live) setError(true); shifting.current = false; });
+    // Prebake every neighbouring crop in the background so walking past an edge swaps instantly.
+    const step = frame.span / 2;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const) {
+      const nx = frame.cx + dx * step, ny = frame.cy + dy * step;
+      if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h) void bake(nx, ny).catch(() => {});
+    }
+    return () => { live = false; };
   }, [map, seed, frame]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = cv.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, []);
 
@@ -364,7 +381,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 5;
         if (!shifting.current && (lx < margin || ly < margin || lx > s.t.n - margin || ly > s.t.n - margin)) {
           const cx = Math.max(0, Math.min(map.w - 1, Math.floor(p.gx / s.t.S))), cy = Math.max(0, Math.min(map.h - 1, Math.floor(p.gz / s.t.S)));
-          if (cx !== frame.cx || cy !== frame.cy) { shifting.current = true; setFrame({ cx, cy, span: 8 }); }
+          const q = 6, sx = Math.round(cx / q) * q, sy = Math.round(cy / q) * q; if (sx !== frame.cx || sy !== frame.cy) { shifting.current = true; setFrame({ cx: sx, cy: sy, span: 12 }); }
         }
         canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0'; canvas.dataset['playerAppearance'] = 'earth-human'; canvas.dataset['renderer'] = 'single-pass-bitmaps';
       }

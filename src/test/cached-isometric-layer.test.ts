@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeIsometricDepth } from '@/lib/cached-isometric-layer';
-import { earthHumanPose } from '@/lib/earth-human-sprites';
+import { earthHumanToken } from '@/lib/earth-human-sprites';
 
 describe('single-pass isometric composition', () => {
   it('draws overlapping scenery once, in front of the rear walker and behind the front walker', () => {
@@ -20,11 +20,12 @@ describe('single-pass isometric composition', () => {
 describe('Earth-human controlled walker', () => {
   it('has one head, two arms and two legs in every walking pose, independently of native anatomy', () => {
     for (let frame = 0; frame < 4; frame++) {
-      const parts = earthHumanPose(frame);
+      const parts = earthHumanToken(frame);
       expect(parts.filter(p => p.kind === 'head')).toHaveLength(1);
       expect(parts.filter(p => p.kind === 'arm')).toHaveLength(2);
-      expect(parts.filter(p => p.kind === 'leg')).toHaveLength(2);
-      expect(parts.filter(p => p.kind === 'boot')).toHaveLength(2);
+      expect(parts.filter(p => p.kind === 'foot')).toHaveLength(2);
+      expect(parts.filter(p => p.kind === 'shadow')).toHaveLength(1);
+      for (const q of parts) { expect(q.x - q.rx).toBeGreaterThanOrEqual(0); expect(q.y + q.ry).toBeLessThanOrEqual(100); }
     }
   });
 });

@@ -30,6 +30,7 @@ export function isometricTiles(t: Territory): IsoTile[] {
       cover: t.covers[t.cover[k] ?? 0] ?? 'rock', layer: t.layers?.[t.strata?.[k] ?? 0] ?? 'bedrock', river });
   }
   settleTerraces(out);
+  applyTileRules(out);
   return out.sort((a, b) => a.j - b.j || a.i - b.i);
 }
 export function isoGround(tiles: readonly IsoTile[], n: number, gx: number, gz: number): number {
@@ -82,4 +83,29 @@ export function passageBetween(a: IsoTile, b: IsoTile): Passage {
   if (dz === 0) return 'level';
   if (dz <= ISO.plateau && Math.abs(a.rise - b.rise) <= ISO.terrace) return 'ramp';
   return dz <= ISO.terrace * 3 ? 'steps' : 'climb';
+}
+
+/** Tile arrangement rules (graphic posit, display only). Every tile is one
+ * whole level. 1) No lone pillar or pit: a dry tile whose four neighbours all
+ * share one other level joins them. 2) Neighbouring dry tiles differ by at
+ * most one plateau unless the real ground drops that far (a true cliff), so
+ * every seam is a level, ramp, steps or a real cliff face. Water and the
+ * underlying rises never change. */
+export function applyTileRules(tiles: IsoTile[], passes = 3): void {
+  const grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q]));
+  const around = (q: IsoTile) => [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([di, dj]) => { const n = grid.get(`${q.i + (di ?? 0)}:${q.j + (dj ?? 0)}`); return n ? [n] : []; });
+  const dry = (q: IsoTile) => !Number.isFinite(q.water);
+  for (let pass = 0; pass < passes; pass++) {
+    let changed = false;
+    for (const q of tiles) {
+      if (!dry(q)) continue;
+      const ns = around(q).filter(dry);
+      if (ns.length === 4 && ns.every(n => n.z === ns[0]!.z) && ns[0]!.z !== q.z && Math.abs(ns[0]!.rise - q.rise) <= ISO.plateau) { q.z = ns[0]!.z; changed = true; continue; }
+      for (const n of ns) {
+        if (Math.abs(n.rise - q.rise) > ISO.plateau) continue; // a real cliff keeps its face
+        if (q.z - n.z > ISO.plateau) { q.z = n.z + ISO.plateau; changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
 }
