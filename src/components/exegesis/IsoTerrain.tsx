@@ -1,3 +1,4 @@
+import { viewPack } from '@/lib/view-load';
 import { useFrameUpdates, useFrameLatest } from '@/hooks/use-frame-updates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { looksOf, lookAt, type Appearance } from '@/lib/native-appearance';
@@ -36,7 +37,7 @@ export function useDetail(seed: number | undefined) {
 export function useWorldMap(seed: number, world?: NativeCivilization) {
   const [map, setMap] = useState<Snap | null>(null);
   useEffect(() => {
-    let live = true;
+    let live = true; void viewPack(seed); // the baked ground is fetched while the map loads, so the first crop waits for nothing
     fetch(`/worlds/map-${seed}.json`).then(r => r.ok ? r.json() : null).catch(() => null).then(async j => {
       if (!live) return; if (j) { setMap(j as Snap); return; }
       if (!world) return; try { if (!hostHolds(world) && !(await hostInit(world))) return; const m = await hostMap<Snap>(); if (live && m) setMap(m); } catch { /* no map: the old atlas stays */ }

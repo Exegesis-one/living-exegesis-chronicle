@@ -87,11 +87,17 @@ function buildWatershed(c: CoarseIn, seed: number, cx: number, cy: number, o: { 
 // Whole-domain erosion is bounded independently of the camera and cached by
 // immutable input heights. No saved world biology or site coordinates change.
 const watersheds = new WeakMap<object, Map<string,Territory>>();
+const wsKey = (seed: number, steps = 12) => `${seed}:${steps}`;
+/** The whole-world watershed every crop is cut from: the costly part of a territory. Made once per coarse map (or taken from the baked view pack, see view-pack.ts). */
+export function watershedOf(c: CoarseIn, seed: number, steps = 12): Territory {
+  const size = Math.min(384, Math.max(96, c.w * 4)); let cache = watersheds.get(c.height); if (!cache) { cache = new Map(); watersheds.set(c.height, cache); }
+  let whole = cache.get(wsKey(seed, steps)); if (!whole) { whole = buildWatershed(c, seed, (c.w - 1) / 2, (c.h - 1) / 2, { n: size, span: c.w, steps }); cache.set(wsKey(seed, steps), whole); }
+  return whole;
+}
+/** Hand territoryOf a watershed that was baked ahead, so no crop ever builds it. */
+export function seedWatershed(c: CoarseIn, seed: number, whole: Territory, steps = 12) { let cache = watersheds.get(c.height); if (!cache) { cache = new Map(); watersheds.set(c.height, cache); } cache.set(wsKey(seed, steps), whole); }
 export function territoryOf(c: CoarseIn, seed: number, cx: number, cy: number, o: { n?: number; span?: number; steps?: number } = {}): Territory {
-  const size=Math.min(384,Math.max(96,c.w*4)), key=`${seed}:${o.steps??12}`;
-  let cache=watersheds.get(c.height);if(!cache){cache=new Map();watersheds.set(c.height,cache);}
-  let whole=cache.get(key);
-  if(!whole){whole=buildWatershed(c,seed,(c.w-1)/2,(c.h-1)/2,{n:size,span:c.w,steps:o.steps??12});cache.set(key,whole);}
+  const size=Math.min(384,Math.max(96,c.w*4)), whole=watershedOf(c,seed,o.steps??12);
   const n=o.n??192,span=o.span??3,S=n/span,x0=cx+.5-span/2,y0=cy+.5-span/2,N=n*n;
   const height=new Float32Array(N),water=new Float32Array(N).fill(NaN),sea=new Uint8Array(N),river=new Uint8Array(N),cliff=new Uint8Array(N),cover=new Uint8Array(N),strata=new Uint8Array(N);
   const sample=(a:ArrayLike<number>,x:number,y:number)=>{

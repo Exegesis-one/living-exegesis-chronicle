@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { territoryOf, type Territory } from '@/lib/native-territory';
+import { cropFromPack } from '@/lib/view-load';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
@@ -46,7 +47,7 @@ const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowlef
 const crops = new Map<string, Promise<Territory>>();
 function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, cy: number, span: number): Promise<Territory> {
   const key = `${seed}:${coarse.w}:${cx}:${cy}:${span}`, hit = crops.get(key); if (hit) return hit;
-  const job = new Promise<Territory>((resolve, reject) => {
+  const job = cropFromPack(coarse, seed, cx, cy, span).then(baked => baked ?? new Promise<Territory>((resolve, reject) => {
     const local = () => { try { resolve(territoryOf(coarse, seed, cx, cy, { span, n: span * 12 })); } catch (e) { reject(e); } };
     try {
       const worker = new Worker(new URL('../../lib/territory-worker.ts', import.meta.url), { type: 'module' });
@@ -54,7 +55,7 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
       worker.onerror = () => { worker.terminate(); local(); };
       worker.postMessage({ id: 1, coarse, seed, cx, cy, span, n: span * 12 });
     } catch { local(); }
-  });
+  }));
   job.catch(() => crops.delete(key));
   if (crops.size > 48) crops.delete(crops.keys().next().value!);
   crops.set(key, job); return job;
