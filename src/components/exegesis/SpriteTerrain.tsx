@@ -11,6 +11,11 @@ import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-spr
 import { earthHumanSprites } from '@/lib/earth-human-sprites';
 import { bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
+import { builderTechniques } from '@/lib/building-grammar';
+import { problemsAt } from '@/lib/native-technique';
+import { phenotypeOf } from '@/lib/organism-phenotype';
+import { organismPigment } from '@/lib/organism-expression';
+import { USE } from '@/lib/native-uses';
 import { paintIsometricProp } from '@/lib/isometric-props';
 import { FULL_REVEAL } from '@/lib/territory-motion';
 import { COL, drawPlaces } from './IsoTerrain';
@@ -261,11 +266,25 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     }
     if (layersShown.settle > 0) for (const stand of stands) {
       const { gx, gz } = tile(stand.shelter); if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
-      const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features);
-      const bw = (plan.awning ? 96 : 78) * plan.width * u, bh = (plan.wallHeight + plan.roofHeight + (plan.chimney ? 30 : 14)) * u;
+      const grounds = world ? { problems: problemsAt(map, stand.shelter.tx, stand.shelter.ty), techniques: builderTechniques(world, stand.shelter), atTick: stand.tick ?? world.ticks } : undefined;
+      const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features, grounds);
+      const layer = map.layers[map.strata[stand.shelter.ty * map.w + stand.shelter.tx] ?? 0] ?? 'soil';
+      const mineral = world ? rockExpression(world.descent.pav, layer, map.wet[stand.shelter.ty * map.w + stand.shelter.tx] ?? .3) : undefined;
+      const palette = { ...buildingPalette, ...(mineral ? { wall: rgb(mineral.color, 1.15), wallShade: rgb(mineral.color, .65) } : {}) };
+      // Recolour only substances actually recorded from a biological source,
+      // never whatever happens to grow beside the building today.
+      for (const source of world?.uses ?? []) {
+        if (!stand.shelter.materials.includes(`${source.use}:${source.ref}`)) continue;
+        const ph = world ? phenotypeOf(world, source.ref) : undefined; if (!ph) continue;
+        const pigment = organismPigment(ph), material = USE[source.use].builds;
+        if (material === 'wood') { palette.wood = rgb(pigment, .9); palette.woodDark = rgb(pigment, .5); }
+        if (material === 'stone' || material === 'clay') { palette.wall = rgb(pigment, 1.1); palette.wallShade = rgb(pigment, .6); }
+        if (material === 'thatch' || material === 'fibre') palette.mustard = rgb(pigment, .95);
+      }
+      const bw = (plan.awning ? 108 : 94) * plan.width * u, bh = (plan.wallHeight + plan.roofHeight + (plan.chimney ? 30 : 14)) * u;
       layers.push({ x: x - bw / 2, y: y - bh, w: bw, h: bh + 12 * u, depth: gz / ISO.stride, id: stand.shelter.id, kind: 'place', paint: ctx => {
         if (!stand.features.includes('wall')) { drawPlaces(ctx, [stand], [], undefined, () => [x, y], 2 * u, () => 0); return; }
-        paintIsometricBuilding(ctx, x, y, u, stand.shelter, stand.features, buildingPalette);
+        paintIsometricBuilding(ctx, x, y, u, stand.shelter, stand.features, palette, grounds);
       } });
     }
     const counts = new Map<string, number>();

@@ -1,21 +1,13 @@
 import type { Shelter } from './native-shelter';
 import { addTokenStops } from './color-gradation';
+import { buildingGrammar, type BuildingGrounds, type BuildingGrammar } from './building-grammar';
 
-/** A printer's elevation of a recorded shelter. These are graphic conventions,
- * not extra rooms, technologies or buildings added to the world's history. */
+/** Cached 3/4 elevations of real construction, not additional technologies. */
 export interface BuildingPlan {
-  width: number;
-  wallHeight: number;
-  roofHeight: number;
-  storeys: number;
-  openings: number;
-  masonry: boolean;
-  timber: boolean;
-  thatch: boolean;
-  roof: boolean;
-  chimney: boolean;
-  awning: boolean;
-  civic: boolean;
+  width: number; wallHeight: number; roofHeight: number; storeys: number;
+  openings: number; masonry: boolean; timber: boolean; thatch: boolean;
+  roof: boolean; chimney: boolean; awning: boolean; civic: boolean;
+  grammar: BuildingGrammar;
 }
 export interface BuildingPalette {
   ink: string; paper: string; wall: string; wallShade: string; wood: string;
@@ -29,181 +21,178 @@ const unit = (text: string) => {
 const path = (points: readonly (readonly [number, number])[]) => {
   const p = new Path2D();
   points.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y));
-  p.closePath();
-  return p;
+  p.closePath(); return p;
 };
 const line = (ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]) => {
-  ctx.beginPath();
-  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-  ctx.stroke();
+  ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
 };
-
-export function buildingPlan(shelter: Shelter, features: readonly string[]): BuildingPlan {
+export function buildingPlan(shelter: Shelter, features: readonly string[], grounds?: BuildingGrounds): BuildingPlan {
   const hall = shelter.kind === 'hall', workshop = shelter.kind === 'workshop';
-  const roof = features.includes('roof'), hearth = features.includes('hearth');
+  const grammar = buildingGrammar(shelter, features, grounds);
+  const roof = !!grammar.covering, timber = shelter.materials.includes('wood');
   return {
     width: hall ? 1.3 : workshop ? 1.12 : 1,
-    wallHeight: hall ? 48 : shelter.room >= 8 ? 43 : 35,
-    roofHeight: hall ? 27 : 21 + Math.round((shelter.tq ?? 0) * 5),
+    wallHeight: (hall ? 48 : shelter.room >= 8 ? 43 : 35) + (grammar.foundation === 'low' ? 0 : 12),
+    roofHeight: (hall ? 27 : 21 + Math.round((shelter.tq ?? 0) * 5)) + (grammar.tiers - 1) * 14,
     storeys: hall || shelter.room >= 8 ? 2 : 1,
-    openings: hall ? 3 : workshop ? 2 : shelter.room >= 8 ? 2 : 1,
-    masonry: shelter.materials.includes('stone'),
-    timber: shelter.materials.includes('wood'),
-    thatch: shelter.materials.includes('thatch'),
-    roof,
-    chimney: hearth,
-    awning: workshop && roof,
-    civic: hall || workshop,
+    openings: hall ? 3 : workshop || shelter.room >= 8 ? 2 : 1,
+    masonry: shelter.materials.includes('stone'), timber,
+    thatch: shelter.materials.includes('thatch'), roof,
+    chimney: features.includes('hearth') && shelter.materials.includes('stone'),
+    awning: workshop && roof && timber, civic: hall || workshop, grammar,
   };
 }
-
-function masonry(ctx: CanvasRenderingContext2D, face: Path2D, a: [number, number], b: [number, number], c: [number, number], p: BuildingPalette, key: string) {
-  ctx.save(); ctx.clip(face); ctx.lineWidth = .55;
-  const rows = 7;
-  for (let r = 0; r < rows; r++) {
-    const t0 = r / rows, t1 = (r + 1) / rows;
-    const left0: [number, number] = [a[0] + (c[0] - a[0]) * t0, a[1] + (c[1] - a[1]) * t0];
-    const right0: [number, number] = [b[0] + (c[0] - a[0]) * t0, b[1] + (c[1] - a[1]) * t0];
-    const left1: [number, number] = [a[0] + (c[0] - a[0]) * t1, a[1] + (c[1] - a[1]) * t1];
-    const right1: [number, number] = [b[0] + (c[0] - a[0]) * t1, b[1] + (c[1] - a[1]) * t1];
-    ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 40%, ${p.wallShade})`;
-    line(ctx, [left0, right0]);
-    const joints = 3 + (r % 2);
-    for (let j = 1; j < joints; j++) {
-      const u = (j + (r % 2) * .45) / joints;
-      line(ctx, [[left0[0] + (right0[0] - left0[0]) * u, left0[1] + (right0[1] - left0[1]) * u], [left1[0] + (right1[0] - left1[0]) * u, left1[1] + (right1[1] - left1[1]) * u]]);
-    }
-    if (unit(`${key}:${r}`) > .45) {
-      ctx.fillStyle = `color-mix(in srgb, ${p.paper} 14%, transparent)`;
-      ctx.fill(path([left0, [left0[0] + (right0[0] - left0[0]) * .34, left0[1] + (right0[1] - left0[1]) * .34], [left1[0] + (right1[0] - left1[0]) * .34, left1[1] + (right1[1] - left1[1]) * .34], left1]));
+function wash(ctx: CanvasRenderingContext2D, shape: Path2D, x: number, y: number, w: number, h: number, base: string, p: BuildingPalette) {
+  const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
+  addTokenStops(gradient, base, p.paper, p.ink);
+  ctx.fillStyle = gradient; ctx.fill(shape); ctx.strokeStyle = p.ink; ctx.stroke(shape);
+}
+function courses(ctx: CanvasRenderingContext2D, face: Path2D, x: number, y: number, w: number, h: number, p: BuildingPalette, key: string) {
+  ctx.save(); ctx.clip(face);
+  for (let r = 0; r < Math.ceil(h / 7); r++) {
+    for (let c = -1; c < Math.ceil(w / 12); c++) {
+      const bx = x + c * 12 + (r % 2) * 6, by = y + r * 7;
+      const tone = Math.round(9 + unit(`${key}:${r}:${c}`) * 12);
+      ctx.fillStyle = `color-mix(in srgb, ${p.paper} ${tone}%, ${p.wall})`;
+      ctx.fillRect(bx + .7, by + .6, 10.6, 5.8);
+      ctx.fillStyle = `color-mix(in srgb, ${p.paper} 45%, ${p.wall})`; ctx.fillRect(bx + 1, by + .6, 10, .8);
+      ctx.fillStyle = p.wallShade; ctx.fillRect(bx + 1, by + 5.8, 10, .7);
     }
   }
   ctx.restore();
 }
-
-function aperture(ctx: CanvasRenderingContext2D, x: number, y: number, side: 1 | -1, p: BuildingPalette, shutters: boolean) {
-  const frame = path([[x - 4 * side, y - 2], [x + 4 * side, y - 6], [x + 4 * side, y - 15], [x - 4 * side, y - 11]]);
-  ctx.fillStyle = p.woodDark; ctx.fill(frame); ctx.stroke(frame);
-  const glass = path([[x - 2.5 * side, y - 3], [x + 2.5 * side, y - 5.5], [x + 2.5 * side, y - 12.5], [x - 2.5 * side, y - 10]]);
-  ctx.fillStyle = `color-mix(in srgb, ${p.teal} 70%, ${p.ink})`; ctx.fill(glass);
-  ctx.strokeStyle = `color-mix(in srgb, ${p.paper} 70%, ${p.teal})`; ctx.lineWidth = .55;
-  line(ctx, [[x - 2 * side, y - 7], [x + 2 * side, y - 9]]); line(ctx, [[x, y - 4], [x, y - 13]]);
-  if (shutters) {
-    ctx.fillStyle = p.wood; ctx.strokeStyle = p.ink;
-    for (const d of [-1, 1]) {
-      const sx = x + d * 6 * side;
-      const shutter = path([[sx - 1.8 * side, y - 2], [sx + 1.8 * side, y - 4], [sx + 1.8 * side, y - 14], [sx - 1.8 * side, y - 12]]);
-      ctx.fill(shutter); ctx.stroke(shutter);
+function roofSheet(ctx: CanvasRenderingContext2D, shape: Path2D, x: number, y: number, w: number, h: number, pigment: string, p: BuildingPalette, woven: boolean) {
+  wash(ctx, shape, x, y, w, h, pigment, p);
+  ctx.save(); ctx.clip(shape);
+  for (let r = 0; r < Math.ceil(h / 5); r++) {
+    const ry = y + r * 5;
+    ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 35%, ${pigment})`; ctx.lineWidth = .9;
+    line(ctx, [[x, ry + 4], [x + w, ry + 4]]);
+    for (let c = 0; c < Math.ceil(w / 8); c++) {
+      const cx = x + c * 8 + (r % 2) * 4;
+      ctx.strokeStyle = `color-mix(in srgb, ${p.paper} 40%, ${pigment})`; ctx.lineWidth = .7;
+      line(ctx, [[cx, ry + 1], [cx + (woven ? 1 : 5), ry + 1]]);
+      ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 24%, ${pigment})`;
+      line(ctx, [[cx + 6, ry + 1], [cx + 6, ry + 4]]);
     }
   }
+  ctx.restore(); ctx.strokeStyle = p.ink; ctx.lineWidth = 1.4; ctx.stroke(shape);
 }
 
-/** Rich but cheap canvas line work. Every material and feature comes from the
- * shelter record; hatching is deterministic and cached with the static scene. */
-export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, shelter: Shelter, features: readonly string[], p: BuildingPalette) {
-  const plan = buildingPlan(shelter, features), hw = 31 * plan.width, hh = 14 * plan.width, wh = plan.wallHeight;
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = p.ink; ctx.lineWidth = 1.05;
-  ctx.globalAlpha = .16; ctx.fillStyle = p.ink; ctx.beginPath(); ctx.ellipse(0, 3, hw * 1.08, hh * .8, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+/** Every face is solid and rasterized once by the scene cache. Forms combine
+ * independently; no glass panes, metal fittings, imported roof tiles or lamps. */
+export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, shelter: Shelter, features: readonly string[], p: BuildingPalette, grounds?: BuildingGrounds) {
+  const plan = buildingPlan(shelter, features, grounds), g = plan.grammar;
+  const hw = 31 * plan.width, wh = plan.wallHeight, back = 12 * plan.width;
+  const floor = g.foundation === 'low' ? 0 : 12;
+  const wallPigment = plan.timber && !plan.masonry ? p.wood : p.wall;
+  const roofPigment = g.covering === 'wood' ? p.wood : ['thatch', 'fibre', 'hide', 'reed'].includes(g.covering ?? '') ? p.mustard : p.wall;
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.3;
+  ctx.globalAlpha = .24; ctx.fillStyle = p.ink; ctx.beginPath(); ctx.ellipse(3, 4, hw * 1.13, back * .72, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
 
-  // A hearth's chimney belongs behind the roof and is made from its recorded stone.
-  if (plan.chimney) {
-    const chimney = path([[hw * .36, -wh - hh - plan.roofHeight + 3], [hw * .58, -wh - hh - plan.roofHeight - 2], [hw * .58, -wh - hh - plan.roofHeight - 24], [hw * .36, -wh - hh - plan.roofHeight - 19]]);
-    const chimneyWash = ctx.createLinearGradient(hw * .36, -wh - hh - plan.roofHeight - 24, hw * .58, -wh - hh - plan.roofHeight + 3); addTokenStops(chimneyWash, p.wallShade, p.wall, p.ink);
-    ctx.fillStyle = chimneyWash; ctx.fill(chimney); ctx.stroke(chimney);
-    for (let r = 0; r < 4; r++) line(ctx, [[hw * .37, -wh - hh - plan.roofHeight - r * 5], [hw * .57, -wh - hh - plan.roofHeight - r * 5 - 4]]);
-    const cap = path([[hw * .32, -wh - hh - plan.roofHeight - 19], [hw * .47, -wh - hh - plan.roofHeight - 25], [hw * .63, -wh - hh - plan.roofHeight - 21], [hw * .48, -wh - hh - plan.roofHeight - 15]]);
-    ctx.fillStyle = p.wall; ctx.fill(cap); ctx.stroke(cap);
+  // Supports use the existing load-bearing material, never imaginary timber.
+  if (g.foundation === 'piers') {
+    for (const px of [-hw + 5, -hw * .3, hw * .3, hw - 5]) {
+      const pier = path([[px - 2.8, -floor], [px + 2.8, -floor], [px + 2.8, 2], [px - 2.8, 2]]);
+      wash(ctx, pier, px - 3, -floor, 6, floor, p.wood, p);
+    }
+  } else {
+    const footing = path([[-hw - 3, -floor], [hw + 3, -floor], [hw + 5, 3], [-hw - 5, 3]]);
+    wash(ctx, footing, -hw, -floor, hw * 2, floor + 4, wallPigment, p);
   }
 
-  const left = path([[-hw, -hh], [0, 1], [0, -wh], [-hw, -wh - hh]]);
-  const right = path([[0, 1], [hw, -hh], [hw, -wh - hh], [0, -wh]]);
-  const leftWash = ctx.createLinearGradient(-hw, -wh, 0, 0); addTokenStops(leftWash, p.wallShade, p.wall, p.ink);
-  const rightWash = ctx.createLinearGradient(0, -wh, hw, 0); addTokenStops(rightWash, p.wall, p.paper, p.wallShade);
-  ctx.fillStyle = leftWash; ctx.fill(left); ctx.stroke(left); ctx.fillStyle = rightWash; ctx.fill(right); ctx.stroke(right);
-  if (plan.masonry) {
-    masonry(ctx, left, [-hw, -hh], [0, 1], [0, -wh], p, `${shelter.id}:l`);
-    masonry(ctx, right, [0, 1], [hw, -hh], [hw, -wh - hh], p, `${shelter.id}:r`);
-  }
-
-  // Foundation and floor beams bind the two visible faces into one weighty mass.
-  const footing = path([[-hw - 2, -hh + 2], [0, 4], [hw + 2, -hh + 2], [hw + 2, -hh + 7], [0, 9], [-hw - 2, -hh + 7]]);
-  const footingWash = ctx.createLinearGradient(0, -hh, 0, 9); addTokenStops(footingWash, plan.masonry ? p.wallShade : p.woodDark, p.wall, p.ink);
-  ctx.fillStyle = footingWash; ctx.fill(footing); ctx.stroke(footing);
-  for (let k = -2; k <= 2; k++) line(ctx, [[k * hw / 5, 5 - Math.abs(k) * 1.5], [k * hw / 5 + hw / 5, 1 - Math.abs(k) * 1.5]]);
-
-  if (plan.timber) {
-    ctx.strokeStyle = p.woodDark; ctx.lineWidth = 2.1;
-    for (const side of [-1, 1] as const) {
-      for (const u of [0, .5, 1]) {
-        const bx = side * hw * u, by = -hh * u + (side === -1 ? 0 : 0);
-        line(ctx, [[bx, by], [bx, by - wh]]);
-      }
-      for (const t of [.12, .55, .94]) line(ctx, [[0, 1 - wh * t], [side * hw, -hh - wh * t + hh * (1 - t)]]);
-      // Pegged braces are carpentry marks on a timber-walled building.
-      ctx.lineWidth = 1.25;
-      line(ctx, [[side * hw * .12, -wh * .2], [side * hw * .42, -wh * .48]]);
-      line(ctx, [[side * hw * .58, -wh * .56], [side * hw * .9, -wh * .82]]);
-      ctx.fillStyle = p.mustard;
-      for (const u of [.5, 1]) { ctx.beginPath(); ctx.arc(side * hw * u, -hh * u - wh * .55, .8, 0, Math.PI * 2); ctx.fill(); }
-    }
-  } else if (!plan.masonry) {
-    ctx.strokeStyle = `color-mix(in srgb, ${p.wallShade} 75%, ${p.ink})`; ctx.lineWidth = .55;
-    for (let k = 0; k < 7; k++) {
-      const side = k % 2 ? 1 : -1, px = side * hw * (.2 + unit(`${shelter.id}:crack:${k}`) * .65), py = -wh * (.25 + unit(`${shelter.id}:cracky:${k}`) * .6);
-      line(ctx, [[px, py], [px + side * 3, py - 2], [px + side * 4, py + 1]]);
-    }
-  }
-
-  // One actual entrance; additional apertures are elevations of the same walls.
-  const doorX = hw * .34;
-  const door = path([[doorX - 6, -1], [doorX + 6, -7], [doorX + 6, -29], [doorX - 6, -23]]);
-  const doorWash = ctx.createLinearGradient(doorX - 6, -29, doorX + 6, 0); addTokenStops(doorWash, p.woodDark, p.wood, p.ink);
-  ctx.fillStyle = doorWash; ctx.fill(door); ctx.stroke(door);
-  ctx.strokeStyle = p.wood; ctx.lineWidth = .65;
-  for (let k = 0; k < 4; k++) line(ctx, [[doorX - 5 + k * 3, -2 - k * 1.5], [doorX - 5 + k * 3, -24 - k * 1.5]]);
-  ctx.fillStyle = p.mustard; ctx.beginPath(); ctx.arc(doorX + 3, -14, 1, 0, Math.PI * 2); ctx.fill();
-  for (let k = 0; k < plan.openings; k++) {
-    const u = (k + 1) / (plan.openings + 1), ax = -hw * (.18 + .67 * u), ay = -hh * (.18 + .67 * u) - wh * .52;
-    aperture(ctx, ax, ay, -1, p, plan.timber);
-    if (plan.storeys > 1) aperture(ctx, -ax, ay - wh * .35, 1, p, plan.timber);
-  }
-
-  if (plan.roof) {
-    const rh = plan.roofHeight, L: [number, number] = [-hw - 5, -wh - hh], T: [number, number] = [-4, -wh - hh - rh], R: [number, number] = [hw + 5, -wh - hh + 1], F: [number, number] = [0, -wh + 5];
-    const roofLeft = path([L, T, F]), roofRight = path([T, R, F]);
-    const roofPigment = plan.thatch ? p.mustard : p.wood;
-    const roofLeftWash = ctx.createLinearGradient(L[0], L[1], F[0], F[1]); addTokenStops(roofLeftWash, roofPigment, p.paper, p.woodDark);
-    ctx.fillStyle = roofLeftWash; ctx.fill(roofLeft); ctx.stroke(roofLeft);
-    const roofWash = ctx.createLinearGradient(T[0], T[1], R[0], F[1]); addTokenStops(roofWash, roofPigment, p.paper, p.woodDark);
-    ctx.fillStyle = roofWash; ctx.fill(roofRight); ctx.stroke(roofRight);
-    ctx.save(); ctx.clip(roofRight); ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 52%, ${roofPigment})`; ctx.lineWidth = .55;
-    for (let r = 0; r < 6; r++) {
-      const t = r / 6;
-      line(ctx, [[T[0] + (F[0] - T[0]) * t - hw, T[1] + (F[1] - T[1]) * t], [T[0] + (F[0] - T[0]) * t + hw * 1.5, T[1] + (F[1] - T[1]) * t + hh * 1.5]]);
-    }
-    for (let k = 0; k < 9; k++) {
-      const u = k / 8;
-      line(ctx, [[T[0] + (R[0] - T[0]) * u, T[1] + (R[1] - T[1]) * u], [L[0] + (F[0] - L[0]) * u + hw * 1.25, L[1] + (F[1] - L[1]) * u]]);
-    }
+  const inset = g.mass === 'battered' ? 6 : 0;
+  const front = new Path2D();
+  if (g.mass === 'rounded') front.roundRect(-hw, -wh, hw * 2, wh - floor, [13, 13, 5, 5]);
+  else { front.moveTo(-hw, -floor); front.lineTo(hw, -floor); front.lineTo(hw - inset, -wh); front.lineTo(-hw + inset, -wh); front.closePath(); }
+  const side = path([[hw, -floor], [hw + 9, -floor - back], [hw + 9 - inset, -wh - back], [hw - inset, -wh]]);
+  wash(ctx, side, hw, -wh, 10, wh, plan.timber && !plan.masonry ? p.woodDark : p.wallShade, p);
+  wash(ctx, front, -hw, -wh, hw * 2, wh, wallPigment, p);
+  if (plan.masonry) courses(ctx, front, -hw, -wh, hw * 2, wh - floor, p, shelter.id);
+  if (g.mass === 'rounded') {
+    // Broad envelope bands read as moulded earthen mass, not sci-fi technology.
+    ctx.save(); ctx.clip(front); ctx.strokeStyle = p.wallShade; ctx.lineWidth = 2;
+    for (let r = 0; r < 3; r++) line(ctx, [[-hw, -floor - 7 - r * 9], [hw, -floor - 7 - r * 9]]);
     ctx.restore();
-    ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.5; line(ctx, [L, T, R]);
-    // Short ridge caps and thatch stitches make the covering readable up close.
-    ctx.lineWidth = .65;
-    for (let k = 0; k < 8; k++) {
-      const u = k / 8, a: [number, number] = [T[0] + (R[0] - T[0]) * u, T[1] + (R[1] - T[1]) * u], b: [number, number] = [T[0] + (R[0] - T[0]) * (u + .08), T[1] + (R[1] - T[1]) * (u + .08)];
-      line(ctx, [a, b]);
+  }
+  if (plan.timber) {
+    ctx.save(); ctx.clip(front); ctx.strokeStyle = p.woodDark; ctx.lineWidth = 3;
+    for (const px of [-hw + 2, 0, hw - 2]) line(ctx, [[px, -floor], [px, -wh]]);
+    for (const py of [-wh + 3, -wh * .52, -floor - 2]) line(ctx, [[-hw, py], [hw, py]]);
+    ctx.lineWidth = 2;
+    for (const d of [-1, 1]) line(ctx, [[d * hw * .85, -floor - 3], [d * hw * .4, -wh * .5]]);
+    ctx.restore();
+  }
+  if (g.frame === 'woven') {
+    ctx.save(); ctx.clip(front); ctx.strokeStyle = p.wallShade; ctx.lineWidth = .8;
+    for (let a = -hw; a < hw; a += 5) line(ctx, [[a, -floor], [a + 10, -wh]]);
+    for (let r = -wh; r < -floor; r += 5) line(ctx, [[-hw, r], [hw, r]]);
+    ctx.restore();
+  }
+
+  // Recesses, not glass or metal. Stone-only buildings get stone thresholds.
+  const door = new Path2D(); door.roundRect(-7, -floor - 24, 14, 24, [6, 6, 0, 0]);
+  ctx.fillStyle = p.ink; ctx.fill(door); ctx.strokeStyle = wallPigment; ctx.lineWidth = 2; ctx.stroke(door);
+  if (plan.timber) {
+    ctx.fillStyle = p.woodDark; ctx.fillRect(-5, -floor - 20, 10, 20);
+    ctx.strokeStyle = p.wood; ctx.lineWidth = .8;
+    for (let k = -3; k <= 3; k += 3) line(ctx, [[k, -floor - 19], [k, -floor - 1]]);
+  }
+  for (let k = 0; k < plan.openings; k++) {
+    const px = -hw + 10 + k * (hw * 2 - 20) / Math.max(1, plan.openings - 1);
+    if (Math.abs(px) < 10 && plan.storeys === 1) continue;
+    const py = -wh + 9, opening = new Path2D(); opening.roundRect(px - 4, py, 8, 11, [3, 3, 0, 0]);
+    ctx.fillStyle = p.ink; ctx.fill(opening); ctx.strokeStyle = wallPigment; ctx.lineWidth = 2; ctx.stroke(opening);
+    ctx.fillStyle = wallPigment; ctx.fillRect(px - 5, py + 11, 10, 2);
+  }
+  if (floor) {
+    for (let r = 0; r < 3; r++) {
+      ctx.fillStyle = wallPigment; ctx.fillRect(-10 - r * 2, -floor + r * 4, 20 + r * 4, 3);
+      ctx.fillStyle = plan.timber ? p.woodDark : p.wallShade; ctx.fillRect(-10 - r * 2, -floor + r * 4 + 3, 20 + r * 4, 1.5);
     }
-    if (plan.awning) {
-      const awning = path([[hw * .08, -21], [hw * .66, -34], [hw * .92, -18], [hw * .28, -5]]);
-      ctx.fillStyle = plan.thatch ? p.mustard : p.wood; ctx.fill(awning); ctx.stroke(awning);
-      ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.6;
-      line(ctx, [[hw * .28, -5], [hw * .28, 3]]); line(ctx, [[hw * .92, -18], [hw * .92, -9]]);
+  }
+
+  if (plan.chimney) {
+    const chimney = path([[hw * .5, -wh - 9], [hw * .75, -wh - 9], [hw * .75, -wh - plan.roofHeight - 18], [hw * .5, -wh - plan.roofHeight - 18]]);
+    wash(ctx, chimney, hw * .5, -wh - plan.roofHeight - 18, 10, 30, p.wall, p);
+  }
+  if (plan.roof) {
+    const rh = plan.roofHeight, base = -wh - 1;
+    if (g.roof === 'dome') {
+      const dome = new Path2D(); dome.moveTo(-hw - 3, base);
+      dome.bezierCurveTo(-hw - 3, base - rh * 1.25, hw + 6, base - rh * 1.25, hw + 9, base - back / 2);
+      dome.lineTo(hw, base + 3); dome.lineTo(-hw - 3, base + 3); dome.closePath();
+      wash(ctx, dome, -hw, base - rh, hw * 2, rh, roofPigment, p);
+      ctx.save(); ctx.clip(dome); ctx.strokeStyle = p.wallShade; ctx.lineWidth = 1;
+      for (let r = 1; r < 4; r++) line(ctx, [[-hw, base - r * rh / 4], [hw + 9, base - r * rh / 4]]);
+      ctx.restore();
+    } else if (g.roof === 'flat') {
+      const deck = path([[-hw - 2, base], [hw + 3, base], [hw + 11, base - back], [-hw + 6, base - back]]);
+      wash(ctx, deck, -hw, base - back, hw * 2, back, roofPigment, p);
+      const parapet = path([[-hw - 2, base - 4], [hw + 3, base - 4], [hw + 3, base + 3], [-hw - 2, base + 3]]);
+      wash(ctx, parapet, -hw, base - 4, hw * 2, 7, roofPigment, p);
+    } else {
+      for (let tier = 0; tier < g.tiers; tier++) {
+        const width = hw + 6 - tier * 9, bottom = base - tier * 16, peak = bottom - (rh - tier * 12);
+        const sheet = new Path2D(); sheet.moveTo(-width, bottom);
+        if (g.roof === 'swept') { sheet.quadraticCurveTo(-width * .45, bottom + 5, 0, peak); sheet.quadraticCurveTo(width * .45, bottom + 5, width + 6, bottom - back * .45); }
+        else { sheet.lineTo(0, peak); sheet.lineTo(width + 6, bottom - back * .45); }
+        sheet.lineTo(width + 6, bottom + 4 - back * .45); sheet.lineTo(-width, bottom + 4); sheet.closePath();
+        roofSheet(ctx, sheet, -width, peak, width * 2 + 6, bottom - peak + 4, roofPigment, p, plan.thatch || g.covering === 'fibre');
+        if (g.frame === 'bracketed') {
+          for (const d of [-1, 1]) for (let b = 0; b < 3; b++) {
+            ctx.fillStyle = p.woodDark; ctx.fillRect(d * (hw - 9) - 4 - b, bottom + 4 + b * 2, 8 + b * 2, 2);
+            ctx.fillStyle = p.wood; ctx.fillRect(d * (hw - 9) - 3 - b, bottom + 4 + b * 2, 6 + b * 2, .8);
+          }
+        }
+      }
     }
-    if (plan.civic) {
-      ctx.strokeStyle = p.woodDark; ctx.lineWidth = 1.5;
-      line(ctx, [[-4, -wh - hh - rh + 2], [-4, -wh - hh - rh - 9]]);
-      ctx.fillStyle = p.vermilion; ctx.beginPath(); ctx.arc(-4, -wh - hh - rh - 10, 1.8, 0, Math.PI * 2); ctx.fill();
-    }
+  }
+  if (plan.awning) {
+    const sheet = path([[hw * .45, -19], [hw + 11, -23], [hw + 16, -12], [hw * .5, -7]]);
+    wash(ctx, sheet, hw * .4, -23, 25, 16, roofPigment, p);
+    ctx.strokeStyle = p.woodDark; ctx.lineWidth = 2.5; line(ctx, [[hw + 15, -12], [hw + 15, 1]]);
   }
   ctx.restore();
 }

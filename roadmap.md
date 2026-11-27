@@ -1,3 +1,9 @@
+## World-grounded combinatorial architecture — current request
+- [x] Derive structural combinations from recorded shelter materials, builders’ construction practice and local pressures; future construction freezes its actual technique, with no invented advanced substances or retrofitted history.
+- [x] Render solid cached 3/4 buildings with combinable roofs, walls, frames and foundations; mineral and recorded biological source pigments remain world-grounded.
+- [x] 27 material/technology/navigation/cache tests pass; populated Seed 3 desktop and 384×679 walking shows buildings without page errors or overflow. A copy of real Seed 3 formed 19 dwelling practices (stack/pack/weave/post; stone/clay/wood) over 400 technique ticks, without retrofitting construction.
+- Boundary: shipped worlds were not rebaked; older buildings retain their recorded capabilities, so new advanced combinations appear only through future construction. No industrial technology or guaranteed named Earth styles; all-world outcomes and physical-device performance remain unmeasured.
+
 ## Cached isometric scenery and Earth-human walker — current request
 - [x] Cache scenery as individual bitmaps and composite each layer only once, in depth order with walkers; remove moving overlap masks and per-frame vector repainting.
 - [x] Give only the controlled walker ordinary human anatomy; retain native biology and saved history.

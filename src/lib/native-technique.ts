@@ -20,7 +20,7 @@ import { hazardsOf, legKey } from './native-trails';
 import { waterAt, fishRel } from './native-fishing';
 import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
+export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4 };
 export const TSTATS = { devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'dwell' | 'road' | 'span' | 'boat' | 'tack' | 'hunt' | 'gather' | 'fish';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number }
@@ -71,10 +71,20 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour;
 }
 const WATER = (m: WorldMap, i: number) => !!(m.sea[i] || m.river[i]);
+/** The same ground can arrive as a worker snapshot or typed simulation map. */
+export interface ConstructionGround {
+  w: number; h: number; height: ArrayLike<number>; rain: ArrayLike<number>;
+  temp: ArrayLike<number>; wet: ArrayLike<number>; sea: ArrayLike<number>;
+  river: ArrayLike<number>; strata: ArrayLike<number>; cover: ArrayLike<number>;
+  covers: readonly string[]; climate?: { dir: { x: number; y: number } }; windDeg?: number;
+}
+const groundWooded = (m: ConstructionGround, i: number) => ['forest', 'boreal', 'rainforest'].includes(m.covers[m.cover[i] ?? 0] ?? '');
 /** How hard the prevailing wind reaches a place: it falls off with what stands upwind (woods, higher ground) and rises with open water upwind and with standing proud of the land around. */
-function windAt(m: WorldMap, tx: number, ty: number): number {
-  const d = m.climate.dir, h0 = m.height[ty * m.w + tx] ?? 0; let block = 0, sea = 0, n = 0, around = 0, na = 0;
-  for (let k = 1; k <= 8; k++) { const x = Math.round(tx - d.x * k), y = Math.round(ty - d.y * k); if (x < 0 || y < 0 || x >= m.w || y >= m.h) break; const j = y * m.w + x; n++; if (m.sea[j]) sea++; else if (WOODED.has(coverAt(m, j))) block += 1 / (1 + 0.15 * k); else if ((m.height[j] ?? 0) > h0 + 0.03) block += 1 / (1 + 0.1 * k); }
+function windAt(m: ConstructionGround, tx: number, ty: number): number {
+  if (!m.climate && m.windDeg === undefined) return 0; // A display snapshot without wind cannot fabricate exposure.
+  const angle = ((m.windDeg ?? 0) + 180) * Math.PI / 180;
+  const d = m.climate?.dir ?? { x: Math.sin(angle), y: -Math.cos(angle) }, h0 = m.height[ty * m.w + tx] ?? 0; let block = 0, sea = 0, n = 0, around = 0, na = 0;
+  for (let k = 1; k <= 8; k++) { const x = Math.round(tx - d.x * k), y = Math.round(ty - d.y * k); if (x < 0 || y < 0 || x >= m.w || y >= m.h) break; const j = y * m.w + x; n++; if (m.sea[j]) sea++; else if (groundWooded(m, j)) block += 1 / (1 + 0.15 * k); else if ((m.height[j] ?? 0) > h0 + 0.03) block += 1 / (1 + 0.1 * k); }
   for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; around += m.height[y * m.w + x] ?? 0; na++; }
   const proud = na ? Math.max(0, h0 - around / na) : 0, shelter = n ? Math.min(1, block / Math.max(1, n * 0.5)) : 0, fetch = n ? sea / n : 0;
   return c01(0.15 + 0.55 * (1 - shelter) + 0.25 * fetch + 3 * proud);
@@ -93,9 +103,9 @@ export const probsOf = (w: NativeCivilization) => PRS.get(w) ?? {};
 /** How well her best way of this kind answers what this place has actually put in her way (0 if she has none or craft is off). */
 export function kitOf(w: NativeCivilization, p: NativePerson, d: Domain): number { if (!TECH.on || !p.tech?.length) return 0; const pr = PRS.get(w)?.[p.siteId]; if (!pr) return 0; return best(p, d, pr)?.f ?? 0; }
 /** What a place asks of its builders, read from the map around her tile. */
-export function problemsAt(m: WorldMap, tx: number, ty: number): Record<string, number> {
+export function problemsAt(m: ConstructionGround, tx: number, ty: number): Record<string, number> {
   const i = ty * m.w + tx, rain = m.rain[i] ?? 0.3, temp = m.temp[i] ?? 0.5; let river = 99, sea = 99, grav = 0, n = 0, slope = 0, open = 0;
-  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const j = y * m.w + x, d = Math.max(Math.abs(dx), Math.abs(dy)); if (m.river[j]) river = Math.min(river, d); if (m.sea[j]) sea = Math.min(sea, d); if (d <= 2) { n++; if (LAYERS[m.strata[j]!] === 'gravel') grav++; slope = Math.max(slope, Math.abs((m.height[j] ?? 0) - (m.height[i] ?? 0))); if (!WOODED.has(coverAt(m, j))) open++; } }
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const j = y * m.w + x, d = Math.max(Math.abs(dx), Math.abs(dy)); if (m.river[j]) river = Math.min(river, d); if (m.sea[j]) sea = Math.min(sea, d); if (d <= 2) { n++; if (LAYERS[m.strata[j] ?? 0] === 'gravel') grav++; slope = Math.max(slope, Math.abs((m.height[j] ?? 0) - (m.height[i] ?? 0))); if (!groundWooded(m, j)) open++; } }
   const wet = c01(rain * 1.2), flood = c01(river <= 2 || sea <= 2 ? 0.7 : (m.wet[i] ?? 0) > 0.7 ? 0.5 : (m.wet[i] ?? 0) * 0.3), gravF = n ? grav / n : 0, near = Math.min(river, sea);
   return { wet, cold: c01(1 - temp * 1.2), heat: c01((temp - 0.55) * 2.2), wind: windAt(m, tx, ty), flood, mud: c01(wet * (1 - gravF)), steep: c01(slope * 10), load: 0.5, gap: near <= 4 ? c01(0.3 + 0.1 * (4 - near)) : 0, water: 0, rough: 0, haul: 0, rub: 0.5 };
 }
@@ -172,14 +182,14 @@ const draw = (w: NativeCivilization, p: NativePerson, d: Domain, pr: Record<stri
   void need; return { id: `${d}:${p.id}:${tick}`, ...t, fit: fitOf(t, pr), name: nameOf(t), by: p.id, tick, gen: 0 };
 };
 export function stepTechnique(w: NativeCivilization, tick: number) {
-  if (!TECH.on || tick % TECH.EVERY || !w.sites.length) return; const m = mapOf(w), live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
+  if ((!TECH.on && !TECH.dwell) || tick % TECH.EVERY || !w.sites.length) return; const domains: Domain[] = TECH.on ? DOMAINS : ['dwell']; const m = mapOf(w), live = w.people.filter(p => p.diedAt === undefined), bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   const probs: Record<string, Record<string, number>> = {}, stuff: Record<string, string[]> = {};
   for (const s of w.sites) { const ms = m.sites.find(x => x.id === s.id); if (!ms) continue; probs[s.id] = problemsAt(m, ms.tx, ms.ty); { let wb: Record<string, number> | undefined; for (const t of w.sites) if (t.id !== s.id) { const lw = legWater(w, s.id, t.id); if (!wb || (lw['water'] ?? 0) > (wb['water'] ?? 0)) wb = lw; } if (wb) Object.assign(probs[s.id]!, wb); probs[s.id]!['pitch'] = pitchOf(w, s.id); } { const l = ledOf(w, s.id), P = probs[s.id]!; P['flee'] = c01(l.esc / (l.h + 4) * (0.5 + l.mob / Math.max(1, l.h))); P['fierce'] = c01(l.hurt / (l.h + 4) * 4 * (0.5 + l.size / Math.max(1, l.h))); P['thin'] = c01(1 - l.seen / Math.max(1, l.h)) * Math.min(1, l.h / 10); P['hidden'] = c01(l.miss / (l.g + 4)); P['toxic'] = c01(l.sick / (l.g + 4) * 5); P['tall'] = c01(l.gt / (l.g + 4) * 2.5); P['buried'] = c01(l.gb / (l.g + 4) * 2.5); P['tough'] = c01(l.gw / (l.g + 4) * 2.5); P['wary'] = c01(l.hw / (l.h + 4) * 2.5); { const wa = waterAt(w, s.id), act = Math.min(1, l.f / 5); P['deep'] = c01(wa.deep * 1.1) * act; P['swift'] = c01(wa.river * 1.5) * act; P['wary'] = c01((1 - fishRel(w, s.id)) * 1.3) * act; P['big'] = c01(l.fb / (l.f + 4) * 3) * act; P['cling'] = c01(l.fc / (l.f + 4) * 2.5) * act; P['spoil'] = c01((wa.temp - 0.35) * 1.6) * 0.8 * act; } for (const k of ['gt', 'gb', 'gw', 'hw', 'fb', 'fc', 'f', 'fm', 'h', 'esc', 'hurt', 'mob', 'size', 'seen', 'g', 'miss', 'sick'] as const) l[k] *= 0.9; } stuff[s.id] = stuffAt(w, m, ms.tx, ms.ty, bySite.get(s.id) ?? []); }
   PRS.set(w, probs);
   for (const p of live) {
     if (juvenile(p, tick) || !probs[p.siteId]) continue; const pr = probs[p.siteId]!, here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick)), L = lensOf(w, p), keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.3 * (L.reflexivity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
     const mine = (p.tech ??= []), aff = (w.affinity ??= {});
-    for (const d of DOMAINS) {
+    for (const d of domains) {
       const need = d === 'boat' ? (pr['water'] ?? 0) : d === 'tack' ? (Object.values(p.lore ?? {}).some(ds => ds.some(x => x.parts.some(a => a.k === 'beast'))) ? 0.6 : 0) : PROBS[d].reduce((t, k) => Math.max(t, pr[k] ?? 0), 0) * (d === 'span' ? (pr['gap'] ? 1 : 0) : 1);
       if (need < TECH.NEED) continue; const cur = best(p, d, pr), fit = cur?.f ?? 0;
       // learn from those near her whose way answers this place clearly better than hers; a copy is seldom exact
@@ -203,7 +213,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
     }
   }
   // what each place has, and what each dwelling is worth to those who live in it
-  const ts = (w.techSite ??= {}); for (const s of w.sites) { const row: Record<string, { fit: number; name: string; by: string }> = (ts[s.id] = {}); for (const d of DOMAINS) { let b: { fit: number; name: string; by: string } | undefined; for (const p of bySite.get(s.id) ?? []) { const x = p.tech ? best(p, d, probs[s.id] ?? {}) : undefined; if (x && (!b || x.f > b.fit)) b = { fit: x.f, name: x.t.name, by: p.id }; } if (b) row[d] = b; } }
+  const ts = (w.techSite ??= {}); for (const s of w.sites) { const row: Record<string, { fit: number; name: string; by: string }> = (ts[s.id] = {}); for (const d of domains) { let b: { fit: number; name: string; by: string } | undefined; for (const p of bySite.get(s.id) ?? []) { const x = p.tech ? best(p, d, probs[s.id] ?? {}) : undefined; if (x && (!b || x.f > b.fit)) b = { fit: x.f, name: x.t.name, by: p.id }; } if (b) row[d] = b; } }
   for (const sh of Object.values(w.shelters?.at ?? {})) { const occ = live.filter(p => p.home === sh.id); let q = 0; for (const p of occ) { const x = p.tech ? best(p, 'dwell', probs[p.siteId] ?? {}) : undefined; if (x) q = Math.max(q, x.f); } sh.tq = q; }
 }
 function prune(mine: Tech[], d: Domain, pr: Record<string, number>) { const of = mine.filter(t => t.domain === d).sort((a, b) => fitOf(b, pr) - fitOf(a, pr)); for (const t of of.slice(TECH.KEEP)) mine.splice(mine.indexOf(t), 1); }

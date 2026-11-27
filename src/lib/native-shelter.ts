@@ -19,9 +19,9 @@ import { TECH } from './native-technique';
 
 export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, BUILD: 0.3, JITTER: 3, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
 export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built' | 'workshop' | 'hall';
-export interface Shelter { tq?: number; id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number; owner?: string }
+export interface Shelter { tq?: number; construction?: { at: number; technique: import('./native-technique').Tech }; id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number; owner?: string }
 export interface Shelters { tick: number; at: Record<string, Shelter> }
-export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by] }])) };
+export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by], ...(v.construction ? { construction: { at: v.construction.at, technique: { ...v.construction.technique, form: { ...v.construction.technique.form } } } } : {}) }])) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
 // A natural hollow holds a household, not a people (engine posit): once families outgrow the rock they must raise walls of their own.
 const BASE: Record<ShelterKind, { q: number; room: number }> = { overhang: { q: 0.5, room: 3 }, cave: { q: 0.7, room: 4 }, hollow: { q: 0.45, room: 2 }, burrow: { q: 0.4, room: 2 }, thicket: { q: 0.2, room: 2 }, built: { q: 0.3, room: 4 }, workshop: { q: 0.3, room: 0 }, hall: { q: 0.4, room: 0 } };
@@ -65,14 +65,21 @@ export function materialsAt(m: WorldMap, tx: number, ty: number): string[] {
 /** What a place's practices add to what the ground has: a plant whose sheets are kept for covering gives thatch where no grass grows, and so on (native-uses.ts). */
 const withUses = (w: NativeCivilization, siteId: string, mats: string[]) => [...new Set([...mats, ...buildsFrom(w, siteId)])];
 /** The next thing that can be done to a shelter, given what is at hand and what the world can do. */
-function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): { feature: string; uses: string[] } | undefined {
+export function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): { feature: string; uses: string[] } | undefined {
   const has = (f: string) => s.features.includes(f), edge = yieldOf(w, 'separating') >= 0.2, bind = yieldOf(w, 'interlaced') >= 0.2;
   if (!has('windbreak') && (mats.includes('brush') || mats.includes('stone'))) return { feature: 'windbreak', uses: [mats.includes('stone') ? 'stone' : 'brush'] };
   if (!has('bedding') && mats.includes('thatch')) return { feature: 'bedding', uses: ['thatch'] };
   if (!has('wall') && edge && (mats.includes('stone') || mats.includes('wood'))) return { feature: 'wall', uses: [mats.includes('stone') ? 'stone' : 'wood', ...(mats.includes('clay') && yieldOf(w, 'container') >= 0.2 ? ['clay'] : [])] };
-  if (!has('roof') && bind && (mats.includes('thatch') || mats.includes('fibre')) && (edge || hasAccess(w, 'site:0', 'carry'))) return { feature: 'roof', uses: ['thatch', ...(mats.includes('wood') ? ['wood'] : [])] };
-  if (!has('hearth') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasAccess(w, p.siteId, 'fire'); })) return { feature: 'hearth', uses: ['stone'] };
+  if (!has('roof') && bind && (mats.includes('thatch') || mats.includes('fibre')) && (edge || hasAccess(w, 'site:0', 'carry'))) return { feature: 'roof', uses: [mats.includes('thatch') ? 'thatch' : 'fibre', ...(mats.includes('wood') ? ['wood'] : [])] };
+  if (!has('hearth') && mats.includes('stone') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasAccess(w, p.siteId, 'fire'); })) return { feature: 'hearth', uses: ['stone'] };
   return undefined;
+}
+/** Freeze actual compatible builder practice only while a feature is made,
+ * never on page load or because neighbours acquire a new technology. */
+export function recordConstruction(s: Shelter, builders: readonly NativePerson[], tick: number) {
+  const eligible = builders.flatMap(p => p.tech ?? []).filter(t => t.domain === 'dwell' && t.tick <= tick && s.materials.includes(t.material));
+  const chosen = [...eligible].sort((a, b) => b.fit - a.fit || a.id.localeCompare(b.id))[0];
+  if (chosen) s.construction = { at: tick, technique: { ...chosen, form: { ...chosen.form } } };
 }
 /** What a place made over is called, from what it is made of. */
 export const describeShelter = (s: Shelter) => {
@@ -118,7 +125,8 @@ export function stepShelter(w: NativeCivilization, tick: number) {
     // What the ground lacks and the place's practices supply is named for the body it came from.
     const given = f.uses.map(g => { const own = ground.includes(g) ? undefined : usedAt(w, siteId).find(x => USE[x.use].builds === g); return own ? { g, tok: own.token, say: `${g} (the ${own.use} of ${own.ref})` } : { g, tok: undefined, say: g }; });
     s.features.push(f.feature); for (const x of f.uses) if (!s.materials.includes(x)) s.materials.push(x); for (const x of given) if (x.tok && !s.materials.includes(x.tok)) s.materials.push(x.tok); s.quality = Math.min(0.95, s.quality + SHELTER.Q_STEP); const grow = s.kind === 'built' ? 2 : 1; if (f.feature === 'wall') s.room += grow; if (f.feature === 'roof') s.room += grow;
-    w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id)], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${given.map(x => x.say).join(' and ')} at hand.` });
+    recordConstruction(s, here, tick);
+    w.records.push({ id: `${s.id}:${f.feature}`, parents: [s.id, ...here.map(p => p.id), ...(s.construction?.at === tick ? [s.construction.technique.id] : [])], step: tick, domain: 'usage', process: `${f.feature} made at a ${s.kind} shelter`, parts: ['tether', 'compartment'], values: { quality: s.quality }, reason: `Made from ${given.map(x => x.say).join(' and ')} at hand.` });
   }
   for (const s of Object.values(sh.at)) if (!isCivic(s)) s.by = s.by.filter(id => alive.some(p => p.id === id && p.home === s.id));
 }
@@ -132,7 +140,9 @@ export function raiseCivic(w: NativeCivilization, kind: 'workshop' | 'hall', sit
     if (m.sea[i] || m.river[i] || Object.values(sh.at).some(o => o.tx === x && o.ty === y)) continue;
     const mats = materialsAt(m, x, y), wall = mats.includes('stone') ? 'stone' : mats.includes('wood') ? 'wood' : mats.includes('clay') ? 'clay' : undefined, roof = mats.includes('thatch') ? 'thatch' : mats.includes('wood') ? 'wood' : undefined;
     const features = [...(wall ? ['wall'] : []), ...(roof ? ['roof'] : []), `work:${purpose}`];
-    return (sh.at[id] = { id, kind, tx: x, ty: y, quality: BASE[kind].q + (wall ? 0.2 : 0) + (roof ? 0.2 : 0), room: 0, opening: 1, features, materials: [wall, roof].filter((v): v is string => !!v), by: [...by], since: tick });
+    const building: Shelter = { id, kind, tx: x, ty: y, quality: BASE[kind].q + (wall ? 0.2 : 0) + (roof ? 0.2 : 0), room: 0, opening: 1, features, materials: [wall, roof].filter((v): v is string => !!v), by: [...by], since: tick };
+    recordConstruction(building, w.people.filter(p => by.includes(p.id)), tick);
+    return (sh.at[id] = building);
   }
   return undefined;
 }

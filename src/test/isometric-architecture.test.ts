@@ -13,7 +13,8 @@ describe('recorded isometric architecture', () => {
     expect(buildingPlan(shelter(), ['wall'])).toMatchObject({ roof: false, chimney: false, awning: false });
     expect(buildingPlan(shelter(), ['wall', 'roof', 'hearth']).chimney).toBe(true);
     expect(buildingPlan(shelter({ kind: 'workshop' }), ['wall']).awning).toBe(false);
-    expect(buildingPlan(shelter({ kind: 'workshop' }), ['wall', 'roof']).awning).toBe(true);
+    expect(buildingPlan(shelter({ kind: 'workshop' }), ['wall', 'roof']).awning).toBe(false);
+    expect(buildingPlan(shelter({ kind: 'workshop', materials: ['wood', 'thatch'] }), ['wall', 'roof']).awning).toBe(true);
   });
   it('gives recorded halls and roomier houses a different elevation without mutating them', () => {
     const home = shelter(), before = JSON.stringify(home);
