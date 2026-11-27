@@ -24,6 +24,7 @@ type Walker = { id: string; person: boolean; gx: number; gz: number; height: num
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
 type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: Layer[]; walkers: Walker[]; playerArt?: PlayerArt; image: HTMLCanvasElement; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const occluding = { on: false };
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
 const diamond = (x: number, y: number, pad = 0) => polygon([[x, y - ISO.height / 2 - pad], [x + ISO.width / 2 + pad, y], [x, y + ISO.height / 2 + pad], [x - ISO.width / 2 - pad, y]]);
@@ -208,7 +209,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const frames = organismSprites(q.organism, ink, paper), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
         const sprite = frames[0]; if (!sprite || layersShown.plants <= 0) continue; const h = height * layersShown.plants, w = h * sprite.aspect;
-        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
+        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { if (!occluding.on) { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
       } else if (q.kind === 'rock') {
         const h = 16 * q.s, w = 22 * q.s, c = q.rock?.color ?? q.col;
         layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: q.seed, kind: 'thing', paint: ctx => {
@@ -274,7 +275,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const canvas = cv.current; if (!canvas || !size.w || !size.h) return; const ctx = canvas.getContext('2d'); if (!ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5); canvas.width = Math.round(size.w * dpr); canvas.height = Math.round(size.h * dpr);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)'), css = getComputedStyle(document.documentElement), ink = css.getPropertyValue('--ink').trim(), paper = css.getPropertyValue('--paper').trim(), water = css.getPropertyValue('--toca-water').trim(), vermilion = css.getPropertyValue('--vermilion').trim();
-    let raf = 0, last = -Infinity;
+    let raf = 0, last = -Infinity, light: CanvasGradient | undefined;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (document.hidden || now - last < 1000 / ISO.fps) return; last = now;
       const s = scene.current; if (!s) return; const time = reduce.matches ? 0 : now / 1000, p = player.current;
@@ -310,8 +311,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0';
       }
       const focus = p && s.playerArt && !reveal ? s.point(p.gx - s.t.x0 * s.t.S, p.gz - s.t.y0 * s.t.S) : s.point((tx + .5 - s.t.x0) * s.t.S, (ty + .5 - s.t.y0) * s.t.S), scale = SETTLEMENT_ZOOM;
-      const ox = size.w / 2 - focus[0] * scale, oy = size.h * .68 - focus[1] * scale; camera.current = { zoom: scale, x: ox, y: oy };
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.drawImage(s.image, s.box.x, s.box.y);
+      const ox = Math.round((size.w / 2 - focus[0] * scale) * dpr) / dpr, oy = Math.round((size.h * .62 - focus[1] * scale) * dpr) / dpr; camera.current = { zoom: scale, x: ox, y: oy };
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(s.image, s.box.x, s.box.y);
       ctx.strokeStyle = `color-mix(in srgb, ${paper} 65%, ${water})`; ctx.lineWidth = .8;
       if (layersShown.water > 0) for (const q of s.tiles) {
         if (!Number.isFinite(q.water) || (q.i * 7 + q.j * 3) % 4 !== 0) continue;
@@ -343,10 +344,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
       const boxes = moving.map(w => { const width = w.height * w.sprite.aspect; return { x: w.x - width / 2, y: w.y - w.height, w: width, h: w.height }; });
       const occluders = s.layers.filter(layer => overlaps(layer, view) && moving.some((w, k) => layer.depth > w.depth && overlaps(layer, boxes[k]!))).sort((a, b) => a.depth - b.depth);
+      // Repaint an occluder only inside the walker boxes it covers, without its
+      // ground shadow, so nothing outside a walker ever changes between frames.
+      const repaint = (layer: (typeof occluders)[number]) => { const clip = new Path2D(); let any = false; moving.forEach((w, k) => { const b = boxes[k]!; if (layer.depth > w.depth && overlaps(layer, b)) { clip.rect(b.x - 1, b.y - 1, b.w + 2, b.h + 6); any = true; } }); if (!any) return; ctx.save(); ctx.clip(clip); occluding.on = true; layer.paint(ctx); occluding.on = false; ctx.restore(); };
       let next = 0;
       for (const w of moving) {
-        while (next < occluders.length && occluders[next]!.depth <= w.depth) occluders[next++]!.paint(ctx);
-        const width = w.height * w.sprite.aspect, box = { x: w.x - width / 2, y: w.y - w.height, w: width, h: w.height };
+        while (next < occluders.length && occluders[next]!.depth <= w.depth) repaint(occluders[next++]!);
+        const width = w.height * w.sprite.aspect, snap = (v: number) => Math.round(v * scale * dpr) / (scale * dpr), box = { x: snap(w.x - width / 2), y: snap(w.y - w.height), w: width, h: w.height };
         if (!overlaps(box, { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale })) continue;
         ctx.globalAlpha = w.controlled ? .38 : .22; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * (w.controlled ? .42 : .3), w.controlled ? 4.5 : 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
         if (w.id === selected.current || w.controlled) { ctx.strokeStyle = w.controlled ? vermilion : paper; ctx.lineWidth = w.controlled ? 1.7 : 2; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * .5, 5, 0, 0, 7); ctx.stroke(); }
@@ -354,8 +358,11 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (w.controlled) { ctx.font = '700 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeText('YOU', w.x, box.y - 4); ctx.fillText('YOU', w.x, box.y - 4); }
         targets.current.push({ ...box, id: w.id, person: w.person });
       }
-      while (next < occluders.length) occluders[next++]!.paint(ctx);
+      while (next < occluders.length) repaint(occluders[next++]!);
       for (const layer of s.layers) if (layer.id) targets.current.push({ ...layer, id: layer.id, person: false }); ctx.restore();
+      // Static screen-space light: warm sun from the upper left, cool dusk at the
+      // lower right, so the whole scene reads as one lit diorama.
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = light ??= (() => { const g = ctx.createLinearGradient(0, 0, size.w, size.h); g.addColorStop(0, 'rgba(255,214,150,.55)'); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,60,140,.45)'); return g; })(); ctx.fillRect(0, 0, size.w, size.h); ctx.globalCompositeOperation = 'source-over';
       if (!ready) setReady(true);
     };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
