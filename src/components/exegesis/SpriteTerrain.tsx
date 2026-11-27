@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { territoryOf, type Territory } from '@/lib/native-territory';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
@@ -8,6 +8,8 @@ import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
 import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-sprites';
+import { earthHumanSprites } from '@/lib/earth-human-sprites';
+import { bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
 import { paintIsometricProp } from '@/lib/isometric-props';
 import { FULL_REVEAL } from '@/lib/territory-motion';
@@ -19,20 +21,20 @@ import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRout
 import type { TerritoryViewProps } from './TerritoryView';
 
 type Box = { x: number; y: number; w: number; h: number };
-type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; id?: string; kind?: 'thing' | 'place' };
+type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; id?: string; kind?: 'thing' | 'place'; waterTile?: IsoTile };
+type CachedLayer = Omit<Layer, 'paint'> & { image: HTMLCanvasElement };
 type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[] };
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
-type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: Layer[]; walkers: Walker[]; playerArt?: PlayerArt; image: HTMLCanvasElement; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
+type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: CachedLayer[]; walkers: Walker[]; playerArt?: PlayerArt; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const occluding = { on: false };
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
 const diamond = (x: number, y: number, pad = 0) => polygon([[x, y - ISO.height / 2 - pad], [x + ISO.width / 2 + pad, y], [x, y + ISO.height / 2 + pad], [x - ISO.width / 2 - pad, y]]);
 const phaseOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 * Math.PI * 2; };
 const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
-/** Static ground and plants are rasterized once. Only small cached walkers,
- * current marks and the few intersecting foreground cuts redraw at 12 Hz. */
+/** Scenery is rasterized once per scene. Each bitmap and walker composites once
+ * in depth order: no vector repainting or moving overlap masks. */
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
@@ -196,7 +198,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           for (const [di, dj, side] of [[1, 0, 1], [0, 1, -1]] as const) { if (Number.isFinite(grid.get(`${q.i + di}:${q.j + dj}`)?.water)) continue; ctx.beginPath(); ctx.moveTo(x, wy + hh); ctx.lineTo(x + side * hw, wy); ctx.stroke(); } ctx.globalAlpha = 1;
         }
       };
-      layers.push({ x: x - hw - 1, y: y - hh - Math.max(0, liquid - z) - 1, w: ISO.width + 2, h: ISO.height + Math.max(dropX, dropY, liquid - z) + 2, depth: q.i + q.j, paint });
+      layers.push({ x: x - hw - 1, y: y - hh - Math.max(0, liquid - z) - 1, w: ISO.width + 2, h: ISO.height + Math.max(dropX, dropY, liquid - z) + 2, depth: q.i + q.j, ...(hasWater ? { waterTile: q } : {}), paint });
     }
     const tile = (a: { tx: number; ty: number }) => ({ gx: (a.tx + .5 - terrain.x0) * terrain.S, gz: (a.ty + .5 - terrain.y0) * terrain.S });
     const anchors = world ? [...stands.map(s => ({ ...tile(s.shelter), siteId: world.people.find(p => p.home === s.shelter.id)?.siteId })), ...folk.map(f => ({ ...tile(f), siteId: world.people.find(p => p.id === f.id)?.siteId }))] : [];
@@ -209,7 +211,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const frames = organismSprites(q.organism, ink, paper), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
         const sprite = frames[0]; if (!sprite || layersShown.plants <= 0) continue; const h = height * layersShown.plants, w = h * sprite.aspect;
-        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { if (!occluding.on) { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
+        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => { { ctx.globalAlpha = .18; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, w * .35, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } ctx.drawImage(sprite.image, x - w / 2, y - h, w, h); } });
       } else if (q.kind === 'rock') {
         const h = 16 * q.s, w = 22 * q.s, c = q.rock?.color ?? q.col;
         layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: q.seed, kind: 'thing', paint: ctx => {
@@ -258,17 +260,20 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           player.current = { seed, id: chosen.id, name: folk.find(f => f.id === chosen.id)?.name ?? chosen.id, gx, gz, route: [] };
         }
       }
-      const current = player.current, f = current && folk.find(q => q.id === current.id), local = f && walkers.find(q => q.id === f.id);
-      if (current && f?.plate) {
-        const frames = local?.frames ?? personSprites(f.plate), aspect = frames[0]?.aspect ?? 1;
-        playerArt = { id: current.id, person: true, height: local?.height ?? Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)), phase: local?.phase ?? phaseOf(f.id), frames };
+      const current = player.current;
+      if (current) {
+        playerArt = { id: current.id, person: true, height: 52, phase: phaseOf(current.id), frames: earthHumanSprites() };
       }
     }
     layers.sort((a, b) => a.depth - b.depth);
     const left = Math.floor(Math.min(...layers.map(q => q.x))) - 4, top = Math.floor(Math.min(...layers.map(q => q.y))) - 80, right = Math.ceil(Math.max(...layers.map(q => q.x + q.w))) + 4, bottom = Math.ceil(Math.max(...layers.map(q => q.y + q.h))) + 8;
-    const image = document.createElement('canvas'); image.width = right - left; image.height = bottom - top; const ctx = image.getContext('2d'); if (!ctx) return;
-    ctx.translate(-left, -top); for (const layer of layers) layer.paint(ctx);
-    scene.current = { t: terrain, tiles, grid, layers, walkers: walkers.filter(w => w.id !== player.current?.id), ...(playerArt ? { playerArt } : {}), image, box: { x: left, y: top, w: image.width, h: image.height }, ground, point };
+    const cachedLayers: CachedLayer[] = layers.flatMap(layer => {
+      const raster = bakeIsometricLayer(layer, layer.paint);
+      if (!raster) return [];
+      const { paint: _paint, ...metadata } = layer;
+      return [{ ...metadata, ...raster }];
+    });
+    scene.current = { t: terrain, tiles, grid, layers: cachedLayers, walkers: walkers.filter(w => w.id !== player.current?.id), ...(playerArt ? { playerArt } : {}), box: { x: left, y: top, w: right - left, h: bottom - top }, ground, point };
   }, [terrain, world, stands, folk, stage, tx, ty, reveal, player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -308,57 +313,51 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const cx = Math.max(0, Math.min(map.w - 1, Math.floor(p.gx / s.t.S))), cy = Math.max(0, Math.min(map.h - 1, Math.floor(p.gz / s.t.S)));
           if (cx !== frame.cx || cy !== frame.cy) { shifting.current = true; setFrame({ cx, cy, span: 8 }); }
         }
-        canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0';
+        canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0'; canvas.dataset['playerAppearance'] = 'earth-human'; canvas.dataset['renderer'] = 'single-pass-bitmaps';
       }
       const focus = p && s.playerArt && !reveal ? s.point(p.gx - s.t.x0 * s.t.S, p.gz - s.t.y0 * s.t.S) : s.point((tx + .5 - s.t.x0) * s.t.S, (ty + .5 - s.t.y0) * s.t.S), scale = SETTLEMENT_ZOOM;
       const ox = Math.round((size.w / 2 - focus[0] * scale) * dpr) / dpr, oy = Math.round((size.h * .62 - focus[1] * scale) * dpr) / dpr; camera.current = { zoom: scale, x: ox, y: oy };
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(s.image, s.box.x, s.box.y);
-      ctx.strokeStyle = `color-mix(in srgb, ${paper} 65%, ${water})`; ctx.lineWidth = .8;
-      if (layersShown.water > 0) for (const q of s.tiles) {
-        if (!Number.isFinite(q.water) || (q.i * 7 + q.j * 3) % 4 !== 0) continue;
-        const [x, y] = isoPoint(q.i + .5, q.j + .5, Math.max(q.z, q.water) * layersShown.land), dx = s.grid.get(`${q.i + 1}:${q.j}`)?.water ?? q.water, dy = s.grid.get(`${q.i}:${q.j + 1}`)?.water ?? q.water;
-        const phase = (time * .35 + phaseOf(`${q.i}:${q.j}`)) % 1, dir = dx < dy ? 1 : -1; ctx.save(); ctx.clip(diamond(x, y)); ctx.beginPath(); ctx.moveTo(x - 8 + phase * 14, y - 2); ctx.lineTo(x - 2 + phase * 14, y - 2 + dir * 2); ctx.stroke(); ctx.restore();
-      }
-      if (p?.route.length && !reveal) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.w, size.h); ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';       if (p?.route.length && !reveal) {
         const destination = p.route.at(-1);
         if (destination) { const [x, y] = s.point(destination.x - s.t.x0 * s.t.S, destination.y - s.t.y0 * s.t.S); ctx.strokeStyle = vermilion; ctx.lineWidth = 1; ctx.globalAlpha = .75; ctx.stroke(diamond(x, y, -ISO.width * .22)); ctx.globalAlpha = 1; }
       }
       targets.current = [];
       type DrawWalker = { id: string; person: boolean; x: number; y: number; gx: number; gz: number; height: number; depth: number; sprite: Sprite; controlled: boolean };
-      const moving: DrawWalker[] = s.walkers.map(w => {
-        const height = s.ground(w.gx, w.gz), start = s.grid.get(`${Math.floor(w.gx / ISO.stride)}:${Math.floor(w.gz / ISO.stride)}`), swimming = !w.person && Number.isFinite(start?.water), allowed = (x: number, z: number) => {
+      const moving: DrawWalker[] = s.walkers.flatMap(w => {
+        const height = w.height, start = s.grid.get(`${Math.floor(w.gx / ISO.stride)}:${Math.floor(w.gz / ISO.stride)}`), swimming = !w.person && Number.isFinite(start?.water), allowed = (x: number, z: number) => {
           const q = s.grid.get(`${Math.floor(x / ISO.stride)}:${Math.floor(z / ISO.stride)}`); if (!q || Number.isFinite(q.water) !== swimming || !start) return false;
           const way = passageBetween(start, q); return way === 'level' || way === 'ramp' || (w.person && way === 'steps');
         };
         const [gx, gz] = spriteStep(w.gx, w.gz, time, w.phase, allowed), [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * 4 + w.phase) % w.frames.length] ?? w.frames[0];
-        return { id: w.id, person: w.person, gx, gz, x, y, height, depth: (gx + gz) / ISO.stride - 1, sprite: sprite!, controlled: false };
-      }).filter(w => !!w.sprite);
+        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: (gx + gz) / ISO.stride - 1, sprite, controlled: false }] : [];
+      });
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
         const sprite = art.frames[walking.current ? Math.floor(now / 115) % art.frames.length : 0] ?? art.frames[0];
         if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: (gx + gz) / ISO.stride - .02, sprite, controlled: true });
       }
       moving.sort((a, b) => a.depth - b.depth);
-      // Each occluding layer is repainted at most once per frame, after the
-      // walkers behind it, so overlapping walkers never double its alpha.
       const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
-      const boxes = moving.map(w => { const width = w.height * w.sprite.aspect; return { x: w.x - width / 2, y: w.y - w.height, w: width, h: w.height }; });
-      const occluders = s.layers.filter(layer => overlaps(layer, view) && moving.some((w, k) => layer.depth > w.depth && overlaps(layer, boxes[k]!))).sort((a, b) => a.depth - b.depth);
-      // Repaint an occluder only inside the walker boxes it covers, without its
-      // ground shadow, so nothing outside a walker ever changes between frames.
-      const repaint = (layer: (typeof occluders)[number]) => { const clip = new Path2D(); let any = false; moving.forEach((w, k) => { const b = boxes[k]!; if (layer.depth > w.depth && overlaps(layer, b)) { clip.rect(b.x - 1, b.y - 1, b.w + 2, b.h + 6); any = true; } }); if (!any) return; ctx.save(); ctx.clip(clip); occluding.on = true; layer.paint(ctx); occluding.on = false; ctx.restore(); };
-      let next = 0;
-      for (const w of moving) {
-        while (next < occluders.length && occluders[next]!.depth <= w.depth) repaint(occluders[next++]!);
+      const drawScenery = (layer: CachedLayer) => {
+        if (!overlaps(layer, view)) return;
+        ctx.drawImage(layer.image, layer.x, layer.y);
+        const q = layer.waterTile;
+        if (!q || (q.i * 7 + q.j * 3) % 4 !== 0) return;
+        const [x, y] = isoPoint(q.i + .5, q.j + .5, Math.max(q.z, q.water) * layersShown.land);
+        const dx = s.grid.get(`${q.i + 1}:${q.j}`)?.water ?? q.water, dy = s.grid.get(`${q.i}:${q.j + 1}`)?.water ?? q.water;
+        const phase = (time * .35 + phaseOf(`${q.i}:${q.j}`)) % 1, dir = dx < dy ? 1 : -1;
+        ctx.save(); ctx.clip(diamond(x, y)); ctx.strokeStyle = `color-mix(in srgb, ${paper} 65%, ${water})`; ctx.lineWidth = .8;
+        ctx.beginPath(); ctx.moveTo(x - 8 + phase * 14, y - 2); ctx.lineTo(x - 2 + phase * 14, y - 2 + dir * 2); ctx.stroke(); ctx.restore();
+      };
+      composeIsometricDepth(s.layers, moving, drawScenery, w => {
         const width = w.height * w.sprite.aspect, snap = (v: number) => Math.round(v * scale * dpr) / (scale * dpr), box = { x: snap(w.x - width / 2), y: snap(w.y - w.height), w: width, h: w.height };
-        if (!overlaps(box, { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale })) continue;
+        if (!overlaps(box, view)) return;
         ctx.globalAlpha = w.controlled ? .38 : .22; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * (w.controlled ? .42 : .3), w.controlled ? 4.5 : 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
         if (w.id === selected.current || w.controlled) { ctx.strokeStyle = w.controlled ? vermilion : paper; ctx.lineWidth = w.controlled ? 1.7 : 2; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * .5, 5, 0, 0, 7); ctx.stroke(); }
-        ctx.save(); if (w.controlled && facing.current < 0) { ctx.translate(w.x, 0); ctx.scale(-1, 1); ctx.translate(-w.x, 0); } if (w.controlled) { ctx.filter = `drop-shadow(1px 0 0 ${ink}) drop-shadow(-1px 0 0 ${ink}) drop-shadow(0 1px 0 ${ink}) drop-shadow(0 -1px 0 ${ink})`; } ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.filter = 'none'; ctx.restore();
+        ctx.save(); if (w.controlled && facing.current < 0) { ctx.translate(w.x, 0); ctx.scale(-1, 1); ctx.translate(-w.x, 0); } ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.filter = 'none'; ctx.restore();
         if (w.controlled) { ctx.font = '700 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeText('YOU', w.x, box.y - 4); ctx.fillText('YOU', w.x, box.y - 4); }
         targets.current.push({ ...box, id: w.id, person: w.person });
-      }
-      while (next < occluders.length) repaint(occluders[next++]!);
+      });
       for (const layer of s.layers) if (layer.id) targets.current.push({ ...layer, id: layer.id, person: false }); ctx.restore();
       // Static screen-space light: warm sun from the upper left, cool dusk at the
       // lower right, so the whole scene reads as one lit diorama.

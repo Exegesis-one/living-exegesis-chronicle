@@ -1,3 +1,9 @@
+## Cached isometric scenery and Earth-human walker — current request
+- [x] Cache scenery as individual bitmaps and composite each layer only once, in depth order with walkers; remove moving overlap masks and per-frame vector repainting.
+- [x] Give only the controlled walker ordinary human anatomy; retain native biology and saved history.
+- [x] 27 focused tests pass; populated Seed 3 desktop/384×679 walking renders the human player with no page errors or overflow. Six settled static-ground samples are pixel-identical.
+- Boundary: terrain crop generation/loading remains unchanged; physical-device flicker and frame rate, all-world variation and walking occlusion at every building are not exhaustively verified.
+
 ## Fixed-camera human exploration — current request
 - [x] Removed zoom, pinch and free-pan controls from close play; one 1.55 fixed isometric camera follows the controlled human.
 - [x] Tap/click and WASD/arrow movement cross the opening settlement into continuously loaded real terrain; water blocks, ramps/steps/climbs affect passage, and no history is invented.
