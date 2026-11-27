@@ -1,9 +1,9 @@
 ## Fixed-camera human exploration — current request
-- [ ] Remove zoom, pinch and free-pan controls from close play; keep one close isometric camera following the controlled human.
-- [ ] Let tap/click and keyboard movement cross the opening settlement into continuously loaded real terrain, with grounded passage rules and no invented history.
-- [ ] Add richer multi-stop color gradation to terrain, water, buildings, props, rocks, plants, animals and people without changing biology or records.
-- [ ] Test movement, chunk continuity, camera following and shading; verify real desktop/phone play and reload.
-- Boundary: opening remains a recorded-growth presentation; walking is a visual/player navigation layer, not fabricated travel events or settlement growth.
+- [x] Removed zoom, pinch and free-pan controls from close play; one 1.55 fixed isometric camera follows the controlled human.
+- [x] Tap/click and WASD/arrow movement cross the opening settlement into continuously loaded real terrain; water blocks, ramps/steps/climbs affect passage, and no history is invented.
+- [x] Six-stop pigment gradations now shade terrain, water, buildings, props, rocks, plants, animals and people from existing world/material colors.
+- [x] Forty-two focused tests and strict typecheck pass. A temporary test player walked from crop 55,69 to 52,66, retained identity/position across tab changes, moved by phone taps among scenery, and showed no browser errors, zoom controls or phone overflow; preview build OK.
+- Boundary: player identity/position persist across world-tab unmounts, not a full page reload; walking is a visual/player navigation layer, not fabricated travel events, automatic simulation growth or settlement rebaking. Physical-device frame rate remains unmeasured.
 ## Cohesive illustrated landforms — current request
 - [x] Replaced square-block leveling with connected gentle-ground contours; wet channels/banks, sharp escarpments and original relief remain intact.
 - [x] Shared surface lighting, softly blended cover, quieter continuous cliff strata and closed raster seams reduce tile patchwork without changing history.

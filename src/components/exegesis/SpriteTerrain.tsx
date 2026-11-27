@@ -295,7 +295,9 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           if (next) direction = { x: next.x - p.gx, y: next.y - p.gz };
         }
         if (direction.x || direction.y) {
-          const before = { x: p.gx, y: p.gz }, result = moveOnGround(before, direction, 6 / ISO.fps, allowed);
+          const magnitude = Math.hypot(direction.x, direction.y) || 1, ahead = allowed(p.gx + direction.x / magnitude * .6, p.gz + direction.y / magnitude * .6);
+          const pace = ahead === 'climb' ? .45 : ahead === 'steps' ? .7 : 1;
+          const before = { x: p.gx, y: p.gz }, result = moveOnGround(before, direction, 6 / ISO.fps * pace, allowed);
           p.gx = result.point.x; p.gz = result.point.y; walking.current = result.moving;
           if (result.moving) facing.current = (direction.x - direction.y) >= 0 ? 1 : -1;
           else if (p.route.length) p.route = [];
@@ -358,22 +360,25 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     p.route = walkingRoute(s.tiles, start, scenePoint).map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S }));
   };
   return <div className="w-full">
-    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[34rem] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-isometric" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
+    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[34rem] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-isometric" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
       onPointerDown={e => { if (reveal) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
       onPointerUp={e => {
         const start = tap.current; tap.current = null; if (!start || reveal || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
         const r = e.currentTarget.getBoundingClientRect(), c = camera.current, x = (e.clientX - r.left - c.x) / c.zoom, y = (e.clientY - r.top - c.y) / c.zoom;
         const hits = targets.current.filter(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), hit = hits.find(q => q.person) ?? hits.at(-1);
-        if (hit) { if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); return; }
+        if (hit?.person) { onPerson?.(hit.id); return; }
+        // Scenery remains inspectable, but a tap among dense plants or buildings
+        // is also a walking destination rather than a dead end for touch play.
+        if (hit) onInquire?.(hit.id);
         const ground = groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground);
       }}
       onPointerCancel={() => { tap.current = null; }}>
       <canvas ref={cv} tabIndex={reveal ? undefined : 0} aria-label={reveal ? 'Illustrated isometric territory' : 'Walkable isometric world. Click ground or use WASD and arrow keys to walk.'} className="absolute inset-0 h-full w-full outline-none" />
-      {!ready && <span role="status" className="absolute bottom-4 left-4 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
+      {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
     </div>
     {!reveal && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       <span>{player.current ? `You are ${player.current.name}.` : 'Finding someone for you to walk with…'}</span>
-      {!compact && <span>Click or tap ground to walk · WASD / arrow keys</span>}
+      <span className={compact ? 'text-xs' : ''}>Click or tap to walk · WASD / arrow keys</span>
     </div>}
   </div>;
 }
