@@ -2,7 +2,7 @@ import type { Territory } from './native-territory';
 
 /** Presentation only: fixed orthographic projection of the existing watershed.
  * Heights are exaggerated uniformly, never normalized per crop or saved. */
-export const ISO = { width: 30, height: 15, relief: 720, terrace: 18, block: 3, stride: 2, fps: 12 } as const;
+export const ISO = { width: 30, height: 15, relief: 720, terrace: 18, plateau: 54, stride: 2, fps: 12 } as const;
 export interface IsoTile { i: number; j: number; gx: number; gz: number; z: number; water: number; cover: string; layer: string; river: boolean; rise: number }
 export function reliefHeight(height: number, sea: number): number {
   const y = (height - sea) * ISO.relief;
@@ -39,15 +39,35 @@ export function spriteStep(gx: number, gz: number, time: number, phase: number, 
   const beat = Math.floor(time * 4) / 4, x = gx + Math.sin(beat * .55 + phase) * 1.6, z = gz + Math.sin(beat * .41 + phase * 1.7) * 1.1;
   return allowed(x, z) ? [x, z] : [gx, gz];
 }
-/** Large walkable terraces: dry tiles in a block that sit within one step of
- * the block's median settle onto that median, never above their real ground
- * by more than one step; true cliffs and wet channels keep their own level. */
-function settleTerraces(tiles: IsoTile[]): void {
-  const blocks = new Map<string, IsoTile[]>();
-  for (const q of tiles) { if (Number.isFinite(q.water)) continue; const k = `${Math.floor(q.i / ISO.block)}:${Math.floor(q.j / ISO.block)}`; (blocks.get(k) ?? blocks.set(k, []).get(k)!).push(q); }
-  for (const b of blocks.values()) {
-    const zs = b.map(q => q.z).sort((x, y) => x - y), med = zs[Math.floor((zs.length - 1) / 2)] ?? 0;
-    for (const q of b) if (Math.abs(q.z - med) <= ISO.terrace) q.z = med;
+/** Graphic posit: broad contours replace arbitrary square block medians.
+ * Smooth only connected gentle dry ground, never across water or real cliffs.
+ * Levels are sea-anchored, not crop-normalized; displacement is bounded to
+ * one broad contour. Original rises, drainage and saved geography stay intact. */
+export function settleTerraces(tiles: IsoTile[]): void {
+  const grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q]));
+  const adjacent = (q: IsoTile) => [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([di, dj]) => {
+    const n = grid.get(`${q.i + (di ?? 0)}:${q.j + (dj ?? 0)}`);
+    return n ? [n] : [];
+  });
+  for (const q of tiles) {
+    if (Number.isFinite(q.water)) continue;
+    // A bank's exact edge and a sharp escarpment must not be averaged away.
+    if (adjacent(q).some(n => Number.isFinite(n.water) || Math.abs(n.rise - q.rise) > ISO.plateau)) continue;
+    const seen = new Set<IsoTile>([q]), queue = [q];
+    let total = 0, weight = 0;
+    for (let k = 0; k < queue.length; k++) {
+      const n = queue[k];
+      if (!n) continue;
+      const distance = Math.abs(n.i - q.i) + Math.abs(n.j - q.j), w = 4 - distance;
+      total += n.rise * w; weight += w;
+      if (distance >= 3) continue;
+      for (const next of adjacent(n)) {
+        if (seen.has(next) || Number.isFinite(next.water) || Math.abs(next.rise - q.rise) > ISO.terrace * 2) continue;
+        seen.add(next); queue.push(next);
+      }
+    }
+    const level = Math.round(total / weight / ISO.plateau) * ISO.plateau;
+    if (Math.abs(level - q.rise) <= ISO.plateau) q.z = level;
   }
 }
 export type Passage = 'level' | 'ramp' | 'steps' | 'climb';
@@ -57,6 +77,6 @@ export type Passage = 'level' | 'ramp' | 'steps' | 'climb';
 export function passageBetween(a: IsoTile, b: IsoTile): Passage {
   const dz = Math.abs(a.z - b.z);
   if (dz === 0) return 'level';
-  if (dz <= ISO.terrace && Math.abs(a.rise - b.rise) <= ISO.terrace) return 'ramp';
+  if (dz <= ISO.plateau && Math.abs(a.rise - b.rise) <= ISO.terrace) return 'ramp';
   return dz <= ISO.terrace * 3 ? 'steps' : 'climb';
 }

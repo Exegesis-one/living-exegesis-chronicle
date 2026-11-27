@@ -25,7 +25,7 @@ type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string,IsoTile>; layers
 const overlaps = (a: Box,b: Box) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
 const rgb = (c: readonly number[],k=1) => `rgb(${c.map(v=>Math.max(0,Math.min(255,Math.round(v*k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p=new Path2D(); pts.forEach((q,i)=>{if(i)p.lineTo(q[0]??0,q[1]??0);else p.moveTo(q[0]??0,q[1]??0);});p.closePath();return p; };
-const diamond = (x:number,y:number) => polygon([[x,y-ISO.height/2],[x+ISO.width/2,y],[x,y+ISO.height/2],[x-ISO.width/2,y]]);
+const diamond = (x:number,y:number,pad=0) => polygon([[x,y-ISO.height/2-pad],[x+ISO.width/2+pad,y],[x,y+ISO.height/2+pad],[x-ISO.width/2-pad,y]]);
 const phaseOf = (id:string) => {let h=2166136261;for(const c of id)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296*Math.PI*2;};
 
 /** Static ground and plants are rasterized once. Only small cached walkers,
@@ -73,7 +73,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       (i,j)=>!grid.has(`${i}:${j}`)||Number.isFinite(grid.get(`${i}:${j}`)?.water),(i,j)=>(worn.get(`${i}:${j}`)?.wear??0)>=WEAR.trail,ISO.terrace):[]).map(p=>[`${p.i}:${p.j}`,p]));
     for(const q of tiles){
       const z=q.z*layersShown.land,[x,y]=isoPoint(q.i+.5,q.j+.5,z),hw=ISO.width/2,hh=ISO.height/2;
-      const color=COL[q.cover]??COL['rock']??[120,120,120];
+      const ownColor=COL[q.cover]??COL['rock']??[120,120,120];
+      // Blend nearby dry cover rather than restarting the light on each diamond.
+      const neighbours=[q,...[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([di,dj])=>{const n=grid.get(`${q.i+(di??0)}:${q.j+(dj??0)}`);return n&&!Number.isFinite(n.water)&&Math.abs(n.z-q.z)<=ISO.plateau?[n]:[];})];
+      const color=ownColor.map((v,c)=>v*.65+neighbours.reduce((s,n)=>s+(COL[n.cover]?.[c]??v),0)/neighbours.length*.35);
       const mineral=world?rockExpression(world.descent.pav,q.layer,q.river?.8:.2):null,rock=mineral?.color??color;
       const nextX=(grid.get(`${q.i+1}:${q.j}`)?.z??Math.min(-18,q.z))*layersShown.land,nextY=(grid.get(`${q.i}:${q.j+1}`)?.z??Math.min(-18,q.z))*layersShown.land;
       const dropX=Math.max(0,z-nextX),dropY=Math.max(0,z-nextY),hasWater=Number.isFinite(q.water)&&layersShown.water>0;
@@ -83,14 +86,14 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         for(const [side,drop,k] of [[1,dropX,.7],[-1,dropY,.48]] as const){if(drop<.2)continue;
           const face=polygon([[x,y+hh],[x+side*hw,y],[x+side*hw,y+drop],[x,y+hh+drop]]);
           const wash=ctx.createLinearGradient(x,y,x,y+drop+hh);wash.addColorStop(0,rgb(rock,k*1.1));wash.addColorStop(1,rgb(rock,k*.8));ctx.fillStyle=wash;ctx.fill(face);
-          // Fitted masonry-like blocks: rows follow the face, widths come from
-          // fixed per-tile hashes, so the cliff reads as stacked real stone.
-          ctx.save();ctx.clip(face);const at=(u:number,v:number):[number,number]=>[x+side*hw*u,y+hh-hh*u+v],rows=Math.ceil((drop+hh)/8);
-          for(let r=0;r<rows;r++){let u=(r%2)*-.12;let n=0;while(u<1&&n<8){const wv=.26+((phaseOf(`${q.gx}:${q.gz}:${side}:${r}:${n}`)/6.283)*.26),v0=r*8,v1=v0+8;
-            const blk=polygon([at(u,v0),at(u+wv,v0),at(u+wv,v1),at(u,v1)]),tone=k*(.82+(phaseOf(`b${q.gx}:${q.gz}:${r}:${n}`)/6.283)*.4);
-            ctx.fillStyle=rgb(rock,tone);ctx.fill(blk);ctx.strokeStyle=`color-mix(in srgb, ${ink} 38%, ${rgb(rock,k*.6)})`;ctx.lineWidth=.4;ctx.stroke(blk);
-            const [hx,hy]=at(u+.02,v0+.8),[ex,ey]=at(u+wv-.02,v0+.8);ctx.strokeStyle=rgb(rock,tone*1.25);ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();u+=wv;n++;}}
-          ctx.restore();ctx.strokeStyle=ink;ctx.lineWidth=.8;ctx.stroke(face);
+          // Broad continuous strata, not a tiny outlined brick wall per tile.
+          const at=(u:number,v:number):[number,number]=>[x+side*hw*u,y+hh-hh*u+v];
+          ctx.save();ctx.clip(face);
+          for(let h=Math.floor(z/24)*24;h>z-drop;h-=24){const v=z-h;
+            ctx.fillStyle=rgb(rock,k*(1+Math.sin(h*.035)*.055));ctx.fill(polygon([at(0,v),at(1,v),at(1,v+24),at(0,v+24)]));
+            ctx.strokeStyle=`color-mix(in srgb, ${ink} 12%, transparent)`;ctx.lineWidth=.45;ctx.beginPath();ctx.moveTo(...at(0,v));ctx.lineTo(...at(1,v));ctx.stroke();}
+          if(phaseOf(`fracture:${q.gx}:${q.gz}`)<.55){ctx.strokeStyle=rgb(rock,k*.85);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(...at(.55,5));ctx.lineTo(...at(.48,Math.min(drop,28)));ctx.stroke();}
+          ctx.restore();ctx.strokeStyle=`color-mix(in srgb, ${ink} 28%, ${rgb(rock,k)})`;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x,y+hh);ctx.lineTo(x+side*hw,y);ctx.stroke();
           // Where a worn path actually crosses this edge, the face carries the
           // crossing its people would make: a ramp, cut steps or a ladder.
           const nb=grid.get(side===1?`${q.i+1}:${q.j}`:`${q.i}:${q.j+1}`),here=worn.get(`${q.i}:${q.j}`),there=nb&&worn.get(`${nb.i}:${nb.j}`);
@@ -104,11 +107,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
             ctx.globalAlpha=1;}
           // Overhanging lip of the top cover, jagged where turf spills over.
           if(q.cover!=='rock'&&q.cover!=='sand'&&!Number.isFinite(q.water)){ctx.fillStyle=rgb(color,1.05);ctx.beginPath();ctx.moveTo(x,y+hh);
-            for(let t=0;t<=8;t++){const u=t/8,d=1.2+(phaseOf(`l${q.gx}:${q.gz}:${side}:${t}`)/6.283)*3.2;const [px,py]=at(u,t%2?d:.6);ctx.lineTo(px,py);}
+            for(let t=0;t<=4;t++){const u=t/4,d=1.5+Math.sin((q.i+q.j+u)*.7)*.5;const [px,py]=at(u,d);ctx.lineTo(px,py);}
             ctx.lineTo(x+side*hw,y);ctx.closePath();ctx.fill();}
         }
-        const top=diamond(x,y),wash=ctx.createLinearGradient(x-hw,y-hh,x+hw,y+hh);
-        wash.addColorStop(0,rgb(color,1.18));wash.addColorStop(1,rgb(color,.88));ctx.fillStyle=wash;ctx.fill(top);
+        // Subpixel overlap closes raster seams between equal-height neighbours.
+        const top=diamond(x,y,.35),wash=ctx.createLinearGradient(-ISO.width*24,-ISO.height*24,ISO.width*24,ISO.height*24);
+        wash.addColorStop(0,rgb(color,1.08));wash.addColorStop(1,rgb(color,.96));ctx.fillStyle=wash;ctx.fill(top);
         const path=worn.get(`${q.i}:${q.j}`);
         if(path&&path.wear>=WEAR.trail&&!hasWater&&layersShown.settle>0){ctx.save();ctx.clip(top);const road=path.wear>=WEAR.road;
           ctx.globalAlpha=road?.85:.55;ctx.fillStyle=road?rgb(rock,1.05):token('--toca-wood');ctx.fill(diamond(x,y));ctx.globalAlpha=1;
@@ -123,10 +127,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         // Dense hashed ground texture: two-tone patches, grass tufts and the odd
         // flower on soft cover, pebbles and cracks on stone. Fixed per tile.
         ctx.save();ctx.clip(top);
-        if(!hasWater){const soft=q.cover!=='rock'&&q.cover!=='sand',R=(k:number)=>phaseOf(`${seed}:${q.gx}:${q.gz}:${k}`)/6.283;
-          for(let b=0;b<3;b++){ctx.fillStyle=rgb(color,R(b+40)>.5?1.12:.9);ctx.globalAlpha=.55;ctx.beginPath();ctx.ellipse(x+(R(b)-.5)*hw*1.4,y+(R(b+9)-.5)*hh*1.2,3+R(b+3)*5,1.5+R(b+5)*2,0,0,7);ctx.fill();}ctx.globalAlpha=1;
-          if(soft){for(let b=0;b<9;b++){const px=x+(R(b+20)-.5)*hw*1.6,py=y+(R(b+30)-.5)*hh*1.6,hgt=2+R(b+50)*2.5;ctx.strokeStyle=rgb(color,b%3?.68:1.3);ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(px-1.4,py-hgt*.7);ctx.lineTo(px,py);ctx.lineTo(px+.2,py-hgt);ctx.moveTo(px,py);ctx.lineTo(px+1.5,py-hgt*.6);ctx.stroke();}
-            if(R(60)>.72){const fl=[token('--vermilion'),token('--toca-mustard'),paper];for(let b=0;b<2;b++){ctx.fillStyle=fl[Math.floor(R(61+b)*3)]??paper;ctx.beginPath();ctx.arc(x+(R(70+b)-.5)*hw,y+(R(72+b)-.5)*hh,1.1,0,7);ctx.fill();}}}
+        if(!hasWater&&!plot&&(path?.wear??0)<WEAR.trail){const soft=q.cover!=='rock'&&q.cover!=='sand',R=(k:number)=>phaseOf(`${seed}:${q.gx}:${q.gz}:${k}`)/6.283;
+          for(let b=0;b<1;b++){ctx.fillStyle=rgb(color,R(b+40)>.5?1.06:.95);ctx.globalAlpha=.2;ctx.beginPath();ctx.ellipse(x+(R(b)-.5)*hw*1.4,y+(R(b+9)-.5)*hh*1.2,3+R(b+3)*5,1.5+R(b+5)*2,0,0,7);ctx.fill();}ctx.globalAlpha=1;
+          if(soft){for(let b=0;b<3;b++){const px=x+(R(b+20)-.5)*hw*1.6,py=y+(R(b+30)-.5)*hh*1.6,hgt=2+R(b+50)*2.5;ctx.strokeStyle=rgb(color,b%3?.8:1.15);ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(px-1.4,py-hgt*.7);ctx.lineTo(px,py);ctx.lineTo(px+.2,py-hgt);ctx.moveTo(px,py);ctx.lineTo(px+1.5,py-hgt*.6);ctx.stroke();}
+          }
           else{ctx.strokeStyle=rgb(rock,.6);ctx.lineWidth=.6;for(let b=0;b<4;b++){const px=x+(R(b+20)-.5)*hw*1.4,py=y+(R(b+30)-.5)*hh*1.2;ctx.beginPath();ctx.moveTo(px-3,py);ctx.lineTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();ctx.fillStyle=rgb(rock,1.2);ctx.beginPath();ctx.ellipse(px+3,py+1,1.4,.8,0,0,7);ctx.fill();}}}
         ctx.restore();
         if(hasWater){const wy=y-(liquid-z),p=diamond(x,wy);ctx.globalAlpha=layersShown.water;const blue=ctx.createLinearGradient(x,wy-hh,x,wy+hh);blue.addColorStop(0,water);blue.addColorStop(1,`color-mix(in srgb, ${water} 82%, ${deep})`);ctx.fillStyle=blue;ctx.fill(p);

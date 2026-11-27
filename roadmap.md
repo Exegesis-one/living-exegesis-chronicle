@@ -1,3 +1,8 @@
+## Cohesive illustrated landforms — current request
+- [x] Replaced square-block leveling with connected gentle-ground contours; wet channels/banks, sharp escarpments and original relief remain intact.
+- [x] Shared surface lighting, softly blended cover, quieter continuous cliff strata and closed raster seams reduce tile patchwork without changing history.
+- [x] Thirty focused tests passed; populated Seed 3 desktop/384×679 scenes and zoom reset verified without browser errors or overflow; preview build OK.
+- Boundary: terrain presentation only; no new settlements, rebaked worlds or copied reference assets. Additional seeds and physical-device performance remain unverified.
 ## Developed settlement opening — current request
 - [x] Shared recorded construction/craft camera ranking across opening and play; history and selected resident unchanged.
 - [x] Fixed 1.55 close framing and taller phone scene; ground holds its final shape and forward-only layers finish before cinematic entry.
