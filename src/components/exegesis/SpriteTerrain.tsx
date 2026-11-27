@@ -156,9 +156,9 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const path = worn.get(`${q.i}:${q.j}`);
         if (path && path.wear >= WEAR.trail && !hasWater && layersShown.settle > 0) {
           ctx.save(); ctx.clip(top); const road = path.wear >= WEAR.road;
-          ctx.globalAlpha = road ? .85 : .55;
+          ctx.globalAlpha = road ? 1 : .9;
           if (road) { const paving = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh); addPigmentStops(paving, rock, .55); ctx.fillStyle = paving; } else ctx.fillStyle = token('--toca-wood');
-          ctx.fill(diamond(x, y)); ctx.globalAlpha = 1;
+          ctx.fill(diamond(x, y, road ? 1 : -2)); ctx.globalAlpha = 1; ctx.strokeStyle = `color-mix(in srgb, ${ink} ${road ? 55 : 35}%, transparent)`; ctx.lineWidth = road ? 1 : .7; ctx.stroke(diamond(x, y, road ? 1 : -2));
           if (road) { ctx.strokeStyle = ink; ctx.lineWidth = .5; for (const [u, v] of [[-6, -1], [2, -3], [-1, 3], [7, 1]] as const) { ctx.beginPath(); ctx.ellipse(x + u, y + v, 3.2, 1.6, 0, 0, 7); ctx.stroke(); } }
           if (path.step) { ctx.strokeStyle = ink; ctx.lineWidth = .9; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x - 8 + k * 3, y + k * 2 - 2); ctx.lineTo(x + 8 + k * 3, y + k * 2 + 2); ctx.stroke(); } }
           ctx.restore();
@@ -299,7 +299,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const pace = ahead === 'climb' ? .45 : ahead === 'steps' ? .7 : 1;
           const before = { x: p.gx, y: p.gz }, result = moveOnGround(before, direction, 6 / ISO.fps * pace, allowed);
           p.gx = result.point.x; p.gz = result.point.y; walking.current = result.moving;
-          if (result.moving) facing.current = (direction.x - direction.y) >= 0 ? 1 : -1;
+          if (result.moving) { const lean = (direction.x - direction.y) / magnitude; if (Math.abs(lean) > .35) facing.current = lean > 0 ? 1 : -1; }
           else if (p.route.length) p.route = [];
         }
         const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 5;
@@ -335,19 +335,26 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
         const sprite = art.frames[walking.current ? Math.floor(now / 115) % art.frames.length : 0] ?? art.frames[0];
-        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height, depth: (gx + gz) / ISO.stride - .02, sprite, controlled: true });
+        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: (gx + gz) / ISO.stride - .02, sprite, controlled: true });
       }
       moving.sort((a, b) => a.depth - b.depth);
+      // Each occluding layer is repainted at most once per frame, after the
+      // walkers behind it, so overlapping walkers never double its alpha.
+      const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
+      const boxes = moving.map(w => { const width = w.height * w.sprite.aspect; return { x: w.x - width / 2, y: w.y - w.height, w: width, h: w.height }; });
+      const occluders = s.layers.filter(layer => overlaps(layer, view) && moving.some((w, k) => layer.depth > w.depth && overlaps(layer, boxes[k]!))).sort((a, b) => a.depth - b.depth);
+      let next = 0;
       for (const w of moving) {
+        while (next < occluders.length && occluders[next]!.depth <= w.depth) occluders[next++]!.paint(ctx);
         const width = w.height * w.sprite.aspect, box = { x: w.x - width / 2, y: w.y - w.height, w: width, h: w.height };
         if (!overlaps(box, { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale })) continue;
-        ctx.globalAlpha = .22; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * .3, 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.globalAlpha = w.controlled ? .38 : .22; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * (w.controlled ? .42 : .3), w.controlled ? 4.5 : 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
         if (w.id === selected.current || w.controlled) { ctx.strokeStyle = w.controlled ? vermilion : paper; ctx.lineWidth = w.controlled ? 1.7 : 2; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * .5, 5, 0, 0, 7); ctx.stroke(); }
-        ctx.save(); if (w.controlled && facing.current < 0) { ctx.translate(w.x, 0); ctx.scale(-1, 1); ctx.translate(-w.x, 0); } ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.restore();
+        ctx.save(); if (w.controlled && facing.current < 0) { ctx.translate(w.x, 0); ctx.scale(-1, 1); ctx.translate(-w.x, 0); } if (w.controlled) { ctx.filter = `drop-shadow(1px 0 0 ${ink}) drop-shadow(-1px 0 0 ${ink}) drop-shadow(0 1px 0 ${ink}) drop-shadow(0 -1px 0 ${ink})`; } ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.filter = 'none'; ctx.restore();
         if (w.controlled) { ctx.font = '700 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeText('YOU', w.x, box.y - 4); ctx.fillText('YOU', w.x, box.y - 4); }
-        for (const layer of s.layers) if (layer.depth > w.depth && overlaps(layer, box)) layer.paint(ctx);
         targets.current.push({ ...box, id: w.id, person: w.person });
       }
+      while (next < occluders.length) occluders[next++]!.paint(ctx);
       for (const layer of s.layers) if (layer.id) targets.current.push({ ...layer, id: layer.id, person: false }); ctx.restore();
       if (!ready) setReady(true);
     };
