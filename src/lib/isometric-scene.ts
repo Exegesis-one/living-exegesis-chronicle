@@ -2,11 +2,13 @@ import type { Territory } from './native-territory';
 
 /** Presentation only: fixed orthographic projection of the existing watershed.
  * Heights are exaggerated uniformly, never normalized per crop or saved. */
-export const ISO = { width: 30, height: 15, relief: 1300, terrace: 18, plateau: 54, stride: 2, fps: 30 } as const;
+export const ISO = { width: 30, height: 15, relief: 2200, terrace: 18, plateau: 54, band: 54, stride: 2, fps: 30 } as const;
 export interface IsoTile { i: number; j: number; gx: number; gz: number; z: number; water: number; cover: string; layer: string; river: boolean; rise: number }
 export function reliefHeight(height: number, sea: number): number {
-  const y = (height - sea) * ISO.relief;
-  return Math.floor(y / ISO.terrace) * ISO.terrace;
+  // Broad flat treads with tall risers between them, like stacked terraces: the height is pulled onto bands one wall tall, with only a narrow slope at each edge.
+  const t = (height - sea) * ISO.relief / ISO.band, f = Math.floor(t), fr = t - f, k = 5;
+  const s = fr < .5 ? .5 * (2 * fr) ** k : 1 - .5 * (2 * (1 - fr)) ** k;
+  return Math.floor((f + s) * ISO.band / ISO.terrace) * ISO.terrace;
 }
 /** Sea of Stars style 3/4 top-down view: square tile tops, south-facing walls
  * whose height is the real relief scaled by `lift`. Rows paint back to front. */
@@ -82,7 +84,7 @@ export function passageBetween(a: IsoTile, b: IsoTile): Passage {
   const dz = Math.abs(a.z - b.z);
   if (dz === 0) return 'level';
   if (dz <= ISO.plateau && Math.abs(a.rise - b.rise) <= ISO.terrace) return 'ramp';
-  return dz <= ISO.terrace * 3 ? 'steps' : 'climb';
+  return dz <= ISO.band * 2 ? 'steps' : 'climb';
 }
 
 /** Tile arrangement rules (graphic posit, display only). Every tile is one

@@ -22,7 +22,7 @@ describe('fixed isometric drawing', () => {
   });
   it('terraces never raise ground, and the same elevation matches across crops', () => {
     for (const h of [.1,.25,.31,.6,.9]) expect(reliefHeight(h,.25)).toBeLessThanOrEqual((h-.25)*ISO.relief);
-    expect(reliefHeight(.4,.25)).toBe(108);
+    expect(reliefHeight(.4,.25)).toBe(324);
   });
   it('rejects visual walks across water or cliffs and keeps the saved anchor', () => {
     expect(spriteStep(12, 18, 5, 2, () => false)).toEqual([12, 18]);
