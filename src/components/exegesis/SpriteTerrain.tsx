@@ -49,6 +49,8 @@ const facingCache = new Map<number, Sprite[]>();
 const facingFrames = (d: number): Sprite[] => { let f = facingCache.get(d); if (!f) { f = chunky(earthHumanSprites(d)); facingCache.set(d, f); } return f; };
 /** Ground units a second at full pace (the first version crossed 6, which felt slow once the view was zoomed out). */
 const WALK_SPEED = 15;
+/** Ground units walked for each change of foot: two poses, a calm gait rather than a flicker. */
+const STRIDE = 3.5;
 const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
 /** Scenery is rasterized once per scene. Each bitmap and walker composites once
@@ -77,7 +79,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
-  const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0);
+  const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
   const selected = useRef(personId); selected.current = personId;
   const markText = useRef(new Map<string, string>()), [noted, setNoted] = useState('');
   const seed = world?.descent.seed ?? hint ?? 0;
@@ -383,20 +385,28 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           return passageBetween(from, q);
         };
         let direction = keyboardDirection(keys.current);
-        if (direction.x || direction.y) p.route = [];
+        const step = WALK_SPEED / ISO.fps;
+        let reach = Infinity; // when walking a route, never go further than the waypoint, so a step cannot carry him past it and back
+        if (direction.x || direction.y) { p.route = []; stuck.current = 0; replans.current = 0; }
         else if (p.route.length) {
           let next = p.route[0];
-          while (next && Math.hypot(next.x - p.gx, next.y - p.gz) < .16) { p.route.shift(); next = p.route[0]; }
-          if (next) direction = { x: next.x - p.gx, y: next.y - p.gz };
+          while (next && p.route.length > 0 && Math.hypot(next.x - p.gx, next.y - p.gz) < Math.max(.16, step * .6)) { p.route.shift(); next = p.route[0]; }
+          if (next) { direction = { x: next.x - p.gx, y: next.y - p.gz }; reach = Math.hypot(direction.x, direction.y); }
         }
         if (direction.x || direction.y) {
           const magnitude = Math.hypot(direction.x, direction.y) || 1, ahead = allowed(p.gx + direction.x / magnitude * .6, p.gz + direction.y / magnitude * .6);
           const pace = ahead === 'climb' ? .45 : ahead === 'steps' ? .7 : 1;
-          const before = { x: p.gx, y: p.gz }, result = moveOnGround(before, direction, WALK_SPEED / ISO.fps * pace, allowed);
+          const before = { x: p.gx, y: p.gz }, result = moveOnGround(before, direction, Math.min(step * pace, reach), allowed);
           p.gx = result.point.x; p.gz = result.point.y; walking.current = result.moving;
-          if (result.moving) { const turn = Math.atan2(-direction.x * VIEW.tile, direction.y * VIEW.depth); heading.current = ((Math.round(turn / (Math.PI * 2 / HEADINGS)) % HEADINGS) + HEADINGS) % HEADINGS; } // the walker turns to the way it goes, as drawn on screen
-          else if (p.route.length) p.route = [];
-        }
+          if (result.moving) {
+            stuck.current = 0; stride.current += Math.hypot(result.point.x - before.x, result.point.y - before.y);
+            const turn = Math.atan2(-direction.x * VIEW.tile, direction.y * VIEW.depth); heading.current = ((Math.round(turn / (Math.PI * 2 / HEADINGS)) % HEADINGS) + HEADINGS) % HEADINGS; // the walker turns to the way it goes, as drawn on screen
+          } else if (p.route.length && ++stuck.current >= 3) {
+            // Blocked on the way to the tapped point: find a new way to it from here rather than stopping or pacing back and forth.
+            const goal = p.route[p.route.length - 1]!, now = walkingRoute(s.tiles, { x: p.gx - s.t.x0 * s.t.S, y: p.gz - s.t.y0 * s.t.S }, { x: goal.x - s.t.x0 * s.t.S, y: goal.y - s.t.y0 * s.t.S });
+            p.route = replans.current++ < 4 ? now.map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S })) : []; stuck.current = 0; // a few tries, then he stops where he can go no nearer
+          }
+        } else walking.current = false;
         const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 14;
         if (!shifting.current && (lx < margin || ly < margin || lx > s.t.n - margin || ly > s.t.n - margin)) {
           const cx = Math.max(0, Math.min(map.w - 1, Math.floor(p.gx / s.t.S))), cy = Math.max(0, Math.min(map.h - 1, Math.floor(p.gz / s.t.S)));
@@ -422,7 +432,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       });
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
-        const turned = facingFrames(heading.current), sprite = turned[walking.current ? Math.floor(now / 85) % turned.length : 0] ?? art.frames[0];
+        const turned = facingFrames(heading.current), sprite = turned[walking.current ? (Math.floor(stride.current / STRIDE) % 2 ? 1 : 3) : 0] ?? art.frames[0];
         if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: gz / ISO.stride + .01, sprite, controlled: true });
       }
       moving.sort((a, b) => a.depth - b.depth);
@@ -459,6 +469,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const walkTo = (scenePoint: WorldPoint) => {
     const s = scene.current, p = player.current; if (!s || !p || !s.playerArt || reveal) return;
     const start = { x: p.gx - s.t.x0 * s.t.S, y: p.gz - s.t.y0 * s.t.S };
+    stuck.current = 0; replans.current = 0;
     p.route = walkingRoute(s.tiles, start, scenePoint).map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S }));
   };
   return <div className="w-full">
