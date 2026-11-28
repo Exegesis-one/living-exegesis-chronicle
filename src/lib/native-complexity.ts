@@ -13,7 +13,7 @@ const alive = (w: NativeCivilization) => w.people.filter(p => p.diedAt === undef
 export function complexityOf(w: NativeCivilization): Dimension[] {
   const live = alive(w), bySite = new Map<string, number>(); for (const p of live) bySite.set(p.siteId, (bySite.get(p.siteId) ?? 0) + 1);
   const sizes = [...bySite.values()].sort((a, b) => b - a), pop = live.length, cap = sizes[0] ?? 0, settled = sizes.filter(n => n >= 3).length;
-  const leads = new Map<string, string[]>(); for (const f of w.followings ?? []) if (f.until === undefined) (leads.get(f.leader) ?? leads.set(f.leader, []).get(f.leader)!).push(f.id);
+  const leads = new Map<string, string[]>(); for (const f of w.followings ?? []) if (f.until === undefined) (leads.get(f.leader) ?? leads.set(f.leader, []).get(f.leader)!).push(...Object.keys(f.followers).filter(id => id !== f.leader));
   const depth = (id: string, seen = new Set<string>()): number => seen.has(id) ? 0 : (seen.add(id), 1 + Math.max(0, ...(leads.get(id) ?? []).map(x => leads.has(x) ? depth(x, seen) : 0)));
   const levels = Math.max(0, ...[...leads.keys()].map(k => depth(k)));
   const keepers = live.filter(p => ['keep', 'lead', 'serve', 'mind', 'mark', 'give'].includes(Object.entries(p.work ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0]?.split(':')[0] ?? '')).length;
