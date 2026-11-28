@@ -26,6 +26,7 @@ import { COL, drawPlaces } from './IsoTerrain';
 import { SETTLEMENT_ZOOM, FRAME_SPAN } from '@/lib/settlement-opening';
 import { sceneReferent } from './scene-inquiry';
 import { addPigmentStops, pigmentCss, pigmentTone } from '@/lib/color-gradation';
+import { alongRoute, errandOf, errandRoute, leadingAct } from '@/lib/work-route';
 import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRoute, type ExplorationRef, type ExplorationState, type WorldPoint } from '@/lib/player-navigation';
 import type { TerritoryViewProps } from './TerritoryView';
 
@@ -33,7 +34,7 @@ type Box = { x: number; y: number; w: number; h: number };
 type Raster = { image: HTMLCanvasElement; x: number; y: number; w: number; h: number };
 type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; /** a picture already made and shared (the tile kit), so no canvas is built for this layer */ ready?: Raster; id?: string; kind?: 'thing' | 'place'; waterTile?: IsoTile };
 type CachedLayer = Omit<Layer, 'paint' | 'ready'> & { image: HTMLCanvasElement };
-type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[] };
+type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[]; route?: WorldPoint[]; home?: WorldPoint };
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
 type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: CachedLayer[]; walkers: Walker[]; playerArt?: PlayerArt; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -330,7 +331,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const key = `${f.tx}:${f.ty}`, count = counts.get(key) ?? 0; counts.set(key, count + 1);
       const gx = at.gx + (count % 4 - 1.5) * 2, gz = at.gz + 2 + Math.floor(count / 4) * 2;
       const frames = chunky(personSprites(f.plate)), aspect = frames[0]?.aspect ?? 1;
-      walkers.push({ id: f.id, person: true, gx, gz, height: Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)) * layersShown.settle, phase: phaseOf(f.id), frames });
+      const act = leadingAct(world?.people.find(p => p.id === f.id)?.work, f.id), route = errandRoute(tiles, { x: gx, y: gz }, errandOf(act), phaseOf(`${f.id}:errand`) / 6.2832);
+      walkers.push({ id: f.id, person: true, gx, gz, height: Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)) * layersShown.settle, phase: phaseOf(f.id), frames, route, home: { x: gx, y: gz } });
     }
     let playerArt: PlayerArt | undefined;
     if (world && !reveal && layersShown.settle > 0) {
@@ -427,7 +429,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const q = s.grid.get(`${Math.floor(x / ISO.stride)}:${Math.floor(z / ISO.stride)}`); if (!q || Number.isFinite(q.water) !== swimming || !start) return false;
           const way = passageBetween(start, q); return way === 'level' || way === 'ramp' || (w.person && way === 'steps');
         };
-        const [gx, gz] = spriteStep(w.gx, w.gz, time, w.phase, allowed), [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * 4 + w.phase) % w.frames.length] ?? w.frames[0];
+        const [gx, gz, working] = w.route?.length && w.home ? alongRoute(w.home, w.route, time, w.phase) : [...spriteStep(w.gx, w.gz, time, w.phase, allowed), false] as [number, number, boolean], [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * (working ? 1.5 : 4) + w.phase) % w.frames.length] ?? w.frames[0];
         return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: gz / ISO.stride, sprite, controlled: false }] : [];
       });
       if (p && s.playerArt && !reveal) {
