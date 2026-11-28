@@ -68,6 +68,7 @@ for (const seed of seeds) {
   for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (ALL ? 96000 : DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
     if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready && (!ALL || townAt(w))) break;
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
+    if (process.env.PROGRESS && w.ticks % 2048 === 0) console.log(`seed ${seed} tick ${w.ticks}: ready ${nativeReadiness(w, { quick: true }).ready} town ${JSON.stringify(townAt(w) ?? null)}`);
   }
   { const rd = nativeReadiness(w); if (!rd.ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
   if (ALL && !townAt(w)) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
