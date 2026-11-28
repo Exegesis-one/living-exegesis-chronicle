@@ -3,9 +3,10 @@ import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { foundNativeCivilization, growNativeCivilization } from '../src/lib/native-civilization';
 import { enableSystems, enableLiving } from '../src/lib/native-systems';
+import { SURPLUS } from '../src/lib/native-kinship';
 import { complexityOf, leaningsOf } from '../src/lib/native-complexity';
 const a = process.argv.slice(2), seed = Number(a.find(x => /^\d+$/.test(x)) ?? 15), arg = (k: string, d: number) => Number(a[a.indexOf(k) + 1] ?? d) || d, step = arg('--step', 1024), to = arg('--to', 8192);
-enableSystems(); if (a.includes('--living')) enableLiving();
+enableSystems(); if (a.includes('--living')) enableLiving(); if (a.includes('--surplus')) SURPLUS.on = true;
 let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed } as any, true)); const t0 = Date.now(); let head = false;
 for (let t = step; t <= to; t += step) {
   w = growNativeCivilization(w, step, false); const d = complexityOf(w);

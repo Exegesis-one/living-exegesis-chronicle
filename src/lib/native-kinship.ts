@@ -120,11 +120,15 @@ export function richness(w: NativeCivilization, siteId: string): number {
 /** What the practices her people hold add to the number a place can feed (default off, `HOLDS.on`): tending and herding feed more from the same ground, a channel or well waters ground that was dry, a vessel and a trap keep and take more. Engine posits, each a share of the place's plain capacity. */
 export const HOLDS = { on: false, GAIN: { tending: 0.35, herding: 0.3, channel: 0.2, well: 0.15, seep: 0.1, vessel: 0.1, trapping: 0.15, float: 0.2, fire: 0.1, filter: 0.05 } as Record<string, number> };
 const held = (w: NativeCivilization, siteId: string) => HOLDS.on ? 1 + Object.entries(HOLDS.GAIN).reduce((t, [k, g]) => t + (hasAccess(w, siteId, k as never) ? g : 0), 0) : 1;
-export const capacityOf = (w: NativeCivilization, siteId: string, day: number) => Math.max(2, Math.round((2 + 4 * richness(w, siteId)) * (1 + 0.4 * weatherOf(w, siteId, day)) * held(w, siteId)));
+/** Default off, `SURPLUS.on`: what a place has learned and built lets it feed more people than its land alone (engine posit), so a place can become a town. Each way of making a living it has taken up (its techniques) and each hall or work-place it keeps counts once; the gain is concave (GAIN per e-fold), and the world's ceiling rises by HARD times. Without this a place stays at a household's few and the people spread thin instead. */
+export const SURPLUS = { on: false, GAIN: 1.2, HARD: 6 };
+const standing = (w: NativeCivilization, siteId: string) => Object.keys(w.techSite?.[siteId] ?? {}).length + (w.works?.places ?? []).filter(p => p.siteId === siteId).length;
+const surplus = (w: NativeCivilization, siteId: string) => SURPLUS.on ? 1 + SURPLUS.GAIN * Math.log(1 + standing(w, siteId)) : 1;
+export const capacityOf = (w: NativeCivilization, siteId: string, day: number) => Math.max(2, Math.round((2 + 4 * richness(w, siteId)) * (1 + 0.4 * weatherOf(w, siteId, day)) * held(w, siteId) * surplus(w, siteId)));
 /** The living ceiling a world has earned: the sum of its sites' capacities (engine posit), never below POPCAP.n nor above POPCAP.hard. */
 export function popCeiling(w: NativeCivilization, day: number): number {
   const fed = w.sites.reduce((t, s) => t + capacityOf(w, s.id, day), 0);
-  const base = Math.max(POPCAP.n, Math.min(POPCAP.hard, fed));
+  const base = Math.max(POPCAP.n, Math.min(POPCAP.hard * (SURPLUS.on ? SURPLUS.HARD : 1), fed));
   return FISH.on ? Math.round(base + (POPCAP.hard - base) * Math.min(1, seaHeadroom(w))) : base;
 }
 const clamp = (x: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
