@@ -2,7 +2,7 @@ import type { Territory } from './native-territory';
 
 /** Presentation only: fixed orthographic projection of the existing watershed.
  * Heights are exaggerated uniformly, never normalized per crop or saved. */
-export const ISO = { width: 30, height: 15, relief: 720, terrace: 18, plateau: 54, stride: 2, fps: 30 } as const;
+export const ISO = { width: 30, height: 15, relief: 1300, terrace: 18, plateau: 54, stride: 2, fps: 30 } as const;
 export interface IsoTile { i: number; j: number; gx: number; gz: number; z: number; water: number; cover: string; layer: string; river: boolean; rise: number }
 export function reliefHeight(height: number, sea: number): number {
   const y = (height - sea) * ISO.relief;

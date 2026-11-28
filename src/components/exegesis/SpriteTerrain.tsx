@@ -104,7 +104,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const bake = (cx: number, cy: number) => bakeCrop(coarse, seed, cx, cy, frame.span);
     bake(frame.cx, frame.cy).then(done, () => { if (live) setError(true); shifting.current = false; });
     // Prebake every neighbouring crop in the background so walking past an edge swaps instantly.
-    const step = frame.span / 2;
+    const step = frame.span / 4;
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const) {
       const nx = frame.cx + dx * step, ny = frame.cy + dy * step;
       if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h) void bake(nx, ny).catch(() => {});
@@ -409,10 +409,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
             p.route = replans.current++ < 4 ? now.map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S })) : []; stuck.current = 0; // a few tries, then he stops where he can go no nearer
           }
         } else walking.current = false;
-        const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 14;
+        const lx = p.gx - s.t.x0 * s.t.S, ly = p.gz - s.t.y0 * s.t.S, margin = ISO.stride * 46; // a screen and more of ground beyond him, so the next crop is in place before its edge could show
         if (!shifting.current && (lx < margin || ly < margin || lx > s.t.n - margin || ly > s.t.n - margin)) {
           const cx = Math.max(0, Math.min(map.w - 1, Math.floor(p.gx / s.t.S))), cy = Math.max(0, Math.min(map.h - 1, Math.floor(p.gz / s.t.S)));
-          const q = FRAME_SPAN / 2, sx = Math.round(cx / q) * q, sy = Math.round(cy / q) * q; if (sx !== frame.cx || sy !== frame.cy) { shifting.current = true; setFrame({ cx: sx, cy: sy, span: FRAME_SPAN }); }
+          const q = FRAME_SPAN / 4, sx = Math.round(cx / q) * q, sy = Math.round(cy / q) * q; if (sx !== frame.cx || sy !== frame.cy) { shifting.current = true; setFrame({ cx: sx, cy: sy, span: FRAME_SPAN }); }
         }
         canvas.dataset['playerX'] = p.gx.toFixed(2); canvas.dataset['playerY'] = p.gz.toFixed(2); canvas.dataset['playerMoving'] = walking.current ? '1' : '0'; canvas.dataset['playerAppearance'] = 'earth-human'; canvas.dataset['renderer'] = 'single-pass-bitmaps';
       }
