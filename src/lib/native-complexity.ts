@@ -35,3 +35,26 @@ export function complexityOf(w: NativeCivilization): Dimension[] {
     { id: 'travel', label: 'Long-range travel', value: 0, level: 0, has: false, note: 'no record of individual journeys yet' },
   ];
 }
+
+/**
+ * Early signs of which way a people are leaning. Not a prediction written into the world: each lean is a read-time sum of recorded precursors, with the precursors named
+ * so the player can be shown *why* ("they repay favours across places"). scripts/trajectory.ts checks whether such signs at one tick match what the world later became.
+ */
+export interface Lean { id: 'exchange' | 'keepers' | 'chiefs' | 'builders' | 'wayfarers'; label: string; weight: number; because: string[] }
+export function leaningsOf(w: NativeCivilization): Lean[] {
+  const live = alive(w), n = Math.max(1, live.length), top = (p: (typeof live)[number]) => Object.entries(p.work ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0]?.split(':')[0] ?? '';
+  const share = (acts: string[]) => live.filter(p => acts.includes(top(p))).length / n;
+  const trade = (w.demands ?? []).filter(d => d.done !== undefined).length, owed = Object.values(w.hosting?.custom ?? {}).reduce((s, c) => s + c.repaid, 0), ties = Object.keys(w.hosting?.ties ?? {}).length;
+  const rites = (w.fixations ?? []).length, laws = (w.keeps ?? []).filter(k => k.rule).length, halls = (w.works?.places ?? []).filter(p => p.purpose === 'hall').length;
+  const leaders = new Set((w.followings ?? []).filter(f => f.until === undefined).map(f => f.leader)).size, taken = (w.takings ?? []).length;
+  const built = Object.values(w.shelters?.at ?? {}).filter(s => s.kind !== 'cave' && s.kind !== 'hollow').length, estates = w.property?.estates.length ?? 0, tech = Object.values(w.techSite ?? {}).reduce((s, o) => s + Object.keys(o).length, 0);
+  const hunters = share(['hunt']), fishers = share(['fish', 'boat']);
+  const L: Lean[] = [
+    { id: 'exchange', label: 'a trading people', weight: trade / 8 + owed / 12 + ties / 20, because: [trade && `${trade} sendings answered`, owed && `${owed} favours repaid`, ties && `${ties} ties between hosts and guests`].filter(Boolean) as string[] },
+    { id: 'keepers', label: 'a people of keepers and rites', weight: share(['keep', 'serve', 'mind', 'mark']) * 4 + rites / 4 + laws / 3 + halls / 2, because: [rites && `${rites} fears and rites`, laws && `${laws} written rules`, halls && `${halls} halls`].filter(Boolean) as string[] },
+    { id: 'chiefs', label: 'a people under strong leaders', weight: leaders / 2 + taken / 5 + hunters * 2, because: [leaders && `${leaders} leaders with followers`, taken && `${taken} takings from hosts`, hunters > .25 && 'many live by the hunt'].filter(Boolean) as string[] },
+    { id: 'builders', label: 'a people of walls and holdings', weight: built / 4 + estates / 6 + tech / 6, because: [built && `${built} raised shelters`, estates && `${estates} estates`, tech && `${tech} techniques`].filter(Boolean) as string[] },
+    { id: 'wayfarers', label: 'a people of the water and the road', weight: fishers * 4 + share(['trade', 'collect']) * 3, because: [fishers > .15 && 'many live by fishing'].filter(Boolean) as string[] },
+  ];
+  return L.sort((a, b) => b.weight - a.weight);
+}
