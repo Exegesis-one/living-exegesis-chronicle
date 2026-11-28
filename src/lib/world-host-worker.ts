@@ -1,5 +1,5 @@
 import { canEnterNativeWorld, growNativeCivilization, nativeReadiness, type NativeCivilization } from './native-civilization';
-import { enableSystems } from './native-systems';
+import { enableSystems, enableLiving } from './native-systems';
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from './native-storage';
 import { fetchStaticWorld } from './static-worlds';
 import { mapSnapshot } from './native-map';
@@ -24,7 +24,7 @@ self.onmessage = async (event: MessageEvent<In>) => {
     if (m.type === 'enter') { if (!held) { self.postMessage({ type: 'error' }); return; } held = { ...held, replayComplete: true }; await saveNativeWorld(held); self.postMessage({ type: 'entered' }); return; }
     if (m.type === 'advance') {
       if (!held) { self.postMessage({ type: 'error' }); return; }
-      if (held.systems) enableSystems();
+      if (held.systems) enableSystems(); if (held.systems === 'living') enableLiving();
       held = growNativeCivilization(held, m.ticks ?? 100, false);
       // The page gets the new history first; writing it to disk (tens of MB) happens after, and a failure is reported afterwards.
       send(held, { saved: true }); const keep = held; saveNativeWorld(keep).catch(() => self.postMessage({ type: 'saveFailed' })); return;

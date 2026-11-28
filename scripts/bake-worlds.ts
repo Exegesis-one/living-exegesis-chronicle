@@ -47,16 +47,18 @@ import { mapSnapshot } from '../src/lib/native-map';
 import { townAt } from '../src/lib/town-readiness';
 import { DISCOURSE, JEST } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
-const ALL = !!process.env.ALL;
+const ALL = !!process.env.ALL, LIVING = !!process.env.LIVING; // LIVING=1 (with ALL=1) also switches on the technique engine, the living sea, kind behaviour classes and bonds with sex (native-systems.ts enableLiving)
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; TECH.dwell = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; HOLDS.on = true; FERTILE.on = true; }
 if (process.env.TONGUE) { const { SLOTS } = await import('../src/lib/native-slots'); SLOTS.on = true; } // grow the small words (native-slots.ts) so the testimony panel can show each deed in her own language
+import { FISH } from '../src/lib/native-fishing'; import { KINDS } from '../src/lib/native-kinds'; import { BONDSEX } from '../src/lib/native-kinship';
+if (ALL && LIVING) { TECH.on = true; FISH.on = true; KINDS.on = true; BONDSEX.on = true; }
 if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL) { DISCOURSE.on = true; DISCOURSE.gate = !process.env.NOGATE; JEST.on = !process.env.NOJEST; } // admit a world only when its conventions have settled and events have called for the epic form of telling
 
 const args = process.argv.slice(2);
 const ti = args.indexOf('--ticks'); const target = ti >= 0 ? Number(args.splice(ti, 2)[1]) : 0;
 const seeds = args.map(Number).filter(n => Number.isInteger(n) && n >= 0);
-const dir = 'public/worlds', mpath = `${dir}/manifest.json`;
+const dir = process.env.WORLDS_DIR ?? 'public/worlds', mpath = `${dir}/manifest.json`;
 mkdirSync(dir, { recursive: true });
 const manifest: WorldManifest = existsSync(mpath) ? JSON.parse(readFileSync(mpath, 'utf8')) : { canonicalSeed: 23, seeds: [] };
 for (const seed of seeds) {
@@ -69,7 +71,7 @@ for (const seed of seeds) {
   }
   { const rd = nativeReadiness(w); if (!rd.ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
   if (ALL && !townAt(w)) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
-  w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = true;
+  w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = LIVING ? 'living' : true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(stampPacked(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
   writeFileSync(`${dir}/${file}`, gz);

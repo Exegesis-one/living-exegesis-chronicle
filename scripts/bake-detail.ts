@@ -6,12 +6,12 @@
 import { unpackWorld } from '../src/lib/world-pack';
 import { gunzipSync, gzipSync } from 'zlib'; import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { mapOf, MAP } from '../src/lib/native-map';
-import { enableSystems } from '../src/lib/native-systems';
+import { enableSystems, enableLiving } from '../src/lib/native-systems';
 import { cutDetail, packDetail } from '../src/lib/terrain-detail';
 const args = process.argv.slice(2), take = (k: string) => { const i = args.indexOf(k); return i >= 0 ? Number(args.splice(i, 2)[1]) : 0; };
 const size = take('--size') || 384, chunk = take('--chunk'), APRON = 4;
 for (const seed of args.map(Number)) {
-  const w = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString())); if (w.systems) enableSystems();
+  const w = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString())); if (w.systems) enableSystems(); if (w.systems === 'living') enableLiving();
   const t = Date.now(), m = mapOf(w, size), scale = size / MAP.size;
   if (!chunk) { const gz = gzipSync(Buffer.from(packDetail(m, scale)), { level: 9 }); writeFileSync(`public/worlds/detail-${seed}.map`, gz); console.log(`seed ${seed}: ${size}x${size} ${(gz.length / 1e6).toFixed(1)} MB in ${((Date.now() - t) / 1000).toFixed(0)}s`); continue; }
   const dir = `public/worlds/detail-${seed}`; mkdirSync(dir, { recursive: true }); const per = Math.ceil(size / chunk); let total = 0;
