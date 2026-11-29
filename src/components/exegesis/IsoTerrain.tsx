@@ -6,7 +6,7 @@ import type { NativeCivilization } from '@/lib/native-civilization';
 import { unpackDetail, type Detail } from '@/lib/terrain-detail';
 import { hostHolds, hostInit, hostMap } from '@/lib/world-host';
 import { GlobeTerrain } from './GlobeTerrain';
-import { personPlateOf } from '@/lib/native-person-plate';
+import { standsOf, folkOf, type Stand, type Folk } from '@/lib/places-of';
 import type { WoodblockPlate } from '@/lib/person-woodblock';
 import { paintWoodblock } from '@/lib/paint-woodblock';
 import { installWheelLock } from '@/lib/wheel-lock';
@@ -48,15 +48,7 @@ export function useWorldMap(seed: number, world?: NativeCivilization) {
 }
 
 /** The people and what they have made, as the world recorded them: shelters appear when first lived in and gain a windbreak, wall, roof, hearth at the ticks the records give. Homes are where people live now. */
-export interface Stand { shelter: Shelter; features: string[]; tick?: number }
-export interface Folk { id: string; name: string; tx: number; ty: number; home?: Shelter; /** how they look at this tick (native-appearance.ts) */ app?: Appearance; plate?: WoodblockPlate }
-/** Records kept by someone who lives in this shelter, as of tick t (native-keeps.ts): shown as a prop standing by the door. */
-const keepsAt = (w: NativeCivilization, shelterId: string, t: number): string[] => [...new Set((w.keeps ?? []).filter(k => k.tick <= t && w.people.find(p => p.id === k.by)?.home === shelterId).map(k => `keep:${k.medium}`))];
-const stateAt = (w: NativeCivilization, t: number) => {
-  const when = new Map<string, number>(); for (const r of w.records) if (r.process.includes(' made at a ')) when.set(r.id, r.step);
-  const out: Stand[] = []; for (const s of Object.values(w.shelters?.at ?? {})) { if (s.since > t) continue; out.push({ shelter: s, tick: t, features: [...s.features.filter(f => (when.get(`${s.id}:${f}`) ?? 0) <= t), ...keepsAt(w, s.id, t)] }); }
-  return out;
-};
+export type { Stand, Folk };
 /** Draws the places and people the same way on the flat view and the globe: `base` gives a tile's ground point on screen, `k` the size of one tile there, `depth` orders far to near. */
 export function drawPlaces(ctx: CanvasRenderingContext2D, stands: Stand[], folk: Folk[], personId: string | undefined, base: (tx: number, ty: number) => [number, number], k: number, depth: (tx: number, ty: number) => number) {
     // Places first, back to front, so nearer ones cover farther.
@@ -105,16 +97,8 @@ export function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, 
 
 /** What stood and who lived there at tick T, from the world record. */
 export function usePlaces(map: Snap, world: NativeCivilization | undefined, T: number) {
-  const stands: Stand[] = useMemo(() => world ? stateAt(world, T) : [], [world, T]);
-  const folk: Folk[] = useMemo(() => {
-    if (!world) return [];
-    const looks = looksOf(world, map as unknown as { w: number; temp: number[]; sites: { id: string; tx: number; ty: number }[] }), sh = new Map(stands.map(x => [x.shelter.id, x.shelter])), site = new Map(map.sites.map(x => [x.id, x]));
-    return world.people.filter(p => (p.bornAt ?? 0) <= T && (p.diedAt === undefined || p.diedAt > T)).flatMap(p => {
-      const home: Shelter | undefined = p.home ? sh.get(p.home) : undefined, at: { tx: number; ty: number } | undefined = home ?? site.get(p.siteId); if (!at) return [];
-      const plate = personPlateOf(world, p, looks.get(p.id), T);
-      return [{ id: p.id, name: p.name, tx: at.tx, ty: at.ty, ...(plate ? { plate } : {}), app: lookAt(p, looks.get(p.id), T), ...(home ? { home } : {}) }];
-    });
-  }, [world, stands, map, T]);
+  const stands: Stand[] = useMemo(() => world ? standsOf(world, T) : [], [world, T]);
+  const folk: Folk[] = useMemo(() => world ? folkOf(world, map as unknown as Parameters<typeof folkOf>[1], stands, T) : [], [world, stands, map, T]);
   return { stands, folk };
 }
 
