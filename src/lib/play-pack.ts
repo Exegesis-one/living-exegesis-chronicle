@@ -19,7 +19,7 @@ export function playWorld(w: NativeCivilization): NativeCivilization {
   });
   const out = { ...w, people, lite: true } as unknown as Record<string, unknown>;
   for (const k of OMIT) delete out[k];
-  out.descent = { seed: w.descent.seed, version: (w.descent as { version?: number }).version, pav: w.descent.pav }; // pav: the rock the ground is drawn from
+  out['descent'] = { seed: w.descent.seed, version: (w.descent as { version?: number }).version, pav: w.descent.pav }; // pav: the rock the ground is drawn from
   return out as unknown as NativeCivilization;
 }
 
