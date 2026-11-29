@@ -66,7 +66,7 @@ for (const seed of seeds) {
   let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
   if (w.descent.faults.length) { console.log(`seed ${seed}: faulted, skipped`); continue; }
   for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (ALL ? 96000 : DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
-    if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, { quick: true }).ready && (!ALL || townAt(w))) break;
+    if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, ALL ? undefined : { quick: true }).ready && (!ALL || townAt(w))) break; // ALL: the full check, since quick can lag behind it for worlds with the living systems
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
     if (process.env.PROGRESS && w.ticks % 2048 === 0) console.log(`seed ${seed} tick ${w.ticks}: ready ${nativeReadiness(w, { quick: true }).ready} town ${JSON.stringify(townAt(w) ?? null)}`);
   }
