@@ -73,7 +73,7 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
   if (crops.size > 48) crops.delete(crops.keys().next().value!);
   crops.set(key, job); return job;
 }
-export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, exploration: sharedExploration }: TerritoryViewProps) {
+export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
@@ -474,8 +474,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     stuck.current = 0; replans.current = 0;
     p.route = walkingRoute(s.tiles, start, scenePoint).map(q => ({ x: q.x + s.t.x0 * s.t.S, y: q.y + s.t.y0 * s.t.S }));
   };
-  return <div className="w-full">
-    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : 'h-[max(34rem,calc(100svh-11rem))] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
+  return <div className={full ? 'h-full w-full' : 'w-full'}>
+    <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : full ? 'h-full cursor-crosshair' : 'h-[max(34rem,calc(100svh-11rem))] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
       onPointerDown={e => { if (reveal) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
       onPointerUp={e => {
         const start = tap.current; tap.current = null; if (!start || reveal || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
@@ -493,7 +493,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       {noted && <p role="status" aria-label="What happened here" className="absolute left-3 right-3 top-3 max-w-md border border-ink bg-background/95 px-3 py-2 text-sm text-foreground" onPointerUp={e => { e.stopPropagation(); setNoted(''); }}>{noted}</p>}
       {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
     </div>
-    {!reveal && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+    {!reveal && !full && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       <span>{player.current ? `You are ${player.current.name}.` : 'Finding someone for you to walk with…'}</span>
       <span className={compact ? 'text-xs' : ''}>Click or tap to walk · WASD / arrow keys</span>
     </div>}

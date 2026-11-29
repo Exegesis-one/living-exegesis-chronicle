@@ -17,6 +17,7 @@ import { Route as CafLabRouteImport } from './routes/caf-lab'
 import { Route as CottageRouteImport } from './routes/cottage'
 import { Route as FolioRouteImport } from './routes/folio'
 import { Route as InterrogateRouteImport } from './routes/interrogate'
+import { Route as PlayRouteImport } from './routes/play'
 import { Route as ResidentRouteImport } from './routes/resident'
 import { Route as RoomRouteImport } from './routes/room'
 import { Route as WeirRouteImport } from './routes/weir'
@@ -62,6 +63,11 @@ const InterrogateRoute = InterrogateRouteImport.update({
   path: '/interrogate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayRoute = PlayRouteImport.update({
+  id: '/play',
+  path: '/play',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResidentRoute = ResidentRouteImport.update({
   id: '/resident',
   path: '/resident',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/folio': typeof FolioRoute
   '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
+  '/play': typeof PlayRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
   '/weir': typeof WeirRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/folio': typeof FolioRoute
   '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
+  '/play': typeof PlayRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
   '/weir': typeof WeirRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/folio': typeof FolioRoute
   '/index': typeof Char91indexChar93Route
   '/interrogate': typeof InterrogateRoute
+  '/play': typeof PlayRoute
   '/resident': typeof ResidentRoute
   '/room': typeof RoomRoute
   '/weir': typeof WeirRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/folio'
     | '/index'
     | '/interrogate'
+    | '/play'
     | '/resident'
     | '/room'
     | '/weir'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/folio'
     | '/index'
     | '/interrogate'
+    | '/play'
     | '/resident'
     | '/room'
     | '/weir'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/folio'
     | '/index'
     | '/interrogate'
+    | '/play'
     | '/resident'
     | '/room'
     | '/weir'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   FolioRoute: typeof FolioRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   InterrogateRoute: typeof InterrogateRoute
+  PlayRoute: typeof PlayRoute
   ResidentRoute: typeof ResidentRoute
   RoomRoute: typeof RoomRoute
   WeirRoute: typeof WeirRoute
@@ -244,6 +257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InterrogateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/play': {
+      id: '/play'
+      path: '/play'
+      fullPath: '/play'
+      preLoaderRoute: typeof PlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/resident': {
       id: '/resident'
       path: '/resident'
@@ -284,6 +304,7 @@ const rootRouteChildren: RootRouteChildren = {
   FolioRoute: FolioRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   InterrogateRoute: InterrogateRoute,
+  PlayRoute: PlayRoute,
   ResidentRoute: ResidentRoute,
   RoomRoute: RoomRoute,
   WeirRoute: WeirRoute,
