@@ -193,6 +193,8 @@ export interface NativeCivilization {
   /** Sendings for what someone craves (native-taste.ts). */ demands?: import('./native-taste').Demand[] | undefined;
   /** Sparse state-changing life records; absence preserves older saves. */
   lifeEvents?: import('./native-power').LifeEvent[] | undefined;
+  /** The knot log (native-encounters.ts): dates and encounters, written when ENCOUNTERS.on, never read by the simulation. */
+  encounters?: import('./native-encounters').Encounter[] | undefined;
   /** Two-word utterances (native-grammar.ts); absence preserves older saves. */
   utterances?: import('./native-grammar').NativeUtterance[] | undefined;
   /** Songs, myths and manuals the people have set down and pass on (native-codex.ts). */
