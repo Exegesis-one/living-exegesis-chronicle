@@ -59,7 +59,7 @@ import { demandPull } from './native-taste';
 import { noteThing } from './native-things';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteFirst } from './native-firsts';
-import { noteEncounter } from './native-encounters';
+import { noteEncounter, gatherWhy } from './native-encounters';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride' | 'tracking' | 'returning' | 'trapping' | 'driving';
 export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
@@ -247,9 +247,10 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
       // Some of what grows is not found, is out of reach, or has been picked over; she may come home with nothing.
       const pc = KINDS.on ? plantClass(w, tgt) : undefined, kgH = pc?.tall ? kitAgainst(w, p, 'gather', ['tall']) : 0, kgB = pc?.stored ? kitAgainst(w, p, 'gather', ['buried']) : 0, kgT = pc?.woody ? kitAgainst(w, p, 'gather', ['tough']) : 0;
       const dep = (e.depl ??= {}), found = c01(0.25 + 1.1 * e.plants * relAbundance(w, p.siteId, tgt)) * (1 - (dep[tgt] ?? 0)) * (0.7 + 0.5 * man) * (1 + TECH.GGAIN * kg) * (pc?.tall ? 0.3 + 0.7 * kgH : 1) * (pc?.stored ? 0.4 + 0.6 * kgB : 1);
-      if (r() >= found) { noteGather(w, p.siteId, { miss: true, sick: false, tall: !!pc?.tall, stored: !!pc?.stored, woody: !!pc?.woody }); tried(w, p, tgt, false, false); return 0.05; }
+      if (r() >= found) { noteGather(w, p.siteId, { miss: true, sick: false, tall: !!pc?.tall, stored: !!pc?.stored, woody: !!pc?.woody }); { const y = gatherWhy(p, tgt, false, false); if (y) noteEncounter(w, 'gather', p, 0, tgt, [], y); } tried(w, p, tgt, false, false); return 0.05; }
       dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.03); e.plants = r4(c01(e.plants - 0.004));
-      const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal) tendNote(e, tgt, meal.sick); const sick = !!meal?.sick && !(kg > 0 && r() < TECH.GSAFE * kg); noteGather(w, p.siteId, { miss: false, sick, tall: !!pc?.tall, stored: !!pc?.stored, woody: !!pc?.woody }); if (sick) { poisoned(w, p, tgt, meal!.dose, eco); tried(w, p, tgt, false, false); return 0.05; }
+      const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal) tendNote(e, tgt, meal.sick); const sick = !!meal?.sick && !(kg > 0 && r() < TECH.GSAFE * kg); noteGather(w, p.siteId, { miss: false, sick, tall: !!pc?.tall, stored: !!pc?.stored, woody: !!pc?.woody }); if (sick) { poisoned(w, p, tgt, meal!.dose, eco); noteEncounter(w, 'gather', p, -1, tgt, [], 'sick'); tried(w, p, tgt, false, false); return 0.05; }
+      { const y = gatherWhy(p, tgt, true, false); if (y) noteEncounter(w, 'gather', p, 1, tgt, [], y); }
       tried(w, p, tgt, true, true); return (0.25 + 1.0 * e.plants) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1) * (pc?.stored ? 1.6 : 1) * (pc?.woody ? 0.5 + 0.5 * kgT : 1);
     }
     e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
