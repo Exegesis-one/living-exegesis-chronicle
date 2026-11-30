@@ -17,8 +17,8 @@ const ago = (w: NativeCivilization, t: number) => { const d = w.ticks - t; retur
 const siteName = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'there';
 
 /** What she tells of the hunt, in her own voice. Empty when the record holds nothing of her hunting. */
-export function huntTelling(w: NativeCivilization, p: NativePerson): HuntTelling {
-  const k = (s: string) => `${p.id}:hunt:${s}`, led = Object.entries(p.ledger ?? {}).filter(([id, l]) => id.startsWith('life:') && roleOf(w, id) === 'game' && l.work > 0);
+export function huntTelling(w: NativeCivilization, p: NativePerson, only?: string): HuntTelling {
+  const k = (s: string) => `${p.id}:hunt:${s}`, led = Object.entries(p.ledger ?? {}).filter(([id, l]) => id.startsWith('life:') && roleOf(w, id) === 'game' && l.work > 0 && (!only || id === only));
   if (!led.length) return { lines: [] };
   const lines: string[] = [];
   const [qid, q] = [...led].sort((a, b) => b[1].ok - a[1].ok || b[1].work - a[1].work)[0]!, quarry = referentName(w, p, qid, false, () => 0.5);

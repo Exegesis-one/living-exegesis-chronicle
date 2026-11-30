@@ -12,6 +12,9 @@ import { DO, WHY, met } from './native-deed-testimony';
 import { genealogyOf } from './native-genealogy';
 import { constellationOf } from './native-constellation';
 import { labelOf, explainThing } from './native-explain';
+import { huntTelling } from './native-hunt-testimony';
+import { gatherTelling } from './native-gather-testimony';
+import { pathTelling } from './native-path-testimony';
 import { symbolOf, nameOf as symName } from './native-concepts';
 
 export interface Span { text: string; ref?: string }
@@ -25,12 +28,13 @@ const ASK: Record<Kind, { id: string; label: string; kinds?: string[] }[]> = {
     { id: 'taught', label: 'What did they teach you?', kinds: ['taught'] }, { id: 'family', label: 'Who are their people?', kinds: ['kin', 'kids', 'mate', 'bond', 'age'] },
     { id: 'fed', label: 'Did they feed you?', kinds: ['fed', 'lives-on'] }, { id: 'with', label: 'What do you see them with?' }, { id: 'left', label: 'What did they leave behind?' }, { id: 'fate', label: 'Where are they now?', kinds: ['where'] }],
   place: [{ id: 'what', label: 'What is that place?' }, { id: 'happened', label: 'What happened there?', kinds: ['harm', 'deed', 'fear'] }, { id: 'who', label: 'Who lives there?' },
-    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }, { id: 'claim', label: 'Whose is it?' }, { id: 'with', label: 'What goes on there?' }],
+    { id: 'habit', label: 'Why do you go there?', kinds: ['habit', 'first', 'home'] }, { id: 'claim', label: 'Whose is it?' }, { id: 'with', label: 'What goes on there?' },
+    { id: 'came', label: 'How did you come to be there?' }, { id: 'met', label: 'What did you first meet there?' }, { id: 'found', label: 'What have you found there?' }, { id: 'hunts', label: 'What do you hunt there?' }],
   deed: [{ id: 'who', label: 'Who did it?' }, { id: 'hurt', label: 'Who was hurt?' }, { id: 'why', label: 'Why did they do it?' }, { id: 'said', label: 'What did they say for themselves?' },
     { id: 'answered', label: 'How did people answer it?' }, { id: 'since', label: 'Has it happened since?' }],
   norm: [{ id: 'began', label: 'Who began it?' }, { id: 'why', label: 'Why is it done?' }, { id: 'kept', label: 'Is it kept?' }, { id: 'broken', label: 'What happens to one who breaks it?' }],
   life: [{ id: 'what', label: 'What is that?' }, { id: 'does', label: 'What does it do to you?', kinds: ['trouble', 'harm', 'habit'] }, { id: 'found', label: 'Where is it found?', kinds: ['first'] },
-    { id: 'foods', label: 'What else goes with it?', kinds: ['foods'] }, { id: 'with', label: 'What do you find it with?' }],
+    { id: 'foods', label: 'What else goes with it?', kinds: ['foods'] }, { id: 'with', label: 'What do you find it with?' }, { id: 'hunted', label: 'Have you hunted it?' }],
 };
 const livingAt = (w: NativeCivilization, siteId: string) => w.people.filter(x => x.diedAt === undefined && x.siteId === siteId);
 function opinion(w: NativeCivilization, p: NativePerson, ref: string): string[] {
@@ -81,6 +85,11 @@ function bodies(w: NativeCivilization, p: NativePerson, ref: string, qid: string
   if (k === 'norm') return normBodies(w, p, ref, qid);
   if (qid === 'left' || qid === 'claim') return estates(w, p, ref);
   if (qid === 'with') return together(w, p, ref);
+  if (k === 'place' && qid === 'came') return pathTelling(w, p, ref.slice(6), 'arrival');
+  if (k === 'place' && qid === 'met') return pathTelling(w, p, ref.slice(6), 'met');
+  if (k === 'place' && qid === 'found') return gatherTelling(w, p, ref.slice(6));
+  if (k === 'place' && qid === 'hunts') { const t = huntTelling(w, p); return t.site === ref.slice(6) ? t.lines : []; }
+  if (k === 'life' && qid === 'hunted') return huntTelling(w, p, ref).lines;
   if (k === 'person' && qid === 'who') return [introPerson(w, p, ref.slice(7))];
   if (k === 'person' && qid === 'think') return opinion(w, p, ref);
   if (k === 'place' && qid === 'what') return [introPlace(w, p, ref.slice(6))];
