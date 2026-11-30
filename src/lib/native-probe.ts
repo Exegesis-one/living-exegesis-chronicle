@@ -20,6 +20,12 @@ export const PROBES: Probe[] = [
   { id: 'settled', label: 'settled thinker: large private memory, no storage', caps: { range: .1, memory: .9, lifespan: .6, learning: .6, bandwidth: .3, manipulation: .5, storage: 0 } },
 ];
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
+/** Craft that outlives its maker without any text: the share of techniques held by the living that were learned from someone now dead (native-technique.ts, `from` is the teacher). Worlds baked without TECH record none, so they score 0 here. */
+export function oralPersistence(w: NativeCivilization): number {
+  const gone = new Set(w.people.filter(p => p.diedAt !== undefined).map(p => p.id)); let live = 0, thru = 0;
+  for (const p of w.people) if (p.diedAt === undefined) for (const t of p.tech ?? []) { live++; if (t.from && gone.has(t.from)) thru++; }
+  return live ? thru / live : 0;
+}
 /** What the world pays each capability, 0..1, and the surplus it has to spend. */
 export function affordances(w: NativeCivilization, f: Fingerprint = fingerprintOf(w)) {
   const live = w.people.filter(p => p.diedAt === undefined), n = Math.max(1, live.length);
@@ -29,7 +35,7 @@ export function affordances(w: NativeCivilization, f: Fingerprint = fingerprintO
   const support: Record<Cap, number> = {
     range: c01(f.where * Math.min(1, f.sites / 6)),
     memory: c01((1 - f.drift.churn) * (1 - f.cost.broken) * 1.3),
-    lifespan: c01(Math.min(1, keepLife) * (1 - f.half.stale)),
+    lifespan: c01(Math.max(Math.min(1, keepLife) * (1 - f.half.stale), oralPersistence(w) * 2)),
     learning: c01(f.drift.churn * 1.4 + f.drift.fire * 0.2),
     bandwidth: c01(warn / Math.max(1, warn + wound) * 2),
     manipulation: c01(f.acts.ways / 10 * 0.6 + Math.min(1, f.acts.crafts / 2) * 0.4),
