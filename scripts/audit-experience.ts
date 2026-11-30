@@ -1,0 +1,26 @@
+// bun scripts/audit-experience.ts seed -- what people in a baked world actually go through: every kind of recorded event, counted by source, and how much of the tellable record is one kind.
+import { readFileSync } from 'fs'; import { gunzipSync } from 'zlib';
+import { unpackWorld } from '../src/lib/world-pack';
+const seed = process.argv[2], dir = process.env.WD ?? 'public/worlds';
+const w = unpackWorld(JSON.parse(gunzipSync(readFileSync(`${dir}/seed-${seed}.world`)).toString())) as any;
+const tally = (xs: Iterable<string>) => { const m: Record<string, number> = {}; for (const x of xs) m[x] = (m[x] ?? 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+const show = (title: string, rows: [string, number][], n = 14) => console.log(`\n${title} (${rows.reduce((a, r) => a + r[1], 0)} total, ${rows.length} kinds)\n  ` + rows.slice(0, n).map(([k, v]) => `${k} ${v}`).join(' · ') + (rows.length > n ? ` · …+${rows.length - n}` : ''));
+console.log(`seed ${seed}: ${w.ticks} ticks, ${w.people.length} people ever, ${w.people.filter((p: any) => p.diedAt === undefined).length} living`);
+show('word contacts (episodes), by outcome', tally(w.episodes.map((e: any) => `${e.success ? 'ok' : 'fail'}:${e.response ?? '-'}`)));
+show('life events', tally((w.lifeEvents ?? []).map((e: any) => e.kind)));
+show('days (ordinary acts) kept in rings', tally(w.people.flatMap((p: any) => (p.dayRing ?? []).map((d: any) => d.kind))));
+show('days, running counts by kind', Object.entries(w.people.reduce((a: any, p: any) => { for (const [k, v] of Object.entries<number>(p.days ?? {})) a[k] = (a[k] ?? 0) + v; return a; }, {})).sort((a: any, b: any) => b[1] - a[1]) as [string, number][]);
+show('deeds', tally((w.mores?.deeds ?? []).map((d: any) => d.kind)));
+show('norms', tally((w.mores?.norms ?? []).map((d: any) => d.kind)));
+show('causes of death', tally(w.people.filter((p: any) => p.diedAt !== undefined).map((p: any) => p.cause ?? 'unrecorded')));
+show('first-times (firsts)', tally(w.people.flatMap((p: any) => (p.firsts ?? []).map((f: any) => f[1]))));
+show('mishaps (boats)', tally(w.people.filter((p: any) => p.mish).map((p: any) => p.mish.mode)));
+show('bonds', tally((w.bonds ?? []).map((b: any) => b.kind ?? 'bond')));
+show('fixations (fears, rites)', tally((w.fixations ?? []).map((f: any) => `${f.kind}:${f.response}`)));
+show('gatherings', tally((w.gatherings ?? []).map((g: any) => g.kind ?? 'gathering')));
+show('codex texts by kind', tally((w.codex ?? []).map((t: any) => t.kind)));
+show('wildfire / hurt / thirst / ill (ecology)', Object.entries(w.eco?.stats ?? {}) as [string, number][]);
+show('journeys: sites each person has been (trail length)', tally(w.people.map((p: any) => `${Math.min(8, new Set((p.trail ?? []).map((t: any) => t[1])).size)}`)));
+const tellable = w.people.flatMap((p: any) => p.stories.map((s: any) => s.kind)); show('stories people hold, by kind', tally(tellable));
+const wc = w.episodes.length, other = (w.lifeEvents?.length ?? 0) + (w.mores?.deeds?.length ?? 0);
+console.log(`\nshare of things a person can be asked about that are word-contact episodes: ${((tellable.length ? w.people.reduce((a: number, p: any) => a + p.stories.length, 0) : 0))} stories vs ${other} life events and deeds; word contacts ${wc}`);
