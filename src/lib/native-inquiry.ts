@@ -42,7 +42,8 @@ function opinion(w: NativeCivilization, p: NativePerson, ref: string): string[] 
 }
 const nm = (w: NativeCivilization, id: string) => w.people.find(x => x.id === id)?.name;
 const names = (w: NativeCivilization, ids: string[]) => ids.map(i => nm(w, i)).filter(Boolean) as string[];
-const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
+/** A run of names said as a person would: the first few, then a count. */
+const list = (xs: string[], max = 5) => xs.length > max + 1 ? `${xs.slice(0, max).join(', ')} and ${xs.length - max} others` : xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '';
 /** Who held what and where it went (native-property.ts): a person's estate, or what was settled at a place. */
 function estates(w: NativeCivilization, p: NativePerson, ref: string): string[] {
   const es = ((w as unknown as { property?: { estates: { from: string; siteId: string; heirs: { id: string; share: number }[]; contested?: string[]; home?: string }[] } }).property?.estates ?? []);

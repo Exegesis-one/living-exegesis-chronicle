@@ -6,6 +6,10 @@ import { openingOf } from '@/lib/native-opening';
 import { deriveGlossProfile, glossText } from '@/lib/native-gloss';
 import type { AccountSegment, NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import type { PlayNote } from '@/lib/play-notebook';
+import { TELLING } from '@/lib/native-testimony';
+
+// In play, people tell it freely and hold it true as told; doubt is for a later reading.
+TELLING.free = true;
 
 const edge = (text: string): [string, string, string] => {
   const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);

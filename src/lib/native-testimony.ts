@@ -114,6 +114,8 @@ function choose<K extends string>(weights: Record<K, number>, r: () => number): 
 const OPERATION: Record<HermeneuticalMethod, MemoryOperation> = { skeptical: 'omission', synthetic: 'conventionalisation',
   dialectical: 'importation', necessitarian: 'rationalisation', questioning: 'omission', harmonizing: 'conventionalisation', hermeneutical: 'rationalisation' };
 
+/** How freely a person tells. Off, a telling carries the doubts its teller's lens gives it (I did not see it, why it worked I cannot say, would it hold a second time). On, she tells it and holds it true as told: belief comes first, and doubt is for a later reading, not the first telling. A read-time setting; no world is changed. */
+export const TELLING = { free: false };
 export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, story: NativeStory, variant = 0) {
   const index = indexOf(w), e = index.episodes.get(story.episodeId);
   // A supplied story is not itself authority to fabricate personal access.
@@ -121,7 +123,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const access = readEventThroughLens(w, p, e, index.episodes); if (!access) return null;
   const lens = testimonyLens(w, p), r = rng(hash(`${w.descent.seed}:${p.id}:${story.id}:telling:${Math.max(0, Math.floor(variant))}`));
   const focus = choose(lens.attention, r), method = choose(lens.methods, r);
-  let depth = Math.min(1, Math.floor(lens.expression.counterfactualDepth * 2 + r() * 1.5));
+  let depth = TELLING.free ? 0 : Math.min(1, Math.floor(lens.expression.counterfactualDepth * 2 + r() * 1.5));
   const deltas: ReadingDelta[] = [], segments: AccountSegment[] = [];
   const add = (text: string, target?: string) => segments.push(target ? { text, target } : { text });
   const name = (id: string) => index.people.get(id)?.name ?? 'someone whose name I no longer have';
@@ -164,7 +166,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     return '';
   };
   const named = (id: string) => { person(id); const k = kinOf(id); if (k) add(`, ${k},`); };
-  const provenance = () => { if (heard) { named(story.fromId); add(pick([' told me what follows; I was not there. ', ' passed this on to me; I did not see it myself. '])); } };
+  const provenance = () => { if (heard) { named(story.fromId); if (TELLING.free) { add(pick([' told it to me, and I tell it as it was told. ', ' gave me this, and I hold it true. '])); return; } add(pick([' told me what follows; I was not there. ', ' passed this on to me; I did not see it myself. '])); } };
   // Motive and acute affect (native-voice.ts): inherited courtship/care traits, lived capital and
   // outcome-reinforced speech acts choose why this person speaks; a fresh prediction error overrides.
   const voice = voiceOf(w, p), stance = pickStance(voice, r);
@@ -181,8 +183,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const sayName = (id: string, obj = false) => { if (id === p.id) add(obj ? 'me' : 'I'); else person(id); };
   const thingFull = e.referent.startsWith('life:') ? referentName(w, p, e.referent, true, r) : embodiedReferentPhrase(w, p.id, e.referent, concept);
   const thingShort = e.referent.startsWith('life:') ? referentName(w, p, e.referent, false, r) : plainThing(thingFull);
-  const T = story.retainedForm.length ? `"${story.retainedForm.join(' ')}"` : thingShort;
-  const heardAs = e.received?.length ? `"${e.received.join(' ')}"` : '', sameWord = !!heardAs && !!story.retainedForm.length && heardAs === T;
+  const sign = story.retainedForm.some(t => t.includes('@')), T = story.retainedForm.length ? (sign ? `the sign for ${thingShort}` : `"${story.retainedForm.join(' ')}"`) : thingShort, say_ = sign ? 'make' : 'say';
+  const heardAs = e.received?.length ? (e.received.some(t => t.includes('@')) ? 'a sign I did not know' : `"${e.received.join(' ')}"`) : '', sameWord = !!heardAs && !!story.retainedForm.length && heardAs === T;
   const first = (id: string) => (id === p.id ? 'I' : name(id)), they = heard ? 'They' : 'We', them = heard ? 'them' : 'us';
   if (!told) {
   if (focus === 'when') {
@@ -191,8 +193,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   }
   provenance();
   if (site) { add('At '); add(site.name, site.ecologyId); add(', '); }
-  sayName(A); add(story.retainedForm.length ? ' said ' : ' showed ', e.id);
-  if (story.retainedForm.length) { add(T, e.id); add(' to '); sayName(L, true); add(', meaning '); add(thingFull, e.referent); add('. '); }
+  sayName(A); add(story.retainedForm.length ? (sign ? ' made ' : ' said ') : ' showed ', e.id);
+  if (story.retainedForm.length) { add(T, e.id); add(' to '); sayName(L, true); if (!sign) { add(', meaning '); add(thingFull, e.referent); } add('. '); }
   else { sayName(L, true); add(' '); add(thingFull, e.referent); add('. '); }
   if (e.success) {
     sayName(L); add(pick([' understood and did as asked. ', ' knew what was meant and acted on it. ']), e.id);
@@ -208,8 +210,8 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   if (mine > 1 && r() < 0.6) add(`${heard ? 'They' : first(A) === 'I' ? 'I' : 'We'} had tried it ${mine === 2 ? 'twice' : `${mine} times`} by then. `, e.id);
   // What the one listening should do with this.
   if (story.retainedForm.length) {
-    if (e.success) { add(`To ask for ${thingShort}, say ${T} to `); sayName(L, true); if (site) { add(' at '); add(site.name, site.ecologyId); } add('. ', e.id); }
-    else { add(`Do not say ${T} to `); sayName(L, true); add(sameWord ? ` until ${L === p.id ? 'I have' : 'they have'} been shown the thing itself. ` : ` until ${L === p.id ? 'I stop' : 'they stop'} hearing ${heardAs || 'something else'}. `, e.id); }
+    if (e.success) { add(`To ask for ${thingShort}, ${say_} ${T} to `); sayName(L, true); if (site) { add(' at '); add(site.name, site.ecologyId); } add('. ', e.id); }
+    else { add(`Do not ${say_} ${T} to `); sayName(L, true); add(sameWord ? ` until ${L === p.id ? 'I have' : 'they have'} been shown the thing itself. ` : ` until ${L === p.id ? 'I stop' : 'they stop'} hearing ${heardAs || 'something else'}. `, e.id); }
   }
   }
   const gone = index.people.get(partner)?.diedAt;
@@ -235,7 +237,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     }
   }
   const why = (p.etiologies ?? []).find(x => x.practiceId === e.gameId && x.grounds.length && x.grounds.every(id => index.episodes.has(id)));
-  if (!story.explanationHeld && !why) add(pick(['I was shown how, but never why. ', 'Why it was first done that way, nobody told me. ']), e.id);
+  if (!TELLING.free && !story.explanationHeld && !why) add(pick(['I was shown how, but never why. ', 'Why it was first done that way, nobody told me. ']), e.id);
   if (why) { const phrase = etiologyPhrase(w, why); if (r() < 0.5) { add(pick(['If you want my reason: ', 'My own answer, for what it is worth: '])); add(phrase.replace(/^because /, ''), why.id); } else { add(pick(['I say it is done that way ', 'To my mind it goes like that '])); add(/^because /.test(phrase) ? phrase : `because ${phrase}`, why.id); } add('. '); }
   // Only personally accessible comparison events enter a recursive reading. No omniscient rival lookup.
   const comparisonIds = [...new Set(p.stories.map(s => s.episodeId))].filter(id => id !== e.id && index.episodes.get(id)?.referent === e.referent);
@@ -244,7 +246,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   let uncertainty = !story.explanationHeld || heard;
   const used = new Set<string>();
   const other = comparison ? index.people.get(comparison.actor === p.id ? comparison.listener : comparison.actor) : undefined;
-  for (let i = 0; i < depth; i++) {
+  for (let i = 0; i < (TELLING.free ? 0 : depth); i++) {
     const m = i === 0 ? method : choose(lens.methods, r);
     if (used.has(m)) continue; used.add(m);
     const ids = [e.id, ...(why ? [why.id] : []), ...(comparison ? [comparison.id] : [])];
