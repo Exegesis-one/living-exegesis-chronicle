@@ -12,6 +12,7 @@ import { hash } from './library';
 import { TERRACE, terrace } from './native-terrace';
 import { EROS, drain, erode, runoffSources, riverMask } from './native-erosion';
 import { CLIM, climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
+import { earthActive, earthUnit } from './native-earth';
 import type { NativeCivilization } from './native-civilization';
 
 export const MAP = { size: 96, riverAt: 0.012, blend: 3, erode: true };
@@ -80,12 +81,12 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
     near.sort((a, b) => a.d - b.d); const k = near.slice(0, MAP.blend); let wsum = 0, hh = 0, ww = 0, sea = 0;
     for (const { c, d } of k) { const wt = 1 / (0.15 + d * d); wsum += wt; hh += wt * ev(c); ww += wt * c.moist; sea += wt * (c.sea ? 1 : 0); }
     const o = near[0]!, idx = j * n + i, noise = ((hash(`${seed}:tile:${i}:${j}`) % 1000) / 1000 - 0.5) * 0.02;
-    const rel = fine ? reliefAt(seed, i / S, j / S, o.c, S) : 0; height[idx] = Math.max(0, Math.min(1, hh / wsum + noise + rel)); wet[idx] = ww / wsum; cellA[idx] = o.c.id; seaA[idx] = sea / wsum > 0.5 ? 1 : 0;
+    const rel = fine ? reliefAt(seed, i / S, j / S, o.c, S) : 0; height[idx] = earthActive() ? Math.max(0, Math.min(1, earthUnit((i + 0.5) / n, (j + 0.5) / n) + noise * 0.1)) : Math.max(0, Math.min(1, hh / wsum + noise + rel)); wet[idx] = ww / wsum; cellA[idx] = o.c.id; seaA[idx] = earthActive() ? 0 : sea / wsum > 0.5 ? 1 : 0;
   }
   const seaLevel = (() => { const sorted = [...height].filter((_, i) => seaA[i]).sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length * 0.9)]! : 0; })();
   // The ground is worn by water over time (native-erosion.ts): valleys cut, ranges held up, hard rock left in faces, silt laid on low flat ground and at river mouths.
   const hard = new Float32Array(N), upl = new Uint8Array(N), rainA = new Float32Array(N); for (let i = 0; i < N; i++) { const c = cells[cellA[i]!]!; hard[i] = c.substrate?.hardness ?? 0.4; upl[i] = c.rock === 'orogen' || c.rock === 'volcano' ? 1 : 0; rainA[i] = Math.min(1, 0.3 + c.moist); }
-  const eroded = MAP.erode ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA, scale: Math.sqrt(S), steps: Math.round(EROS.steps * Math.sqrt(S)) }) : undefined;
+  const eroded = MAP.erode && !earthActive() ? erode({ n, height, sea: seaA, hardness: hard, uplift: upl, rain: rainA, scale: Math.sqrt(S), steps: Math.round(EROS.steps * Math.sqrt(S)) }) : undefined;
   // Beds of hard and soft rock leave the slopes as treads and risers (native-terrace.ts); done before drainage so streams run level along a tread and fall over a riser.
   const terr = TERRACE.on ? terrace(height, seaA, hard, n, seaLevel, seed) : undefined; if (terr && eroded) for (let i = 0; i < N; i++) if (terr.face[i] && hard[i]! > 0.3) eroded.cliff[i] = 1;
   const dr = drain(height, seaA, n), filled = dr.filled, accA = dr.acc;

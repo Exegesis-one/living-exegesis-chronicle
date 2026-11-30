@@ -6,6 +6,7 @@
 // then spreads by working alongside someone who knows it, by visiting, and by being told (native-codex.ts lore). A
 // practice is know-how held by people (`skills`): where nobody living at a site still knows it, it lies idle. Rates are bounded engine hypotheses, not calibrated ecology.
 // Draws come from their own hash stream, so the contact history this listens to keeps its order.
+import { earthActive, earthUnit } from './native-earth';
 import { hash } from './library';
 import { weatherAt } from './hydrology';
 import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
@@ -117,6 +118,7 @@ export function biotaOf(w: NativeCivilization, ecologyId: string) {
 }
 
 function elevOf(w: NativeCivilization, s: { x: number; y: number; id: string }) {
+  if (earthActive()) return c01(earthUnit((s.x - 60) / 880, (s.y - 60) / 580)); // real ground, when a section of the Earth is loaded (native-earth.ts)
   const sd = w.descent.seed, a = unit(sd, 'elev:a') * 6.28, b = unit(sd, 'elev:b') * 6.28;
   return c01(0.5 + 0.3 * Math.sin(s.x * 0.021 + a) + 0.2 * Math.sin(s.y * 0.027 + b) + (unit(sd, `elev:${s.id}`) - 0.5) * 0.12);
 }
