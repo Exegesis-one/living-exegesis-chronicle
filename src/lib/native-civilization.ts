@@ -150,7 +150,7 @@ export interface NativeSite { id: string; name: string; parentIds: string[]; eco
 export interface NativeCivilization {
   version: 1; /** The shape of the saved file (world-migrate.ts); absent in worlds made before it was kept. */ format?: number | undefined; descent: DescentWorld; sites: NativeSite[]; people: NativePerson[];
   episodes: NativeReceipt[]; practices: NativePractice[]; records: DescentRecord[];
-  ticks: number; replayComplete: boolean; /** Baked and grown with the rich radiation and every ecology system on (native-systems.ts): whoever grows it again must switch them on too. */ systems?: boolean | 'living'; /** Set only on the play copy (play-pack.ts): history is left out of it and the full world loads behind it. */ lite?: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
+  ticks: number; replayComplete: boolean; /** Baked and grown with the rich radiation and every ecology system on (native-systems.ts): whoever grows it again must switch them on too. */ systems?: boolean | 'living'; /** Set only on the play copy (play-pack.ts): history is left out of it and the full world loads behind it. */ lite?: boolean; /** With `lite`: the pack carries what conversation reads (play-pack.ts, talk), so people can be spoken to before the full world arrives. */ talkable?: boolean; notebook: { personId: string; storyId: string; telling?: number; text?: string }[];
   /** Additive projection of recorded descent/contact; never a source of replacement history. */
   ontology?: SemanticOntologyGraph | undefined;
   glossProfile?: NativeGlossProfile | undefined;
