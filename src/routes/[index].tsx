@@ -4,13 +4,13 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/index")({
   head: () => ({
     meta: [
-      { title: "EXEGESIS — Opening the Book" },
-      { name: "description", content: "Opening the living manuscript of EXEGESIS." },
-      { property: "og:title", content: "EXEGESIS — Opening the Book" },
-      { property: "og:description", content: "Opening the living manuscript of EXEGESIS." },
+      { title: "EXEGESIS — Entering the Living World" },
+      { name: "description", content: "Entering the full-screen walkable world of EXEGESIS." },
+      { property: "og:title", content: "EXEGESIS — Entering the Living World" },
+      { property: "og:description", content: "Entering the full-screen walkable world of EXEGESIS." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  beforeLoad: () => { throw redirect({ to: "/amnesiac" }); },
+  beforeLoad: () => { throw redirect({ to: "/play" }); },
 });

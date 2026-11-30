@@ -1,3 +1,10 @@
+## Full-screen RPG play — completed
+- [x] `/` and `/index` open the fixed full-screen walking scene; there are no world tabs or standing portrait/body panel, and `/amnesiac` remains the archive.
+- [x] Real resident openings, linked follow-up testimony and recorded shelter/object histories appear only after interaction. The full world loads behind light play copies that retain real organism ancestry (Seed 3: 2.9 MB; Seed 15: 3.9 MB).
+- [x] Pause blocks walking; its notebook holds only heard/inspected observations and survives reload. Walking, talking and pausing advance zero ticks; Rest advances exactly 24 and Sleep exactly 100 through the saving world worker, with buildings/residents reprojected from the grown world.
+- [x] Twenty-three focused rules/navigation/testimony tests and strict typecheck pass. Phone-sized browser checks covered both entry addresses, walking, pause, real NPC speech/follow-ups, a recorded gathering hall, two notes surviving reload, Rest to tick 42520 and Sleep to 42620, with no page errors or horizontal overflow.
+- Boundary: physical-device frame rate, every seed and every craft object's on-screen hit area remain unmeasured.
+
 ## World-grounded combinatorial architecture — current request
 - [x] Derive structural combinations from recorded shelter materials, builders’ construction practice and local pressures; future construction freezes its actual technique, with no invented advanced substances or retrofitted history.
 - [x] Render solid cached 3/4 buildings with combinable roofs, walls, frames and foundations; mineral and recorded biological source pigments remain world-grounded.

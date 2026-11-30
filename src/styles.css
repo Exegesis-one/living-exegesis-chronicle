@@ -720,3 +720,39 @@ body { isolation:isolate; background-image:none; }
 @keyframes growth-split { to { transform: translateX(6px); } }
 @keyframes growth-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .growth-stroke { animation: none; stroke-dashoffset: 0; } }
+
+/* Full-screen play: only the world, an encounter, or the pause folio. */
+.play-loading { min-height:100svh; display:grid; place-items:center; padding:24px; color:var(--muted-foreground); }
+.play-pause-button { position:absolute; z-index:12; top:max(12px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 14px; border:1px solid var(--ink); background:color-mix(in oklch,var(--paper) 92%,transparent); color:var(--ink); font:600 12px var(--font-display); letter-spacing:.08em; text-transform:uppercase; box-shadow:3px 4px 0 color-mix(in oklch,var(--ink) 24%,transparent); }
+.play-pause-button svg { width:15px; height:15px; }
+.play-record-loading { position:absolute; z-index:8; top:max(14px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left)); max-width:230px; padding:6px 9px; background:color-mix(in oklch,var(--paper) 88%,transparent); color:var(--muted-foreground); font:10px var(--font-mono); pointer-events:none; }
+.play-encounter { position:absolute; z-index:20; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(720px,calc(100% - 28px)); max-height:min(58svh,540px); overflow:auto; padding:20px 22px; border:2px solid var(--ink); background:color-mix(in oklch,var(--paper) 97%,var(--vellum-handled)); color:var(--ink); box-shadow:7px 9px 0 color-mix(in oklch,var(--ink) 28%,transparent); }
+.play-encounter-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); margin-bottom:12px; }
+.play-encounter-heading h2 { font:600 24px var(--font-display); }
+.play-speech { font:400 20px/1.6 var(--font-display); }
+.play-note-status { margin-top:12px; color:var(--muted-foreground); font:10px var(--font-mono); }
+.play-encounter-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+.play-pause-shade { position:absolute; z-index:30; inset:0; display:grid; place-items:center; padding:20px; background:color-mix(in oklch,var(--ink) 58%,transparent); }
+.play-pause-folio { width:min(520px,100%); max-height:calc(100svh - 40px); overflow:auto; padding:28px; border:2px solid var(--ink); background:var(--paper); box-shadow:10px 12px 0 color-mix(in oklch,var(--ink) 35%,transparent); }
+.play-pause-folio h1 { font:600 36px var(--font-display); }
+.play-eyebrow { color:var(--vermilion); font:10px var(--font-mono); letter-spacing:.14em; text-transform:uppercase; }
+.play-menu-actions { display:grid; gap:9px; margin:22px 0 16px; }
+.play-menu-actions button { justify-content:flex-start; }
+.play-menu-note { margin:10px 0; color:var(--muted-foreground); font-size:12px; line-height:1.5; }
+.play-time-message { margin:14px 0; padding:10px; border-left:3px solid var(--indigo); background:color-mix(in oklch,var(--indigo) 7%,transparent); font-size:13px; }
+.play-notebook-heading { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:14px; }
+.play-notebook-heading>span { font:24px var(--font-mono); color:var(--indigo); }
+.play-notebook-list { list-style:none; margin:0 0 20px; padding:0; max-height:55svh; overflow:auto; }
+.play-notebook-list li { padding:18px 0; border-bottom:1px solid var(--border); }
+.play-notebook-list h2 { font:600 18px var(--font-display); }
+.play-notebook-list p { margin:7px 0; font:16px/1.55 var(--font-display); }
+.play-notebook-list li>span { color:var(--muted-foreground); font:10px var(--font-mono); }
+.play-empty-notebook { margin:30px 0; color:var(--muted-foreground); font:18px/1.6 var(--font-display); }
+@media(max-width:600px) {
+  .play-encounter { padding:15px 16px; max-height:52svh; bottom:max(10px,env(safe-area-inset-bottom)); box-shadow:4px 5px 0 color-mix(in oklch,var(--ink) 25%,transparent); }
+  .play-encounter-heading h2 { font-size:20px; }
+  .play-speech { font-size:17px; line-height:1.5; }
+  .play-pause-shade { padding:12px; }
+  .play-pause-folio { max-height:calc(100svh - 24px); padding:22px; }
+  .play-pause-folio h1 { font-size:30px; }
+}

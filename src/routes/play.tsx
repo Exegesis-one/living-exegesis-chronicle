@@ -8,7 +8,14 @@ import type { PlayPack } from '@/lib/play-pack';
 import type { NativeCivilization } from '@/lib/native-civilization';
 
 export const Route = createFileRoute('/play')({
-  head: () => ({ meta: [{ title: 'EXEGESIS — Play' }, { name: 'description', content: 'Walk a world drawn from its own record. Ask what you meet; nothing is told until you do.' }] }),
+  head: () => ({ meta: [
+    { title: 'EXEGESIS — Walk the Living World' },
+    { name: 'description', content: 'Walk a recorded living world, meet its inhabitants and inspect what they made. Time advances only when you rest or sleep.' },
+    { property: 'og:title', content: 'EXEGESIS — Walk the Living World' },
+    { property: 'og:description', content: 'A full-screen offline RPG of walking, listening and collecting only what you actually encounter.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary' },
+  ] }),
   validateSearch: (search: Record<string, unknown>): { seed?: number } => { const n = Number(search['seed']); return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? { seed: n } : {}; },
   component: Page,
 });
@@ -20,18 +27,23 @@ function Page() {
   const [pack, setPack] = useState<PlayPack | null>(null), [full, setFull] = useState<NativeCivilization | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true; setPack(null); setFull(null); setFailed(false);
-    // The light file opens the game at once; without one for this seed, the full world is opened the way the old screen opens it.
-    fetchPlayPack(seed).then(pk => { if (!live) return; if (pk) { setPack(pk); return; }
-      hostOpen(seed, seed).then(h => { if (!live) return; if (h) setFull(h.world); else setFailed(true); }).catch(() => live && setFailed(true)); });
+    // The small copy opens the ground at once. The complete record arrives in
+    // the same background worker that will later perform an explicit rest/sleep.
+    void fetchPlayPack(seed).then(pk => { if (live && pk) setPack(pk); }).catch(() => {});
+    void hostOpen(seed, seed).then(hosted => {
+      if (!live) return;
+      if (hosted) setFull(hosted.world); else setFailed(true);
+    }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [seed]);
+  const leave = () => navigate({ to: '/amnesiac', search: { seed } });
+  if (pack) return <PlayShell key={seed} seed={seed} world={full ?? pack.world} stands={pack.stands} folk={pack.folk} onLeave={leave} />;
+  if (full) return <FromFull key={seed} seed={seed} world={full} onLeave={leave} />;
   if (failed) return <p role="alert" className="grid min-h-svh place-items-center p-6 text-sm">This world could not be opened.</p>;
-  if (pack) return <PlayShell seed={seed} world={pack.world} stands={pack.stands} folk={pack.folk} onLeave={() => navigate({ to: '/' })} />;
-  if (full) return <FromFull seed={seed} world={full} onLeave={() => navigate({ to: '/' })} />;
   return <p role="status" className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">Opening the world…</p>;
 }
 
-/** A full world has no precomputed people and places, so they are worked out here from the map and the record. */
+/** Without a light pack, derive its people and places once the full record is here. */
 function FromFull({ seed, world, onLeave }: { seed: number; world: NativeCivilization; onLeave: () => void }) {
   const map = useWorldMap(seed, world);
   if (!map) return <p role="status" className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">Gathering the ground…</p>;

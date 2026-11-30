@@ -19,7 +19,14 @@ export function playWorld(w: NativeCivilization): NativeCivilization {
   });
   const out = { ...w, people, lite: true } as unknown as Record<string, unknown>;
   for (const k of OMIT) delete out[k];
-  out['descent'] = { seed: w.descent.seed, version: (w.descent as { version?: number }).version, pav: w.descent.pav }; // pav: the rock the ground is drawn from
+  // Walking renders actual organisms, not stock sprites. Keep the complete
+  // phenotype ancestry plus the tools/origin it reads; the much larger cultural
+  // lexicon, descent records and signals still belong only to the full world.
+  out['descent'] = {
+    seed: w.descent.seed, version: (w.descent as { version?: number }).version,
+    pav: w.descent.pav, radiation: w.descent.radiation,
+    origin: w.descent.origin, tools: w.descent.tools,
+  };
   return out as unknown as NativeCivilization;
 }
 

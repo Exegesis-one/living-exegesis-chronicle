@@ -26,7 +26,7 @@ function request<T>(msg: unknown, on?: { progress?: ((r: number) => void) | unde
   });
 }
 export const hostOpen = (seed: number | null, fallback: number, progress?: (r: number) => void) => request<{ world: NativeCivilization; source: string }>({ type: 'open', seed, fallback }, { progress }, (o, w) => w ? { world: w, source: o.source ?? '' } : undefined);
-export const hostAdvance = () => request<{ world: NativeCivilization; saved: boolean }>({ type: 'advance' }, undefined, (o, w) => w ? { world: w, saved: o.saved !== false } : undefined);
+export const hostAdvance = (ticks = 100) => request<{ world: NativeCivilization; saved: boolean }>({ type: 'advance', ticks }, undefined, (o, w) => w ? { world: w, saved: o.saved !== false } : undefined);
 export const hostInit = (world: NativeCivilization) => request<boolean>({ type: 'init', world }, undefined, o => o.type === 'ready' ? (holds = world, true) : undefined);
 export const hostEnter = (next: NativeCivilization) => request<boolean>({ type: 'enter' }, undefined, o => o.type === 'entered' ? (holds = next, true) : undefined);
 export const hostClear = () => request<boolean>({ type: 'clear' }, undefined, o => o.type === 'cleared' ? (holds = null, true) : undefined);

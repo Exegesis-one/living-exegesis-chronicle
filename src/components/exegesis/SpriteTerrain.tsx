@@ -73,7 +73,7 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
   if (crops.size > 48) crops.delete(crops.keys().next().value!);
   crops.set(key, job); return job;
 }
-export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, exploration: sharedExploration }: TerritoryViewProps) {
+export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, paused = false, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
@@ -82,7 +82,6 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
   const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
   const selected = useRef(personId); selected.current = personId;
-  const markText = useRef(new Map<string, string>()), [noted, setNoted] = useState('');
   const seed = world?.descent.seed ?? hint ?? 0;
   const layersShown = reveal ?? FULL_REVEAL;
   // Quantize the opening's drawing changes, not its historical clock.
@@ -114,7 +113,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   useEffect(() => { const el = cv.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, []);
 
   useEffect(() => {
-    if (reveal) return;
+    if (reveal || paused) { keys.current.clear(); return; }
     const down = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -125,7 +124,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const clear = () => keys.current.clear();
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', clear);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear); clear(); };
-  }, [reveal]);
+  }, [reveal, paused]);
 
   useEffect(() => {
     if (!terrain) return;
@@ -319,10 +318,9 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       } });
     }
     // What residents actually made, lying where it is kept (tile-history.ts).
-    markText.current = new Map();
     if (world && layersShown.settle > 0) for (const m of tileMarks(world, stands[0]?.tick ?? world.ticks)) {
       const gx = (m.tx + .5 + m.ox - terrain.x0) * terrain.S, gz = (m.ty + .5 + m.oy - terrain.y0) * terrain.S; if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
-      const [x, y] = point(gx, gz), sc = 1.15 * layersShown.settle, w = 30 * sc, h = 30 * sc; markText.current.set(m.id, m.text);
+      const [x, y] = point(gx, gz), sc = 1.15 * layersShown.settle, w = 30 * sc, h = 30 * sc;
       layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: gz / ISO.stride + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
     }
     const counts = new Map<string, number>();
@@ -378,7 +376,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       raf = requestAnimationFrame(draw); if (document.hidden || now - last < 1000 / ISO.fps) return; last = now;
       const s = scene.current; if (!s) return; const time = reduce.matches ? 0 : now / 1000, p = player.current;
       walking.current = false;
-      if (p && s.playerArt && !reveal) {
+      if (p && s.playerArt && !reveal && !paused) {
         const allowed = (x: number, y: number) => {
           if (x < 0 || y < 0 || x >= map.w * s.t.S || y >= map.h * s.t.S) return null;
           const lx = x - s.t.x0 * s.t.S, ly = y - s.t.y0 * s.t.S, fromX = p.gx - s.t.x0 * s.t.S, fromY = p.gz - s.t.y0 * s.t.S;
@@ -466,7 +464,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       if (!ready) setReady(true);
     };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
-  }, [ready, size, tx, ty, reveal, stage, frame.cx, frame.cy, map.w, map.h, player]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, size, tx, ty, reveal, paused, stage, frame.cx, frame.cy, map.w, map.h, player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const walkTo = (scenePoint: WorldPoint) => {
     const s = scene.current, p = player.current; if (!s || !p || !s.playerArt || reveal) return;
@@ -476,21 +474,18 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   };
   return <div className={full ? 'h-full w-full' : 'w-full'}>
     <div className={`territory-surface relative w-full overflow-hidden touch-none bg-background ${reveal ? 'iso-opening-surface' : full ? 'h-full cursor-crosshair' : 'h-[max(34rem,calc(100svh-11rem))] border border-ink cursor-crosshair'}`} data-scene-ready={ready ? '1' : undefined} data-camera-mode="fixed-three-quarter" data-camera-zoom={SETTLEMENT_ZOOM} data-focus-x={tx} data-focus-y={ty} data-crop-x={frame.cx} data-crop-y={frame.cy} data-growth={stage} data-selected-person={personId} data-player-id={player.current?.id} data-sprite-count={scene.current?.walkers.length} data-static-count={scene.current?.layers.length}
-      onPointerDown={e => { if (reveal) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
+      onPointerDown={e => { if (reveal || paused) return; e.currentTarget.setPointerCapture(e.pointerId); tap.current = { x: e.clientX, y: e.clientY }; cv.current?.focus({ preventScroll: true }); }}
       onPointerUp={e => {
-        const start = tap.current; tap.current = null; if (!start || reveal || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+        const start = tap.current; tap.current = null; if (!start || reveal || paused || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
         const r = e.currentTarget.getBoundingClientRect(), c = camera.current, x = (e.clientX - r.left - c.x) / c.zoom, y = (e.clientY - r.top - c.y) / c.zoom;
         const hits = targets.current.filter(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), hit = hits.find(q => q.person) ?? hits.at(-1);
         if (hit?.person) { onPerson?.(hit.id); return; }
-        // Scenery remains inspectable, but a tap among dense plants or buildings
-        // is also a walking destination rather than a dead end for touch play.
-        const made = hit ? markText.current.get(hit.id) : undefined; setNoted(made ?? '');
-        if (hit && !made) onInquire?.(hit.id);
+        // A real scene referent opens its own record; empty ground is a walk target.
+        if (hit) { onInquire?.(hit.id); return; }
         const ground = groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground);
       }}
       onPointerCancel={() => { tap.current = null; }}>
       <canvas ref={cv} tabIndex={reveal ? undefined : 0} aria-label={reveal ? 'Illustrated isometric territory' : 'Walkable isometric world. Click ground or use WASD and arrow keys to walk.'} className="absolute inset-0 h-full w-full outline-none" />
-      {noted && <p role="status" aria-label="What happened here" className="absolute left-3 right-3 top-3 max-w-md border border-ink bg-background/95 px-3 py-2 text-sm text-foreground" onPointerUp={e => { e.stopPropagation(); setNoted(''); }}>{noted}</p>}
       {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
     </div>
     {!reveal && !full && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">

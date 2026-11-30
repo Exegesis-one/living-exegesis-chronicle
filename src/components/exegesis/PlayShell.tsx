@@ -1,59 +1,130 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Clock3, Moon, Pause, Play, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import type { Folk, Stand } from '@/lib/places-of';
 import { settlementOpening } from '@/lib/settlement-opening';
-import { errandOf, leadingAct } from '@/lib/work-route';
-import { useWorldMap } from './IsoTerrain';
+import { hostAdvance, hostOnSaveFailed } from '@/lib/world-host';
+import { parsePlayNotes, playNotebookKey, rememberPlayNote, type PlayNote } from '@/lib/play-notebook';
+import { observeScene, type PlayObservation } from '@/lib/play-observation';
+import { ticksFor } from '@/lib/play-rules';
+import type { ExplorationState } from '@/lib/player-navigation';
+import { usePlaces, useWorldMap, type Snap } from './IsoTerrain';
 import { TerritoryView } from './TerritoryView';
+import { PlayConversation } from './PlayConversation';
 
-/** The game screen: the isometric land fills the window and nothing else is on it. Information comes only from doing: walk up to someone or something and ask.
- *  Esc (or the small button) pauses and opens the menu, where the notebook holds what you have actually learned. Read-only over the world; nothing here is saved to it. */
-const WORK_LINE: Record<string, string> = { water: 'goes down to the water for a living', wood: 'works the woods and scrub', game: 'goes out after game', yard: 'builds and makes things near home', hearth: 'keeps the place, its fire and its word' };
-type Learned = { id: string; who: string; line: string };
-const store = (seed: number) => `exegesis:notebook:${seed}`;
-const readLearned = (seed: number): Learned[] => { try { const v = JSON.parse(localStorage.getItem(store(seed)) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const readNotes = (seed: number): PlayNote[] => {
+  try { return parsePlayNotes(localStorage.getItem(playNotebookKey(seed))); } catch { return []; }
+};
 
-export function PlayShell({ seed, world, stands, folk, onLeave }: { seed: number; world: NativeCivilization; stands: Stand[]; folk: Folk[]; onLeave: () => void }) {
-  const map = useWorldMap(seed, world.lite ? undefined : world);
-  const spot = useMemo(() => map ? settlementOpening(map, world) : null, [map, world]);
-  const [paused, setPaused] = useState(false), [pane, setPane] = useState<'menu' | 'notebook'>('menu'), [met, setMet] = useState<string | null>(null);
-  const [learned, setLearned] = useState<Learned[]>(() => readLearned(seed));
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPaused(p => !p); setPane('menu'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
-  const person = met ? world.people.find(p => p.id === met) : undefined, line = person ? WORK_LINE[errandOf(leadingAct(person.work, person.id))] : '';
-  const onPerson = useCallback((id: string) => setMet(id), []);
-  const remember = () => {
-    if (!person || learned.some(l => l.id === person.id)) { setMet(null); return; }
-    const next = [...learned, { id: person.id, who: person.name, line: `${person.name} ${line}.` }]; setLearned(next);
-    try { localStorage.setItem(store(seed), JSON.stringify(next)); } catch { /* the notebook still works this session */ }
-    setMet(null);
+/** The light copy opens immediately. When its full recorded world arrives it
+ * replaces only the reading source; the walker and collected notes stay put. */
+export function PlayShell({ seed, world, stands, folk, onLeave }: {
+  seed: number; world: NativeCivilization; stands: Stand[]; folk: Folk[]; onLeave: () => void;
+}) {
+  const [current, setCurrent] = useState(world);
+  useEffect(() => { if (!world.lite) setCurrent(old => !old.lite && old.ticks > world.ticks ? old : world); }, [world]);
+  const map = useWorldMap(seed, current.lite ? undefined : current);
+  const spot = useMemo(() => map ? settlementOpening(map, current) : null, [map, current]);
+  if (!map || !spot) return <div className="play-loading" role="status">Gathering the ground…</div>;
+  return <PlayGame seed={seed} world={current} initialStands={stands} initialFolk={folk} map={map} tx={spot.tx} ty={spot.ty} onWorld={setCurrent} onLeave={onLeave} />;
+}
+
+function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorld, onLeave }: {
+  seed: number; world: NativeCivilization; initialStands: Stand[]; initialFolk: Folk[]; map: Snap;
+  tx: number; ty: number; onWorld: (world: NativeCivilization) => void; onLeave: () => void;
+}) {
+  const places = usePlaces(map, world.lite ? undefined : world, world.ticks);
+  const stands = world.lite ? initialStands : places.stands, folk = world.lite ? initialFolk : places.folk;
+  const exploration = useRef<ExplorationState | null>(null);
+  const [paused, setPaused] = useState(false), [pane, setPane] = useState<'menu' | 'notebook'>('menu');
+  const [met, setMet] = useState<string | null>(null), [inspected, setInspected] = useState<PlayObservation | null>(null), [notice, setNotice] = useState('');
+  const [notes, setNotes] = useState<PlayNote[]>([]), loaded = useRef<number | null>(null);
+  const [busy, setBusy] = useState<'rest' | 'sleep' | null>(null), [message, setMessage] = useState(''), [saveError, setSaveError] = useState('');
+  const person = met ? world.people.find(p => p.id === met && p.diedAt === undefined) : undefined;
+  const activity = busy ?? (paused ? 'pause' : person || inspected || notice ? 'talk' : 'walk');
+
+  useEffect(() => { loaded.current = seed; setNotes(readNotes(seed)); }, [seed]);
+  useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || busy) return;
+      if (met) { setMet(null); return; }
+      if (inspected || notice) { setInspected(null); setNotice(''); return; }
+      setPaused(old => !old); setPane('menu');
+    };
+    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
+  }, [busy, met, inspected, notice]);
+
+  const onNote = useCallback((note: PlayNote) => {
+    setNotes(old => {
+      const base = loaded.current === seed ? old : readNotes(seed);
+      const next = rememberPlayNote(base, note); loaded.current = seed;
+      try { localStorage.setItem(playNotebookKey(seed), JSON.stringify(next)); } catch { /* this session still retains it */ }
+      return next;
+    });
+  }, [seed]);
+
+  const onObject = useCallback((id: string) => {
+    const observed = observeScene(world, stands, id);
+    if (!observed) { setNotice('Nothing here carries a recorded name, maker or use.'); return; }
+    setInspected(observed);
+    onNote({ id: `object:${observed.id}:${observed.tick}`, kind: 'object', subjectId: observed.id,
+      title: observed.title, text: observed.text, tick: observed.tick, sourceIds: observed.sourceIds });
+  }, [world, stands, onNote]);
+
+  const passTime = async (kind: 'rest' | 'sleep') => {
+    if (busy || world.lite) return;
+    setBusy(kind); setMessage(''); setSaveError('');
+    try {
+      const ticks = ticksFor(kind), out = await hostAdvance(ticks);
+      if (!out) throw new Error('advance');
+      onWorld(out.world); setMessage(`${kind === 'rest' ? 'Rested' : 'Slept'} through ${ticks} ticks. The world is now at tick ${out.world.ticks}.`);
+      if (!out.saved) setSaveError('The new history could not be saved. Your previous history is unchanged.');
+    } catch { setSaveError('The world could not advance. Your previous history is unchanged.'); }
+    finally { setBusy(null); }
   };
-  return <div className="fixed inset-0 bg-background" data-play-screen>
-    {map && spot
-      ? <TerritoryView full seed={seed} map={map} world={world} tx={spot.tx} ty={spot.ty} stands={stands} folk={folk} onPerson={onPerson} onBack={() => {}} />
-      : <p role="status" className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Gathering the ground…</p>}
-    <button type="button" aria-label="Pause" onClick={() => { setPaused(true); setPane('menu'); }} className="absolute right-3 top-3 border border-ink bg-background/80 px-3 py-1 text-sm" style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}>Pause</button>
-    {person && !paused && <div role="dialog" aria-label={person.name} className="absolute inset-x-3 bottom-3 mx-auto max-w-md border border-ink bg-background/95 p-4" style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}>
-      <p className="font-medium">{person.name}</p>
-      <p className="mt-1 text-sm">{line ? `${person.name} ${line}.` : 'They look at you and say nothing yet.'}</p>
-      <div className="mt-3 flex gap-2"><Button size="sm" onClick={remember}>Note this</Button><Button size="sm" variant="ghost" onClick={() => setMet(null)}>Leave them</Button></div>
-    </div>}
-    {paused && <div role="dialog" aria-label="Paused" className="absolute inset-0 grid place-items-center bg-background/80 p-4">
-      <div className="w-full max-w-md border border-ink bg-background p-5">
+
+  const closeInformation = () => { setMet(null); setInspected(null); setNotice(''); };
+  return <main className="fixed inset-0 h-svh w-full overflow-hidden bg-background" data-play-screen data-play-activity={activity}>
+    <TerritoryView full seed={seed} map={map} world={world} tx={tx} ty={ty} stands={stands} folk={folk}
+      onPerson={id => { setInspected(null); setNotice(''); setMet(id); }} onInquire={onObject}
+      exploration={exploration} paused={activity !== 'walk'} onBack={() => {}} />
+    {world.lite && <p role="status" className="play-record-loading">Gathering the world’s recorded histories…</p>}
+    <button type="button" aria-label="Pause" className="play-pause-button" disabled={!!busy}
+      onClick={() => { closeInformation(); setPaused(true); setPane('menu'); }}><Pause /> Pause</button>
+
+    {person && !paused && <PlayConversation key={person.id} world={world} person={person} onClose={() => setMet(null)} onNote={onNote} />}
+    {inspected && !paused && <section role="dialog" aria-modal="true" aria-label={inspected.title} className="play-encounter">
+      <header className="play-encounter-heading"><h2>{inspected.title}</h2><Button variant="ghost" size="icon" aria-label="Close inspection" onClick={() => setInspected(null)}><X /></Button></header>
+      <p className="play-speech">{inspected.text}</p><p className="play-note-status">Recorded at tick {inspected.tick}. Kept in your notebook.</p>
+      <Button variant="ghost" size="sm" onClick={() => setInspected(null)}>Continue walking</Button>
+    </section>}
+    {notice && !paused && <section role="status" className="play-encounter"><p>{notice}</p><Button variant="ghost" size="sm" onClick={() => setNotice('')}>Continue walking</Button></section>}
+
+    {paused && <div role="dialog" aria-modal="true" aria-label={pane === 'menu' ? 'Paused' : 'Notebook'} className="play-pause-shade">
+      <section className="play-pause-folio">
         {pane === 'menu' ? <>
-          <p className="text-lg font-medium">Paused</p>
-          <div className="mt-4 grid gap-2">
-            <Button onClick={() => setPaused(false)}>Resume</Button>
-            <Button variant="outline" onClick={() => setPane('notebook')}>Notebook ({learned.length})</Button>
-            <Button variant="ghost" onClick={onLeave}>Leave this world</Button>
+          <p className="play-eyebrow">The world waits</p><h1>Paused</h1>
+          <div className="play-menu-actions">
+            <Button disabled={!!busy} onClick={() => setPaused(false)}><Play /> Resume</Button>
+            <Button variant="outline" disabled={!!busy} onClick={() => setPane('notebook')}><BookOpen /> Notebook ({notes.length})</Button>
+            <Button variant="outline" disabled={!!busy || world.lite} onClick={() => void passTime('rest')}><Clock3 /> {busy === 'rest' ? 'Resting…' : 'Rest · 24 ticks'}</Button>
+            <Button variant="outline" disabled={!!busy || world.lite} onClick={() => void passTime('sleep')}><Moon /> {busy === 'sleep' ? 'Sleeping…' : 'Sleep · 100 ticks'}</Button>
           </div>
+          {world.lite && <p className="play-menu-note">Rest and sleep become available when the recorded world has arrived.</p>}
+          <p className="play-menu-note">Walking, talking and waiting here do not advance the world.</p>
+          {message && <p role="status" className="play-time-message">{message}</p>}
+          {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
+          <Button variant="ghost" disabled={!!busy} onClick={onLeave}>Leave to world archive</Button>
         </> : <>
-          <p className="text-lg font-medium">Notebook</p>
-          {learned.length ? <ul className="mt-3 max-h-[50svh] space-y-2 overflow-auto text-sm">{learned.map(l => <li key={l.id} className="border-b border-ink/30 pb-2">{l.line}</li>)}</ul>
-            : <p className="mt-3 text-sm text-muted-foreground">Nothing yet. Walk up to someone and note what you learn.</p>}
-          <div className="mt-4"><Button variant="outline" onClick={() => setPane('menu')}>Back</Button></div>
+          <div className="play-notebook-heading"><div><p className="play-eyebrow">Only what you have met</p><h1>Notebook</h1></div><span>{notes.length}</span></div>
+          {notes.length ? <ol className="play-notebook-list">{notes.slice().reverse().map(note => <li key={note.id}>
+            <h2>{note.title}</h2><p>{note.text}</p><span>{note.kind === 'person' ? 'Heard' : 'Inspected'} · tick {note.tick}</span>
+          </li>)}</ol> : <p className="play-empty-notebook">Nothing yet. Speak to someone or inspect an object in the world.</p>}
+          <Button variant="outline" onClick={() => setPane('menu')}>Back to pause menu</Button>
         </>}
-      </div>
+      </section>
     </div>}
-  </div>;
+  </main>;
 }
