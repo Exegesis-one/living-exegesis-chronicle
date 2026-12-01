@@ -20,7 +20,7 @@ export const Route = createFileRoute('/play')({
   component: Page,
 });
 
-const DEFAULT_SEED = 3;
+const DEFAULT_SEED = 34; // the Johnstown world (public/earth/johnstown.json)
 
 function Page() {
   const { seed: urlSeed } = Route.useSearch(), seed = urlSeed ?? DEFAULT_SEED, navigate = useNavigate({ from: '/play' });
