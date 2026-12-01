@@ -273,7 +273,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       if (q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft') {
         // Plants are bold lobed shapes in their lineage's own colour (iso-tree-art.ts), sized by the plant; the lineage's phenotype still sets colour and size.
         if (layersShown.plants <= 0) continue;
-        const k = q.s * layersShown.plants, w = (q.kind === 'tree' ? 34 : 26) * Math.max(.6, k) + 8, h = (q.kind === 'tree' ? 62 : 34) * Math.max(.6, k) + 8;
+        if (q.kind === 'tuft') continue; // grass flecks were flourishes, not things
+        const k = q.s * layersShown.plants * 1.4, w = (q.kind === 'tree' ? 34 : 26) * Math.max(.6, k) + 8, h = (q.kind === 'tree' ? 62 : 34) * Math.max(.6, k) + 8;
         layers.push({ x: x - w / 2, y: y - h, w, h: h + 6, depth, id: sceneReferent(q.seed, ids), kind: 'thing', key: `plant:${q.kind}:${q.seed}:${k.toFixed(3)}:${q.col}`, paint: ctx => paintPlant(ctx, q.kind as 'tree' | 'bush' | 'tuft', x, y, k, q.col, q.seed) });
       } else if (q.organism) {
         const frames = chunky(organismSprites(q.organism, ink, paper)), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
@@ -296,8 +297,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           ctx.restore(); ctx.strokeStyle = ink; ctx.lineWidth = 1.3; ctx.stroke(body);
         } });
       } else if (layersShown.settle > 0) {
-        const h = 28 * q.s, w = 28 * q.s;
-        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => paintIsometricProp(ctx, q.kind, x, y, q.s * layersShown.settle, { ...propPalette, stone: rgb(q.col, .95) }) });
+        const big = 1.7, h = 28 * q.s * big, w = 28 * q.s * big;
+        layers.push({ x: x - w / 2, y: y - h, w, h, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => paintIsometricProp(ctx, q.kind, x, y, q.s * big * layersShown.settle, { ...propPalette, stone: rgb(q.col, .95) }) });
       }
     }
     yield;
@@ -327,7 +328,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     // What residents actually made, lying where it is kept (tile-history.ts).
     if (world && layersShown.settle > 0) for (const m of tileMarks(world, stands[0]?.tick ?? world.ticks)) {
       const gx = (m.tx + .5 + m.ox - terrain.x0) * terrain.S, gz = (m.ty + .5 + m.oy - terrain.y0) * terrain.S; if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
-      const [x, y] = point(gx, gz), sc = 1.15 * layersShown.settle, w = 30 * sc, h = 30 * sc;
+      const [x, y] = point(gx, gz), sc = 1.9 * layersShown.settle, w = 30 * sc, h = 30 * sc;
       layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: gz / ISO.stride + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
     }
     const counts = new Map<string, number>();

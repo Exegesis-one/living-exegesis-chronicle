@@ -2,8 +2,8 @@ import type { Territory } from './native-territory';
 
 /** Presentation only: fixed orthographic projection of the existing watershed.
  * Heights are exaggerated uniformly, never normalized per crop or saved. */
-export const ISO = { width: 30, height: 15, relief: 2200, terrace: 18, plateau: 54, band: 54, stride: 2, fps: 30 } as const;
-export interface IsoTile { i: number; j: number; gx: number; gz: number; z: number; water: number; cover: string; layer: string; river: boolean; rise: number }
+export const ISO = { width: 30, height: 15, relief: 2200, terrace: 18, plateau: 54, band: 108, stride: 2, fps: 30 } as const;
+export interface IsoTile { /** raw height before the ground is made broad */ h0?: number; i: number; j: number; gx: number; gz: number; z: number; water: number; cover: string; layer: string; river: boolean; rise: number }
 export function reliefHeight(height: number, sea: number): number {
   // Broad flat treads with tall risers between them, like stacked terraces: the height is pulled onto bands one wall tall, with only a narrow slope at each edge.
   const t = (height - sea) * ISO.relief / ISO.band, f = Math.floor(t), fr = t - f, k = 5;
@@ -28,12 +28,31 @@ export function isometricTiles(t: Territory): IsoTile[] {
       if (w !== undefined && Number.isFinite(w)) { water = Number.isFinite(water) ? Math.min(water, w) : w; height = Math.min(height, t.height[q] ?? height); }
       river ||= !!t.river[q];
     }
-    out.push({ i, j, gx, gz, z: reliefHeight(height, t.seaLevel), rise: (height - t.seaLevel) * ISO.relief, water: (water - t.seaLevel) * ISO.relief,
+    out.push({ i, j, gx, gz, z: 0, h0: height, rise: (height - t.seaLevel) * ISO.relief, water: (water - t.seaLevel) * ISO.relief,
       cover: t.covers[t.cover[k] ?? 0] ?? 'rock', layer: t.layers?.[t.strata?.[k] ?? 0] ?? 'bedrock', river });
   }
-  settleTerraces(out);
+  broadGround(out, t.seaLevel);
   applyTileRules(out);
   return out.sort((a, b) => a.j - b.j || a.i - b.i);
+}
+/** Surveyed ground is noisy: every spot-height wobble would be its own little terrace. The height is eased over its neighbours (never across water) before it is banded, so the ground reads as a few broad terraces with long walls. */
+export function broadGround(tiles: IsoTile[], sea: number): void {
+  const side = Math.round(Math.sqrt(tiles.length)); // tiles are in row order here
+  let cur = tiles.map(q => q.h0 ?? sea);
+  for (let pass = 0; pass < 7; pass++) {
+    const next = cur.slice();
+    for (let k = 0; k < tiles.length; k++) {
+      const q = tiles[k]!; if (Number.isFinite(q.water)) continue; let sum = cur[k]!, n = 1;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if ((!di && !dj) || q.i + di < 0 || q.i + di >= side || q.j + dj < 0 || q.j + dj >= side) continue;
+        const m = tiles[k + dj * side + di]!; if (Number.isFinite(m.water)) continue; sum += cur[k + dj * side + di]!; n++;
+      }
+      next[k] = sum / n;
+    }
+    cur = next;
+  }
+  // Whole terraces only: a half-step between two bands is a sliver of wall, not ground.
+  tiles.forEach((q, k) => { q.z = Math.round((cur[k]! - sea) * ISO.relief / ISO.band) * ISO.band; });
 }
 export function isoGround(tiles: readonly IsoTile[], n: number, gx: number, gz: number): number {
   const i = Math.max(0, Math.min(n / ISO.stride - 1, Math.floor(gx / ISO.stride))), j = Math.max(0, Math.min(n / ISO.stride - 1, Math.floor(gz / ISO.stride)));
