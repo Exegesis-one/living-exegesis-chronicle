@@ -47,7 +47,7 @@ export function huntTelling(w: NativeCivilization, p: NativePerson, only?: strin
     if (turnFirst && turnFirst.by === p.id) lines.push(`I was the first anywhere it turned on. I told them what to look for, and they went out knowing.`);
   }
   const e = w.eco?.sites[home]; if (e && e.herb < 0.6 * e.kh) lines.push(pick(k('d'), [`The game at ${place} is thinner than it was. We walk farther for less.`, `There is less at ${place} each time I go. I do not say it loudly, but every hunter knows.`]));
-  const mates = w.people.filter(o => o.id !== p.id && o.diedAt === undefined && o.siteId === home && (o.work?.hunt ?? 0) > 3).length;
+  const mates = w.people.filter(o => o.id !== p.id && o.diedAt === undefined && o.siteId === home && (o.work?.['hunt'] ?? 0) > 3).length;
   if (holds(p, 'driving') && mates >= 2) lines.push(`We drive it together, ${mates + 1} of us, and one alone could not do it.`);
   else if (holds(p, 'trapping')) lines.push(`I set traps now, and let the traps work while I do other things.`);
   else if (mates >= 1) lines.push(`${mates === 1 ? 'One other hunts' : `${mates} others hunt`} there with me, and we do not take the same ground twice.`);

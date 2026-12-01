@@ -40,7 +40,7 @@ const TROUBLE = new WeakMap<object, { epi: number; life: number; bad: Map<string
 /** Trouble that sharing a word has caused, tallied once per record as the world grows: a contact about either thing that failed outright or was misheard, and a person made ill by a thing while saying it with the shared form. */
 function troubleOf(w: NativeCivilization) {
   let t = TROUBLE.get(w); if (!t || t.epi > w.episodes.length) { t = { epi: 0, life: 0, bad: new Map() }; TROUBLE.set(w, t); }
-  const bump = (ref: string, ill: number, id: string, by?: string) => { const b = t!.bad.get(ref) ?? { n: 0, ill: 0 }; if (ill) { b.ill++; if (!b.by) b.by = by; } else b.n++; if (!b.first) b.first = id; t!.bad.set(ref, b); };
+  const bump = (ref: string, ill: number, id: string, by?: string) => { const b = t!.bad.get(ref) ?? { n: 0, ill: 0 }; if (ill) { b.ill++; if (!b.by) b.by = by as string; } else b.n++; if (!b.first) b.first = id; t!.bad.set(ref, b); };
   for (; t.epi < w.episodes.length; t.epi++) { const e = w.episodes[t.epi]!; if (e.referent && (e.mismatch || (!e.success && (e.outcome ?? 0) < 0))) bump(e.referent, 0, e.id); }
   const evs = w.lifeEvents ?? []; for (; t.life < evs.length; t.life++) { const e = evs[t.life]!; if (e.kind !== 'wound' || !e.ref) continue; const ref = e.ref.replace(/^cause:(food:)?/, ''); if (ref.startsWith('life:')) bump(ref, 1, e.id, e.personId); }
   return t.bad;

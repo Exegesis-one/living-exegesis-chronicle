@@ -33,7 +33,7 @@ export function makeupOf(w: NativeCivilization, p: NativePerson): Makeup {
   const a = attachOf(p), m: Makeup = { wary: a < 0.52, open: a > 0.6, end };
   const early = (w.lifeEvents ?? []).filter(e => e.personId === p.id && e.kind === 'wound' && e.tick <= end && e.ref).sort((x, y) => x.tick - y.tick);
   for (const e of early) { const ph = woundPhrase(w, p, e.ref!, e.said); if (!m.childWound) m.childWound = { tick: e.tick, text: ph.text, id: e.id }; if (ph.hunger && !m.hungerScar) m.hungerScar = { tick: e.tick, what: ph.hunger, id: e.id }; }
-  m.orphaned = (p.parentIds ?? []).map(id => by(w, id)).filter((q): q is NativePerson => !!q && q.diedAt !== undefined && q.diedAt <= end)[0];
+  (m as { orphaned?: NativePerson | undefined }).orphaned = (p.parentIds ?? []).map(id => by(w, id)).filter((q): q is NativePerson => !!q && q.diedAt !== undefined && q.diedAt <= end)[0];
   const g = Object.entries(p.grudge ?? {}).sort((x, y) => y[1] - x[1])[0]; const o = g ? by(w, g[0]) : undefined;
   if (o && g) { const gv = (w.lifeEvents ?? []).filter(e => e.personId === p.id && e.kind === 'grievance' && e.other === o.id).at(-1), wd = gv?.ref ? (w.lifeEvents ?? []).find(e => e.id === gv.ref) : undefined; m.grudge = { other: o, id: gv?.id ?? o.id, ...(wd?.ref ? { why: woundPhrase(w, p, wd.ref, wd.said).text } : {}) }; }
   return m;
