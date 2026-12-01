@@ -39,6 +39,8 @@ type CachedLayer = Omit<Layer, 'paint' | 'ready'> & { image: HTMLCanvasElement }
 type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[]; legs?: Leg[]; home?: WorldPoint };
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
 type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: CachedLayer[]; walkers: Walker[]; playerArt?: PlayerArt; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
+/** How close (scene units) something must be to the walker to be highlighted for investigation. */
+const REACH = 70;
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
@@ -93,6 +95,8 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
 export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, paused = false, walkFirst = false, onWalk, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null), aheadScenes = useRef<{ deps: unknown[]; scenes: Map<string, Scene>; asked: Set<string>; busy: boolean }>({ deps: [], scenes: new Map(), asked: new Set(), busy: false }), aheadReq = useRef<((cx: number, cy: number) => void) | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
+  // The nearest thing within reach of the walker: highlighted, and opened by tapping it or the Investigate button (phones have no right-click).
+  const [near, setNear] = useState<{ id: string; person: boolean } | null>(null), nearRef = useRef<{ id: string; person: boolean } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
@@ -544,7 +548,20 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const width = you.height * you.sprite.aspect, body = { x: you.x - width / 2, y: you.y - you.height, w: width, h: you.height * .7 };
         if (s.layers.some(l => l.depth > you.depth && overlaps(l, body) && l.y < you.y - you.height * .3)) { ctx.globalAlpha = .5; ctx.drawImage(you.sprite.image, body.x, you.y - you.height, width, you.height); ctx.globalAlpha = 1; }
       }
-      for (const layer of s.layers) if (layer.id) targets.current.push({ ...layer, id: layer.id, person: false }); ctx.restore();
+      for (const layer of s.layers) if (layer.id) targets.current.push({ ...layer, id: layer.id, person: false });
+      if (walkFirst && you) {
+        let best: (typeof targets.current)[number] | undefined, bd = REACH;
+        for (const q of targets.current) { if (q.id === you.id) continue; const d = Math.hypot(q.x + q.w / 2 - you.x, (q.y + q.h - you.y) * 1.6); if (d < bd || (best && !best.person && q.person && d < REACH)) { if (!best || q.person || !best.person) { best = q; bd = d; } } }
+        if (best) {
+          const pulse = .8 + .2 * Math.sin(time * 4);
+          ctx.save(); ctx.strokeStyle = vermilion; ctx.lineWidth = 3; ctx.globalAlpha = pulse; ctx.setLineDash([5, 3]);
+          ctx.beginPath(); ctx.ellipse(best.x + best.w / 2, best.y + best.h - 2, Math.max(10, best.w * .55), 6, 0, 0, 7); ctx.stroke();
+          ctx.setLineDash([]); ctx.fillStyle = vermilion; ctx.beginPath(); const ax = best.x + best.w / 2, ay = best.y - 6 - 2 * Math.sin(time * 4); ctx.moveTo(ax - 7, ay - 10); ctx.lineTo(ax + 7, ay - 10); ctx.lineTo(ax, ay); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+        const next = best ? { id: best.id, person: best.person } : null;
+        if (next?.id !== nearRef.current?.id) { nearRef.current = next; setNear(next); }
+      }
+      ctx.restore();
       // Static screen-space light: warm sun from the upper left, cool dusk at the
       // lower right, so the whole scene reads as one lit diorama.
       ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = light ??= (() => { const g = ctx.createLinearGradient(0, 0, size.w, size.h); g.addColorStop(0, 'rgba(255,214,150,.55)'); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,60,140,.45)'); return g; })(); ctx.fillRect(0, 0, size.w, size.h); ctx.globalCompositeOperation = 'source-over';
@@ -569,6 +586,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (walkFirst) {
           // One click walks to the spot (the foot of whatever is there); right-click investigates it. Any click also closes what is open.
           if (e.button === 2) { if (hit) { if (player.current) player.current.route = []; if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); } return; }
+          if (hit && nearRef.current?.id === hit.id) { if (player.current) player.current.route = []; if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); return; }
           walkCb.current?.(); const aim = hit ? { x: hit.x + hit.w / 2, y: hit.y + hit.h * 0.92 } : { x, y };
           const ground = groundAtPoint(scene.current?.tiles ?? [], aim.x, aim.y, layersShown.land) ?? groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground); return;
         }
@@ -581,6 +599,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       onPointerCancel={() => { tap.current = null; }}>
       <canvas ref={cv} tabIndex={reveal ? undefined : 0} aria-label={reveal ? 'Illustrated isometric territory' : 'Walkable isometric world. Click ground or use WASD and arrow keys to walk.'} className="absolute inset-0 h-full w-full outline-none" />
       {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}
+      {walkFirst && near && !reveal && !paused && <button type="button" className="play-investigate" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
+        onClick={() => { if (player.current) player.current.route = []; if (near.person) onPerson?.(near.id); else onInquire?.(near.id); }}>{near.person ? 'Talk' : 'Investigate'}</button>}
     </div>
     {!reveal && !full && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       <span>{player.current ? `You are ${player.current.name}.` : 'Finding someone for you to walk with…'}</span>

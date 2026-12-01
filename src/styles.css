@@ -731,6 +731,8 @@ body { isolation:isolate; background-image:none; }
 .play-encounter-heading h2 { font:600 24px var(--font-display); }
 .play-speech { font:400 20px/1.6 var(--font-display); }
 .play-note-status { margin-top:12px; color:var(--muted-foreground); font:10px var(--font-mono); }
+.play-investigate { position:absolute; left:50%; bottom:max(24px, env(safe-area-inset-bottom)); transform:translateX(-50%); padding:12px 26px; min-width:150px; border:2px solid var(--foreground); background:var(--background); color:var(--foreground); font:600 15px var(--font-mono); letter-spacing:.06em; text-transform:uppercase; box-shadow:0 3px 0 var(--foreground); z-index:5; }
+.play-investigate:active { transform:translateX(-50%) translateY(2px); box-shadow:0 1px 0 var(--foreground); }
 .play-practices { margin-top:12px; border-top:1px solid color-mix(in srgb, var(--foreground) 18%, transparent); padding-top:8px; }
 .play-practices h3 { font:11px var(--font-mono); text-transform:uppercase; letter-spacing:.08em; color:var(--muted-foreground); margin-bottom:4px; }
 .play-practices li { font-size:13px; line-height:1.45; margin:2px 0; }
