@@ -102,12 +102,9 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const coarse = { ...map };
     const bake = (cx: number, cy: number) => bakeCrop(coarse, seed, cx, cy, frame.span);
     bake(frame.cx, frame.cy).then(done, () => { if (live) setError(true); shifting.current = false; });
-    // Prebake every neighbouring crop in the background so walking past an edge swaps instantly.
-    const step = frame.span / 4;
-    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const) {
-      const nx = frame.cx + dx * step, ny = frame.cy + dy * step;
-      if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h) void bake(nx, ny).catch(() => {});
-    }
+    // Prebake the neighbouring crops in the background so walking past an edge swaps instantly: one at a time, with a pause between, so the page never freezes (eight at once did).
+    const step = frame.span / 4, ring = ([[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const).map(([dx, dy]) => [frame.cx + dx * step, frame.cy + dy * step] as const).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < map.w && ny < map.h);
+    void (async () => { for (const [nx, ny] of ring) { if (!live) return; await new Promise(r => setTimeout(r, 180)); if (!live) return; await bake(nx, ny).catch(() => {}); } })();
     return () => { live = false; };
   }, [map, seed, frame]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = cv.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, []);
