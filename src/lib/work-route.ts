@@ -14,10 +14,11 @@ export function leadingAct(work: Record<string, number> | undefined, id: string)
 export const errandOf = (act: string): Errand => ERRANDS[act] ?? 'hearth';
 
 /** A walk from home to the ground that suits the errand, or none if nothing suits within reach. */
+const gridCache = new WeakMap<readonly IsoTile[], Map<string, IsoTile>>();
 export function errandRoute(tiles: readonly IsoTile[], home: WorldPoint, errand: Errand, key: number): WorldPoint[] {
   const reach = (errand === 'game' ? 16 : errand === 'hearth' ? 3 : errand === 'yard' ? 5 : 11) * ISO.stride;
   const wet = (q: IsoTile) => Number.isFinite(q.water) || q.river;
-  const grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q]));
+  let grid = gridCache.get(tiles); if (!grid) { grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q])); gridCache.set(tiles, grid); }
   const bank = (q: IsoTile) => !wet(q) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const n = grid.get(`${q.i + a!}:${q.j + b!}`); return n && wet(n); });
   const fits = (q: IsoTile) => wet(q) ? false : errand === 'water' ? bank(q) : errand === 'wood' ? LEAFY.has(q.cover) : errand === 'game' ? OPEN.has(q.cover) : q.cover !== 'rock';
   const near = tiles.filter(q => { const d = Math.hypot(q.gx - home.x, q.gz - home.y); return d > ISO.stride * 1.5 && d <= reach && fits(q); })

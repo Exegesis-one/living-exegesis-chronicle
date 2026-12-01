@@ -6,10 +6,13 @@ export interface RasterBox { x: number; y: number; w: number; h: number }
  * gets a one-pixel dark edge in its own hue. The picture is then scaled back up without smoothing, so every art pixel is a clean square. */
 export const PIXEL = { on: true, /** world pixels per art pixel (tiles) */ px: 3, /** world pixels per art pixel (people, beasts, small props) */ small: 2, /** steps per colour channel */ levels: 6, /** dither strength in steps (0 = flat bands) */ dither: 0, /** how dark the outside edge is */ edge: 0.5 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+// Canvases are costly to create, and two of the three a layer needs are only scratch space: one of each is kept and reused.
+const scratchPad: Record<string, HTMLCanvasElement> = {};
+const scratch = (name: string) => (scratchPad[name] ??= document.createElement('canvas'));
 /** Returns the picture and how many art pixels of outline were added on every side (so the caller can move it back by that much). */
 export function pixelate(src: HTMLCanvasElement, px: number, outline: boolean): HTMLCanvasElement & { pad?: number } {
   const pad = outline ? 1 : 0, w0 = Math.max(1, Math.ceil(src.width / px)), h0 = Math.max(1, Math.ceil(src.height / px)), w = w0 + 2 * pad, h = h0 + 2 * pad;
-  const low = document.createElement('canvas'); low.width = w0; low.height = h0;
+  const low = scratch('low'); low.width = w0; low.height = h0;
   const lc = low.getContext('2d', { willReadFrequently: true }); if (!lc) return src;
   lc.imageSmoothingEnabled = true; lc.imageSmoothingQuality = 'high'; lc.drawImage(src, 0, 0, w0, h0);
   const img = lc.getImageData(0, 0, w0, h0), d = img.data, L = PIXEL.levels - 1;
@@ -39,10 +42,10 @@ export function pixelate(src: HTMLCanvasElement, px: number, outline: boolean): 
 export function bakeIsometricLayer(box: RasterBox, paint: (ctx: CanvasRenderingContext2D) => void, style?: { px?: number; outline?: boolean }) {
   // With the pixel look the canvas origin sits on the art grid, so a shape snapped to that grid (iso-wall-art.ts) lands on whole art pixels in every layer.
   const g = PIXEL.on && style ? (style.px ?? PIXEL.px) : 1, x = Math.floor((box.x - 3) / g) * g, y = Math.floor((box.y - 6) / g) * g;
-  const image = document.createElement('canvas');
+  const keep = !(PIXEL.on && style), image = keep ? document.createElement('canvas') : scratch('src');
   image.width = Math.ceil((Math.ceil(box.x + box.w) - x + 3) / g) * g;
   image.height = Math.ceil((Math.ceil(box.y + box.h) - y + 10) / g) * g;
-  const ctx = image.getContext('2d');
+  const ctx = image.getContext('2d', keep ? undefined : { willReadFrequently: true });
   if (!ctx) return null;
   ctx.translate(-x, -y); paint(ctx);
   if (PIXEL.on && style) { const px = style.px ?? PIXEL.px, art = pixelate(image, px, !!style.outline), pad = art.pad ?? 0; return { image: art, x: x - pad, y: y - pad, w: art.width, h: art.height }; }
