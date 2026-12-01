@@ -19,20 +19,20 @@ const readNotes = (seed: number): PlayNote[] => {
 
 /** The light copy opens immediately. When its full recorded world arrives it
  * replaces only the reading source; the walker and collected notes stay put. */
-export function PlayShell({ seed, world, stands, folk, onLeave }: {
-  seed: number; world: NativeCivilization; stands: Stand[]; folk: Folk[]; onLeave: () => void;
+export function PlayShell({ seed, world, stands, folk, onLeave, onNeedFull }: {
+  seed: number; world: NativeCivilization; stands: Stand[]; folk: Folk[]; onLeave: () => void; /** Asks the page to fetch the complete record; only resting and sleeping need it. */ onNeedFull?: () => void;
 }) {
   const [current, setCurrent] = useState(world);
   useEffect(() => { if (!world.lite) setCurrent(old => !old.lite && old.ticks > world.ticks ? old : world); }, [world]);
   const map = useWorldMap(seed, current.lite ? undefined : current);
   const spot = useMemo(() => map ? settlementOpening(map, current) : null, [map, current]);
   if (!map || !spot) return <div className="play-loading" role="status">Gathering the ground…</div>;
-  return <PlayGame seed={seed} world={current} initialStands={stands} initialFolk={folk} map={map} tx={spot.tx} ty={spot.ty} onWorld={setCurrent} onLeave={onLeave} />;
+  return <PlayGame seed={seed} world={current} initialStands={stands} initialFolk={folk} map={map} tx={spot.tx} ty={spot.ty} onWorld={setCurrent} onLeave={onLeave} onNeedFull={onNeedFull} />;
 }
 
-function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorld, onLeave }: {
+function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorld, onLeave, onNeedFull }: {
   seed: number; world: NativeCivilization; initialStands: Stand[]; initialFolk: Folk[]; map: Snap;
-  tx: number; ty: number; onWorld: (world: NativeCivilization) => void; onLeave: () => void;
+  tx: number; ty: number; onWorld: (world: NativeCivilization) => void; onLeave: () => void; onNeedFull?: () => void;
 }) {
   const places = usePlaces(map, world.lite ? undefined : world, world.ticks);
   const stands = world.lite ? initialStands : places.stands, folk = world.lite ? initialFolk : places.folk;
@@ -73,8 +73,11 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
       title: observed.title, text: observed.text, tick: observed.tick, sourceIds: observed.sourceIds });
   }, [world, stands, onNote]);
 
+  const [pending, setPending] = useState<'rest' | 'sleep' | null>(null);
+  // The complete record is large, so it is fetched only when the player first rests or sleeps; the pass then runs by itself once it has arrived.
   const passTime = async (kind: 'rest' | 'sleep') => {
-    if (busy || world.lite) return;
+    if (busy) return;
+    if (world.lite) { setPending(kind); onNeedFull?.(); return; }
     setBusy(kind); setMessage(''); setSaveError('');
     try {
       const ticks = ticksFor(kind), out = await hostAdvance(ticks);
@@ -85,12 +88,14 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
     finally { setBusy(null); }
   };
 
+  useEffect(() => { if (pending && !world.lite && !busy) { const k = pending; setPending(null); void passTime(k); } }); // eslint-disable-line react-hooks/exhaustive-deps
+
   const closeInformation = () => { setMet(null); setInspected(null); setNotice(''); };
   return <main className="fixed inset-0 h-svh w-full overflow-hidden bg-background" data-play-screen data-play-activity={activity}>
     <TerritoryView full seed={seed} map={map} world={world} tx={tx} ty={ty} stands={stands} folk={folk}
       onPerson={id => { setInspected(null); setNotice(''); setMet(id); }} onInquire={onObject}
       exploration={exploration} paused={activity !== 'walk'} onBack={() => {}} />
-    {world.lite && <p role="status" className="play-record-loading">Gathering the world’s recorded histories…</p>}
+    {world.lite && pending && <p role="status" className="play-record-loading">Gathering the world’s recorded histories…</p>}
     <button type="button" aria-label="Pause" className="play-pause-button" disabled={!!busy}
       onClick={() => { closeInformation(); setPaused(true); setPane('menu'); }}><Pause /> Pause</button>
 
@@ -109,10 +114,10 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
           <div className="play-menu-actions">
             <Button disabled={!!busy} onClick={() => setPaused(false)}><Play /> Resume</Button>
             <Button variant="outline" disabled={!!busy} onClick={() => setPane('notebook')}><BookOpen /> Notebook ({notes.length})</Button>
-            <Button variant="outline" disabled={!!busy || world.lite} onClick={() => void passTime('rest')}><Clock3 /> {busy === 'rest' ? 'Resting…' : 'Rest · 24 ticks'}</Button>
-            <Button variant="outline" disabled={!!busy || world.lite} onClick={() => void passTime('sleep')}><Moon /> {busy === 'sleep' ? 'Sleeping…' : 'Sleep · 100 ticks'}</Button>
+            <Button variant="outline" disabled={!!busy || !!pending} onClick={() => void passTime('rest')}><Clock3 /> {busy === 'rest' ? 'Resting…' : 'Rest · 24 ticks'}</Button>
+            <Button variant="outline" disabled={!!busy || !!pending} onClick={() => void passTime('sleep')}><Moon /> {busy === 'sleep' ? 'Sleeping…' : 'Sleep · 100 ticks'}</Button>
           </div>
-          {world.lite && <p className="play-menu-note">Rest and sleep become available when the recorded world has arrived.</p>}
+          {world.lite && pending && <p className="play-menu-note">Gathering the recorded world; {pending === 'rest' ? 'resting' : 'sleeping'} begins when it arrives.</p>}
           <p className="play-menu-note">Walking, talking and waiting here do not advance the world.</p>
           {message && <p role="status" className="play-time-message">{message}</p>}
           {saveError && <p role="alert" className="text-vermilion">{saveError}</p>}
