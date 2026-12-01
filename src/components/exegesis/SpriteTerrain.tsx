@@ -14,7 +14,7 @@ import { paintWall, paintLip, paintFall } from '@/lib/iso-wall-art';
 import { paintPlant } from '@/lib/iso-tree-art';
 import { PIXEL, pixelate, bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
-import { builderTechniques } from '@/lib/building-grammar';
+import { builderTechniques, techRoots } from '@/lib/building-grammar';
 import { problemsAt } from '@/lib/native-technique';
 import { phenotypeOf } from '@/lib/organism-phenotype';
 import { organismPigment } from '@/lib/organism-expression';
@@ -348,7 +348,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     yield;
     if (layersShown.settle > 0) for (const stand of stands) {
       const { gx, gz } = tile(stand.shelter); if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
-      const grounds = world ? { problems: problemsAt(map, stand.shelter.tx, stand.shelter.ty), techniques: builderTechniques(world, stand.shelter), atTick: stand.tick ?? world.ticks } : undefined;
+      const grounds = world ? { problems: problemsAt(map, stand.shelter.tx, stand.shelter.ty), techniques: builderTechniques(world, stand.shelter), roots: techRoots(world), atTick: stand.tick ?? world.ticks } : undefined;
       const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features, grounds);
       const layer = map.layers[map.strata[stand.shelter.ty * map.w + stand.shelter.tx] ?? 0] ?? 'soil';
       const mineral = world ? rockExpression(world.descent.pav, layer, map.wet[stand.shelter.ty * map.w + stand.shelter.tx] ?? .3) : undefined;

@@ -31,9 +31,10 @@ export function buildingPlan(shelter: Shelter, features: readonly string[], grou
   const grammar = buildingGrammar(shelter, features, grounds);
   const roof = !!grammar.covering, timber = shelter.materials.includes('wood');
   return {
-    width: hall ? 1.3 : workshop ? 1.12 : 1,
-    wallHeight: (hall ? 48 : shelter.room >= 8 ? 43 : 35) + (grammar.foundation === 'low' ? 0 : 12),
-    roofHeight: (hall ? 27 : 21 + Math.round((shelter.tq ?? 0) * 5)) + (grammar.tiers - 1) * 14,
+    // The builders' own practice sets the proportions: how steep their roofs, how high they raise the floor, how big a household the house is for.
+    width: (hall ? 1.3 : workshop ? 1.12 : 1) * (hall || workshop ? 1 : 0.86 + 0.035 * Math.min(8, shelter.room)),
+    wallHeight: (hall ? 48 : shelter.room >= 8 ? 43 : 35) + (grammar.foundation === 'low' ? 0 : 12) + Math.round(16 * (grammar.form.raise - 0.5)),
+    roofHeight: (hall ? 27 : 11 + Math.round(26 * grammar.form.pitch) + Math.round((shelter.tq ?? 0) * 4)) + (grammar.tiers - 1) * 14,
     storeys: hall || shelter.room >= 8 ? 2 : 1,
     openings: hall ? 3 : workshop || shelter.room >= 8 ? 2 : 1,
     masonry: shelter.materials.includes('stone'), timber,
@@ -109,7 +110,11 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
   const side = path([[hw, -floor], [hw + 9, -floor - back], [hw + 9 - inset, -wh - back], [hw - inset, -wh]]);
   wash(ctx, side, hw, -wh, 10, wh, plan.timber && !plan.masonry ? p.woodDark : p.wallShade, p);
   wash(ctx, front, -hw, -wh, hw * 2, wh, wallPigment, p);
-  if (plan.masonry) courses(ctx, front, -hw, -wh, hw * 2, wh - floor, p, shelter.id);
+  if (plan.masonry && g.method !== 'pack') courses(ctx, front, -hw, -wh, hw * 2, wh - floor, p, shelter.id);
+  else if (plan.masonry) { ctx.save(); ctx.clip(front); ctx.strokeStyle = p.wallShade; ctx.lineWidth = .7; ctx.globalAlpha = .5; for (let r = 0; r < 5; r++) line(ctx, [[-hw, -floor - 6 - r * 8 + unit(`${shelter.id}:p${r}`) * 3], [hw, -floor - 8 - r * 8 + unit(`${shelter.id}:q${r}`) * 3]]); ctx.restore(); }
+  // A tradition leaves a mark: the trim colour follows which practice the builders descend from, so houses raised in one line of teaching read as kin.
+  const trim = g.lineage ? [p.teal, p.vermilion, p.mustard, p.woodDark][Math.floor(unit(g.lineage) * 4) % 4]! : undefined;
+  if (trim) { ctx.fillStyle = trim; ctx.fillRect(-hw + inset, -wh, hw * 2 - 2 * inset, 3.2); ctx.fillStyle = p.ink; ctx.globalAlpha = .35; ctx.fillRect(-hw + inset, -wh + 3.2, hw * 2 - 2 * inset, .8); ctx.globalAlpha = 1; }
   if (g.mass === 'rounded') {
     // Broad envelope bands read as moulded earthen mass, not sci-fi technology.
     ctx.save(); ctx.clip(front); ctx.strokeStyle = p.wallShade; ctx.lineWidth = 2;
@@ -133,7 +138,7 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
 
   // Recesses, not glass or metal. Stone-only buildings get stone thresholds.
   const door = new Path2D(); door.roundRect(-7, -floor - 24, 14, 24, [6, 6, 0, 0]);
-  ctx.fillStyle = p.ink; ctx.fill(door); ctx.strokeStyle = wallPigment; ctx.lineWidth = 2; ctx.stroke(door);
+  ctx.fillStyle = p.ink; ctx.fill(door); ctx.strokeStyle = trim ?? wallPigment; ctx.lineWidth = 2; ctx.stroke(door);
   if (plan.timber) {
     ctx.fillStyle = p.woodDark; ctx.fillRect(-5, -floor - 20, 10, 20);
     ctx.strokeStyle = p.wood; ctx.lineWidth = .8;

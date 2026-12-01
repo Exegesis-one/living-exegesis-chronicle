@@ -30,11 +30,12 @@ export function categoryOfWord(w: NativeCivilization, form: string): { n: number
   return { n: refs.length, common, ids: refs.slice(0, 3) };
 }
 /** What this word keeps apart from kin words: the descriptive feature on which its referent differs from another kind they do word separately, where the rest is the same. */
-export function distinction(w: NativeCivilization, id: string): { feature: string; other: string } | undefined {
+export function distinction(w: NativeCivilization, id: string): { feature: string; other: string; cause?: { ill: number; failed: number } } | undefined {
+  if (!/^(life|ground):/.test(id)) return undefined;
   const ix = index(w), mine = new Set(toks(w, id)), form = [...(ix.byRef.get(id) ?? [])].sort((a, b) => b[1].n - a[1].n)[0]?.[0]; if (!form || !mine.size) return undefined;
   for (const [r] of ix.byRef) { if (r === id || !r.startsWith(id.split(':')[0]!)) continue; const o = new Set(toks(w, r)), diff = [...mine].filter(t => !o.has(t)), back = [...o].filter(t => !mine.has(t));
     const rf = [...(ix.byRef.get(r) ?? [])].sort((a, b) => b[1].n - a[1].n)[0]?.[0];
-    if (rf && rf !== form && diff.length === 1 && back.length === 1 && [...mine].filter(t => o.has(t)).length >= 2) return { feature: `${diff[0]} rather than ${back[0]}`, other: r }; }
+    if (rf && rf !== form && r.startsWith(id.split(':')[0] + ':') && diff.length === 1 && back.length === 1 && [...mine].filter(t => o.has(t)).length >= 2) { const sp = w.records.find(x => x.id === `split:${id}` || x.id === `split:${r}`), v = sp?.values as Record<string, number> | undefined; return { feature: `${diff[0]}, the other ${back[0]}`, other: r, ...(v && (v['ill'] || v['failed']) ? { cause: { ill: v['ill'] ?? 0, failed: v['failed'] ?? 0 } } : {}) }; } }
   return undefined;
 }
 /** The telling of how the word for it was found: the forms tried, who was misheard and as what, and which held words it was copied from. */
@@ -47,7 +48,7 @@ export function tongueHistory(w: NativeCivilization, p: NativePerson, id: string
   if (sp) { const v = sp.values as Record<string, number>, who = w.people.find(q => q.id === sp.noticedBy), head = sp.parents.find(x => x !== id), mine = sp.noticedBy === p.id;
     if (v?.['ill'] || v?.['failed']) { parts.push(`It was said with the word for ${head ? thing(w, p, head) : 'its nearest'} until ${v['ill'] ? `${v['ill'] === 1 ? 'someone was' : `${v['ill']} of us were`} made ill by it` : `${v['failed']} dealings over it went wrong`}${who ? `; ${mine ? 'I was the first' : `${who.name} was the first`}, and ${mine ? 'I' : 'they'} would not have the two called alike after` : ''}`); ids.push(...(sp.evidence ?? [])); } }
   if (forms.length > 1) { const win = [...forms].sort((a, b) => b[1].n - a[1].n)[0]!; parts.push(`${forms.length} forms were tried before ${show(w, win[0])} became the one most say${win[1].n > 3 ? `, ${win[1].n} times by my count` : ''}`); }
-  const d = distinction(w, id); if (d) parts.push(`We keep ${thing(w, p, id)} apart from ${thing(w, p, d.other)} because it is ${d.feature}, and it matters to us to say which`);
+  const d = distinction(w, id); if (d) parts.push(`We say ${thing(w, p, id)} apart from ${thing(w, p, d.other)}; one is ${d.feature}${d.cause ? `, and saying them alike ${d.cause.ill ? 'made people ill' : 'went wrong'} until we did` : ''}`);
   return parts.length ? { text: `${parts.join('. ')}.`, ids } : undefined;
 }
 /** A person's own trouble in being understood, the worst one: what she said, what came back, how many times. */

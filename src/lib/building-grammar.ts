@@ -6,6 +6,8 @@ export interface BuildingGrounds {
   problems: Readonly<Record<string, number>>;
   techniques: readonly Tech[];
   atTick?: number;
+  /** tech id -> the first practice it descends from (techRoots): who learned the method from whom, so a tradition has an identity */
+  roots?: Readonly<Record<string, string>>;
 }
 export interface BuildingGrammar {
   wall: string | undefined;
@@ -18,6 +20,11 @@ export interface BuildingGrammar {
   thickness: number;
   sources: string[];
   reasons: string[];
+  /** the builders' own continuous practice: wall thickness, roof pitch, how far the floor is raised (0..1) */
+  form: { thick: number; pitch: number; raise: number };
+  method: string | undefined;
+  /** the first practice this one descends from; empty if none was held */
+  lineage: string;
 }
 
 /** A read-time structural interpretation, never a claim that a historical
@@ -43,7 +50,7 @@ export function buildingGrammar(s: Shelter, features: readonly string[], grounds
   const foundation = raise > .6 && flood > .45 ? has('wood') && post ? 'piers' : solid ? 'plinth' : 'low' : 'low';
   const frame = post && (tech?.gen ?? 0) > 1 ? 'bracketed' : woven ? 'woven' : 'plain';
   const tiers = roof === 'swept' && frame === 'bracketed' && s.kind === 'hall' ? 2 : 1;
-  return { wall, covering, mass, roof, frame, foundation, tiers, thickness: thick,
+  return { wall, covering, mass, roof, frame, foundation, tiers, thickness: thick, form: { thick, pitch, raise }, method: tech?.method, lineage: tech ? (grounds?.roots?.[tech.id] ?? tech.from ?? tech.id) : '',
     sources: [s.id, ...s.materials.filter(m => m.includes(':')), ...(tech ? [tech.id] : [])],
     reasons: [wall ? `Recorded ${wall} walls.` : 'No recorded wall substance.',
       ...(tech ? [`Builder-held ${tech.method} practice ${tech.id}, recorded at ${tech.tick} before construction work ${frozen ? recorded?.at : s.since}.`] : ['No compatible pre-construction practice retained; conservative elevation.']),
@@ -57,4 +64,13 @@ export function buildingGrammar(s: Shelter, features: readonly string[], grounds
 export function builderTechniques(w: NativeCivilization, s: Shelter): Tech[] {
   const builders = new Set([...s.by, ...(s.owner ? [s.owner] : [])]);
   return w.people.filter(p => builders.has(p.id)).flatMap(p => p.tech ?? []);
+}
+const ROOTS = new WeakMap<object, Record<string, string>>();
+/** For every practice anyone holds, the first practice it descends from (following `from`): the identity of a building tradition. */
+export function techRoots(w: NativeCivilization): Record<string, string> {
+  const hit = ROOTS.get(w); if (hit) return hit;
+  const from = new Map<string, string | undefined>(); for (const p of w.people) for (const t of p.tech ?? []) from.set(t.id, t.from);
+  const out: Record<string, string> = {}, root = (id: string): string => { let cur = id, n = 0; while (n++ < 64) { const f = from.get(cur); if (!f || !from.has(f)) break; cur = f; } return cur; };
+  for (const id of from.keys()) out[id] = root(id);
+  ROOTS.set(w, out); return out;
 }
