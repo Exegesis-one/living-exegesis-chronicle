@@ -274,9 +274,10 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           }
           c2.save(); c2.translate(0, -hh); c2.transform(1, .5, -1, .5, 0, 0); c2.scale(1, hw / D); c2.translate(-x0, -ly); c2.beginPath(); c2.rect(x0, ly, T, D); c2.clip(); paint(c2); c2.restore();
           // Things growing on the top, upright (the flat picture above is laid on the diamond, so its blades lie down): tufts and pebbles, in the ground's own colours.
-          if (!hasWater) for (let b = 0; b < (soft ? 5 : 3); b++) {
+          if (!hasWater) for (let b = 0; b < (soft ? 8 : 4); b++) {
             const a = 3 + R(b + 100) * 18, bb = 3 + R(b + 110) * 18, px = a - bb, py = (a + bb) / 2 - hh;
-            if (soft) for (const [shade, dx] of [[.95, 0], [.05, .9]] as const) { c2.strokeStyle = pigmentCss(color, shade, 1.15); c2.lineWidth = shade > .5 ? 1.3 : 1; c2.beginPath(); for (let k = -1; k <= 1; k++) { c2.moveTo(px + k * 1.7 + dx, py); c2.lineTo(px + k * 3 + dx, py - 3.5 - R(b + 120 + k) * 3); } c2.stroke(); }
+            if (soft) for (const [shade, dx] of [[.95, 0], [.05, .9]] as const) { c2.strokeStyle = pigmentCss(color, shade, 1.15); c2.lineWidth = shade > .5 ? 1.8 : 1.4; c2.beginPath(); for (let k = -1; k <= 1; k++) { c2.moveTo(px + k * 2 + dx, py); c2.lineTo(px + k * 3.6 + dx, py - 5 - R(b + 120 + k) * 4); } c2.stroke(); }
+            if (soft && b === 0 && R(150) > .55) { c2.fillStyle = R(151) > .5 ? token('--vermilion') : paper; for (let f = 0; f < 4; f++) { c2.beginPath(); c2.arc(px + Math.cos(f * 1.57) * 2.2, py - 7 + Math.sin(f * 1.57) * 1.4, 1.3, 0, 7); c2.fill(); } c2.fillStyle = token('--toca-mustard'); c2.fillRect(px - .6, py - 7.6, 1.4, 1.4); }
             else { c2.fillStyle = rgb(rock, .85); c2.beginPath(); c2.ellipse(px, py, 2.2 + R(b + 130) * 2, 1.3 + R(b + 140), 0, 0, 7); c2.fill(); c2.strokeStyle = rgb(rock, .45); c2.lineWidth = .8; c2.stroke(); }
           }
           // The top's edges: lit on the two far sides, dark on the two near ones, so each block reads as its own.
@@ -434,7 +435,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)'), css = getComputedStyle(document.documentElement), ink = css.getPropertyValue('--ink').trim(), paper = css.getPropertyValue('--paper').trim(), water = css.getPropertyValue('--toca-water').trim(), vermilion = css.getPropertyValue('--vermilion').trim();
     let raf = 0, last = -Infinity, light: CanvasGradient | undefined;
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw); if (document.hidden || now - last < 1000 / ISO.fps) return; last = now;
+      raf = requestAnimationFrame(draw); if (document.hidden || now - last < 1000 / 60 - 2) return; const dt = Math.min(.1, (now - (Number.isFinite(last) ? last : now - 16)) / 1000); last = now; // every frame the screen offers, up to 60 (a 30-frame gate on a 60 Hz screen skipped two frames in three)
       const s = scene.current; if (!s) return; const time = reduce.matches ? 0 : now / 1000, p = player.current;
       walking.current = false;
       if (p && s.playerArt && !reveal && !paused) {
@@ -445,8 +446,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           if (!q || !from || walkBlocked(q)) return null;
           return passageBetween(from, q);
         };
-        let direction = keyboardDirection(keys.current);
-        const step = WALK_SPEED / ISO.fps;
+        let direction = keyboardDirection(keys.current, BLOCKS.on);
+        const step = WALK_SPEED * dt; // by the clock, not by the frame, so a slow frame never slows him
         let reach = Infinity; // when walking a route, never go further than the waypoint, so a step cannot carry him past it and back
         if (direction.x || direction.y) { p.route = []; stuck.current = 0; replans.current = 0; }
         else if (p.route.length) {

@@ -10,13 +10,15 @@ export interface MoveResult { point: WorldPoint; moving: boolean; passage: 'leve
 const length = (x: number, y: number) => Math.hypot(x, y);
 
 /** Screen-relative directions: the ground view is the 3/4 oblique one (x runs right, y runs down the screen), so up is up and right is right. */
-export function keyboardDirection(keys: ReadonlySet<string>): WorldPoint {
+/** `iso`: in the block view the keys are screen directions (W is up the screen, which is toward the back corner of the ground), not ground axes. */
+export function keyboardDirection(keys: ReadonlySet<string>, iso = false): WorldPoint {
   const has = (...names: string[]) => names.some(k => keys.has(k));
   let x = 0, y = 0;
   if (has('w', 'arrowup')) y -= 1;
   if (has('s', 'arrowdown')) y += 1;
   if (has('a', 'arrowleft')) x -= 1;
   if (has('d', 'arrowright')) x += 1;
+  if (iso) { const gx = x / 2 + y, gy = y - x / 2; x = gx; y = gy; }
   const n = length(x, y) || 1;
   return { x: x / n, y: y / n };
 }
