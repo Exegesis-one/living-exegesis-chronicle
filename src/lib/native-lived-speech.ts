@@ -11,6 +11,8 @@ import { gatherTelling } from './native-gather-testimony';
 import { pathTelling } from './native-path-testimony';
 import { hash } from './library';
 import { becauseOf, type Because } from './native-because';
+import { rootOf, makeupOf } from './native-biography';
+import { resentOf } from './native-psyche';
 import { needOf } from './native-motive';
 import { juvenile } from './native-grammar';
 import { leadingAct } from './work-route';
@@ -23,10 +25,10 @@ export function linkedSpeech(w: NativeCivilization, text: string, sourceIds: str
   const clean = cohereResponse(text), segments: AccountSegment[] = [];
   let plain = '', at = 0;
   while (at < clean.length) {
-    const hit = unique.find(n => clean.startsWith(n.text, at) && (at === 0 || !/[\p{L}\p{N}]/u.test(clean[at - 1] ?? '')) && !/[\p{L}\p{N}]/u.test(clean[at + n.text.length] ?? ''));
+    const hit = unique.find(n => clean.slice(at, at + n.text.length).toLowerCase() === n.text.toLowerCase() && (at === 0 || !/[\p{L}\p{N}]/u.test(clean[at - 1] ?? '')) && !/[\p{L}\p{N}]/u.test(clean[at + n.text.length] ?? ''));
     if (!hit) { plain += clean[at]; at++; continue; }
     if (plain) { segments.push({ text: plain }); plain = ''; }
-    segments.push(hit); at += hit.text.length;
+    segments.push({ ...hit, text: clean.slice(at, at + hit.text.length) }); at += hit.text.length;
   }
   if (plain) segments.push({ text: plain });
   return { text: clean, segments, sourceIds: [...new Set(sourceIds)] };
@@ -75,13 +77,13 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   const small = w.people.find(q => q.diedAt === undefined && q.parentIds?.includes(p.id) && juvenile(q, w.ticks));
   const need = needOf(w, p), mood = p.mood ?? 0, store = p.store ?? 1, pent = p.pent ?? {}, site = w.sites.find(x => x.id === p.siteId);
   // Each candidate is what she wants of you (ask), the record that left her wanting it (why, if one bears on her), and what pulls against it (but).
-  type Cand = { w: number; ask: string; why?: Because | undefined; but?: string; who?: NativePerson | undefined };
+  type Cand = { key?: 'food' | 'bond' | 'standing' | 'sore'; w: number; ask: string; why?: Because | undefined; but?: string; who?: NativePerson | undefined };
   const c: Cand[] = [{ w: 0.15, ask: 'You are welcome here. Ask what you will.' }];
-  if (need?.need === 'food') c.push({ w: 0.4 + 2 * need.u, ask: `If you have food to spare I would be glad of it, and I would not forget it`, why: becauseOf(w, p, 'food'), but: `we have little laid by${site ? ` at ${site.name}` : ''}` });
-  if (need?.need === 'bond') { const why = becauseOf(w, p, 'bond'); c.push({ w: 0.4 + 1.8 * need.u, ask: `Will you stay and talk a while?`, why, but: close ? `I have been missing ${close.q.name}` : 'few come by and the days are long', who: why?.who ?? close?.q }); }
-  if (need?.need === 'standing') c.push({ w: 0.4 + 1.5 * need.u, ask: 'I want it known that what I have done here was not nothing. Will you carry word of it?', why: becauseOf(w, p, 'standing') });
+  if (need?.need === 'food') c.push({ key: 'food', w: 0.4 + 2 * need.u, ask: `If you have food to spare I would be glad of it, and I would not forget it`, why: becauseOf(w, p, 'food'), but: `we have little laid by${site ? ` at ${site.name}` : ''}` });
+  if (need?.need === 'bond') { const why = becauseOf(w, p, 'bond'); c.push({ key: 'bond', w: 0.4 + 1.8 * need.u, ask: `Will you stay and talk a while?`, why, but: close ? `I have been missing ${close.q.name}` : 'few come by and the days are long', who: why?.who ?? close?.q }); }
+  if (need?.need === 'standing') c.push({ key: 'standing', w: 0.4 + 1.5 * need.u, ask: 'I want it known that what I have done here was not nothing. Will you carry word of it?', why: becauseOf(w, p, 'standing') });
   if (p.guilt) c.push({ w: 0.3 + 1.4 * c01(p.guilt), ask: 'I will not tell all of it, but I would have you know I am not at ease', why: becauseOf(w, p, 'guilt') });
-  if (sore) { const why = becauseOf(w, p, 'sore', sore.q); c.push({ w: 0.2 + 1.2 * c01(-sore.a / 5) + (why ? 0.3 : 0), ask: why ? 'If you come to know them, you should know that it has not been put right' : `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that`, why, who: sore.q }); }
+  if (sore) { const why = becauseOf(w, p, 'sore', sore.q); c.push({ key: 'sore', w: 0.2 + 1.2 * c01(-sore.a / 5) + (why ? 0.3 : 0), ask: why ? 'If you come to know them, you should know that it has not been put right' : `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that`, why, who: sore.q }); }
   if (pent['mate']) c.push({ w: 0.3 + 1.5 * c01(pent['mate']), ask: 'I have wanted someone to share a roof with, and have not found them', why: becauseOf(w, p, 'bond') });
   if (pent['goods']) c.push({ w: 0.3 + 1.5 * c01(pent['goods']), ask: 'I want more than I have laid by, and I do not yet see how to come by it', why: becauseOf(w, p, 'food') });
   if (pent['belong']) c.push({ w: 0.3 + 1.5 * c01(pent['belong']), ask: 'I want a place among these people that is truly mine', why: becauseOf(w, p, 'bond') });
@@ -91,9 +93,14 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   const act = leadingAct(p.work, p.id), went: Record<string, string> = { hunt: 'The hunting has gone well', gather: 'The gathering has been good', forage: 'The gathering has been good', fish: 'The water has given well', boat: 'The water has given well', make: 'What I have been making has come out well', build: 'What I have been building has stood', keep: 'The keeping has gone well', serve: 'The hearth has been full', lead: 'People have listened to me lately', trade: 'The trading has gone well' };
   if (mood > 0.6 && store >= 0.5) c.push({ w: 0.3 + 0.35 * mood, ask: `${went[act] ?? 'It has been a good season'}, and I am glad of company. Eat with us, if you will` });
   if (mood < -0.2) c.push({ w: 0.3 + 1.2 * -mood, ask: 'I have not been myself. The days weigh on me, and I do not know what to ask of them' });
+  const mk = makeupOf(w, p);
+  if (mk.wary || mk.orphaned) { const r = rootOf(w, p, 'bond'); if (r) c.push({ key: 'bond', w: 0.35 + (mk.orphaned ? 0.2 : 0), ask: mk.wary ? 'Forgive me if I watch you a while before I say more' : 'Stay a little, if you can spare it', why: { text: r.text, ids: r.ids } }); }
+  if (mk.grudge && !sore) { const g = mk.grudge.other, d = becauseOf(w, p, 'sore', g); c.push({ w: 0.2 + Math.min(0.45, 2 * resentOf(p)), ask: `If you meet ${g.name}, you should know I have not forgiven that`, who: g, why: d ?? { text: mk.grudge.why ? `When ${mk.grudge.why} I blamed ${g.name}` : `${g.name} wronged me, and I have not let it go`, ids: [mk.grudge.id], who: g } }); }
+  if (mk.hungerScar && need?.need !== 'food') { const r = rootOf(w, p, 'food'); if (r) c.push({ key: 'food', w: 0.4, ask: 'Do not waste food near me. Eat what you are given here', why: { text: r.text, ids: r.ids } }); }
   const ranked = [...c].sort((a, b) => b.w - a.w), top = ranked[0]!, second = ranked.find(x => x !== top && x.w >= 0.6 * top.w && x.ask !== top.ask);
   const ids = [`want:now:${p.id}`], parts: string[] = [], end = (t: string) => /[.?!]$/.test(t) ? t : `${t}.`, cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
   // The cause first, as a person gives a reason: what happened, then what it left her with, then what she asks.
+  const root = top.key ? rootOf(w, p, top.key) : undefined; if (root && root.text !== top.why?.text) { ids.push(...root.ids); parts.push(end(cap(root.text))); }
   if (top.why) { ids.push(...top.why.ids); parts.push(end(cap(top.why.text) + (top.but ? `; ${top.but}` : ''))); }
   else if (top.but) parts.push(end(cap(top.but)));
   parts.push(end(cap(top.ask)));
