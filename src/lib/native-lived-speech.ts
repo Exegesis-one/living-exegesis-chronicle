@@ -10,6 +10,7 @@ import { huntTelling } from './native-hunt-testimony';
 import { gatherTelling } from './native-gather-testimony';
 import { pathTelling } from './native-path-testimony';
 import { hash } from './library';
+import { wordsOf } from './native-thing-names';
 import { becauseOf, type Because } from './native-because';
 import { rootOf, makeupOf } from './native-biography';
 import { resentOf } from './native-psyche';
@@ -21,7 +22,8 @@ import { leadingAct } from './work-route';
 export interface LivedSpeech { segments: AccountSegment[]; text: string; sourceIds: string[] }
 /** Match whole names longest-first; duplicate labels stay plain rather than guessing an identity. */
 export function linkedSpeech(w: NativeCivilization, text: string, sourceIds: string[], extra: { text: string; target: string }[] = []): LivedSpeech {
-  const names = [...w.people.map(p => ({ text: p.name, target: p.id })), ...w.sites.map(s => ({ text: s.name, target: s.ecologyId })), ...extra].filter(n => n.text.length > 1);
+  const words = sourceIds.filter(i => i.startsWith('life:')).flatMap(i => wordsOf(w, i).map(t => ({ text: t, target: i })));
+  const names = [...w.people.map(p => ({ text: p.name, target: p.id })), ...words, ...w.sites.map(s => ({ text: s.name, target: s.ecologyId })), ...extra].filter(n => n.text.length > 1);
   const unique = names.filter(n => !names.some(o => o.text === n.text && o.target !== n.target)).sort((a, b) => b.text.length - a.text.length);
   const clean = cohereResponse(text), segments: AccountSegment[] = [];
   let plain = '', at = 0;

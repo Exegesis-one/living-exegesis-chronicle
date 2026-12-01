@@ -3,7 +3,7 @@
 // Nothing here is invented: each sentence is read from parents, bonds, wounds, grievances, contacts or deaths, and says only what that record bears. The makeup (trust, grudge, dread of want)
 // is stated together with the event that made it, so a want can be told as a consequence.
 import type { NativeCivilization, NativePerson } from './native-civilization';
-import { nativeConcepts } from './native-civilization';
+import { thing } from './native-thing-names';
 import { attachOf, resentOf } from './native-psyche';
 import { LEARNING_PERIOD } from './native-power';
 
@@ -22,8 +22,8 @@ function woundPhrase(w: NativeCivilization, p: NativePerson, ref: string, said?:
   if (c === 'the hunt') return { text: 'the hunt failed us', hunger: 'the hunt' };
   if (c === 'foul water') return { text: 'the water went bad', hunger: undefined as unknown as string };
   if (c === 'exposure') { const o = said?.startsWith('person:') ? by(w, said.slice(7)) : undefined; return { text: o ? `${o.name} left me out in the weather` : 'the cold and wet found me with no cover' }; }
-  if (c.startsWith('food:')) { const t = (nativeConcepts(w).get(c.slice(5))?.describe ?? 'what there was'); return { text: `we ran short and what I could get was ${t}`, hunger: t }; }
-  if (c.startsWith('life:')) { const t = (nativeConcepts(w).get(c)?.describe ?? 'something I ate'); return { text: `${t} made me ill` }; }
+  if (c.startsWith('food:')) { const t = thing(w, p, c.slice(5)); return { text: `we ran short and what I could get was ${t}`, hunger: t }; }
+  if (c.startsWith('life:')) { const t = thing(w, p, c); return { text: `${t} made me ill` }; }
   if (c.startsWith('person:')) { const o = by(w, c.slice(7)); return { text: o ? `${o.name} hurt me` : 'someone hurt me' }; }
   return { text: 'something went badly wrong' };
 }

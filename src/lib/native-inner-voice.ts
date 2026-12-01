@@ -4,11 +4,11 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { nativeConcepts } from './native-civilization';
 import { lensOf } from './native-inner';
 import { hash } from './library';
+import { thing, nameHistory } from './native-thing-names';
 import type { Pursuit } from './native-pursuit';
 
 const by = (w: NativeCivilization, id?: string) => id ? w.people.find(q => q.id === id) : undefined;
 const jit = (w: NativeCivilization, p: NativePerson, k: string) => (hash(`${w.descent.seed}:${p.id}:inner:${k}`) % 1000) / 1000;
-const thing = (w: NativeCivilization, id: string) => nativeConcepts(w).get(id)?.describe ?? 'something I have no word for';
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 const ago = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / 960); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
 const USE: Record<string, string> = { pole: 'the pole', vessel: 'the vessel', venom: 'the poison', hide: 'the hide', cord: 'the cord', dye: 'the dye', cover: 'the covering', blade: 'the blade' };
@@ -34,11 +34,11 @@ export function innerPursuits(w: NativeCivilization, p: NativePerson): Pursuit[]
   const rr = [...rec].sort((a, b) => b[1] - a[1])[0];
   if (rr && rr[1] >= 2) { const m = /telling:contact:\d+:(contact:\d+):(.+)$/.exec(rr[0]), c = m ? ep.get(m[1]!) : undefined, teller = by(w, m?.[2]);
     out.push({ kind: 'rehearse', w: 0.45 + 0.1 * Math.min(6, rr[1]) + 0.5 * lens.retention + 0.3 * jit(w, p, 'rec'), ids: [rr[0], ...(c ? [c.id] : [])], ...(teller ? { who: teller.id } : {}),
-      say: `I keep going back over ${teller ? `what ${teller.name} told me` : 'a telling I was given'}${c ? ` of ${thing(w, c.referent)}` : ''}, ${times(rr[1])} now, because what is not gone over is lost or comes back wrong`, ask: 'Tell it to me as you have it, so I can see whether mine has changed', lineage: { text: `${teller ? `${teller.name} gave it to me` : 'It was given to me'}${c ? `, and it was about ${thing(w, c.referent)}` : ''}. Each time I go over it I am afraid I will lose the reason it was told.`, ids: [rr[0]] } }); }
+      say: `I keep going back over ${teller ? `what ${teller.name} told me` : 'a telling I was given'}${c ? ` of ${thing(w, p, c.referent)}` : ''}, ${times(rr[1])} now, because what is not gone over is lost or comes back wrong`, ask: 'Tell it to me as you have it, so I can see whether mine has changed', lineage: { text: `${teller ? `${teller.name} gave it to me` : 'It was given to me'}${c ? `, and it was about ${thing(w, p, c.referent)}` : ''}. Each time I go over it I am afraid I will lose the reason it was told.`, ids: [rr[0]] } }); }
   // 4. A craft she has let go.
   const lap = ev.filter(e => e.kind === 'lapse' && e.ref?.startsWith('skill:')).at(-1);
   if (lap) { const m = /^skill:use:(life:\d+):([a-z]+):(site:\d+)/.exec(lap.ref!);
-    if (m) out.push({ kind: 'lapsed', w: 0.5 + 0.4 * lens.reflexivity + 0.3 * jit(w, p, 'lap'), ids: [lap.id, m[1]!], say: `I used to have ${USE[m[2]!] ?? `the ${m[2]}`} of ${thing(w, m[1]!)}, and I let it go unused until I lost the hand for it, and I mean to get it back`, ask: 'If you have the way of it, show me again', lineage: { text: `I lost it ${ago(w, lap.tick)}, and I have not been easy since.`, ids: [lap.id] } }); }
+    if (m) out.push({ kind: 'lapsed', w: 0.5 + 0.4 * lens.reflexivity + 0.3 * jit(w, p, 'lap'), ids: [lap.id, m[1]!], say: `I used to have ${USE[m[2]!] ?? `the ${m[2]}`} of ${thing(w, p, m[1]!)}, and I let it go unused until I lost the hand for it, and I mean to get it back`, ask: 'If you have the way of it, show me again', lineage: { text: `I lost it ${ago(w, lap.tick)}, and I have not been easy since.`, ids: [lap.id] } }); }
   // 5. A wound she turns over.
   const br = ev.filter(e => e.kind === 'brood').at(-1);
   if (br) out.push({ kind: 'brood', w: 0.6 + 0.3 * jit(w, p, 'brood'), ids: [br.id, ...(br.ref ? [br.ref] : [])], say: 'There is a hurt I turn over when I am alone, and the less safe I feel the more I do', ask: 'Stay a while, and speak of anything else', lineage: { text: `It was ${ago(w, br.tick)} that I last went back over it.`, ids: [br.id] } });
