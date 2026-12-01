@@ -7,6 +7,7 @@ import { deriveGlossProfile, glossText } from '@/lib/native-gloss';
 import type { AccountSegment, NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import type { PlayNote } from '@/lib/play-notebook';
 import { TELLING } from '@/lib/native-testimony';
+import { practiceLines } from '@/lib/practice-lineage';
 
 // In play, people tell it freely and hold it true as told; doubt is for a later reading.
 TELLING.free = true;
@@ -43,6 +44,7 @@ export function PlayConversation({ world, person, onClose, onNote }: {
       title: person.name, text, tick: world.ticks, sourceIds });
   }, [noteId, text, world.lite, world.talkable, world.ticks, person.id, person.name, target, onNote, sourceIds.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const practices = useMemo(() => practiceLines(world, person), [world, person]);
   const ask = (id: string) => { setPath(old => [...old, id]); setVariant(0); };
   return <section role="dialog" aria-modal="true" aria-label={`Conversation with ${person.name}`} className="play-encounter">
     <header className="play-encounter-heading"><h2>{say(person.name)}</h2><Button variant="ghost" size="icon" aria-label={`Leave ${person.name}`} onClick={onClose}><X /></Button></header>
@@ -53,6 +55,15 @@ export function PlayConversation({ world, person, onClose, onNote }: {
           ? <Fragment key={index}>{before}<button type="button" className="native-askable" onClick={() => ask(segment.target!)}>{words}</button>{after}</Fragment>
           : <Fragment key={index}>{shown}</Fragment>;
       })}</p>
+      {!target && practices.length > 0 && <section className="play-practices" aria-label={`What ${say(person.name)} knows how to do`}>
+        <h3>Ways they hold</h3>
+        <ul>{practices.map(l => <li key={l.id}>
+          <strong>{say(l.name)}</strong>
+          {l.from && <> — taught from {say(l.from.name)}{l.from.holder && <> ({say(l.from.holder)})</>}</>}
+          {l.mix && <>; joined with {say(l.mix.name)}{l.mix.holder && <> from {say(l.mix.holder)}</>}</>}
+          {l.far && <>; learned from {say(l.far.person)}{l.far.place && <> of {say(l.far.place)}</>}</>}
+        </li>)}</ul>
+      </section>}
       <p className="play-note-status">What you hear is kept in your notebook.</p>
       <div className="play-encounter-actions">
         {path.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setPath(old => old.slice(0, -1)); setVariant(0); }}><ArrowLeft /> Back</Button>}
