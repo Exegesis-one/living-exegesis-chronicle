@@ -8,8 +8,9 @@ import { makeupOf, type Chapter } from './native-biography';
 import { leadingAct } from './work-route';
 import { juvenile } from './native-grammar';
 import { hash } from './library';
+import { innerPursuits } from './native-inner-voice';
 
-export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
+export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead' | 'opinion' | 'dread' | 'hope' | 'rehearse' | 'lapsed' | 'brood'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
 const YEAR = 960;
 const by = (w: NativeCivilization, id: string) => w.people.find(q => q.id === id);
 const site = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
@@ -64,6 +65,9 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
   // 7. She leads others.
   const lead = (w.followings ?? []).find(f => f.leader === p.id);
   if (lead) out.push({ kind: 'lead', w: 0.9 + 0.3 * jit(w, p, 'lead'), ids: [lead.id], say: `${Object.keys(lead.followers).length} follow me in ${lead.call} at ${site(w, lead.siteId)}, and I do not want to lead them wrong`, ask: 'If you have seen it done better, tell me', lineage: { text: `They began to follow ${yearsAgo(w, lead.since)}, and I have not put it down.`, ids: [lead.id] } });
-  return out.sort((a, b) => b.w - a.w);
+  out.push(...innerPursuits(w, p));
+  // One of each kind, the strongest; craft is common to all of them, so it counts for less against what is rare in a life.
+  const best = new Map<string, Pursuit>(); for (const x of out) { const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
+  return [...best.values()].sort((a, b) => b.w - a.w);
 }
 const yearsAgo = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / YEAR); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
