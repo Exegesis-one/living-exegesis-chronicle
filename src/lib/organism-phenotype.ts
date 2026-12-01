@@ -1,3 +1,4 @@
+import { earthActive } from './native-earth';
 // What each lineage in a world's tree is like to look at, smell and harvest. Read-time and deterministic: nothing is saved, nothing is
 // assigned to a species by hand. Every character starts in this world's own first cell (the ancestor that the host and organelle gene
 // sets made, `origin.ancestor`) and is walked down the tree: a child keeps its parent's state unless a change comes up, and a change is
@@ -134,7 +135,7 @@ export function rootPhenotypeOf(w: PhenotypeWorld): Phenotype {
   const a = w.descent.origin.ancestor, pav = w.descent.pav, sd = w.descent.seed;
   const s = {} as Record<Char, string>; for (const ch of CHARS) s[ch] = STATES[ch][0];
   s.support = (a?.boundary.flexibility ?? 0.4) > 0.5 ? 'soft' : 'fibrous'; s.surface = (a?.boundary.retention ?? 0.5) > 0.65 ? 'crusted' : 'smooth'; s.form = 'film'; s.cycle = 'brief';
-  return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
+  return { id: a?.id ?? 'cell', niche: 'microbe', s, window: 0.3 + 0.4 * u(sd, 'root:win'), length: 0.00002, eyes: 0, limbs: 0, novel: [], palette: PALETTE[earthActive() ? 'high-periodic' : pav.energyFlux] ?? PALETTE['high-periodic']!, chem: undefined };
 }
 /** Grow one body from a genome (its lineage's, or a local variety's), starting from the parent's states. */
 function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype, gap = 0): Phenotype {
