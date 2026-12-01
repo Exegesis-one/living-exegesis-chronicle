@@ -27,7 +27,7 @@ import { SETTLEMENT_ZOOM, FRAME_SPAN } from '@/lib/settlement-opening';
 import { sceneReferent } from './scene-inquiry';
 import { addPigmentStops, pigmentCss, pigmentTone } from '@/lib/color-gradation';
 import { alongRoute, errandOf, errandRoute, leadingAct } from '@/lib/work-route';
-import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRoute, type ExplorationRef, type ExplorationState, type WorldPoint } from '@/lib/player-navigation';
+import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRoute, type ExplorationRef, type ExplorationState, type WorldPoint, walkBlocked } from '@/lib/player-navigation';
 import type { TerritoryViewProps } from './TerritoryView';
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -80,7 +80,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
-  const walkCb = useRef(onWalk); walkCb.current = onWalk; const lastClick = useRef<{ t: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
+  const walkCb = useRef(onWalk); walkCb.current = onWalk; const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
   const selected = useRef(personId); selected.current = personId;
   const seed = world?.descent.seed ?? hint ?? 0;
   const layersShown = reveal ?? FULL_REVEAL;
@@ -378,7 +378,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           if (x < 0 || y < 0 || x >= map.w * s.t.S || y >= map.h * s.t.S) return null;
           const lx = x - s.t.x0 * s.t.S, ly = y - s.t.y0 * s.t.S, fromX = p.gx - s.t.x0 * s.t.S, fromY = p.gz - s.t.y0 * s.t.S;
           const q = s.grid.get(`${Math.floor(lx / ISO.stride)}:${Math.floor(ly / ISO.stride)}`), from = s.grid.get(`${Math.floor(fromX / ISO.stride)}:${Math.floor(fromY / ISO.stride)}`);
-          if (!q || !from || Number.isFinite(q.water)) return null;
+          if (!q || !from || walkBlocked(q)) return null;
           return passageBetween(from, q);
         };
         let direction = keyboardDirection(keys.current);
@@ -477,9 +477,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const r = e.currentTarget.getBoundingClientRect(), c = camera.current, x = (e.clientX - r.left - c.x) / c.zoom, y = (e.clientY - r.top - c.y) / c.zoom;
         const hits = targets.current.filter(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), hit = hits.find(q => q.person) ?? hits.at(-1);
         if (walkFirst) {
-          // One click walks to the spot (the foot of whatever is there); a second click on it straight after investigates it instead. Any click also closes what is open.
-          const now = performance.now(), last = lastClick.current, dbl = !!last && now - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 16; lastClick.current = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
-          if (dbl && hit) { if (player.current) player.current.route = []; if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); return; }
+          // One click walks to the spot (the foot of whatever is there); right-click investigates it. Any click also closes what is open.
+          if (e.button === 2) { if (hit) { if (player.current) player.current.route = []; if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); } return; }
           walkCb.current?.(); const aim = hit ? { x: hit.x + hit.w / 2, y: hit.y + hit.h * 0.92 } : { x, y };
           const ground = groundAtPoint(scene.current?.tiles ?? [], aim.x, aim.y, layersShown.land) ?? groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground); return;
         }
@@ -488,6 +487,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (hit) { onInquire?.(hit.id); return; }
         const ground = groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground);
       }}
+      onContextMenu={e => { if (walkFirst) e.preventDefault(); }}
       onPointerCancel={() => { tap.current = null; }}>
       <canvas ref={cv} tabIndex={reveal ? undefined : 0} aria-label={reveal ? 'Illustrated isometric territory' : 'Walkable isometric world. Click ground or use WASD and arrow keys to walk.'} className="absolute inset-0 h-full w-full outline-none" />
       {(!ready || shifting.current) && <span role="status" className="absolute bottom-4 left-4 bg-background/85 px-2 py-1 text-sm text-foreground">{error ? 'This ground could not be drawn.' : shifting.current ? 'The next ground is taking shape…' : 'Shaping this ground…'}</span>}

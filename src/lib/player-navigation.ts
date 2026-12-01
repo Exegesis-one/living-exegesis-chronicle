@@ -8,7 +8,6 @@ export interface ExplorationRef { current: ExplorationState | null }
 export interface MoveResult { point: WorldPoint; moving: boolean; passage: 'level' | 'ramp' | 'steps' | 'climb' }
 
 const length = (x: number, y: number) => Math.hypot(x, y);
-const keyOf = (i: number, j: number) => `${i}:${j}`;
 
 /** Screen-relative directions: the ground view is the 3/4 oblique one (x runs right, y runs down the screen), so up is up and right is right. */
 export function keyboardDirection(keys: ReadonlySet<string>): WorldPoint {
@@ -48,7 +47,7 @@ export function moveOnGround(start: WorldPoint, direction: WorldPoint, distance:
 export function nearestDry(tiles: readonly IsoTile[], point: WorldPoint): IsoTile | undefined {
   let best: IsoTile | undefined, score = Infinity;
   for (const q of tiles) {
-    if (Number.isFinite(q.water)) continue;
+    if (walkBlocked(q)) continue;
     const d = (q.gx + ISO.stride / 2 - point.x) ** 2 + (q.gz + ISO.stride / 2 - point.y) ** 2;
     if (d < score) { best = q; score = d; }
   }
@@ -58,47 +57,38 @@ export function nearestDry(tiles: readonly IsoTile[], point: WorldPoint): IsoTil
 /** Bounded A* over the real displayed ground. People may use ramps, steps and
  * climb cliff faces; water remains impassable. The path is presentation-local
  * navigation and never writes a journey, building or other historical record. */
+/** Water the walker cannot cross: the sea and lakes. A stream or river channel is waded (slowly, by the route's cost). */
+export const walkBlocked = (q: { water: number; river: boolean }) => Number.isFinite(q.water) && !q.river;
+const gridOf = new WeakMap<readonly IsoTile[], Map<number, IsoTile>>();
+const numKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
 export function walkingRoute(tiles: readonly IsoTile[], start: WorldPoint, end: WorldPoint): WorldPoint[] {
-  const grid = new Map(tiles.map(q => [keyOf(q.i, q.j), q]));
+  let grid = gridOf.get(tiles); if (!grid) { grid = new Map(tiles.map(q => [numKey(q.i, q.j), q])); gridOf.set(tiles, grid); }
   const a = nearestDry(tiles, start), b = nearestDry(tiles, end);
   if (!a || !b) return [];
-  if (a === b) return Number.isFinite(a.water) ? [] : [{ x: Math.max(a.gx, Math.min(a.gx + ISO.stride, end.x)), y: Math.max(a.gz, Math.min(a.gz + ISO.stride, end.y)) }];
-  const open = new Set<string>([keyOf(a.i, a.j)]), came = new Map<string, string>();
-  const g = new Map<string, number>([[keyOf(a.i, a.j), 0]]), f = new Map<string, number>();
-  const heuristic = (q: IsoTile) => Math.abs(q.i - b.i) + Math.abs(q.j - b.j);
-  f.set(keyOf(a.i, a.j), heuristic(a));
+  if (a === b) return walkBlocked(a) ? [] : [{ x: Math.max(a.gx, Math.min(a.gx + ISO.stride, end.x)), y: Math.max(a.gz, Math.min(a.gz + ISO.stride, end.y)) }];
+  // A* with a binary heap (a scene holds some 28,000 tiles; scanning the open set each step froze the page on rugged ground).
+  const heap: [number, number][] = [], push = (f: number, id: number) => { heap.push([f, id]); let k = heap.length - 1; while (k > 0) { const up = (k - 1) >> 1; if (heap[up]![0] <= heap[k]![0]) break; [heap[up], heap[k]] = [heap[k]!, heap[up]!]; k = up; } };
+  const pop = () => { const top = heap[0]!, last = heap.pop()!; if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l]![0] < heap[m]![0]) m = l; if (r < heap.length && heap[r]![0] < heap[m]![0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k]!, heap[m]!]; k = m; } } return top; };
+  const g = new Map<number, number>(), came = new Map<number, number>(), heuristic = (q: IsoTile) => Math.abs(q.i - b.i) + Math.abs(q.j - b.j);
   const cost = (way: ReturnType<typeof passageBetween>) => way === 'level' ? 1 : way === 'ramp' ? 1.15 : way === 'steps' ? 1.8 : 3;
-  while (open.size) {
-    let current: IsoTile | undefined, best = Infinity;
-    for (const id of open) {
-      const q = grid.get(id), score = f.get(id) ?? Infinity;
-      if (q && score < best) { current = q; best = score; }
-    }
-    if (!current) break;
-    const id = keyOf(current.i, current.j);
-    if (current === b) {
-      const cells = [current];
-      let cursor = id;
-      while (came.has(cursor)) {
-        cursor = came.get(cursor)!;
-        const q = grid.get(cursor); if (!q) break;
-        cells.push(q);
-      }
+  const aId = numKey(a.i, a.j), bId = numKey(b.i, b.j); g.set(aId, 0); push(heuristic(a), aId);
+  while (heap.length) {
+    const [fc, id] = pop(), current = grid.get(id); if (!current) continue;
+    if (fc > (g.get(id) ?? Infinity) + heuristic(current) + 1e-9) continue; // a stale entry
+    if (id === bId) {
+      const cells = [current]; let cursor = id;
+      while (came.has(cursor)) { cursor = came.get(cursor)!; const q = grid.get(cursor); if (!q) break; cells.push(q); }
       cells.reverse();
       const points = cells.slice(1).map(q => ({ x: q.gx + ISO.stride / 2, y: q.gz + ISO.stride / 2 }));
-      if (points.length) points[points.length - 1] = {
-        x: Math.max(b.gx, Math.min(b.gx + ISO.stride, end.x)),
-        y: Math.max(b.gz, Math.min(b.gz + ISO.stride, end.y)),
-      };
+      if (points.length) points[points.length - 1] = { x: Math.max(b.gx, Math.min(b.gx + ISO.stride, end.x)), y: Math.max(b.gz, Math.min(b.gz + ISO.stride, end.y)) };
       return points;
     }
-    open.delete(id);
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const next = grid.get(keyOf(current.i + di, current.j + dj));
-      if (!next || Number.isFinite(next.water)) continue;
-      const nid = keyOf(next.i, next.j), tentative = (g.get(id) ?? Infinity) + cost(passageBetween(current, next));
+      const next = grid.get(numKey(current.i + di, current.j + dj));
+      if (!next || walkBlocked(next)) continue;
+      const nid = numKey(next.i, next.j), tentative = (g.get(id) ?? Infinity) + cost(passageBetween(current, next)) + (Number.isFinite(next.water) ? 3 : 0);
       if (tentative >= (g.get(nid) ?? Infinity)) continue;
-      came.set(nid, id); g.set(nid, tentative); f.set(nid, tentative + heuristic(next)); open.add(nid);
+      came.set(nid, id); g.set(nid, tentative); push(tentative + heuristic(next), nid);
     }
   }
   return [];
