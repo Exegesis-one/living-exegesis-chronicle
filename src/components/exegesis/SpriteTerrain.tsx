@@ -26,7 +26,8 @@ import { COL, drawPlaces } from './IsoTerrain';
 import { SETTLEMENT_ZOOM, FRAME_SPAN } from '@/lib/settlement-opening';
 import { sceneReferent } from './scene-inquiry';
 import { addPigmentStops, pigmentCss, pigmentTone } from '@/lib/color-gradation';
-import { alongRoute, errandOf, errandRoute, leadingAct } from '@/lib/work-route';
+import { leadingAct } from '@/lib/work-route';
+import { alongSchedule, scheduleOf, type Leg, type Doing } from '@/lib/day-schedule';
 import { groundAtPoint, keyboardDirection, moveOnGround, nearestDry, walkingRoute, type ExplorationRef, type ExplorationState, type WorldPoint, walkBlocked } from '@/lib/player-navigation';
 import type { TerritoryViewProps } from './TerritoryView';
 
@@ -34,7 +35,7 @@ type Box = { x: number; y: number; w: number; h: number };
 type Raster = { image: HTMLCanvasElement; x: number; y: number; w: number; h: number };
 type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; /** a picture already made and shared (the tile kit), so no canvas is built for this layer */ ready?: Raster; /** names a picture that depends on nothing but this text, so it is made once and reused wherever and whenever the same thing is drawn again (neighbouring screens share most of their plants) */ key?: string; id?: string; kind?: 'thing' | 'place'; waterTile?: IsoTile };
 type CachedLayer = Omit<Layer, 'paint' | 'ready'> & { image: HTMLCanvasElement };
-type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[]; route?: WorldPoint[]; home?: WorldPoint };
+type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[]; legs?: Leg[]; home?: WorldPoint };
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
 type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layers: CachedLayer[]; walkers: Walker[]; playerArt?: PlayerArt; box: Box; ground: (x: number, z: number) => number; point: (x: number, z: number) => [number, number] };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -42,6 +43,16 @@ const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
 /** Block view on unless the address says blocks=0 (the older flat-topped view). */
 if (typeof location !== 'undefined') BLOCKS.on = !/[?&]blocks=0\b/.test(location.search);
+/** A small mark over someone who has stopped to do something, so what they are at can be read: tools (work), a flame (cooking), two heads (calling on someone), a heart (family). */
+function paintDoing(ctx: CanvasRenderingContext2D, doing: Doing, x: number, y: number, paper: string, ink: string, red: string) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.7, 1.7); ctx.translate(-x, -y); ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(x, y - 5, 7, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = doing === 'cook' ? '#e07a1f' : red; ctx.strokeStyle = ink; ctx.lineWidth = 1;
+  if (doing === 'cook') { ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.quadraticCurveTo(x + 4.5, y - 6, x + 2, y - 2); ctx.quadraticCurveTo(x, y - 3.5, x - 2, y - 2); ctx.quadraticCurveTo(x - 4.5, y - 6, x, y - 11); ctx.fill(); ctx.stroke(); }
+  else if (doing === 'family') { ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.bezierCurveTo(x - 6, y - 6, x - 3, y - 11, x, y - 8); ctx.bezierCurveTo(x + 3, y - 11, x + 6, y - 6, x, y - 2); ctx.fill(); ctx.stroke(); }
+  else if (doing === 'visit') { for (const dx of [-2.6, 2.6]) { ctx.beginPath(); ctx.arc(x + dx, y - 7, 1.8, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x + dx, y - 3, 2.4, Math.PI, 0); ctx.fill(); } }
+  else { ctx.beginPath(); ctx.moveTo(x - 3.5, y - 2); ctx.lineTo(x + 3, y - 9); ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 1, y - 10); ctx.lineTo(x + 5, y - 8); ctx.lineTo(x + 3, y - 6); ctx.fill(); }
+  ctx.restore();
+}
 const depthOf = (gx: number, gz: number) => BLOCKS.on ? (gx + gz) / ISO.stride : gz / ISO.stride;
 const diamond = (x: number, y: number, pad = 0) => { const p = new Path2D(); if (BLOCKS.on) { p.moveTo(x, y - BLOCK.hh - pad); p.lineTo(x + BLOCK.hw + pad * 2, y); p.lineTo(x, y + BLOCK.hh + pad); p.lineTo(x - BLOCK.hw - pad * 2, y); p.closePath(); return p; } p.roundRect(x - VIEW.tile / 2 - pad, y - VIEW.depth / 2 - pad, VIEW.tile + pad * 2, VIEW.depth + pad * 2, 3); return p; };
 const phaseOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 * Math.PI * 2; };
@@ -84,7 +95,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
   const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
-  const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
+  const lastSeen = useRef(new Map<string, { x: number; flip: boolean }>()), targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
   const walkCb = useRef(onWalk); walkCb.current = onWalk; const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
   const selected = useRef(personId); selected.current = personId;
   const seed = world?.descent.seed ?? hint ?? 0;
@@ -365,14 +376,16 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: depthOf(gx, gz) + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
     }
     const counts = new Map<string, number>();
+    // Where each resident's door is, so a round can call on someone.
+    const doors = new Map<string, WorldPoint>(); for (const f of folk) { const at = tile(f); if (f.plate && at.gx >= 0 && at.gz >= 0 && at.gx < terrain.n && at.gz < terrain.n) doors.set(f.id, { x: at.gx, y: at.gz }); }
     if (layersShown.settle > 0) for (const f of folk) {
       if (performance.now() > deadline) yield;
       if (!f.plate) continue; const at = tile(f); if (at.gx < 0 || at.gz < 0 || at.gx >= terrain.n || at.gz >= terrain.n) continue;
       const key = `${f.tx}:${f.ty}`, count = counts.get(key) ?? 0; counts.set(key, count + 1);
       const gx = at.gx + (count % 4 - 1.5) * 2, gz = at.gz + 2 + Math.floor(count / 4) * 2;
       const frames = chunky(personSprites(f.plate)), aspect = frames[0]?.aspect ?? 1;
-      const act = leadingAct(world?.people.find(p => p.id === f.id)?.work, f.id), route = errandRoute(tiles, { x: gx, y: gz }, errandOf(act), phaseOf(`${f.id}:errand`) / 6.2832);
-      walkers.push({ id: f.id, person: true, gx, gz, height: Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)) * layersShown.settle, phase: phaseOf(f.id), frames, route, home: { x: gx, y: gz } });
+      const person = world?.people.find(p => p.id === f.id), legs = world && person ? scheduleOf(world, person, tiles, { x: gx, y: gz }, doors) : [];
+      walkers.push({ id: f.id, person: true, gx, gz, height: Math.min(38 + 12 * (f.app?.grown ?? 1), 64 / Math.max(.1, aspect)) * layersShown.settle, phase: phaseOf(f.id), frames, legs, home: { x: gx, y: gz } });
     }
     let playerArt: PlayerArt | undefined;
     if (world && !reveal && layersShown.settle > 0) {
@@ -486,19 +499,22 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (destination) { const [x, y] = s.point(destination.x - s.t.x0 * s.t.S, destination.y - s.t.y0 * s.t.S); ctx.strokeStyle = vermilion; ctx.lineWidth = 1; ctx.globalAlpha = .75; ctx.stroke(diamond(x, y, -ISO.width * .22)); ctx.globalAlpha = 1; }
       }
       targets.current = [];
-      type DrawWalker = { id: string; person: boolean; x: number; y: number; gx: number; gz: number; height: number; depth: number; sprite: Sprite; controlled: boolean };
+      type DrawWalker = { doing: Doing; flip: boolean; id: string; person: boolean; x: number; y: number; gx: number; gz: number; height: number; depth: number; sprite: Sprite; controlled: boolean };
       const moving: DrawWalker[] = s.walkers.flatMap(w => {
         const height = w.height, start = s.grid.get(`${Math.floor(w.gx / ISO.stride)}:${Math.floor(w.gz / ISO.stride)}`), swimming = !w.person && Number.isFinite(start?.water), allowed = (x: number, z: number) => {
           const q = s.grid.get(`${Math.floor(x / ISO.stride)}:${Math.floor(z / ISO.stride)}`); if (!q || Number.isFinite(q.water) !== swimming || !start) return false;
           const way = passageBetween(start, q); return way === 'level' || way === 'ramp' || (w.person && way === 'steps');
         };
-        const [gx, gz, working] = w.route?.length && w.home ? alongRoute(w.home, w.route, time, w.phase) : [...spriteStep(w.gx, w.gz, time, w.phase, allowed), false] as [number, number, boolean], [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * (working ? 1.5 : 4) + w.phase) % w.frames.length] ?? w.frames[0];
-        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: depthOf(gx, gz), sprite, controlled: false }] : [];
+        const [gx, gz, doing] = w.legs?.length && w.home ? alongSchedule(w.home, w.legs, time, w.phase) : [...spriteStep(w.gx, w.gz, time, w.phase, allowed), 'walk'] as [number, number, Doing], [x, y] = s.point(gx, gz);
+        // Turned the way he goes on the screen (the figures are drawn front-on, so a leftward walker is mirrored), and held there while he stands.
+        const seen = lastSeen.current.get(w.id), dx = seen ? x - seen.x : 0, flip = Math.abs(dx) > .02 ? dx < 0 : seen?.flip ?? false; lastSeen.current.set(w.id, { x, flip });
+        const dwelling = doing !== 'walk' && doing !== 'rest', sprite = doing === 'rest' ? w.frames[0] : w.frames[Math.floor(time * (dwelling ? 1.5 : 4) + w.phase) % w.frames.length] ?? w.frames[0];
+        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: depthOf(gx, gz), sprite, controlled: false, doing, flip }] : [];
       });
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
         const turned = facingFrames(heading.current), sprite = turned[walking.current ? (Math.floor(stride.current / STRIDE) % 2 ? 1 : 3) : 0] ?? art.frames[0];
-        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: depthOf(gx, gz) + .01, sprite, controlled: true });
+        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: depthOf(gx, gz) + .01, sprite, controlled: true, doing: walking.current ? 'walk' : 'rest', flip: false });
       }
       moving.sort((a, b) => a.depth - b.depth);
       const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
@@ -511,7 +527,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (!overlaps(box, view)) return;
         ctx.globalAlpha = w.controlled ? .38 : .22; ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * (w.controlled ? .42 : .3), w.controlled ? 4.5 : 3, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
         if (w.id === selected.current || w.controlled) { ctx.strokeStyle = w.controlled ? vermilion : paper; ctx.lineWidth = w.controlled ? 1.7 : 2; ctx.beginPath(); ctx.ellipse(w.x, w.y, width * .5, 5, 0, 0, 7); ctx.stroke(); }
-        ctx.save(); ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.filter = 'none'; ctx.restore();
+        ctx.save(); if (w.flip) { ctx.translate(box.x * 2 + box.w, 0); ctx.scale(-1, 1); } ctx.drawImage(w.sprite.image, box.x, box.y, box.w, box.h); ctx.filter = 'none'; ctx.restore();
+        if (w.person && !w.controlled && (w.doing === 'work' || w.doing === 'cook' || w.doing === 'visit' || w.doing === 'family')) paintDoing(ctx, w.doing, w.x, box.y - 6, paper, ink, vermilion);
         if (w.controlled) { ctx.font = '700 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeText('YOU', w.x, box.y - 4); ctx.fillText('YOU', w.x, box.y - 4); }
         targets.current.push({ ...box, id: w.id, person: w.person });
       });
