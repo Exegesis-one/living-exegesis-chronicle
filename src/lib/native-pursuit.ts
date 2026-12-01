@@ -10,8 +10,10 @@ import { juvenile } from './native-grammar';
 import { hash } from './library';
 import { thing, nameHistory } from './native-thing-names';
 import { innerPursuits } from './native-inner-voice';
+import { categoryOfWord, tongueHistory, troubleOf } from './native-tongue';
+import { wordFor } from './native-thing-names';
 
-export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead' | 'opinion' | 'dread' | 'hope' | 'rehearse' | 'lapsed' | 'brood'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
+export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead' | 'opinion' | 'dread' | 'hope' | 'rehearse' | 'lapsed' | 'brood' | 'tongue' | 'category'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
 const YEAR = 960;
 const by = (w: NativeCivilization, id: string) => w.people.find(q => q.id === id);
 const site = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
@@ -33,7 +35,7 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
     out.push({ kind: 'puzzle', w: (0.35 + 0.15 * Math.min(6, mine)) * (0.5 + lens.openness) * (1 - 0.8 * share(k)) + 0.5 * lens.skepticism + 0.3 * jit(w, p, `puzzle:${k}`), ids: [l!, s!],
       say: `I have gone to ${wherever} ${e.n} times to see ${name}, and ${e.miss === 1 ? 'once' : `${e.miss} of those times`} it was not there${e.last > w.ticks - YEAR ? ', and this year most of all' : ''}. ${cause ? `The most I have of it is that I first came to it by ${cause.causeKind === 'organism' ? 'the creature itself' : 'a use someone found'}, and that does not explain it` : `I have no account of it, and I do not like having none`}`,
       ask: 'If you have seen it elsewhere, or know what draws it off, tell me', ...(act ? { lineage: { text: `I watch for it because the ${({ hunt: 'hunting', gather: 'gathering', forage: 'gathering', fish: 'fishing', boat: 'boating', make: 'making', build: 'building', keep: 'keeping', serve: 'serving', lead: 'leading', trade: 'trading' } as Record<string, string>)[act] ?? act} I do ${mine ? 'has fed on it' : 'goes by it'}, and I began watching closely ${e.n > 40 ? 'long ago' : 'not long ago'}.`, ids: [l!] } } : {}) });
-    const nh = nameHistory(w, p, l!); if (nh && out.at(-1)) { const o = out.at(-1)!; o.lineage = { text: `${o.lineage?.text ?? ''} ${nh.text}`.trim(), ids: [...(o.lineage?.ids ?? []), ...nh.ids] }; }
+    const nh = nameHistory(w, p, l!), th = tongueHistory(w, p, l!); if ((nh || th) && out.at(-1)) { const o = out.at(-1)!; o.lineage = { text: `${o.lineage?.text ?? ''} ${nh?.text ?? ''} ${th?.text ?? ''}`.replace(/\s+/g, ' ').trim(), ids: [...(o.lineage?.ids ?? []), ...(nh?.ids ?? []), ...(th?.ids ?? [])] }; }
   }
   // 2. A craft: the use of some living thing she has been shown and is working to master.
   const crafts = Object.entries(p.learnt ?? {}).map(([k, v]) => ({ k, v, m: /^use:(life:\d+):([a-z]+):(site:\d+)$/.exec(k) })).filter(x => x.m);
@@ -66,6 +68,15 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
   // 7. She leads others.
   const lead = (w.followings ?? []).find(f => f.leader === p.id);
   if (lead) out.push({ kind: 'lead', w: 0.9 + 0.3 * jit(w, p, 'lead'), ids: [lead.id], say: `${Object.keys(lead.followers).length} follow me in ${lead.call} at ${site(w, lead.siteId)}, and I do not want to lead them wrong`, ask: 'If you have seen it done better, tell me', lineage: { text: `They began to follow ${yearsAgo(w, lead.since)}, and I have not put it down.`, ids: [lead.id] } });
+  // 8. Being misunderstood: she has said one thing and had another come back, and what she has made of it.
+  const tr = troubleOf(w, p), who = tr ? by(w, tr.with) : undefined;
+  if (tr) out.push({ kind: 'tongue', w: 0.5 + 0.1 * Math.min(6, tr.n) + 0.4 * lens.reflexivity + 0.3 * jit(w, p, 'tongue'), ids: [tr.id, tr.evId], ...(who ? { who: who.id } : {}),
+    say: `I have been misheard ${times(tr.n)} over ${thing(w, p, tr.id)}; I said ${tr.said} and ${tr.heard} came back${who ? ` from ${who.name}` : ''}, and I do not mean to be misheard again`, ask: 'What do you call it, where you come from? I would rather learn your word than have mine mistaken',
+    ...(tongueHistory(w, p, tr.id) ? { lineage: { ...tongueHistory(w, p, tr.id)! } } : {}) });
+  // 9. A word that covers many kinds: what the people never troubled to tell apart.
+  const wide = Object.keys(p.known ?? {}).map(id => ({ id, f: wordFor(w, p, id), raw: p.known[id]?.form?.join(' ') })).map(x => ({ ...x, c: x.raw ? categoryOfWord(w, x.raw) : undefined })).filter(x => x.c && x.f?.own).sort((a, b) => b.c!.n - a.c!.n)[0];
+  if (wide?.c && wide.f) out.push({ kind: 'category', w: 0.3 + 0.01 * Math.min(15, wide.c.n) + 0.8 * lens.skepticism + 0.2 * jit(w, p, 'cat'), ids: [wide.id, ...wide.c.ids],
+    say: `We say ${wide.f.word} for ${wide.c.n} kinds of thing${wide.c.common.length ? `, all of them ${wide.c.common.slice(0, 2).join(' and ')}` : ''}, and we have never troubled to tell them apart; I am no longer sure that was right`, ask: 'Do you tell them apart, where you come from? Tell me how', lineage: { text: `It began as the word for one thing, and was used for the next that looked near enough, and the next. Nobody decided it.`, ids: [wide.id] } });
   out.push(...innerPursuits(w, p));
   // One of each kind, the strongest; craft is common to all of them, so it counts for less against what is rare in a life.
   const best = new Map<string, Pursuit>(); for (const x of out) { const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
