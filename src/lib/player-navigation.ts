@@ -1,4 +1,4 @@
-import { ISO, VIEW, passageBetween, type IsoTile } from './isometric-scene';
+import { ISO, VIEW, passageBetween, type IsoTile, BLOCKS, BLOCK } from './isometric-scene';
 
 export interface WorldPoint { x: number; y: number }
 /** Transient human navigation, deliberately separate from resident inspection
@@ -96,6 +96,17 @@ export function walkingRoute(tiles: readonly IsoTile[], start: WorldPoint, end: 
 
 /** Convert a pointer on a tile's visible top into its exact local ground point. */
 export function groundAtPoint(tiles: readonly IsoTile[], x: number, y: number, land = 1): WorldPoint | undefined {
+  if (BLOCKS.on) {
+    // The nearest block whose diamond top holds the point (the larger i + j, the nearer the viewer).
+    let best: WorldPoint | undefined, depth = -Infinity;
+    for (const q of tiles) {
+      if (q.i + q.j <= depth) continue;
+      const z = Math.max(q.z, Number.isFinite(q.water) ? q.water : -Infinity) * land, dx = x - (q.i - q.j) * BLOCK.hw, dy = y - ((q.i + q.j + 1) * BLOCK.hh - z * BLOCK.lift - BLOCK.hh);
+      const a = (dx + 2 * dy) / 2, b = (2 * dy - dx) / 2; if (a < 0 || b < 0 || a >= BLOCK.hw || b >= BLOCK.hw) continue;
+      best = { x: (q.i + a / BLOCK.hw) * ISO.stride, y: (q.j + b / BLOCK.hw) * ISO.stride }; depth = q.i + q.j;
+    }
+    return best;
+  }
   for (let k = tiles.length - 1; k >= 0; k--) {
     const q = tiles[k]; if (!q) continue;
     const z = Math.max(q.z, Number.isFinite(q.water) ? q.water : -Infinity) * land;

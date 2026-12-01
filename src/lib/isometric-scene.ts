@@ -13,7 +13,11 @@ export function reliefHeight(height: number, sea: number): number {
 /** Sea of Stars style 3/4 top-down view: square tile tops, south-facing walls
  * whose height is the real relief scaled by `lift`. Rows paint back to front. */
 export const VIEW = { tile: 24, depth: 22, lift: .5 } as const;
+/** Block view (default off, switched on by the terrain view): true isometric. Each tile is a block seen corner-on, a diamond top (twice as wide as deep) over two faces; ground x runs to the lower right, ground y to the lower left. */
+export const BLOCKS = { on: false };
+export const BLOCK = { hw: VIEW.tile, hh: VIEW.tile / 2, /** the thinnest face a block shows, in pixels */ base: 6, /** how much taller a block's faces are for the same rise than the flat view's */ lift: .8 } as const;
 export function isoPoint(x: number, y: number, z: number): [number, number] {
+  if (BLOCKS.on) return [(x - y) * BLOCK.hw, (x + y) * BLOCK.hh - z * BLOCK.lift];
   return [x * VIEW.tile, y * VIEW.depth - z * VIEW.lift];
 }
 export function isometricTiles(t: Territory): IsoTile[] {

@@ -4,7 +4,7 @@ import { cropFromPack } from '@/lib/view-load';
 import { sceneryOf } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
-import { ISO, VIEW, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
+import { ISO, VIEW, BLOCKS, BLOCK, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
 import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
@@ -40,7 +40,10 @@ type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layer
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
-const diamond = (x: number, y: number, pad = 0) => { const p = new Path2D(); p.roundRect(x - VIEW.tile / 2 - pad, y - VIEW.depth / 2 - pad, VIEW.tile + pad * 2, VIEW.depth + pad * 2, 3); return p; };
+/** Block view on unless the address says blocks=0 (the older flat-topped view). */
+if (typeof location !== 'undefined') BLOCKS.on = !/[?&]blocks=0\b/.test(location.search);
+const depthOf = (gx: number, gz: number) => BLOCKS.on ? (gx + gz) / ISO.stride : gz / ISO.stride;
+const diamond = (x: number, y: number, pad = 0) => { const p = new Path2D(); if (BLOCKS.on) { p.moveTo(x, y - BLOCK.hh - pad); p.lineTo(x + BLOCK.hw + pad * 2, y); p.lineTo(x, y + BLOCK.hh + pad); p.lineTo(x - BLOCK.hw - pad * 2, y); p.closePath(); return p; } p.roundRect(x - VIEW.tile / 2 - pad, y - VIEW.depth / 2 - pad, VIEW.tile + pad * 2, VIEW.depth + pad * 2, 3); return p; };
 const phaseOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 * Math.PI * 2; };
 /** Ground tiles made so far, shared by every tile and every crop that draws the same thing: a world has a few hundred kinds of tile, not one per square. */
 const tileKit = new Map<string, Raster>();
@@ -151,7 +154,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       if (performance.now() > deadline) yield;
       // Sea of Stars style 3/4 view: a square top and, when the row in front is
       // lower, one solid south-facing wall of coursed stone. Display only.
-      const L = VIEW.lift, T = VIEW.tile, D = VIEW.depth;
+      const L = BLOCKS.on ? BLOCK.lift : VIEW.lift, T = VIEW.tile, D = VIEW.depth;
       const z = q.z * layersShown.land, x0 = q.i * T, y0 = Math.round((q.j * D - z * L) / 3) * 3, x = x0 + T / 2, y = y0 + D / 2; // on the 3-pixel art grid, so every tile's pixels line up
       const ownColor = COL[q.cover] ?? COL['rock'] ?? [120, 120, 120];
       const at = (di: number, dj: number) => grid.get(`${q.i + di}:${q.j + dj}`);
@@ -162,14 +165,14 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const hasWater = Number.isFinite(q.water) && layersShown.water > 0;
       const liquid = hasWater ? Math.max(z, q.water * layersShown.land) : z, lift = Math.round((liquid - z) * L / 3) * 3, ly = y0 - lift;
       const drop = Math.round(Math.max(0, (liquid - zOf(at(0, 1))) * L) / 3) * 3, north = Math.round(Math.max(0, (zOf(at(0, -1)) - liquid) * L) / 3) * 3;
-      const eastLow = zOf(at(1, 0)) < liquid - 1, westLow = zOf(at(-1, 0)) < liquid - 1;
+      const dropR = Math.round(Math.max(0, (liquid - zOf(at(1, 0))) * L) / 3) * 3, bk = BLOCKS.on, eastLow = zOf(at(1, 0)) < liquid - 1, westLow = zOf(at(-1, 0)) < liquid - 1;
       const variant = Math.floor(phaseOf(`${seed}:${q.gx}:${q.gz}`) / 6.283 * 6), R = (k: number) => phaseOf(`${seed}:v${variant}:${k}`) / 6.283;
       const soft = q.cover !== 'rock' && q.cover !== 'sand';
       const path = worn.get(`${q.i}:${q.j}`), plot = fields.get(`${q.i}:${q.j}`);
       const paint = (ctx: CanvasRenderingContext2D) => {
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         // South wall: coursed blocks, lit top edge, dark mortar, deepening toward the foot.
-        if (drop > .5) {
+        if (drop > .5 && !bk) {
           const fy = ly + D, u = PIXEL.on ? PIXEL.px : 1, wkey = `${seed}:v${variant}`;
           paintWall(ctx, { x0, fy, T, drop, rock, top: color, soft, key: wkey, eastLow, westLow, ink, u });
           if (hasWater && q.river && drop > 8) paintFall(ctx, x0, fy, T, drop, [70, 150, 190], wkey, u);
@@ -243,7 +246,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         }
         ctx.restore();
         // Turf lip overhanging a lower edge, plus side rims.
-        if (drop > .5) {
+        if (drop > .5 && !bk) {
           if (soft) paintLip(ctx, x0, ly + D, T, color, `${seed}:v${variant}`, PIXEL.on ? PIXEL.px : 1);
           else { ctx.fillStyle = rgb(rock, 1.2); ctx.fillRect(x0, ly + D - 1.5, T, 2.5); }
         }
@@ -256,8 +259,36 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const bits = (f: (di: number, dj: number) => boolean) => ([[-1, 0], [0, -1], [1, 0], [0, 1]] as const).reduce((a, [di, dj], k) => a | (f(di, dj) ? 1 << k : 0), 0);
       const connBits = bits((di, dj) => (worn.get(`${q.i + di}:${q.j + dj}`)?.wear ?? 0) >= WEAR.trail), foamBits = bits((di, dj) => { const n = at(di, dj); return !!n && !Number.isFinite(n.water); });
       const nbS = at(0, 1), thereS = nbS && worn.get(`${nbS.i}:${nbS.j}`), stepKind = drop > .5 && nbS && layersShown.settle > 0 && pw && (thereS?.wear ?? 0) >= WEAR.trail && !Number.isFinite(nbS.water) ? passageBetween(q, nbS) : '';
-      const sig = [kitTheme, color.join(), rock.join(), drop, lift, north > 0 ? 1 : 0, eastLow ? 1 : 0, westLow ? 1 : 0, hasWater ? 1 : 0, q.river ? 1 : 0, soft ? 1 : 0, pw, connBits, foamBits, stepKind, plot ? (plot.ditch ? 2 : 1) : 0, variant, layersShown.settle.toFixed(2), layersShown.water.toFixed(2), layersShown.land.toFixed(2)].join('|');
+      const sig = [kitTheme, bk ? `block${dropR}` : '', color.join(), rock.join(), drop, lift, north > 0 ? 1 : 0, eastLow ? 1 : 0, westLow ? 1 : 0, hasWater ? 1 : 0, q.river ? 1 : 0, soft ? 1 : 0, pw, connBits, foamBits, stepKind, plot ? (plot.ditch ? 2 : 1) : 0, variant, layersShown.settle.toFixed(2), layersShown.water.toFixed(2), layersShown.land.toFixed(2)].join('|');
       let img = tileKit.get(sig);
+      if (bk) {
+        // A block: two faces (stone courses under a turf lip, or glass for water) below a diamond top. The flat tile picture above is laid onto the diamond, so everything it paints (paths, furrows, foam) follows.
+        const Hl = BLOCK.base + drop, Hr = BLOCK.base + dropR, hw = BLOCK.hw, hh = BLOCK.hh, u = PIXEL.on ? PIXEL.px : 1, wkey = `${seed}:v${variant}`;
+        const block = (c2: CanvasRenderingContext2D) => {
+          for (const side of [0, 1] as const) {
+            const H = side ? Hr : Hl; c2.save(); c2.transform(1, side ? -.5 : .5, 0, 1, side ? 0 : -hw, side ? hh : 0);
+            if (hasWater) { const g = c2.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `color-mix(in srgb, ${water} 80%, ${paper})`); g.addColorStop(1, `color-mix(in srgb, ${water} 60%, ${deep})`); c2.fillStyle = g; c2.fillRect(0, 0, hw, H); }
+            else paintWall(c2, { x0: 0, fy: 0, T: hw, drop: H, rock, top: color, soft, key: wkey + side, eastLow: false, westLow: false, ink, u });
+            if (side) { c2.fillStyle = `color-mix(in srgb, ${ink} 30%, transparent)`; c2.fillRect(0, 0, hw, H); }
+            c2.restore();
+          }
+          c2.save(); c2.translate(0, -hh); c2.transform(1, .5, -1, .5, 0, 0); c2.scale(1, hw / D); c2.translate(-x0, -ly); c2.beginPath(); c2.rect(x0, ly, T, D); c2.clip(); paint(c2); c2.restore();
+          // Things growing on the top, upright (the flat picture above is laid on the diamond, so its blades lie down): tufts and pebbles, in the ground's own colours.
+          if (!hasWater) for (let b = 0; b < (soft ? 5 : 3); b++) {
+            const a = 3 + R(b + 100) * 18, bb = 3 + R(b + 110) * 18, px = a - bb, py = (a + bb) / 2 - hh;
+            if (soft) for (const [shade, dx] of [[.95, 0], [.05, .9]] as const) { c2.strokeStyle = pigmentCss(color, shade, 1.15); c2.lineWidth = shade > .5 ? 1.3 : 1; c2.beginPath(); for (let k = -1; k <= 1; k++) { c2.moveTo(px + k * 1.7 + dx, py); c2.lineTo(px + k * 3 + dx, py - 3.5 - R(b + 120 + k) * 3); } c2.stroke(); }
+            else { c2.fillStyle = rgb(rock, .85); c2.beginPath(); c2.ellipse(px, py, 2.2 + R(b + 130) * 2, 1.3 + R(b + 140), 0, 0, 7); c2.fill(); c2.strokeStyle = rgb(rock, .45); c2.lineWidth = .8; c2.stroke(); }
+          }
+          // The top's edges: lit on the two far sides, dark on the two near ones, so each block reads as its own.
+          c2.lineWidth = 1; c2.lineJoin = 'round';
+          c2.strokeStyle = `color-mix(in srgb, ${paper} 38%, transparent)`; c2.beginPath(); c2.moveTo(-hw + .5, 0); c2.lineTo(0, -hh + .5); c2.lineTo(hw - .5, 0); c2.stroke();
+          c2.strokeStyle = `color-mix(in srgb, ${ink} 30%, transparent)`; c2.beginPath(); c2.moveTo(-hw + .5, .5); c2.lineTo(0, hh - .5); c2.lineTo(hw - .5, .5); c2.stroke();
+        };
+        if (!img) { const r = bakeIsometricLayer({ x: -hw - 2, y: -hh - 2, w: 2 * hw + 4, h: 2 * hh + Math.max(Hl, Hr) + 6 }, block, { px: PIXEL.px, outline: false }); if (r) { img = r; tileKit.set(sig, r); } }
+        const cx = (q.i - q.j) * hw, cy = Math.round(((q.i + q.j + 1) * hh - liquid * L) / 3) * 3;
+        if (img) layers.push({ x: cx + img.x, y: cy + img.y, w: img.w, h: img.h, depth: q.i + q.j, ready: img, ...(hasWater ? { waterTile: q } : {}), paint });
+        continue;
+      }
       if (!img) { const r = bakeIsometricLayer({ x: -2, y: -2, w: T + 4, h: D + drop + 6 }, c2 => { c2.translate(-x0, -ly); paint(c2); }, { px: PIXEL.px, outline: false }); if (r) { img = r; tileKit.set(sig, r); } }
       if (img) layers.push({ x: x0 + img.x, y: ly + img.y, w: img.w, h: img.h, depth: q.j, ready: img, ...(hasWater ? { waterTile: q } : {}), paint });
     }
@@ -269,7 +300,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const ids = world ? [...nativeConcepts(world).keys()].sort((a, b) => b.length - a.length) : [];
     for (const q of props) {
       if (performance.now() > deadline) yield;
-      const [x, y] = point(q.gx, q.gz), depth = q.gz / ISO.stride;
+      const [x, y] = point(q.gx, q.gz), depth = depthOf(q.gx, q.gz);
       if (q.kind === 'tree' || q.kind === 'bush' || q.kind === 'tuft') {
         // Plants are bold lobed shapes in their lineage's own colour (iso-tree-art.ts), sized by the plant; the lineage's phenotype still sets colour and size.
         if (layersShown.plants <= 0) continue;
@@ -320,7 +351,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         if (material === 'thatch' || material === 'fibre') palette.mustard = rgb(pigment, .95);
       }
       const bw = (plan.awning ? 108 : 94) * plan.width * u, bh = (plan.wallHeight + plan.roofHeight + (plan.chimney ? 30 : 14)) * u;
-      layers.push({ x: x - bw / 2, y: y - bh, w: bw, h: bh + 12 * u, depth: gz / ISO.stride, id: stand.shelter.id, kind: 'place', paint: ctx => {
+      layers.push({ x: x - bw / 2, y: y - bh, w: bw, h: bh + 12 * u, depth: depthOf(gx, gz), id: stand.shelter.id, kind: 'place', paint: ctx => {
         if (!stand.features.includes('wall')) { drawPlaces(ctx, [stand], [], undefined, () => [x, y], 2 * u, () => 0); return; }
         paintIsometricBuilding(ctx, x, y, u, stand.shelter, stand.features, palette, grounds);
       } });
@@ -329,7 +360,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     if (world && layersShown.settle > 0) for (const m of tileMarks(world, stands[0]?.tick ?? world.ticks)) {
       const gx = (m.tx + .5 + m.ox - terrain.x0) * terrain.S, gz = (m.ty + .5 + m.oy - terrain.y0) * terrain.S; if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
       const [x, y] = point(gx, gz), sc = 1.9 * layersShown.settle, w = 30 * sc, h = 30 * sc;
-      layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: gz / ISO.stride + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
+      layers.push({ x: x - w / 2, y: y - h, w, h: h + 4, depth: depthOf(gx, gz) + .01, id: m.id, kind: 'thing', paint: ctx => paintIsometricProp(ctx, m.kind, x, y, sc, propPalette) });
     }
     const counts = new Map<string, number>();
     if (layersShown.settle > 0) for (const f of folk) {
@@ -430,7 +461,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           p.gx = result.point.x; p.gz = result.point.y; walking.current = result.moving;
           if (result.moving) {
             stuck.current = 0; stride.current += Math.hypot(result.point.x - before.x, result.point.y - before.y);
-            const turn = Math.atan2(-direction.x * VIEW.tile, direction.y * VIEW.depth); heading.current = ((Math.round(turn / (Math.PI * 2 / HEADINGS)) % HEADINGS) + HEADINGS) % HEADINGS; // the walker turns to the way it goes, as drawn on screen
+            const [sx, sy] = BLOCKS.on ? [(direction.x - direction.y) * BLOCK.hw, (direction.x + direction.y) * BLOCK.hh] : [direction.x * VIEW.tile, direction.y * VIEW.depth], turn = Math.atan2(-sx, sy); heading.current = ((Math.round(turn / (Math.PI * 2 / HEADINGS)) % HEADINGS) + HEADINGS) % HEADINGS; // the walker turns to the way it goes, as drawn on screen
           } else if (p.route.length && ++stuck.current >= 3) {
             // Blocked on the way to the tapped point: find a new way to it from here rather than stopping or pacing back and forth.
             const goal = p.route[p.route.length - 1]!, now = walkingRoute(s.tiles, { x: p.gx - s.t.x0 * s.t.S, y: p.gz - s.t.y0 * s.t.S }, { x: goal.x - s.t.x0 * s.t.S, y: goal.y - s.t.y0 * s.t.S });
@@ -460,12 +491,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const way = passageBetween(start, q); return way === 'level' || way === 'ramp' || (w.person && way === 'steps');
         };
         const [gx, gz, working] = w.route?.length && w.home ? alongRoute(w.home, w.route, time, w.phase) : [...spriteStep(w.gx, w.gz, time, w.phase, allowed), false] as [number, number, boolean], [x, y] = s.point(gx, gz), sprite = w.frames[Math.floor(time * (working ? 1.5 : 4) + w.phase) % w.frames.length] ?? w.frames[0];
-        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: gz / ISO.stride, sprite, controlled: false }] : [];
+        return sprite ? [{ id: w.id, person: w.person, gx, gz, x, y, height, depth: depthOf(gx, gz), sprite, controlled: false }] : [];
       });
       if (p && s.playerArt && !reveal) {
         const gx = p.gx - s.t.x0 * s.t.S, gz = p.gz - s.t.y0 * s.t.S, [x, y] = s.point(gx, gz), art = s.playerArt;
         const turned = facingFrames(heading.current), sprite = turned[walking.current ? (Math.floor(stride.current / STRIDE) % 2 ? 1 : 3) : 0] ?? art.frames[0];
-        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: gz / ISO.stride + .01, sprite, controlled: true });
+        if (sprite) moving.push({ id: p.id, person: true, gx, gz, x, y, height: art.height * 1.3, depth: depthOf(gx, gz) + .01, sprite, controlled: true });
       }
       moving.sort((a, b) => a.depth - b.depth);
       const view = { x: -ox / scale, y: -oy / scale, w: size.w / scale, h: size.h / scale };
