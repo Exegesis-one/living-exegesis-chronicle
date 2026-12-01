@@ -14,7 +14,7 @@ const names = (w: NativeCivilization, ids: readonly string[]) => ids.map(id => w
 const list = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 const alive = (w: NativeCivilization, q: NativePerson) => q.diedAt === undefined || q.diedAt > w.ticks;
 
-function shelterKnot(w: NativeCivilization, p: NativePerson, id: string): KnotSpeech | undefined {
+export function shelterKnot(w: NativeCivilization, p: NativePerson, id: string): KnotSpeech | undefined {
   const s = w.shelters?.at[id]; if (!s) return;
   const dwellers = w.people.filter(q => q.home === id && alive(w, q) && q.id !== p.id).map(q => q.name);
   const builders = names(w, s.by.filter(b => b !== p.id)), iBuilt = s.by.includes(p.id);

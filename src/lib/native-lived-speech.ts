@@ -5,7 +5,7 @@ import { deedAccounts, type DeedAccount } from './native-deed-testimony';
 import { conceptFeeling } from './native-concepts';
 import { cohereResponse } from './coherence';
 import { deriveGlossProfile, glossForm } from './native-gloss';
-import { knotSpeech, personKnots } from './native-knots';
+import { knotSpeech, personKnots, shelterKnot } from './native-knots';
 import { huntTelling } from './native-hunt-testimony';
 import { gatherTelling } from './native-gather-testimony';
 import { pathTelling } from './native-path-testimony';
@@ -73,24 +73,32 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   const close = others.filter(x => x.a >= 1).sort((a, b) => b.a - a.a)[0], sore = others.filter(x => x.a <= -1.5).sort((a, b) => a.a - b.a)[0];
   const small = w.people.find(q => q.diedAt === undefined && q.parentIds?.includes(p.id) && juvenile(q, w.ticks));
   const need = needOf(w, p), mood = p.mood ?? 0, store = p.store ?? 1, pent = p.pent ?? {}, site = w.sites.find(x => x.id === p.siteId);
-  const c: { w: number; text: string }[] = [{ w: 0.15, text: 'You are welcome here. Ask what you will.' }];
+  const c: { w: number; text: string; who?: NativePerson }[] = [{ w: 0.15, text: 'You are welcome here. Ask what you will.' }];
   if (need?.need === 'food') c.push({ w: 0.4 + 2 * need.u, text: `We have little laid by${site ? ` at ${site.name}` : ''}. If you have food to spare I would be glad of it, and I would not forget it.` });
-  if (need?.need === 'bond') c.push({ w: 0.4 + 1.8 * need.u, text: `${close ? `I have been missing ${close.q.name}. ` : ''}Few come by and the days are long. Will you stay and talk a while?` });
+  if (need?.need === 'bond') c.push({ w: 0.4 + 1.8 * need.u, text: `${close ? `I have been missing ${close.q.name}. ` : ''}Few come by and the days are long. Will you stay and talk a while?`, ...(close ? { who: close.q } : {}) });
   if (need?.need === 'standing') c.push({ w: 0.4 + 1.5 * need.u, text: 'I want it known what I have done here, and that it was not nothing. Will you carry word of it?' });
   if (p.guilt) c.push({ w: 0.3 + 1.4 * c01(p.guilt), text: 'There is something I did that I carry. I will not tell all of it, but I would have you know I am not at ease.' });
-  if (sore) c.push({ w: 0.2 + 1.2 * c01(-sore.a / 5), text: `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that.` });
+  if (sore) c.push({ w: 0.2 + 1.2 * c01(-sore.a / 5), text: `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that.`, who: sore.q });
   if (pent['mate']) c.push({ w: 0.3 + 1.5 * c01(pent['mate']), text: 'I have wanted someone to share a roof with, and have not found them.' });
   if (pent['goods']) c.push({ w: 0.3 + 1.5 * c01(pent['goods']), text: 'I want more than I have laid by, and I do not yet see how to come by it.' });
   if (pent['belong']) c.push({ w: 0.3 + 1.5 * c01(pent['belong']), text: 'I want a place among these people that is truly mine.' });
   if (pent['standing']) c.push({ w: 0.3 + 1.5 * c01(pent['standing']), text: 'I want to be counted among those who are listened to here.' });
   if (pent['revenge']) c.push({ w: 0.3 + 1.5 * c01(pent['revenge']), text: 'There is a hurt I have not answered, and it does not leave me.' });
-  if (small) c.push({ w: 0.7, text: `${small.name} is still small, and I do not leave them long. Whatever you want of me, ask it near the house.` });
+  if (small) c.push({ w: 0.7, text: `${small.name} is still small, and I do not leave them long. Whatever you want of me, ask it near the house.`, who: small });
   // A good season is told in terms of what she does, so people who work at different things do not say the same.
   const act = leadingAct(p.work, p.id), went: Record<string, string> = { hunt: 'The hunting has gone well', gather: 'The gathering has been good', forage: 'The gathering has been good', fish: 'The water has given well', boat: 'The water has given well', make: 'What I have been making has come out well', build: 'What I have been building has stood', keep: 'The keeping has gone well', serve: 'The hearth has been full', lead: 'People have listened to me lately', trade: 'The trading has gone well' };
   if (mood > 0.6 && store >= 0.5) c.push({ w: 0.3 + 0.35 * mood, text: `${went[act] ?? 'It has been a good season'}, and I am glad of company. Eat with us, if you will.` });
   if (mood < -0.2) c.push({ w: 0.3 + 1.2 * -mood, text: 'I have not been myself. The days weigh on me, and I do not know what to ask of them.' });
   const top = c.reduce((m, x) => x.w > m.w ? x : m, c[0]!);
-  return linkedSpeech(w, top.text, [`want:now:${p.id}`]);
+  // Then what is really so, from the record (native-knots.ts): the blood, bond, roof or telling that ties her to whoever she is speaking of; otherwise her own house and who raised it, and what she has only by being told, and from whom.
+  const real: string[] = [], ids = [`want:now:${p.id}`];
+  if (top.who) { real.push(...personKnots(w, p, top.who).filter(x => !x.includes('They are dead')).slice(0, 3)); ids.push(top.who.id); }
+  else {
+    const home = p.home ? shelterKnot(w, p, p.home) : undefined; if (home) { real.push(...home.text.split(/(?<=\.)\s+/).slice(0, 3).map(x => x.replace(/^That is where I sleep, (.*)\.$/, 'I sleep in $1.'))); ids.push(...home.sourceIds); }
+    const taught = p.stories.filter(x => x.kind === 'received').at(-1), what = taught ? nativeConcepts(w).get(taught.referent)?.describe : undefined, teller = taught ? w.people.find(q => q.id === taught.fromId)?.name : undefined;
+    if (taught && what) { real.push(`What I know of ${what} I had by telling${teller ? ` from ${teller}` : ''}.`); ids.push(taught.referent, taught.episodeId); }
+  }
+  return linkedSpeech(w, [top.text, ...real].join(' '), ids);
 }
 
 export function livedOpening(w: NativeCivilization, p: NativePerson, variant = 0): LivedSpeech | undefined {
