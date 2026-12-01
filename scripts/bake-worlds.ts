@@ -67,6 +67,7 @@ const manifest: WorldManifest = existsSync(mpath) ? JSON.parse(readFileSync(mpat
 for (const seed of seeds) {
   const t0 = Date.now();
   let w = foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true));
+  if (EARTH.on && EARTH.grid) w.earth = EARTH.grid.name.toLowerCase(); // this world stands on a real section of the Earth: whoever opens it must load the same grid
   if (w.descent.faults.length) { console.log(`seed ${seed}: faulted, skipped`); continue; }
   for (let done = 0; done < Math.max(Number(process.env.MAXTICKS ?? (ALL ? 96000 : DISCOURSE.gate ? 48000 : 24000)), target); done += 512) {
     if (w.ticks >= Math.max(4000, target) && nativeReadiness(w, ALL ? undefined : { quick: true }).ready && (!ALL || townAt(w))) break; // ALL: the full check, since quick can lag behind it for worlds with the living systems

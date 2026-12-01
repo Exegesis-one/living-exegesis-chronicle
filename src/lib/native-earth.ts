@@ -19,3 +19,14 @@ export function earthMetres(u: number, v: number): number {
 }
 /** The same, scaled to 0..1 between the section's lowest and highest ground. */
 export const earthUnit = (u: number, v: number) => { const g = EARTH.grid!; return (earthMetres(u, v) - g.lo) / Math.max(1e-6, g.hi - g.lo); };
+
+const loading = new Map<string, Promise<EarthGrid | null>>();
+/** Call wherever a world is opened: a world that stands on a real section loads that section's grid and turns it on; any other world turns it off. Needed in every thread that computes the map or runs the ecology. */
+export async function ensureEarth(w: { earth?: string } | null | undefined): Promise<void> {
+  if (!w?.earth) { EARTH.on = false; return; }
+  if (EARTH.grid?.name.toLowerCase() !== w.earth) {
+    const name = w.earth; const p = loading.get(name) ?? fetch(`/earth/${name}.json`).then(r => r.ok ? r.json() : null).then(j => j ? earthFrom(j) : null).catch(() => null); loading.set(name, p);
+    const g = await p; if (g) EARTH.grid = g;
+  }
+  EARTH.on = !!EARTH.grid;
+}
