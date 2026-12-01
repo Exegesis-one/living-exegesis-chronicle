@@ -31,29 +31,42 @@ export function earthHumanSprites(dir = 0): Sprite[] {
   };
   const key = JSON.stringify([ink, paper, pigment, dir]), hit = cached.get(key);
   if (hit) return hit;
-  const angle = dir * Math.PI * 2 / HEADINGS;
+  // Seen as the isometric scene sees every other thing: standing upright, a little from above. He faces the way he goes on the screen:
+  // toward the viewer shows the face, away shows the back of the head, to a side shows a profile; the legs and arms swing along the line of travel.
+  const angle = dir * Math.PI * 2 / HEADINGS, fx = -Math.sin(angle), fy = Math.cos(angle), skin = pigment.head, hair = pigment.hair, cloth = pigment.body, trim = pigment.collar, boots = pigment.foot;
   const frames = Array.from({ length: 4 }, (_, frame) => {
-    // One fixed box for every frame so the token never shifts on the ground.
     const image = document.createElement('canvas'); image.width = 100; image.height = 100;
     const ctx = image.getContext('2d');
     if (ctx) {
-      // The cast shadow stays where the light puts it; the body turns to face the way it goes.
-      const parts = earthHumanToken(frame);
-      for (const p of [...parts.filter(q => q.kind === 'shadow'), ...parts.filter(q => q.kind !== 'shadow')]) {
-        if (p.kind !== 'shadow') { ctx.save(); ctx.translate(50, 52); ctx.rotate(angle); ctx.translate(-50, -52); }
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot ?? 0);
-        ctx.beginPath(); ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
-        if (p.kind === 'shadow') { ctx.globalAlpha = .28; ctx.filter = 'blur(4px)'; ctx.fillStyle = ink; ctx.fill(); ctx.restore(); continue; }
-        // Light from the upper left: a radial wash, then a firm ink rim.
-        const g = ctx.createRadialGradient(-p.rx * .4, -p.ry * .45, 1, 0, 0, Math.max(p.rx, p.ry) * 1.15);
-        addTokenStops(g, pigment[p.kind], paper, ink);
-        ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = ink; ctx.stroke();
-        if (p.kind === 'hair') { ctx.lineWidth = 1; ctx.globalAlpha = .5; for (let a = -1; a <= 1; a += .5) { ctx.beginPath(); ctx.moveTo(a * 9, -9); ctx.quadraticCurveTo(a * 5, 0, a * 7, 9); ctx.stroke(); } }
-        if (p.kind === 'body') { ctx.lineWidth = 1.2; ctx.globalAlpha = .45; ctx.beginPath(); ctx.moveTo(-20, -6); ctx.quadraticCurveTo(0, 4, 20, -6); ctx.stroke(); }
-        ctx.restore(); ctx.restore();
+      const s = Math.sin(frame * Math.PI / 2), bob = frame % 2 ? -2 : 0, lean = 2;
+      const blob = (x: number, y: number, rx: number, ry: number, color: string, rot = 0) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        const g = ctx.createRadialGradient(-rx * .4, -ry * .45, 1, 0, 0, Math.max(rx, ry) * 1.15); addTokenStops(g, color, paper, ink);
+        ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = ink; ctx.stroke(); ctx.restore();
+      };
+      const limb = (x0: number, y0: number, x1: number, y1: number, w: number, color: string) => {
+        ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = ink; ctx.lineWidth = w + 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(); ctx.restore();
+      };
+      // Legs: hips at the waist, feet swinging along the direction of travel (sideways on screen for fx, up and down it for fy).
+      for (const side of [-1, 1] as const) {
+        const reach = s * side, hx = 50 + side * 6, foot = [hx + reach * fx * 11 + (1 - Math.abs(fx)) * side * 2, 90 + bob * 0 + reach * fy * 4 - Math.max(0, reach) * 5] as const;
+        limb(hx, 62, foot[0], foot[1], 8, boots);
       }
-      // Nose tip past the hairline, in the direction of travel.
-      ctx.save(); ctx.translate(50, 52); ctx.rotate(angle); ctx.translate(-50, -52); ctx.fillStyle = ink; ctx.globalAlpha = .6; ctx.beginPath(); ctx.ellipse(48, 56, 2, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const arms = (front: boolean) => { for (const side of [-1, 1] as const) { if ((side * fx > 0 || fy > 0) !== front && Math.abs(fx) > .5) continue; const reach = -s * side, ax = 50 + side * 17 * (1 - Math.abs(fx) * .45), ay = 46 + bob; limb(ax, ay, ax + reach * fx * 7, ay + 15 + reach * fy * 3, 7, cloth); blob(ax + reach * fx * 7, ay + 17 + reach * fy * 3, 4.2, 4.2, skin); } };
+      if (fy < 0) arms(false);
+      blob(50 + fx * lean, 50 + bob, 15, 19, cloth);
+      if (fy > -.3) blob(50 + fx * 4, 40 + bob, 9, 4, trim);
+      if (fy >= 0) arms(true);
+      // Head: the hair is all of it from behind, a cap from the front, and a profile gets a nose.
+      const hx = 50 + fx * 4, hy = 27 + bob;
+      blob(hx, hy, 12, 13, skin);
+      if (fy < -.2) blob(hx, hy - 1, 12.4, 13.4, hair);
+      else { ctx.save(); ctx.beginPath(); ctx.ellipse(hx, hy, 12.4, 13.4, 0, Math.PI * 1.03, Math.PI * 1.97); ctx.closePath(); ctx.fillStyle = hair; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke(); ctx.restore();
+        ctx.fillStyle = ink;
+        if (Math.abs(fx) > .75) { ctx.beginPath(); ctx.arc(hx + Math.sign(fx) * 5, hy - 1, 1.6, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(hx + Math.sign(fx) * 12.5, hy + 2, 2.6, 2, 0, 0, 7); ctx.fillStyle = skin; ctx.fill(); ctx.stroke(); }
+        else for (const e of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + fx * 5 + e * 4.6 * (1 - Math.abs(fx) * .5), hy + 1, 1.7, 0, 7); ctx.fill(); }
+      }
     }
     return { image, aspect: 1 };
   });

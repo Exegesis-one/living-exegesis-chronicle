@@ -137,7 +137,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     let deadline = 0;
     const build = function* (terrain: Territory, ahead: boolean): Generator<void, Scene | null> {
     const tiles = isometricTiles(terrain), grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q])), side = terrain.n / ISO.stride;
-    const ground = (x: number, z: number) => (grid.get(`${Math.max(0, Math.min(side - 1, Math.floor(x / ISO.stride)))}:${Math.max(0, Math.min(side - 1, Math.floor(z / ISO.stride)))}`)?.z ?? 0) * layersShown.land;
+    // Standing in a stream he stands on its surface (not on the bed under it), so the water in front of him never covers his feet.
+    const ground = (x: number, z: number) => { const q = grid.get(`${Math.max(0, Math.min(side - 1, Math.floor(x / ISO.stride)))}:${Math.max(0, Math.min(side - 1, Math.floor(z / ISO.stride)))}`); return (q ? Math.max(q.z, Number.isFinite(q.water) ? q.water : -Infinity) : 0) * layersShown.land; };
     const point = (x: number, z: number) => isoPoint(x / ISO.stride, z / ISO.stride, ground(x, z));
     const layers: Layer[] = [], walkers: Walker[] = [], kitTheme = [seed, ink, paper, water, deep, token('--toca-wood'), token('--toca-wood-dark'), token('--vermilion')].join('~');
     const cellOf = (sh: { tx: number; ty: number }): [number, number] => [Math.floor((sh.tx + .5 - terrain.x0) * terrain.S / ISO.stride), Math.floor((sh.ty + .5 - terrain.y0) * terrain.S / ISO.stride)];
