@@ -9,7 +9,7 @@ import { coinWord, type LexiconContext } from './word-lineage';
 
 export const flags = { compound: true, persons: true };
 /** on: a new thing may be said with its nearest relative's word, and the word splits once it is used enough to confuse (P: the chance a thing is named that way; SPLIT: the chance per step, rising with use). */
-export const EXTEND = { on: false, P: 0.3, SPLIT: 0.004, /** a shared word divides only under real trouble from sharing it (failed or misheard contacts about either thing, people made ill while holding the shared word); G: the chance per step per piece of trouble */ grounded: false, G: 0.03 };
+export const EXTEND = { on: false, P: 0.3, SPLIT: 0.004, /** a shared word divides only under real trouble from sharing it (failed or misheard contacts about either thing, people made ill while holding the shared word); G: the chance per step per piece of trouble */ grounded: true, G: 0.03 };
 export const FLOOR = 0.1, CEIL = 0.9, PRIOR_N = 4, PRIOR_COMPOUND = 0.25, PRIOR_DERIVE = 0.5, TRIAL = 0.8;
 /** A kind of thing: a living thing, ground, tool, body part; a person (whose name is `name:<person id>`) or a place (`name:<site id>`). */
 export const categoryOf = (referent: string) => referent.startsWith('name:') ? (referent.startsWith('name:site') ? 'place' : 'person') : referent.split(':')[0]!;
@@ -36,13 +36,13 @@ export function namingReport(w: NativeCivilization): NamingReport {
 }
 
 /** Words said for two things split once the people have used them enough to be confused: the word gets a form of its own, and whoever learned the shared one keeps it until shown the new. */
-const TROUBLE = new WeakMap<object, { epi: number; life: number; bad: Map<string, { n: number; ill: number; first?: string }> }>();
+const TROUBLE = new WeakMap<object, { epi: number; life: number; bad: Map<string, { n: number; ill: number; first?: string; by?: string }> }>();
 /** Trouble that sharing a word has caused, tallied once per record as the world grows: a contact about either thing that failed outright or was misheard, and a person made ill by a thing while saying it with the shared form. */
 function troubleOf(w: NativeCivilization) {
   let t = TROUBLE.get(w); if (!t || t.epi > w.episodes.length) { t = { epi: 0, life: 0, bad: new Map() }; TROUBLE.set(w, t); }
-  const bump = (ref: string, ill: number, id: string) => { const b = t!.bad.get(ref) ?? { n: 0, ill: 0 }; if (ill) b.ill++; else b.n++; if (!b.first) b.first = id; t!.bad.set(ref, b); };
+  const bump = (ref: string, ill: number, id: string, by?: string) => { const b = t!.bad.get(ref) ?? { n: 0, ill: 0 }; if (ill) { b.ill++; if (!b.by) b.by = by; } else b.n++; if (!b.first) b.first = id; t!.bad.set(ref, b); };
   for (; t.epi < w.episodes.length; t.epi++) { const e = w.episodes[t.epi]!; if (e.referent && (e.mismatch || (!e.success && (e.outcome ?? 0) < 0))) bump(e.referent, 0, e.id); }
-  const evs = w.lifeEvents ?? []; for (; t.life < evs.length; t.life++) { const e = evs[t.life]!; if (e.kind !== 'wound' || !e.ref) continue; const ref = e.ref.replace(/^cause:(food:)?/, ''); if (ref.startsWith('life:')) bump(ref, 1, e.id); }
+  const evs = w.lifeEvents ?? []; for (; t.life < evs.length; t.life++) { const e = evs[t.life]!; if (e.kind !== 'wound' || !e.ref) continue; const ref = e.ref.replace(/^cause:(food:)?/, ''); if (ref.startsWith('life:')) bump(ref, 1, e.id, e.personId); }
   return t.bad;
 }
 export function stepSplits(w: NativeCivilization, tick: number) {
@@ -55,6 +55,6 @@ export function stepSplits(w: NativeCivilization, tick: number) {
     const ctx: LexiconContext = { worldSeed: d.seed, body: d.body, channels: d.body.channels, dense: d.pav.fluidDensity !== 'thin-gaseous', base: d.signals.best };
     const fresh = coinWord(ctx, { id: l.referent, features: l.features, frequency: 0.3 }, d.lexicon.filter(x => x !== l), 8, 'derive'), was = l.form.units;
     Object.assign(l, { form: fresh.form, parent: fresh.parent, trace: fresh.trace.filter(x => x.kept), fitness: fresh.fitness, homophone: fresh.homophone, why: `split from "${l.of?.[0] ?? ''}", which it was said with until it was used enough to be confused with it`, splitFrom: [...was] }); delete l.how;
-    w.records.push({ id: `split:${l.referent}`, parents: [l.referent, ...(l.of ?? [])], step: tick, domain: 'usage', process: 'a word divided', parts: ['template', 'tether'], values: EXTEND.grounded ? { uses: u, failed: (a?.n ?? 0) + (b?.n ?? 0), ill: (a?.ill ?? 0) + (b?.ill ?? 0) } : { uses: u }, ...(EXTEND.grounded ? { evidence: [a?.first, b?.first].filter((x): x is string => !!x) } : {}), reason: EXTEND.grounded ? `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; saying them alike cost ${(a?.n ?? 0) + (b?.n ?? 0)} failed or misheard contacts and ${(a?.ill ?? 0) + (b?.ill ?? 0)} illnesses, so it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` : `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; used enough to be confused, it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` });
+    w.records.push({ id: `split:${l.referent}`, parents: [l.referent, ...(l.of ?? [])], step: tick, domain: 'usage', process: 'a word divided', parts: ['template', 'tether'], values: EXTEND.grounded ? { uses: u, failed: (a?.n ?? 0) + (b?.n ?? 0), ill: (a?.ill ?? 0) + (b?.ill ?? 0) } : { uses: u }, ...(EXTEND.grounded ? { evidence: [a?.first, b?.first].filter((x): x is string => !!x), ...((a?.by ?? b?.by) ? { noticedBy: (a?.by ?? b?.by)! } : {}) } : {}), reason: EXTEND.grounded ? `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; saying them alike cost ${(a?.n ?? 0) + (b?.n ?? 0)} failed or misheard contacts and ${(a?.ill ?? 0) + (b?.ill ?? 0)} illnesses, so it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` : `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; used enough to be confused, it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` });
   }
 }
