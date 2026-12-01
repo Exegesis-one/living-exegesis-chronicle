@@ -302,7 +302,7 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
-export const FIRE = { on: false, p: 0.012, strike: false, S: 0.03 };
+export const FIRE = { on: false, p: 0.012, strike: false, S: 0.2 };
 /** Hunting techniques that need more than a skilled hunter (engine posits, default off; need FORAGE.real). TRAPPING is found where hunting has begun to cost (the herd is below 60% of what the ground carries) and a cord-like tool exists; a trapper sets N traps, each takes game with chance TRAP x what is there to be seen and brings in a share (SHARE) of a kill, and the tending costs TIME of her own hunt. DRIVING is found where GROUP or more people live and have hunted; each holder at the place raises every holder's chance of a kill (DRIVE x (g-1)/(GROUP-1), most against quarry that runs, where a line of people closes the way) but each kill from a drive thins the herd by SCARE more. Nothing says which pays; both spread by the same showing and copying as the other practices. */
 export const HUNTTECH = { on: false, N: 3, TRAP: 0.12, SHARE: 0.45, TIME: 0.75, GROUP: 4, DRIVE: 0.9, SCARE: 0.008 };
 export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning', 'trapping', 'driving'];
