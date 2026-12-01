@@ -1,6 +1,7 @@
 // Offline baker: bun scripts/bake-worlds.ts [--ticks N] seed1 seed2 ...
 // Grows each seed with the browser worker engine, then writes gzipped /public/worlds/seed-N.world and manifest.json.
 // --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
+import { EARTH, earthFrom } from '../src/lib/native-earth';
 import { ENCOUNTERS } from '../src/lib/native-encounters';
 import { CONCEPTS } from '../src/lib/native-concepts';
 import { COUPLING } from '../src/lib/native-coupling';
@@ -52,6 +53,7 @@ const ALL = !!process.env.ALL, LIVING = !!process.env.LIVING; // LIVING=1 (with 
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; TECH.dwell = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; HOLDS.on = true; FERTILE.on = true; }
 if (process.env.TONGUE) { const { SLOTS } = await import('../src/lib/native-slots'); SLOTS.on = true; } // grow the small words (native-slots.ts) so the testimony panel can show each deed in her own language
 import { FISH } from '../src/lib/native-fishing'; import { KINDS } from '../src/lib/native-kinds'; import { BONDSEX, SURPLUS } from '../src/lib/native-kinship';
+if (process.env.EARTH) { EARTH.grid = earthFrom(JSON.parse(readFileSync(process.env.EARTH, 'utf8'))); EARTH.on = true; } // a real section of the Earth under the world (native-earth.ts)
 if (ALL && LIVING) { TECH.on = true; FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
 if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL) { DISCOURSE.on = true; DISCOURSE.gate = !process.env.NOGATE; JEST.on = !process.env.NOJEST; } // admit a world only when its conventions have settled and events have called for the epic form of telling

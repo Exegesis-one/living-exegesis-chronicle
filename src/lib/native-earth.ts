@@ -3,7 +3,7 @@
 // that height by the existing code; the life and the people are still generated. With EARTH.on false, or no grid loaded, nothing changes.
 export interface EarthGrid { name: string; w: number; h: number; /** metres above sea level, row-major, north row first */ metres: Float32Array; lo: number; hi: number; /** bbox in degrees */ bbox?: [number, number, number, number] }
 /** `riverAt`: share of the map's tiles whose water must pass a tile for it to run as a river (catchment alone, on real ground). */
-export const EARTH: { on: boolean; grid?: EarthGrid; riverAt: number } = { on: false, riverAt: 0.004 };
+export const EARTH: { on: boolean; grid?: EarthGrid; riverAt: number; /** the same on a finer map (about the catchment of a real stream there) */ fineRiverAt: number; /** the section's climate on the engine's 0..1 axes (posits): mean warmth, cooling with height, rain, and wetness of the air/ground (aridity 1 = never dry) */ climate: { temp: number; lapse: number; rain: number; aridity: number; alt: number } } = { on: false, riverAt: 0.004, fineRiverAt: 0.0008, climate: { temp: 0.46, lapse: 0.06, rain: 0.6, aridity: 0.95, alt: 0.45 } };
 
 /** Build a grid from plain data (the shape scripts/earth-convert.py writes). */
 export function earthFrom(j: { name: string; w: number; h: number; metres: number[]; bbox?: [number, number, number, number] }): EarthGrid {

@@ -94,18 +94,20 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   // Climate is a large-scale thing: on a finer grid it is worked out on the 96-tile map from block-averaged ground, then spread smoothly over the fine tiles, with each tile's own height
   // adjusting its temperature and altitude. (Moisture swept tile by tile would change with the tile count, and noise peaks would drag every altitude down.)
   const clim = fine ? fineClimate({ n, S, height, sea: seaA, seaLevel, seed, pav: w.descent.pav }) : climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
+  // Real ground carries its real climate (native-earth.ts: humid and temperate, mapped to the engine's 0..1 axes); the invented climate would make Johnstown a desert.
+  if (earthActive()) { const C = EARTH.climate; for (let i = 0; i < N; i++) { const u = height[i]!; clim.temp[i] = C.temp - C.lapse * u; clim.rain[i] = C.rain; clim.aridity[i] = C.aridity; clim.alt[i] = C.alt * u; } }
   // Catchment area remains `acc` for existing ecology readers; discharge is
   // separately accumulated net rain. Dry worlds do not acquire tile-count rivers.
   // On real ground the rock and rain behind this map are invented, so water collects by catchment alone and the threshold is the section's own (EARTH.riverAt).
   const discharge=drain(height,seaA,n,earthActive()?undefined:runoffSources(clim.rain,hard,clim.temp));
-  river.set(riverMask(discharge,seaA,(earthActive()?EARTH.riverAt:.0015)*N));
+  river.set(riverMask(discharge,seaA,(earthActive()?(n>MAP.size?EARTH.fineRiverAt:EARTH.riverAt):.0015)*N));
   const brine = (w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation === 'evaporite-brine';
   for (let i = 0; i < N; i++) {
     const c = cells[cellA[i]!]!, flowW = Math.min(1, Math.log1p(accA[i]!) / Math.log1p(maxAcc)), lake = filled[i]! - height[i]! > 0.004;
     wet[i] = Math.min(1, 0.6 * clim.rain[i]! + 0.45 * flowW + (lake ? 0.3 : 0));
-    const h = height[i]!, rock = c.rock;
+    const h = height[i]!, rock = earthActive() ? undefined : c.rock; // real ground has no invented volcano or range under it
     // Strata: what lies at the top follows the ground: rivers lay gravel and sand, wet low ground clay and soil, ridges and volcanoes show their rock.
-    strata[i] = rock === 'volcano' ? LAYERS.indexOf('ash') : rock === 'orogen' ? LAYERS.indexOf('orogen') : river[i] ? LAYERS.indexOf('gravel') : (c.substrate?.hardness ?? 0.4) > 0.7 ? LAYERS.indexOf('bedrock') : wet[i]! > 0.6 && h < 0.45 ? LAYERS.indexOf('clay') : h < 0.3 && wet[i]! < 0.4 ? LAYERS.indexOf('sand') : LAYERS.indexOf('soil');
+    strata[i] = rock === 'volcano' ? LAYERS.indexOf('ash') : rock === 'orogen' ? LAYERS.indexOf('orogen') : river[i] ? LAYERS.indexOf('gravel') : (earthActive() ? 0.4 : (c.substrate?.hardness ?? 0.4)) > 0.7 ? LAYERS.indexOf('bedrock') : wet[i]! > 0.6 && h < 0.45 ? LAYERS.indexOf('clay') : h < 0.3 && wet[i]! < 0.4 ? LAYERS.indexOf('sand') : LAYERS.indexOf('soil');
     const collects = lake || river[i] === 1 || (h < 0.4 && flowW > 0.55), salt = (brine ? 0.6 : 0.2) * (1 - wet[i]!) * (1 - h);
     cover[i] = BIOMES.indexOf(biomeOf(clim.temp[i]!, clim.rain[i]!, clim.aridity[i]!, clim.alt[i]!, { layer: LAYERS[strata[i]!]!, salt, collects }, !!seaA[i]));
   }
