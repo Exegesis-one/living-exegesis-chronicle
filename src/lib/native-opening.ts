@@ -11,7 +11,7 @@ import { needOf } from './native-motive';
 import { cravingOf, DIMS, DIM_WORD, supplyOf } from './native-taste';
 import { thingName } from './native-voice';
 import { plainThing } from './native-civilization';
-import { livedOpening } from './native-lived-speech';
+import { livedOpening, wantSpeech } from './native-lived-speech';
 
 export interface Opening { /** The feeling-out: a question to the stranger, said first on its own. */ probe: AccountSegment[]; /** What is on their mind, said once the stranger has answered. */ segments: AccountSegment[]; /** who or what the question is about, so a reply can follow */ about?: string; topic: 'lived' | 'person-warm' | 'person-sore' | 'taste' | 'food' | 'none'; skipped: boolean }
 const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
@@ -21,7 +21,10 @@ const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
 export function awkward(w: NativeCivilization, p: NativePerson): boolean { const l = lensOf(w, p); return (l['reflexivity'] + l['acuity']) / 2 < 0.28; }
 
 export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): Opening {
-  const lived = livedOpening(w, p, variant);
+  // What she most wants to get across to you now comes first (her need, desires, mood, kin); asking again moves on to what she has to tell.
+  const raw = Math.max(0, Math.floor(variant));
+  if (raw === 0) { const want = wantSpeech(w, p); const about = want.segments.find(s => s.target)?.target; return { probe: [], segments: want.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
+  const lived = livedOpening(w, p, raw - 1 < 0 ? 0 : raw - 1);
   if (lived) {
     const about = lived.segments.find(s => s.target)?.target;
     return { probe: [], segments: lived.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false };

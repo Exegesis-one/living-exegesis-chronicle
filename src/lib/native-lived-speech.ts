@@ -10,6 +10,9 @@ import { huntTelling } from './native-hunt-testimony';
 import { gatherTelling } from './native-gather-testimony';
 import { pathTelling } from './native-path-testimony';
 import { hash } from './library';
+import { needOf } from './native-motive';
+import { juvenile } from './native-grammar';
+import { leadingAct } from './work-route';
 
 export interface LivedSpeech { segments: AccountSegment[]; text: string; sourceIds: string[] }
 /** Match whole names longest-first; duplicate labels stay plain rather than guessing an identity. */
@@ -60,6 +63,34 @@ function tellings(w: NativeCivilization, p: NativePerson): { kind: 'stake' | 'hu
   const hunt = huntTelling(w, p).lines, gather = gatherTelling(w, p), path = pathTelling(w, p, p.siteId, 'both');
   if (hunt.length) out.push({ kind: 'hunt', lines: hunt }); if (gather.length) out.push({ kind: 'gather', lines: gather }); if (path.length) out.push({ kind: 'path', lines: path });
   return out;
+}
+
+/** What she wants to get across to the stranger now, read from her own state and never new history: the need that presses on her (food, company, standing), a wrong done her, desires she has held back,
+ * a guilt she carries, small children she will not leave, how her days have gone. Each is weighed by how strongly the record has it; the strongest is what she says first. */
+export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech {
+  const c01 = (x: number) => Math.max(0, Math.min(1, x)), aff = (a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
+  const others = w.people.filter(q => q.diedAt === undefined && q.id !== p.id).map(q => ({ q, a: aff(p.id, q.id) }));
+  const close = others.filter(x => x.a >= 1).sort((a, b) => b.a - a.a)[0], sore = others.filter(x => x.a <= -1.5).sort((a, b) => a.a - b.a)[0];
+  const small = w.people.find(q => q.diedAt === undefined && q.parentIds?.includes(p.id) && juvenile(q, w.ticks));
+  const need = needOf(w, p), mood = p.mood ?? 0, store = p.store ?? 1, pent = p.pent ?? {}, site = w.sites.find(x => x.id === p.siteId);
+  const c: { w: number; text: string }[] = [{ w: 0.15, text: 'You are welcome here. Ask what you will.' }];
+  if (need?.need === 'food') c.push({ w: 0.4 + 2 * need.u, text: `We have little laid by${site ? ` at ${site.name}` : ''}. If you have food to spare I would be glad of it, and I would not forget it.` });
+  if (need?.need === 'bond') c.push({ w: 0.4 + 1.8 * need.u, text: `${close ? `I have been missing ${close.q.name}. ` : ''}Few come by and the days are long. Will you stay and talk a while?` });
+  if (need?.need === 'standing') c.push({ w: 0.4 + 1.5 * need.u, text: 'I want it known what I have done here, and that it was not nothing. Will you carry word of it?' });
+  if (p.guilt) c.push({ w: 0.3 + 1.4 * c01(p.guilt), text: 'There is something I did that I carry. I will not tell all of it, but I would have you know I am not at ease.' });
+  if (sore) c.push({ w: 0.2 + 1.2 * c01(-sore.a / 5), text: `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that.` });
+  if (pent['mate']) c.push({ w: 0.3 + 1.5 * c01(pent['mate']), text: 'I have wanted someone to share a roof with, and have not found them.' });
+  if (pent['goods']) c.push({ w: 0.3 + 1.5 * c01(pent['goods']), text: 'I want more than I have laid by, and I do not yet see how to come by it.' });
+  if (pent['belong']) c.push({ w: 0.3 + 1.5 * c01(pent['belong']), text: 'I want a place among these people that is truly mine.' });
+  if (pent['standing']) c.push({ w: 0.3 + 1.5 * c01(pent['standing']), text: 'I want to be counted among those who are listened to here.' });
+  if (pent['revenge']) c.push({ w: 0.3 + 1.5 * c01(pent['revenge']), text: 'There is a hurt I have not answered, and it does not leave me.' });
+  if (small) c.push({ w: 0.7, text: `${small.name} is still small, and I do not leave them long. Whatever you want of me, ask it near the house.` });
+  // A good season is told in terms of what she does, so people who work at different things do not say the same.
+  const act = leadingAct(p.work, p.id), went: Record<string, string> = { hunt: 'The hunting has gone well', gather: 'The gathering has been good', forage: 'The gathering has been good', fish: 'The water has given well', boat: 'The water has given well', make: 'What I have been making has come out well', build: 'What I have been building has stood', keep: 'The keeping has gone well', serve: 'The hearth has been full', lead: 'People have listened to me lately', trade: 'The trading has gone well' };
+  if (mood > 0.6 && store >= 0.5) c.push({ w: 0.3 + 0.35 * mood, text: `${went[act] ?? 'It has been a good season'}, and I am glad of company. Eat with us, if you will.` });
+  if (mood < -0.2) c.push({ w: 0.3 + 1.2 * -mood, text: 'I have not been myself. The days weigh on me, and I do not know what to ask of them.' });
+  const top = c.reduce((m, x) => x.w > m.w ? x : m, c[0]!);
+  return linkedSpeech(w, top.text, [`want:now:${p.id}`]);
 }
 
 export function livedOpening(w: NativeCivilization, p: NativePerson, variant = 0): LivedSpeech | undefined {
