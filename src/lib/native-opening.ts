@@ -14,6 +14,7 @@ import { plainThing } from './native-civilization';
 import { livedOpening, wantSpeech, linkedSpeech } from './native-lived-speech';
 import { heritageOf } from './native-heritage';
 import { chaptersOf } from './native-biography';
+import { pursuitsOf } from './native-pursuit';
 
 export interface Opening { /** The feeling-out: a question to the stranger, said first on its own. */ probe: AccountSegment[]; /** What is on their mind, said once the stranger has answered. */ segments: AccountSegment[]; /** who or what the question is about, so a reply can follow */ about?: string; topic: 'lived' | 'person-warm' | 'person-sore' | 'taste' | 'food' | 'none'; skipped: boolean }
 const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
@@ -27,7 +28,7 @@ export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): 
   const raw = Math.max(0, Math.floor(variant));
   if (raw === 0) { const want = wantSpeech(w, p); const about = want.segments.find(s => s.target)?.target; return { probe: [], segments: want.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
   // Then her life in order, childhood first (native-biography.ts), then what reached her of those before her (native-heritage.ts), then her ordinary tellings.
-  const life = chaptersOf(w, p), past = heritageOf(w, p);
+  const life = [...chaptersOf(w, p), ...pursuitsOf(w, p).slice(0, 1).flatMap(x => x.lineage ? [x.lineage] : [])], past = heritageOf(w, p);
   if (raw >= 1 && raw <= life.length) { const c = life[raw - 1]!, sp = linkedSpeech(w, c.text, c.ids), about = c.who ?? sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
   if (raw - life.length >= 1 && raw - life.length <= past.length) { const h = past[raw - life.length - 1]!, sp = linkedSpeech(w, h.text, h.ids), about = sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
   const lived = livedOpening(w, p, Math.max(0, raw - 1 - life.length - past.length));

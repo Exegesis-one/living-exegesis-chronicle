@@ -1,0 +1,69 @@
+// What a person is working at, read from her record: a thing she keeps seeing fail to appear, a craft she is mastering, a store she means to build, a child she is trying to keep from a harm,
+// water she watches, a telling she has marked. Each is only said if the record holds it, with where it stands (counts from her own ledger and expectations), how she came to it
+// (who showed her, who first found it, what hurt her first), and what she wants of the stranger. People differ because their records differ: nothing is picked from a list.
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import { nativeConcepts } from './native-civilization';
+import { lensOf } from './native-inner';
+import { makeupOf, type Chapter } from './native-biography';
+import { leadingAct } from './work-route';
+import { juvenile } from './native-grammar';
+import { hash } from './library';
+
+export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
+const YEAR = 960;
+const by = (w: NativeCivilization, id: string) => w.people.find(q => q.id === id);
+const site = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
+const thing = (w: NativeCivilization, id: string) => nativeConcepts(w).get(id)?.describe ?? 'a thing I have no word for';
+const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const jit = (w: NativeCivilization, p: NativePerson, k: string) => (hash(`${w.descent.seed}:${p.id}:pursuit:${k}`) % 1000) / 1000;
+const nameOf = (w: NativeCivilization, id?: string) => (id && by(w, id)?.name) || undefined;
+const FOR: Record<string, string> = { pole: 'reaching and poling across water', vessel: 'carrying water and what I gather without losing it', venom: 'the hunt, so that less has to be run down', hide: 'keeping the cold and wet off', cord: 'binding what would otherwise come apart', dye: 'marking what is mine and what is told', cover: 'a roof that does not let the rain in', blade: 'cutting clean where I now tear' };
+const DOING: Record<string, string> = { pole: 'a pole', vessel: 'vessels', venom: 'the poison', hide: 'hide', cord: 'cord', dye: 'dye', cover: 'covering', blade: 'blades' };
+
+export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  const out: Pursuit[] = [], lens = lensOf(w, p), mk = makeupOf(w, p), act = leadingAct(p.work, p.id);
+  const live = w.people.filter(q => q.diedAt === undefined);
+  // 1. A puzzle: something she has gone to see many times and which has failed to be there.
+  const share = (k: string) => live.filter(q => (q.expect?.[k]?.miss ?? 0) >= 3).length / Math.max(1, live.length);
+  const misses = Object.entries(p.expect ?? {}).map(([k, e]) => ({ k, e, m: /^at:(site:\d+)>see:(life:\d+)$/.exec(k) })).filter(x => x.m && x.e.miss >= 3 && x.e.n >= 8 && x.e.miss / x.e.n >= 0.08);
+  for (const { k, e, m } of misses.sort((a, b) => b.e.miss / b.e.n - a.e.miss / a.e.n).slice(0, 4)) {
+    const [, s, l] = m!, name = thing(w, l!), led = p.ledger?.[l!], mine = (led?.work ?? 0) + (led?.fed ?? 0), cause = p.etiologies?.find(x => x.causeId === l || x.causeId?.includes(l!)), wherever = site(w, s!);
+    // Salient to her only if it touches her living, and rarer in the settlement, the likelier it is her own preoccupation.
+    out.push({ kind: 'puzzle', w: (0.35 + 0.15 * Math.min(6, mine)) * (0.5 + lens.openness) * (1 - 0.8 * share(k)) + 0.5 * lens.skepticism + 0.3 * jit(w, p, `puzzle:${k}`), ids: [l!, s!],
+      say: `I have gone to ${wherever} ${e.n} times to see ${name}, and ${e.miss === 1 ? 'once' : `${e.miss} of those times`} it was not there${e.last > w.ticks - YEAR ? ', and this year most of all' : ''}. ${cause ? `The most I have of it is that I first came to it by ${cause.causeKind === 'organism' ? 'the creature itself' : 'a use someone found'}, and that does not explain it` : `I have no account of it, and I do not like having none`}`,
+      ask: 'If you have seen it elsewhere, or know what draws it off, tell me', ...(act ? { lineage: { text: `I watch for it because the ${act === 'hunt' ? 'hunting' : act === 'gather' ? 'gathering' : act} I do ${mine ? 'has fed on it' : 'goes by it'}, and I began watching closely ${e.n > 40 ? 'long ago' : 'not long ago'}.`, ids: [l!] } } : {}) });
+  }
+  // 2. A craft: the use of some living thing she has been shown and is working to master.
+  const crafts = Object.entries(p.learnt ?? {}).map(([k, v]) => ({ k, v, m: /^use:(life:\d+):([a-z]+):(site:\d+)$/.exec(k) })).filter(x => x.m);
+  for (const learnt of crafts.slice(-6)) {
+    const [, l, kind, s] = learnt.m!, v = learnt.v, from = nameOf(w, (v as { from?: string }).from), use = w.uses?.find(u => u.id === learnt.k), finder = nameOf(w, use?.by), n = p.ledger?.[l!]?.work ?? 0;
+    out.push({ kind: 'craft', w: (0.45 + 0.12 * Math.min(6, n)) * (0.4 + lens.dexterity) + 0.5 * jit(w, p, `craft:${learnt.k}`), ids: [l!, s!], ...(from ? { who: (v as { from?: string }).from! } : {}),
+      say: `${[`I am working at`, `I have given myself to`, `Most of my free days go to`][hash(`${p.id}:${learnt.k}`) % 3]} ${DOING[kind!] ?? `the ${kind}`} from ${thing(w, l!)} at ${site(w, s!)}${FOR[kind!] ? `, for ${FOR[kind!]}` : ''}${n ? `, and I have worked it ${times(n)}` : ', and have only begun'}. ${(v as { how?: string }).how === 'shown' ? `${from ?? 'someone'} showed me the way of it` : `I had the way of it by telling${from ? ` from ${from}` : ''}`}, ${n > 3 ? 'and I think I can do it better than I was shown' : 'and I do not yet do it as I was shown'}`,
+      ask: 'If you know a better way of working it, show me', lineage: { text: `${from ? `${from} gave me this` : 'This came to me'}${(v as { how?: string }).how === 'shown' ? ' by showing' : ' by telling'}, ${yearsAgo(w, v.tick)}.${finder && finder !== from ? ` ${finder} was the first to find that it could be used so.` : use?.by && use.by.startsWith('proto') ? ' It was found by one of the first of us, and has come down by hand to hand.' : ''}`, ids: [use?.id ?? learnt.k] } });
+  }
+  // 3. A fortune: what she means to build, against what she has and what she lost.
+  const stores = live.map(q => q.store ?? 0).sort((a, b) => a - b), mine = p.store ?? 0, rank = stores.filter(x => x <= mine).length / Math.max(1, stores.length);
+  const est = (w.property?.estates ?? []).filter(e => (p.parentIds ?? []).includes(e.from)), got = est.some(e => e.heirs.some(h => h.id === p.id));
+  if ((p.pent?.['goods'] ?? 0) > 0.2 || (mk.hungerScar && rank > 0.55)) out.push({ kind: 'fortune', w: 0.5 + 1.4 * (p.pent?.['goods'] ?? 0) + (mk.hungerScar ? 0.5 : 0) + 0.3 * jit(w, p, 'fort'), ids: est.map(e => e.id),
+    say: `${rank > 0.7 ? `I have laid by more than most here, and it is still not enough` : rank < 0.3 ? 'I have almost nothing laid by, and I mean not to stay so' : 'I am laying by what I can'}${est.length ? `, since ${got ? 'what came to me from' : 'what went elsewhere when'} ${nameOf(w, est[0]!.from) ?? 'my own'} ${got ? 'was small' : 'died'}` : ''}${mk.hungerScar ? '; I went short once while I was small and I will not again' : ''}`,
+    ask: 'If you know where more can be had, or who will deal fairly, I will remember it', lineage: { text: `${mk.hungerScar ? 'It began when I was small and we ran short.' : 'It began slowly.'}${est[0] ? ` ${nameOf(w, est[0].from) ?? 'My forebear'} left ${est[0].store < 0.8 ? 'little' : 'something'}${got ? ' to me' : ' to others'}, and I took the measure of that.` : ''}`, ids: [p.id] } });
+  // 4. A child: the thing that made one of her small children ill, and what she is trying to learn to keep them safe.
+  const kid = w.people.find(q => q.diedAt === undefined && q.parentIds?.includes(p.id) && juvenile(q, w.ticks));
+  if (kid) { const hurt = (w.lifeEvents ?? []).filter(e => e.personId === kid.id && e.kind === 'wound' && e.ref?.startsWith('cause:')).at(-1), cause = hurt?.ref?.replace(/^cause:(food:)?/, '');
+    out.push({ kind: 'child', w: 0.9 + (hurt ? 0.5 : 0) + 0.3 * jit(w, p, 'child'), ids: [kid.id, ...(hurt ? [hurt.id] : [])], who: kid.id,
+      say: hurt && cause?.startsWith('life:') ? `${kid.name} was made ill by ${thing(w, cause)}, and I am trying to learn what is safe for them` : hurt && cause === 'foul water' ? `The water went bad on ${kid.name}, and I mean to find them clean water` : `${kid.name} is small, and everything I do is to see ${kid.name} grown`, ask: 'If you know what is safe for a child here, tell me', lineage: { text: `${kid.name} is mine${hurt ? `, and was hurt ${yearsAgo(w, hurt.tick)}` : ''}. ${mk.orphaned ? `I lost ${mk.orphaned.name} young, and I know what that is.` : ''}`.trim(), ids: [kid.id] } }); }
+  // 5. Water: she has been hurt by it more than once.
+  const foul = (w.lifeEvents ?? []).filter(e => e.personId === p.id && e.kind === 'wound' && e.ref === 'cause:foul water');
+  if (foul.length >= 2) { const d = (w.mores?.deeds ?? []).find(x => x.kind === 'befoul' && x.victims.includes(p.id));
+    out.push({ kind: 'water', w: 0.7 + 0.15 * Math.min(foul.length, 5) + 0.3 * jit(w, p, 'water'), ids: [...foul.slice(0, 3).map(e => e.id), ...(d ? [d.id] : [])], ...(d && d.actor !== p.id ? { who: d.actor } : {}),
+      say: `The water has gone bad on me ${times(foul.length)}, and I watch it now before anyone drinks${d ? `; ${nameOf(w, d.actor) ?? 'someone'} fouled it at ${site(w, d.siteId)}` : ''}`, ask: 'If you have seen water kept clean anywhere, tell me how', lineage: { text: `The first time was ${yearsAgo(w, foul[0]!.tick)}, and I have not trusted still water since.`, ids: [foul[0]!.id] } }); }
+  // 6. A telling she has marked and wants read.
+  const kept = (w.keeps ?? []).filter(k => k.by === p.id).at(-1);
+  if (kept) out.push({ kind: 'telling', w: 0.8 + 0.4 * lens.reflexivity + 0.3 * jit(w, p, 'tell'), ids: [kept.id, kept.siteId],
+    say: `I have marked a ${kept.content} in ${kept.medium} at ${site(w, kept.siteId)}, and ${Object.keys(kept.readers ?? {}).length - 1} others have read it; I want it read by more, and read right`, ask: 'Will you read it, and say it as you took it?', lineage: { text: `I marked it ${yearsAgo(w, kept.tick)}, because what is only told changes in the telling.`, ids: [kept.id] } });
+  // 7. She leads others.
+  const lead = (w.followings ?? []).find(f => f.leader === p.id);
+  if (lead) out.push({ kind: 'lead', w: 0.9 + 0.3 * jit(w, p, 'lead'), ids: [lead.id], say: `${Object.keys(lead.followers).length} follow me in ${lead.call} at ${site(w, lead.siteId)}, and I do not want to lead them wrong`, ask: 'If you have seen it done better, tell me', lineage: { text: `They began to follow ${yearsAgo(w, lead.since)}, and I have not put it down.`, ids: [lead.id] } });
+  return out.sort((a, b) => b.w - a.w);
+}
+const yearsAgo = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / YEAR); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
