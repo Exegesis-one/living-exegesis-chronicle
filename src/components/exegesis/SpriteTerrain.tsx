@@ -73,14 +73,14 @@ function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, c
   if (crops.size > 48) crops.delete(crops.keys().next().value!);
   crops.set(key, job); return job;
 }
-export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, paused = false, exploration: sharedExploration }: TerritoryViewProps) {
+export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, personId, onPerson, onInquire, compact, reveal, full, paused = false, walkFirst = false, onWalk, exploration: sharedExploration }: TerritoryViewProps) {
   const cv = useRef<HTMLCanvasElement>(null), scene = useRef<Scene | null>(null);
   const [terrain, setTerrain] = useState<Territory | null>(null), [ready, setReady] = useState(false), [error, setError] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 }), [frame, setFrame] = useState({ cx: tx, cy: ty, span: FRAME_SPAN });
   const localExploration = useRef<ExplorationState | null>(null);
   const player: ExplorationRef = sharedExploration ?? localExploration;
   const targets = useRef<(Box & { id: string; person: boolean })[]>([]), camera = useRef({ zoom: SETTLEMENT_ZOOM, x: 0, y: 0 });
-  const keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
+  const walkCb = useRef(onWalk); walkCb.current = onWalk; const lastClick = useRef<{ t: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>()), tap = useRef<{ x: number; y: number } | null>(null), shifting = useRef(false), walking = useRef(false), facing = useRef(1), heading = useRef(0), stuck = useRef(0), replans = useRef(0), stride = useRef(0);
   const selected = useRef(personId); selected.current = personId;
   const seed = world?.descent.seed ?? hint ?? 0;
   const layersShown = reveal ?? FULL_REVEAL;
@@ -115,7 +115,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const el = e.target as HTMLElement | null;
       if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const key = e.key.toLowerCase(); if (!WALK_KEYS.has(key)) return;
-      keys.current.add(key); e.preventDefault();
+      keys.current.add(key); e.preventDefault(); walkCb.current?.();
     };
     const up = (e: KeyboardEvent) => { keys.current.delete(e.key.toLowerCase()); };
     const clear = () => keys.current.clear();
@@ -476,6 +476,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         const start = tap.current; tap.current = null; if (!start || reveal || paused || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
         const r = e.currentTarget.getBoundingClientRect(), c = camera.current, x = (e.clientX - r.left - c.x) / c.zoom, y = (e.clientY - r.top - c.y) / c.zoom;
         const hits = targets.current.filter(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), hit = hits.find(q => q.person) ?? hits.at(-1);
+        if (walkFirst) {
+          // One click walks to the spot (the foot of whatever is there); a second click on it straight after investigates it instead. Any click also closes what is open.
+          const now = performance.now(), last = lastClick.current, dbl = !!last && now - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 16; lastClick.current = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
+          if (dbl && hit) { if (player.current) player.current.route = []; if (hit.person) onPerson?.(hit.id); else onInquire?.(hit.id); return; }
+          walkCb.current?.(); const aim = hit ? { x: hit.x + hit.w / 2, y: hit.y + hit.h * 0.92 } : { x, y };
+          const ground = groundAtPoint(scene.current?.tiles ?? [], aim.x, aim.y, layersShown.land) ?? groundAtPoint(scene.current?.tiles ?? [], x, y, layersShown.land); if (ground) walkTo(ground); return;
+        }
         if (hit?.person) { onPerson?.(hit.id); return; }
         // A real scene referent opens its own record; empty ground is a walk target.
         if (hit) { onInquire?.(hit.id); return; }

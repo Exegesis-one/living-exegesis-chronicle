@@ -94,7 +94,7 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
   return <main className="fixed inset-0 h-svh w-full overflow-hidden bg-background" data-play-screen data-play-activity={activity}>
     <TerritoryView full seed={seed} map={map} world={world} tx={tx} ty={ty} stands={stands} folk={folk}
       onPerson={id => { setInspected(null); setNotice(''); setMet(id); }} onInquire={onObject}
-      exploration={exploration} paused={activity !== 'walk'} onBack={() => {}} />
+      exploration={exploration} paused={paused || !!busy} walkFirst onWalk={closeInformation} onBack={() => {}} />
     {world.lite && pending && <p role="status" className="play-record-loading">Gathering the world’s recorded histories…</p>}
     <button type="button" aria-label="Pause" className="play-pause-button" disabled={!!busy}
       onClick={() => { closeInformation(); setPaused(true); setPane('menu'); }}><Pause /> Pause</button>
@@ -103,9 +103,8 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
     {inspected && !paused && <section role="dialog" aria-modal="true" aria-label={inspected.title} className="play-encounter">
       <header className="play-encounter-heading"><h2>{inspected.title}</h2><Button variant="ghost" size="icon" aria-label="Close inspection" onClick={() => setInspected(null)}><X /></Button></header>
       <p className="play-speech">{inspected.text}</p><p className="play-note-status">Recorded at tick {inspected.tick}. Kept in your notebook.</p>
-      <Button variant="ghost" size="sm" onClick={() => setInspected(null)}>Continue walking</Button>
-    </section>}
-    {notice && !paused && <section role="status" className="play-encounter"><p>{notice}</p><Button variant="ghost" size="sm" onClick={() => setNotice('')}>Continue walking</Button></section>}
+          </section>}
+    {notice && !paused && <section role="status" className="play-encounter"><p>{notice}</p></section>}
 
     {paused && <div role="dialog" aria-modal="true" aria-label={pane === 'menu' ? 'Paused' : 'Notebook'} className="play-pause-shade">
       <section className="play-pause-folio">
