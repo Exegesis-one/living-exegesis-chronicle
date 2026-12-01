@@ -6,6 +6,10 @@ import { conceptFeeling } from './native-concepts';
 import { cohereResponse } from './coherence';
 import { deriveGlossProfile, glossForm } from './native-gloss';
 import { knotSpeech, personKnots } from './native-knots';
+import { huntTelling } from './native-hunt-testimony';
+import { gatherTelling } from './native-gather-testimony';
+import { pathTelling } from './native-path-testimony';
+import { hash } from './library';
 
 export interface LivedSpeech { segments: AccountSegment[]; text: string; sourceIds: string[] }
 /** Match whole names longest-first; duplicate labels stay plain rather than guessing an identity. */
@@ -50,9 +54,24 @@ function stakeSpeech(w: NativeCivilization, p: NativePerson, a: DeedAccount): Li
   return linkedSpeech(w, `${a.text}${feeling ? ` ${feeling}` : ''}`, [a.id], extra);
 }
 
+/** What a person has to tell, by kind: the hurt or deed that marks them, and the ordinary days (hunting, gathering, the way they came). Each kind is said only if the record holds it. */
+function tellings(w: NativeCivilization, p: NativePerson): { kind: 'stake' | 'hunt' | 'gather' | 'path'; lines: string[] }[] {
+  const out: { kind: 'stake' | 'hunt' | 'gather' | 'path'; lines: string[] }[] = [];
+  const hunt = huntTelling(w, p).lines, gather = gatherTelling(w, p), path = pathTelling(w, p, p.siteId, 'both');
+  if (hunt.length) out.push({ kind: 'hunt', lines: hunt }); if (gather.length) out.push({ kind: 'gather', lines: gather }); if (path.length) out.push({ kind: 'path', lines: path });
+  return out;
+}
+
 export function livedOpening(w: NativeCivilization, p: NativePerson, variant = 0): LivedSpeech | undefined {
-  const stakes = personalAccounts(w, p), a = stakes[Math.max(0, Math.floor(variant)) % Math.max(1, stakes.length)];
-  if (a) return stakeSpeech(w, p, a);
+  // People do not all open on their worst day: which kind of thing a person leads with is their own (a hash of who they are), and asking again moves on to the next.
+  const stakes = personalAccounts(w, p), days = tellings(w, p), kinds: ('stake' | 'hunt' | 'gather' | 'path')[] = [...(stakes.length ? ['stake' as const] : []), ...days.map(d => d.kind)];
+  const v = Math.max(0, Math.floor(variant));
+  if (kinds.length) {
+    const h = hash(`${w.descent.seed}:${p.id}:opens`) + v, kind = kinds[h % kinds.length]!, round = Math.floor(v / kinds.length); // the first telling of each kind starts at its first line
+    if (kind === 'stake') return stakeSpeech(w, p, stakes[round % stakes.length]!);
+    const d = days.find(x => x.kind === kind)!, start = (round * 2) % d.lines.length;
+    return linkedSpeech(w, d.lines.slice(start, start + 3).join(' '), [`${kind}:${p.id}`]);
+  }
   const e = ownContacts(w, p).at(-1);
   return e ? contactSpeech(w, p, e) : undefined;
 }
