@@ -197,6 +197,8 @@ export function stepEcology(w: NativeCivilization) {
       if (PLACES.on) stepPlaces(seed, eco.tick, s.id, e);
       // A wildfire: where it is hot and dry and there is plenty to burn, the weather sets the growth alight now and then. It burns back the plants, kills some of the grazers and leaves meat and roots cooked; nobody has made it.
       if (FIRE.on && (hash(`${seed}:fire:${eco.tick}:${s.id}`) % 100000) / 100000 < FIRE.p * heat * (1 - e.surface) * e.plants * (1 + (RAIN[wx.sky] === 0 ? 0.5 : 0))) { e.fires = (e.fires ?? 0) + 1; e.lastFire = eco.tick; e.plants = c01(e.plants * 0.6); e.herb = c01(e.herb * 0.9); }
+      // Lightning: in a gale the sky itself sets standing growth alight, wet ground or not (a place too cool and damp for wildfire still burns now and then).
+      if (FIRE.on && FIRE.strike && wx.sky === 'gale' && (hash(`${seed}:strike:${eco.tick}:${s.id}`) % 100000) / 100000 < FIRE.S * e.plants) { e.fires = (e.fires ?? 0) + 1; e.lastFire = eco.tick; e.plants = c01(e.plants * 0.85); }
       if (e.depl) for (const k of Object.keys(e.depl)) { e.depl[k] = e.depl[k]! * 0.8; if (e.depl[k]! < 0.01) delete e.depl[k]; }
       for (const k of ['soil', 'surface', 'dirt', 'plants', 'herb', 'pred', 'pain'] as const) e[k] = r4(e[k]);
     }
@@ -300,7 +302,7 @@ const NEEDS: Record<AccessKind, (w: NativeCivilization, s: SiteEco, id: string) 
 };
 const toolOf = (w: NativeCivilization, part: string) => w.descent.tools.find(t => t.process.includes(part));
 const toolYield = (w: NativeCivilization, part: string) => toolOf(w, part)?.values['yield'] ?? 0;
-export const FIRE = { on: false, p: 0.012 };
+export const FIRE = { on: false, p: 0.012, strike: false, S: 0.004 };
 /** Hunting techniques that need more than a skilled hunter (engine posits, default off; need FORAGE.real). TRAPPING is found where hunting has begun to cost (the herd is below 60% of what the ground carries) and a cord-like tool exists; a trapper sets N traps, each takes game with chance TRAP x what is there to be seen and brings in a share (SHARE) of a kill, and the tending costs TIME of her own hunt. DRIVING is found where GROUP or more people live and have hunted; each holder at the place raises every holder's chance of a kill (DRIVE x (g-1)/(GROUP-1), most against quarry that runs, where a line of people closes the way) but each kill from a drive thins the herd by SCARE more. Nothing says which pays; both spread by the same showing and copying as the other practices. */
 export const HUNTTECH = { on: false, N: 3, TRAP: 0.12, SHARE: 0.45, TIME: 0.75, GROUP: 4, DRIVE: 0.9, SCARE: 0.008 };
 export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning', 'trapping', 'driving'];

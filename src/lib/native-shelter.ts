@@ -19,9 +19,9 @@ import { TECH } from './native-technique';
 
 export const SHELTER = { on: false, R: 14, RELIEF: 0.045, EXPLORE: 0.1, WORK: 0.06, BUILD: 0.3, JITTER: 3, Q_STEP: 0.08, EXPOSURE: 0.7, NIGHT: 0.5 };
 export type ShelterKind = 'overhang' | 'cave' | 'hollow' | 'burrow' | 'thicket' | 'built' | 'workshop' | 'hall';
-export interface Shelter { tq?: number; construction?: { at: number; technique: import('./native-technique').Tech }; id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number; owner?: string }
+export interface Shelter { tq?: number; hq?: number; construction?: { at: number; technique: import('./native-technique').Tech; hearth?: import('./native-technique').Tech }; id: string; kind: ShelterKind; tx: number; ty: number; quality: number; room: number; opening: number; features: string[]; materials: string[]; by: string[]; since: number; owner?: string }
 export interface Shelters { tick: number; at: Record<string, Shelter> }
-export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by], ...(v.construction ? { construction: { at: v.construction.at, technique: { ...v.construction.technique, form: { ...v.construction.technique.form } } } } : {}) }])) };
+export const cloneShelters = (s: Shelters | undefined): Shelters | undefined => s && { tick: s.tick, at: Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, { ...v, features: [...v.features], materials: [...v.materials], by: [...v.by], ...(v.construction ? { construction: { at: v.construction.at, technique: { ...v.construction.technique, form: { ...v.construction.technique.form } }, ...(v.construction.hearth ? { hearth: { ...v.construction.hearth, form: { ...v.construction.hearth.form } } } : {}) } } : {}) }])) };
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 10000) / 10000;
 // A natural hollow holds a household, not a people (engine posit): once families outgrow the rock they must raise walls of their own.
 const BASE: Record<ShelterKind, { q: number; room: number }> = { overhang: { q: 0.5, room: 3 }, cave: { q: 0.7, room: 4 }, hollow: { q: 0.45, room: 2 }, burrow: { q: 0.4, room: 2 }, thicket: { q: 0.2, room: 2 }, built: { q: 0.3, room: 4 }, workshop: { q: 0.3, room: 0 }, hall: { q: 0.4, room: 0 } };
@@ -79,7 +79,8 @@ export function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): 
 export function recordConstruction(s: Shelter, builders: readonly NativePerson[], tick: number) {
   const eligible = builders.flatMap(p => p.tech ?? []).filter(t => t.domain === 'dwell' && t.tick <= tick && s.materials.includes(t.material));
   const chosen = [...eligible].sort((a, b) => b.fit - a.fit || a.id.localeCompare(b.id))[0];
-  if (chosen) s.construction = { at: tick, technique: { ...chosen, form: { ...chosen.form } } };
+  const hearths = builders.flatMap(p => p.tech ?? []).filter(t => t.domain === 'hearth' && t.tick <= tick), hearth = [...hearths].sort((a, b) => b.fit - a.fit || a.id.localeCompare(b.id))[0];
+  if (chosen) s.construction = { at: tick, technique: { ...chosen, form: { ...chosen.form } }, ...(hearth && s.features.includes('hearth') ? { hearth: { ...hearth, form: { ...hearth.form } } } : {}) };
 }
 /** What a place made over is called, from what it is made of. */
 export const describeShelter = (s: Shelter) => {
@@ -92,7 +93,7 @@ export const homeOf = (w: NativeCivilization, p: NativePerson) => { const home =
 /** What sheltering does: how much of the exposure, and of what hunts at night, still reaches her. */
 export const exposureLeft = (w: NativeCivilization, p: NativePerson) => { const s = SHELTER.on ? homeOf(w, p) : undefined; return s ? 1 - SHELTER.EXPOSURE * qualityOf(s) : 1; };
 /** A shelter's quality with the worth of the way it was built added (native-technique.ts sets `tq`). */
-export const qualityOf = (s: Shelter) => Math.min(0.95, s.quality + (s.tq ? TECH.GAIN * s.tq : 0));
+export const qualityOf = (s: Shelter) => Math.min(0.95, s.quality + (s.tq ? TECH.GAIN * s.tq : 0) + (s.hq ? TECH.WARM * s.hq : 0));
 export const nightLeft = (w: NativeCivilization, p: NativePerson) => { const s = SHELTER.on ? homeOf(w, p) : undefined; return s ? 1 - SHELTER.NIGHT * qualityOf(s) : 1; };
 
 /** One ecology step: people settle, shelters are improved. */

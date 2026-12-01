@@ -39,7 +39,7 @@ export function buildingPlan(shelter: Shelter, features: readonly string[], grou
     openings: hall ? 3 : workshop || shelter.room >= 8 ? 2 : 1,
     masonry: shelter.materials.includes('stone'), timber,
     thatch: shelter.materials.includes('thatch'), roof,
-    chimney: features.includes('hearth') && shelter.materials.includes('stone'),
+    chimney: features.includes('hearth') && (grammar.hearth ? grammar.hearth === 'flue' : shelter.materials.includes('stone')),
     awning: workshop && roof && timber, civic: hall || workshop, grammar,
   };
 }
@@ -193,6 +193,27 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
         }
       }
     }
+  }
+  // Spent on show: a painted ridge-finial, trimmed eaves and a painted door surround for those who could afford them; patches and a propped corner for those who could not.
+  if (g.ornament > 0 && plan.roof && !plan.civic) {
+    const tcol = trim ?? p.vermilion, peak = -wh - 1 - plan.roofHeight;
+    ctx.fillStyle = tcol; ctx.strokeStyle = p.ink; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-2.5, peak + 1); ctx.lineTo(0, peak - 8 - 3 * g.ornament); ctx.lineTo(2.5, peak + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (g.ornament > 1) { ctx.beginPath(); ctx.arc(0, peak - 11 - 3 * g.ornament, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = tcol; ctx.fillRect(-hw - 3, -wh + 3, hw * 2 + 6, 1.8);
+    ctx.strokeStyle = tcol; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.roundRect(-9.5, -floor - 26.5, 19, 26.5, [8, 8, 0, 0]); ctx.stroke();
+    if (g.ornament > 2) for (const d of [-1, 1]) { ctx.fillStyle = tcol; ctx.fillRect(d * (hw - 3) - 1.5, -wh, 3, wh - floor); }
+  } else if (g.grade < 0 && plan.roof && !plan.civic) {
+    ctx.fillStyle = p.woodDark; ctx.globalAlpha = .45;
+    for (let k = 0; k < 3; k++) ctx.fillRect(-hw * .6 + unit(`${shelter.id}:pt${k}`) * hw * 1.1, -wh - 4 - plan.roofHeight * (.15 + .2 * k), 9, 5);
+    ctx.globalAlpha = 1; ctx.strokeStyle = p.wood; ctx.lineWidth = 2.4; line(ctx, [[-hw - 5, 1], [-hw + 2, -wh * .6]]);
+  }
+  // Smoke: a flue draws it up clean and thin; a ring or a pit lets it find the roof; an open fire fills the house and rolls out where it can.
+  if (features.includes('hearth') && plan.roof) {
+    const hx = plan.chimney ? hw * .62 : 0, hy = plan.chimney ? -wh - plan.roofHeight - 22 : -wh - plan.roofHeight - 2, thick = g.hearth === 'flue' ? 0.5 : g.hearth === 'ring' || g.hearth === 'bank' ? 1 : g.hearth ? 1.3 : 1;
+    ctx.save(); ctx.fillStyle = p.paper; ctx.strokeStyle = p.ink; ctx.lineWidth = .6;
+    for (let k = 0; k < 4; k++) { ctx.globalAlpha = .6 - k * .12; ctx.beginPath(); ctx.ellipse(hx + k * 3 + unit(`${shelter.id}:sm${k}`) * 2, hy - k * 8 * thick, (3 + k * 1.6) * thick, (2.4 + k) * thick, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
   }
   if (plan.awning) {
     const sheet = path([[hw * .45, -19], [hw + 11, -23], [hw + 16, -12], [hw * .5, -7]]);
