@@ -32,7 +32,7 @@ import type { TerritoryViewProps } from './TerritoryView';
 
 type Box = { x: number; y: number; w: number; h: number };
 type Raster = { image: HTMLCanvasElement; x: number; y: number; w: number; h: number };
-type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; /** a picture already made and shared (the tile kit), so no canvas is built for this layer */ ready?: Raster; id?: string; kind?: 'thing' | 'place'; waterTile?: IsoTile };
+type Layer = Box & { depth: number; paint: (ctx: CanvasRenderingContext2D) => void; /** a picture already made and shared (the tile kit), so no canvas is built for this layer */ ready?: Raster; /** names a picture that depends on nothing but this text, so it is made once and reused wherever and whenever the same thing is drawn again (neighbouring screens share most of their plants) */ key?: string; id?: string; kind?: 'thing' | 'place'; waterTile?: IsoTile };
 type CachedLayer = Omit<Layer, 'paint' | 'ready'> & { image: HTMLCanvasElement };
 type Walker = { id: string; person: boolean; gx: number; gz: number; height: number; phase: number; frames: Sprite[]; route?: WorldPoint[]; home?: WorldPoint };
 type PlayerArt = Omit<Walker, 'gx' | 'gz'>;
@@ -56,6 +56,8 @@ const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowlef
 
 /** Scenery is rasterized once per scene. Each bitmap and walker composites once
  * in depth order: no vector repainting or moving overlap masks. */
+/** Pictures made once and kept (see Layer.key). */
+const layerMemo = new Map<string, { image: HTMLCanvasElement; dx: number; dy: number; w: number; h: number }>();
 /** Prebaked crops, shared across mounts: a crop is computed once per world and reused. */
 const crops = new Map<string, Promise<Territory>>();
 function bakeCrop(coarse: TerritoryViewProps['map'], seed: number, cx: number, cy: number, span: number): Promise<Territory> {
@@ -265,7 +267,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
         // Plants are bold lobed shapes in their lineage's own colour (iso-tree-art.ts), sized by the plant; the lineage's phenotype still sets colour and size.
         if (layersShown.plants <= 0) continue;
         const k = q.s * layersShown.plants, w = (q.kind === 'tree' ? 34 : 26) * Math.max(.6, k) + 8, h = (q.kind === 'tree' ? 62 : 34) * Math.max(.6, k) + 8;
-        layers.push({ x: x - w / 2, y: y - h, w, h: h + 6, depth, id: sceneReferent(q.seed, ids), kind: 'thing', paint: ctx => paintPlant(ctx, q.kind as 'tree' | 'bush' | 'tuft', x, y, k, q.col, q.seed) });
+        layers.push({ x: x - w / 2, y: y - h, w, h: h + 6, depth, id: sceneReferent(q.seed, ids), kind: 'thing', key: `plant:${q.kind}:${q.seed}:${k.toFixed(3)}:${q.col}`, paint: ctx => paintPlant(ctx, q.kind as 'tree' | 'bush' | 'tuft', x, y, k, q.col, q.seed) });
       } else if (q.organism) {
         const frames = chunky(organismSprites(q.organism, ink, paper)), aspect = frames[0]?.aspect ?? 1, height = Math.min((q.kind === 'beast' ? 28 : 36 + Math.min(24, Math.log2(1 + q.organism.height) * 8)) * q.s, (q.kind === 'beast' ? 48 : 40 + q.s * 12) / Math.max(.1, aspect));
         if (q.kind === 'beast') { if (layersShown.animals > 0) walkers.push({ id: sceneReferent(q.seed, ids), person: false, gx: q.gx, gz: q.gz, height: height * layersShown.animals, phase: phaseOf(q.seed), frames }); continue; }
@@ -354,14 +356,20 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     }
     layers.sort((a, b) => a.depth - b.depth);
     const left = Math.floor(Math.min(...layers.map(q => q.x))) - 4, top = Math.floor(Math.min(...layers.map(q => q.y))) - 80, right = Math.ceil(Math.max(...layers.map(q => q.x + q.w))) + 4, bottom = Math.ceil(Math.max(...layers.map(q => q.y + q.h))) + 8;
-    const cachedLayers: CachedLayer[] = layers.flatMap(layer => {
-      if (layer.ready) { const { paint: _p, ready, ...meta } = layer; return [{ ...meta, image: ready.image, w: ready.w, h: ready.h }]; }
-      const raster = bakeIsometricLayer(layer, layer.paint, { px: layer.kind ? PIXEL.small : PIXEL.px, outline: !!layer.kind });
-      if (!raster) return [];
-      const { paint: _paint, ...metadata } = layer;
-      return [{ ...metadata, ...raster }];
-    });
-    scene.current = { t: terrain, tiles, grid, layers: cachedLayers, walkers: walkers.filter(w => w.id !== player.current?.id), ...(playerArt ? { playerArt } : {}), box: { x: left, y: top, w: right - left, h: bottom - top }, ground, point };
+    // The pictures are made a few at a time, so the page keeps answering while a new screen is built; the old screen stays up and is swapped for the new one once it is whole.
+    let cancelled = false, timer = 0, at = 0; const cachedLayers: CachedLayer[] = [];
+    const bakeOne = (layer: Layer) => {
+      if (layer.ready) { const { paint: _p, ready, ...meta } = layer; cachedLayers.push({ ...meta, image: ready.image, w: ready.w, h: ready.h }); return; }
+      const g = layer.kind ? PIXEL.small : PIXEL.px, memoKey = layer.key ? `${layer.key}:${((Math.floor(layer.x - 3) % g) + g) % g}:${((Math.floor(layer.y - 6) % g) + g) % g}` : undefined, memo = memoKey ? layerMemo.get(memoKey) : undefined;
+      const raster = memo ? { image: memo.image, x: layer.x + memo.dx, y: layer.y + memo.dy, w: memo.w, h: memo.h } : bakeIsometricLayer(layer, layer.paint, { px: g, outline: !!layer.kind });
+      if (raster && memoKey && !memo) { layerMemo.set(memoKey, { image: raster.image, dx: raster.x - layer.x, dy: raster.y - layer.y, w: raster.w, h: raster.h }); if (layerMemo.size > 9000) layerMemo.delete(layerMemo.keys().next().value!); }
+      if (!raster) return;
+      const { paint: _paint, ...metadata } = layer; cachedLayers.push({ ...metadata, ...raster });
+    };
+    const finish = () => { scene.current = { t: terrain, tiles, grid, layers: cachedLayers, walkers: walkers.filter(w => w.id !== player.current?.id), ...(playerArt ? { playerArt } : {}), box: { x: left, y: top, w: right - left, h: bottom - top }, ground, point }; };
+    const slice = () => { if (cancelled) return; const t0 = performance.now(); while (at < layers.length && performance.now() - t0 < 8) bakeOne(layers[at++]!); if (at < layers.length) timer = window.setTimeout(slice, 0); else finish(); };
+    slice();
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [terrain, world, stands, folk, stage, tx, ty, reveal, player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
