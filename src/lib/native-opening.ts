@@ -11,7 +11,8 @@ import { needOf } from './native-motive';
 import { cravingOf, DIMS, DIM_WORD, supplyOf } from './native-taste';
 import { thingName } from './native-voice';
 import { plainThing } from './native-civilization';
-import { livedOpening, wantSpeech } from './native-lived-speech';
+import { livedOpening, wantSpeech, linkedSpeech } from './native-lived-speech';
+import { heritageOf } from './native-heritage';
 
 export interface Opening { /** The feeling-out: a question to the stranger, said first on its own. */ probe: AccountSegment[]; /** What is on their mind, said once the stranger has answered. */ segments: AccountSegment[]; /** who or what the question is about, so a reply can follow */ about?: string; topic: 'lived' | 'person-warm' | 'person-sore' | 'taste' | 'food' | 'none'; skipped: boolean }
 const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
@@ -24,7 +25,10 @@ export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): 
   // What she most wants to get across to you now comes first (her need, desires, mood, kin); asking again moves on to what she has to tell.
   const raw = Math.max(0, Math.floor(variant));
   if (raw === 0) { const want = wantSpeech(w, p); const about = want.segments.find(s => s.target)?.target; return { probe: [], segments: want.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
-  const lived = livedOpening(w, p, raw - 1 < 0 ? 0 : raw - 1);
+  // Then what she has of the past, one real record at a time, with how it reached her (native-heritage.ts); then her ordinary tellings.
+  const past = heritageOf(w, p);
+  if (raw >= 1 && raw <= past.length) { const h = past[raw - 1]!, sp = linkedSpeech(w, h.text, h.ids), about = sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
+  const lived = livedOpening(w, p, Math.max(0, raw - 1 - past.length));
   if (lived) {
     const about = lived.segments.find(s => s.target)?.target;
     return { probe: [], segments: lived.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false };

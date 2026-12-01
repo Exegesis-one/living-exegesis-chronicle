@@ -10,6 +10,7 @@ import { huntTelling } from './native-hunt-testimony';
 import { gatherTelling } from './native-gather-testimony';
 import { pathTelling } from './native-path-testimony';
 import { hash } from './library';
+import { heritageOf } from './native-heritage';
 import { needOf } from './native-motive';
 import { juvenile } from './native-grammar';
 import { leadingAct } from './work-route';
@@ -94,7 +95,8 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   const real: string[] = [], ids = [`want:now:${p.id}`];
   if (top.who) { real.push(...personKnots(w, p, top.who).filter(x => !x.includes('They are dead')).slice(0, 3)); ids.push(top.who.id); }
   else {
-    const home = p.home ? shelterKnot(w, p, p.home) : undefined; if (home) { real.push(...home.text.split(/(?<=\.)\s+/).slice(0, 3).map(x => x.replace(/^That is where I sleep, (.*)\.$/, 'I sleep in $1.'))); ids.push(...home.sourceIds); }
+    const past = heritageOf(w, p)[0]; if (past) { real.push(past.text); ids.push(...past.ids); }
+    const home = !past && p.home ? shelterKnot(w, p, p.home) : undefined; if (home) { real.push(...home.text.split(/(?<=\.)\s+/).slice(0, 3).map(x => x.replace(/^That is where I sleep, (.*)\.$/, 'I sleep in $1.'))); ids.push(...home.sourceIds); }
     const taught = p.stories.filter(x => x.kind === 'received').at(-1), what = taught ? nativeConcepts(w).get(taught.referent)?.describe : undefined, teller = taught ? w.people.find(q => q.id === taught.fromId)?.name : undefined;
     if (taught && what) { real.push(`What I know of ${what} I had by telling${teller ? ` from ${teller}` : ''}.`); ids.push(taught.referent, taught.episodeId); }
   }
