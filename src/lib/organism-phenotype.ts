@@ -181,11 +181,15 @@ export function centre(w: PhenotypeWorld, p: Phenotype): Phenotype {
   const c = { ...p.chem }; for (const k of CK) c[k] = Math.max(0, Math.min(1, 0.5 + 3 * (c[k] - r[k]))); return { ...p, chem: c };
 }
 export function phenotypes(w: PhenotypeWorld): Map<string, Phenotype> {
+  const it = buildPhenotypes(w); let r = it.next(); while (!r.done) r = it.next(); return r.value;
+}
+/** The same computation as `phenotypes`, as slices: a caller on the page drives it a little at a time (`yield*`) so the first read of a large tree never freezes the screen. Same result, same cache. */
+export function* buildPhenotypes(w: PhenotypeWorld): Generator<void, Map<string, Phenotype>> {
   const nodes = w.descent.radiation.nodes; let m = cache.get(nodes); if (m) return m;
-  m = new Map(); const root = rootPhenotypeOf(w), byId = new Map(nodes.map(n => [n.id, n]));
+  m = new Map(); let since = 0; const root = rootPhenotypeOf(w), byId = new Map(nodes.map(n => [n.id, n]));
   // Loading/inspection may reorder the retained array. Resolve the real primary
   // parent first, never silently start a later descendant from LECA again.
-  for (const n of [...nodes].sort((a, b) => a.generation - b.generation)) { const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root, Math.max(1, n.generation - (par?.generation ?? 0)))); }
+  for (const n of [...nodes].sort((a, b) => a.generation - b.generation)) { if (++since % 2 === 0) yield; const par = byId.get(n.parents[0] ?? ''); m.set(n.id, grow(w, n, genesOf(n), (par && m.get(par.id)) || root, Math.max(1, n.generation - (par?.generation ?? 0)))); }
   // Raw mixes are near each other (most loci are shared). Medians are taken over the living of each kind (makers, others).
   const med = new Map<string, Record<typeof CK[number], number>>(), liveOf = (g: string) => nodes.filter(n => (n.niche === 'harvester' ? 'maker' : 'other') === g && n.population > 0 && n.extinctAt === undefined);
   for (const g of ['maker', 'other']) { const r = {} as Record<typeof CK[number], number>; for (const k of CK) { const xs = liveOf(g).map(n => m!.get(n.id)?.chem?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); r[k] = xs[Math.floor(xs.length / 2)] ?? 0.5; } med.set(g, r); }

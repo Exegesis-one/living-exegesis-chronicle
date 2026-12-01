@@ -27,7 +27,7 @@ export function PlayShell({ seed, world, stands, folk, onLeave, onNeedFull }: {
   const map = useWorldMap(seed, current.lite ? undefined : current);
   const spot = useMemo(() => map ? settlementOpening(map, current) : null, [map, current]);
   if (!map || !spot) return <div className="play-loading" role="status">Gathering the ground…</div>;
-  return <PlayGame seed={seed} world={current} initialStands={stands} initialFolk={folk} map={map} tx={spot.tx} ty={spot.ty} onWorld={setCurrent} onLeave={onLeave} onNeedFull={onNeedFull} />;
+  return <PlayGame seed={seed} world={current} initialStands={stands} initialFolk={folk} map={map} tx={spot.tx} ty={spot.ty} onWorld={setCurrent} onLeave={onLeave} {...(onNeedFull ? { onNeedFull } : {})} />;
 }
 
 function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorld, onLeave, onNeedFull }: {

@@ -1,6 +1,6 @@
 import type { Territory } from './native-territory';
 import { nativeConcepts, type NativeCivilization } from './native-civilization';
-import { standOf } from './territory-stand';
+import { standSteps } from './territory-stand';
 import { herdsOf, type HerdIn } from './territory-herd';
 import { craftLineage } from './native-craft';
 import { hasAccess } from './native-ecology';
@@ -21,6 +21,10 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 const MAX = 2200;
 
 export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anchors: { gx: number; gz: number; siteId?: string | undefined }[], ground: (gx: number, gz: number) => number, sea: number): Prop[] {
+  const it = sceneryBuild(w, mapW, t, anchors, ground, sea); let r = it.next(); while (!r.done) r = it.next(); return r.value;
+}
+/** `sceneryOf` in slices, for the page's scene builder to spread across frames. Same result. */
+export function* sceneryBuild(w: NativeCivilization, mapW: number, t: Territory, anchors: { gx: number; gz: number; siteId?: string | undefined }[], ground: (gx: number, gz: number) => number, sea: number): Generator<void, Prop[]> {
   const out: Prop[] = [], n = t.n, S = t.S, nodes = new Map(w.descent.radiation.nodes.map(x => [x.id, x]));
   const fineAt = (gx: number, gz: number) => Math.max(0, Math.min(n - 1, Math.round(gz))) * n + Math.max(0, Math.min(n - 1, Math.round(gx)));
   const nearBuilt = (gx: number, gz: number, r: number) => anchors.some(a => Math.hypot(a.gx - gx, a.gz - gz) < r);
@@ -50,7 +54,7 @@ export function sceneryOf(w: NativeCivilization, mapW: number, t: Territory, anc
     // Cells about a settlement carry at least what its patch says of the growers there.
     const patchAb = (id: string, cx: number, cy: number) => { let a = 0; for (const pt of patches) if (pt.ids.has(id) && Math.hypot((cx + 0.5 - t.x0) * S - pt.gx, (cy + 0.5 - t.y0) * S - pt.gz) < pt.r) a = Math.max(a, pt.ab); return a; };
     const arr = (m: Record<string, Float32Array> | undefined, id: string, cx: number, cy: number) => (m?.[id] as unknown as Record<number, number> | undefined)?.[cy * mapW + cx] ?? 0;
-    const plants = standOf({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : Math.max(arr(flora?.ab, id, cx, cy), patchAb(id, cx, cy)), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora?.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
+    const plants = yield* standSteps({ seed: w.descent.seed, ticks: w.ticks, n, S, x0: t.x0, y0: t.y0, cols, mapW, mapH: mapW, kinds, ab: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : Math.max(arr(flora?.ab, id, cx, cy), patchAb(id, cx, cy)), fruit: (id, cx, cy) => cx < 0 || cy < 0 || cx >= mapW || cy >= mapW ? 0 : arr(flora?.fruit, id, cx, cy), dry: (gx, gz) => dry(gx, gz), moist: (gx, gz) => Math.exp(-(dist[fineAt(gx, gz)] ?? 60) / 12), max: MAX });
     const kindOf = new Map(kinds.map(k => [k.id, k]));
     plants.forEach((pl, i) => {
       if (nearBuilt(pl.gx, pl.gz, 7) || out.length >= MAX) return; const k = kindOf.get(pl.kind), organism=organismExpression(w,pl.kind); if(!k || !organism) return;

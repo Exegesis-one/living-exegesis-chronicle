@@ -2,7 +2,10 @@ import type { NativeCivilization } from './native-civilization';
 import { WorldBuilder, type Chunk } from './world-chunks';
 // The page's side of world-host-worker.ts: one worker for the whole page, holding the current world.
 let worker: Worker | undefined, holds: NativeCivilization | null = null;
-type Out = { type: string; ratio?: number; chunks?: Chunk[]; source?: string; saved?: boolean; map?: unknown };
+type Out = { type: string; ratio?: number; chunks?: Chunk[]; source?: string; saved?: boolean; map?: unknown; unready?: boolean };
+let lastUnready = false;
+/** After `hostOpen` gave nothing: true when the worker did fetch this seed's baked world and found it not ready to enter (so fetching it again on the page is pointless). */
+export const hostOpenWasUnready = () => lastUnready;
 const failed = new Set<() => void>();
 /** Called when a save the worker did after replying did not go through. Returns the way to stop listening. */
 export const hostOnSaveFailed = (f: () => void) => { failed.add(f); return () => { failed.delete(f); }; };
@@ -20,7 +23,7 @@ function request<T>(msg: unknown, on?: { progress?: ((r: number) => void) | unde
       else if (o.type === 'begin') { builder = new WorldBuilder(); head = o; }
       else if (o.type === 'chunks' && builder && o.chunks) for (const c of o.chunks) builder.add(c);
       else if (o.type === 'done' && builder) { const world = builder.result<NativeCivilization>(); holds = world; done(finish?.(head, world) ?? null); }
-      else if (o.type === 'none' || o.type === 'error') done(null);
+      else if (o.type === 'none' || o.type === 'error') { lastUnready = o.type === 'none' && !!o.unready; done(null); }
       else if (finish) { const r = finish(o, null); if (r !== undefined) done(r); } };
     w.addEventListener('message', onMsg); w.addEventListener('error', onErr); w.postMessage(msg);
   });

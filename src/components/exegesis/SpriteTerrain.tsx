@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { territoryOf, type Territory } from '@/lib/native-territory';
 import { cropFromPack } from '@/lib/view-load';
-import { sceneryOf } from '@/lib/territory-scenery';
+import { sceneryOf, sceneryBuild } from '@/lib/territory-scenery';
 import { nativeConcepts } from '@/lib/native-civilization';
 import { rockExpression } from '@/lib/landscape-material';
-import { ISO, VIEW, BLOCKS, BLOCK, isometricTiles, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
+import { ISO, VIEW, BLOCKS, BLOCK, isometricTiles, isometricTileSteps, isoPoint, passageBetween, spriteStep, type IsoTile } from '@/lib/isometric-scene';
 import { plotsAround } from '@/lib/tended-fields';
 import { hasAccess } from '@/lib/native-ecology';
 import { WEAR, tripsOf, wearGrid } from '@/lib/worn-paths';
@@ -12,6 +12,7 @@ import { organismSprites, personSprites, type Sprite } from '@/lib/isometric-spr
 import { earthHumanSprites, HEADINGS } from '@/lib/earth-human-sprites';
 import { paintWall, paintLip, paintFall } from '@/lib/iso-wall-art';
 import { paintPlant } from '@/lib/iso-tree-art';
+import { buildPhenotypes } from '@/lib/organism-phenotype';
 import { PIXEL, pixelate, bakeIsometricLayer, composeIsometricDepth } from '@/lib/cached-isometric-layer';
 import { buildingPlan, paintIsometricBuilding } from '@/lib/isometric-architecture';
 import { builderTechniques, techRoots, homeWealth } from '@/lib/building-grammar';
@@ -147,7 +148,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const propPalette = { ink, paper, wood: buildingPalette.wood, woodDark: buildingPalette.woodDark, stone: buildingPalette.wallShade, water, fire: token('--toca-fire'), mustard: buildingPalette.mustard };
     let deadline = 0;
     const build = function* (terrain: Territory, ahead: boolean): Generator<void, Scene | null> {
-    const tiles = isometricTiles(terrain), grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q])), side = terrain.n / ISO.stride;
+    let tiles: IsoTile[] = []; { const it = isometricTileSteps(terrain); let r = it.next(); while (!r.done) { if (performance.now() > deadline) yield; r = it.next(); } tiles = r.value; }
+    const grid = new Map(tiles.map(q => [`${q.i}:${q.j}`, q])), side = terrain.n / ISO.stride;
     // Standing in a stream he stands on its surface (not on the bed under it), so the water in front of him never covers his feet.
     const ground = (x: number, z: number) => { const q = grid.get(`${Math.max(0, Math.min(side - 1, Math.floor(x / ISO.stride)))}:${Math.max(0, Math.min(side - 1, Math.floor(z / ISO.stride)))}`); return (q ? Math.max(q.z, Number.isFinite(q.water) ? q.water : -Infinity) : 0) * layersShown.land; };
     const point = (x: number, z: number) => isoPoint(x / ISO.stride, z / ISO.stride, ground(x, z));
@@ -309,7 +311,11 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     const anchors = world ? [...stands.map(s => ({ ...tile(s.shelter), siteId: world.people.find(p => p.home === s.shelter.id)?.siteId })), ...folk.map(f => ({ ...tile(f), siteId: world.people.find(p => p.id === f.id)?.siteId }))] : [];
     const physical = (x: number, z: number) => (ground(x, z) / ISO.relief + terrain.seaLevel) * 34;
     yield;
-    const props = world ? sceneryOf(world, map.w, terrain, anchors, physical, terrain.seaLevel * 34) : [];
+    // The world's phenotype tree is read once per world (cached); its first read is long, so it runs here in slices rather than inside sceneryOf in one go.
+    if (world) { const ph = buildPhenotypes(world); for (let r = ph.next(); !r.done; r = ph.next()) if (performance.now() > deadline) yield; }
+    yield;
+    let props: ReturnType<typeof sceneryOf> = [];
+    if (world) { const sc = sceneryBuild(world, map.w, terrain, anchors, physical, terrain.seaLevel * 34); let r = sc.next(); while (!r.done) { if (performance.now() > deadline) yield; r = sc.next(); } props = r.value; }
     const ids = world ? [...nativeConcepts(world).keys()].sort((a, b) => b.length - a.length) : [];
     for (const q of props) {
       if (performance.now() > deadline) yield;
@@ -348,7 +354,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     yield;
     if (layersShown.settle > 0) for (const stand of stands) {
       const { gx, gz } = tile(stand.shelter); if (gx < 0 || gz < 0 || gx >= terrain.n || gz >= terrain.n) continue;
-      const grounds = world ? { problems: problemsAt(map, stand.shelter.tx, stand.shelter.ty), techniques: builderTechniques(world, stand.shelter), roots: techRoots(world), wealth: homeWealth(world)[stand.shelter.id], atTick: stand.tick ?? world.ticks } : undefined;
+      const grounds = world ? { problems: problemsAt(map, stand.shelter.tx, stand.shelter.ty), techniques: builderTechniques(world, stand.shelter), roots: techRoots(world), ...(homeWealth(world)[stand.shelter.id] !== undefined ? { wealth: homeWealth(world)[stand.shelter.id]! } : {}), atTick: stand.tick ?? world.ticks } : undefined;
       const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features, grounds);
       const layer = map.layers[map.strata[stand.shelter.ty * map.w + stand.shelter.tx] ?? 0] ?? 'soil';
       const mineral = world ? rockExpression(world.descent.pav, layer, map.wet[stand.shelter.ty * map.w + stand.shelter.tx] ?? .3) : undefined;
@@ -430,7 +436,7 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
     let cancelled = false, timer = 0, aheadKey = '';
     const drive = (gen: Generator<void, Scene | null>, done: (s: Scene | null) => void) => {
       const step = () => { if (cancelled) return; deadline = performance.now() + 8; const r = gen.next(); if (r.done) done(r.value); else timer = window.setTimeout(step, 0); };
-      step();
+      timer = window.setTimeout(step, 0); // never inside React's commit
     };
     const stored = cache.scenes.get(keyOf(terrain));
     if (stored) scene.current = usable(stored);

@@ -27,7 +27,7 @@ export function scheduleOf(w: NativeCivilization, p: NativePerson, tiles: readon
     const r = walkingRoute(tiles, home, { x: d.x + 2, y: d.y + 1 }); if (!r.length || r.length > 40) return false; legs.push({ doing, route: r, dwell }); return true;
   };
   // Cooking is at her own door, more for those whose work is making and keeping food.
-  const prepares = (p.work?.['make:prepare'] ?? 0) + (p.work?.keep ?? 0) + (p.work?.serve ?? 0);
+  const prepares = (p.work?.['make:prepare'] ?? 0) + (p.work?.['keep'] ?? 0) + (p.work?.['serve'] ?? 0);
   if (prepares > 0.5 || unit(p.id + ':cook') < .6) { const r = errandRoute(tiles, home, 'hearth', unit(p.id + ':hearth')); if (r.length) legs.push({ doing: 'cook', route: r, dwell: 7 }); }
   // Family first when there are young to mind, then who she is drawn to.
   if (apart.length) callOn(apart[Math.floor(unit(p.id + ':kin') * Math.min(2, apart.length))]!, 'family', 8);

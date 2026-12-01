@@ -25,11 +25,11 @@ const DEFAULT_SEED = 34; // the Johnstown world (public/earth/johnstown.json)
 function Page() {
   const { seed: urlSeed } = Route.useSearch(), seed = urlSeed ?? DEFAULT_SEED, navigate = useNavigate({ from: '/play' });
   const [pack, setPack] = useState<PlayPack | null>(null), [full, setFull] = useState<NativeCivilization | null>(null), [failed, setFailed] = useState(false);
-  const [wantFull, setWantFull] = useState(false);
+  const [wantFull, setWantFull] = useState(false), [loaded, setLoaded] = useState(0);
   useEffect(() => {
     let live = true; setPack(null); setFull(null); setFailed(false); setWantFull(false);
     // The small copy is all the walking and talking need. The complete record (large) is fetched only when the player first rests or sleeps, or when this seed has no small copy.
-    void fetchPlayPack(seed).then(pk => { if (live) { if (pk) setPack(pk); else setWantFull(true); } }).catch(() => { if (live) setWantFull(true); });
+    void fetchPlayPack(seed, r => { if (live) setLoaded(r); }).then(pk => { if (live) { if (pk) setPack(pk); else setWantFull(true); } }).catch(() => { if (live) setWantFull(true); });
     return () => { live = false; };
   }, [seed]);
   useEffect(() => {
@@ -44,7 +44,7 @@ function Page() {
   if (pack) return <PlayShell key={seed} seed={seed} world={full ?? pack.world} stands={pack.stands} folk={pack.folk} onLeave={leave} onNeedFull={() => setWantFull(true)} />;
   if (full) return <FromFull key={seed} seed={seed} world={full} onLeave={leave} />;
   if (failed) return <p role="alert" className="grid min-h-svh place-items-center p-6 text-sm">This world could not be opened.</p>;
-  return <p role="status" className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">Opening the world…</p>;
+  return <p role="status" className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">Opening the world… {loaded > 0 ? `${Math.round(loaded * 100)}%` : ''}</p>;
 }
 
 /** Without a light pack, derive its people and places once the full record is here. */

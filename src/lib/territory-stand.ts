@@ -17,7 +17,9 @@ export interface StandIn {
 const u = (...k: (string | number)[]) => (hash(k.join(':')) % 100000) / 100000;
 const R = 4; // fine tiles within which one plant shades another
 
-export function standOf(c: StandIn): Plant[] {
+export function standOf(c: StandIn): Plant[] { const it = standSteps(c); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+/** `standOf` in slices (one per simulated year), so a caller on the page can spread it across frames. Same result. */
+export function* standSteps(c: StandIn): Generator<void, Plant[]> {
   const years = c.years ?? 70, cap = c.max ?? 1800, by = new Map(c.kinds.map(k => [k.id, k]));
   // The weather of each year: how wet, how windy, which way, and whether it was a dry year.
   const yr = Array.from({ length: years }, (_, y) => {
@@ -38,6 +40,7 @@ export function standOf(c: StandIn): Plant[] {
     for (const k of c.kinds) { const t = target(k.id, cx, cy), nf = Math.ceil(t * 0.25); for (let i = 0; i < nf && P.length < cap; i++) { const gx = (cx - c.x0 + u(c.seed, 'f', k.id, cx, cy, i, 'x')) * c.S, gz = (cy - c.y0 + u(c.seed, 'f', k.id, cx, cy, i, 'z')) * c.S; if (c.dry(gx, gz)) add(k, gx, gz, Math.floor(u(c.seed, 'f', k.id, cx, cy, i, 'a') * 30), -1); } }
   }
   for (let y = 0; y < years; y++) {
+    yield;
     const w = yr[y]!, grid = new Map<number, number[]>(); const gk = (x: number, z: number) => Math.floor(x / R) * 4096 + Math.floor(z / R);
     for (const p of P) if (p.alive) { const k = gk(p.gx, p.gz); (grid.get(k) ?? grid.set(k, []).get(k)!).push(p.id); }
     const near = (p: P, f: (q: P, d: number) => void) => { const bx = Math.floor(p.gx / R), bz = Math.floor(p.gz / R); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const id of grid.get((bx + a) * 4096 + bz + b) ?? []) { const q = P[id]!; if (q !== p && q.alive) { const d = Math.hypot(q.gx - p.gx, q.gz - p.gz); if (d < R) f(q, d); } } };

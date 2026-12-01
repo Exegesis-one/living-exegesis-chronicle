@@ -35,7 +35,10 @@ self.onmessage = async (event: MessageEvent<In>) => {
     if (keep && canEnterNativeWorld(keep)) { held = keep; send(keep, { source: 'saved' }); return; }
     if (!keep || !keep.people.length) {
       const baked = await fetchStaticWorld(wanted, r => self.postMessage({ type: 'progress', ratio: r }));
-      if (baked && nativeReadiness(baked).ready) { await saveNativeWorld(baked).catch(() => {}); held = baked; send(baked, { source: 'baked' }); return; }
+      // A baked world can be fetched again, so opening one writes nothing; it is saved only once it changes (enter, advance).
+      if (baked && nativeReadiness(baked).ready) { held = baked; send(baked, { source: 'baked' }); return; }
+      // Fetched and checked here already: tell the page, so it does not fetch and parse the same file again on its own thread.
+      if (baked) { self.postMessage({ type: 'none', unready: true }); return; }
     }
     self.postMessage({ type: 'none' });
   } catch { self.postMessage({ type: 'error' }); }

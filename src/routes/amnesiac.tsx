@@ -4,7 +4,7 @@ import { NativeWorld } from "@/components/exegesis/NativeWorld";
 import { GenesisCinema } from "@/components/exegesis/GenesisCinema";
 import { canEnterNativeWorld, nativeReadiness, type NativeCivilization } from "@/lib/native-civilization";
 import { clearNativeWorld, loadNativeWorld, saveNativeWorld } from "@/lib/native-storage";
-import { hostEnter, hostHolds, hostOpen } from "@/lib/world-host";
+import { hostEnter, hostHolds, hostOpen, hostOpenWasUnready } from "@/lib/world-host";
 import { fetchStaticWorld } from "@/lib/static-worlds";
 import { evolutionaryOverture, historicalOverture } from "@/lib/opening-overture";
 import type { GenesisHistory, GenesisFrame } from "@/lib/genesis-history";
@@ -68,12 +68,11 @@ function Page() {
       }
       const seed = wanted;
       // Tier 2: a baked snapshot of this seed, fetched on demand; any failure falls through to the worker.
-      if (!keep || !keep.people.length) {
+      if ((!keep || !keep.people.length) && !hostOpenWasUnready()) {
         const baked = await fetchStaticWorld(seed, r => active && setProgress(0.35 + r * 0.6));
         if (!active) return;
+        // Unchanged baked worlds are not written to storage on open; they are saved once they change.
         if (baked && nativeReadiness(baked).ready) {
-          await saveNativeWorld(baked);
-          if (!active) return;
           if (!replay) { setWorld(baked); return; }
           setHistory(evolutionaryOverture(baked)); setGrowing(baked); setRecords(historicalOverture(baked)); setProgress(1); setPrepared(baked); return;
         }

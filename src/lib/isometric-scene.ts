@@ -20,9 +20,13 @@ export function isoPoint(x: number, y: number, z: number): [number, number] {
   if (BLOCKS.on) return [(x - y) * BLOCK.hw, (x + y) * BLOCK.hh - z * BLOCK.lift];
   return [x * VIEW.tile, y * VIEW.depth - z * VIEW.lift];
 }
-export function isometricTiles(t: Territory): IsoTile[] {
+const TILES = new WeakMap<Territory, IsoTile[]>();
+export function isometricTiles(t: Territory): IsoTile[] { const it = isometricTileSteps(t); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+/** `isometricTiles` in slices (rows, then each whole-grid pass), cached per territory, so the page can build it across frames. Same result. */
+export function* isometricTileSteps(t: Territory): Generator<void, IsoTile[]> {
+  const hit = TILES.get(t); if (hit) return hit;
   const out: IsoTile[] = [];
-  for (let j = 0; j < t.n / ISO.stride; j++) for (let i = 0; i < t.n / ISO.stride; i++) {
+  for (let j = 0; j < t.n / ISO.stride; j++) { if (j % 16 === 0) yield; for (let i = 0; i < t.n / ISO.stride; i++) {
     const gx = i * ISO.stride, gz = j * ISO.stride, k = gz * t.n + gx;
     let height = t.height[k] ?? t.seaLevel, water = NaN, river = false;
     // Retain narrow channels when reducing the drawing grid. This is not a
@@ -34,10 +38,10 @@ export function isometricTiles(t: Territory): IsoTile[] {
     }
     out.push({ i, j, gx, gz, z: 0, h0: height, rise: (height - t.seaLevel) * ISO.relief, water: (water - t.seaLevel) * ISO.relief,
       cover: t.covers[t.cover[k] ?? 0] ?? 'rock', layer: t.layers?.[t.strata?.[k] ?? 0] ?? 'bedrock', river });
-  }
-  broadGround(out, t.seaLevel);
-  applyTileRules(out);
-  return out.sort((a, b) => a.j - b.j || a.i - b.i);
+  } }
+  yield; broadGround(out, t.seaLevel);
+  yield; applyTileRules(out);
+  yield; const sorted = out.sort((a, b) => a.j - b.j || a.i - b.i); TILES.set(t, sorted); return sorted;
 }
 /** Surveyed ground is noisy: every spot-height wobble would be its own little terrace. The height is eased over its neighbours (never across water) before it is banded, so the ground reads as a few broad terraces with long walls. */
 export function broadGround(tiles: IsoTile[], sea: number): void {
