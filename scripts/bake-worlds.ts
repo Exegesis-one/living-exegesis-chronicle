@@ -51,7 +51,7 @@ import { DISCOURSE, JEST } from '../src/lib/native-discourse';
 // ALL=1 bakes under the rich radiation and every ecology system, and ships the tile map as map-<seed>.json for the isometric viewer.
 const ALL = !!process.env.ALL, LIVING = !!process.env.LIVING; // LIVING=1 (with ALL=1) also switches on the technique engine, the living sea, kind behaviour classes and bonds with sex (native-systems.ts enableLiving)
 if (ALL) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; USES.on = true; WORKS.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; TECH.dwell = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; HOLDS.on = true; FERTILE.on = true; }
-if (process.env.GROUNDED) EXTEND.grounded = true; // a shared word divides only under real trouble from sharing it (native-naming.ts)
+if (process.env.GROUNDED) EXTEND.grounded = true; if (process.env.UNGROUNDED) EXTEND.grounded = false; // a shared word divides only under real trouble from sharing it (native-naming.ts)
 if (process.env.TONGUE) { const { SLOTS } = await import('../src/lib/native-slots'); SLOTS.on = true; } // grow the small words (native-slots.ts) so the testimony panel can show each deed in her own language
 import { FISH } from '../src/lib/native-fishing'; import { KINDS } from '../src/lib/native-kinds'; import { BONDSEX, SURPLUS } from '../src/lib/native-kinship';
 if (process.env.EARTH) { EARTH.grid = earthFrom(JSON.parse(readFileSync(process.env.EARTH, 'utf8'))); EARTH.on = true; } // a real section of the Earth under the world (native-earth.ts)
@@ -75,7 +75,7 @@ for (const seed of seeds) {
     const next = growNativeCivilization(w, 512, false); if (next === w) break; w = next;
     if (process.env.PROGRESS && w.ticks % 2048 === 0) console.log(`seed ${seed} tick ${w.ticks}: ready ${nativeReadiness(w, { quick: true }).ready} town ${JSON.stringify(townAt(w) ?? null)}`);
   }
-  { const rd = nativeReadiness(w); if (!rd.ready) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
+  { const rd = nativeReadiness(w); if (!rd.ready && !process.env.FORCE) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
   if (ALL && !townAt(w)) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = LIVING ? 'living' : true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
