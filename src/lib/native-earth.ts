@@ -2,7 +2,8 @@
 // the map's tile heights and the sites' elevation in the ecology read it. Rivers, wetness, soil, cover and rock are still derived from
 // that height by the existing code; the life and the people are still generated. With EARTH.on false, or no grid loaded, nothing changes.
 export interface EarthGrid { name: string; w: number; h: number; /** metres above sea level, row-major, north row first */ metres: Float32Array; lo: number; hi: number; /** bbox in degrees */ bbox?: [number, number, number, number] }
-export const EARTH: { on: boolean; grid?: EarthGrid } = { on: false };
+/** `riverAt`: share of the map's tiles whose water must pass a tile for it to run as a river (catchment alone, on real ground). */
+export const EARTH: { on: boolean; grid?: EarthGrid; riverAt: number } = { on: false, riverAt: 0.004 };
 
 /** Build a grid from plain data (the shape scripts/earth-convert.py writes). */
 export function earthFrom(j: { name: string; w: number; h: number; metres: number[]; bbox?: [number, number, number, number] }): EarthGrid {

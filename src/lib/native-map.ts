@@ -12,7 +12,7 @@ import { hash } from './library';
 import { TERRACE, terrace } from './native-terrace';
 import { EROS, drain, erode, runoffSources, riverMask } from './native-erosion';
 import { CLIM, climateOf, biomeOf, BIOMES, type Biome, type Climate } from './native-climate';
-import { earthActive, earthUnit } from './native-earth';
+import { EARTH, earthActive, earthUnit } from './native-earth';
 import type { NativeCivilization } from './native-civilization';
 
 export const MAP = { size: 96, riverAt: 0.012, blend: 3, erode: true };
@@ -96,8 +96,9 @@ export function mapOf(w: NativeCivilization, size = MAP.size): WorldMap {
   const clim = fine ? fineClimate({ n, S, height, sea: seaA, seaLevel, seed, pav: w.descent.pav }) : climateOf({ n, height, sea: seaA, seaLevel, seed, pav: w.descent.pav });
   // Catchment area remains `acc` for existing ecology readers; discharge is
   // separately accumulated net rain. Dry worlds do not acquire tile-count rivers.
-  const discharge=drain(height,seaA,n,runoffSources(clim.rain,hard,clim.temp));
-  river.set(riverMask(discharge,seaA,.0015*N));
+  // On real ground the rock and rain behind this map are invented, so water collects by catchment alone and the threshold is the section's own (EARTH.riverAt).
+  const discharge=drain(height,seaA,n,earthActive()?undefined:runoffSources(clim.rain,hard,clim.temp));
+  river.set(riverMask(discharge,seaA,(earthActive()?EARTH.riverAt:.0015)*N));
   const brine = (w.descent.pav as { mineralPrecipitation?: string }).mineralPrecipitation === 'evaporite-brine';
   for (let i = 0; i < N; i++) {
     const c = cells[cellA[i]!]!, flowW = Math.min(1, Math.log1p(accA[i]!) / Math.log1p(maxAcc)), lake = filled[i]! - height[i]! > 0.004;

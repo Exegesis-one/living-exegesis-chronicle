@@ -9,7 +9,7 @@ const [wf, gf] = process.argv.slice(2), w = unpackWorld(JSON.parse(gunzipSync(re
 const sum = (m: ReturnType<typeof mapOf>) => ({ sea: m.sea.reduce((a, b) => a + b, 0), river: m.river.reduce((a, b) => a + b, 0), hash: m.height.reduce((a, b, i) => (a + b * (i % 97 + 1)) % 1e6, 0).toFixed(3), covers: [...new Set(m.cover)].map(c => m.covers[c]).join(',') });
 const off = sum(mapOf(w)); console.log('off', off);
 EARTH.grid = earthFrom(JSON.parse(readFileSync(gf!, 'utf8'))); EARTH.on = false; console.log('off again (grid loaded, switch off)', JSON.stringify(sum(mapOf(w))) === JSON.stringify(off) ? 'identical' : 'DIFFERENT');
-EARTH.on = true; const w2 = unpackWorld(JSON.parse(gunzipSync(readFileSync(wf!)).toString())); const m = mapOf(w2); console.log('on', sum(m));
+EARTH.on = true; if (process.env.RIVERAT) EARTH.riverAt = +process.env.RIVERAT; const w2 = unpackWorld(JSON.parse(gunzipSync(readFileSync(wf!)).toString())); const m = mapOf(w2); console.log('on', sum(m));
 // does the height follow the grid? correlation of tile height with the grid at the same place
 const g = EARTH.grid, n = m.w; let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, N = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = m.height[j * n + i]!, b = (g.metres[Math.floor((j + .5) / n * g.h) * g.w + Math.floor((i + .5) / n * g.w)]! - g.lo) / (g.hi - g.lo); sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b; N++; }
 console.log('height vs grid correlation', ((sxy - sx * sy / N) / Math.sqrt((sxx - sx * sx / N) * (syy - sy * sy / N))).toFixed(3));
