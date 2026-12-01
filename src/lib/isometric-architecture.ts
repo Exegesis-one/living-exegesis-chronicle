@@ -39,7 +39,8 @@ export function buildingPlan(shelter: Shelter, features: readonly string[], grou
     openings: hall ? 3 : workshop || shelter.room >= 8 ? 2 : 1,
     masonry: shelter.materials.includes('stone'), timber,
     thatch: shelter.materials.includes('thatch'), roof,
-    chimney: features.includes('hearth') && (grammar.hearth ? grammar.hearth === 'flue' : shelter.materials.includes('stone')),
+    // Only a recorded flue practice builds a chimney; a hearth whose way of keeping fire was never recorded lets its smoke out through the roof.
+    chimney: features.includes('hearth') && grammar.hearth === 'flue' && shelter.materials.includes('stone'),
     awning: workshop && roof && timber, civic: hall || workshop, grammar,
   };
 }
@@ -194,9 +195,11 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
       }
     }
   }
+  // The real top of whatever roof was drawn, so a finial or smoke never floats above a flat deck or a dome.
+  const roofTop = g.roof === 'flat' ? -wh - 1 - back : g.roof === 'dome' ? -wh - 1 - plan.roofHeight * .94 : -wh - 1 - plan.roofHeight;
   // Spent on show: a painted ridge-finial, trimmed eaves and a painted door surround for those who could afford them; patches and a propped corner for those who could not.
   if (g.ornament > 0 && plan.roof && !plan.civic) {
-    const tcol = trim ?? p.vermilion, peak = -wh - 1 - plan.roofHeight;
+    const tcol = trim ?? p.vermilion, peak = roofTop;
     ctx.fillStyle = tcol; ctx.strokeStyle = p.ink; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-2.5, peak + 1); ctx.lineTo(0, peak - 8 - 3 * g.ornament); ctx.lineTo(2.5, peak + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
     if (g.ornament > 1) { ctx.beginPath(); ctx.arc(0, peak - 11 - 3 * g.ornament, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
@@ -210,7 +213,7 @@ export function paintIsometricBuilding(ctx: CanvasRenderingContext2D, x: number,
   }
   // Smoke: a flue draws it up clean and thin; a ring or a pit lets it find the roof; an open fire fills the house and rolls out where it can.
   if (features.includes('hearth') && plan.roof) {
-    const hx = plan.chimney ? hw * .62 : 0, hy = plan.chimney ? -wh - plan.roofHeight - 22 : -wh - plan.roofHeight - 2, thick = g.hearth === 'flue' ? 0.5 : g.hearth === 'ring' || g.hearth === 'bank' ? 1 : g.hearth ? 1.3 : 1;
+    const hx = plan.chimney ? hw * .62 : 0, hy = plan.chimney ? -wh - plan.roofHeight - 22 : roofTop - 1, thick = g.hearth === 'flue' ? 0.5 : g.hearth === 'ring' || g.hearth === 'bank' ? 1 : g.hearth ? 1.3 : 1;
     ctx.save(); ctx.fillStyle = p.paper; ctx.strokeStyle = p.ink; ctx.lineWidth = .6;
     for (let k = 0; k < 4; k++) { ctx.globalAlpha = .6 - k * .12; ctx.beginPath(); ctx.ellipse(hx + k * 3 + unit(`${shelter.id}:sm${k}`) * 2, hy - k * 8 * thick, (3 + k * 1.6) * thick, (2.4 + k) * thick, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();

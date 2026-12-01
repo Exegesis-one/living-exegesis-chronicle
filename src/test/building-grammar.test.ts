@@ -90,3 +90,31 @@ describe('construction cannot invent a supplied material', () => {
     expect(nextFeature(world, s, ['wood', 'fibre'])).toBeUndefined();
   });
 });
+describe('Johnstown-style house details come from the record', () => {
+  const hearth = (method: string, over: Partial<Tech> = {}): Tech => tech({ id: `hearth-${method}`, domain: 'hearth', material: 'stone', method, name: `${method} hearth`, tick: 40, ...over });
+  const home = shelter({ features: ['wall', 'roof', 'hearth'] });
+  const plan = (techniques: Tech[], extra: Partial<Parameters<typeof buildingPlan>[2]> = {}) => buildingPlan(home, home.features, { problems: {}, techniques, ...extra });
+  it('builds a chimney only for a recorded flue', () => {
+    expect(plan([hearth('flue')])).toMatchObject({ chimney: true, grammar: { hearth: 'flue' } });
+    for (const m of ['open', 'pit', 'ring', 'bank']) expect(plan([hearth(m)])).toMatchObject({ chimney: false, grammar: { hearth: m } });
+  });
+  it('does not invent a flue when no way of keeping fire was recorded, even in a stone house', () => {
+    expect(plan([])).toMatchObject({ chimney: false, grammar: { hearth: undefined } });
+  });
+  it('does not use a hearth practice learned after the house was built', () => {
+    expect(plan([hearth('flue', { tick: 150 })]).grammar.hearth).toBeUndefined();
+  });
+  it('grades materials and show from the household standing', () => {
+    expect(plan([], { wealth: .1 }).grammar).toMatchObject({ grade: -1, ornament: 0 });
+    expect(plan([], { wealth: .5 }).grammar).toMatchObject({ grade: 0, ornament: 0 });
+    expect(plan([], { wealth: .8 }).grammar).toMatchObject({ grade: 1, ornament: 1 });
+    expect(plan([], { wealth: .95 }).grammar.ornament).toBe(2);
+    expect(plan([]).grammar.grade).toBe(0);
+  });
+  it('names the lineage from the practice the builders actually descend from', () => {
+    const a = plan([tech({ material: 'stone' })], { roots: { 'early-post': 'root-a' } }).grammar.lineage;
+    const b = plan([tech({ material: 'stone' })], { roots: { 'early-post': 'root-b' } }).grammar.lineage;
+    expect(a).toBe('root-a'); expect(b).toBe('root-b');
+    expect(plan([]).grammar.lineage).toBe('');
+  });
+});
