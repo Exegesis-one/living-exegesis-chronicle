@@ -11,7 +11,7 @@ import { lensOf, LENS_FACETS, type LensFacet } from './native-inner';
 import { slight } from './native-grievance';
 import { juvenile } from './native-grammar';
 import { REGARD, markRegard } from './native-regard';
-import { mindOf, learnMind, appraisal, impulse, easeMind } from './native-mind';
+import { MIND, mindOf, learnMind, appraisal, impulse, easeMind, stepSelf } from './native-mind';
 import { wealthOf } from './native-property';
 import { mapOf, coverAt, WOODED } from './native-map';
 import { waterAt } from './native-fishing';
@@ -75,6 +75,8 @@ export function stepFilm(w: NativeCivilization, tick: number) {
   for (const p of live) { if (p.film) for (const k of Object.keys(p.film)) p.film[k] = (p.film[k] ?? 0) * FILM.DECAY; if (p.load) p.load *= FILM.LOAD; easeMind(p); if (p.tol) p.tol *= 0.995; }
   const bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) { ambient(w, p, tick, bySite.get(p.siteId) ?? []); if (!juvenile(p, tick) && p.film && !p.core) { p.core = Object.fromEntries(Object.entries(p.film).map(([k, v]) => [k, 0.5 * (v ?? 0)])); } if (p.core) for (const k of Object.keys(p.core)) p.core[k] = (p.core[k] ?? 0) * 0.9995; }
+  if (MIND.on && tick % (FILM.EVERY * 5) === 0) { const rank = new Map<string, number>(); for (const ps of bySite.values()) { const sr = ps.map(p => [p.id, wealthOf(w, p)] as const).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])); sr.forEach(([id], i) => rank.set(id, sr.length > 1 ? i / (sr.length - 1) : 0.5)); }
+    stepSelf(w, live, rank, { reflex: p => lensOf(w, p).reflexivity, sec: p => lensOf(w, p).security, deposit: (p, f, k) => put(p, f as any, k), slight: (p, o, a) => slight(w, p, o, a, 'film') }); }
   for (const e of eventsIn(w, from, tick, live)) { const p = byId.get(e.who); if (!p || p.diedAt !== undefined) continue; const L = lensOf(w, p), sec = L.security, pos = POS.has(e.cause);
     const M = mindOf(w, p), felt = e.mag * (0.5 + 0.7 * (1 - sec)) * (1 + (p.load ?? 0)) * (1 + 0.5 * appraisal(M, e.cause)), imp = impulse(p, M);
     const weak = !pos ? live.filter(q => q.id !== p.id && q.id !== e.ref && q.siteId === p.siteId && (q.home === p.home && p.home !== undefined || wealthOf(w, q) < wealthOf(w, p) * 0.6)).sort((a, b) => wealthOf(w, a) - wealthOf(w, b) || a.id.localeCompare(b.id))[0] : undefined;

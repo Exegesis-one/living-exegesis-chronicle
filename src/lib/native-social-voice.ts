@@ -113,3 +113,12 @@ export function opinionPursuits(w: NativeCivilization, p: NativePerson): Pursuit
   const head = R.felt > 0.25 ? `I think well of ${o.name}` : R.felt < -0.25 ? `I do not like ${o.name}` : `I have a view of ${o.name}`;
   return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, Math.abs(R.felt)) + (e?.add?.length ? 0.15 : 0) + 0.3 * jit(w, p, `op:${id}`)), say: `${head}${tr.length ? `: ${tr.join(', ')}` : ''}. ${what}${add}${twist}`.replace(/\s+/g, ' ').trim(), ask: `Is that how ${o.name} seems to you?`, ids: [o.id, ...(third ? [third.id] : [])] }];
 }
+
+/** What she turns over, and the self she measures against: the picture she goes back to, and the one she holds up. */
+export function selfPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  const M = p.mind; if (p.diedAt !== undefined || !M) return []; const out: Pursuit[] = [], F = M.fant, S = M.self, o = F?.ref ? person(w, F.ref) : undefined;
+  if (F && F.heat > 0.2) { const say = F.kind === 'avenge' && o ? `I have thought a good deal about ${o.name}, and how it might be put right.` : F.kind === 'rise' ? 'I keep seeing myself higher than this. I think about it more than I should.' : F.kind === 'flee' ? 'Some nights I think of simply walking out and not coming back.' : o ? `I go back over what ${o.name} did, again and again.` : '';
+    if (say) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, F.heat)), say, ask: o ? `Do you think about ${o.name} too?` : 'Do you ever think of leaving?', ids: o ? [o.id] : [] }); }
+  const mo = S?.model ? person(w, S.model) : undefined; if (S && mo && S.ideal - S.actual > 0.1) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, S.ideal - S.actual)), say: `I would be glad to be what ${mo.name} is.`, ask: `How did ${mo.name} come to it?`, ids: [mo.id] });
+  return out;
+}

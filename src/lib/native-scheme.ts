@@ -11,7 +11,7 @@ import { juvenile } from './native-grammar';
 import { slight } from './native-grievance';
 import { lensOf } from './native-inner';
 import { ADV, noteMove, standings } from './native-advantage';
-import { mindOf, impulse, rewardPower } from './native-mind';
+import { mindOf, impulse, rewardPower, heatOf } from './native-mind';
 
 export const SCHEME = { on: false, EVERY: 60, BEGIN: 0.05, POOL: 0.04, SYN: 1.3, GAIN: 0.4, SKIM: 0.04, SEEN: 0.1, TURN: 0.55, RIPE: 720, LIFE: 2400, KEEP: 600 };
 export type Method = 'secret' | 'ally' | 'ward';
@@ -30,7 +30,7 @@ export function stepScheming(w: NativeCivilization, tick: number) {
   const stand = standings(w, bySite), busy = new Set(list.filter(s => s.stage === 'working').flatMap(s => [s.by, ...(s.kind === 'ally' && s.vs ? [s.vs] : [])]));
   // begin: each who is free weighs her three ways
   for (const p of live) { if (busy.has(p.id) || juvenile(p, tick) || (p.store ?? 0) <= 0) continue; const st = stand.get(p.id); if (!st) continue; const L = lensOf(w, p), att = p.attach ?? 0.6, keen = 0.4 + 0.6 * (L.acuity ?? 0.5) + 0.5 * (p.tr?.cre ?? 0);
-    if (u(w, 'go', p.id, tick) > SCHEME.BEGIN * (0.4 + st.want) * keen) continue; const here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick));
+    if (u(w, 'go', p.id, tick) > SCHEME.BEGIN * (0.4 + st.want) * keen * (1 + heatOf(p))) continue; if (p.mind?.fant) p.mind.fant.heat *= 0.4; const here = (bySite.get(p.siteId) ?? []).filter(q => q.id !== p.id && !juvenile(q, tick));
     const bent = (k: string) => 0.3 + 1.4 * u(w, 'idea', p.id, k); // what she is inclined to think of first: hers for life
     let dom = '', lead = 0; for (const d of new Set((p.tech ?? []).map(t => t.domain))) { const mine = bestFit(p, d), other = Math.max(0, ...here.map(q => bestFit(q, d))), l = mine - other; if (l > lead) { lead = l; dom = d; } }
     const partners = here.filter(q => !busy.has(q.id) && ((w.affinity ?? {})[`${p.id}>${q.id}`] ?? 0) > 0.12 && (q.store ?? 0) > 0), rival = st.rival ? byId.get(st.rival) : undefined, richer = rival && (stand.get(rival.id)?.rank ?? 0) > st.rank && !busy.has(rival.id);
