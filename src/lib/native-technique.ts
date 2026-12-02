@@ -127,7 +127,7 @@ const FORMW: Record<string, [string, string]> = { pitch: ['flat-roofed', 'steep-
 const MISH: Record<string, string[]> = { sank: ['went down with it and came ashore with nothing', 'watched it fill and go under, and swam'], capsized: ['was rolled out of it by the water', 'went over in it, too narrow for that sea'], leaked: ['bailed the whole way, for it let the water in at the seams', 'crossed half sunk, with it weeping at every join'], swamped: ['took the sea over its side until it sat too low', 'shipped the waves and was lucky to land'] };
 /** What she can say of her craft, from what is true of it: what she made and against what, what shape it ended in, whose way it was, how it serves, and what the water did to her. */
 export function craftLines(w: NativeCivilization, p: NativePerson, pick: (k: string, n: number) => number): { id: string; text: string }[] {
-  const out: { id: string; text: string }[] = []; if (!TECH.on) return out; const own = (p.tech ?? []).filter(t => t.by === p.id), got = (p.tech ?? []).filter(t => t.by !== p.id);
+  const out: { id: string; text: string }[] = []; const own = (p.tech ?? []).filter(t => t.by === p.id), got = (p.tech ?? []).filter(t => t.by !== p.id);
   const mine = [...own].sort((a, b) => b.tick - a.tick)[0], theirs = [...got].sort((a, b) => b.tick - a.tick)[0];
   const shape = (t: Tech) => Object.entries(t.form).filter(([k, v]) => FORMW[k] && (v < 0.25 || v > 0.75)).map(([k, v]) => FORMW[k]![v > 0.5 ? 1 : 0]!).filter(x => !t.name.includes(x.split(' ')[0]!)).slice(0, 2);
   const verdict = (t: Tech) => t.fit > 0.7 ? 'It serves us well.' : t.fit > 0.45 ? 'It does what it must, and no more.' : 'It serves poorly, and I know it.';
