@@ -36,7 +36,7 @@ function eventsIn(w: NativeCivilization, from: number, to: number, live: NativeP
   for (const d of w.people) if (d.bornAt !== undefined && d.bornAt > from && d.bornAt <= to) for (const id of d.parentIds ?? []) out.push({ t: d.bornAt, who: id, cause: 'birth', ref: d.id, mag: 0.5 });
   for (const p of live) { const sn = p.seen ?? { h: p.health ?? 1, s: p.store ?? 0, l: 0 }, lv = Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0), h = p.health ?? 1, s = p.store ?? 0;
     if (sn.h - h > 0.12) out.push({ t: to, who: p.id, cause: 'hardship', mag: Math.min(1, (sn.h - h) * 2) }); if (s > sn.s * 1.3 + 0.1) out.push({ t: to, who: p.id, cause: 'gain', mag: 0.2 }); if (lv > sn.l + 0.01) { const by = Object.keys(p.levied ?? {})[0]; out.push({ t: to, who: p.id, cause: 'levy', ...(by ? { ref: by } : {}), mag: Math.min(1, 0.3 + (lv - sn.l)) }); }
-    for (const t of p.tech ?? []) if (t.by === p.id && t.tick > from && t.tick <= to && t.gen > 0 && u(w, 'ms', p.id, t.id) < 0.5) out.push({ t: t.tick, who: p.id, cause: 'mastery', mag: 0.2 }); p.seen = { h, s, l: lv }; }
+    for (const t of p.tech ?? []) if (t.by === p.id && t.tick > from && t.tick <= to && t.gen > 0 && u(w, 'ms', p.id, t.id) < 0.15) out.push({ t: t.tick, who: p.id, cause: 'mastery', mag: 0.2 }); p.seen = { h, s, l: lv }; }
   const aff = w.affinity ?? {}; for (const d of w.people) if (d.diedAt !== undefined && d.diedAt > from && d.diedAt <= to) for (const p of live) { const a = aff[`${p.id}>${d.id}`] ?? 0; if (p.siteId === d.siteId && (a > 0.25 || p.home !== undefined && p.home === d.home)) out.push({ t: d.diedAt, who: p.id, cause: 'loss', ref: d.id, mag: 0.3 + 0.7 * c01(a) }); }
   return out;
 }

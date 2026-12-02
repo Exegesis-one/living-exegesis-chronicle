@@ -10,7 +10,7 @@ import { lensOf } from './native-inner';
 import { juvenile } from './native-grammar';
 import { trustIn } from './native-counsel';
 
-export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.14, NOISE: 0.7, HALO: 0.35, FORGET: 0.97, FEEL: 0.998, KEEP: 40, TALK: 0.35, GOSSIP: 0.5, EMB: 0.05 };
+export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.14, NOISE: 0.7, HALO: 0.35, FORGET: 0.97, FEEL: 0.998, KEEP: 40, TALK: 0.35, GOSSIP: 0.5, EMB: 0.15, BIAS: 0.25 };
 export const TRAITS = ['look', 'smell', 'smart', 'caring', 'honest', 'weak', 'helpful'] as const;
 export type Trait = typeof TRAITS[number];
 /** One thing she remembers between them: what passed, how vivid it still is, and what she has added to it herself (inv = never happened; add = small things she recalls that may not have). */
@@ -20,6 +20,11 @@ export interface Regard { est: Record<Trait, number>; /** meetings that have sha
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:regard:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x)), c11 = (x: number) => Math.max(-1, Math.min(1, x));
 export const regardOf = (a: NativePerson, b: string): Regard | undefined => a.regard?.[b];
+/** How each has actually treated each other, `b>a`: good minus bad, seen by a. Hidden deceit is not in it: she cannot see what she was not told. */
+let DY = new Map<string, number>();
+function dyadsOf(w: NativeCivilization) { const m = new Map<string, number>(), add = (k: string, d: number) => m.set(k, (m.get(k) ?? 0) + d);
+  for (const c of w.counsel ?? []) { if (c.outcome === 'withheld') add(`${c.advisor}>${c.asker}`, -1); else if (c.result === 'better') add(`${c.advisor}>${c.asker}`, 1); else if (c.result === 'worse' || c.result === 'misread') add(`${c.advisor}>${c.asker}`, -1); }
+  for (const x of w.advantage ?? []) { if ((x.kind === 'betrayed' || x.kind === 'exposed' || x.kind === 'withheld') && x.vs) add(`${x.who}>${x.vs}`, -1.5); else if (x.kind === 'prospered' && x.vs) { add(`${x.who}>${x.vs}`, 1); add(`${x.vs}>${x.who}`, 1); } } return m; }
 const blank = (): Regard => ({ est: { look: 0, smell: 0, smart: 0, caring: 0, honest: 0, weak: 0, helpful: 0 }, n: 0, felt: 0, why: [] });
 interface Facts { good: Map<string, number>; bad: Map<string, number> }
 function factsOf(w: NativeCivilization): Facts { const good = new Map<string, number>(), bad = new Map<string, number>(), up = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
@@ -38,8 +43,8 @@ function meet(w: NativeCivilization, a: NativePerson, b: NativePerson, tr: Recor
   for (let j = 0; j < 2; j++) { const t = TRAITS[Math.floor(u(w, 'tr', a.id, b.id, tick, j) * TRAITS.length)]!; let obs: number;
     if (t === 'look') obs = (feat(w, a.id, 1) * feat(w, b.id, 1) + feat(w, a.id, 2) * feat(w, b.id, 2) + feat(w, a.id, 3) * feat(w, b.id, 3)) / 1.7; // taste meets feature
     else if (t === 'smell') obs = -(2 * u(w, 'sm', b.id) - 1) * (0.5 + 0.5 * (2 * u(w, 'sens', a.id) - 1)) - 0.15 * Math.max(0, 1 - (b.health ?? 1));
-    else if (t === 'helpful') obs = c11(2 * bAff + 0.4 * tr.caring); else obs = tr[t];
-    const noise = (2 * u(w, 'nz', a.id, b.id, tick, j) - 1) * REGARD.NOISE * (1.25 - La.acuity), halo = t === 'look' || t === 'smell' ? 0 : REGARD.HALO * R.felt, suspect = t === 'honest' ? -0.2 * La.skepticism : 0;
+    else if (t === 'helpful') obs = c11(2 * bAff + 0.4 * tr.caring); else if (t === 'caring' || t === 'honest') obs = 0.5 * tr[t] + 0.5 * c11(2 * bAff + 0.4 * (DY.get(`${b.id}>${a.id}`) ?? 0)); else obs = tr[t];
+    const noise = (2 * u(w, 'nz', a.id, b.id, tick, j) - 1) * REGARD.NOISE * (1.25 - La.acuity), halo = t === 'look' || t === 'smell' ? 0 : REGARD.HALO * R.felt + REGARD.BIAS * (2 * u(w, 'bias', a.id, t) - 1), suspect = t === 'honest' ? -0.2 * La.skepticism : 0;
     const sample = c11(obs + noise + halo + suspect), stiff = 1 / (1 + 0.12 * R.n), contra = Math.sign(sample) !== Math.sign(R.est[t]) && Math.abs(R.est[t]) > 0.3 ? 0.5 + 0.5 * La.openness : 1; // an old view yields slowly to what does not fit it
     R.est[t] = c11(R.est[t] + (REGARD.RATE * stiff + 0.02) * contra * (sample - R.est[t])); }
   if (u(w, 'talk', a.id, b.id, tick) < REGARD.TALK) talk(w, a, b, mates, tick);
@@ -71,7 +76,7 @@ function colour(w: NativeCivilization, a: NativePerson, R: Regard, id: string, t
 }
 export function stepRegard(w: NativeCivilization, tick: number) {
   if (!REGARD.on || tick % REGARD.EVERY || !w.sites.length) return; const kids = w.people.filter(p => p.diedAt === undefined && juvenile(p, tick)), live = w.people.filter(p => p.diedAt === undefined && !juvenile(p, tick)), by = new Map<string, NativePerson[]>(), f = factsOf(w), T = new Map<string, Record<Trait, number>>();
-  for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p); const tr = (b: NativePerson) => T.get(b.id) ?? (T.set(b.id, truth(w, b, f)), T.get(b.id)!);
+  DY = dyadsOf(w); for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p); const tr = (b: NativePerson) => T.get(b.id) ?? (T.set(b.id, truth(w, b, f)), T.get(b.id)!);
   for (const a of kids) { const home = live.filter(q => a.home !== undefined && q.home === a.home); for (const q of home) { meet(w, a, q, tr(q), lensOf(w, a), tick, home); const Rq = q.regard; if (Rq && u(w, 'inh', a.id, q.id, tick) < 0.3) { const ids = Object.keys(Rq).filter(id => Math.abs(Rq[id]!.felt) > 0.3 && id !== a.id); if (ids.length) { const c = ids[Math.floor(u(w, 'inc', a.id, q.id, tick) * ids.length)]!, mine = Rq[c]!, Rc = ((a.regard ??= {})[c] ??= blank()); for (const t of TRAITS) Rc.est[t] = c11(Rc.est[t] + 0.35 * (mine.est[t] - Rc.est[t])); Rc.felt = c11(Rc.felt + 0.2 * mine.felt); keep(Rc, { t: tick, kind: 'told', s: 0.7, with: q.id }); } } } }
   for (const a of live) { const mates = (by.get(a.siteId) ?? []).filter(q => q.id !== a.id), La = lensOf(w, a), met = new Set<string>();
     for (const q of mates) if (a.home !== undefined && q.home === a.home) met.add(q.id); for (let j = 0; j < REGARD.MEET && mates.length; j++) met.add(mates[Math.floor(u(w, 'who', a.id, tick, j) * mates.length)]!.id);
