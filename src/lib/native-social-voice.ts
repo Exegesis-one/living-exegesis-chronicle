@@ -82,3 +82,13 @@ export function schemePursuits(w: NativeCivilization, p: NativePerson): Pursuit[
     if (say) out.push({ kind: 'edge', w: 0.55 * (weight + 0.3 * jit(w, p, s.id)), say, ask, ids: o ? [o.id] : [] }); }
   return out.sort((a, b) => b.w - a.w).slice(0, 2);
 }
+/** What was done to her or by her that left its mark, and what she did with the feeling: in her own words, never named. Read from w.reactions. */
+export function reactionPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined) return []; const mine = (w.reactions ?? []).filter(r => r.who === p.id && r.cause !== 'gain'); if (!mine.length) return [];
+  const r = [...mine].sort((a, b) => b.felt - a.felt || b.t - a.t)[0]!, o = person(w, r.ref), nm = o?.name ?? 'someone', onto = person(w, r.onto)?.name, when = ago(w, r.t);
+  const what = ({ loss: `${nm} died ${when}`, betrayal: `${nm} turned on me ${when}`, shame: `${nm} found me out ${when}`, rejection: `${nm} would not show me ${when}`, rivalry: `${nm} set themselves above me ${when}`, failure: `${nm}'s way failed me ${when}`, kindness: `${nm} and I did well by each other ${when}`, gain: '' } as Record<string, string>)[r.cause];
+  if (!what) return [];
+  const how = r.channel === 'discharge' ? 'I went over it until it was done.' : r.channel === 'form' ? 'I put it into my work.' : r.channel === 'displace' ? `I took it out on ${onto ?? 'those near me'}, and I am not proud of it.` : (p.tol ?? 0) > 0.25 ? 'I turned from it to what eases me, and it takes more of that now than it did.' : 'I turned from it to what eases me.';
+  const heavy = (p.load ?? 0) > 0.8 ? ' It sits heavy on me, more than it should.' : '';
+  return [{ kind: 'edge', w: 0.55 * (0.3 + 0.8 * Math.min(1, r.felt) + (r.channel === 'defer' || r.channel === 'displace' ? 0.2 : 0) + (heavy ? 0.2 : 0) + 0.3 * jit(w, p, 'rx')), say: `${what[0]!.toUpperCase()}${what.slice(1)}. ${how}${heavy}`, ask: r.cause === 'loss' ? 'Did you know them?' : r.cause === 'kindness' ? 'Is there anyone you deal with so?' : `What do you know of ${nm}?`, ids: o ? [o.id] : [] }];
+}
