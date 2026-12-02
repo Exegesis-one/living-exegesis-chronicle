@@ -12,7 +12,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express } from './native-temperament';
 import { hash } from './library';
 
-export const MIND = { on: false, SPREAD: 0.22, LEARN: 0.025, WORLD: 0.2, EASE: 0.9995, SELF: 0.15, IDENT: 0.03, RUM: 0.02, HEAT: 0.12, COOL: 0.97 };
+export const MIND = { on: false, SPREAD: 0.22, LEARN: 0.025, WORLD: 0.2, EASE: 0.9995, SELF: 0.15, IDENT: 0.03, RUM: 0.02, HEAT: 0.08, COOL: 0.94 };
 export interface Drive { ach: number; aff: number; pow: number; fa: number; fr: number; fp: number }
 export interface World { kind: number; sense: number; worth: number }
 /** Higgins: the self she is (actual), the self she would be (ideal), the self she is bound to be (ought); and the one she holds up as a model. Standings run 0..1 among those at her place. */
@@ -64,7 +64,7 @@ export function stepSelf(w: NativeCivilization, live: NativePerson[], rank: Map<
     // turning things over
     const fant = M.fant; if (fant) { fant.heat *= MIND.COOL; if (fant.heat < 0.05) delete M.fant; }
     const ld = Math.min(1, p.load ?? 0);
-    if (ld > 0.25 && u(w, 'rum', p.id, w.filmAt ?? 0) < 0.3 + 0.5 * ld) {
+    if (ld > 0.5 && u(w, 'rum', p.id, w.filmAt ?? 0) < 0.1 + 0.4 * ld) {
       const K2 = p.knots ?? {}; let ref: string | undefined, worst = -0.15; for (const [id, k] of Object.entries(K2)) if (id.startsWith('who:') && k.v < worst) { worst = k.v; ref = id.slice(4); }
       const kind: Fantasy['kind'] = ref && M.drive.pow + M.drive.fr > 0.9 && M.world.kind < 0 ? 'avenge' : gi > 0.15 && M.drive.ach + M.drive.pow > 0.9 ? 'rise' : ref ? 'grievance' : M.disc > 0.6 && M.world.sense < 0 ? 'flee' : 'grievance';
       const F = (M.fant ??= { kind, ...(ref ? { ref } : {}), heat: 0 }); if (F.kind !== kind && F.heat < 0.3) { F.kind = kind; if (ref) F.ref = ref; else delete F.ref; }
