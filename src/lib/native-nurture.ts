@@ -23,5 +23,6 @@ export function stepNurture(w: NativeCivilization, tick: number) {
     const cand: [string, number][] = []; for (const [ref, k] of Object.entries(t.known ?? {})) { const have = c.known?.[ref]; const swap = have && have.form.join('|') !== k.form.join('|') && (held.get(ref) ?? 0) > 0; if (have && !swap) continue;
       cand.push([ref, (swap ? 2 : 0) + (c.ledger?.[ref] ? 2 : 0) + Math.min(2, (k.uses ?? 0) / 3) + Math.min(2, (held.get(ref) ?? 0) / 8) + (hash(`${c.id}:${ref}:${tick}`) % 1000) / 1000]); }
     cand.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); for (const [ref] of cand.slice(0, n)) { const k = t.known[ref]!; (c.known ??= {})[ref] = { form: [...k.form], receiptId: k.receiptId, heard: true, from: t.id }; }
+    for (const [k, sw] of Object.entries(t.sitWords ?? {})) { if (!c.sitWords?.[k] && (c.lived?.[k] ?? 0) >= 1 || (hash(`${c.id}:sw:${k}:${tick}`) % 100) < 25) (c.sitWords ??= {})[k] ??= { form: [...sw.form], from: t.id }; }
     for (const cls of Object.keys(t.order ?? {})) { const h = orderHabit(c, cls), to = t.order![cls]!; (c.order ??= {})[cls] = clampH(h + Math.min(1, NURTURE.GRAM * young * 3) * (to - h)); } }
 }

@@ -1,7 +1,7 @@
 // What people say of whom they believe, what their days out have cost them, and what they have made into tellings: trust (w.trust), everyday encounters (w.encounters), the codex (w.codex).
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import type { Pursuit } from './native-pursuit';
-import { thing } from './native-thing-names';
+import { thing, show as showForm } from './native-thing-names';
 import { hash } from './library';
 const YEAR = 960;
 const jit = (w: NativeCivilization, p: NativePerson, k: string) => (hash(`${w.descent.seed}:${p.id}:sv:${k}`) % 1000) / 1000;
@@ -122,4 +122,18 @@ export function selfPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] 
     if (say) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, F.heat)), say, ask: o ? `Do you think about ${o.name} too?` : 'Do you ever think of leaving?', ids: o ? [o.id] : [], guard: F.kind === 'avenge' ? 0.95 : F.kind === 'flee' ? 0.9 : 0.8, ...(face ? { face } : {}) }); }
   const mo = S?.model ? person(w, S.model) : undefined; if (S && mo && S.ideal - S.actual > 0.1) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, S.ideal - S.actual)), say: `I would be glad to be what ${mo.name} is.`, ask: `How did ${mo.name} come to it?`, ids: [mo.id], guard: 0.75, face: `${mo.name} has done well, and there is a good deal to learn from them.` });
   return out;
+}
+const CAUSE_GLOSS: Record<string, string> = { betrayal: 'one I trusted turning on me', shame: 'being found out', rejection: 'being turned away', rivalry: 'another setting themselves over me', failure: 'a way failing me when I leaned on it', loss: 'a death among us', kindness: 'a kindness given and returned', gain: 'things going well', birth: 'a child coming', mastery: 'working a thing out at last', hardship: 'a hard season', levy: 'what is taken from me' };
+const BORE_GLOSS: Record<string, string> = { discharge: 'going over a hurt until it is done', defer: 'turning from a hurt to what eases it', displace: 'putting a hurt onto someone weaker', form: 'putting a hurt into the work' };
+const REL_GLOSS: Record<string, string> = { kin: ' from one of my own blood', housemate: ' from one under my roof', neighbour: ' from a neighbour', far: ' from one far off', none: '' };
+/** A word she has coined or been given for a kind of trouble, and what it is for: said as hers, with how often she has needed it. */
+export function wordPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined || !p.sitWords || !p.lived) return []; const out: Pursuit[] = [];
+  for (const [k, sw] of Object.entries(p.sitWords)) { const n = p.lived[k] ?? 0; if (n < 3) continue; const f = Object.fromEntries(k.split('|').map(x => x.split('=') as [string, string])); let gloss = '', guard = 0;
+    if (f.felt && f.by) gloss = `${CAUSE_GLOSS[f.felt] ?? f.felt}${REL_GLOSS[f.by] ?? ''}`; else if (f.bore) { gloss = BORE_GLOSS[f.bore] ?? ''; guard = f.bore === 'displace' || f.bore === 'defer' ? 0.85 : 0; }
+    else if (f.cannot) gloss = f.cannot === 'bear' ? `not being able to bear the sight of ${REL_GLOSS[f.with ?? 'none']?.replace(' from ', '') || 'someone'}` : `being eased by the sight of ${REL_GLOSS[f.with ?? 'none']?.replace(' from ', '') || 'someone'}`;
+    else if (f.scheme) { gloss = f.scheme === 'ally' ? (f.stage === 'turned' ? 'putting in with another and having them keep it all' : 'putting in with another') : f.scheme === 'ward' ? 'having your store taken from by one close' : 'holding a way no one else has'; guard = f.stage === 'turned' && f.mine === 'yes' ? 0.9 : 0; }
+    if (!gloss) continue; const by = person(w, sw.from ?? '');
+    out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, n / 12) + 0.3 * jit(w, p, `sw:${k}`)), say: `${sw.from && by ? `${by.name} gave me the word` : 'We have a word'} ${showForm(w, sw.form)} for ${gloss}. I have needed it ${n} times.`, ask: 'Do you have a word for that, where you come from?', ids: by ? [by.id] : [], ...(guard ? { guard } : {}) }); }
+  return out.sort((a, b) => b.w - a.w).slice(0, 1);
 }

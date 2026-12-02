@@ -11,7 +11,7 @@ function namingOf(w: NativeCivilization, id: string): Naming {
   return m.get(id) ?? { forms: new Map() };
 }
 const plain = (w: NativeCivilization, id: string) => nativeConcepts(w).get(id)?.describe;
-const show = (w: NativeCivilization, form: string[] | string) => glossForm(Array.isArray(form) ? form : form.split(' '), w.glossProfile ?? deriveGlossProfile(w.descent));
+export const show = (w: NativeCivilization, form: string[] | string) => glossForm(Array.isArray(form) ? form : form.split(' '), w.glossProfile ?? deriveGlossProfile(w.descent));
 
 /** Her word for it: the form she holds, else the one most used about it here. `own` says which. */
 export function wordFor(w: NativeCivilization, p: NativePerson, id: string): { word: string; own: boolean } | undefined {
