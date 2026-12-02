@@ -11,6 +11,7 @@ import { lensOf, LENS_FACETS, type LensFacet } from './native-inner';
 import { slight } from './native-grievance';
 import { juvenile } from './native-grammar';
 import { REGARD, markRegard } from './native-regard';
+import { mindOf, learnMind, appraisal, impulse, easeMind } from './native-mind';
 import { wealthOf } from './native-property';
 import { mapOf, coverAt, WOODED } from './native-map';
 import { waterAt } from './native-fishing';
@@ -71,20 +72,20 @@ function strike(p: NativePerson, ref: string | undefined, felt: number, sign: 1 
   if (ref) bind(`who:${ref}`, 0.6); if (p.home !== undefined) bind(`home:${p.home}`, 0.3); for (const s of ['canopy', 'water', 'fire']) bind(`${s}:${p.siteId}`, 0.15); }
 export function stepFilm(w: NativeCivilization, tick: number) {
   if (!FILM.on || tick % FILM.EVERY || !w.sites.length) return; const live = w.people.filter(p => p.diedAt === undefined), byId = new Map(w.people.map(p => [p.id, p])), from = w.filmAt ?? 0; w.filmAt = tick; const rows = (w.reactions ??= []);
-  for (const p of live) { if (p.film) for (const k of Object.keys(p.film)) p.film[k] = (p.film[k] ?? 0) * FILM.DECAY; if (p.load) p.load *= FILM.LOAD; if (p.tol) p.tol *= 0.995; }
+  for (const p of live) { if (p.film) for (const k of Object.keys(p.film)) p.film[k] = (p.film[k] ?? 0) * FILM.DECAY; if (p.load) p.load *= FILM.LOAD; easeMind(p); if (p.tol) p.tol *= 0.995; }
   const bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const p of live) { ambient(w, p, tick, bySite.get(p.siteId) ?? []); if (!juvenile(p, tick) && p.film && !p.core) { p.core = Object.fromEntries(Object.entries(p.film).map(([k, v]) => [k, 0.5 * (v ?? 0)])); } if (p.core) for (const k of Object.keys(p.core)) p.core[k] = (p.core[k] ?? 0) * 0.9995; }
   for (const e of eventsIn(w, from, tick, live)) { const p = byId.get(e.who); if (!p || p.diedAt !== undefined) continue; const L = lensOf(w, p), sec = L.security, pos = POS.has(e.cause);
-    const felt = e.mag * (0.5 + 0.7 * (1 - sec)) * (1 + (p.load ?? 0));
+    const M = mindOf(w, p), felt = e.mag * (0.5 + 0.7 * (1 - sec)) * (1 + (p.load ?? 0)) * (1 + 0.5 * appraisal(M, e.cause)), imp = impulse(p, M);
     const weak = !pos ? live.filter(q => q.id !== p.id && q.id !== e.ref && q.siteId === p.siteId && (q.home === p.home && p.home !== undefined || wealthOf(w, q) < wealthOf(w, p) * 0.6)).sort((a, b) => wealthOf(w, a) - wealthOf(w, b) || a.id.localeCompare(b.id))[0] : undefined;
-    const wt: [Channel, number][] = [['discharge', 0.3 + 0.6 * sec * L.openness + (pos ? 1 : 0)], ['defer', pos ? 0 : 0.25 + 0.8 * (1 - L.reflexivity) * (1 - sec) + 0.5 * Math.min(1, p.tol ?? 0)], ['displace', weak ? 0.15 + 0.9 * (1 - sec) * L.skepticism : 0], ['form', 0.2 + 0.7 * L.dexterity * L.reflexivity]], tot = wt.reduce((a, x) => a + x[1], 0);
+    const wt: [Channel, number][] = [['discharge', (0.3 + 0.6 * sec * L.openness + (pos ? 1 : 0)) * (0.7 + 0.6 * M.drive.aff)], ['defer', pos ? 0 : (0.25 + 0.8 * (1 - L.reflexivity) * (1 - sec) + 0.5 * Math.min(1, p.tol ?? 0)) * (0.6 + 1.2 * imp)], ['displace', weak ? (0.15 + 0.9 * (1 - sec) * L.skepticism) * (1 + Math.max(0, -M.world.kind)) * (0.6 + 0.8 * M.drive.pow) : 0], ['form', (0.2 + 0.7 * L.dexterity * L.reflexivity) * (0.6 + M.drive.ach)]], tot = wt.reduce((a, x) => a + x[1], 0);
     let r = u(w, 'ch', p.id, e.t, e.ref ?? '', e.cause) * tot, ch: Channel = 'discharge'; for (const [k, x] of wt) { r -= x; if (r <= 0) { ch = k; break; } }
     let relief = 0.7 * felt, cost = 0, onto: string | undefined;
     if (ch === 'defer') { const tol = p.tol ?? 0; relief = felt * 0.9 / (1 + tol); cost = felt * FILM.INT * (1 + tol); p.tol = tol + FILM.TOL; p.load = (p.load ?? 0) + cost; }
     else if (ch === 'displace' && weak) { relief = 0.6 * felt; onto = weak.id; weak.load = (weak.load ?? 0) + 0.5 * felt; put(weak, { security: -0.05, credulity: -0.02 }, felt); slight(w, weak, p.id, 0.1 * felt, 'film'); }
     else if (ch === 'form') relief = 0.5 * felt;
     const left = Math.max(0, felt - relief); p.load = (p.load ?? 0) + 0.3 * left; p.mood = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.15 * left + (pos ? 0.1 * e.mag : 0)));
-    strike(p, e.ref, felt, pos ? 1 : -1);
+    strike(p, e.ref, felt, pos ? 1 : -1); learnMind(p, M, e.cause, felt, pos);
     for (const q of live) if (q.id !== p.id && p.home !== undefined && q.home === p.home && juvenile(q, tick)) { put(q, { security: pos ? 0.01 : -0.02, ...(ch === 'displace' ? { skepticism: 0.02 } : ch === 'discharge' ? { openness: 0.01 } : ch === 'defer' ? { reflexivity: -0.01 } : {}) }, felt * 0.6); strike(q, p.id, felt * 0.3, pos ? 1 : -1); } // a child takes in how those at home meet what happens
     if (REGARD.on && e.ref) markRegard(w, p, e.ref, e.cause, felt, pos, e.t);
     const dep = put(p, DEP[e.cause], pos ? e.mag : felt), d2 = put(p, CHANNEL_DEP[ch], Math.max(0.3, felt)); for (const k of Object.keys(d2) as LensFacet[]) dep[k] = (dep[k] ?? 0) + (d2[k] ?? 0);
