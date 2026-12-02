@@ -134,6 +134,6 @@ export function wordPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] 
     else if (f.cannot) gloss = f.cannot === 'bear' ? `not being able to bear the sight of ${REL_GLOSS[f.with ?? 'none']?.replace(' from ', '') || 'someone'}` : `being eased by the sight of ${REL_GLOSS[f.with ?? 'none']?.replace(' from ', '') || 'someone'}`;
     else if (f.scheme) { gloss = f.scheme === 'ally' ? (f.stage === 'turned' ? 'putting in with another and having them keep it all' : 'putting in with another') : f.scheme === 'ward' ? 'having your store taken from by one close' : 'holding a way no one else has'; guard = f.stage === 'turned' && f.mine === 'yes' ? 0.9 : 0; }
     if (!gloss) continue; const by = person(w, sw.from ?? '');
-    out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, n / 12) + 0.3 * jit(w, p, `sw:${k}`)), say: `${sw.from && by ? `${by.name} gave me the word` : 'We have a word'} ${showForm(w, sw.form)} for ${gloss}. I have needed it ${n} times.`, ask: 'Do you have a word for that, where you come from?', ids: by ? [by.id] : [], ...(guard ? { guard } : {}) }); }
+    out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, n / 12) + 0.3 * jit(w, p, `sw:${k}`)), say: `${sw.from && by ? `${by.name} gave me the word` : 'We have a word'} ${showForm(w, sw.form)} for ${gloss}. I have needed it ${n > 12 ? "more times than I can count" : `${n} times`}.`, ask: 'Do you have a word for that, where you come from?', ids: by ? [by.id] : [], ...(guard ? { guard } : {}) }); }
   return out.sort((a, b) => b.w - a.w).slice(0, 1);
 }
