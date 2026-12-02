@@ -206,7 +206,7 @@ export interface NativeCivilization {
   inputs?: import('./native-log').Input[] | undefined; inscribed?: import('./native-fold').Inscribed | undefined;
   /** Recurring scenes the tellers share (native-codex.ts). */
   themes?: import('./native-codex').Theme[] | undefined;
-  advantage?: import('./native-advantage').Move[] | undefined; counsel?: import('./native-counsel').Counsel[] | undefined; gatherings?: import('./native-codex').Gathering[] | undefined; curated?: Record<string, import('./native-codex').Curated[]> | undefined;
+  schemes?: import('./native-scheme').Scheme[] | undefined; advantage?: import('./native-advantage').Move[] | undefined; counsel?: import('./native-counsel').Counsel[] | undefined; gatherings?: import('./native-codex').Gathering[] | undefined; curated?: Record<string, import('./native-codex').Curated[]> | undefined;
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index' | undefined;
 }

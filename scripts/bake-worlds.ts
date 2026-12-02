@@ -1,6 +1,7 @@
 import { SETTLE } from '../src/lib/native-settle';
 import { COUNSEL } from '../src/lib/native-counsel';
 import { ADV } from '../src/lib/native-advantage';
+import { SCHEME } from '../src/lib/native-scheme';
 // Offline baker: bun scripts/bake-worlds.ts [--ticks N] seed1 seed2 ...
 // Grows each seed with the browser worker engine, then writes gzipped /public/worlds/seed-N.world and manifest.json.
 // --ticks N keeps growing past readiness to N contacts (deeper generations). No pruning: every receipt stays citable.
@@ -58,7 +59,7 @@ if (process.env.GROUNDED) EXTEND.grounded = true; if (process.env.UNGROUNDED) EX
 if (process.env.TONGUE) { const { SLOTS } = await import('../src/lib/native-slots'); SLOTS.on = true; } // grow the small words (native-slots.ts) so the testimony panel can show each deed in her own language
 import { FISH } from '../src/lib/native-fishing'; import { KINDS } from '../src/lib/native-kinds'; import { BONDSEX, SURPLUS } from '../src/lib/native-kinship';
 if (process.env.EARTH) { EARTH.grid = earthFrom(JSON.parse(readFileSync(process.env.EARTH, 'utf8'))); EARTH.on = true; } // a real section of the Earth under the world (native-earth.ts)
-if (ALL && LIVING) { TECH.on = true; TECH.hearth = true; TECH.cross = true; COUNSEL.on = true; if (process.env.ADV) ADV.on = true; if (process.env.LOCAL) TECH.local = true; if (process.env.AFFORD) TECH.afford = true; if (process.env.DIVERSE) { SETTLE.on = true; SETTLE.DIVERSE = +process.env.DIVERSE; SETTLE.MINSEP = +(process.env.MINSEP ?? 12); } if (!process.env.NOCOST) { TECH.COST = 0.35; TECH.CROSS = 0.025; } FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
+if (ALL && LIVING) { TECH.on = true; TECH.hearth = true; TECH.cross = true; COUNSEL.on = true; if (process.env.ADV) ADV.on = true; if (process.env.SCHEME) SCHEME.on = true; if (process.env.LOCAL) TECH.local = true; if (process.env.AFFORD) TECH.afford = true; if (process.env.DIVERSE) { SETTLE.on = true; SETTLE.DIVERSE = +process.env.DIVERSE; SETTLE.MINSEP = +(process.env.MINSEP ?? 12); } if (!process.env.NOCOST) { TECH.COST = 0.35; TECH.CROSS = 0.025; } FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
 if (ALL && process.env.PATCH) { PATCH.on = true; RADIATE.SENSE = 0.05; }
 if (ALL) { DISCOURSE.on = true; DISCOURSE.gate = !process.env.NOGATE; JEST.on = !process.env.NOJEST; } // admit a world only when its conventions have settled and events have called for the epic form of telling
 

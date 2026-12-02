@@ -11,7 +11,7 @@ import { hash } from './library';
 import { thing, nameHistory } from './native-thing-names';
 import { innerPursuits } from './native-inner-voice';
 import { practicePursuits, gatheringPursuits } from './native-practice-voice';
-import { trustPursuits, dayPursuits, tellingPursuits as codexTellings, counselPursuits, advantagePursuits } from './native-social-voice';
+import { trustPursuits, dayPursuits, tellingPursuits as codexTellings, counselPursuits, advantagePursuits, schemePursuits } from './native-social-voice';
 import { categoryOfWord, tongueHistory, troubleOf } from './native-tongue';
 import { wordFor } from './native-thing-names';
 
@@ -79,7 +79,7 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
   const wide = Object.keys(p.known ?? {}).map(id => ({ id, f: wordFor(w, p, id), raw: p.known[id]?.form?.join(' ') })).map(x => ({ ...x, c: x.raw ? categoryOfWord(w, x.raw) : undefined })).filter(x => x.c && x.f?.own).sort((a, b) => b.c!.n - a.c!.n)[0];
   if (wide?.c && wide.f) out.push({ kind: 'category', w: 0.3 + 0.01 * Math.min(15, wide.c.n) + 0.8 * lens.skepticism + 0.2 * jit(w, p, 'cat'), ids: [wide.id, ...wide.c.ids],
     say: `We say ${wide.f.word} for ${wide.c.n} kinds of thing${wide.c.common.length ? `, all of them ${wide.c.common.slice(0, 2).join(' and ')}` : ''}, and we have never troubled to tell them apart; I am no longer sure that was right`, ask: 'Do you tell them apart, where you come from? Tell me how', lineage: { text: `It began as the word for one thing, and was used for the next that looked near enough, and the next. Nobody decided it.`, ids: [wide.id] } });
-  out.push(...innerPursuits(w, p), ...practicePursuits(w, p), ...gatheringPursuits(w, p), ...trustPursuits(w, p), ...dayPursuits(w, p), ...codexTellings(w, p), ...counselPursuits(w, p), ...advantagePursuits(w, p));
+  out.push(...innerPursuits(w, p), ...practicePursuits(w, p), ...gatheringPursuits(w, p), ...trustPursuits(w, p), ...dayPursuits(w, p), ...codexTellings(w, p), ...counselPursuits(w, p), ...advantagePursuits(w, p), ...schemePursuits(w, p));
   // One of each kind, the strongest; craft is common to all of them, so it counts for less against what is rare in a life.
   const best = new Map<string, Pursuit>(); for (const x of out) { const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
   return [...best.values()].sort((a, b) => b.w - a.w);

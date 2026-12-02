@@ -67,3 +67,18 @@ export function advantagePursuits(w: NativeCivilization, p: NativePerson): Pursu
   if (!say) return [];
   return [{ kind: 'edge', w: 0.55 * (0.35 + (m.kind === 'withheld' || m.kind === 'misled' ? 0.3 : 0) + 0.1 * Math.min(4, all.length) + 0.3 * jit(w, p, 'adv')), say, ask: m.kind === 'display' ? 'If you have seen their house, tell me how it stands against mine' : `If you know ${nm}, tell me what you make of them`, ids: other ? [other.id] : [] }];
 }
+/** Her own long plans and what was done to her by another's: a way she keeps back, a pool laid by with another, and the turning of it; a store that runs low. Read from w.schemes. */
+export function schemePursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined) return []; const all = (w.schemes ?? []).filter(s => s.by === p.id || s.vs === p.id && s.kind !== 'secret'); if (!all.length) return [];
+  const out: Pursuit[] = [], yrs = (s: { t0: number; end?: number }) => Math.max(1, Math.round(((s.end ?? w.ticks) - s.t0) / YEAR));
+  for (const s of all.slice(-4)) { const mine = s.by === p.id, o = person(w, mine ? s.vs : s.by), nm = o?.name ?? 'another'; let say = '', weight = 0.4, ask = '';
+    if (s.kind === 'secret' && mine) { if (s.stage === 'working') { say = `There is a way of ${WAYS[s.domain ?? ''] ?? 'working'} that I hold and no one near me does. I teach it to no one.`; ask = 'What would you give me for it?'; weight = 0.45; } else if (s.stage === 'lost') { say = `I held a way of ${WAYS[s.domain ?? ''] ?? 'working'} alone, and now others have it as well as I.`; ask = 'Who showed them?'; weight = 0.4; } }
+    else if (s.kind === 'ally') { const t = s.stage;
+      if (t === 'working') { say = `I have put in with ${nm} for ${times(yrs(s))} years now, and what we hold together grows.`.replace('for once years', 'a year'); ask = `What do you make of ${nm}?`; weight = 0.4; }
+      else if (t === 'turned') { say = mine ? `I put in with ${nm} ${ago(w, s.t0)}, and when there was enough I kept it. I would not say so to them.` : `I put in with ${nm} ${ago(w, s.t0)}, and ${nm} kept all of it. I will not work beside them again.`; ask = mine ? 'Would you have done differently?' : `If you see ${nm}, you will know what I think`; weight = mine ? 0.8 : 1.1; }
+      else if (t === 'shared') { say = `${nm} and I put in together ${ago(w, s.t0)} and shared what came of it. I would do it again.`; ask = 'Is there anyone you would trust so?'; weight = 0.5; } }
+    else if (s.kind === 'ward') { if (!mine && s.stage === 'working' && (s.taken ?? 0) > 0) { say = 'My store runs lower than it should, and I do not know who takes from it.'; ask = 'Have you lost as well?'; weight = 0.9; }
+      else if (s.stage === 'exposed') { say = mine ? `They found out about ${nm} and me. They look at me differently now.` : `I found that ${nm} had been taking from my store.`; ask = mine ? 'What have you heard?' : `What do you know of ${nm}?`; weight = mine ? 0.7 : 1.1; } }
+    if (say) out.push({ kind: 'edge', w: 0.55 * (weight + 0.3 * jit(w, p, s.id)), say, ask, ids: o ? [o.id] : [] }); }
+  return out.sort((a, b) => b.w - a.w).slice(0, 2);
+}

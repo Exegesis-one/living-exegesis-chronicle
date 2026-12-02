@@ -10,6 +10,7 @@
 // Scholarship (from memory): Arthur (technology as combinatorial evolution), Basalla (evolution of technology), Henrich (cultural accumulation, loss of skills with small populations), Boyd & Richerson,
 // Rapoport (House Form and Culture), Oliver (Shelter and Society), Lave & Wenger (situated learning), Petroski (design evolution by failure), Simon (satisficing search).
 import type { NativeCivilization, NativePerson } from './native-civilization';
+import { holdsSecret } from './native-scheme';
 import { ADV, noteMove, standings } from './native-advantage';
 import { COUNSEL, noteCounsel, settleCounsel, pickAdvisor, takes, trustIn, type Counsel } from './native-counsel';
 import { hash } from './library';
@@ -220,7 +221,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
       if (here.length && u(w, 'cp', p.id, d, tick) < TECH.SPREAD) { const q0 = here[Math.floor(u(w, 'cq', p.id, d, tick) * here.length)]!, q = COUNSEL.on ? pickAdvisor(w, p, here, x => (x.tech ? best(x, d, pr)?.f : 0) ?? 0, fit, u(w, 'cq', p.id, d, tick)) ?? q0 : q0, theirs = q.tech ? best(q, d, pr) : undefined;
         if (theirs && theirs.f > fit + TECH.MARGIN) { let adv: Counsel | undefined, refused = false;
           if (COUNSEL.on) { const problem = PROBS[d].reduce((a, k) => (pr[k] ?? 0) > (pr[a] ?? 0) ? k : a, PROBS[d][0]!), rec: Counsel = { t: tick, site: p.siteId, asker: p.id, advisor: q.id, domain: d, problem, outcome: 'took', offered: theirs.t.id, name: theirs.t.name, trust: Math.round(trustIn(w, p.id, q.id) * 100) / 100 }; if (!takes(w, p, q, u(w, 'ct', p.id, d, tick))) { rec.outcome = 'refused'; noteCounsel(w, rec); TSTATS.refused++; refused = true; } else adv = rec; }
-          let misled = false; if (ADV.on && COUNSEL.on && !refused && adv && st) { const sq = stand!.get(q.id), rival = sq ? Math.max(0, st.rank - sq.rank + 0.35) : 0.35, pw = ADV.WITHHOLD * rival * (1 - Math.min(1, aff[`${q.id}>${p.id}`] ?? 0)) * (0.5 + 0.5 * (1 - (q.attach ?? 0.6)));
+          let misled = false; if (ADV.on && COUNSEL.on && !refused && adv && st) { const sq = stand!.get(q.id), rival = sq ? Math.max(0, st.rank - sq.rank + 0.35) : 0.35, pw0 = ADV.WITHHOLD * rival * (1 - Math.min(1, aff[`${q.id}>${p.id}`] ?? 0)) * (0.5 + 0.5 * (1 - (q.attach ?? 0.6))), pw = holdsSecret(w, q.id, d) ? 0.95 : pw0;
             if (u(w, 'wh', p.id, q.id, d, tick) < pw) { if (u(w, 'wm', p.id, q.id, d, tick) < ADV.MISLEAD) { misled = true; adv.outcome = 'misled'; TSTATS.misled++; noteMove(w, { t: tick, site: p.siteId, who: q.id, kind: 'misled', vs: p.id, domain: d, name: theirs.t.name }); } else { adv.outcome = 'withheld'; noteCounsel(w, adv); aff[`${p.id}>${q.id}`] = c01((aff[`${p.id}>${q.id}`] ?? 0) - 0.03); TSTATS.withheld++; noteMove(w, { t: tick, site: p.siteId, who: q.id, kind: 'withheld', vs: p.id, domain: d, name: theirs.t.name }); adv = undefined; refused = true; } } }
           if (!refused) {
           const t = { ...theirs.t, form: { ...theirs.t.form } }, me = METH[d][t.method], hard = me ? me.labour : 0.5, slip = TECH.MISTAKE * (1.3 - (L.acuity ?? 0.5)) * (0.5 + hard) * (1 - 0.5 * Math.min(1, (aff[`${p.id}>${q.id}`] ?? 0))); let blunder = '';
