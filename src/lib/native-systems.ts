@@ -34,10 +34,14 @@ import { DISCOURSE } from './native-discourse';
 import { BASIN_KEEP } from './native-memory';
 import { FERTILE, HOLDS, SEXRATIO } from './native-kinship';
 import { JOURNEY } from './native-journey';
+import { MIND } from './native-mind';
+import { REGARD } from './native-regard';
+import { FILM } from './native-film';
+import { SCHEME } from './native-scheme';
 /** Switch on the rich radiation and every ecology system (foraging, fire, preparation, intoxicants, flora, shelter). Worlds baked with them carry `systems: true`. */
 import { ENCOUNTERS } from './native-encounters';
 export function enableSystems() { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; FORAGE.real = true; FIRE.on = true; FIRE.strike = true; PREP.on = true; INTOX.on = true; FLORA.on = true; GRIP.on = true; ARTIC.on = true; IMPORT.on = true; EXTEND.on = true; KEEP.on = true; POLITY.on = true; WORKS.on = true; USES.on = true; DEEDS.on = true; PROPERTY.on = true; COUPLING.on = true; CONCEPTS.on = true; MATING.on = true; FIX.on = true; CLAIMS.on = true; WANT.on = true; SHELTER.on = true; TECH.dwell = true; APPEAR.on = true; BREVITY.on = true; COUNT.on = true; RELIEF.on = true; MUSING.on = true; PREP.TRANSFER = 2; BASIN_KEEP.v = 0.6; JOURNEY.on = true; ERRAND.on = true; TASTE.on = true; CRAFT.on = true; SEXRATIO.on = true; DISCOURSE.on = true; HOLDS.on = true; FERTILE.on = true; }
 
-/** The worlds baked with LIVING=1: every system above, plus the technique engine in all its domains (boats, roads, spans, tack, hunting, gathering, fishing), the sea as a living stock, behaviour classes of kinds, and bonds with sex. Whoever grows such a world again must switch these on too. */
+/** The worlds baked with LIVING=1: every system above, plus psychological learning, reciprocal regard, emotional reactions, schemes, the technique engine in all its domains, the living sea, behaviour classes and bonds. Whoever grows such a world again must switch these on too. */
 import { FISH } from './native-fishing'; import { KINDS } from './native-kinds'; import { BONDSEX, SURPLUS } from './native-kinship';
-export function enableLiving() { enableSystems(); TECH.on = true; TECH.hearth = true; TECH.cross = true; COUNSEL.on = true; TECH.COST = 0.35; TECH.CROSS = 0.025; FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
+export function enableLiving() { enableSystems(); TECH.on = true; TECH.hearth = true; TECH.cross = true; COUNSEL.on = true; TECH.COST = 0.35; TECH.CROSS = 0.025; FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; MIND.on = true; REGARD.on = true; FILM.on = true; SCHEME.on = true; }
