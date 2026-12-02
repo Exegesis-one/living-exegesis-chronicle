@@ -1,0 +1,61 @@
+// What each person thinks of each other person she knows (default off, `REGARD.on`). Not a score: an impression of how they look and smell, how quick they are, how kind, how far their word
+// can be trusted, how easily led, and whether they would help her. Each is built from what she has seen of them, taken in through her own lens, so it can be wrong: she notices one or two
+// things in a meeting, sees them through how she already feels about them (a liked person looks cleverer), through how sharp her eyes are, and holds to a first view more firmly as it ages.
+// What happened between them is kept as a few episodes that fade; the feeling they left fades far more slowly. So she can dislike someone and not know why. The impression then steers who she
+// asks, whom she trusts, whom she allies with and whom she takes from. Truth is read from what each person has actually done (counsel given, betrayals, fit of their ways), never shown to her.
+// Rates are posits, bounded. Scholarship (from memory): Asch (impression formation), Thorndike (halo effect), Nisbett & Wilson (telling more than we can know), Zajonc (affect before cognition), Bartlett.
+import type { NativeCivilization, NativePerson } from './native-civilization';
+import { hash } from './library';
+import { lensOf } from './native-inner';
+import { juvenile } from './native-grammar';
+
+export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.14, NOISE: 0.7, HALO: 0.35, FORGET: 0.97, FEEL: 0.998, KEEP: 40 };
+export const TRAITS = ['look', 'smell', 'smart', 'caring', 'honest', 'weak', 'helpful'] as const;
+export type Trait = typeof TRAITS[number];
+export interface Episode { t: number; kind: string; s: number }
+export interface Regard { est: Record<Trait, number>; /** meetings that have shaped it */ n: number; /** how she feels about them, without the reasons */ felt: number; /** what she can still recall of why */ why: Episode[] }
+const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:regard:${k.join(':')}`) % 100000) / 100000;
+const c01 = (x: number) => Math.max(0, Math.min(1, x)), c11 = (x: number) => Math.max(-1, Math.min(1, x));
+export const regardOf = (a: NativePerson, b: string): Regard | undefined => a.regard?.[b];
+const blank = (): Regard => ({ est: { look: 0, smell: 0, smart: 0, caring: 0, honest: 0, weak: 0, helpful: 0 }, n: 0, felt: 0, why: [] });
+interface Facts { good: Map<string, number>; bad: Map<string, number> }
+function factsOf(w: NativeCivilization): Facts { const good = new Map<string, number>(), bad = new Map<string, number>(), up = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const c of w.counsel ?? []) { if (c.outcome === 'withheld' || c.outcome === 'misled') up(bad, c.advisor); else if (c.result === 'better') up(good, c.advisor); else if (c.result === 'misread' || c.result === 'worse') up(bad, c.advisor); }
+  for (const m of w.advantage ?? []) { if (m.kind === 'betrayed' || m.kind === 'exposed') up(bad, m.who); else if (m.kind === 'prospered') up(good, m.who); } return { good, bad }; }
+/** What each is actually like, from what she has done. Looks and smell are not good or bad in themselves: they are given here as features the observer's own taste will read. */
+function truth(w: NativeCivilization, b: NativePerson, f: Facts): Record<Trait, number> {
+  const L = lensOf(w, b), fits = (b.tech ?? []).map(t => t.fit), mf = fits.length ? fits.reduce((x, y) => x + y, 0) / fits.length : 0.3, g = f.good.get(b.id) ?? 0, d = f.bad.get(b.id) ?? 0;
+  const caring = c11(2 * c01(0.4 * (b.attach ?? 0.6) + 0.6 * (0.4 + 0.15 * g - 0.15 * d)) - 1);
+  return { look: 0, smell: 0, smart: c11(2 * (0.5 * mf + 0.25 * L.acuity + 0.25 * L.reflexivity) - 1), caring, honest: c11(1 - 0.5 * d + 0.1 * g - 0.3), weak: c11(L.credulity - L.skepticism), helpful: caring };
+}
+const feat = (w: NativeCivilization, id: string, k: number) => 2 * u(w, 'feat', id, k) - 1;
+/** Take in a few things about one another. She notices one or two traits a meeting, through her own eyes. */
+function meet(w: NativeCivilization, a: NativePerson, b: NativePerson, tr: Record<Trait, number>, La: ReturnType<typeof lensOf>, tick: number) {
+  const R = ((a.regard ??= {})[b.id] ??= blank()), aff = ((w.affinity ?? {})[`${a.id}>${b.id}`] ?? 0), bAff = ((w.affinity ?? {})[`${b.id}>${a.id}`] ?? 0);
+  for (let j = 0; j < 2; j++) { const t = TRAITS[Math.floor(u(w, 'tr', a.id, b.id, tick, j) * TRAITS.length)]!; let obs: number;
+    if (t === 'look') obs = (feat(w, a.id, 1) * feat(w, b.id, 1) + feat(w, a.id, 2) * feat(w, b.id, 2) + feat(w, a.id, 3) * feat(w, b.id, 3)) / 1.7; // taste meets feature
+    else if (t === 'smell') obs = -(2 * u(w, 'sm', b.id) - 1) * (0.5 + 0.5 * (2 * u(w, 'sens', a.id) - 1)) - 0.15 * Math.max(0, 1 - (b.health ?? 1));
+    else if (t === 'helpful') obs = c11(2 * bAff + 0.4 * tr.caring); else obs = tr[t];
+    const noise = (2 * u(w, 'nz', a.id, b.id, tick, j) - 1) * REGARD.NOISE * (1.25 - La.acuity), halo = t === 'look' || t === 'smell' ? 0 : REGARD.HALO * R.felt, suspect = t === 'honest' ? -0.2 * La.skepticism : 0;
+    const sample = c11(obs + noise + halo + suspect), stiff = 1 / (1 + 0.12 * R.n), contra = Math.sign(sample) !== Math.sign(R.est[t]) && Math.abs(R.est[t]) > 0.3 ? 0.5 + 0.5 * La.openness : 1; // an old view yields slowly to what does not fit it
+    R.est[t] = c11(R.est[t] + (REGARD.RATE * stiff + 0.02) * contra * (sample - R.est[t])); }
+  R.n++; const e = R.est; R.felt = c11(R.felt + 0.1 * (0.25 * e.look + 0.1 * e.smell + 0.15 * e.smart + 0.25 * e.caring + 0.25 * e.honest + 0.25 * e.helpful - R.felt) + 0.08 * aff);
+}
+/** Something happened between them: it becomes an episode she can recall for a time, and moves what she thinks and feels, sometimes laying the blame on the wrong trait. */
+export function markRegard(w: NativeCivilization, a: NativePerson, ref: string, kind: string, felt: number, positive: boolean, tick: number) {
+  const R = ((a.regard ??= {})[ref] ??= blank()), s = positive ? 1 : -1; R.why.push({ t: tick, kind, s: 1 }); if (R.why.length > 6) R.why.shift(); R.felt = c11(R.felt + s * 0.5 * felt);
+  const slip = u(w, 'slip', a.id, ref, tick) < 0.25; // she may blame the wrong thing
+  const mv = (t: Trait, d: number) => { R.est[t] = c11(R.est[t] + s * d * felt); };
+  if (kind === 'betrayal' || kind === 'shame') { mv(slip ? 'smart' : 'honest', 0.6); mv('caring', 0.3); } else if (kind === 'rejection') { mv('helpful', 0.5); mv('caring', 0.25); } else if (kind === 'rivalry') { mv('smart', -0.3); mv('helpful', 0.3); } else if (kind === 'failure') { mv(slip ? 'honest' : 'smart', 0.4); } else if (kind === 'loss') { mv('caring', 0.4); } else { mv('helpful', 0.5); mv('honest', 0.3); mv('caring', 0.3); }
+}
+export function stepRegard(w: NativeCivilization, tick: number) {
+  if (!REGARD.on || tick % REGARD.EVERY || !w.sites.length) return; const live = w.people.filter(p => p.diedAt === undefined && !juvenile(p, tick)), by = new Map<string, NativePerson[]>(), f = factsOf(w), T = new Map<string, Record<Trait, number>>();
+  for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p); const tr = (b: NativePerson) => T.get(b.id) ?? (T.set(b.id, truth(w, b, f)), T.get(b.id)!);
+  for (const a of live) { const mates = (by.get(a.siteId) ?? []).filter(q => q.id !== a.id), La = lensOf(w, a), met = new Set<string>();
+    for (const q of mates) if (a.home !== undefined && q.home === a.home) met.add(q.id); for (let j = 0; j < REGARD.MEET && mates.length; j++) met.add(mates[Math.floor(u(w, 'who', a.id, tick, j) * mates.length)]!.id);
+    for (const id of met) { const b = mates.find(q => q.id === id); if (b) meet(w, a, b, tr(b), La, tick); }
+    if (a.regard) { for (const [id, R] of Object.entries(a.regard)) { for (const e of R.why) e.s *= REGARD.FORGET; R.why = R.why.filter(e => e.s > 0.12); R.felt *= REGARD.FEEL; }
+      const ks = Object.entries(a.regard); if (ks.length > REGARD.KEEP) for (const [id] of ks.sort((x, y) => Math.abs(x[1].felt) + 0.01 * x[1].n - Math.abs(y[1].felt) - 0.01 * y[1].n).slice(0, ks.length - REGARD.KEEP)) delete a.regard[id]; } }
+}
+/** Impressions across the people at a place of one person, for checking how far they differ and how far they are right. */
+export const regardsOf = (w: NativeCivilization, id: string) => w.people.map(p => [p, p.regard?.[id]] as const).filter(x => x[1]);

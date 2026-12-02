@@ -10,6 +10,7 @@ import { hash } from './library';
 import { lensOf, LENS_FACETS, type LensFacet } from './native-inner';
 import { slight } from './native-grievance';
 import { juvenile } from './native-grammar';
+import { REGARD, markRegard } from './native-regard';
 import { wealthOf } from './native-property';
 import { mapOf, coverAt, WOODED } from './native-map';
 import { waterAt } from './native-fishing';
@@ -79,6 +80,7 @@ export function stepFilm(w: NativeCivilization, tick: number) {
     else if (ch === 'form') relief = 0.5 * felt;
     const left = Math.max(0, felt - relief); p.load = (p.load ?? 0) + 0.3 * left; p.mood = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.15 * left + (pos ? 0.1 * e.mag : 0)));
     strike(p, e.ref, felt, pos ? 1 : -1);
+    if (REGARD.on && e.ref) markRegard(w, p, e.ref, e.cause, felt, pos, e.t);
     const dep = put(p, DEP[e.cause], pos ? e.mag : felt), d2 = put(p, CHANNEL_DEP[ch], Math.max(0.3, felt)); for (const k of Object.keys(d2) as LensFacet[]) dep[k] = (dep[k] ?? 0) + (d2[k] ?? 0);
     rows.push({ t: e.t, who: p.id, site: p.siteId, cause: e.cause, ...(e.ref ? { ref: e.ref } : {}), felt: Math.round(felt * 1000) / 1000, channel: ch, relief: Math.round(relief * 1000) / 1000, cost: Math.round(cost * 1000) / 1000, ...(onto ? { onto } : {}), dep }); }
   if (rows.length > FILM.KEEP) rows.splice(0, rows.length - FILM.KEEP);

@@ -101,3 +101,13 @@ export function knotPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] 
   const say = kind === 'who' ? (k.v < 0 ? `I cannot see ${thing} without ${k.by === who!.id ? 'remembering what they did' : `thinking of ${nm}`}.` : `${thing} is a comfort to me whenever I see them.`) : (k.v < 0 ? `I cannot look at ${thing} without thinking of ${nm}.` : `${thing[0]!.toUpperCase()}${thing.slice(1)} are easier to bear for ${nm}.`);
   return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, Math.abs(k.v)) + 0.3 * jit(w, p, 'kn')), say, ask: k.v < 0 ? `Do you know what happened with ${nm}?` : `What is ${nm} to you?`, ids: o ? [o.id] : [] }];
 }
+const ADJ: Record<string, [string, string]> = { smart: ['quick', 'slow'], caring: ['kind', 'cold'], honest: ['straight', 'crooked'], weak: ['easily led', 'hard to turn'], helpful: ['would help me', 'would not lift a hand for me'], look: ['easy on the eye', 'hard to look at'], smell: ['clean to be near', 'unpleasant to be near'] };
+const WHYK: Record<string, string> = { betrayal: 'they turned on me', shame: 'of how it came out between us', rejection: 'they turned me away', rivalry: 'they set themselves over me', failure: 'what they showed me failed', loss: 'we lost someone', kindness: 'we did well by each other', gain: 'it went well between us' };
+/** What she thinks of one person she knows, and whether she can say why. Read from p.regard. It may be wrong; it is hers. */
+export function opinionPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined || !p.regard) return []; const pick = Object.entries(p.regard).filter(([id, r]) => r.n >= 3 && person(w, id)?.diedAt === undefined).sort((a, b) => Math.abs(b[1].felt) + 0.02 * b[1].n - Math.abs(a[1].felt) - 0.02 * a[1].n)[0]; if (!pick) return [];
+  const [id, R] = pick, o = person(w, id); if (!o) return []; const tr = Object.entries(R.est).filter(([, v]) => Math.abs(v) > 0.3).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k, v]) => ADJ[k]![v > 0 ? 0 : 1]); if (tr.length < 1 && Math.abs(R.felt) < 0.25) return [];
+  const why = [...R.why].sort((a, b) => b.s - a.s)[0], tail = why ? ` It began when ${WHYK[why.kind] ?? 'something passed between us'}.` : Math.abs(R.felt) > 0.2 ? ' I could not tell you why.' : '';
+  const head = R.felt > 0.25 ? `I think well of ${o.name}` : R.felt < -0.25 ? `I do not like ${o.name}` : `I have a view of ${o.name}`;
+  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, Math.abs(R.felt)) + (why ? 0 : 0.2) + 0.3 * jit(w, p, `op:${id}`)), say: `${head}${tr.length ? `: ${tr.join(', ')}` : ''}.${tail}`, ask: `Is that how ${o.name} seems to you?`, ids: [o.id] }];
+}

@@ -18,8 +18,8 @@ export function settleCounsel(w: NativeCivilization, c: Counsel, result: 'better
 }
 /** Whom she goes to: among those here, weighted by how well she thinks of them, trusts them, and how much better their way answers than hers. */
 export function pickAdvisor(w: NativeCivilization, p: NativePerson, here: NativePerson[], fitOf: (q: NativePerson) => number, mine: number, r: number): NativePerson | undefined {
-  const aff = w.affinity ?? {}, ws = here.map(q => Math.max(0, 0.08 + (aff[`${p.id}>${q.id}`] ?? 0) * 1.2 + (trustIn(w, p.id, q.id) - 0.5) * 0.8 + Math.max(0, fitOf(q) - mine) * 1.5)), tot = ws.reduce((a, b) => a + b, 0); if (tot <= 0) return undefined;
+  const aff = w.affinity ?? {}, ws = here.map(q => Math.max(0, 0.08 + (aff[`${p.id}>${q.id}`] ?? 0) * 1.2 + (trustIn(w, p.id, q.id) - 0.5) * 0.8 + Math.max(0, fitOf(q) - mine) * 1.5 + 0.25 * ((p.regard?.[q.id]?.est.smart ?? 0) + (p.regard?.[q.id]?.est.helpful ?? 0)))), tot = ws.reduce((a, b) => a + b, 0); if (tot <= 0) return undefined;
   let x = r * tot; for (let i = 0; i < here.length; i++) { x -= ws[i]!; if (x <= 0) return here[i]; } return here[here.length - 1];
 }
 /** Will she take it from this one? Less if she trusts them little or is wary by nature. */
-export const takes = (w: NativeCivilization, p: NativePerson, q: NativePerson, r: number) => { const wary = (p.attach ?? 0.6) < COUNSEL.WARY ? 1.3 : 0.8; return r >= COUNSEL.REFUSE * (1 - trustIn(w, p.id, q.id)) * wary; };
+export const takes = (w: NativeCivilization, p: NativePerson, q: NativePerson, r: number) => { const wary = (p.attach ?? 0.6) < COUNSEL.WARY ? 1.3 : 0.8; return r >= COUNSEL.REFUSE * (1 - trustIn(w, p.id, q.id)) * wary * (1 - 0.25 * (p.regard?.[q.id]?.est.honest ?? 0)); };
