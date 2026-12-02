@@ -82,7 +82,13 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson, listener?: st
     say: `We say ${wide.f.word} for ${wide.c.n} kinds of thing${wide.c.common.length ? `, all of them ${wide.c.common.slice(0, 2).join(' and ')}` : ''}, and we have never troubled to tell them apart; I am no longer sure that was right`, ask: 'Do you tell them apart, where you come from? Tell me how', lineage: { text: `It began as the word for one thing, and was used for the next that looked near enough, and the next. Nobody decided it.`, ids: [wide.id] } });
   out.push(...innerPursuits(w, p), ...practicePursuits(w, p), ...gatheringPursuits(w, p), ...trustPursuits(w, p), ...dayPursuits(w, p), ...codexTellings(w, p), ...counselPursuits(w, p), ...advantagePursuits(w, p), ...schemePursuits(w, p), ...reactionPursuits(w, p), ...knotPursuits(w, p), ...opinionPursuits(w, p), ...selfPursuits(w, p));
   // One of each kind, the strongest; craft is common to all of them, so it counts for less against what is rare in a life.
-  const best = new Map<string, Pursuit>(); for (const y of out) { const x = veil(w, p, y, listener); if (!x) continue; const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
+  const best = new Map<string, Pursuit>(); for (const y of out) { const x = veil(w, p, y, listener); if (!x) continue; const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.8 : x.kind === 'category' ? x.w * 0.5 : x.kind === 'practice' ? x.w * 0.8 : x.kind === 'edge' ? x.w * 1.45 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
   return [...best.values()].sort((a, b) => b.w - a.w);
 }
 const yearsAgo = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / YEAR); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
+
+/** What she says to this one now: drawn from her few strongest, weighted by how strong, and changing with the season and with who asks, so the same person does not give the same testimony to everyone every time. */
+export function voiceOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit | undefined {
+  const top = pursuitsOf(w, p, listener).slice(0, 4); if (!top.length) return undefined; const wt = top.map(x => x.w * x.w), tot = wt.reduce((a, b) => a + b, 0);
+  let r = ((hash(`${w.descent.seed}:voice:${p.id}:${listener ?? ''}:${Math.floor(w.ticks / 240)}`) % 10000) / 10000) * tot; for (let i = 0; i < top.length; i++) { r -= wt[i]!; if (r <= 0) return top[i]; } return top[0];
+}

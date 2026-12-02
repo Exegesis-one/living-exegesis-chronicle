@@ -14,7 +14,7 @@ import { wordsOf } from './native-thing-names';
 import { becauseOf, type Because } from './native-because';
 import { rootOf, makeupOf } from './native-biography';
 import { resentOf } from './native-psyche';
-import { pursuitsOf } from './native-pursuit';
+import { voiceOf } from './native-pursuit';
 import { needOf } from './native-motive';
 import { juvenile } from './native-grammar';
 import { leadingAct } from './work-route';
@@ -101,7 +101,7 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   if (mk.wary || mk.orphaned) { const r = rootOf(w, p, 'bond'); if (r) c.push({ key: 'bond', w: 0.35 + (mk.orphaned ? 0.2 : 0), ask: mk.wary ? 'Forgive me if I watch you a while before I say more' : 'Stay a little, if you can spare it', why: { text: r.text, ids: r.ids } }); }
   if (mk.grudge && !sore) { const g = mk.grudge.other, d = becauseOf(w, p, 'sore', g); c.push({ w: 0.2 + Math.min(0.45, 2 * resentOf(p)), ask: `If you meet ${g.name}, you should know I have not forgiven that`, who: g, why: d ?? { text: mk.grudge.why ? `When ${mk.grudge.why} I blamed ${g.name}` : `${g.name} wronged me, and I have not let it go`, ids: [mk.grudge.id], who: g } }); }
   if (mk.hungerScar && need?.need !== 'food') { const r = rootOf(w, p, 'food'); if (r) c.push({ key: 'food', w: 0.4, ask: 'Do not waste food near me. Eat what you are given here', why: { text: r.text, ids: r.ids } }); }
-  const pur = pursuitsOf(w, p)[0]; if (pur) c.push({ w: pur.w, ask: pur.ask, why: { text: pur.say, ids: pur.ids, ...(pur.who && by_(w, pur.who) ? { who: by_(w, pur.who)! } : {}) } });
+  const pur = voiceOf(w, p); if (pur) c.push({ w: pur.w, ask: pur.ask, why: { text: pur.say, ids: pur.ids, ...(pur.who && by_(w, pur.who) ? { who: by_(w, pur.who)! } : {}) } });
   const ranked = [...c].sort((a, b) => b.w - a.w), top = ranked[0]!, second = ranked.find(x => x !== top && x.w >= 0.6 * top.w && x.ask !== top.ask);
   const ids = [`want:now:${p.id}`], parts: string[] = [], end = (t: string) => /[.?!]$/.test(t) ? t : `${t}.`, cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
   // The cause first, as a person gives a reason: what happened, then what it left her with, then what she asks.
