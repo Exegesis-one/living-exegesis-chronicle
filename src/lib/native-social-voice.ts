@@ -56,3 +56,14 @@ export function counselPursuits(w: NativeCivilization, p: NativePerson): Pursuit
     out.push({ kind: 'counsel', w: 0.55 * (0.3 + 0.1 * Math.min(4, given.length) + (failed ? 0.25 : 0) + (refused.length ? 0.2 : 0) + 0.3 * jit(w, p, 'cg')), say, ask: 'If it failed those I advised, tell me what I got wrong', ids: given.slice(-3).map(c => c.asker) }); }
   return out;
 }
+/** Where she stands against the others and what she has done about it: raising a house, bettering a way she copied, keeping a way back, giving it wrong; and what was done to her. Read from w.advantage. */
+export function advantagePursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined) return []; const all = (w.advantage ?? []).filter(m => m.who === p.id || m.vs === p.id); if (!all.length) return [];
+  const m = all.filter(x => x.kind !== 'display' || x.who === p.id).at(-1) ?? all.at(-1)!, mine = m.who === p.id, other = person(w, mine ? m.vs : m.who), way = WAYS[m.domain ?? ''] ?? 'it', nm = other?.name ?? 'a neighbour', when = ago(w, m.t);
+  const say = m.kind === 'display' ? (mine ? `${when} I put more into my house than the weather asks${other ? `, to stand above ${nm}'s` : ''}${(m.level ?? 0) > 0.5 ? '. It is colder for it' : ''}.` : `${nm} raised their house against mine ${when}.`)
+    : m.kind === 'exceed' ? (mine ? `I took ${nm}'s way of ${way} ${when} and made it better than theirs.` : `${nm} took my way of ${way} ${when} and bettered it.`)
+    : m.kind === 'withheld' ? (mine ? `${nm} asked me about ${way} ${when}, and I did not show them.` : `I asked ${nm} about ${way} ${when} and was turned away.`)
+    : mine ? `${nm} asked me about ${way} ${when}, and I showed them it wrong.` : '';
+  if (!say) return [];
+  return [{ kind: 'edge', w: 0.55 * (0.35 + (m.kind === 'withheld' || m.kind === 'misled' ? 0.3 : 0) + 0.1 * Math.min(4, all.length) + 0.3 * jit(w, p, 'adv')), say, ask: m.kind === 'display' ? 'If you have seen their house, tell me how it stands against mine' : `If you know ${nm}, tell me what you make of them`, ids: other ? [other.id] : [] }];
+}

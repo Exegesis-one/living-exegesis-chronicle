@@ -61,7 +61,7 @@ export function buildingGrammar(s: Shelter, features: readonly string[], grounds
   const foundation = raise > .6 && flood > .45 ? has('wood') && post ? 'piers' : solid ? 'plinth' : 'low' : 'low';
   const frame = post && (tech?.gen ?? 0) > 1 ? 'bracketed' : woven ? 'woven' : 'plain';
   const tiers = roof === 'swept' && frame === 'bracketed' && s.kind === 'hall' ? 2 : 1;
-  return { wall, covering, mass, roof, frame, foundation, tiers, thickness: thick, form: { thick, pitch, raise }, method: tech?.method, hearth: hearthTech?.method, grade, ornament: grade > 0 ? 1 + ((grounds?.wealth ?? 0) > 0.9 ? 1 : 0) + (s.room >= 6 ? 1 : 0) : 0, lineage: tech ? (grounds?.roots?.[tech.id] ?? tech.from ?? tech.id) : '',
+  return { wall, covering, mass, roof, frame, foundation, tiers, thickness: thick, form: { thick, pitch, raise }, method: tech?.method, hearth: hearthTech?.method, grade, ornament: Math.max(grade > 0 ? 1 + ((grounds?.wealth ?? 0) > 0.9 ? 1 : 0) + (s.room >= 6 ? 1 : 0) : 0, Math.round(((tech as { show?: number } | undefined)?.show ?? 0) * 3)), lineage: tech ? (grounds?.roots?.[tech.id] ?? tech.from ?? tech.id) : '',
     sources: [s.id, ...s.materials.filter(m => m.includes(':')), ...(tech ? [tech.id] : [])],
     reasons: [wall ? `Recorded ${wall} walls.` : 'No recorded wall substance.',
       ...(tech ? [`Builder-held ${tech.method} practice ${tech.id}, recorded at ${tech.tick} before construction work ${frozen ? recorded?.at : s.since}.`] : ['No compatible pre-construction practice retained; conservative elevation.']),

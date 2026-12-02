@@ -4,7 +4,7 @@
 // who advised her (trust held or failed; liking up or down). Every asking is a row, so the people have a history with each other that has consequences. Rates are this engine's posits, bounded.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 export const COUNSEL = { on: false, KEEP: 6000, WARY: 0.52, REFUSE: 0.55, LIKE: 0.04 };
-export type Outcome = 'took' | 'refused' | 'joined' | 'brought';
+export type Outcome = 'took' | 'refused' | 'joined' | 'brought' | 'withheld' | 'misled';
 export interface Counsel { t: number; site: string; asker: string; advisor: string; domain: string; /** the pressing problem she took to them */ problem: string; outcome: Outcome; /** the way offered (its id, and its name as she heard it) */ offered?: string; name?: string; /** how the taking turned out against the way she had */ result?: 'better' | 'worse' | 'same' | 'misread'; /** how far the advisor stood from her in trust when she asked (0..1) */ trust: number }
 export const counselOf = (w: NativeCivilization, id: string) => (w.counsel ?? []).filter(c => c.asker === id || c.advisor === id);
 /** How far a listener takes an advisor's word: the mean of a Beta(1,1) prior updated by what held (o) and what failed (b). */
