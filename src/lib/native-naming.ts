@@ -4,12 +4,12 @@
 // made each way have fared in that kind: the share of attempts to use them that were understood. Nothing says which
 // way is better; a way that works spreads, and the kinds can settle differently. Draws come from their own stream.
 import { hash, rng } from './library';
-import type { NativeCivilization } from './native-civilization';
+import type { NativeCivilization, NativePerson } from './native-civilization';
 import { coinWord, type LexiconContext } from './word-lineage';
 
 export const flags = { compound: true, persons: true };
 /** on: a new thing may be said with its nearest relative's word, and the word splits once it is used enough to confuse (P: the chance a thing is named that way; SPLIT: the chance per step, rising with use). */
-export const EXTEND = { on: false, P: 0.3, SPLIT: 0.004, /** a shared word divides only under real trouble from sharing it (failed or misheard contacts about either thing, people made ill while holding the shared word); G: the chance per step per piece of trouble */ grounded: true, G: 0.03 };
+export const EXTEND = { on: false, P: 0.3, SPLIT: 0.004, /** a shared word divides only under real trouble from sharing it (failed or misheard contacts about either thing, people made ill while holding the shared word); G: the chance per step per piece of trouble */ grounded: true, G: 0.03, /** a person who holds BOTH things and has handled them (used, worked or been fed by) notices what sets them apart, and may coin the word herself (Berlin on folk taxonomy; expertise differentiates; Lindblom on contrast); X: the chance per step per such person */ notice: false, X: 0.01 };
 export const FLOOR = 0.1, CEIL = 0.9, PRIOR_N = 4, PRIOR_COMPOUND = 0.25, PRIOR_DERIVE = 0.5, TRIAL = 0.8;
 /** A kind of thing: a living thing, ground, tool, body part; a person (whose name is `name:<person id>`) or a place (`name:<site id>`). */
 export const categoryOf = (referent: string) => referent.startsWith('name:') ? (referent.startsWith('name:site') ? 'place' : 'person') : referent.split(':')[0]!;
@@ -45,16 +45,18 @@ function troubleOf(w: NativeCivilization) {
   const evs = w.lifeEvents ?? []; for (; t.life < evs.length; t.life++) { const e = evs[t.life]!; if (e.kind !== 'wound' || !e.ref) continue; const ref = e.ref.replace(/^cause:(food:)?/, ''); if (ref.startsWith('life:')) bump(ref, 1, e.id, e.personId); }
   return t.bad;
 }
+const handled = (q: NativePerson, ref: string) => (q.known?.[ref]?.uses ?? 0) + ((q.ledger?.[ref]?.work ?? 0) + (q.ledger?.[ref]?.fed ?? 0) > 0 ? 1 : 0) + (q.known?.[ref]?.heard ? 0 : 1);
 export function stepSplits(w: NativeCivilization, tick: number) {
   if (!EXTEND.on) return; const d = w.descent; if (!d.body || !d.signals) return;
   const uses = new Map<string, number>(); for (const g of w.practices) uses.set(g.referent, (uses.get(g.referent) ?? 0) + g.usages.length);
   for (const l of d.lexicon) {
     if (l.how !== 'extension') continue; const u = (uses.get(l.referent) ?? 0) + (uses.get(l.of?.[0] ?? '') ?? 0);
     const bad = EXTEND.grounded ? troubleOf(w) : undefined, a = bad?.get(l.referent), b = bad?.get(l.of?.[0] ?? ''), trouble = (a?.n ?? 0) + (b?.n ?? 0) + 2 * ((a?.ill ?? 0) + (b?.ill ?? 0));
-    if (EXTEND.grounded ? (trouble === 0 || rng(hash(`${d.seed}:split:${l.referent}:${tick}`))() >= Math.min(0.5, EXTEND.G * trouble)) : rng(hash(`${d.seed}:split:${l.referent}:${tick}`))() >= Math.min(0.5, EXTEND.SPLIT * (1 + u))) continue;
+    const a0 = l.referent, b0 = l.of?.[0] ?? '', noticers = EXTEND.notice ? w.people.filter(q => q.diedAt === undefined && q.known?.[a0] && q.known?.[b0] && handled(q, a0) + handled(q, b0) >= 2) : [], noticer = noticers.sort((x, y) => (y.tr?.cre ?? 0) - (x.tr?.cre ?? 0) || x.id.localeCompare(y.id))[0], seen = noticer !== undefined && rng(hash(`${d.seed}:notice:${l.referent}:${tick}`))() < Math.min(0.3, EXTEND.X * noticers.length);
+    if (!seen && (EXTEND.grounded ? (trouble === 0 || rng(hash(`${d.seed}:split:${l.referent}:${tick}`))() >= Math.min(0.5, EXTEND.G * trouble)) : rng(hash(`${d.seed}:split:${l.referent}:${tick}`))() >= Math.min(0.5, EXTEND.SPLIT * (1 + u)))) continue;
     const ctx: LexiconContext = { worldSeed: d.seed, body: d.body, channels: d.body.channels, dense: d.pav.fluidDensity !== 'thin-gaseous', base: d.signals.best };
     const fresh = coinWord(ctx, { id: l.referent, features: l.features, frequency: 0.3 }, d.lexicon.filter(x => x !== l), 8, 'derive'), was = l.form.units;
     Object.assign(l, { form: fresh.form, parent: fresh.parent, trace: fresh.trace.filter(x => x.kept), fitness: fresh.fitness, homophone: fresh.homophone, why: `split from "${l.of?.[0] ?? ''}", which it was said with until it was used enough to be confused with it`, splitFrom: [...was] }); delete l.how;
-    w.records.push({ id: `split:${l.referent}`, parents: [l.referent, ...(l.of ?? [])], step: tick, domain: 'usage', process: 'a word divided', parts: ['template', 'tether'], values: EXTEND.grounded ? { uses: u, failed: (a?.n ?? 0) + (b?.n ?? 0), ill: (a?.ill ?? 0) + (b?.ill ?? 0) } : { uses: u }, ...(EXTEND.grounded ? { evidence: [a?.first, b?.first].filter((x): x is string => !!x), ...((a?.by ?? b?.by) ? { noticedBy: (a?.by ?? b?.by)! } : {}) } : {}), reason: EXTEND.grounded ? `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; saying them alike cost ${(a?.n ?? 0) + (b?.n ?? 0)} failed or misheard contacts and ${(a?.ill ?? 0) + (b?.ill ?? 0)} illnesses, so it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` : `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; used enough to be confused, it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` });
+    w.records.push({ id: `split:${l.referent}`, parents: [l.referent, ...(l.of ?? [])], step: tick, domain: 'usage', process: 'a word divided', parts: ['template', 'tether'], values: seen ? { uses: u, noticers: noticers.length } : EXTEND.grounded ? { uses: u, failed: (a?.n ?? 0) + (b?.n ?? 0), ill: (a?.ill ?? 0) + (b?.ill ?? 0) } : { uses: u }, ...(seen && noticer ? { noticedBy: noticer.id } : EXTEND.grounded ? { evidence: [a?.first, b?.first].filter((x): x is string => !!x), ...((a?.by ?? b?.by) ? { noticedBy: (a?.by ?? b?.by)! } : {}) } : {}), reason: seen ? `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; ${noticer ? 'one of the ' + noticers.length + ' who had handled both' : 'those who had handled both'} saw what set them apart and gave it a word of its own` : EXTEND.grounded ? `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; saying them alike cost ${(a?.n ?? 0) + (b?.n ?? 0)} failed or misheard contacts and ${(a?.ill ?? 0) + (b?.ill ?? 0)} illnesses, so it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` : `"${l.referent}" had been said with the word for "${l.of?.[0] ?? ''}"; used enough to be confused, it was given a form of its own. Whoever learned the shared form keeps it until shown the new.` });
   }
 }
