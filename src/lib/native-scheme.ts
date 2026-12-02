@@ -12,7 +12,7 @@ import { slight } from './native-grievance';
 import { lensOf } from './native-inner';
 import { ADV, noteMove, standings } from './native-advantage';
 
-export const SCHEME = { on: false, EVERY: 60, BEGIN: 0.05, POOL: 0.12, SYN: 1.3, GAIN: 0.4, SKIM: 0.04, SEEN: 0.1, TURN: 0.55, RIPE: 720, LIFE: 2400, KEEP: 600 };
+export const SCHEME = { on: false, EVERY: 60, BEGIN: 0.05, POOL: 0.04, SYN: 1.3, GAIN: 0.4, SKIM: 0.04, SEEN: 0.1, TURN: 0.55, RIPE: 720, LIFE: 2400, KEEP: 600 };
 export type Method = 'secret' | 'ally' | 'ward';
 export type Stage = 'working' | 'turned' | 'shared' | 'exposed' | 'lost' | 'dropped';
 export interface Scheme { id: string; by: string; site: string; kind: Method; t0: number; stage: Stage; end?: number; /** the other party (ally or one robbed) */ vs?: string; domain?: string; pool?: number; taken?: number; /** her own aim for an alliance, never told */ intent?: 'honest' | 'turn' }
@@ -33,7 +33,7 @@ export function stepScheming(w: NativeCivilization, tick: number) {
     const bent = (k: string) => 0.3 + 1.4 * u(w, 'idea', p.id, k); // what she is inclined to think of first: hers for life
     let dom = '', lead = 0; for (const d of new Set((p.tech ?? []).map(t => t.domain))) { const mine = bestFit(p, d), other = Math.max(0, ...here.map(q => bestFit(q, d))), l = mine - other; if (l > lead) { lead = l; dom = d; } }
     const partners = here.filter(q => !busy.has(q.id) && ((w.affinity ?? {})[`${p.id}>${q.id}`] ?? 0) > 0.12 && (q.store ?? 0) > 0), rival = st.rival ? byId.get(st.rival) : undefined, richer = rival && (stand.get(rival.id)?.rank ?? 0) > st.rank && !busy.has(rival.id);
-    const wt: [Method, number][] = [['secret', lead >= 0.06 ? 2 * lead * 10 * bent('secret') : 0], ['ally', partners.length ? (0.4 + att) * bent('ally') : 0], ['ward', richer ? st.want * (1.2 - att) * 1.5 * bent('ward') : 0]], tot = wt.reduce((a, x) => a + x[1], 0); if (tot <= 0) continue;
+    const wt: [Method, number][] = [['secret', lead >= 0.03 ? lead * 20 * bent('secret') : 0], ['ally', partners.length ? (0.4 + att) * bent('ally') : 0], ['ward', richer ? st.want * (1.2 - att) * 1.5 * bent('ward') : 0]], tot = wt.reduce((a, x) => a + x[1], 0); if (tot <= 0) continue;
     let r = u(w, 'pick', p.id, tick) * tot, kind: Method = 'secret'; for (const [k, x] of wt) { r -= x; if (r <= 0) { kind = k; break; } }
     const id = `scheme:${kind}:${p.id}:${tick}`; if (kind === 'secret') list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', domain: dom });
     else if (kind === 'ally') { const q = partners.sort((a, b) => ((w.affinity ?? {})[`${p.id}>${b.id}`] ?? 0) - ((w.affinity ?? {})[`${p.id}>${a.id}`] ?? 0))[Math.floor(u(w, 'pp', p.id, tick) * Math.min(2, partners.length))]!; busy.add(q.id); list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', vs: q.id, pool: 0, intent: u(w, 'turn', p.id, q.id) < SCHEME.TURN * (1.35 - att) ? 'turn' : 'honest' }); }

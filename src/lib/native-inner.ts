@@ -25,7 +25,7 @@ export type LensFacet = typeof LENS_FACETS[number];
 export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet, number> {
   const heard = p.stories.filter(s => s.kind === 'received'), posits = p.posits ?? [];
   const rehearsed = Object.values(p.rehearsed ?? {}).reduce((a, b) => a + b, 0);
-  return {
+  const out: Record<LensFacet, number> = {
     acuity: express(w, p, 'sensing'), retention: express(w, p, 'memory'), dexterity: express(w, p, 'manipulation'), openness: express(w, p, 'flexibility'),
     security: clamp(attachOf(p) + 0.02 * Math.min(5, p.canon?.song ?? 0)),
     // Credulity: of what they were only told, how much they took along with its reason. Skepticism: of what they believe about others, how much is that others keep things another way. Reflexivity: how much of their belief is about themselves, and how much they have gone back over.
@@ -33,7 +33,10 @@ export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet
     skepticism: clamp(5 * posits.filter(x => x.aboutId !== p.id && x.state === 'kept-other-way').length / (posits.filter(x => x.aboutId !== p.id).length || 1) + 0.04 * Math.min(6, p.canon?.disputes ?? 0)),
     anticipation: anticipationOf(p),
     reflexivity: clamp(0.5 * clamp(4 * posits.filter(x => x.aboutId === p.id).length / (posits.length || 1)) + 0.5 * clamp(rehearsed / 150) + 0.04 * Math.min(6, p.canon?.manual ?? 0)),
-  };
+    };
+  // what her reactions have left on the lens (native-film.ts): the same world is taken in differently by those it has marked differently
+  if (p.film) for (const k of LENS_FACETS) { const f = p.film[k]; if (f) out[k] = clamp(out[k] + f); }
+  return out;
 }
 
 const lastWound = (w: NativeCivilization, p: NativePerson, within = 100000) => {

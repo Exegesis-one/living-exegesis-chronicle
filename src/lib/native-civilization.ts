@@ -137,7 +137,7 @@ export interface NativePerson {
   /** How this person read each text they hold, line by line, and what texts have made of their lens (native-codex.ts). */
   reading?: Record<string, Record<number, import('./native-codex').LineDev>> | undefined; canon?: import('./native-codex').Canon | undefined; argue?: Record<string, import('./native-argument').Game> | undefined;
   /** Grievances held against particular others (native-grievance.ts). */
-  grudge?: Record<string, number> | undefined;
+  grudge?: Record<string, number> | undefined; /** Film on the lens: what her reactions have left, by facet (native-film.ts). */ film?: Partial<Record<string, number>> | undefined; /** Strain she carries, and how far what she turns to for relief has stopped working. */ load?: number | undefined; tol?: number | undefined;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[] | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
@@ -206,7 +206,7 @@ export interface NativeCivilization {
   inputs?: import('./native-log').Input[] | undefined; inscribed?: import('./native-fold').Inscribed | undefined;
   /** Recurring scenes the tellers share (native-codex.ts). */
   themes?: import('./native-codex').Theme[] | undefined;
-  schemes?: import('./native-scheme').Scheme[] | undefined; advantage?: import('./native-advantage').Move[] | undefined; counsel?: import('./native-counsel').Counsel[] | undefined; gatherings?: import('./native-codex').Gathering[] | undefined; curated?: Record<string, import('./native-codex').Curated[]> | undefined;
+  reactions?: import('./native-film').Reaction[] | undefined; filmAt?: number | undefined; schemes?: import('./native-scheme').Scheme[] | undefined; advantage?: import('./native-advantage').Move[] | undefined; counsel?: import('./native-counsel').Counsel[] | undefined; gatherings?: import('./native-codex').Gathering[] | undefined; curated?: Record<string, import('./native-codex').Curated[]> | undefined;
   /** Explicit comparison mode; absence in old saves preserves Brownian behavior. */
   routingMode?: 'brownian' | 'index' | undefined;
 }
