@@ -1,3 +1,4 @@
+import { COUNSEL } from './native-counsel';
 import { CONCEPTS } from './native-concepts';
 import { COUPLING } from './native-coupling';
 import { RADIATE } from './trophic-fork';
@@ -39,4 +40,4 @@ export function enableSystems() { RADIATE.rich = true; RADIATE.RETURN = 1; RADIA
 
 /** The worlds baked with LIVING=1: every system above, plus the technique engine in all its domains (boats, roads, spans, tack, hunting, gathering, fishing), the sea as a living stock, behaviour classes of kinds, and bonds with sex. Whoever grows such a world again must switch these on too. */
 import { FISH } from './native-fishing'; import { KINDS } from './native-kinds'; import { BONDSEX, SURPLUS } from './native-kinship';
-export function enableLiving() { enableSystems(); TECH.on = true; TECH.hearth = true; TECH.cross = true; TECH.COST = 0.35; TECH.CROSS = 0.025; FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
+export function enableLiving() { enableSystems(); TECH.on = true; TECH.hearth = true; TECH.cross = true; COUNSEL.on = true; TECH.COST = 0.35; TECH.CROSS = 0.025; FISH.on = true; KINDS.on = true; BONDSEX.on = true; SURPLUS.on = true; POLITY.TIERS = true; ENCOUNTERS.on = true; }
