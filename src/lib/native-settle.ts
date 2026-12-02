@@ -12,7 +12,7 @@ import { mapOf } from './native-map';
 import { calendarOf } from './calendar';
 import { TRAVEL, fromSite } from './native-travel';
 
-export const SETTLE = { on: false, R: 5, RANGE: 0.3, DIST: 0.5, MINSEP: 6, CANOPY: 0.35 };
+export const SETTLE = { on: false, R: 5, RANGE: 0.3, DIST: 0.5, MINSEP: 6, CANOPY: 0.35, /** how much unlike the parent's ground (height above the river, so flood, wind and cold) a daughter site is preferred; 0 = off */ DIVERSE: 0 };
 
 export interface Choice { tx: number; ty: number; score: number; needs: Record<string, number>; afford: Record<string, number>; parent: Record<string, number> }
 
@@ -46,7 +46,7 @@ export function chooseSite(w: NativeCivilization, parentId: string): Choice | un
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
     const i = y * m.w + x; if (m.sea[i]) continue; const d = tr ? tr.d[i]! * range / budget : Math.hypot(x - ps.tx, y - ps.ty); if (!isFinite(d) || d > range || m.sites.some(s => Math.hypot(s.tx - x, s.ty - y) < SETTLE.MINSEP)) continue;
     const aff = Object.fromEntries(Object.keys(out).map(k => [k, out[k]![i]!])) as Record<string, number>;
-    const score = Object.entries(needs).reduce((a, [k, nv]) => a + nv * aff[k]!, 0) - SETTLE.DIST * d / range;
+    const score = Object.entries(needs).reduce((a, [k, nv]) => a + nv * aff[k]!, 0) - SETTLE.DIST * d / range + SETTLE.DIVERSE * Math.min(1, Math.abs((m.height[i] ?? 0) - (m.height[pi] ?? 0)) * 6);
     if (!best || score > best.score + 1e-12) best = { tx: x, ty: y, score: +score.toFixed(4), needs: Object.fromEntries(Object.entries(needs).map(([k, v]) => [k, +v.toFixed(3)])), afford: Object.fromEntries(Object.entries(aff).map(([k, v]) => [k, +v.toFixed(3)])), parent };
   }
   return best;
