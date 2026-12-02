@@ -35,7 +35,7 @@ function factsOf(w: NativeCivilization): Facts { const good = new Map<string, nu
 function truth(w: NativeCivilization, b: NativePerson, f: Facts): Record<Trait, number> {
   const L = lensOf(w, b), fits = (b.tech ?? []).map(t => t.fit), mf = fits.length ? fits.reduce((x, y) => x + y, 0) / fits.length : 0.3, g = f.good.get(b.id) ?? 0, d = f.bad.get(b.id) ?? 0;
   const caring = c11(2 * c01(0.4 * (b.attach ?? 0.6) + 0.6 * (0.4 + 0.15 * g - 0.15 * d)) - 1);
-  return { look: 0, smell: 0, smart: c11(2 * (0.5 * mf + 0.25 * L.acuity + 0.25 * L.reflexivity) - 1), caring, honest: c11(1 - 0.5 * d + 0.1 * g - 0.3), weak: c11(L.credulity - L.skepticism), helpful: caring };
+  return { look: 0, smell: 0, smart: c11(2 * (0.5 * mf + 0.25 * L.acuity + 0.25 * L.reflexivity) - 1), caring, honest: c11(1 - 0.5 * d + 0.1 * g - 0.3), weak: c11(2.5 * (L.credulity - L.skepticism - 0.75)), helpful: caring };
 }
 const feat = (w: NativeCivilization, id: string, k: number) => 2 * u(w, 'feat', id, k) - 1;
 /** Take in a few things about one another. She notices one or two traits a meeting, through her own eyes. */
