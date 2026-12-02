@@ -35,7 +35,7 @@ export function lensOf(w: NativeCivilization, p: NativePerson): Record<LensFacet
     reflexivity: clamp(0.5 * clamp(4 * posits.filter(x => x.aboutId === p.id).length / (posits.length || 1)) + 0.5 * clamp(rehearsed / 150) + 0.04 * Math.min(6, p.canon?.manual ?? 0)),
     };
   // what her reactions have left on the lens (native-film.ts): the same world is taken in differently by those it has marked differently
-  if (p.film) for (const k of LENS_FACETS) { const f = p.film[k]; if (f) out[k] = clamp(out[k] + f); }
+  if (p.film || p.core) for (const k of LENS_FACETS) { const f = (p.film?.[k] ?? 0) + (p.core?.[k] ?? 0); if (f) out[k] = clamp(out[k] + f); }
   return out;
 }
 
