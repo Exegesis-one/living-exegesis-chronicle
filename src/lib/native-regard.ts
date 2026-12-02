@@ -11,7 +11,7 @@ import { juvenile } from './native-grammar';
 import { trustIn } from './native-counsel';
 import { mindOf } from './native-mind';
 
-export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.14, NOISE: 0.7, HALO: 0.35, FORGET: 0.97, FEEL: 0.998, KEEP: 40, TALK: 0.35, GOSSIP: 0.5, EMB: 0.15, BIAS: 0.25 };
+export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.2, NOISE: 0.35, HALO: 0.35, FORGET: 0.97, FEEL: 0.998, KEEP: 40, TALK: 0.35, GOSSIP: 0.5, EMB: 0.15, BIAS: 0.25 };
 export const TRAITS = ['look', 'smell', 'smart', 'caring', 'honest', 'weak', 'helpful'] as const;
 export type Trait = typeof TRAITS[number];
 /** One thing she remembers between them: what passed, how vivid it still is, and what she has added to it herself (inv = never happened; add = small things she recalls that may not have). */
@@ -46,8 +46,8 @@ function meet(w: NativeCivilization, a: NativePerson, b: NativePerson, tr: Recor
     else if (t === 'smell') obs = -(2 * u(w, 'sm', b.id) - 1) * (0.5 + 0.5 * (2 * u(w, 'sens', a.id) - 1)) - 0.15 * Math.max(0, 1 - (b.health ?? 1));
     else if (t === 'helpful') obs = c11(2 * bAff + 0.4 * tr.caring); else if (t === 'caring' || t === 'honest') obs = 0.5 * tr[t] + 0.5 * c11(2 * bAff + 0.4 * (DY.get(`${b.id}>${a.id}`) ?? 0)); else obs = tr[t];
     const noise = (2 * u(w, 'nz', a.id, b.id, tick, j) - 1) * REGARD.NOISE * (1.25 - La.acuity), halo = t === 'look' || t === 'smell' ? 0 : REGARD.HALO * R.felt + REGARD.BIAS * (2 * u(w, 'bias', a.id, t) - 1), suspect = (t === 'honest' ? -0.2 * La.skepticism : 0) - 0.25 * Math.max(0, -mindOf(w, a).world.kind) * (t === 'honest' || t === 'caring' || t === 'helpful' ? 1 : 0);
-    const sample = c11(obs + noise + halo + suspect), stiff = 1 / (1 + 0.12 * R.n), contra = Math.sign(sample) !== Math.sign(R.est[t]) && Math.abs(R.est[t]) > 0.3 ? 0.5 + 0.5 * La.openness : 1; // an old view yields slowly to what does not fit it
-    R.est[t] = c11(R.est[t] + (REGARD.RATE * stiff + 0.02) * contra * (sample - R.est[t])); }
+    const sample = c11(2 * (obs + halo + suspect) + noise), stiff = 1 / (1 + 0.12 * R.n), contra = Math.sign(sample) !== Math.sign(R.est[t]) && Math.abs(R.est[t]) > 0.3 ? 0.5 + 0.5 * La.openness : 1; // an old view yields slowly to what does not fit it
+    R.est[t] = c11(R.est[t] + (REGARD.RATE * stiff + 0.02) * contra * (sample - R.est[t]) + (Math.sign(sample) === Math.sign(R.est[t]) ? 0.03 * Math.sign(sample) * (1 - Math.abs(R.est[t])) : 0)); }
   if (u(w, 'talk', a.id, b.id, tick) < REGARD.TALK) talk(w, a, b, mates, tick);
   R.n++; const e = R.est; R.felt = c11(R.felt + 0.1 * (0.25 * e.look + 0.1 * e.smell + 0.15 * e.smart + 0.25 * e.caring + 0.25 * e.honest + 0.25 * e.helpful - R.felt) + 0.08 * aff);
 }
