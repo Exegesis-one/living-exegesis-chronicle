@@ -11,11 +11,12 @@ import { hash } from './library';
 import { thing, nameHistory } from './native-thing-names';
 import { innerPursuits } from './native-inner-voice';
 import { practicePursuits, gatheringPursuits } from './native-practice-voice';
+import { veil } from './native-disclosure';
 import { trustPursuits, dayPursuits, tellingPursuits as codexTellings, counselPursuits, advantagePursuits, schemePursuits, reactionPursuits, knotPursuits, opinionPursuits, selfPursuits } from './native-social-voice';
 import { categoryOfWord, tongueHistory, troubleOf } from './native-tongue';
 import { wordFor } from './native-thing-names';
 
-export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead' | 'opinion' | 'dread' | 'hope' | 'rehearse' | 'lapsed' | 'brood' | 'tongue' | 'category' | 'practice' | 'edge' | 'gathering' | 'trust' | 'days' | 'fable' | 'counsel'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string }
+export interface Pursuit { kind: 'puzzle' | 'craft' | 'fortune' | 'child' | 'water' | 'telling' | 'lead' | 'opinion' | 'dread' | 'hope' | 'rehearse' | 'lapsed' | 'brood' | 'tongue' | 'category' | 'practice' | 'edge' | 'gathering' | 'trust' | 'days' | 'fable' | 'counsel'; w: number; say: string; ask: string; lineage?: Chapter; ids: string[]; who?: string; /** how much saying it would expose her (0..1), and what she says in public instead; see native-disclosure.ts */ guard?: number; face?: string }
 const YEAR = 960;
 const by = (w: NativeCivilization, id: string) => w.people.find(q => q.id === id);
 const site = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === id)?.name ?? 'here';
@@ -25,7 +26,7 @@ const nameOf = (w: NativeCivilization, id?: string) => (id && by(w, id)?.name) |
 const FOR: Record<string, string> = { pole: 'reaching and poling across water', vessel: 'carrying water and what I gather without losing it', venom: 'the hunt, so that less has to be run down', hide: 'keeping the cold and wet off', cord: 'binding what would otherwise come apart', dye: 'marking what is mine and what is told', cover: 'a roof that does not let the rain in', blade: 'cutting clean where I now tear' };
 const DOING: Record<string, string> = { pole: 'a pole', vessel: 'vessels', venom: 'the poison', hide: 'hide', cord: 'cord', dye: 'dye', cover: 'covering', blade: 'blades' };
 
-export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
+export function pursuitsOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit[] {
   const out: Pursuit[] = [], lens = lensOf(w, p), mk = makeupOf(w, p), act = leadingAct(p.work, p.id);
   const live = w.people.filter(q => q.diedAt === undefined);
   // 1. A puzzle: something she has gone to see many times and which has failed to be there.
@@ -81,7 +82,7 @@ export function pursuitsOf(w: NativeCivilization, p: NativePerson): Pursuit[] {
     say: `We say ${wide.f.word} for ${wide.c.n} kinds of thing${wide.c.common.length ? `, all of them ${wide.c.common.slice(0, 2).join(' and ')}` : ''}, and we have never troubled to tell them apart; I am no longer sure that was right`, ask: 'Do you tell them apart, where you come from? Tell me how', lineage: { text: `It began as the word for one thing, and was used for the next that looked near enough, and the next. Nobody decided it.`, ids: [wide.id] } });
   out.push(...innerPursuits(w, p), ...practicePursuits(w, p), ...gatheringPursuits(w, p), ...trustPursuits(w, p), ...dayPursuits(w, p), ...codexTellings(w, p), ...counselPursuits(w, p), ...advantagePursuits(w, p), ...schemePursuits(w, p), ...reactionPursuits(w, p), ...knotPursuits(w, p), ...opinionPursuits(w, p), ...selfPursuits(w, p));
   // One of each kind, the strongest; craft is common to all of them, so it counts for less against what is rare in a life.
-  const best = new Map<string, Pursuit>(); for (const x of out) { const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
+  const best = new Map<string, Pursuit>(); for (const y of out) { const x = veil(w, p, y, listener); if (!x) continue; const v = { ...x, w: x.kind === 'craft' ? x.w * 0.7 : x.kind === 'puzzle' ? x.w * 0.85 : x.w }; if (!best.has(x.kind) || best.get(x.kind)!.w < v.w) best.set(x.kind, v); }
   return [...best.values()].sort((a, b) => b.w - a.w);
 }
 const yearsAgo = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / YEAR); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };

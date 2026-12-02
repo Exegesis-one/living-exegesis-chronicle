@@ -79,7 +79,7 @@ export function schemePursuits(w: NativeCivilization, p: NativePerson): Pursuit[
       else if (t === 'shared') { say = `${nm} and I put in together ${ago(w, s.t0)} and shared what came of it. I would do it again.`; ask = 'Is there anyone you would trust so?'; weight = 0.5; } }
     else if (s.kind === 'ward') { if (!mine && s.stage === 'working' && (s.taken ?? 0) > 0) { say = 'My store runs lower than it should, and I do not know who takes from it.'; ask = 'Have you lost as well?'; weight = 0.9; }
       else if (s.stage === 'exposed') { say = mine ? `They found out about ${nm} and me. They look at me differently now.` : `I found that ${nm} had been taking from my store.`; ask = mine ? 'What have you heard?' : `What do you know of ${nm}?`; weight = mine ? 0.7 : 1.1; } }
-    if (say) out.push({ kind: 'edge', w: 0.55 * (weight + 0.3 * jit(w, p, s.id)), say, ask, ids: o ? [o.id] : [] }); }
+    const sly = mine && (s.kind === 'ally' && s.stage === 'turned' || s.kind === 'ward' && s.stage === 'exposed'); if (say) out.push({ kind: 'edge', w: 0.55 * (weight + 0.3 * jit(w, p, s.id)), say, ask, ids: o ? [o.id] : [], ...(sly ? { guard: 0.9 } : {}) }); }
   return out.sort((a, b) => b.w - a.w).slice(0, 2);
 }
 /** What was done to her or by her that left its mark, and what she did with the feeling: in her own words, never named. Read from w.reactions. */
@@ -90,7 +90,7 @@ export function reactionPursuits(w: NativeCivilization, p: NativePerson): Pursui
   if (!what) return [];
   const how = r.channel === 'discharge' ? 'I went over it until it was done.' : r.channel === 'form' ? 'I put it into my work.' : r.channel === 'displace' ? `I took it out on ${onto ?? 'those near me'}, and I am not proud of it.` : (p.tol ?? 0) > 0.25 ? 'I turned from it to what eases me, and it takes more of that now than it did.' : 'I turned from it to what eases me.';
   const heavy = (p.load ?? 0) > 0.8 ? ' It sits heavy on me, more than it should.' : '';
-  return [{ kind: 'edge', w: 0.55 * (0.3 + 0.8 * Math.min(1, r.felt) + (r.channel === 'defer' || r.channel === 'displace' ? 0.2 : 0) + (heavy ? 0.2 : 0) + 0.3 * jit(w, p, 'rx')), say: `${what[0]!.toUpperCase()}${what.slice(1)}. ${how}${heavy}`, ask: r.cause === 'loss' ? 'Did you know them?' : r.cause === 'kindness' ? 'Is there anyone you deal with so?' : `What do you know of ${nm}?`, ids: o ? [o.id] : [] }];
+  return [{ kind: 'edge', w: 0.55 * (0.3 + 0.8 * Math.min(1, r.felt) + (r.channel === 'defer' || r.channel === 'displace' ? 0.2 : 0) + (heavy ? 0.2 : 0) + 0.3 * jit(w, p, 'rx')), guard: r.channel === 'displace' ? 0.9 : r.channel === 'defer' || r.cause === 'shame' ? 0.85 : heavy ? 0.6 : 0.3, face: `${what[0]!.toUpperCase()}${what.slice(1)}.`, say: `${what[0]!.toUpperCase()}${what.slice(1)}. ${how}${heavy}`, ask: r.cause === 'loss' ? 'Did you know them?' : r.cause === 'kindness' ? 'Is there anyone you deal with so?' : `What do you know of ${nm}?`, ids: o ? [o.id] : [] }];
 }
 /** What a thing she meets every day has come to mean to her: the river, the trees, the fire, her own door, a neighbour. Read from p.knots. */
 export function knotPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
@@ -99,7 +99,7 @@ export function knotPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] 
   const [id, k] = top, kind = id.split(':')[0]!, o = person(w, k.by), who = kind === 'who' ? person(w, id.slice(4)) : undefined; if (!o && !who) return [];
   const thing = kind === 'who' ? who!.name : THING[kind]; if (!thing) return []; const nm = o?.name ?? 'someone';
   const say = kind === 'who' ? (k.v < 0 ? `I cannot see ${thing} without ${k.by === who!.id ? 'remembering what they did' : `thinking of ${nm}`}.` : `${thing} is a comfort to me whenever I see them.`) : (k.v < 0 ? `I cannot look at ${thing} without thinking of ${nm}.` : `${thing[0]!.toUpperCase()}${thing.slice(1)} ${kind === 'canopy' ? 'are' : 'is'} easier to bear for ${nm}.`);
-  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, Math.abs(k.v)) + 0.3 * jit(w, p, 'kn')), say, ask: k.v < 0 ? `Do you know what happened with ${nm}?` : `What is ${nm} to you?`, ids: o ? [o.id] : [] }];
+  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, Math.abs(k.v)) + 0.3 * jit(w, p, 'kn')), say, ask: k.v < 0 ? `Do you know what happened with ${nm}?` : `What is ${nm} to you?`, ids: o ? [o.id] : [], ...(kind === 'who' ? { guard: k.v < 0 ? 0.55 : 0.3, ...(k.v < 0 ? { face: `I do not say much to ${thing}.` } : {}) } : {}) }];
 }
 const ADJ: Record<string, [string, string]> = { smart: ['quick', 'slow'], caring: ['kind', 'cold'], honest: ['straight', 'crooked'], weak: ['easily led', 'hard to turn'], helpful: ['would help me', 'would not lift a hand for me'], look: ['easy on the eye', 'hard to look at'], smell: ['clean to be near', 'unpleasant to be near'] };
 const WHYK: Record<string, string> = { betrayal: 'they turned on me', shame: 'of how it came out between us', rejection: 'they turned me away', rivalry: 'they set themselves over me', failure: 'what they showed me failed', loss: 'we lost someone', kindness: 'we did well by each other', gain: 'it went well between us' };
@@ -111,14 +111,15 @@ export function opinionPursuits(w: NativeCivilization, p: NativePerson): Pursuit
   const what = !e ? '' : e.kind === 'told' ? `${third?.name ?? 'someone'} told me about them ${when}, and I have watched for it since.` : e.kind === 'talk' || e.kind === 'recalled' ? `${when[0]!.toUpperCase()}${when.slice(1)} we were ${e.topic === 'gossip' ? `talking about ${third?.name ?? 'another'}` : e.topic === 'craft' ? `talking over ${WAYS[e.dom ?? ''] ?? 'the work'}` : 'passing the day'}.` : `${WHYK[e.kind] ? `It began when ${WHYK[e.kind]}.` : ''}`;
   const add = e?.add?.length ? ` They ${e.add.join(' and ')}.` : '', twist = e?.twist === 'sour' ? ' I think they only did it to be seen.' : e?.twist === 'kind' ? ' They meant well, even then.' : '';
   const head = R.felt > 0.25 ? `I think well of ${o.name}` : R.felt < -0.25 ? `I do not like ${o.name}` : `I have a view of ${o.name}`;
-  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, Math.abs(R.felt)) + (e?.add?.length ? 0.15 : 0) + 0.3 * jit(w, p, `op:${id}`)), say: `${head}${tr.length ? `: ${tr.join(', ')}` : ''}. ${what}${add}${twist}`.replace(/\s+/g, ' ').trim(), ask: `Is that how ${o.name} seems to you?`, ids: [o.id, ...(third ? [third.id] : [])] }];
+  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, Math.abs(R.felt)) + (e?.add?.length ? 0.15 : 0) + 0.3 * jit(w, p, `op:${id}`)), say: `${head}${tr.length ? `: ${tr.join(', ')}` : ''}. ${what}${add}${twist}`.replace(/\s+/g, ' ').trim(), ask: `Is that how ${o.name} seems to you?`, ids: [o.id, ...(third ? [third.id] : [])], ...(R.felt < -0.25 ? { guard: 0.35 } : {}) }];
 }
 
 /** What she turns over, and the self she measures against: the picture she goes back to, and the one she holds up. */
 export function selfPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
   const M = p.mind; if (p.diedAt !== undefined || !M) return []; const out: Pursuit[] = [], F = M.fant, S = M.self, o = F?.ref ? person(w, F.ref) : undefined;
   if (F && F.heat > 0.2) { const say = F.kind === 'avenge' && o ? `I have thought a good deal about ${o.name}, and how it might be put right.` : F.kind === 'rise' ? 'I keep seeing myself higher than this. I think about it more than I should.' : F.kind === 'flee' ? 'Some nights I think of simply walking out and not coming back.' : o ? `I go back over what ${o.name} did, again and again.` : '';
-    if (say) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, F.heat)), say, ask: o ? `Do you think about ${o.name} too?` : 'Do you ever think of leaving?', ids: o ? [o.id] : [] }); }
-  const mo = S?.model ? person(w, S.model) : undefined; if (S && mo && S.ideal - S.actual > 0.1) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, S.ideal - S.actual)), say: `I would be glad to be what ${mo.name} is.`, ask: `How did ${mo.name} come to it?`, ids: [mo.id] });
+    const face = F.kind === 'rise' ? 'I mean to do better by my house than this.' : F.kind === 'grievance' && o ? `I have nothing to say against ${o.name}.` : undefined;
+    if (say) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.9, F.heat)), say, ask: o ? `Do you think about ${o.name} too?` : 'Do you ever think of leaving?', ids: o ? [o.id] : [], guard: F.kind === 'avenge' ? 0.95 : F.kind === 'flee' ? 0.9 : 0.8, ...(face ? { face } : {}) }); }
+  const mo = S?.model ? person(w, S.model) : undefined; if (S && mo && S.ideal - S.actual > 0.1) out.push({ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, S.ideal - S.actual)), say: `I would be glad to be what ${mo.name} is.`, ask: `How did ${mo.name} come to it?`, ids: [mo.id], guard: 0.75, face: `${mo.name} has done well, and there is a good deal to learn from them.` });
   return out;
 }
