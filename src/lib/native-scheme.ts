@@ -12,6 +12,7 @@ import { slight } from './native-grievance';
 import { lensOf } from './native-inner';
 import { ADV, noteMove, standings } from './native-advantage';
 import { mindOf, impulse, rewardPower, heatOf } from './native-mind';
+import { traitOf } from './native-personality';
 
 export const SCHEME = { on: false, EVERY: 60, BEGIN: 0.05, POOL: 0.04, SYN: 1.3, GAIN: 0.4, SKIM: 0.04, SEEN: 0.1, TURN: 0.55, RIPE: 720, LIFE: 2400, KEEP: 600 };
 export type Method = 'secret' | 'ally' | 'ward';
@@ -37,7 +38,7 @@ export function stepScheming(w: NativeCivilization, tick: number) {
     const M = mindOf(w, p), wt: [Method, number][] = [['secret', lead >= 0.03 ? lead * 20 * bent('secret') * (0.5 + 1.5 * M.drive.ach) : 0], ['ally', partners.length ? (0.4 + att) * bent('ally') * (0.5 + 1.5 * M.drive.aff) : 0], ['ward', richer ? st.want * (1.2 - att) * 1.5 * bent('ward') * (0.4 + 1.6 * M.drive.pow) * Math.max(0.3, 1 + 0.5 * (p.regard?.[rival!.id]?.est.weak ?? 0)) : 0]], tot = wt.reduce((a, x) => a + x[1], 0); if (tot <= 0) continue;
     let r = u(w, 'pick', p.id, tick) * tot, kind: Method = 'secret'; for (const [k, x] of wt) { r -= x; if (r <= 0) { kind = k; break; } }
     const id = `scheme:${kind}:${p.id}:${tick}`; if (kind === 'secret') list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', domain: dom });
-    else if (kind === 'ally') { const q = partners.sort((a, b) => ((w.affinity ?? {})[`${p.id}>${b.id}`] ?? 0) + 0.3 * (p.regard?.[b.id]?.est.honest ?? 0) - ((w.affinity ?? {})[`${p.id}>${a.id}`] ?? 0) - 0.3 * (p.regard?.[a.id]?.est.honest ?? 0))[Math.floor(u(w, 'pp', p.id, tick) * Math.min(2, partners.length))]!; busy.add(q.id); list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', vs: q.id, pool: 0, intent: u(w, 'turn', p.id, q.id) < SCHEME.TURN * (1.35 - att) * (0.6 + 1.0 * M.drive.pow) * (0.6 + 0.8 * impulse(p, M)) * (1 + 0.4 * Math.max(0, -M.world.kind)) ? 'turn' : 'honest' }); }
+    else if (kind === 'ally') { const q = partners.sort((a, b) => ((w.affinity ?? {})[`${p.id}>${b.id}`] ?? 0) + 0.3 * (p.regard?.[b.id]?.est.honest ?? 0) - ((w.affinity ?? {})[`${p.id}>${a.id}`] ?? 0) - 0.3 * (p.regard?.[a.id]?.est.honest ?? 0))[Math.floor(u(w, 'pp', p.id, tick) * Math.min(2, partners.length))]!; busy.add(q.id); list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', vs: q.id, pool: 0, intent: u(w, 'turn', p.id, q.id) < SCHEME.TURN * (1.35 - att) * (0.6 + 1.0 * M.drive.pow) * (0.6 + 0.8 * impulse(p, M)) * (1 + 0.4 * Math.max(0, -M.world.kind)) * (1 - 0.2 * traitOf(w, p, 'warmth')) ? 'turn' : 'honest' }); }
     else list.push({ id, by: p.id, site: p.siteId, kind, t0: tick, stage: 'working', vs: rival!.id, taken: 0 }); busy.add(p.id); }
   // work on those under way
   for (const s of list) { if (s.stage !== 'working') continue; const a = byId.get(s.by), b = s.vs ? byId.get(s.vs) : undefined, close = (stage: Stage) => { s.stage = stage; s.end = tick; };

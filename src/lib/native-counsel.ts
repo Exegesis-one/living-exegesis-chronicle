@@ -3,6 +3,7 @@
 // trusts the one who offers it and on how wary she is by nature (her attachment). What she takes she then tries, and how it served her goes back into what she thinks of the one
 // who advised her (trust held or failed; liking up or down). Every asking is a row, so the people have a history with each other that has consequences. Rates are this engine's posits, bounded.
 import type { NativeCivilization, NativePerson } from './native-civilization';
+import { traitOf } from './native-personality';
 export const COUNSEL = { on: false, KEEP: 6000, WARY: 0.52, REFUSE: 0.55, LIKE: 0.04 };
 export type Outcome = 'took' | 'refused' | 'joined' | 'brought' | 'withheld' | 'misled';
 export interface Counsel { t: number; site: string; asker: string; advisor: string; domain: string; /** the pressing problem she took to them */ problem: string; outcome: Outcome; /** the way offered (its id, and its name as she heard it) */ offered?: string; name?: string; /** how the taking turned out against the way she had */ result?: 'better' | 'worse' | 'same' | 'misread'; /** how far the advisor stood from her in trust when she asked (0..1) */ trust: number }
@@ -22,4 +23,4 @@ export function pickAdvisor(w: NativeCivilization, p: NativePerson, here: Native
   let x = r * tot; for (let i = 0; i < here.length; i++) { x -= ws[i]!; if (x <= 0) return here[i]; } return here[here.length - 1];
 }
 /** Will she take it from this one? Less if she trusts them little or is wary by nature. */
-export const takes = (w: NativeCivilization, p: NativePerson, q: NativePerson, r: number) => { const wary = (p.attach ?? 0.6) < COUNSEL.WARY ? 1.3 : 0.8; return r >= COUNSEL.REFUSE * (1 - trustIn(w, p.id, q.id)) * wary * (1 - 0.25 * (p.regard?.[q.id]?.est.honest ?? 0)); };
+export const takes = (w: NativeCivilization, p: NativePerson, q: NativePerson, r: number) => { const wary = (p.attach ?? 0.6) < COUNSEL.WARY ? 1.3 : 0.8; return r >= COUNSEL.REFUSE * (1 - trustIn(w, p.id, q.id)) * wary * (1 - 0.25 * (p.regard?.[q.id]?.est.honest ?? 0)) * (1 - 0.1 * traitOf(w, p, 'openness')); };

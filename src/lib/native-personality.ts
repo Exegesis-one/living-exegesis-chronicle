@@ -10,7 +10,7 @@
 // Scholarship (from memory): Costa & McCrae (five-factor), Ashton & Lee (HEXACO), Mischel (situation-bound consistency: the axes are summaries of recorded conduct, not causes), Allport (traits as the lexicon of description).
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { lensOf } from './native-inner';
-import { mindOf } from './native-mind';
+import { MIND, mindOf } from './native-mind';
 
 export const AXES = ['volatility', 'sociability', 'openness', 'steadiness', 'warmth', 'ambition'] as const;
 export type Axis = typeof AXES[number];
@@ -30,13 +30,13 @@ function rawOf(w: NativeCivilization, p: NativePerson, rx: { n: number; displace
 }
 let cache: { w: NativeCivilization; at: number; raw: Map<string, Record<Axis, number>>; mean: Record<Axis, number>; sd: Record<Axis, number> } | undefined;
 function population(w: NativeCivilization) {
-  if (cache && cache.w === w && cache.at === w.ticks) return cache;
+  const era = Math.floor(w.ticks / 240); if (cache && cache.w === w && cache.at === era) return cache;
   const live = w.people.filter(p => p.diedAt === undefined), rxBy = new Map<string, { n: number; displace: number; defer: number; form: number; discharge: number; kind: number }>();
   for (const r of w.reactions ?? []) { const o = rxBy.get(r.who) ?? { n: 0, displace: 0, defer: 0, form: 0, discharge: 0, kind: 0 }; o.n++; o[r.channel]++; if (r.cause === 'kindness') o.kind++; rxBy.set(r.who, o); }
   const sc = new Map<string, { began: number; turned: number }>(); for (const s of w.schemes ?? []) { const o = sc.get(s.by) ?? { began: 0, turned: 0 }; o.began++; if (s.stage === 'turned') o.turned++; sc.set(s.by, o); }
   const raw = new Map<string, Record<Axis, number>>(); for (const p of live) raw.set(p.id, rawOf(w, p, rxBy.get(p.id) ?? { n: 0, displace: 0, defer: 0, form: 0, discharge: 0, kind: 0 }, sc.get(p.id) ?? { began: 0, turned: 0 }));
   const mean = {} as Record<Axis, number>, sd = {} as Record<Axis, number>; for (const a of AXES) { const v = [...raw.values()].map(r => r[a]), m = v.reduce((x, y) => x + y, 0) / Math.max(1, v.length); mean[a] = m; sd[a] = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, v.length)) || 1; }
-  return (cache = { w, at: w.ticks, raw, mean, sd });
+  return (cache = { w, at: era, raw, mean, sd });
 }
 /** Who she is, read from what she has become and set against the rest. Undefined for the dead or those with no mind recorded. */
 export function personalityOf(w: NativeCivilization, p: NativePerson, edge = 0.6): Personality | undefined {
@@ -44,4 +44,8 @@ export function personalityOf(w: NativeCivilization, p: NativePerson, edge = 0.6
   const z = {} as Record<Axis, number>; for (const a of AXES) z[a] = (raw[a] - pop.mean[a]) / pop.sd[a];
   const marks = AXES.map(axis => ({ axis, high: z[axis] > 0, z: z[axis] })).filter(m => Math.abs(m.z) >= edge).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
   const words = marks.slice(0, 2).map(m => POLE[m.axis][m.high ? 1 : 0]); return { raw, z, marks, words: words.length ? words : ['unremarkable'] };
+}
+/** How far she stands from the rest on one axis (0 for anyone not yet read). Cheap: the population is re-read once a season. */
+export function traitOf(w: NativeCivilization, p: NativePerson, axis: Axis): number {
+  if (!MIND.on || !p.mind || p.diedAt !== undefined) return 0; const pop = population(w), r = pop.raw.get(p.id); return r ? Math.max(-2, Math.min(2, (r[axis] - pop.mean[axis]) / pop.sd[axis])) : 0;
 }

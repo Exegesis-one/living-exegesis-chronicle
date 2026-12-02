@@ -41,6 +41,7 @@ import { noteProvision, juvenile } from './native-grammar';
 import { occasion, PRIOR_CARE } from './native-expect';
 import { express, ensureGenome, inheritGenome, inheritPlasticity, lean, relax } from './native-temperament';
 import { ringOnce } from './native-greed';
+import { traitOf } from './native-personality';
 import { courtshipReception, reproductiveMorphology, reproductiveEstablishment } from './reproductive-morphology';
 
 export interface Bond { a: string; b: string; tick: number; siteId: string; moved?: string; endedAt?: number; tried?: number }
@@ -194,7 +195,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   if (TAKINGS_ENABLED && e.visitSiteId && a.siteId !== e.visitSiteId) contest(w, a, b, e.visitSiteId, e.outcome);
   rite(w, a, b);
   if (e.visitSiteId) { const visitor = e.visitSiteId === a.siteId ? b : a; teachAccess(w, visitor, visitor === a ? b : a, er); }
-  const socA = express(w, a, 'cohesion'), socB = express(w, b, 'cohesion'), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
+  const socA = express(w, a, 'cohesion') * (1 + 0.1 * traitOf(w, a, 'sociability')), socB = express(w, b, 'cohesion') * (1 + 0.1 * traitOf(w, b, 'sociability')), memA = express(w, a, 'memory'), memB = express(w, b, 'memory');
   const went = clamp((a.mood + b.mood) / 2 + (e.success ? 0.35 : -0.25) + (r() - 0.5) * 0.6, -1, 1);
   for (const c of [a, b]) if (shapeAttachment(c, went, c.bornAt !== undefined && w.ticks - c.bornAt < LEARNING_PERIOD)) noteLife(w, 'imprint', c, attachOf(c));
   const aff = (w.affinity ??= {}), ab = `${a.id}>${b.id}`, ba = `${b.id}>${a.id}`;
