@@ -94,7 +94,7 @@ export interface NativePerson {
   /** What her state was when a concern first took hold of her, kept as eight small numbers per concern (native-concepts.ts): old griefs keep their colour. */
   felt?: Record<string, { n: number; t: number; q: number[] }> | undefined;
   id: string; name: string; nameParents: string[]; siteId: string; ancestorId: string;
-  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number }>;
+  originEpisodeId: string; known: Record<string, { form: string[]; receiptId: string; heard?: boolean; uses?: number; /** who taught it to her (native-nurture.ts) */ from?: string }>;
   stories: NativeStory[]; games: string[];
   /** Which order they put an agent and the thing acted on, -1..1 (native-grammar.ts), and the pairs they have worn into one word. */
   /** What this person expects of events, learned from each time (native-expect.ts); her latest firm expectation that was not met; and the unit she has come to use for "not" (native-grammar.ts). */
