@@ -21,7 +21,7 @@ import { hazardsOf, legKey } from './native-trails';
 import { waterAt, fishRel } from './native-fishing';
 import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15, /** what working a material costs in fit (stone is the best and the dearest); 0 = free */ COST: 0 };
+export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15, /** what working a material costs in fit (stone is the best and the dearest); 0 = free */ COST: 0, /** read each place's problems from its own ground (height above the river, local wetness, real slope) rather than from the region's mean */ local: false };
 const MATC: Record<string, number> = { stone: 0.7, clay: 0.45, gravel: 0.35, wood: 0.35, earth: 0.15, thatch: 0.1, reed: 0.1, fibre: 0.12, hide: 0.3, snow: 0.05 };
 export const TSTATS = { refused: 0, far: 0, hybrid: 0, devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'hearth' | 'dwell' | 'road' | 'span' | 'boat' | 'tack' | 'hunt' | 'gather' | 'fish';
@@ -111,6 +111,9 @@ export function problemsAt(m: ConstructionGround, tx: number, ty: number): Recor
   const i = ty * m.w + tx, rain = m.rain[i] ?? 0.3, temp = m.temp[i] ?? 0.5; let river = 99, sea = 99, grav = 0, n = 0, slope = 0, open = 0;
   for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const j = y * m.w + x, d = Math.max(Math.abs(dx), Math.abs(dy)); if (m.river[j]) river = Math.min(river, d); if (m.sea[j]) sea = Math.min(sea, d); if (d <= 2) { n++; if (LAYERS[m.strata[j] ?? 0] === 'gravel') grav++; slope = Math.max(slope, Math.abs((m.height[j] ?? 0) - (m.height[i] ?? 0))); if (!groundWooded(m, j)) open++; } }
   const wet = c01(rain * 1.2), flood = c01(river <= 2 || sea <= 2 ? 0.7 : (m.wet[i] ?? 0) > 0.7 ? 0.5 : (m.wet[i] ?? 0) * 0.3), gravF = n ? grav / n : 0, near = Math.min(river, sea);
+  if (TECH.local) { let rh = Infinity; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const j = y * m.w + x; if (m.river[j] || m.sea[j]) rh = Math.min(rh, m.height[j] ?? 0); }
+    const above = rh === Infinity ? 1 : Math.max(0, (m.height[i] ?? 0) - rh), fl = rh === Infinity ? c01((m.wet[i] ?? 0) * 0.3) : c01(0.95 - above * 3.2), wl = c01(rain * 1.2 + ((m.wet[i] ?? 0.5) - 0.5) * 0.7), dry = c01(1 - temp * 1.2);
+    return { wet: wl, cold: c01(dry + (m.height[i] ?? 0) * 0.25 - 0.1), heat: c01((temp - 0.55) * 2.2), wind: windAt(m, tx, ty), flood: fl, mud: c01(wl * (1 - gravF)), steep: c01(slope * 3), load: 0.5, gap: near <= 4 ? c01(0.3 + 0.1 * (4 - near)) : 0, water: 0, rough: 0, haul: 0, rub: 0.5 }; }
   return { wet, cold: c01(1 - temp * 1.2), heat: c01((temp - 0.55) * 2.2), wind: windAt(m, tx, ty), flood, mud: c01(wet * (1 - gravF)), steep: c01(slope * 10), load: 0.5, gap: near <= 4 ? c01(0.3 + 0.1 * (4 - near)) : 0, water: 0, rough: 0, haul: 0, rub: 0.5 };
 }
 
