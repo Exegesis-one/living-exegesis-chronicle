@@ -20,7 +20,8 @@ import { hazardsOf, legKey } from './native-trails';
 import { waterAt, fishRel } from './native-fishing';
 import { hullOf, failureOf } from './native-hull';
 
-export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15 };
+export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15, /** what working a material costs in fit (stone is the best and the dearest); 0 = free */ COST: 0 };
+const MATC: Record<string, number> = { stone: 0.7, clay: 0.45, gravel: 0.35, wood: 0.35, earth: 0.15, thatch: 0.1, reed: 0.1, fibre: 0.12, hide: 0.3, snow: 0.05 };
 export const TSTATS = { far: 0, hybrid: 0, devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
 export type Domain = 'hearth' | 'dwell' | 'road' | 'span' | 'boat' | 'tack' | 'hunt' | 'gather' | 'fish';
 export interface Tech { id: string; domain: Domain; material: string; method: string; form: Record<string, number>; fit: number; name: string; by: string; tick: number; from?: string | undefined; gen: number; /** a way joined from this other way (crossover) */ mix?: string; /** learned from someone at another settlement */ far?: string }
@@ -70,7 +71,7 @@ export function fitOf(t: Pick<Tech, 'domain' | 'material' | 'method' | 'form'>, 
   else { sat['load'] = m.strong * (0.4 + 0.6 * F('frame')) * (0.5 + 0.5 * F('girth')); sat['rub'] = F('pad') * (0.4 + 0.6 * m.flex); sat['steep'] = F('girth') * (0.5 + 0.5 * F('frame')); }
   let num = 0, den = 0; for (const k of PROBS[d]) { const i = pr[k] ?? 0; num += i * c01(sat[k] ?? 0); den += i; }
   const answer = den > 0 ? num / den : 0.5, durable = c01(m.strong * me.k), labour = 1 - 0.15 * me.labour * (0.4 + 0.6 * (d === 'boat' ? F('length') + F('seal') + F('beam') : F('thick') + F('bed') + F('length')) / 3);
-  return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour;
+  return c01((answer * (0.7 + 0.3 * durable) - 0.15) / 0.7) * labour * (1 - TECH.COST * (MATC[t.material] ?? 0.3));
 }
 const WATER = (m: WorldMap, i: number) => !!(m.sea[i] || m.river[i]);
 /** The same ground can arrive as a worker snapshot or typed simulation map. */
