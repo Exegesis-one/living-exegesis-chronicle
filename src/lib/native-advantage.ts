@@ -6,7 +6,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { wealthOf } from './native-property';
 
-export const ADV = { on: false, EXCEED: 0.35, SHOW: 0.07, SHOWCOST: 0.25, WITHHOLD: 0.4, MISLEAD: 0.3, KEEP: 3000 };
+export const ADV = { on: false, EXCEED: 0.35, SHOW: 0.03, SHOWCOST: 0.12, COMFORT: 0.45, MAXSHOW: 0.8, WITHHOLD: 0.4, MISLEAD: 0.3, KEEP: 3000 };
 export type MoveKind = 'display' | 'exceed' | 'withheld' | 'misled';
 export interface Move { t: number; site: string; who: string; kind: MoveKind; /** the rival, or the one it was done to */ vs?: string; domain?: string; name?: string; /** how far (display level, or fit gained) */ level?: number }
 export interface Standing { /** 0 (lowest) .. 1 (highest) among those at her place */ rank: number; /** how hard she presses to rise: 0.25 .. 1 */ want: number; /** the one just above her (or, at the top, just below) */ rival?: string }
