@@ -11,9 +11,9 @@ import { lensOf, LENS_FACETS, type LensFacet } from './native-inner';
 import { slight } from './native-grievance';
 import { wealthOf } from './native-property';
 
-export const FILM = { on: false, EVERY: 20, DECAY: 0.985, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000 };
+export const FILM = { on: false, EVERY: 20, DECAY: 0.995, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000 };
 export type Channel = 'discharge' | 'defer' | 'displace' | 'form';
-export type Cause = 'loss' | 'betrayal' | 'shame' | 'rejection' | 'rivalry' | 'kindness' | 'gain';
+export type Cause = 'loss' | 'betrayal' | 'shame' | 'rejection' | 'rivalry' | 'kindness' | 'gain' | 'failure';
 export interface Reaction { t: number; who: string; site: string; cause: Cause; /** the one who moved her */ ref?: string; felt: number; channel: Channel; relief: number; /** what came back later */ cost: number; /** whom she put it on */ onto?: string; /** what it left on her lens */ dep: Partial<Record<LensFacet, number>> }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:film:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -27,12 +27,13 @@ function eventsIn(w: NativeCivilization, from: number, to: number, live: NativeP
     else if (m.kind === 'withheld' && m.vs) out.push({ t: m.t, who: m.vs, cause: 'rejection', ref: m.who, mag: 0.35 });
     else if ((m.kind === 'display' || m.kind === 'exceed') && m.vs) out.push({ t: m.t, who: m.vs, cause: 'rivalry', ref: m.who, mag: m.kind === 'display' ? 0.2 : 0.15 });
     else if (m.kind === 'prospered' && m.vs) { out.push({ t: m.t, who: m.who, cause: 'kindness', ref: m.vs, mag: 0.4 }); out.push({ t: m.t, who: m.vs, cause: 'kindness', ref: m.who, mag: 0.4 }); } }
+  const co = w.counsel ?? []; for (let i = co.length - 1; i >= 0 && co[i]!.t > from; i--) { const c = co[i]!; if (c.t > to) continue; if (c.result === 'worse' || c.result === 'misread') out.push({ t: c.t, who: c.asker, cause: 'failure', ref: c.advisor, mag: 0.25 }); else if (c.result === 'better') { out.push({ t: c.t, who: c.asker, cause: 'gain', ref: c.advisor, mag: 0.2 }); out.push({ t: c.t, who: c.advisor, cause: 'gain', ref: c.asker, mag: 0.1 }); } }
   const aff = w.affinity ?? {}; for (const d of w.people) if (d.diedAt !== undefined && d.diedAt > from && d.diedAt <= to) for (const p of live) { const a = aff[`${p.id}>${d.id}`] ?? 0; if (p.siteId === d.siteId && (a > 0.25 || p.home !== undefined && p.home === d.home)) out.push({ t: d.diedAt, who: p.id, cause: 'loss', ref: d.id, mag: 0.3 + 0.7 * c01(a) }); }
   return out;
 }
 const DEP: Record<Cause, Partial<Record<LensFacet, number>>> = {
   betrayal: { credulity: -0.06, skepticism: 0.06, security: -0.04 }, shame: { security: -0.05, reflexivity: 0.03 }, rejection: { openness: -0.02, security: -0.02 }, rivalry: { skepticism: 0.015 },
-  kindness: { security: 0.04, credulity: 0.02, openness: 0.02 }, gain: { security: 0.02 }, loss: { reflexivity: 0.04, anticipation: 0.05, security: -0.03 },
+  kindness: { security: 0.04, credulity: 0.02, openness: 0.02 }, gain: { security: 0.02, openness: 0.005 }, failure: { reflexivity: 0.03, security: -0.02, credulity: -0.02 }, loss: { reflexivity: 0.04, anticipation: 0.05, security: -0.03 },
 };
 const CHANNEL_DEP: Record<Channel, Partial<Record<LensFacet, number>>> = { discharge: { security: 0.01 }, defer: { reflexivity: -0.02 }, displace: { skepticism: 0.02 }, form: { reflexivity: 0.015, openness: 0.01 } };
 function put(p: NativePerson, dep: Partial<Record<LensFacet, number>>, k: number): Partial<Record<LensFacet, number>> { const f = (p.film ??= {}), got: Partial<Record<LensFacet, number>> = {}; for (const a of LENS_FACETS) { const d = dep[a]; if (!d) continue; const x = d * k; f[a] = Math.max(-FILM.CAP, Math.min(FILM.CAP, (f[a] ?? 0) + x)); got[a] = Math.round(x * 1000) / 1000; } return got; }
