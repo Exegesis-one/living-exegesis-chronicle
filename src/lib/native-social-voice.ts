@@ -92,3 +92,12 @@ export function reactionPursuits(w: NativeCivilization, p: NativePerson): Pursui
   const heavy = (p.load ?? 0) > 0.8 ? ' It sits heavy on me, more than it should.' : '';
   return [{ kind: 'edge', w: 0.55 * (0.3 + 0.8 * Math.min(1, r.felt) + (r.channel === 'defer' || r.channel === 'displace' ? 0.2 : 0) + (heavy ? 0.2 : 0) + 0.3 * jit(w, p, 'rx')), say: `${what[0]!.toUpperCase()}${what.slice(1)}. ${how}${heavy}`, ask: r.cause === 'loss' ? 'Did you know them?' : r.cause === 'kindness' ? 'Is there anyone you deal with so?' : `What do you know of ${nm}?`, ids: o ? [o.id] : [] }];
 }
+/** What a thing she meets every day has come to mean to her: the river, the trees, the fire, her own door, a neighbour. Read from p.knots. */
+export function knotPursuits(w: NativeCivilization, p: NativePerson): Pursuit[] {
+  if (p.diedAt !== undefined || !p.knots) return []; const THING: Record<string, string> = { canopy: 'the trees', water: 'the water', fire: 'the fire', home: 'my own door' };
+  const top = Object.entries(p.knots).filter(([, k]) => Math.abs(k.v) > 0.18 && k.by).sort((a, b) => Math.abs(b[1].v) * (1 - b[1].h * 0.5) - Math.abs(a[1].v) * (1 - a[1].h * 0.5))[0]; if (!top) return [];
+  const [id, k] = top, kind = id.split(':')[0]!, o = person(w, k.by), who = kind === 'who' ? person(w, id.slice(4)) : undefined; if (!o && !who) return [];
+  const thing = kind === 'who' ? who!.name : THING[kind]; if (!thing) return []; const nm = o?.name ?? 'someone';
+  const say = kind === 'who' ? (k.v < 0 ? `I cannot see ${thing} without ${k.by === who!.id ? 'remembering what they did' : `thinking of ${nm}`}.` : `${thing} is a comfort to me whenever I see them.`) : (k.v < 0 ? `I cannot look at ${thing} without thinking of ${nm}.` : `${thing[0]!.toUpperCase()}${thing.slice(1)} are easier to bear for ${nm}.`);
+  return [{ kind: 'edge', w: 0.55 * (0.3 + Math.min(0.8, Math.abs(k.v)) + 0.3 * jit(w, p, 'kn')), say, ask: k.v < 0 ? `Do you know what happened with ${nm}?` : `What is ${nm} to you?`, ids: o ? [o.id] : [] }];
+}

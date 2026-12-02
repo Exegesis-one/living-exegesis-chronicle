@@ -9,9 +9,12 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash } from './library';
 import { lensOf, LENS_FACETS, type LensFacet } from './native-inner';
 import { slight } from './native-grievance';
+import { juvenile } from './native-grammar';
 import { wealthOf } from './native-property';
+import { mapOf, coverAt, WOODED } from './native-map';
+import { waterAt } from './native-fishing';
 
-export const FILM = { on: false, EVERY: 20, DECAY: 0.995, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000 };
+export const FILM = { on: false, EVERY: 20, DECAY: 0.995, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000, /** how fast what she meets takes on her mood */ LEARN: 0.06, /** how fast meeting it wears it */ WEAR: 0.08, /** knots she keeps */ KNOTS: 24, /** how much a settled knot still moves her */ AMBIENT: 0.02 };
 export type Channel = 'discharge' | 'defer' | 'displace' | 'form';
 export type Cause = 'loss' | 'betrayal' | 'shame' | 'rejection' | 'rivalry' | 'kindness' | 'gain' | 'failure';
 export interface Reaction { t: number; who: string; site: string; cause: Cause; /** the one who moved her */ ref?: string; felt: number; channel: Channel; relief: number; /** what came back later */ cost: number; /** whom she put it on */ onto?: string; /** what it left on her lens */ dep: Partial<Record<LensFacet, number>> }
@@ -37,9 +40,34 @@ const DEP: Record<Cause, Partial<Record<LensFacet, number>>> = {
 };
 const CHANNEL_DEP: Record<Channel, Partial<Record<LensFacet, number>>> = { discharge: { security: 0.01 }, defer: { reflexivity: -0.02 }, displace: { skepticism: 0.02 }, form: { reflexivity: 0.015, openness: 0.01 } };
 function put(p: NativePerson, dep: Partial<Record<LensFacet, number>>, k: number): Partial<Record<LensFacet, number>> { const f = (p.film ??= {}), got: Partial<Record<LensFacet, number>> = {}; for (const a of LENS_FACETS) { const d = dep[a]; if (!d) continue; const x = d * k; f[a] = Math.max(-FILM.CAP, Math.min(FILM.CAP, (f[a] ?? 0) + x)); got[a] = Math.round(x * 1000) / 1000; } return got; }
+
+/** What she meets in a day, each with how much of her day it takes (0..1). Hundreds of small meetings are not played one by one: each is a knot whose meaning she has built up, and a period meets it in proportion. */
+const siteCtx = new Map<string, { canopy: number; water: number; fire: number }>();
+function ctxOf(w: NativeCivilization, id: string) { let c = siteCtx.get(`${w.descent.seed}:${id}`); if (c) return c; const m = mapOf(w), ms = m.sites.find(x => x.id === id); let n = 0, k = 0; if (ms) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = ms.tx + dx, y = ms.ty + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; k++; if (WOODED.has(coverAt(m, y * m.w + x))) n++; }
+  const wa = waterAt(w, id); c = { canopy: c01(n / Math.max(1, k) * 2), water: c01(Math.max(wa.river, wa.deep)), fire: w.eco?.sites[id]?.access.some(a => a.kind === 'fire') ? 0.8 : 0 }; siteCtx.set(`${w.descent.seed}:${id}`, c); return c; }
+function ambitOf(w: NativeCivilization, p: NativePerson, tick: number, mates: NativePerson[]): [string, number][] {
+  const out: [string, number][] = [], c = ctxOf(w, p.siteId); if (p.home !== undefined) out.push([`home:${p.home}`, 1]); out.push([`canopy:${p.siteId}`, c.canopy], [`water:${p.siteId}`, c.water], [`fire:${p.siteId}`, c.fire]);
+  const hm = mates.filter(q => q.id !== p.id && p.home !== undefined && q.home === p.home).slice(0, 4); for (const q of hm) out.push([`who:${q.id}`, 0.8]);
+  const rest = mates.filter(q => q.id !== p.id && !hm.includes(q)); for (let j = 0; j < 4 && rest.length; j++) out.push([`who:${rest[Math.floor(u(w, 'amb', p.id, Math.floor(tick / 200), j) * rest.length)]!.id}`, 0.4]);
+  return out.filter(x => x[1] > 0.05);
+}
+/** The same few things, met again and again, shape her slowly: what a thing has come to mean to her is moved by her mood while she meets it, wears with meeting, and is struck afresh by what happens near it. */
+function ambient(w: NativeCivilization, p: NativePerson, tick: number, mates: NativePerson[]) {
+  const K = (p.knots ??= {}), m = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.5 * (p.load ?? 0))), att = 0.5 + 0.7 * lensOf(w, p).acuity, seen = new Set<string>();
+  for (const [id, e] of ambitOf(w, p, tick, mates)) { seen.add(id); const k = (K[id] ??= { v: 0, h: 0, n: 0 }), ev = k.v * e * Math.pow(1 - k.h, 2) * att, neg = Math.max(0, -ev), pos = Math.max(0, ev);
+    if (neg > 0.002 || pos > 0.002) put(p, { security: -FILM.AMBIENT * neg + 0.6 * FILM.AMBIENT * pos, anticipation: 0.75 * FILM.AMBIENT * neg, reflexivity: 0.5 * FILM.AMBIENT * neg, openness: 0.5 * FILM.AMBIENT * pos, ...(id.startsWith('who:') ? { skepticism: FILM.AMBIENT * neg, credulity: -0.5 * FILM.AMBIENT * neg } : {}) }, 1);
+    k.v += FILM.LEARN * e * (m - k.v); k.h = Math.min(1, k.h + FILM.WEAR * e); k.n++; }
+  for (const [id, k] of Object.entries(K)) { if (!seen.has(id)) k.h *= 0.97; if (Math.abs(k.v) < 0.02 && k.h > 0.5 && !seen.has(id)) delete K[id]; }
+  const ks = Object.entries(K); if (ks.length > FILM.KNOTS) for (const [id] of ks.sort((a, b) => Math.abs(a[1].v) * (1 - a[1].h) - Math.abs(b[1].v) * (1 - b[1].h)).slice(0, ks.length - FILM.KNOTS)) delete K[id];
+}
+/** An event strikes what was near it: the one who did it, her home, the ground she stands on. */
+function strike(p: NativePerson, ref: string | undefined, felt: number, sign: 1 | -1) { const K = (p.knots ??= {}), bind = (id: string, k: number) => { const x = (K[id] ??= { v: 0, h: 0, n: 0 }); x.v = Math.max(-1, Math.min(1, x.v + sign * felt * k)); x.h *= 0.3; if (ref) x.by = ref; };
+  if (ref) bind(`who:${ref}`, 0.6); if (p.home !== undefined) bind(`home:${p.home}`, 0.3); for (const s of ['canopy', 'water', 'fire']) bind(`${s}:${p.siteId}`, 0.15); }
 export function stepFilm(w: NativeCivilization, tick: number) {
   if (!FILM.on || tick % FILM.EVERY || !w.sites.length) return; const live = w.people.filter(p => p.diedAt === undefined), byId = new Map(w.people.map(p => [p.id, p])), from = w.filmAt ?? 0; w.filmAt = tick; const rows = (w.reactions ??= []);
   for (const p of live) { if (p.film) for (const k of Object.keys(p.film)) p.film[k] = (p.film[k] ?? 0) * FILM.DECAY; if (p.load) p.load *= FILM.LOAD; if (p.tol) p.tol *= 0.995; }
+  const bySite = new Map<string, NativePerson[]>(); for (const p of live) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
+  for (const p of live) if (!juvenile(p, tick)) ambient(w, p, tick, bySite.get(p.siteId) ?? []);
   for (const e of eventsIn(w, from, tick, live)) { const p = byId.get(e.who); if (!p || p.diedAt !== undefined) continue; const L = lensOf(w, p), sec = L.security, pos = e.cause === 'kindness' || e.cause === 'gain';
     const felt = e.mag * (0.5 + 0.7 * (1 - sec)) * (1 + (p.load ?? 0));
     const weak = !pos ? live.filter(q => q.id !== p.id && q.id !== e.ref && q.siteId === p.siteId && (q.home === p.home && p.home !== undefined || wealthOf(w, q) < wealthOf(w, p) * 0.6)).sort((a, b) => wealthOf(w, a) - wealthOf(w, b) || a.id.localeCompare(b.id))[0] : undefined;
@@ -50,6 +78,7 @@ export function stepFilm(w: NativeCivilization, tick: number) {
     else if (ch === 'displace' && weak) { relief = 0.6 * felt; onto = weak.id; weak.load = (weak.load ?? 0) + 0.5 * felt; put(weak, { security: -0.05, credulity: -0.02 }, felt); slight(w, weak, p.id, 0.1 * felt, 'film'); }
     else if (ch === 'form') relief = 0.5 * felt;
     const left = Math.max(0, felt - relief); p.load = (p.load ?? 0) + 0.3 * left; p.mood = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.15 * left + (pos ? 0.1 * e.mag : 0)));
+    strike(p, e.ref, felt, pos ? 1 : -1);
     const dep = put(p, DEP[e.cause], pos ? e.mag : felt), d2 = put(p, CHANNEL_DEP[ch], Math.max(0.3, felt)); for (const k of Object.keys(d2) as LensFacet[]) dep[k] = (dep[k] ?? 0) + (d2[k] ?? 0);
     rows.push({ t: e.t, who: p.id, site: p.siteId, cause: e.cause, ...(e.ref ? { ref: e.ref } : {}), felt: Math.round(felt * 1000) / 1000, channel: ch, relief: Math.round(relief * 1000) / 1000, cost: Math.round(cost * 1000) / 1000, ...(onto ? { onto } : {}), dep }); }
   if (rows.length > FILM.KEEP) rows.splice(0, rows.length - FILM.KEEP);

@@ -137,7 +137,7 @@ export interface NativePerson {
   /** How this person read each text they hold, line by line, and what texts have made of their lens (native-codex.ts). */
   reading?: Record<string, Record<number, import('./native-codex').LineDev>> | undefined; canon?: import('./native-codex').Canon | undefined; argue?: Record<string, import('./native-argument').Game> | undefined;
   /** Grievances held against particular others (native-grievance.ts). */
-  grudge?: Record<string, number> | undefined; /** Film on the lens: what her reactions have left, by facet (native-film.ts). */ film?: Partial<Record<string, number>> | undefined; /** Strain she carries, and how far what she turns to for relief has stopped working. */ load?: number | undefined; tol?: number | undefined;
+  grudge?: Record<string, number> | undefined; /** Film on the lens: what her reactions have left, by facet (native-film.ts). */ film?: Partial<Record<string, number>> | undefined; /** The things and people she meets each day, what each has come to mean to her (v: -1..1), how worn it is (h), and what bound it (by). */ knots?: Record<string, { v: number; h: number; n: number; by?: string }> | undefined; /** Strain she carries, and how far what she turns to for relief has stopped working. */ load?: number | undefined; tol?: number | undefined;
   /** Explanatory posits about unseen states, each grounded on overt receipts (Sellars's Jones). */
   posits?: NativePosit[] | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
