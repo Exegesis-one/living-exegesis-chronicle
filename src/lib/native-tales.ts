@@ -68,13 +68,14 @@ function fit(t: Tale, m: Record<Motive, number>): number {
 }
 /** How she sees and keeps and doubts, against the rest of the living: her lens facets as deviations from the people around her. Her telling is made of these. */
 type VL = { acu: number; ret: number; opn: number; sec: number; cred: number; skep: number; ant: number; refl: number };
-let VLC: { era: number; w: NativeCivilization; m: Record<string, [number, number]>; by: Map<string, VL> } | undefined;
+let VLC: { era: number; w: NativeCivilization; by: Map<string, VL> } | undefined;
+const FAC = ['acuity', 'retention', 'openness', 'security', 'credulity', 'skepticism', 'anticipation', 'reflexivity'] as const;
+/** Her place among the living on each facet, as a rank (so a facet most people have at the ceiling, or nearly all at one value, still tells who is above and who is below). Memory is read from what she practises: what she has gone over, and what she has told. */
 export function voiceLens(w: NativeCivilization, p: NativePerson): VL {
-  const era = Math.floor(w.ticks / 960); if (!VLC || VLC.era !== era || VLC.w !== w) { const live = w.people.filter(q => q.diedAt === undefined), L = live.map(q => lensOf(w, q)), m: Record<string, [number, number]> = {};
-    for (const k of ['acuity', 'retention', 'openness', 'security', 'credulity', 'skepticism', 'anticipation', 'reflexivity'] as const) { const v = L.map(x => x[k]), mu = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); m[k] = [mu, Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, v.length)) || 1]; }
-    VLC = { era, w, m, by: new Map() }; }
-  const hit = VLC.by.get(p.id); if (hit) return hit; const l = lensOf(w, p), z = (k: 'acuity' | 'retention' | 'openness' | 'security' | 'credulity' | 'skepticism' | 'anticipation' | 'reflexivity') => Math.max(-2, Math.min(2, (l[k] - VLC!.m[k]![0]) / VLC!.m[k]![1]));
-  const v: VL = { acu: z('acuity'), ret: z('retention'), opn: z('openness'), sec: z('security'), cred: z('credulity'), skep: z('skepticism'), ant: z('anticipation'), refl: z('reflexivity') }; VLC.by.set(p.id, v); return v;
+  const era = Math.floor(w.ticks / 960); if (!VLC || VLC.era !== era || VLC.w !== w) { const live = w.people.filter(q => q.diedAt === undefined), by = new Map<string, VL>(), raw = live.map(q => { const l = lensOf(w, q), pr = Object.values(q.rehearsed ?? {}).reduce((a: number, b) => a + (b as number), 0); return { id: q.id, v: { ...l, retention: 0.5 * l.retention + 0.35 * Math.min(1, pr / 150) + 0.15 * Math.min(1, (q.tales ?? []).reduce((a, t) => a + t.told, 0) / 20) } as Record<string, number> }; });
+    const zs = {} as Record<string, Map<string, number>>; for (const k of FAC) { const vs = raw.map(r => r.v[k]!).sort((a, b) => a - b), n = vs.length, m = new Map<string, number>(); for (const r of raw) { const lo = vs.filter(x => x < r.v[k]!).length, hi = vs.filter(x => x <= r.v[k]!).length; m.set(r.id, ((lo + hi) / 2 / n - 0.5) * 3.4); } zs[k] = m; }
+    for (const r of raw) by.set(r.id, { acu: zs.acuity!.get(r.id)!, ret: zs.retention!.get(r.id)!, opn: zs.openness!.get(r.id)!, sec: zs.security!.get(r.id)!, cred: zs.credulity!.get(r.id)!, skep: zs.skepticism!.get(r.id)!, ant: zs.anticipation!.get(r.id)!, refl: zs.reflexivity!.get(r.id)! }); VLC = { era, w, by }; }
+  return VLC.by.get(p.id) ?? { acu: 0, ret: 0, opn: 0, sec: 0, cred: 0, skep: 0, ant: 0, refl: 0 };
 }
 /** What her tales have made her wary of: the weight of the warnings she has been deeply told. It lowers how far she opens to others (native-disclosure.ts). */
 export function waryOf(p: NativePerson): number { if (!TALES.on) return 0; return Math.min(0.4, (p.tales ?? []).filter(t => t.moral === 'warn').reduce((a, t) => a + 0.12 * Math.min(1.5, (t.mem ?? []).reduce((x, m) => x + (m.k === 'h' ? m.s : 0), 0)), 0)); }
@@ -88,7 +89,7 @@ function retell(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Tale
     else if (m === 'persuade') { const k = beats.findIndex(x => REL.has(x.c) && x.o !== 'foe' && x.o !== 'self'); if (k >= 0 && u(w, 'shift', a.id, b.id, tick) < 0.5) beats[k]!.o = 'foe'; for (const x of beats) if (x.o === 'foe') x.v = c11(x.v * 1.1); moral = 'blame'; }
   }
   if (beats.length > 4 && u(w, 'tire', a.id, b.id, tick) < TALES.TIRE) drop(false);
-  const va = voiceLens(w, a), vb = voiceLens(w, b); for (const x of beats) if (x.d && ((va.acu < -0.3 && u(w, 'dacu', a.id, x.c, tick) < 0.12 - 0.06 * va.acu) || (depth < 0.5 && vb.ret < -0.3 && u(w, 'dret', b.id, x.c, tick) < 0.08 - 0.04 * vb.ret))) delete x.d;
+  const va = voiceLens(w, a), vb = voiceLens(w, b); for (const x of beats) if (x.d && depth < 0.7 && ((va.acu < -0.3 && u(w, 'dacu', a.id, x.c, tick) < 0.12 - 0.06 * va.acu) || (depth < 0.5 && vb.ret < -0.3 && u(w, 'dret', b.id, x.c, tick) < 0.08 - 0.04 * vb.ret))) delete x.d;
   let dbt = t.dbt ?? 0; if (va.skep > 0.4 && u(w, 'dbt', a.id, b.id, tick) < 0.5) dbt++; else if (dbt > 0 && u(w, 'cl', a.id, b.id, tick) < (va.cred > 0.4 ? 0.5 : 0.3)) dbt--;
   const ret = lensOf(w, b).retention; if (beats.length > 2 && depth < 0.7 && u(w, 'forget', a.id, b.id, tick) < TALES.FORGET * (1 - ret) * (1.6 - 1.2 * depth)) drop(false);
   if (moral === 'blame' && !beats.some(x => REL.has(x.c))) moral = beats.reduce((q, x) => q + x.v, 0) < 0 ? 'warn' : 'hold';
@@ -136,7 +137,8 @@ export function stepTales(w: NativeCivilization, tick: number) {
   for (const a of live) { for (const t of a.tales ?? []) { t.ch = (t.ch ?? 0) * TALES.CHFADE; for (const m of t.mem ?? []) m.s *= TALES.MEMFADE; t.mem = t.mem?.filter(m => m.s > 0.04); }
     if (juvenile(a, tick)) continue; const own = compose(w, a, tick); if (own) { own.ch = c01(own.beats.reduce((x, b) => x + Math.abs(b.v), 0) / own.beats.length); hold(a, own); }
     // recall: what she is living now stirs the tales she holds that speak to it
-    const lv = living(w, a, tick); for (const t of a.tales ?? []) { const r = resonance(t, lv); if (r > 0 && u(w, 'recall', a.id, t.id, tick) < 0.15 * r) { t.ch = c01((t.ch ?? 0) + 0.2 * r); const h = (t.mem ?? []).sort((x, y) => y.s - x.s)[0]; if (h) { h.s = c01(h.s + 0.1); note(t, { k: 'r', t: tick, occ: h.occ, s: 0.3 * r }); } } }
+    const lv = living(w, a, tick); for (const t of a.tales ?? []) { const r = resonance(t, lv); if (r > 0 && u(w, 'recall', a.id, t.id, tick) < 0.15 * r) { t.ch = c01((t.ch ?? 0) + 0.2 * r); for (const rx of (w.reactions ?? []).filter(q => q.who === a.id && tick - q.t < 1200 && q.what)) { const bt = t.beats.find(x => x.c === rx.cause && !x.d); if (bt && u(w, 'fill', a.id, t.id, tick) < 0.4) bt.d = { a: rx.what!.act, ...(rx.what!.n !== undefined ? { n: rx.what!.n } : {}), ...(rx.what!.domain ? { dom: rx.what!.domain } : {}), ...(rx.what!.thing ? { th: rx.what!.thing } : {}), ...(rx.what!.problem ? { pr: rx.what!.problem } : {}), ...(rx.what!.rel ? { rl: rx.what!.rel } : {}) }; }
+      const h = (t.mem ?? []).sort((x, y) => y.s - x.s)[0]; if (h) { h.s = c01(h.s + 0.1); note(t, { k: 'r', t: tick, occ: h.occ, s: 0.3 * r }); } } }
     if (!a.tales?.length) continue; const mates = (by.get(a.siteId) ?? []).filter(q => q.id !== a.id); if (!mates.length) continue;
     const oc = occasion(w, a, mates, tick), top = Math.max(...a.tales.map(t => t.ch ?? 0)), soc = c01(0.5 + 0.2 * traitOf(w, a, 'sociability'));
     if (!oc.to.length || u(w, 'go', a.id, tick) > TALES.TELL * (0.4 + oc.str + top) * (0.5 + soc)) continue;
@@ -193,7 +195,7 @@ export function taleOf(w: NativeCivilization, p: NativePerson, listener?: string
     return `${i === 0 ? cap(body) : `${['Then', 'After that', 'Not long after', 'In the end'][Math.min(i - 1, 3)]}, ${body}`}${rep}${dress}`; });
   // the tail: what she brings to mind, where she sees it going, her own part in it, and whether she would swear to it
   const tail: string[] = [];
-  if (V.opn > 0.3) { const other = p.tales.find(x => x !== t && x.beats.some(b => !t.beats.some(y => y.c === b.c))); if (other) { const ob = other.beats.find(b => !t.beats.some(y => y.c === b.c))!; tail.push(`It puts me in mind of another I was told, where ${ob.w && name(w, ob.w) ? name(w, ob.w) : WHO[ob.o]} ${THIRD(ob, w) ?? DID[ob.c] ?? ob.c}`); } }
+  if (V.opn > 0.1) { const other = p.tales.find(x => x !== t && x.beats.some(b => !t.beats.some(y => y.c === b.c))); if (other) { const ob = other.beats.find(b => !t.beats.some(y => y.c === b.c))!; tail.push(`It puts me in mind of another I was told, where ${ob.w && name(w, ob.w) ? name(w, ob.w) : WHO[ob.o]} ${THIRD(ob, w) ?? DID[ob.c] ?? ob.c}`); } }
   if (V.ant > 0.4) { const nx = Object.entries(w.plots ?? {}).filter(([k]) => k.startsWith(`${t.shape}>`)).sort((x, y) => y[1].n - x[1].n)[0]; if (nx) { const c = nx[0].slice(t.shape.length + 1).split('>')[0]!; tail.push(`In some tellings it goes on, to ${c === 'loss' ? 'another death' : c === 'hardship' ? 'a hard season' : c === 'birth' ? 'a child' : `what is called ${c}`}, and I look for it`); } }
   if (V.refl > 0.4) tail.push(t.told > 0 ? `I have told it ${times(t.told)}` : (t.mem ?? []).some(x => x.k === 'r') ? 'It comes back to me whenever something like it happens' : 'I have gone over it more than it needs');
   if (tellerBad) tail.push(`${src ? cap(src) : 'The one who told it'} is not one I would swear by`); else if (doubt && t.gen > 0) tail.push('I cannot say it was so');
