@@ -8,6 +8,8 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash } from './library';
 import { lensOf } from './native-inner';
 import { juvenile } from './native-grammar';
+import { openTo } from './native-disclosure';
+import { traitOf } from './native-personality';
 import { trustIn } from './native-counsel';
 import { mindOf } from './native-mind';
 
@@ -16,8 +18,9 @@ export const TRAITS = ['look', 'smell', 'smart', 'caring', 'honest', 'weak', 'he
 export type Trait = typeof TRAITS[number];
 /** One thing she remembers between them: what passed, how vivid it still is, and what she has added to it herself (inv = never happened; add = small things she recalls that may not have). */
 /** What was actually said: an opinion of a third person (and whether the other took it), a trouble told from one's own recent life, or two ways of working set side by side. */
-export interface Said { by: string; kind: 'trait' | 'own' | 'way'; trait?: Trait; v?: number; of?: string; reply?: 'agreed' | 'doubted' | 'neither'; cause?: string; ref?: string; back?: { cause: string; ref?: string }; way?: string; better?: 'told' | 'heard' }
+export interface Said { by: string; kind: 'trait' | 'own' | 'way'; trait?: Trait; v?: number; of?: string; reply?: 'agreed' | 'doubted' | 'neither'; cause?: string; ref?: string; /** how the other met it */ met?: 'comforted' | 'brushed'; /** how she says she bore it, told only to one she trusts */ bore?: string; back?: { cause: string; ref?: string }; way?: string; better?: 'told' | 'heard' }
 export interface Episode { t: number; kind: string; s: number; topic?: string; with?: string; dom?: string; add?: string[]; twist?: 'sour' | 'kind'; inv?: boolean; said?: Said }
+const TROUBLE = new Set(['loss', 'betrayal', 'shame', 'rejection', 'rivalry', 'failure', 'hardship', 'levy', 'birth', 'gain', 'mastery']), p0 = (a: NativePerson) => 0.3 + Math.min(0.7, a.load ?? 0);
 let LASTRX = new Map<string, { cause: string; ref?: string; t: number }>();
 export const SLIGHTS = ['looked past me', 'laughed at the wrong moment', 'would not meet my eye', 'spoke over me', 'kept me waiting', 'took the credit', 'said it so others would hear'], WARMTHS = ['stopped what they were doing', 'remembered what I had said before', 'sat with me a while', 'did not hurry me', 'took my side', 'spoke well of me'];
 export interface Regard { est: Record<Trait, number>; /** meetings that have shaped it */ n: number; /** how she feels about them, without the reasons */ felt: number; /** what she can still recall of why */ why: Episode[] }
@@ -66,6 +69,12 @@ const keep = (R: Regard, e: Episode) => { R.why.push(e); if (R.why.length > 8) {
 /** They talk. What about is read from what they share: a third person each knows (gossip: what she thinks of them is passed on, and trusted as far as she trusts the teller), a way of working both hold, or only the day. */
 function talk(w: NativeCivilization, a: NativePerson, b: NativePerson, mates: NativePerson[], tick: number) {
   const Ra = ((a.regard ??= {})[b.id] ??= blank()), Rb = ((b.regard ??= {})[a.id] ??= blank()), gos = mates.filter(q => q.id !== a.id && q.id !== b.id && Math.abs(a.regard?.[q.id]?.felt ?? 0) > 0.2);
+  // her own trouble, told to one she trusts: what troubles her is told, the other meets it kindly or makes little of it, and being met kindly eases what she carries (social support buffers strain: Cohen & Wills)
+  const tr = LASTRX.get(a.id); if (tr && tick - tr.t < 600 && TROUBLE.has(tr.cause) && u(w, 'tell', a.id, b.id, tick) < 0.1 + 0.7 * openTo(w, a, b.id) * Math.min(1, 0.4 + (p0(a))) ) {
+    const comf = u(w, 'comf', a.id, b.id, tick) < Math.max(0.1, Math.min(0.9, 0.5 + 0.2 * traitOf(w, b, 'warmth') + 0.3 * Rb.felt)), bore = (w.reactions ?? []).find(r => r.who === a.id && r.t === tr.t && r.cause === tr.cause)?.channel;
+    const said: Said = { by: a.id, kind: 'own', cause: tr.cause, ...(tr.ref ? { ref: tr.ref } : {}), met: comf ? 'comforted' : 'brushed', ...(bore && openTo(w, a, b.id) > 0.5 ? { bore } : {}) }, aff = (w.affinity ??= {}), k = `${a.id}>${b.id}`;
+    aff[k] = Math.max(0, Math.min(1, (aff[k] ?? 0) + (comf ? 0.03 : -0.03))); Ra.felt = c11(Ra.felt + (comf ? 0.05 : -0.05)); if (comf) { a.load = Math.max(0, (a.load ?? 0) * 0.96); Rb.felt = c11(Rb.felt + 0.02); }
+    keep(Ra, { t: tick, kind: 'talk', s: 0.7, topic: 'trouble', said }); keep(Rb, { t: tick, kind: 'talk', s: 0.7, topic: 'trouble', said }); return; }
   if (gos.length && u(w, 'gos', a.id, b.id, tick) < REGARD.GOSSIP) { const c = gos[Math.floor(u(w, 'gc', a.id, b.id, tick) * gos.length)]!, mine = a.regard![c.id]!, t = TRAITS.filter(x => x !== 'look' && x !== 'smell').sort((x, y) => Math.abs(mine.est[y]) - Math.abs(mine.est[x]))[0]!, Rc = ((b.regard ??= {})[c.id] ??= blank()), wt = 0.3 * trustIn(w, b.id, a.id) / (1 + 0.1 * Rc.n);
     const before = Rc.est[t], said: Said = { by: a.id, kind: 'trait', trait: t, v: mine.est[t], of: c.id, reply: Math.abs(before) < 0.15 || Math.abs(mine.est[t]) < 0.15 ? 'neither' : Math.sign(before) === Math.sign(mine.est[t]) ? 'agreed' : 'doubted' };
     Rc.est[t] = c11(Rc.est[t] + wt * (mine.est[t] - Rc.est[t])); Rc.felt = c11(Rc.felt + 0.3 * wt * mine.felt); keep(Rc, { t: tick, kind: 'told', s: 0.6, with: a.id, said });
