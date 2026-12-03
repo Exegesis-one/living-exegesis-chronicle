@@ -14,7 +14,7 @@ import { lensOf } from './native-inner';
 import { juvenile } from './native-grammar';
 import { hash } from './library';
 
-export const TALES = { on: false, EVERY: 40, TELL: 0.22, HELD: 6, WINDOW: 1600, LOG: 20000, MERGE: 0.35, FORGET: 0.25, MAXBEATS: 6 };
+export const TALES = { on: false, EVERY: 40, TELL: 0.22, HELD: 6, WINDOW: 1600, LOG: 20000, MERGE: 0.12, FORGET: 0.25, MAXBEATS: 5, TIRE: 0.5 };
 export type Motive = 'teach' | 'impress' | 'bond' | 'persuade';
 const MOTIVES: Motive[] = ['teach', 'impress', 'bond', 'persuade'];
 /** One beat of a tale: what happened (cause), how it went for the one it happened to (v), the part the other played (o), the name while it is still remembered (w), and how much it has been dressed (flair). */
@@ -22,6 +22,7 @@ export interface Beat { c: Cause; v: number; o: 'self' | 'kin' | 'friend' | 'foe
 export interface Tale { id: string; shape: string; beats: Beat[]; of: string; from?: string; gen: number; t: number; heard: number; told: number; merged: number; moral?: 'warn' | 'hold' | 'blame'; why?: Motive[] }
 /** [tick, teller, hearer, tale id, motives, generation] */
 export type Telling = [number, string, string, string, string, number];
+const REL = new Set(['betrayal', 'shame', 'rejection', 'rivalry', 'failure']);
 const POS = new Set(['kindness', 'gain', 'birth', 'mastery']);
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:tale:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x)), c11 = (x: number) => Math.max(-1, Math.min(1, x));
@@ -63,10 +64,11 @@ function retell(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Tale
   let beats = t.beats.map(x => ({ ...x })), moral = t.moral; const drop = (keepEnds = true) => { if (beats.length < 3) return; let k = -1, lo = 9; beats.forEach((x, i) => { if (keepEnds && (i === 0 || i === beats.length - 1)) return; if (Math.abs(x.v) < lo) { lo = Math.abs(x.v); k = i; } }); if (k >= 0) beats.splice(k, 1); };
   for (const m of ms) {
     if (m === 'teach') { moral ??= beats.reduce((s, x) => s + x.v, 0) < 0 ? 'warn' : 'hold'; if (beats.length > 3) drop(); }
-    else if (m === 'impress') { const top = beats.reduce((x, y) => Math.abs(y.v) > Math.abs(x.v) ? y : x); top.flair = (top.flair ?? 0) + 1; top.v = c11(top.v * 1.15); if (beats.length > 4) drop(false); }
+    else if (m === 'impress') { const top = beats.reduce((x, y) => Math.abs(y.v) > Math.abs(x.v) ? y : x); top.flair = Math.min(2, (top.flair ?? 0) + 1); top.v = c11(top.v * 1.15); if (beats.length > 4) drop(false); }
     else if (m === 'bond') { for (const x of beats) if (x.v < 0) x.v *= 0.9; if (beats.length > 4 && beats.some(x => x.o === 'stranger')) beats.splice(beats.findIndex(x => x.o === 'stranger'), 1); }
-    else if (m === 'persuade') { const k = beats.findIndex(x => x.v < 0 && x.o !== 'foe' && x.o !== 'self'); if (k >= 0 && u(w, 'shift', a.id, b.id, tick) < 0.5) beats[k]!.o = 'foe'; for (const x of beats) if (x.o === 'foe') x.v = c11(x.v * 1.1); moral = 'blame'; }
+    else if (m === 'persuade') { const k = beats.findIndex(x => REL.has(x.c) && x.o !== 'foe' && x.o !== 'self'); if (k >= 0 && u(w, 'shift', a.id, b.id, tick) < 0.5) beats[k]!.o = 'foe'; for (const x of beats) if (x.o === 'foe') x.v = c11(x.v * 1.1); moral = 'blame'; }
   }
+  if (beats.length > 4 && u(w, 'tire', a.id, b.id, tick) < TALES.TIRE) drop(false);
   const ret = lensOf(w, b).retention; if (beats.length > 2 && u(w, 'forget', a.id, b.id, tick) < TALES.FORGET * (1 - ret)) drop(false);
   const gen = t.gen + 1; if (gen >= 2) for (const x of beats) delete x.w;
   let out: Tale = { ...t, beats, moral, shape: shapeOf(beats), from: a.id, gen, t: tick, heard: 0, told: 0, why: ms };
@@ -75,7 +77,7 @@ function retell(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Tale
   const held = (b.tales ?? []).find(x => x.of !== t.of && x.beats.some(y => beats.some(z => z.c === y.c)));
   if (held && out.beats.length < TALES.MAXBEATS && u(w, 'merge', a.id, b.id, tick) < TALES.MERGE * (1 + (ms.includes('impress') || ms.includes('teach') ? 0.5 : 0))) {
     const add = held.beats.filter(y => !out.beats.some(z => z.c === y.c && z.o === y.o)).map(x => ({ ...x })); const joined = [...out.beats, ...add].slice(0, TALES.MAXBEATS);
-    out = { ...out, beats: joined, shape: shapeOf(joined), merged: out.merged + held.merged + 1, id: `${t.id}+${held.id}`.slice(0, 80) }; b.tales = (b.tales ?? []).filter(x => x !== held);
+    out = { ...out, beats: joined, shape: shapeOf(joined), merged: Math.max(out.merged, held.merged) + 1, id: `${t.id}+${held.id}`.slice(0, 80) }; b.tales = (b.tales ?? []).filter(x => x !== held);
   }
   return out;
 }
@@ -110,6 +112,6 @@ const cap = (s: string) => s ? s[0]!.toUpperCase() + s.slice(1) : s;
 export function taleOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit | undefined {
   if (!TALES.on || !p.tales?.length) return undefined; const m = motivesOf(w, p, w.ticks), pool = p.tales.filter(t => t.gen > 0), t = [...(pool.length ? pool : p.tales)].sort((x, y) => fit(y, m) - fit(x, m) + 0.2 * (u(w, 'pk', p.id, x.id) - u(w, 'pk', p.id, y.id)))[0]!;
   const src = name(w, t.from), org = t.gen === 1 ? name(w, t.of) : undefined, head = t.gen === 0 ? '' : `${src ? cap(src) : 'Someone'} told me this${org ? `, and had it from ${org}` : t.gen > 1 ? ', and had it from another, who had it from another' : ''}. `;
-  const subj = (b: Beat) => b.w && name(w, b.w) ? name(w, b.w)! : WHO[b.o], parts = t.beats.map((b, i) => { const s = subj(b), v = DID[b.c] ?? b.c; const body = b.c === 'hardship' || b.c === 'levy' ? v : `${s} ${v}`; const dress = (b.flair ?? 0) >= 2 ? ', and all who saw it spoke of it' : (b.flair ?? 0) === 1 ? ', and it was not a small thing' : ''; return `${i === 0 ? cap(body) : `${['Then', 'After that', 'Not long after', 'In the end'][Math.min(i - 1, 3)]}, ${body}`}${dress}`; });
+  const subj = (b: Beat) => b.w && name(w, b.w) ? name(w, b.w)! : WHO[b.o], parts = t.beats.map((b, i) => { const s = subj(b), v = DID[b.c] ?? b.c; const body = b.c === 'hardship' || b.c === 'levy' ? v : `${s} ${v}`; const top = Math.max(...t.beats.map(x => x.flair ?? 0)), dress = top > 0 && (b.flair ?? 0) === top && t.beats.indexOf(b) === t.beats.findIndex(x => (x.flair ?? 0) === top) ? (top >= 2 ? ', and all who saw it spoke of it' : ', and it was not a small thing') : ''; return `${i === 0 ? cap(body) : `${['Then', 'After that', 'Not long after', 'In the end'][Math.min(i - 1, 3)]}, ${body}`}${dress}`; });
   return { kind: 'tale', w: 0.9 + 0.1 * Math.min(3, t.gen) + 0.05 * Math.min(4, t.merged), say: `${head}${parts.join('. ')}.${t.moral ? ` ${MORAL[t.moral]}.` : ''}`, ask: 'Have you heard it told another way?', ids: [t.id] };
 }
