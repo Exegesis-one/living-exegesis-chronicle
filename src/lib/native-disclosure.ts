@@ -6,6 +6,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { lensOf } from './native-inner';
 import { trustIn } from './native-counsel';
+import { waryOf } from './native-tales';
 import { MIND, mindOf } from './native-mind';
 import { hash } from './library';
 
@@ -13,9 +14,9 @@ export const DISCLOSE = { STRANGER: 0.2, SLIP: 0.35 };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 /** How far she would let this one hear what she keeps back. A stranger, or no one in particular, gets little. */
 export function openTo(w: NativeCivilization, p: NativePerson, listener?: string): number {
-  const L = lensOf(w, p); if (!listener) return DISCLOSE.STRANGER * (0.5 + L.openness);
+  const L = lensOf(w, p), wary = waryOf(p); if (!listener) return DISCLOSE.STRANGER * (0.5 + L.openness) * (1 - wary);
   const aff = (w.affinity ?? {})[`${p.id}>${listener}`] ?? 0, kin = p.kin?.parents?.includes(listener) || p.kin?.spouse === listener ? 0.25 : 0;
-  return c01(0.5 * aff + 0.5 * (trustIn(w, p.id, listener) - 0.3) + 0.25 * L.openness + kin);
+  return c01(0.5 * aff + 0.5 * (trustIn(w, p.id, listener) - 0.3) + 0.25 * L.openness + kin - (kin ? 0.3 : 1) * 0.3 * wary);
 }
 /** What she says: the thing itself, her face for it, or nothing. */
 export function veil<T extends { say: string; guard?: number; face?: string }>(w: NativeCivilization, p: NativePerson, x: T, listener?: string): T | undefined {
