@@ -12,6 +12,7 @@ import { thing, nameHistory } from './native-thing-names';
 import { innerPursuits } from './native-inner-voice';
 import { practicePursuits, gatheringPursuits } from './native-practice-voice';
 import { veil } from './native-disclosure';
+import { storyOf } from './native-story';
 import { trustPursuits, dayPursuits, tellingPursuits as codexTellings, counselPursuits, advantagePursuits, schemePursuits, reactionPursuits, knotPursuits, opinionPursuits, selfPursuits, wordPursuits } from './native-social-voice';
 import { categoryOfWord, tongueHistory, troubleOf } from './native-tongue';
 import { wordFor } from './native-thing-names';
@@ -90,6 +91,7 @@ const yearsAgo = (w: NativeCivilization, t: number) => { const y = Math.round((w
 
 /** What she says to this one now: drawn from her few strongest, weighted by how strong, and changing with the season and with who asks, so the same person does not give the same testimony to everyone every time. */
 export function voiceOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit | undefined {
+  const story = storyOf(w, p, listener); if (story && (hash(`${w.descent.seed}:tell:${p.id}:${listener ?? ''}:${Math.floor(w.ticks / 240)}`) % 100) < 88) return story;
   const top = pursuitsOf(w, p, listener).slice(0, 4); if (!top.length) return undefined; const wt = top.map(x => x.w * x.w), tot = wt.reduce((a, b) => a + b, 0);
   let r = ((hash(`${w.descent.seed}:voice:${p.id}:${listener ?? ''}:${Math.floor(w.ticks / 240)}`) % 10000) / 10000) * tot; for (let i = 0; i < top.length; i++) { r -= wt[i]!; if (r <= 0) return top[i]; } return top[0];
 }
