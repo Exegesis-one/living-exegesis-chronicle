@@ -88,8 +88,8 @@ function retell(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Tale
     else if (m === 'persuade') { const k = beats.findIndex(x => REL.has(x.c) && x.o !== 'foe' && x.o !== 'self'); if (k >= 0 && u(w, 'shift', a.id, b.id, tick) < 0.5) beats[k]!.o = 'foe'; for (const x of beats) if (x.o === 'foe') x.v = c11(x.v * 1.1); moral = 'blame'; }
   }
   if (beats.length > 4 && u(w, 'tire', a.id, b.id, tick) < TALES.TIRE) drop(false);
-  const va = voiceLens(w, a), vb = voiceLens(w, b); for (const x of beats) if (x.d && ((va.acu < 0 && u(w, 'dacu', a.id, x.c, tick) < 0.4 - 0.2 * va.acu) || (depth < 0.5 && vb.ret < 0 && u(w, 'dret', b.id, x.c, tick) < 0.3 - 0.15 * vb.ret))) delete x.d;
-  let dbt = t.dbt ?? 0; if (va.skep > 0.4 && u(w, 'dbt', a.id, b.id, tick) < 0.5) dbt++; else if (va.cred > 0.4 && va.skep < 0 && dbt > 0 && u(w, 'cl', a.id, b.id, tick) < 0.4) dbt--;
+  const va = voiceLens(w, a), vb = voiceLens(w, b); for (const x of beats) if (x.d && ((va.acu < -0.3 && u(w, 'dacu', a.id, x.c, tick) < 0.12 - 0.06 * va.acu) || (depth < 0.5 && vb.ret < -0.3 && u(w, 'dret', b.id, x.c, tick) < 0.08 - 0.04 * vb.ret))) delete x.d;
+  let dbt = t.dbt ?? 0; if (va.skep > 0.4 && u(w, 'dbt', a.id, b.id, tick) < 0.5) dbt++; else if (dbt > 0 && u(w, 'cl', a.id, b.id, tick) < (va.cred > 0.4 ? 0.5 : 0.3)) dbt--;
   const ret = lensOf(w, b).retention; if (beats.length > 2 && depth < 0.7 && u(w, 'forget', a.id, b.id, tick) < TALES.FORGET * (1 - ret) * (1.6 - 1.2 * depth)) drop(false);
   if (moral === 'blame' && !beats.some(x => REL.has(x.c))) moral = beats.reduce((q, x) => q + x.v, 0) < 0 ? 'warn' : 'hold';
   const gen = t.gen + 1; if (gen >= 2) for (const x of beats) delete x.w;
@@ -180,10 +180,10 @@ const THIRD = (b: Beat, w: NativeCivilization): string | undefined => { const d 
  *  what she says of her own part in it (reflexivity), and how easily she tells it (security) are her lens against the others around her, and the sentence is made of them. */
 export function taleOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit | undefined {
   if (!TALES.on || !p.tales?.length) return undefined; const m = motivesOf(w, p, w.ticks), V = voiceLens(w, p), pool = p.tales.filter(t => t.gen > 0), t = [...(pool.length ? pool : p.tales)].sort((x, y) => fit(y, m) - fit(x, m) + 0.2 * (u(w, 'pk', p.id, x.id) - u(w, 'pk', p.id, y.id)))[0]!;
-  const src = name(w, t.from), org = t.gen === 1 ? name(w, t.of) : undefined, hm = (t.mem ?? []).filter(x => x.k === 'h').sort((x, y) => y.s - x.s)[0], fm = (t.mem ?? []).find(x => x.k === 't' && x.s < 0.25), yr = hm ? Math.round((w.ticks - hm.t) / 960) : 0, deep = !!hm && hm.s > 0.6;
+  const src = name(w, t.from), org = t.gen === 1 ? name(w, t.of) : undefined, hm = (t.mem ?? []).filter(x => x.k === 'h').sort((x, y) => y.s - x.s)[0], fm = (t.mem ?? []).find(x => x.k === 't' && x.s < 0.25), yr = hm ? Math.round((w.ticks - hm.t) / 960) : 0, deep = !!hm && hm.s > 0.8 && V.ret > -0.3;
   // when: the exact year back for one who keeps things; "a while back" for one who does not
   const when = hm ? `${OCC[hm.occ]}${V.ret > 0.2 && yr > 0 ? `, ${yr === 1 ? 'a year back' : `${yr} years back`}` : V.ret < -0.2 && yr > 1 ? ', a good while back' : ''}` : '';
-  const vouch = V.cred > 0.4 && V.skep < 0.2, doubt = (t.dbt ?? 0) > 0 || V.skep > 0.5, tellerBad = t.from ? (p.regard?.[t.from]?.est?.honest ?? 0) < -0.2 : false;
+  const vouch = V.cred > 0.4 && V.skep < 0.2, doubt = (t.dbt ?? 0) >= 2 || V.skep > 0.5, tellerBad = t.from ? (p.regard?.[t.from]?.est?.honest ?? 0) < -0.2 : false;
   const head = [t.gen === 0 ? (fm ? 'I told this once and they made little of it.' : '') : vouch && !deep ? '' : `${src ? cap(src) : 'Someone'} told me this${when ? ` ${when}` : ''}${org && V.ret > -0.3 ? `, and had it from ${org}` : t.gen > 1 && V.ret > 0 ? ', and had it from another, who had it from another' : ''}${deep ? '. I have not lost a word of it' : ''}.`, V.sec < -0.4 && (p.load ?? 0) > 0.4 ? 'I do not tell it easily.' : ''].filter(Boolean).join(' ');
   const subj = (b: Beat) => b.w && name(w, b.w) ? name(w, b.w)! : WHO[b.o], top = Math.max(...t.beats.map(x => x.flair ?? 0)), first = t.beats.findIndex(x => (x.flair ?? 0) === top);
   // a keen eye keeps the deed; a dull one has only the kind of thing it was, and a run of the same is told as one
@@ -193,9 +193,9 @@ export function taleOf(w: NativeCivilization, p: NativePerson, listener?: string
     return `${i === 0 ? cap(body) : `${['Then', 'After that', 'Not long after', 'In the end'][Math.min(i - 1, 3)]}, ${body}`}${rep}${dress}`; });
   // the tail: what she brings to mind, where she sees it going, her own part in it, and whether she would swear to it
   const tail: string[] = [];
-  if (V.opn > 0.4) { const other = p.tales.find(x => x !== t && x.beats.some(b => !t.beats.some(y => y.c === b.c))); if (other) { const ob = other.beats.find(b => !t.beats.some(y => y.c === b.c))!; tail.push(`It puts me in mind of another I was told, where ${ob.w && name(w, ob.w) ? name(w, ob.w) : WHO[ob.o]} ${THIRD(ob, w) ?? DID[ob.c] ?? ob.c}`); } }
+  if (V.opn > 0.3) { const other = p.tales.find(x => x !== t && x.beats.some(b => !t.beats.some(y => y.c === b.c))); if (other) { const ob = other.beats.find(b => !t.beats.some(y => y.c === b.c))!; tail.push(`It puts me in mind of another I was told, where ${ob.w && name(w, ob.w) ? name(w, ob.w) : WHO[ob.o]} ${THIRD(ob, w) ?? DID[ob.c] ?? ob.c}`); } }
   if (V.ant > 0.4) { const nx = Object.entries(w.plots ?? {}).filter(([k]) => k.startsWith(`${t.shape}>`)).sort((x, y) => y[1].n - x[1].n)[0]; if (nx) { const c = nx[0].slice(t.shape.length + 1).split('>')[0]!; tail.push(`In some tellings it goes on, to ${c === 'loss' ? 'another death' : c === 'hardship' ? 'a hard season' : c === 'birth' ? 'a child' : `what is called ${c}`}, and I look for it`); } }
-  if (V.refl > 0.4) tail.push(t.told > 0 ? `I have told it ${times(t.told)}, and each time I find I mean something by it` : (t.mem ?? []).some(x => x.k === 'r') ? 'It comes back to me whenever something like it happens' : 'I have gone over it more than it needs');
+  if (V.refl > 0.4) tail.push(t.told > 0 ? `I have told it ${times(t.told)}` : (t.mem ?? []).some(x => x.k === 'r') ? 'It comes back to me whenever something like it happens' : 'I have gone over it more than it needs');
   if (tellerBad) tail.push(`${src ? cap(src) : 'The one who told it'} is not one I would swear by`); else if (doubt && t.gen > 0) tail.push('I cannot say it was so');
   const moral = t.moral && (m.teach > 0.2 || V.opn < 0) ? ` ${MORAL[t.moral]}.` : '';
   return { kind: 'tale', w: 0.9 + 0.1 * Math.min(3, t.gen) + 0.05 * Math.min(4, t.merged), say: `${head ? head + ' ' : ''}${parts.join('. ')}.${moral}${tail.length ? ` ${tail.map(x => x + '.').join(' ')}` : ''}`, ask: doubt ? 'Have you heard it told so?' : 'Have you heard it told another way?', ids: [t.id] };
