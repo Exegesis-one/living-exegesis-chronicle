@@ -105,7 +105,7 @@ function occasion(w: NativeCivilization, a: NativePerson, mates: NativePerson[],
   const quarrel = mine.find(r => REL.has(r.cause)), grief = w.people.some(q => q.diedAt !== undefined && tick - q.diedAt < 240 && q.siteId === a.siteId && (w.affinity?.[`${a.id}>${q.id}`] ?? 0) > 0.3);
   const adults = mates.filter(q => !juvenile(q, tick)), hard = (a.load ?? 0) > 0.6 && mates.filter(q => (q.load ?? 0) > 0.6).length >= 2;
   const aff = (q: NativePerson) => w.affinity?.[`${a.id}>${q.id}`] ?? 0, near = [...adults].sort((x, y) => aff(y) - aff(x));
-  if (kids.length) { const kl = kids.map(k => (w.reactions ?? []).filter(r => r.who === k.id && tick - r.t < 1200).sort((x, y) => y.felt - x.felt)[0]?.cause).find(Boolean); if (u(w, 'rear', a.id, tick) < 0.5) return { occ: 'rear', str: 0.9, mot: ['teach'], to: kids.slice(0, 2), ...(kl ? { cause: kl } : {}) }; }
+  if (kids.length) { const kl = kids.map(k => (w.reactions ?? []).filter(r => r.who === k.id && tick - r.t < 1200).sort((x, y) => y.felt - x.felt)[0]?.cause).find(Boolean); if (u(w, 'rear', a.id, tick) < (kl ? 0.35 : 0.12)) return { occ: 'rear', str: 0.9, mot: ['teach'], to: kids.slice(0, 2), ...(kl ? { cause: kl } : {}) }; }
   if (grief) return { occ: 'grief', str: 1, mot: ['bond', 'teach'], to: near.slice(0, 2), cause: 'loss' };
   if (quarrel && near.length > 1) return { occ: 'quarrel', str: 0.8, mot: ['persuade'], to: near.filter(q => q.id !== quarrel.ref).slice(0, 1), cause: quarrel.cause };
   if (adults.length >= 6 && u(w, 'crowd', a.id, tick) < 0.35) return { occ: 'crowd', str: 0.6, mot: ['impress'], to: adults.slice(0, 5) };
@@ -130,9 +130,9 @@ export function stepTales(w: NativeCivilization, tick: number) {
       if ((b.tales ?? []).some(x => x.id === tale.id && x.from === a.id)) continue;
       // reception: trust in the teller, how new it is, and how it speaks to what the hearer is living
       const novel = (b.tales ?? []).some(x => x.of === tale.of && x.beats[0]?.c === tale.beats[0]?.c) ? 0.2 : 1, res = resonance(tale, living(w, b, tick)), trust = trustIn(w, b.id, a.id), open = lensOf(w, b).openness;
-      const r = c01(0.15 + 0.3 * trust + 0.25 * novel + 0.3 * res + 0.15 * open + 0.2 * (w.affinity?.[`${b.id}>${a.id}`] ?? 0) - 0.15);
+      const r = c01(0.45 * trust + 0.25 * novel + 0.35 * res + 0.2 * open + 0.3 * (w.affinity?.[`${b.id}>${a.id}`] ?? 0) - 0.3);
       const s = c01((0.2 + 0.35 * r + 0.3 * res + 0.2 * (oc.str > 0.75 ? 1 : 0) + 0.15 * c01(b.load ?? 0)) * Math.pow(att, 0.5) * (juvenile(b, tick) && oc.occ === 'rear' ? 1.3 : 1));
-      if (r > 0.25) { const got = retell(w, a, b, tale, ms, tick, s); note(got, { k: 'h', t: tick, who: a.id, occ: oc.occ, s }); got.ch = 0.4 * s; hold(b, got); landed += r;
+      if (r > 0.3) { const got = retell(w, a, b, tale, ms, tick, s); note(got, { k: 'h', t: tick, who: a.id, occ: oc.occ, s }); got.ch = 0.4 * s; hold(b, got); landed += r;
         // what a tale leaves in one who has taken it in: a warning leaves some watchfulness, a keeping some steadiness
         if (s > 0.4 && b.film) { const f = b.film as Record<string, number>, k = got.moral === 'warn' ? 'anticipation' : 'security'; f[k] = Math.max(-1, Math.min(1, (f[k] ?? 0) + (got.moral === 'warn' ? 0.02 : 0.015) * s)); } }
       if (log.length < TALES.LOG) log.push([tick, a.id, b.id, tale.id, ms.map(k => k[0]).join(''), tale.gen + 1, oc.occ, Math.round(r * 100) / 100]);
