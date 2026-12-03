@@ -101,10 +101,10 @@
   },
   {
    "seed": 34,
-   "ticks": 8192,
-   "people": 363,
+   "ticks": 10240,
+   "people": 483,
    "file": "seed-34.world",
-   "sizeBytes": 20748928
+   "sizeBytes": 26784789
   },
   {
    "seed": 35,
