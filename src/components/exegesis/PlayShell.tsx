@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Clock3, Moon, Pause, Play, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Clock3, Moon, Pause, Play, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NativeCivilization } from '@/lib/native-civilization';
 import type { Folk, Stand } from '@/lib/places-of';
 import { settlementOpening } from '@/lib/settlement-opening';
 import { hostAdvance, hostOnSaveFailed } from '@/lib/world-host';
-import { parsePlayNotes, playNotebookKey, rememberPlayNote, type PlayNote } from '@/lib/play-notebook';
+import { leadsFromNote, parsePlayNotes, parsePlayRapport, playNotebookKey, playRapportKey, rememberPlayNote, rememberPlayRapport, type PlayDisclosure, type PlayNote, type PlayRapport } from '@/lib/play-notebook';
 import { observeScene, type PlayObservation } from '@/lib/play-observation';
 import { ticksFor } from '@/lib/play-rules';
 import type { ExplorationState } from '@/lib/player-navigation';
@@ -15,6 +15,9 @@ import { PlayConversation } from './PlayConversation';
 
 const readNotes = (seed: number): PlayNote[] => {
   try { return parsePlayNotes(localStorage.getItem(playNotebookKey(seed))); } catch { return []; }
+};
+const readRapport = (seed: number): PlayRapport => {
+  try { return parsePlayRapport(localStorage.getItem(playRapportKey(seed))); } catch { return {}; }
 };
 
 /** The light copy opens immediately. When its full recorded world arrives it
@@ -38,18 +41,23 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
   const stands = world.lite ? initialStands : places.stands, folk = world.lite ? initialFolk : places.folk;
   const exploration = useRef<ExplorationState | null>(null);
   const [paused, setPaused] = useState(false), [pane, setPane] = useState<'menu' | 'notebook'>('menu');
-  const [met, setMet] = useState<string | null>(null), [inspected, setInspected] = useState<PlayObservation | null>(null), [notice, setNotice] = useState('');
+  const [met, setMet] = useState<string | null>(null), [inquiry, setInquiry] = useState<{ personId: string; eventId: string } | null>(null);
+  const [inspected, setInspected] = useState<PlayObservation | null>(null), [notice, setNotice] = useState('');
   const [notes, setNotes] = useState<PlayNote[]>([]), loaded = useRef<number | null>(null);
+  const [rapport, setRapport] = useState<PlayRapport>({}), loadedRapport = useRef<number | null>(null), rapportRef = useRef<PlayRapport>({});
   const [busy, setBusy] = useState<'rest' | 'sleep' | null>(null), [message, setMessage] = useState(''), [saveError, setSaveError] = useState('');
   const person = met ? world.people.find(p => p.id === met && p.diedAt === undefined) : undefined;
   const activity = busy ?? (paused ? 'pause' : person || inspected || notice ? 'talk' : 'walk');
 
-  useEffect(() => { loaded.current = seed; setNotes(readNotes(seed)); }, [seed]);
+  useEffect(() => {
+    loaded.current = seed; setNotes(readNotes(seed));
+    const saved = readRapport(seed); loadedRapport.current = seed; rapportRef.current = saved; setRapport(saved);
+  }, [seed]);
   useEffect(() => hostOnSaveFailed(() => setSaveError('The new history could not be saved. Your previous history is unchanged.')), []);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || busy) return;
-      if (met) { setMet(null); return; }
+      if (met) { setMet(null); setInquiry(null); return; }
       if (inspected || notice) { setInspected(null); setNotice(''); return; }
       setPaused(old => !old); setPane('menu');
     };
@@ -63,6 +71,14 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
       try { localStorage.setItem(playNotebookKey(seed), JSON.stringify(next)); } catch { /* this session still retains it */ }
       return next;
     });
+  }, [seed]);
+
+  const onRapport = useCallback((personId: string, topicId: string, level: PlayDisclosure) => {
+    const base = loadedRapport.current === seed ? rapportRef.current : readRapport(seed);
+    const next = rememberPlayRapport(base, personId, topicId, level);
+    loadedRapport.current = seed; rapportRef.current = next; setRapport(next);
+    try { localStorage.setItem(playRapportKey(seed), JSON.stringify(next)); }
+    catch { setSaveError('The conversation impression could not be saved. It will last only for this session.'); }
   }, [seed]);
 
   const onObject = useCallback((id: string) => {
@@ -90,16 +106,18 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
 
   useEffect(() => { if (pending && !world.lite && !busy) { const k = pending; setPending(null); void passTime(k); } }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const closeInformation = () => { setMet(null); setInspected(null); setNotice(''); };
+  const closeInformation = () => { setMet(null); setInquiry(null); setInspected(null); setNotice(''); };
   return <main className="fixed inset-0 h-svh w-full overflow-hidden bg-background" data-play-screen data-play-activity={activity}>
     <TerritoryView full seed={seed} map={map} world={world} tx={tx} ty={ty} stands={stands} folk={folk}
-      onPerson={id => { setInspected(null); setNotice(''); setMet(id); }} onInquire={onObject}
+      onPerson={id => { setInspected(null); setNotice(''); setInquiry(null); setMet(id); }} onInquire={onObject}
       exploration={exploration} paused={paused || !!busy} walkFirst onWalk={closeInformation} onBack={() => {}} />
     {world.lite && pending && <p role="status" className="play-record-loading">Gathering the world’s recorded histories…</p>}
     <button type="button" aria-label="Pause" className="play-pause-button" disabled={!!busy}
       onClick={() => { closeInformation(); setPaused(true); setPane('menu'); }}><Pause /> Pause</button>
 
-    {person && !paused && <PlayConversation key={person.id} world={world} person={person} onClose={() => setMet(null)} onNote={onNote} />}
+    {person && !paused && <PlayConversation key={`${person.id}:${inquiry?.eventId ?? ''}`} world={world} person={person}
+      initialTarget={inquiry?.personId === person.id ? inquiry.eventId : undefined} rapport={rapport[person.id]}
+      onClose={closeInformation} onNote={onNote} onRapport={onRapport} />}
     {inspected && !paused && <section role="dialog" aria-modal="true" aria-label={inspected.title} className="play-encounter">
       <header className="play-encounter-heading"><h2>{inspected.title}</h2><Button variant="ghost" size="icon" aria-label="Close inspection" onClick={() => setInspected(null)}><X /></Button></header>
       <p className="play-speech">{inspected.text}</p><p className="play-note-status">Recorded at tick {inspected.tick}. Kept in your notebook.</p>
@@ -125,6 +143,13 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
           <div className="play-notebook-heading"><div><p className="play-eyebrow">Only what you have met</p><h1>Notebook</h1></div><span>{notes.length}</span></div>
           {notes.length ? <ol className="play-notebook-list">{notes.slice().reverse().map(note => <li key={note.id}>
             <h2>{note.title}</h2><p>{note.text}</p><span>{note.kind === 'person' ? 'Heard' : 'Inspected'} · tick {note.tick}</span>
+            {leadsFromNote(world, note).length > 0 && <div className="play-note-leads" aria-label="People to ask">
+              <span>Follow this account</span>
+              {leadsFromNote(world, note).map(lead => <Button key={lead.id} variant="link" className="h-auto whitespace-normal px-0 text-left"
+                onClick={() => { setPaused(false); setPane('menu'); setMet(lead.targetId); setInquiry({ personId: lead.targetId, eventId: lead.eventId }); }}>
+                <ArrowUpRight /> {lead.question}
+              </Button>)}
+            </div>}
           </li>)}</ol> : <p className="play-empty-notebook">Nothing yet. Speak to someone or inspect an object in the world.</p>}
           <Button variant="outline" onClick={() => setPane('menu')}>Back to pause menu</Button>
         </>}

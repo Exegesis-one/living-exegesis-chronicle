@@ -19,13 +19,19 @@ export interface WordAccount {
   story: string[];
 }
 const KIND: Record<string, string> = { name: 'a name', life: 'a living thing', ground: 'a feature of the ground', tool: 'a tool', body: 'a part of the body' };
-const idx = new WeakMap<object, Map<string, NativeReceipt>>();
-const epOf = (w: NativeCivilization, id: string) => { let m = idx.get(w.episodes); if (!m) { m = new Map(w.episodes.map(e => [e.id, e])); idx.set(w.episodes, m); } return m.get(id); };
+const idx = new WeakMap<object, { size: number; byId: Map<string, NativeReceipt> }>();
+export function receiptOf(w: NativeCivilization, id: string) {
+  let m = idx.get(w.episodes);
+  if (!m || m.size > w.episodes.length) { m = { size: 0, byId: new Map() }; idx.set(w.episodes, m); }
+  for (let i = m.size; i < w.episodes.length; i++) m.byId.set(w.episodes[i]!.id, w.episodes[i]!);
+  m.size = w.episodes.length;
+  return m.byId.get(id);
+}
 const nameOf = (w: NativeCivilization, id?: string) => (id && w.people.find(p => p.id === id)?.name) || (id ? id.replace('person:born:', '#') : 'someone');
 
 export function wordAccount(w: NativeCivilization, p: NativePerson, ref: string): WordAccount | undefined {
   const k = p.known?.[ref]; if (!k) return;
-  const form = glossForm(k.form), ep = epOf(w, k.receiptId), by = ep && (ep.actor === p.id || ep.listener === p.id) ? (ep.actor === p.id ? ep.listener : ep.actor) : ep?.actor;
+  const form = glossForm(k.form), ep = receiptOf(w, k.receiptId), by = ep && (ep.actor === p.id || ep.listener === p.id) ? (ep.actor === p.id ? ep.listener : ep.actor) : ep?.actor;
   const led = p.ledger?.[ref], kind = KIND[ref.split(':')[0] ?? ''] ?? 'a thing';
   const site = ep?.siteId ?? ep?.visitSiteId;
   const took = !!ep && (ep.actor === p.id || ep.listener === p.id), first: WordAccount['first'] = { how: k.heard ? 'told' : took ? 'met' : ep ? 'passed on' : 'unrecorded', ...(by ? { by } : {}), ...(ep ? { tick: ep.tick } : {}), ...(site ? { site } : {}) };

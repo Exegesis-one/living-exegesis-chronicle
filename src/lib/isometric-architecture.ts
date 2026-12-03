@@ -47,7 +47,15 @@ export function buildingPlan(shelter: Shelter, features: readonly string[], grou
 function wash(ctx: CanvasRenderingContext2D, shape: Path2D, x: number, y: number, w: number, h: number, base: string, p: BuildingPalette) {
   const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
   addTokenStops(gradient, base, p.paper, p.ink);
-  ctx.fillStyle = gradient; ctx.fill(shape); ctx.strokeStyle = p.ink; ctx.stroke(shape);
+  ctx.fillStyle = gradient; ctx.fill(shape);
+  if (w > 8 && h > 9) {
+    const band = Math.min(5, Math.max(1.5, h * .12));
+    ctx.save(); ctx.clip(shape);
+    ctx.globalAlpha = .3; ctx.fillStyle = p.paper; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * .68, y); ctx.lineTo(x + w * .55, y + band); ctx.lineTo(x, y + band * 1.35); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = .16; ctx.fillStyle = p.ink; ctx.fillRect(x, y + h - band, w, band);
+    ctx.restore();
+  }
+  ctx.strokeStyle = p.ink; ctx.stroke(shape);
 }
 function courses(ctx: CanvasRenderingContext2D, face: Path2D, x: number, y: number, w: number, h: number, p: BuildingPalette, key: string) {
   ctx.save(); ctx.clip(face);
@@ -66,6 +74,11 @@ function courses(ctx: CanvasRenderingContext2D, face: Path2D, x: number, y: numb
 function roofSheet(ctx: CanvasRenderingContext2D, shape: Path2D, x: number, y: number, w: number, h: number, pigment: string, p: BuildingPalette, woven: boolean) {
   wash(ctx, shape, x, y, w, h, pigment, p);
   ctx.save(); ctx.clip(shape);
+  ctx.globalAlpha = .24; ctx.fillStyle = p.paper;
+  ctx.fill(path([[x + 2, y + h * .72], [x + w * .24, y + h * .1], [x + w * .39, y + h * .1], [x + w * .18, y + h * .72]]));
+  ctx.globalAlpha = .58; ctx.strokeStyle = p.paper; ctx.lineWidth = 1.2;
+  line(ctx, [[x + 2, y + h * .68], [x + w * .22, y + h * .08]]);
+  ctx.globalAlpha = 1;
   for (let r = 0; r < Math.ceil(h / 5); r++) {
     const ry = y + r * 5;
     ctx.strokeStyle = `color-mix(in srgb, ${p.ink} 35%, ${pigment})`; ctx.lineWidth = .9;

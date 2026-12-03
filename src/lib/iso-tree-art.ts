@@ -16,8 +16,23 @@ export function paintPlant(ctx: CanvasRenderingContext2D, kind: 'tree' | 'bush' 
     ctx.fillStyle = rgb(wood, .5); ctx.beginPath(); ctx.moveTo(x + tw * .1, y); ctx.lineTo(x + tw * .15, top); ctx.lineTo(x + tw * .6, top); ctx.lineTo(x + tw * 1.3, y); ctx.closePath(); ctx.fill();
   }
   const n = tall ? 5 : 4, lobes = Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + r('o') * 2; return { cx: x + Math.cos(a) * R * .55 * (i ? 1 : 0), cy: top - R * (tall ? .85 : .55) + Math.sin(a) * R * .35 * (i ? 1 : 0) - (i === n - 1 ? R * .25 : 0), rr: R * (i ? .62 + r('r' + i) * .12 : .85) }; });
-  for (const [k, dx, dy] of [[.58, 1.6, 2], [.88, 0, 0]] as const) { ctx.fillStyle = rgb(col, k); for (const l of lobes) { ctx.beginPath(); ctx.arc(l.cx + dx, l.cy + dy, l.rr, 0, Math.PI * 2); ctx.fill(); } }
+  ctx.fillStyle = rgb(col, .58);
+  for (const l of lobes) { ctx.beginPath(); ctx.arc(l.cx + 1.6, l.cy + 2, l.rr, 0, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = rgb(col, .34); ctx.lineWidth = Math.max(.8, s);
+  for (const l of lobes) { ctx.beginPath(); ctx.arc(l.cx + 1.6, l.cy + 2, l.rr, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = rgb(col, .88);
+  for (const l of lobes) { ctx.beginPath(); ctx.arc(l.cx, l.cy, l.rr, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = rgb(col, 1.28); for (const l of lobes) { ctx.beginPath(); ctx.arc(l.cx - l.rr * .22, l.cy - l.rr * .25, l.rr * .62, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = rgb(col, 1.5); for (let i = 0; i < 5; i++) { const l = lobes[i % n]!; ctx.beginPath(); ctx.arc(l.cx - l.rr * (.1 + r('h' + i) * .5), l.cy - l.rr * (.3 + r('v' + i) * .4), 1.6 * s + .8, 0, Math.PI * 2); ctx.fill(); }
+  const canopy = new Path2D();
+  for (const l of lobes) { canopy.moveTo(l.cx + l.rr, l.cy); canopy.arc(l.cx, l.cy, l.rr, 0, Math.PI * 2); }
+  ctx.save(); ctx.clip(canopy);
+  const sheen = ctx.createLinearGradient(x - R, top - R, x + R, top + R);
+  sheen.addColorStop(0, 'rgb(255 255 255 / .3)'); sheen.addColorStop(.38, 'transparent'); sheen.addColorStop(1, 'rgb(0 0 0 / .2)');
+  ctx.fillStyle = sheen; ctx.fillRect(x - R, top - R * 1.5, R * 2, R * 2.8);
+  const crown = lobes[0]!;
+  ctx.strokeStyle = 'rgb(255 255 255 / .82)'; ctx.globalAlpha = .68; ctx.lineWidth = Math.max(.9, s * 1.1); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(crown.cx - crown.rr * .14, crown.cy - crown.rr * .12, crown.rr * .5, crown.rr * .24, -.35, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }

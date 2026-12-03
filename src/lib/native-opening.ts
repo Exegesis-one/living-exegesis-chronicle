@@ -1,40 +1,84 @@
-// How a person starts when someone they do not know sits down with them. Nobody opens with the work. They first feel the other out: a question about the stranger,
-// or about the day, to see whether there is anyone to talk to. Then, if it seems there is, they say what is on their mind, and what that is comes from their
-// own state: someone they have taken to (and would like spoken well of), someone they want kept away from, a taste they have come to have, or a food they have
-// grown fond of. It ends on a question that is the test: will the stranger answer. Only those who cannot read another person (little sharpness of sense and
-// little turning back on themselves) skip it and go straight to what they know. Every clause is read from the record (affinity, bonds, failed contacts, the
-// taste and sendings of native-taste.ts, the ledger, the site's ecology); a clause is said only if the record has it.
+// The first opener comes from the resident's bounded, source-backed attention.
+// Later accounts are read-time projections from lived biography and testimony.
 import type { AccountSegment, NativeCivilization, NativePerson } from './native-civilization';
 import { hash, rng } from './library';
 import { lensOf } from './native-inner';
 import { needOf } from './native-motive';
 import { cravingOf, DIMS, DIM_WORD, supplyOf } from './native-taste';
 import { thingName } from './native-voice';
-import { plainThing } from './native-civilization';
-import { livedOpening, wantSpeech, linkedSpeech } from './native-lived-speech';
+import { nativeConcepts, plainThing } from './native-civilization';
+import { livedOpening, linkedSpeech, ownContacts, contactSpeech } from './native-lived-speech';
 import { heritageOf } from './native-heritage';
 import { chaptersOf } from './native-biography';
 import { pursuitsOf } from './native-pursuit';
+import { worthOf } from './native-ledger';
 
-export interface Opening { /** The feeling-out: a question to the stranger, said first on its own. */ probe: AccountSegment[]; /** What is on their mind, said once the stranger has answered. */ segments: AccountSegment[]; /** who or what the question is about, so a reply can follow */ about?: string; topic: 'lived' | 'person-warm' | 'person-sore' | 'taste' | 'food' | 'none'; skipped: boolean }
+export interface Opening { /** The feeling-out: a question to the stranger, said first on its own. */ probe: AccountSegment[]; /** What is on their mind, said once the stranger has answered. */ segments: AccountSegment[]; /** who or what the question is about, so a reply can follow */ about?: string; sourceIds?: string[]; topic: 'lived' | 'person-warm' | 'person-sore' | 'taste' | 'food' | 'none'; skipped: boolean }
+export interface AttentionCandidate { id: string; basin: 'focus' | 'local' | 'encounter'; score: number; segments: AccountSegment[]; sourceIds: string[] }
 const aff = (w: NativeCivilization, a: string, b: string) => w.affinity?.[`${a}>${b}`] ?? 0;
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const LIFE_HORIZON = 5;
+
+/** A bounded, source-backed horizon; only a resident's own attention, local experience, and held contacts enter it. */
+export function attentionHorizon(w: NativeCivilization, p: NativePerson): AttentionCandidate[] {
+  const candidates: AttentionCandidate[] = [], concepts = nativeConcepts(w);
+  const add = (basin: AttentionCandidate['basin'], id: string, score: number, speech: { segments: AccountSegment[]; sourceIds: string[] }) => {
+    if (score > 0) candidates.push({ id, basin, score, segments: speech.segments, sourceIds: speech.sourceIds });
+  };
+  const active = (id: string) => w.descent.radiation.nodes.some(n => n.id === id && n.extinctAt === undefined);
+  const focus = p.interest;
+  if (focus?.kind === 'concept' && concepts.has(focus.ref) && active(focus.ref)) {
+    const word = thingName(w, p, focus.ref), text = `I keep coming back to ${word}; it has held my attention for a while now.`;
+    add('focus', focus.ref, 2 + Math.min(1, focus.depth), linkedSpeech(w, text, [focus.ref], [{ text: word, target: focus.ref }]));
+  }
+  const local = Object.entries(p.ledger ?? {}).filter(([id, seen]) =>
+    id.startsWith('life:') && seen.n > 0 && seen.t1 <= w.ticks && concepts.has(id) && active(id))
+    .map(([id, seen]) => {
+      const placeId = Object.entries(seen.at).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const place = w.sites.find(s => s.id === placeId);
+      const word = thingName(w, p, id);
+      const where = place ? ` at ${place.name}` : ' here';
+      const first = seen.work > 1 ? `I keep returning to ${word}${where}.` : seen.work === 1 ? `I worked with ${word}${where}.` : `I have met ${word}${where} ${times(seen.n)}.`;
+      const result = seen.work > 0
+        ? seen.ok === seen.work ? 'The work has held each time.'
+          : seen.ok > 0 ? 'Some days it holds; some it does not.'
+            : 'I have not yet made it hold.'
+        : seen.fed > 0 ? 'It has fed me when I needed it.'
+          : 'I have not worked with it myself.';
+      const speech = linkedSpeech(w, `${first} ${result}`, [id], [{ text: word, target: id }, ...(place ? [{ text: place.name, target: place.ecologyId }] : [])]);
+      const age = Math.max(0, w.ticks - seen.t1);
+      const pursuit = p.pursuit && seen.work > 0 ? 0.25 : 0;
+      return { id, basin: 'local' as const, score: worthOf(p, id) + 0.6 / (1 + age / 960) + pursuit, segments: speech.segments, sourceIds: speech.sourceIds };
+    }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 2);
+  candidates.push(...local);
+  const held = new Set(p.stories.filter(s => s.kind === 'witnessed').map(s => s.episodeId));
+  const contacts = ownContacts(w, p).filter(e => held.has(e.id) && e.success && e.tick <= w.ticks)
+    .sort((a, b) => b.tick - a.tick || a.id.localeCompare(b.id)).slice(0, 2);
+  for (const event of contacts) {
+    const age = Math.max(0, w.ticks - event.tick);
+    add('encounter', event.id, 0.8 + 0.8 / (1 + age / 960), contactSpeech(w, p, event));
+  }
+  return candidates.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, LIFE_HORIZON);
+}
 
 /** Someone who cannot feel another person out goes straight to what they know. */
 export function awkward(w: NativeCivilization, p: NativePerson): boolean { const l = lensOf(w, p); return (l['reflexivity'] + l['acuity']) / 2 < 0.28; }
 
 export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): Opening {
-  // What she most wants to get across to you now comes first (her need, desires, mood, kin); asking again moves on to what she has to tell.
   const raw = Math.max(0, Math.floor(variant));
-  if (raw === 0) { const want = wantSpeech(w, p); const about = want.segments.find(s => s.target)?.target; return { probe: [], segments: want.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
+  if (raw === 0) {
+    const attention = attentionHorizon(w, p)[0];
+    if (attention) return { probe: [], segments: attention.segments, sourceIds: attention.sourceIds, topic: 'lived', skipped: false };
+    return { probe: [], segments: [], topic: 'none', skipped: true };
+  }
   // Then her life in order, childhood first (native-biography.ts), then what reached her of those before her (native-heritage.ts), then her ordinary tellings.
   const life = [...chaptersOf(w, p), ...pursuitsOf(w, p).slice(0, 1).flatMap(x => x.lineage ? [x.lineage] : [])], past = heritageOf(w, p);
-  if (raw >= 1 && raw <= life.length) { const c = life[raw - 1]!, sp = linkedSpeech(w, c.text, c.ids), about = c.who ?? sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
-  if (raw - life.length >= 1 && raw - life.length <= past.length) { const h = past[raw - life.length - 1]!, sp = linkedSpeech(w, h.text, h.ids), about = sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false }; }
+  if (raw >= 1 && raw <= life.length) { const c = life[raw - 1]!, sp = linkedSpeech(w, c.text, c.ids), about = c.who ?? sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), sourceIds: sp.sourceIds, topic: 'lived', skipped: false }; }
+  if (raw - life.length >= 1 && raw - life.length <= past.length) { const h = past[raw - life.length - 1]!, sp = linkedSpeech(w, h.text, h.ids), about = sp.segments.find(x => x.target)?.target; return { probe: [], segments: sp.segments, ...(about ? { about } : {}), sourceIds: sp.sourceIds, topic: 'lived', skipped: false }; }
   const lived = livedOpening(w, p, Math.max(0, raw - 1 - life.length - past.length));
   if (lived) {
     const about = lived.segments.find(s => s.target)?.target;
-    return { probe: [], segments: lived.segments, ...(about ? { about } : {}), topic: 'lived', skipped: false };
+    return { probe: [], segments: lived.segments, ...(about ? { about } : {}), sourceIds: lived.sourceIds, topic: 'lived', skipped: false };
   }
   const r = rng(hash(`${w.descent.seed}:${p.id}:opening:${Math.max(0, Math.floor(variant))}`)), pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
   const segs: AccountSegment[] = [], add = (t: string, target?: string) => segs.push(target ? { text: t, target } : { text: t });

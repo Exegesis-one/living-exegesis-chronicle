@@ -15,6 +15,7 @@ import { readingOf, canonOf, bump, sameDev, textId, type CodexText, type LineDev
 import { note } from './native-log';
 import { willOf, resentOf } from './native-psyche';
 import { slight } from './native-grievance';
+import { recordReasonAct } from './native-reasons';
 
 import { lawKept } from './native-keeps';
 export const LOGIC = ['defer', 'cite', 'count'] as const, RHETORIC = ['tell', 'ethos', 'pathos', 'coalition'] as const, MOVES = [...LOGIC, ...RHETORIC] as const;
@@ -116,6 +117,7 @@ function justify(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Cod
 /** Settle one disputed line between two readers; false if they could not. */
 export function settle(w: NativeCivilization, a: NativePerson, b: NativePerson, t: CodexText, i: number, r: () => number): boolean {
   const ga = repertoire(a), gb = repertoire(b), la = lensOf(w, a), law = lawKey(w, a, b, t);
+  const before = JSON.stringify(readingOf(b, t.id)[i] ?? null), topic = { kind: 'concept' as const, ref: `text:${t.id}:${i}` };
   const will = willOf(w, a), bias = (m: string) => m.split('+').some(isRhetoric) ? 0.8 + 0.6 * will : 1.2 - 0.6 * will;
   const own = Object.keys(ga).sort((x, y) => rate(ga[y]) * bias(y) * (0.9 + 0.2 * r()) - rate(ga[x]) * bias(x) * (0.9 + 0.2 * r()))[0];
   let key = law ?? own, excused: Justification | undefined;
@@ -138,6 +140,9 @@ export function settle(w: NativeCivilization, a: NativePerson, b: NativePerson, 
     if (alt && alt.length && !alt.includes('+') && !key.includes('+')) { ok = run(w, alt, a, b, t, i, r); if (ok) { used = `${key}+${alt}`; if (!ga[used]) game(w, a, used, 0, 0); } } }
   const usedRhet = used.split('+').some(isRhetoric);
   for (const p of usedRhet ? [a] : [a, b]) game(w, p, used, 1, ok ? 1 : 0);
+  recordReasonAct(w, a.id, b.id, 'challenge', topic, [t.id], w.ticks, 0.65);
+  recordReasonAct(w, a.id, b.id, excused === 'precedent' ? 'counterexample' : 'reason', topic, [t.id], w.ticks, ok ? 0.75 : 0.45);
+  if (ok && before !== JSON.stringify(readingOf(b, t.id)[i] ?? null)) recordReasonAct(w, b.id, a.id, 'revision', topic, [t.id], w.ticks, 0.8);
   // Logic is agreed on, so the other holds it too; a persuaded hearer may take the trick up.
   if (ok) for (const k of used.split('+')) if (!gb[k] && (!isRhetoric(k) || r() < 0.3 * lb.openness)) game(w, b, k, 0, 0);
   if (law) for (const x of w.rules ?? []) if (x.move === law && !x.until && x.siteId === a.siteId) { x.uses++; if (ok && !excused) x.ok++; }

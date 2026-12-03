@@ -35,8 +35,8 @@ export function stepDread(w: NativeCivilization, tick: number) {
     if (p.bent === undefined) { const t = traitsOf(w, p); p.bent = t.bent; p.timid = t.timid; }
     const near = dead.filter(q => q.siteId === p.siteId && q.diedAt! > (p.seenAt ?? 0)); // each death counted once, when she first takes it in
     let s = 0; for (const q of near) s += DREAD.WITNESS + (p.parentIds?.includes(q.id) || q.parentIds?.includes(p.id) ? DREAD.KIN : 0);
-    p.seenAt = Math.max(p.seenAt ?? 0, ...near.map(q => q.diedAt!)); p.seen = (p.seen ?? 0) * DREAD.DECAY + s;
-    p.dread = c01(DREAD.BASE + DREAD.TIMID * (p.timid ?? 0) + p.seen + DREAD.SICK * (1 - (p.health ?? 1)) * (1 + 0.5 * (p.timid ?? 0)));
+    p.seenAt = Math.max(p.seenAt ?? 0, ...near.map(q => q.diedAt!)); p.deathExposure = (p.deathExposure ?? 0) * DREAD.DECAY + s;
+    p.dread = c01(DREAD.BASE + DREAD.TIMID * (p.timid ?? 0) + p.deathExposure + DREAD.SICK * (1 - (p.health ?? 1)) * (1 + 0.5 * (p.timid ?? 0)));
   }
 }
 /** Her desires as she holds them: each scaled by her own bent, the budding want given to clones, and dread turned into wanting company, goods, standing and a line. */

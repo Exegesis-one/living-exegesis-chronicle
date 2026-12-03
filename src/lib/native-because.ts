@@ -11,14 +11,61 @@ const site = (w: NativeCivilization, id: string) => w.sites.find(s => s.id === i
 const yrs = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / 960); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
 const pick = <T,>(w: NativeCivilization, p: NativePerson, k: string, xs: T[]) => xs[hash(`${w.descent.seed}:${p.id}:${k}`) % xs.length]!;
 const parents = (w: NativeCivilization, p: NativePerson) => (p.parentIds ?? []).map(id => by(w, id)).filter((q): q is NativePerson => !!q);
+const kinOf = (p: NativePerson, q: NativePerson) => {
+  if (q.parentIds?.includes(p.id)) return 'my child';
+  if (p.parentIds?.includes(q.id)) return 'my parent';
+  if (p.parentIds?.some(id => q.parentIds?.includes(id))) return 'my sibling';
+  return '';
+};
+const names = (xs: string[]) => xs.length < 2 ? xs[0] ?? '' : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+const ESTATE_GROUND: Record<import('./native-property').Ground, string> = {
+  eldest: 'the eldest claimant', youngest: 'the youngest claimant', sameSex: 'someone of her sex',
+  mate: 'her mate', carer: 'the one who cared for her', household: 'her household',
+  commons: 'the living here', grave: 'the dead',
+};
 
 export function becauseOf(w: NativeCivilization, p: NativePerson, want: Want, other?: NativePerson): Because | undefined {
   const deeds = w.mores?.deeds ?? [], estates = w.property?.estates ?? [];
   if (want === 'food') {
     for (const q of parents(w, p)) {
       const e = estates.find(x => x.from === q.id); if (!e) continue;
-      const mine = e.heirs.find(h => h.id === p.id), heirs = e.heirs.map(h => by(w, h.id)?.name).filter((n): n is string => !!n && n !== p.name);
-      if (!mine) return { text: heirs.length ? `When ${q.name} died, what ${q.name} had laid by went to ${heirs[0]}, not to me` : `When ${q.name} died, what ${q.name} had laid by was put in the ground with ${q.name} and nothing came to me`, ids: [e.id, q.id] };
+      const mine = e.heirs.find(h => h.id === p.id), recipients = e.heirs.map(h => by(w, h.id)).filter((h): h is NativePerson => !!h && h.id !== p.id);
+      if (!mine) {
+        const kin = q.sex === 'female' ? 'my mother' : q.sex === 'male' ? 'my father' : 'my parent';
+        const remembered = new Set(p.stories.map(s => s.episodeId));
+        const shared = w.episodes.filter(x => remembered.has(x.id) && x.tick <= e.tick &&
+          ((x.actor === p.id && x.listener === q.id) || (x.listener === p.id && x.actor === q.id)))
+          .sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id));
+        const first = shared[0], last = shared.at(-1);
+        const history = first && last
+          ? shared.length > 1
+            ? ` Before then, ${q.name} and I worked together ${shared.length} times: our first effort ${first.success ? 'held' : 'came to nothing'}, and the last ${last.success ? 'held too' : 'went wrong'}.`
+            : ` I remember working with ${q.name}; it ${first.success ? 'went well' : 'came to nothing'}.`
+          : '';
+        const heirNames = recipients.map(h => {
+          const kin = kinOf(p, h);
+          return kin ? `${kin} ${h.name}` : h.name;
+        });
+        const destination = recipients.length
+          ? `went to ${names(heirNames)}, not to me`
+          : e.ground === 'grave'
+            ? `was laid with ${q.name}, and nothing came to me`
+            : e.ground === 'commons'
+              ? `was shared among the living at ${site(w, e.siteId)}, and nothing came to me`
+              : `went elsewhere, and nothing came to me`;
+        const grievance = e.contested?.includes(p.id)
+          ? recipients.map(person => ({
+            person,
+            event: (w.lifeEvents ?? []).find(x => x.personId === p.id && x.kind === 'grievance' && x.other === person.id && x.ref === e.id),
+          })).find(x => x.event && (p.grudge?.[x.person.id] ?? 0) > 0.005)
+          : undefined;
+        const dispute = grievance ? ` I still hold ${grievance.person.name} to that choice.` : '';
+        const text = `When ${kin} ${q.name} died ${yrs(w, e.tick)}, what ${q.name} had laid by ${destination}.` +
+          `${history} The custom here favored ${ESTATE_GROUND[e.ground]}.${dispute}`;
+        return { text, ids: [e.id, q.id, ...recipients.map(h => h.id), ...(first ? [first.id] : []),
+          ...(last && last.id !== first?.id ? [last.id] : []), ...(grievance?.event ? [grievance.event.id] : [])],
+          ...(recipients[0] ? { who: recipients[0] } : {}) };
+      }
       if (e.store < 0.8) return { text: `${q.name} left little when they died, and I had my share of little`, ids: [e.id, q.id] };
     }
     const stolen = deeds.filter(d => d.kind === 'steal' && d.victims.includes(p.id)).at(-1);

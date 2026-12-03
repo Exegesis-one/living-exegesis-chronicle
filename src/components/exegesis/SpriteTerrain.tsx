@@ -43,6 +43,13 @@ type Scene = { t: Territory; tiles: IsoTile[]; grid: Map<string, IsoTile>; layer
 const REACH = 70;
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const rgb = (c: readonly number[], k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(' ')})`;
+const PLAY_COVER_COLORS: Record<string, [number, number, number]> = {
+  sea: [30, 92, 139], ice: [202, 222, 215], tundra: [120, 151, 107], boreal: [30, 112, 63],
+  forest: [42, 137, 61], grass: [138, 190, 64], steppe: [183, 170, 75], shrub: [111, 154, 62],
+  savanna: [206, 156, 67], rainforest: [25, 110, 62], desert: [211, 151, 91], saltflat: [215, 207, 178],
+  rock: [76, 82, 100], alpine: [164, 181, 194], wetland: [32, 139, 145], barrens: [70, 62, 71],
+};
+const playStone = (color: readonly number[]) => [color[0]! * .62 + 12, color[1]! * .7 + 17, color[2]! * .82 + 31];
 const polygon = (pts: readonly (readonly number[])[]) => { const p = new Path2D(); pts.forEach((q, i) => { if (i) p.lineTo(q[0] ?? 0, q[1] ?? 0); else p.moveTo(q[0] ?? 0, q[1] ?? 0); }); p.closePath(); return p; };
 /** Block view on unless the address says blocks=0 (the older flat-topped view). */
 if (typeof location !== 'undefined') BLOCKS.on = !/[?&]blocks=0\b/.test(location.search);
@@ -146,7 +153,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
 
   useEffect(() => {
     if (!terrain) return;
-    const css = getComputedStyle(document.documentElement), token = (name: string) => css.getPropertyValue(name).trim();
+    const scope = cv.current?.closest('[data-play-screen]') ?? document.documentElement;
+    const css = getComputedStyle(scope), token = (name: string) => css.getPropertyValue(name).trim();
     const ink = token('--ink'), paper = token('--paper'), water = token('--toca-water'), deep = token('--indigo');
     const buildingPalette = { ink, paper, wall: token('--toca-wall'), wallShade: token('--toca-wall-shade'), wood: token('--toca-wood'), woodDark: token('--toca-wood-dark'), mustard: token('--toca-mustard'), teal: token('--toca-teal'), vermilion: token('--vermilion') };
     const propPalette = { ink, paper, wood: buildingPalette.wood, woodDark: buildingPalette.woodDark, stone: buildingPalette.wallShade, water, fire: token('--toca-fire'), mustard: buildingPalette.mustard };
@@ -174,11 +182,14 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       // lower, one solid south-facing wall of coursed stone. Display only.
       const L = BLOCKS.on ? BLOCK.lift : VIEW.lift, T = VIEW.tile, D = VIEW.depth;
       const z = q.z * layersShown.land, x0 = q.i * T, y0 = Math.round((q.j * D - z * L) / 3) * 3, x = x0 + T / 2, y = y0 + D / 2; // on the 3-pixel art grid, so every tile's pixels line up
-      const ownColor = COL[q.cover] ?? COL['rock'] ?? [120, 120, 120];
+      const coverColor = (cover: string) => walkFirst ? PLAY_COVER_COLORS[cover] ?? COL[cover] : COL[cover];
+      const ownColor = coverColor(q.cover) ?? COL['rock'] ?? [120, 120, 120];
       const at = (di: number, dj: number) => grid.get(`${q.i + di}:${q.j + dj}`);
       const neighbours = [q, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([di, dj]) => { const n = at(di ?? 0, dj ?? 0); return n && !Number.isFinite(n.water) && Math.abs(n.z - q.z) <= ISO.plateau ? [n] : []; })];
-      const color = ownColor.map((v, c) => Math.round((v * .65 + neighbours.reduce((s, n) => s + (COL[n.cover]?.[c] ?? v), 0) / neighbours.length * .35) / 8) * 8);
-      const mineral = world ? rockExpression(world.descent.pav, q.layer, q.river ? .8 : .2) : null, rock = (mineral?.color ?? color).map(v => Math.round(v / 8) * 8);
+      const color = ownColor.map((v, c) => Math.round((v * .65 + neighbours.reduce((s, n) => s + (coverColor(n.cover)?.[c] ?? v), 0) / neighbours.length * .35) / 8) * 8);
+      const mineral = world ? rockExpression(world.descent.pav, q.layer, q.river ? .8 : .2) : null;
+      const rockColor = mineral?.color ? walkFirst ? playStone(mineral.color) : mineral.color : color;
+      const rock = rockColor.map(v => Math.round(v / 8) * 8);
       const zOf = (n: IsoTile | undefined) => (n ? Math.max(n.z, Number.isFinite(n.water) ? n.water : -Infinity) : Math.min(-18, q.z)) * layersShown.land;
       const hasWater = Number.isFinite(q.water) && layersShown.water > 0;
       const liquid = hasWater ? Math.max(z, q.water * layersShown.land) : z, lift = Math.round((liquid - z) * L / 3) * 3, ly = y0 - lift;
@@ -218,10 +229,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           const blue = ctx.createLinearGradient(0, ly, 0, ly + D);
           blue.addColorStop(0, `color-mix(in srgb, ${water} 88%, ${paper})`); blue.addColorStop(1, `color-mix(in srgb, ${water} 70%, ${deep})`);
           ctx.globalAlpha = layersShown.water; ctx.fillStyle = blue; ctx.fillRect(x0 - 1, ly - 1, T + 2, D + 2);
+          ctx.fillStyle = 'rgb(255 255 255 / .12)'; ctx.fillRect(x0, ly, T, Math.max(2, D * .16));
           if (north > 0) { const sh = ctx.createLinearGradient(0, ly, 0, ly + D * .5); sh.addColorStop(0, `color-mix(in srgb, ${deep} 55%, transparent)`); sh.addColorStop(1, 'transparent'); ctx.fillStyle = sh; ctx.fillRect(x0, ly, T, D * .5); }
           for (let r = 0; r < (q.river ? 3 : 2); r++) {
-            const px = x0 + R(r + 70) * T, py = ly + R(r + 80) * D, len = 3 + R(r + 90) * 6;
-            ctx.strokeStyle = `color-mix(in srgb, ${paper} ${q.river ? 55 : 38}%, transparent)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px - len / 2, py); ctx.quadraticCurveTo(px, py - 1.5, px + len / 2, py); ctx.stroke();
+            const px = x0 + R(r + 70) * T, py = ly + R(r + 80) * D, len = 5 + R(r + 90) * 8;
+            ctx.strokeStyle = 'rgb(255 255 255 / .88)'; ctx.lineWidth = q.river ? 1.5 : 1.2; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(px - len / 2, py); ctx.quadraticCurveTo(px, py - 1.5, px + len / 2, py); ctx.stroke();
           }
           // Foam where water meets land.
           ctx.strokeStyle = `color-mix(in srgb, ${paper} 85%, ${water})`; ctx.lineWidth = 1.6;
@@ -261,6 +274,12 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
           if (R(77) > .86) { const fx = x0 + R(78) * T, fy2 = ly + R(79) * D; ctx.fillStyle = R(80) > .5 ? token('--vermilion') : paper; for (let p = 0; p < 4; p++) { ctx.beginPath(); ctx.arc(fx + Math.cos(p * 1.57) * 1.3, fy2 + Math.sin(p * 1.57) * 1.3, 1, 0, 7); ctx.fill(); } ctx.fillStyle = token('--toca-mustard'); ctx.beginPath(); ctx.arc(fx, fy2, .8, 0, 7); ctx.fill(); }
         } else {
           for (let b = 0; b < 3; b++) { const px = x0 + R(b + 20) * T, py = ly + R(b + 30) * D; ctx.fillStyle = rgb(rock, .6); ctx.beginPath(); ctx.ellipse(px + .6, py + .8, 2, 1.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = pigmentCss(rock, R(b + 60), .7); ctx.beginPath(); ctx.ellipse(px, py, 1.8, 1.1, 0, 0, 7); ctx.fill(); }
+        }
+        const glint = phaseOf(`${seed}:glint:${q.gx}:${q.gz}`) / 6.283;
+        if (soft && glint < .12) {
+          const px = x0 + T * (.2 + phaseOf(`${seed}:glint-x:${q.gx}:${q.gz}`) / 10.472), py = ly + D * (.2 + phaseOf(`${seed}:glint-y:${q.gx}:${q.gz}`) / 10.472);
+          ctx.globalAlpha = .48; ctx.strokeStyle = 'rgb(255 255 255 / .9)'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(px - 2, py); ctx.quadraticCurveTo(px, py - 1.3, px + 3, py); ctx.stroke(); ctx.globalAlpha = 1;
         }
         ctx.restore();
         // Turf lip overhanging a lower edge, plus side rims.
@@ -362,7 +381,8 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       const [x, y] = point(gx, gz), u = layersShown.settle * 1.18, plan = buildingPlan(stand.shelter, stand.features, grounds);
       const layer = map.layers[map.strata[stand.shelter.ty * map.w + stand.shelter.tx] ?? 0] ?? 'soil';
       const mineral = world ? rockExpression(world.descent.pav, layer, map.wet[stand.shelter.ty * map.w + stand.shelter.tx] ?? .3) : undefined;
-      const palette = { ...buildingPalette, ...(mineral ? { wall: rgb(mineral.color, 1.15), wallShade: rgb(mineral.color, .65) } : {}) };
+      const wallColor = mineral ? walkFirst ? playStone(mineral.color) : mineral.color : undefined;
+      const palette = { ...buildingPalette, ...(wallColor ? { wall: rgb(wallColor, 1.15), wallShade: rgb(wallColor, .65) } : {}) };
       // Recolour only substances actually recorded from a biological source,
       // never whatever happens to grow beside the building today.
       for (const source of world?.uses ?? []) {
@@ -451,12 +471,13 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       bakeCrop({ ...map }, seed, cx, cy, FRAME_SPAN).then(t => { if (cancelled) return; if (cache.scenes.has(keyOf(t))) { cache.busy = false; return; } drive(build(t, true), s => { cache.busy = false; aheadKey = ''; if (s) { cache.scenes.set(keyOf(t), s); while (cache.scenes.size > 4) cache.scenes.delete(cache.scenes.keys().next().value!); } }); }, () => { cache.busy = false; });
     };
     return () => { cancelled = true; window.clearTimeout(timer); aheadReq.current = null; if (aheadKey) { cache.asked.delete(aheadKey); cache.busy = false; } };
-  }, [terrain, world, stands, folk, stage, tx, ty, reveal, player]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [terrain, world, stands, folk, stage, tx, ty, reveal, player, walkFirst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const canvas = cv.current; if (!canvas || !size.w || !size.h) return; const ctx = canvas.getContext('2d'); if (!ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5); canvas.width = Math.round(size.w * dpr); canvas.height = Math.round(size.h * dpr);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)'), css = getComputedStyle(document.documentElement), ink = css.getPropertyValue('--ink').trim(), paper = css.getPropertyValue('--paper').trim(), water = css.getPropertyValue('--toca-water').trim(), vermilion = css.getPropertyValue('--vermilion').trim();
+    const scope = canvas.closest('[data-play-screen]') ?? document.documentElement;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)'), css = getComputedStyle(scope), ink = css.getPropertyValue('--ink').trim(), paper = css.getPropertyValue('--paper').trim(), water = css.getPropertyValue('--toca-water').trim(), vermilion = css.getPropertyValue('--vermilion').trim();
     let raf = 0, last = -Infinity, light: CanvasGradient | undefined;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (document.hidden || now - last < 1000 / 60 - 2) return; const dt = Math.min(.1, (now - (Number.isFinite(last) ? last : now - 16)) / 1000); last = now; // every frame the screen offers, up to 60 (a 30-frame gate on a 60 Hz screen skipped two frames in three)
@@ -564,11 +585,11 @@ export function SpriteTerrain({ map, world, seed: hint, tx, ty, stands, folk, pe
       ctx.restore();
       // Static screen-space light: warm sun from the upper left, cool dusk at the
       // lower right, so the whole scene reads as one lit diorama.
-      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = light ??= (() => { const g = ctx.createLinearGradient(0, 0, size.w, size.h); g.addColorStop(0, 'rgba(255,214,150,.55)'); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,60,140,.45)'); return g; })(); ctx.fillRect(0, 0, size.w, size.h); ctx.globalCompositeOperation = 'source-over';
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = light ??= (() => { const g = ctx.createLinearGradient(0, 0, size.w, size.h); g.addColorStop(0, walkFirst ? 'rgba(106,226,194,.35)' : 'rgba(255,214,150,.55)'); g.addColorStop(.55, 'rgba(255,255,255,0)'); g.addColorStop(1, walkFirst ? 'rgba(244,111,105,.27)' : 'rgba(40,60,140,.45)'); return g; })(); ctx.fillRect(0, 0, size.w, size.h); ctx.globalCompositeOperation = 'source-over';
       if (!ready) setReady(true);
     };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
-  }, [ready, size, tx, ty, reveal, paused, stage, frame.cx, frame.cy, map.w, map.h, player]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, size, tx, ty, reveal, paused, stage, frame.cx, frame.cy, map.w, map.h, player, walkFirst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const walkTo = (scenePoint: WorldPoint) => {
     const s = scene.current, p = player.current; if (!s || !p || !s.playerArt || reveal) return;

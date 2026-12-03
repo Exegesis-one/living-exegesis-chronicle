@@ -1,19 +1,21 @@
 // What a person says of the deeds and customs of her place, in her own position to them: she did it (kept it quiet, owned it, was shamed, shunned, made to put it right, put out), it was done to her, to her kin, she saw it or was told, or she was brought up under the custom it left.
 // Everything said is read off the record (the deed, its motive, how the place met it, whether it was kept quiet) and the person's own lens; nothing is invented about what happened.
-import type { NativeCivilization, NativePerson } from './native-civilization';
+import type { NativeCivilization, NativePerson, NativeReceipt } from './native-civilization';
 import { testimonyLens } from './native-testimony';
 import { hash } from './library';
 import { referentName } from './native-musing';
 import type { Deed, DeedKind, Norm } from './native-deeds';
 import { genealogyOf } from './native-genealogy';
 import { ruleOf } from './native-property';
-import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER, WANT_FRAME, WANT_HELD } from './native-idiom';
+import { MET_POOL, FELL_ME, FELL_KIN, SAW_OPEN, ren, negVp, turn, closes, CLOSE, NORM_FRAME, NORM_STRONG, NORM_WEAK, NORM_FORGOTTEN, NORM_INNER } from './native-idiom';
 import { CONCEPTS, conceptsOf, sayConcept, referentOf, nameOf as feelName, symbolOf, REL_WORDS, epithetFor, AXES, type Axis, type Concept } from './native-concepts';
 import { desiresOf, pullOf, DESIRES, type Desire } from './native-desire';
 import { craftLines } from './native-technique';
 import { say, frameOfDeed, frameOfNorm, type Spoken } from './native-clause';
+import { lensOf } from './native-inner';
+import { receiptOf } from './native-account';
 
-export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string; /** The same deed or custom said in her own words and build, with its gloss and free translation (native-clause.ts), when she has the words (SLOTS.on). */ spoken?: Spoken }
+export interface DeedAccount { id: string; role: 'doer' | 'hurt' | 'kin' | 'saw' | 'told' | 'raised' | 'put-out'; text: string; sourceIds?: string[]; sourceRefs?: string[]; sourceLinks?: { text: string; target: string }[]; desire?: Desire; /** The same deed or custom said in her own words and build, with its gloss and free translation (native-clause.ts), when she has the words (SLOTS.on). */ spoken?: Spoken }
 export const DO: Record<DeedKind, string> = { hoard: 'kept back stores others needed', skim: 'skimmed from what was held in common', raid: 'raided another people\'s stores', befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for the sickness', steal: 'took what another had stored', injure: 'struck another down' };
 export const NOT: Record<DeedKind, string> = { hoard: 'keep back stores others need', skim: 'skim from what is held in common', raid: 'raid another people\'s stores', befoul: 'foul the water', poison: 'put poison in anyone\'s food', infect: 'go among the well while sick', take: 'take another\'s mate', accuse: 'name one for sickness without knowing', steal: 'take what another has stored', injure: 'raise a hand against another' };
 export const WHY: Record<string, string> = { spite: 'out of spite', careless: 'out of carelessness', want: 'for want of a mate', illness: 'being ill', need: 'out of need', rank: 'to be above the rest' };
@@ -93,15 +95,95 @@ function inheritanceAccounts(w: NativeCivilization, p: NativePerson): DeedAccoun
   if (rule && rule.n >= 3 && !got && !passed) out.push({ id: `rule:${p.siteId}`, role: 'told', text: `At ${siteOf(w, p.siteId)} what a person leaves goes ${rule.label}. It was not decided; it is what was done each time, and so it is done. ${closing(w, p, r('rule'))}` });
   return out;
 }
-const WANT: Record<Desire, string> = { mate: 'a mate of my own', goods: 'more than I have', revenge: 'to pay back what was done to me', standing: 'to be above the rest', belong: 'to be among them and not put out' };
-/** What she wants most now, and what she has held back that has not gone away. */
+interface DesireMemory { receipt: NativeReceipt; partner: NativePerson; storyId: string }
+function desireMemories(w: NativeCivilization, p: NativePerson): DesireMemory[] {
+  const people = new Map(w.people.map(q => [q.id, q])), out: DesireMemory[] = [];
+  for (const story of p.stories) {
+    if (story.kind !== 'witnessed') continue;
+    const receipt = receiptOf(w, story.episodeId);
+    if (!receipt || (receipt.actor !== p.id && receipt.listener !== p.id) || receipt.tick > (p.diedAt ?? w.ticks)) continue;
+    const partner = people.get(receipt.actor === p.id ? receipt.listener : receipt.actor);
+    if (partner) out.push({ receipt, partner, storyId: story.id });
+  }
+  return out.sort((a, b) => a.receipt.tick - b.receipt.tick);
+}
+const contactOutcome = (e: NativeReceipt) => e.success ? e.outcome > 0 ? 'we came away with more laid by' : 'what we tried held' : e.outcome < 0 ? 'we came away with less than we had' : 'the work came to nothing';
+function contactTopic(w: NativeCivilization, p: NativePerson, e: NativeReceipt) {
+  const topic = referentName(w, p, e.referent, true, () => 0.5);
+  return topic.startsWith('something I could not') ? 'what we spoke of' : topic;
+}
+function memoryRank(w: NativeCivilization, p: NativePerson, m: DesireMemory, retention: number) {
+  const age = Math.max(0, w.ticks - m.receipt.tick), rehearsal = p.rehearsed?.[m.storyId] ?? 0;
+  return 0.4 * Math.log1p(rehearsal) + 0.3 * (m.receipt.success ? 1 : 0) + 0.3 * (1 - retention) / (1 + age / 1200);
+}
+/** A bounded read-time thread: a few held encounters stand for a long relationship history. */
+function contactThread(w: NativeCivilization, p: NativePerson, d: Desire, memories: DesireMemory[]) {
+  if (!memories.length) return undefined;
+  const L = lensOf(w, p), grouped = new Map<string, DesireMemory[]>();
+  const target = d === 'revenge' ? Object.entries(p.grudge ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
+  if (d === 'revenge' && !target) return undefined;
+  for (const memory of memories) {
+    if (target && memory.partner.id !== target) continue;
+    const key = d === 'goods' ? `${memory.partner.id}:${memory.receipt.referent}` : memory.partner.id;
+    (grouped.get(key) ?? grouped.set(key, []).get(key)!).push(memory);
+  }
+  const groups = [...grouped.values()].sort((a, b) => {
+    const contrast = (xs: DesireMemory[]) => xs.some(x => x.receipt.outcome > 0) && xs.some(x => x.receipt.outcome < 0) ? 0.7 : 0;
+    return b.length + contrast(b) + memoryRank(w, p, b[b.length - 1]!, L.retention) - (a.length + contrast(a) + memoryRank(w, p, a[a.length - 1]!, L.retention));
+  });
+  const group = groups[0]; if (!group?.length) return undefined;
+  const selected = L.retention > 0.62 && group.length > 1
+    ? [group[0]!, group[group.length - 1]!]
+    : [group.reduce((best, item) => memoryRank(w, p, item, L.retention) > memoryRank(w, p, best, L.retention) ? item : best, group[0]!)];
+  const items = [...new Map(selected.map(x => [x.receipt.id, x])).values()];
+  const first = items[0]!, partner = first.partner;
+  const account = items.length > 1
+    ? contactOutcome(items[0]!.receipt) === contactOutcome(items[1]!.receipt)
+      ? `I have spoken with ${partner.name} about ${contactTopic(w, p, first.receipt)} more than once; each time, ${contactOutcome(items[0]!.receipt)}`
+      : `I have spoken with ${partner.name} about ${contactTopic(w, p, first.receipt)} more than once: first, ${contactOutcome(items[0]!.receipt)}; later, ${contactOutcome(items[1]!.receipt)}`
+    : `When ${partner.name} and I spoke of ${contactTopic(w, p, first.receipt)}, ${contactOutcome(first.receipt)}`;
+  return { text: account, partner, sourceIds: items.map(x => x.receipt.id), refs: items.flatMap(x => [x.receipt.referent, x.partner.id, x.receipt.siteId ?? x.receipt.visitSiteId].filter((v): v is string => !!v)), links: items.map(x => ({ text: contactTopic(w, p, x.receipt), target: x.receipt.referent })) };
+}
+const WANT_ENDING: Record<Desire, string[]> = {
+  mate: ['I want someone beside me after the talking is done.', 'I find myself wishing there were more between us than the thing we spoke of.'],
+  goods: ['I still want more to lay by; the good day did not leave me full.', 'I keep looking at what I have, and thinking it will not be enough.'],
+  revenge: ['I keep looking at it from this side; I cannot tell whether I see the whole of it.', 'It stays with me. I cannot tell whether I hold the whole story.'],
+  standing: ['I want my own name to carry further than this one exchange.', 'I find myself wanting to be heard, and wonder if I have earned it.'],
+  belong: ['I want to belong to more than the work between us.', 'I would like to know whether I have a place with them when nothing needs doing.'],
+};
+export function desireAccount(w: NativeCivilization, p: NativePerson, d: Desire): DeedAccount | undefined {
+  const r = (hash(`${w.descent.seed}:${p.id}:want`) % 1000) / 1000, memories = desireMemories(w, p);
+  if (!memories.length && d !== 'revenge') return;
+  const L = lensOf(w, p); let thread = contactThread(w, p, d, memories);
+  if (d === 'revenge') {
+    const target = Object.entries(p.grudge ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0], grievance = (w.lifeEvents ?? []).filter(e => e.personId === p.id && e.kind === 'grievance' && e.other === target).at(-1);
+    const other = target ? w.people.find(q => q.id === target) : undefined;
+    if (!target || !other) return;
+    if (!thread && !grievance) return;
+    if (!thread && grievance?.ref) {
+      const cause = receiptOf(w, grievance.ref), deed = w.mores?.deeds.find(x => x.id === grievance.ref);
+      if (cause && (cause.actor === p.id || cause.listener === p.id)) thread = { text: `Since ${other.name} and I spoke of ${contactTopic(w, p, cause)}`, partner: other, sourceIds: [cause.id], refs: [other.id, cause.referent, cause.siteId ?? cause.visitSiteId].filter((v): v is string => !!v), links: [{ text: contactTopic(w, p, cause), target: cause.referent }] };
+      else if (deed) thread = { text: `After what happened at ${siteOf(w, deed.siteId)}`, partner: other, sourceIds: [deed.id], refs: [other.id, deed.siteId], links: [] };
+    }
+    if (!thread) thread = { text: `I have held ${other.name} against me`, partner: other, sourceIds: [], refs: [other.id], links: [] };
+    if (grievance && !thread.sourceIds.includes(grievance.id)) thread.sourceIds.push(grievance.id);
+    if (!thread.refs.includes(other.id)) thread.refs.push(other.id);
+  }
+  if (!thread) return;
+  const uncertainty = L.skepticism > 0.58 ? ` I cannot say what ${thread.partner.name} made of it.` : '';
+  const inward = L.reflexivity > 0.62 ? ' I keep turning over what it says about me.' : '';
+  const held = (p.pent?.[d] ?? 0) > 0.1 ? ' I have carried the wish through more than one season.' : '';
+  const feeling = turn(w, p, `want:${d}`, WANT_ENDING[d], r);
+  return { id: `want:${p.id}`, role: 'told', desire: d, sourceIds: thread.sourceIds, sourceRefs: thread.refs, sourceLinks: thread.links, text: `${thread.text}.${uncertainty}${held}${inward} ${feeling}` };
+}
+/** What she wants most now, rendered through a few encounters she actually holds. */
 function desireAccounts(w: NativeCivilization, p: NativePerson): DeedAccount[] {
   if (p.diedAt !== undefined) return [];
   const here = w.people.filter(q => q.diedAt === undefined && q.siteId === p.siteId), adults = here.filter(q => q.bornAt === undefined || w.ticks - q.bornAt > 600), wants = desiresOf(w, p, here, adults), pull = pullOf(p, wants), r = (hash(`${w.descent.seed}:${p.id}:want`) % 1000) / 1000;
   const lead = DESIRES.reduce((b, d) => (pull[d] > pull[b] ? d : b), DESIRES[0]!), held = DESIRES.find(d => (p.pent?.[d] ?? 0) > 0.1);
   if (wants[lead] < 0.25) return [];
-  const text = (held ? turn(w, p, 'wantheld', WANT_HELD, r)(WANT[held]) : turn(w, p, 'want', WANT_FRAME, r)(WANT[lead])) + ' ' + closing(w, p, r);
-  return [{ id: `want:${p.id}`, role: 'told', text }];
+  const desire = held ?? lead, account = desireAccount(w, p, desire);
+  return account ? [{ ...account, text: `${account.text} ${closing(w, p, r)}`.trim() }] : [];
 }
 
 /** What was said when a deed was put to the doer, and whether it was believed: told by the doer, the one blamed, and those who heard. */

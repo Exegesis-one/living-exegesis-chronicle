@@ -18,6 +18,7 @@ import { voiceOf } from './native-pursuit';
 import { needOf } from './native-motive';
 import { juvenile } from './native-grammar';
 import { leadingAct } from './work-route';
+import { attributedReasonSpeech, reasonSpeech } from './native-reasons';
 
 export interface LivedSpeech { segments: AccountSegment[]; text: string; sourceIds: string[] }
 /** Match whole names longest-first; duplicate labels stay plain rather than guessing an identity. */
@@ -45,7 +46,7 @@ function stakeRefs(w: NativeCivilization, p: NativePerson, a: DeedAccount): stri
   const f = w.fixations?.find(f => f.id === a.id);
   if (f) return [f.siteId, ...f.by];
   if (a.id === `rule:${p.siteId}`) return [p.siteId];
-  if (a.id === `want:${p.id}`) return [p.id];
+  if (a.id === `want:${p.id}`) return a.sourceRefs?.length ? a.sourceRefs : [p.id];
   return [];
 }
 
@@ -58,9 +59,12 @@ const score = (a: DeedAccount) => a.role === 'hurt' || a.role === 'put-out' ? 5 
 const feelRefs = (refs: string[]) => refs.flatMap(id => id.startsWith('deed:') || id.startsWith('life:') || id.startsWith('person:') || id.startsWith('place:') ? [id] : [`person:${id}`, `place:${id}`]);
 function stakeSpeech(w: NativeCivilization, p: NativePerson, a: DeedAccount): LivedSpeech {
   const refs = stakeRefs(w, p, a), feeling = conceptFeeling(w, p, feelRefs(refs));
-  // Desires link back to an exact personal topic, not a fictional event.
-  const extra = a.id.startsWith('want:') ? [{ text: a.text.trim(), target: a.id }] : [];
-  return linkedSpeech(w, `${a.text}${feeling ? ` ${feeling}` : ''}`, [a.id], extra);
+  const sourceIds = a.sourceIds?.length ? a.sourceIds : [a.id];
+  return linkedSpeech(w, `${a.text}${feeling ? ` ${feeling}` : ''}`, sourceIds, a.sourceLinks ?? []);
+}
+function withReason(w: NativeCivilization, p: NativePerson, personId: string, speech: LivedSpeech): LivedSpeech {
+  const additions = [reasonSpeech(w, p, `person:${personId}`), attributedReasonSpeech(w, p, personId)].filter((line): line is { text: string; sourceIds: string[] } => !!line);
+  return additions.length ? linkedSpeech(w, `${speech.text} ${additions.map(line => line.text).join(' ')}`, [...speech.sourceIds, ...additions.flatMap(line => line.sourceIds)]) : speech;
 }
 
 /** What a person has to tell, by kind: the hurt or deed that marks them, and the ordinary days (hunting, gathering, the way they came). Each kind is said only if the record holds it. */
@@ -88,11 +92,11 @@ export function wantSpeech(w: NativeCivilization, p: NativePerson): LivedSpeech 
   if (need?.need === 'standing') c.push({ key: 'standing', w: 0.4 + 1.5 * need.u, ask: 'I want it known that what I have done here was not nothing. Will you carry word of it?', why: becauseOf(w, p, 'standing') });
   if (p.guilt) c.push({ w: 0.3 + 1.4 * c01(p.guilt), ask: 'I will not tell all of it, but I would have you know I am not at ease', why: becauseOf(w, p, 'guilt') });
   if (sore) { const why = becauseOf(w, p, 'sore', sore.q); c.push({ key: 'sore', w: 0.2 + 1.2 * c01(-sore.a / 5) + (why ? 0.3 : 0), ask: why ? 'If you come to know them, you should know that it has not been put right' : `${sore.q.name} wronged me, and it has not been put right. If you come to know them, you should know that`, why, who: sore.q }); }
-  if (pent['mate']) c.push({ w: 0.3 + 1.5 * c01(pent['mate']), ask: 'I have wanted someone to share a roof with, and have not found them', why: becauseOf(w, p, 'bond') });
-  if (pent['goods']) c.push({ w: 0.3 + 1.5 * c01(pent['goods']), ask: 'I want more than I have laid by, and I do not yet see how to come by it', why: becauseOf(w, p, 'food') });
-  if (pent['belong']) c.push({ w: 0.3 + 1.5 * c01(pent['belong']), ask: 'I want a place among these people that is truly mine', why: becauseOf(w, p, 'bond') });
-  if (pent['standing']) c.push({ w: 0.3 + 1.5 * c01(pent['standing']), ask: 'I want to be counted among those who are listened to here', why: becauseOf(w, p, 'standing') });
-  if (pent['revenge']) c.push({ w: 0.3 + 1.5 * c01(pent['revenge']), ask: 'There is a hurt I have not answered, and it does not leave me', why: sore ? becauseOf(w, p, 'sore', sore.q) : undefined, who: sore?.q });
+  const heldWant = personalAccounts(w, p).find(a => a.desire);
+  if (heldWant?.desire && (pent[heldWant.desire] ?? 0) > 0.1) {
+    const refPerson = (heldWant.sourceRefs ?? []).map(id => by_(w, id)).find((q): q is NativePerson => !!q && q.id !== p.id);
+    c.push({ w: 0.3 + 1.5 * c01(pent[heldWant.desire] ?? 0), ask: 'Would you hear me out, if I told you what I keep returning to?', why: { text: heldWant.text, ids: heldWant.sourceIds ?? [], ...(refPerson ? { who: refPerson } : {}) } });
+  }
   if (small) { const why = becauseOf(w, p, 'child', small); c.push({ w: 0.7, ask: 'Whatever you want of me, ask it near the house', why, but: `${small.name} is still small, and I do not leave them long`, who: small }); }
   const act = leadingAct(p.work, p.id), went: Record<string, string> = { hunt: 'The hunting has gone well', gather: 'The gathering has been good', forage: 'The gathering has been good', fish: 'The water has given well', boat: 'The water has given well', make: 'What I have been making has come out well', build: 'What I have been building has stood', keep: 'The keeping has gone well', serve: 'The hearth has been full', lead: 'People have listened to me lately', trade: 'The trading has gone well' };
   if (mood > 0.6 && store >= 0.5) c.push({ w: 0.3 + 0.35 * mood, ask: `${went[act] ?? 'It has been a good season'}, and I am glad of company. Eat with us, if you will` });
@@ -151,11 +155,11 @@ export function livedInquiry(w: NativeCivilization, p: NativePerson, target: str
   const accounts = personalAccounts(w, p).filter(a => a.id === target || stakeRefs(w, p, a).some(ref => ref === id || ref === site?.id));
   const contacts = ownContacts(w, p).filter(e => e.id === target || e.referent === target || e.actor === id || e.listener === id || (site && (e.siteId ?? e.visitSiteId) === site.id));
   const count = accounts.length + contacts.length, index = Math.max(0, Math.floor(variant)) % Math.max(1, count);
-  const account = accounts[index]; if (account) return stakeSpeech(w, p, account);
+  const account = accounts[index]; if (account) { const speech = stakeSpeech(w, p, account); return w.people.some(q => q.id === id) ? withReason(w, p, id, speech) : speech; }
   const contact = contacts[contacts.length - 1 - (index - accounts.length)];
-  if (contact) { const sp = contactSpeech(w, p, contact), o = w.people.find(q => q.id === id && q.id !== p.id); if (!o || variant > 0) return sp; const k = personKnots(w, p, o).filter(x => !x.includes('They told me') && !x.includes('more than once')); return k.length ? linkedSpeech(w, `${k.join(' ')} ${sp.text}`, sp.sourceIds) : sp; }
+  if (contact) { const sp = contactSpeech(w, p, contact), o = w.people.find(q => q.id === id && q.id !== p.id); if (!o) return sp; const speech = !variant ? (() => { const k = personKnots(w, p, o).filter(x => !x.includes('They told me') && !x.includes('more than once')); return k.length ? linkedSpeech(w, `${k.join(' ')} ${sp.text}`, sp.sourceIds) : sp; })() : sp; return withReason(w, p, id, speech); }
   // Ties beyond shared work: homes, fixtures, local life and people (native-knots.ts).
-  if (!(p.ledger?.[target] || p.known[target])) { const k = knotSpeech(w, p, target); if (k) return linkedSpeech(w, k.text, k.sourceIds); }
+  if (!(p.ledger?.[target] || p.known[target])) { const k = knotSpeech(w, p, target); if (k) { const speech = linkedSpeech(w, k.text, k.sourceIds); return w.people.some(q => q.id === id) ? withReason(w, p, id, speech) : speech; } }
   const parent = w.people.find(q => q.id === id && p.parentIds?.includes(q.id));
   if (parent) return linkedSpeech(w, `${parent.name} is the one I came from. I have no shared work to tell you of.`, []);
   const child = w.people.find(q => q.id === id && q.parentIds?.includes(p.id));

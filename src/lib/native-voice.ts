@@ -4,7 +4,7 @@ import { attachOf, resentOf } from './native-psyche';
 import { reproductiveMorphology } from './reproductive-morphology';
 import { hash, rng } from './library';
 import { musing, referentName } from './native-musing';
-import { livedInquiry, linkedSpeech } from './native-lived-speech';
+import { livedInquiry, linkedSpeech, ownContacts, personalAccounts } from './native-lived-speech';
 
 /* Read-time projection of how a native life speaks: acute affect from real prediction errors,
  * consolidated lessons, outcome-reinforced speech acts ("language games") and a motive stance
@@ -18,6 +18,8 @@ export interface AcuteAffect { type: AffectType; predictionErrorDelta: number; t
 export type SpeechAct = 'boast' | 'warn' | 'ally' | 'accuse' | 'teach' | 'measure';
 export type Stance = 'display' | 'protect' | 'ally' | 'police' | 'empiric';
 export type Blame = 'external' | 'split' | 'internal';
+export type DisclosureLevel = 'open' | 'measured' | 'guarded';
+export interface RapportDisposition { openness: number; topics: Record<string, number> }
 export interface Voice {
   affect: AcuteAffect; lessons: Shock[]; acts: Record<SpeechAct, { weight: number; sourceIds: string[] }>;
   stances: Record<Stance, number>; blame: Blame; display: number; investment: number; children: string[];
@@ -141,8 +143,65 @@ export function lessonLine(w: NativeCivilization, p: NativePerson, v: Voice, ids
     { text: pick([', though I learned the hard way it does not forgive a careless hand. ', '; I learned what it costs, and I go slower now. ', '. Once was enough for me. ']), target: l.episodeId }];
 }
 
+function topicSensitivity(w: NativeCivilization, p: NativePerson, targetId: string): number {
+  const personal = personalAccounts(w, p).find(a => a.id === targetId);
+  const event = w.episodes.find(e => e.id === targetId && (e.actor === p.id || e.listener === p.id));
+  const person = w.people.find(q => q.id === targetId);
+  const deed = w.mores?.deeds.find(d => d.id === targetId || `${d.id}:say` === targetId
+    || (d.actor === p.id && d.victims.includes(targetId)) || (d.victims.includes(p.id) && d.actor === targetId));
+  const estate = w.property?.estates.find(e =>
+    targetId === e.id || targetId === `${e.id}:got` || targetId === `${e.id}:passed`
+    || ((e.contested ?? []).includes(p.id) && (e.from === targetId || e.heirs.some(h => h.id === targetId))));
+  let sensitivity = 0;
+  if (personal?.role === 'hurt' || personal?.role === 'put-out') sensitivity += 0.42;
+  else if (personal?.id.startsWith('want:') || personal?.id.includes(':got')) sensitivity += 0.22;
+  if (deed && (deed.actor === p.id || deed.victims.includes(p.id))) sensitivity += 0.4;
+  if (estate && (estate.from === p.id || estate.heirs.some(h => h.id === p.id) || (estate.contested ?? []).includes(p.id))) sensitivity += 0.35;
+  if (event && !event.success) sensitivity += 0.2;
+  if (event && voiceOf(w, p).affect.shock?.episodeId === event.id) sensitivity += 0.28;
+  if (person && (p.grudge?.[person.id] ?? 0) > 0.1) sensitivity += 0.3;
+  if (person && (p.parentIds?.includes(person.id) || person.parentIds?.includes(p.id))) sensitivity += 0.12;
+  return Math.min(0.8, sensitivity);
+}
+
+/** Disposition and recorded player rapport shape access; the target's sensitivity remains independent. */
+export function disclosureOf(w: NativeCivilization, p: NativePerson, targetId: string, rapport?: RapportDisposition): DisclosureLevel {
+  const guard = Math.min(1, p.persona?.['guard'] ?? 0), withdraw = Math.min(1, p.persona?.['withdraw'] ?? 0);
+  const score = 0.45 + 0.35 * (attachOf(p) - 0.5) - 0.4 * resentOf(p) - 0.32 * guard - 0.18 * withdraw
+    - 0.15 * (p.timid ?? 0) + 0.35 * (rapport?.openness ?? 0) + 0.3 * (rapport?.topics[targetId] ?? 0)
+    - topicSensitivity(w, p, targetId);
+  return score < 0.12 ? 'guarded' : score < 0.52 ? 'measured' : 'open';
+}
+
+function guardedAside(w: NativeCivilization, p: NativePerson, targetId: string) {
+  const event = w.episodes.find(e => e.id === targetId && (e.actor === p.id || e.listener === p.id));
+  const account = personalAccounts(w, p).find(a => a.id === targetId);
+  const related = ownContacts(w, p).filter(e => e.actor === targetId || e.listener === targetId);
+  const known = p.known[targetId];
+  if (!event && !account && !related.length && !known) return undefined;
+  const person = w.people.find(q => q.id === targetId);
+  const text = event ? 'I remember the work you ask about, but I will not go further into it just now.'
+    : person ? `I will not speak of ${person.name} just now.`
+      : 'I know what you ask about, but I would rather leave it there.';
+  const sourceIds = event ? [event.id] : account ? [account.id] : related.length ? [related.at(-1)!.id] : known ? [known.receiptId] : [];
+  return linkedSpeech(w, text, sourceIds);
+}
+
+function conciseAnswer<T extends { text: string; segments: AccountSegment[] }>(speech: T): T {
+  const match = /^[\s\S]*?[.!?](?=\s|$)/.exec(speech.text);
+  if (!match || match[0].length === speech.text.length) return speech;
+  let remaining = match[0].length;
+  const segments = speech.segments.flatMap(segment => {
+    if (remaining <= 0) return [];
+    const text = segment.text.slice(0, remaining);
+    remaining -= text.length;
+    return text ? [{ ...segment, text }] : [];
+  });
+  return { ...speech, text: match[0], segments };
+}
+
 /** In-character answer when the listener asks about something named in testimony. */
-export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0, from?: string): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
+function nativeAsideOpen(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0, from?: string): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
   const lived = livedInquiry(w, p, targetId, variant);
   if (lived) return lived;
   const r = rng(hash(`${w.descent.seed}:${p.id}:aside:${targetId}:${variant}`));
@@ -216,4 +275,14 @@ export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: st
   // Retain exact targets while conservatively smoothing assembled speech.
   const cleaned = linkedSpeech(w, text, src, segs.filter((s): s is AccountSegment & { target: string } => !!s.target).map(s => ({ text: s.text.trim(), target: s.target })));
   return cleaned;
+}
+
+/** In-character answer; a measured answer stays on its first source-backed sentence. */
+export function nativeAside(w: NativeCivilization, p: NativePerson, targetId: string, variant = 0, from?: string, disclosure: DisclosureLevel = 'open'): { segments: AccountSegment[]; text: string; sourceIds: string[] } {
+  if (disclosure === 'guarded') {
+    const boundary = guardedAside(w, p, targetId);
+    if (boundary) return boundary;
+  }
+  const answer = nativeAsideOpen(w, p, targetId, variant, from);
+  return disclosure === 'measured' ? conciseAnswer(answer) : answer;
 }

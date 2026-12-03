@@ -26,7 +26,7 @@ export const faceOf = (w: NativeCivilization, p: NativePerson) => LOCI.reduce((t
 /** How strongly she leans to a small act (1 = not at all; more or less after what she has got by it). */
 export const bentOf = (p: NativePerson, kind: string) => DEVELOP.on ? 1 + DEVELOP.K * Math.tanh((p.bent?.[kind] ?? 0)) : 1;
 /** What she is vain of: how much more she thinks of herself than she has earned. */
-export const vainOf = (w: NativeCivilization, p: NativePerson) => DEVELOP.on ? c01(((p.regard ?? 0) - (0.5 * fameNow(w, p) + (p.store ?? 0) / 16)) * (1 - 0.6 * lensOf(w, p).reflexivity)) : 0;
+export const vainOf = (w: NativeCivilization, p: NativePerson) => DEVELOP.on ? c01(((p.esteem ?? 0) - (0.5 * fameNow(w, p) + (p.store ?? 0) / 16)) * (1 - 0.6 * lensOf(w, p).reflexivity)) : 0;
 const add = (p: NativePerson, k: string, x: number) => { const b = (p.bent ??= {}); b[k] = Math.max(-3, Math.min(3, (b[k] ?? 0) + x)); };
 const ring = (p: NativePerson, t: number, kind: string, withId?: string) => { (p.dayRing ??= []).push({ t, kind, ...(withId ? { with: withId } : {}) }); if (p.dayRing.length > 8) p.dayRing.shift(); DSTATS.acts[kind] = (DSTATS.acts[kind] ?? 0) + 1; };
 
@@ -40,14 +40,14 @@ export function stepDevelop(w: NativeCivilization, tick: number) {
     const fs = here.map(p => faceOf(w, p)), order = [...fs].sort((a, b) => a - b);
     here.forEach((p, i) => { p.looks = order.indexOf(fs[i]!) / Math.max(1, here.length - 1); });
     for (const q of here) for (const o of here) if (o.id !== q.id) aff[`${o.id}>${q.id}`] = Math.max(-1, Math.min(1, (aff[`${o.id}>${q.id}`] ?? 0) + DEVELOP.HALO * ((q.looks ?? 0.5) - 0.5) * (0.5 + express(w, o, 'sensing'))));
-    for (const q of here) { const inc = here.filter(o => o.id !== q.id).reduce((t, o) => t + (aff[`${o.id}>${q.id}`] ?? 0), 0) / (here.length - 1), L = lensOf(w, q), coupling = (0.4 + 0.6 * (1 - L.security)) * (1 - 0.6 * L.skepticism); q.regard = (q.regard ?? 0) + DEVELOP.REGARD * (inc * coupling - (q.regard ?? 0)); const v = vainOf(w, q), cell = `${(q.looks ?? 0.5) > 0.6 ? 'fair' : (q.looks ?? 0.5) < 0.4 ? 'plain' : 'mid'}/${L.security > 0.6 ? 'secure' : 'unsure'}/${L.skepticism > 0.3 ? 'doubting' : 'trusting'}`, c = (DSTATS.cells[cell] ??= { n: 0, v: 0 }); c.n++; c.v += v; }
+    for (const q of here) { const inc = here.filter(o => o.id !== q.id).reduce((t, o) => t + (aff[`${o.id}>${q.id}`] ?? 0), 0) / (here.length - 1), L = lensOf(w, q), coupling = (0.4 + 0.6 * (1 - L.security)) * (1 - 0.6 * L.skepticism); q.esteem = (q.esteem ?? 0) + DEVELOP.REGARD * (inc * coupling - (q.esteem ?? 0)); const v = vainOf(w, q), cell = `${(q.looks ?? 0.5) > 0.6 ? 'fair' : (q.looks ?? 0.5) < 0.4 ? 'plain' : 'mid'}/${L.security > 0.6 ? 'secure' : 'unsure'}/${L.skepticism > 0.3 ? 'doubting' : 'trusting'}`, c = (DSTATS.cells[cell] ??= { n: 0, v: 0 }); c.n++; c.v += v; }
     // small acts
     for (const c of here) {
       const kid = juvenile(c, tick); if (u(w, 'go', c.id, tick) > DEVELOP.P * (kid ? 1 : DEVELOP.ADULT)) continue;
       const L = lensOf(w, c), hunger = c01(1 - (c.store ?? 0) / 1.5), rich = here.filter(q => q.id !== c.id && (q.store ?? 0) > (c.store ?? 0) + 0.2).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0], low = here.filter(q => q.id !== c.id && (q.looks ?? 0.5) !== undefined && (q.store ?? 0) <= (c.store ?? 0) && q.id !== c.id)[0];
-      const prop: Record<string, number> = { fib: (L.reflexivity + (1 - L.security) + hunger) / 3 * bentOf(c, 'fib'), filch: rich ? (hunger + 0.5 * L.dexterity + 0.4 * (1 - attachOf(c))) / 1.9 * bentOf(c, 'filch') : 0, tease: low ? (willOf(w, c) + resentOf(c)) / 2 * bentOf(c, 'tease') : 0, show: Math.max(0, (c.looks ?? 0.5) * (0.3 + (c.regard ?? 0))) * bentOf(c, 'show'), kind: attachOf(c) * express(w, c, 'cohesion') * bentOf(c, 'kind') };
+      const prop: Record<string, number> = { fib: (L.reflexivity + (1 - L.security) + hunger) / 3 * bentOf(c, 'fib'), filch: rich ? (hunger + 0.5 * L.dexterity + 0.4 * (1 - attachOf(c))) / 1.9 * bentOf(c, 'filch') : 0, tease: low ? (willOf(w, c) + resentOf(c)) / 2 * bentOf(c, 'tease') : 0, show: Math.max(0, (c.looks ?? 0.5) * (0.3 + (c.esteem ?? 0))) * bentOf(c, 'show'), kind: attachOf(c) * express(w, c, 'cohesion') * bentOf(c, 'kind') };
       const tot = Object.values(prop).reduce((a, b) => a + b, 0) + 0.6; let r = u(w, 'pick', c.id, tick) * tot, kind = ''; for (const [k, v] of Object.entries(prop)) { r -= v; if (r <= 0) { kind = k; break; } } if (!kind) continue;
-      if (kind === 'show') { add(c, 'show', DEVELOP.GAIN * (c.looks ?? 0.5) * (0.5 + (c.regard ?? 0))); ring(c, tick, 'show'); continue; }
+      if (kind === 'show') { add(c, 'show', DEVELOP.GAIN * (c.looks ?? 0.5) * (0.5 + (c.esteem ?? 0))); ring(c, tick, 'show'); continue; }
       if (kind === 'kind') { add(c, 'kind', DEVELOP.GAIN * 0.5); continue; }
       const victim = kind === 'filch' ? rich : kind === 'tease' ? low : here.find(q => q.id !== c.id && q.id !== c.parentIds?.[0]) ?? rich;
       const carers = here.filter(q => q.id !== c.id && (c.parentIds?.includes(q.id) || !juvenile(q, tick))), watchers = carers.length ? carers : here.filter(q => q.id !== c.id);

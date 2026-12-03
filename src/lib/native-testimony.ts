@@ -10,6 +10,8 @@ import { hash, rng } from './library';
 import { cohereResponse } from './coherence';
 import type { HermeneuticalMethod } from './hermeneutics';
 import { thingName, disappointedTelling, lessonLine, pickStance, stanceLines, voiceOf } from './native-voice';
+import { regardOf } from './native-regard';
+import { counselSourceId, type Counsel } from './native-counsel';
 
 // Output-only native adapter. Legacy book lenses cannot supply native childhoods, vocabulary
 // or motives. Reuse their operations with actual native receipts, genes and interpretation edges.
@@ -19,9 +21,14 @@ export interface Habit {
   operator: InterpretiveOperator; exposure: number; reinforcement: number; friction: number;
   weight: number; sourceIds: string[];
 }
+export interface ProblemSolvingLens {
+  domains: number; retained: number; revisions: number; borrowed: number; combined: number;
+  experiments: number; failedExperiments: number; counsel: number; adviceBetter: number; adviceWorse: number; sourceIds: string[];
+}
 export interface TestimonyLens {
   expression: Expression; beta: number; attention: Record<AttentionAxis, number>;
-  habits: Habit[]; methods: Record<HermeneuticalMethod, number>; sourceIds: string[];
+  habits: Habit[]; problemSolving: ProblemSolvingLens;
+  methods: Record<HermeneuticalMethod, number>; sourceIds: string[];
 }
 export interface ReadingDelta {
   method: HermeneuticalMethod; operation: MemoryOperation; sourceIds: string[];
@@ -91,18 +98,36 @@ export function testimonyLens(w: NativeCivilization, p: NativePerson): Testimony
   const habits = [...counters.values()].map(h => ({ ...h, sourceIds: [...new Set(h.sourceIds)],
     weight: h.exposure ? Math.max(0, Math.log1p(h.exposure) + 0.4 * Math.log1p(h.reinforcement) - 0.55 * Math.log1p(h.friction)) : 0 }));
   const h = (op: InterpretiveOperator) => habits.find(v => v.operator === op)?.weight ?? 0;
+  const counsel = (w.counsel ?? []).filter(c => (c.asker === p.id || c.advisor === p.id) && c.t >= (p.bornAt ?? 0) && c.t <= (p.diedAt ?? w.ticks));
+  const tech = p.tech ?? [], personIds = new Set(w.people.map(q => q.id));
+  const experiments = (p.dayRing ?? []).filter(x => x.kind === 'refine' || x.kind === 'refine-fail');
+  const problemSolving: ProblemSolvingLens = {
+    domains: new Set(tech.map(t => t.domain)).size,
+    retained: tech.length,
+    revisions: tech.filter(t => t.gen > 0 && !!t.from && !personIds.has(t.from) && !t.mix).length,
+    borrowed: tech.filter(t => !!t.far || (!!t.from && personIds.has(t.from))).length,
+    combined: tech.filter(t => !!t.mix).length,
+    experiments: experiments.length,
+    failedExperiments: experiments.filter(x => x.kind === 'refine-fail').length,
+    counsel: counsel.length,
+    adviceBetter: counsel.filter(c => c.result === 'better').length,
+    adviceWorse: counsel.filter(c => c.result === 'worse' || c.result === 'misread').length,
+    sourceIds: [...new Set([...tech.map(t => t.id), ...counsel.map(counselSourceId)])],
+  };
   const trust = attachOf(p), grievance = resentOf(p), will = willOf(w, p);
   const attention = { who: x.recursiveToM + grievance + (1 - trust), what: x.sensoryAcuity + (p.scars ?? 0) / (1 + (p.scars ?? 0)),
     when: x.episodicCompression + Math.log1p(seen.size) / 10, where: x.spatialMetricResolution,
-    how: x.effectorDexterity + (p.craft ?? 0), why: x.counterfactualDepth + x.sensorimotorPlasticity };
-  const methods = { skeptical: 0.1 + (1 - trust) + h('Qualification') + h('Genealogical Suspicion'),
-    synthetic: 0.1 + x.sensorimotorPlasticity + h('Authority Substitution'),
-    dialectical: 0.1 + grievance + will + h('Qualification'),
-    necessitarian: 0.1 + (p.craft ?? 0) + h('Radical Empiricism'),
-    questioning: 0.1 + x.counterfactualDepth + h('Qualification'),
-    harmonizing: 0.1 + trust + h('Authority Substitution'),
+    how: x.effectorDexterity + (p.craft ?? 0) + Math.log1p(problemSolving.retained + problemSolving.revisions + problemSolving.experiments) / 8,
+    why: x.counterfactualDepth + x.sensorimotorPlasticity + Math.log1p(problemSolving.adviceWorse + problemSolving.revisions + problemSolving.failedExperiments) / 8 };
+  attention.who += Math.log1p(problemSolving.counsel) / 8;
+  const methods = { skeptical: 0.1 + (1 - trust) + h('Qualification') + h('Genealogical Suspicion') + Math.log1p(problemSolving.adviceWorse + problemSolving.failedExperiments) / 5,
+    synthetic: 0.1 + x.sensorimotorPlasticity + h('Authority Substitution') + Math.log1p(problemSolving.combined) / 5,
+    dialectical: 0.1 + grievance + will + h('Qualification') + Math.log1p(problemSolving.adviceWorse) / 5,
+    necessitarian: 0.1 + (p.craft ?? 0) + h('Radical Empiricism') + Math.log1p(problemSolving.revisions) / 5,
+    questioning: 0.1 + x.counterfactualDepth + h('Qualification') + Math.log1p(problemSolving.counsel + problemSolving.experiments) / 5,
+    harmonizing: 0.1 + trust + h('Authority Substitution') + Math.log1p(problemSolving.adviceBetter) / 5,
     hermeneutical: 0.1 + x.episodicCompression + h('Ritual Preservation') + h('Return to Origins') };
-  const result = { expression: x, beta: cognitiveRuntime(x).beta, attention, habits, methods, sourceIds: [...seen] };
+  const result = { expression: x, beta: cognitiveRuntime(x).beta, attention, habits, problemSolving, methods, sourceIds: [...seen] };
   cache.set(p, result); return result;
 }
 function choose<K extends string>(weights: Record<K, number>, r: () => number): K {
@@ -114,6 +139,24 @@ function choose<K extends string>(weights: Record<K, number>, r: () => number): 
 const OPERATION: Record<HermeneuticalMethod, MemoryOperation> = { skeptical: 'omission', synthetic: 'conventionalisation',
   dialectical: 'importation', necessitarian: 'rationalisation', questioning: 'omission', harmonizing: 'conventionalisation', hermeneutical: 'rationalisation' };
 
+function historyThread(w: NativeCivilization, p: NativePerson, event: NativeReceipt, index: WorldIndex, partner: string) {
+  if (event.actor !== p.id && event.listener !== p.id) return undefined;
+  const held = new Set(p.stories.map(s => s.episodeId));
+  const lived = (index.byPerson.get(p.id) ?? []).filter(x => x.id !== event.id && held.has(x.id) && x.tick <= (p.diedAt ?? w.ticks));
+  const shared = lived.filter(x => x.actor === partner || x.listener === partner);
+  const sameWork = lived.filter(x => x.gameId === event.gameId && x.referent === event.referent);
+  const scope = shared.length >= 2 ? 'relationship' : sameWork.length >= 2 ? 'work' : lived.length >= 4 ? 'life' : undefined;
+  if (!scope) return undefined;
+  const events = scope === 'relationship' ? shared : scope === 'work' ? sameWork : lived;
+  return { scope, events: [...events, event].sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id)) };
+}
+
+function counselThread(w: NativeCivilization, p: NativePerson, partner: string) {
+  return (w.counsel ?? []).filter(c => c.t >= (p.bornAt ?? 0) && c.t <= (p.diedAt ?? w.ticks) &&
+    ((c.asker === p.id && c.advisor === partner) || (c.advisor === p.id && c.asker === partner)))
+    .sort((a, b) => a.t - b.t || counselSourceId(a).localeCompare(counselSourceId(b)));
+}
+
 /** How freely a person tells. Off, a telling carries the doubts its teller's lens gives it (I did not see it, why it worked I cannot say, would it hold a second time). On, she tells it and holds it true as told: belief comes first, and doubt is for a later reading, not the first telling. A read-time setting; no world is changed. */
 export const TELLING = { free: false };
 export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, story: NativeStory, variant = 0) {
@@ -124,7 +167,7 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   const lens = testimonyLens(w, p), r = rng(hash(`${w.descent.seed}:${p.id}:${story.id}:telling:${Math.max(0, Math.floor(variant))}`));
   const focus = choose(lens.attention, r), method = choose(lens.methods, r);
   let depth = TELLING.free ? 0 : Math.min(1, Math.floor(lens.expression.counterfactualDepth * 2 + r() * 1.5));
-  const deltas: ReadingDelta[] = [], segments: AccountSegment[] = [];
+  const deltas: ReadingDelta[] = [], segments: AccountSegment[] = [], historyIds: string[] = [];
   const add = (text: string, target?: string) => segments.push(target ? { text, target } : { text });
   const name = (id: string) => index.people.get(id)?.name ?? 'someone whose name I no longer have';
   const person = (id: string) => add(id === p.id ? 'I' : name(id), id);
@@ -213,6 +256,86 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
     if (e.success) { add(`To ask for ${thingShort}, ${say_} ${T} to `); sayName(L, true); if (site) { add(' at '); add(site.name, site.ecologyId); } add('. ', e.id); }
     else { add(`Do not ${say_} ${T} to `); sayName(L, true); add(sameWord ? ` until ${L === p.id ? 'I have' : 'they have'} been shown the thing itself. ` : ` until ${L === p.id ? 'I stop' : 'they stop'} hearing ${heardAs || 'something else'}. `, e.id); }
   }
+  const thread = historyThread(w, p, e, index, partner);
+  if (thread) {
+    const first = thread.events[0]!, last = thread.events[thread.events.length - 1]!;
+    const successes = thread.events.filter(x => x.success).length, failures = thread.events.length - successes;
+    historyIds.push(...thread.events.map(x => x.id));
+    if (thread.scope === 'relationship') {
+      add(`I remember ${thread.events.length} times working with `, first.id); person(partner);
+      add(`: ${successes} went well and ${failures} did not. `, last.id);
+      const impression = regardOf(p, partner);
+      if (impression && impression.n >= 3 && impression.est.honest > 0.35) {
+        add('After all that, my own impression is that ', last.id); person(partner); add(' keeps their word with me. ', partner);
+      } else if (impression && impression.n >= 3 && impression.est.honest < -0.35) {
+        add('After all that, I still check what ', last.id); person(partner); add(' tells me before I act on it. ', partner);
+      }
+    } else if (thread.scope === 'work') {
+      add(`Across ${thread.events.length} remembered attempts at this work, ${successes} held and ${failures} did not. `, last.id);
+    } else {
+      const partners = new Set(thread.events.map(x => x.actor === p.id ? x.listener : x.actor));
+      const firstPartner = first.actor === p.id ? first.listener : first.actor;
+      const lastPartner = last.actor === p.id ? last.listener : last.actor;
+      add(`I have kept ${thread.events.length} remembered contacts across ${partners.size} people. `, first.id);
+      add('The earliest I remember was with ', first.id); person(firstPartner);
+      add(first.success ? ', and it went well. ' : ', and it came to nothing. ', first.id);
+      if (last.id !== first.id) {
+        add('The most recent was with ', last.id); person(lastPartner);
+        add(last.success ? ', and we made it work. ' : ', and it went wrong. ', last.id);
+      }
+      const byPartner = new Map<string, NativeReceipt[]>();
+      for (const contact of thread.events) {
+        const id = contact.actor === p.id ? contact.listener : contact.actor;
+        const contacts = byPartner.get(id);
+        if (contacts) contacts.push(contact);
+        else byPartner.set(id, [contact]);
+      }
+      const familiar = [...byPartner.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+      if (familiar && familiar[1].length >= 3) {
+        const [id, contacts] = familiar, firstTogether = contacts[0]!, lastTogether = contacts[contacts.length - 1]!;
+        add('I worked most often with ', firstTogether.id); person(id);
+        add(`; I remember ${contacts.length} contacts between us. `, lastTogether.id);
+        add(firstTogether.success ? 'Our first work held. ' : 'Our first work came to nothing. ', firstTogether.id);
+        if (lastTogether.id !== firstTogether.id) add(lastTogether.success ? 'The latest held too. ' : 'The latest went wrong. ', lastTogether.id);
+        const impression = regardOf(p, id);
+        if (impression && impression.n >= 3 && impression.est.honest > 0.35) {
+          add('My impression now is that ', lastTogether.id); person(id); add(' keeps their word. ', id);
+        } else if (impression && impression.n >= 3 && impression.est.honest < -0.35) {
+          add('My impression now is that ', lastTogether.id); person(id); add(' needs watching before I rely on them. ', id);
+        }
+      }
+    }
+    if (thread.scope !== 'life') add(thread.scope === 'relationship'
+      ? first.success ? 'Our first shared work held. ' : 'Our first shared work came to nothing. '
+      : first.success ? 'My first attempt at this work held. ' : 'My first attempt at this work came to nothing. ', first.id);
+    if (thread.scope !== 'life' && last.id !== first.id) add(thread.scope === 'relationship'
+      ? last.success ? 'By the most recent time, we made it work again. ' : 'By the most recent time, it had gone wrong again. '
+      : last.success ? 'By the most recent attempt, it held again. ' : 'By the most recent attempt, it failed again. ', last.id);
+    if (thread.scope === 'life' && first.success !== last.success) add('I keep both ends of that history in mind. ', last.id);
+  }
+  }
+  if (focus === 'who' || focus === 'how' || focus === 'why') {
+    const counsel = counselThread(w, p, partner);
+    if (counsel.length) {
+      const selected = counsel.length > 1 ? [counsel[0]!, counsel[counsel.length - 1]!] : [counsel[0]!];
+      historyIds.push(...selected.map(counselSourceId));
+      const describe = (c: Counsel) => {
+        const asker = c.asker === p.id, other = name(partner), problem = `the problem called "${c.problem}"`, way = c.name ? `"${c.name}"` : asker ? 'their way' : 'my way';
+        let action: string;
+        if (c.outcome === 'withheld') action = asker ? `When ${problem} troubled me, ${other} kept ${way} from me` : `When ${problem} troubled ${other}, I kept ${way} back`;
+        else if (c.outcome === 'misled') action = asker ? `For ${problem}, ${other} sent me toward ${way}` : `For ${problem}, I sent ${other} toward ${way}`;
+        else if (c.outcome === 'refused') action = asker ? `I refused ${way} from ${other} for ${problem}` : `${other} refused my ${way} for ${problem}`;
+        else if (c.outcome === 'joined') action = `For ${problem}, we joined our ways in ${c.name ? `"${c.name}"` : 'a shared answer'}`;
+        else if (c.outcome === 'brought') action = asker ? `For ${problem}, I brought ${way} to ${other}` : `For ${problem}, ${other} brought ${way} to me`;
+        else action = asker ? `For ${problem}, I took ${way} from ${other}` : `For ${problem}, ${other} took ${way} from me`;
+        const result = c.result === 'better' ? ' and it held better' : c.result === 'worse' ? ' but it came off worse' :
+          c.result === 'same' ? ' and it did no better' : c.result === 'misread' ? ' and we found we had misread it' :
+          c.outcome === 'took' || c.outcome === 'joined' || c.outcome === 'brought' ? ' and we had not yet judged it' : '';
+        return `${action}${result}`;
+      };
+      add(`I remember this between us: ${describe(selected[0]!)}. `, partner);
+      if (selected.length > 1) add(`Later, ${describe(selected[1]!)}. `, partner);
+    }
   }
   const gone = index.people.get(partner)?.diedAt;
   if (gone !== undefined && gone <= w.ticks && partner !== p.id && r() < 0.7) { person(partner); add(pick([' is gone now. ', ' did not live to see much after. ', ' - dead now, and I am the one left telling it. ']), partner); }
@@ -277,6 +400,6 @@ export function renderNativeTestimony(w: NativeCivilization, p: NativePerson, st
   for (let i = 1; i < clean.length; i++) if (/[.!?,;:]$/.test(clean[i - 1]!.text) && /^[^\s.,;:!?]/.test(clean[i]!.text)) clean[i] = { ...clean[i]!, text: ' ' + clean[i]!.text };
   for (let i = 0, said = ''; i < clean.length; said += clean[i]!.text, i++) if ((!said.trim() || /[.!?]\s*$/.test(said)) && /^\s*[a-z]/.test(clean[i]!.text)) clean[i] = { ...clean[i]!, text: clean[i]!.text.replace(/[a-z]/, c => c.toUpperCase()) };
   return { text: clean.map(s => s.text).join('').trim(), segments: clean, episode: e, game, actor, listener, referent, where,
-    reading: { focus, stance, affect: voice.affect.type, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...deltas.flatMap(d => d.sourceIds)])] },
+    reading: { focus, stance, affect: voice.affect.type, beta: lens.beta, deltas, access: access.access, variant, sourceIds: [...new Set([story.id, e.id, ...story.parentIds, ...historyIds, ...deltas.flatMap(d => d.sourceIds)])] },
     repertoire: p.stories.length };
 }

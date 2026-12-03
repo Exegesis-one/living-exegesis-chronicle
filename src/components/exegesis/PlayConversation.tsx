@@ -1,11 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, RotateCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { nativeAside } from '@/lib/native-voice';
+import { disclosureOf, nativeAside, type DisclosureLevel } from '@/lib/native-voice';
 import { openingOf } from '@/lib/native-opening';
 import { deriveGlossProfile, glossText } from '@/lib/native-gloss';
 import type { AccountSegment, NativeCivilization, NativePerson } from '@/lib/native-civilization';
-import type { PlayNote } from '@/lib/play-notebook';
+import type { PlayNote, PlayRapportEntry } from '@/lib/play-notebook';
 import { TELLING } from '@/lib/native-testimony';
 import { practiceLines } from '@/lib/practice-lineage';
 
@@ -20,20 +20,25 @@ const edge = (text: string): [string, string, string] => {
 /** A small in-world encounter over the same testimony engine as the archive.
  * Every sentence shown here is collected automatically; linked words ask the
  * speaker about that exact referent rather than opening an omniscient article. */
-export function PlayConversation({ world, person, onClose, onNote }: {
+export function PlayConversation({ world, person, initialTarget, rapport, onClose, onNote, onRapport }: {
   world: NativeCivilization;
   person: NativePerson;
+  initialTarget?: string | undefined;
+  rapport?: PlayRapportEntry | undefined;
   onClose: () => void;
   onNote: (note: PlayNote) => void;
+  onRapport: (personId: string, topicId: string, level: DisclosureLevel) => void;
 }) {
-  const [path, setPath] = useState<string[]>([]), [variant, setVariant] = useState(0), [openingVariant, setOpeningVariant] = useState(0);
+  const [path, setPath] = useState<string[]>(() => initialTarget ? [initialTarget] : []);
+  const [pathDisclosure, setPathDisclosure] = useState<DisclosureLevel[]>(() => initialTarget ? [disclosureOf(world, person, initialTarget, rapport)] : []);
+  const [variant, setVariant] = useState(0), [openingVariant, setOpeningVariant] = useState(0), [interaction, setInteraction] = useState(initialTarget ? 1 : 0);
+  const recordedInteraction = useRef(0);
   const target = path.at(-1), profile = useMemo(() => world.glossProfile ?? deriveGlossProfile(world.descent), [world]);
   const opening = useMemo(() => (!world.lite || world.talkable) && !target ? openingOf(world, person, openingVariant) : null, [world, person, openingVariant, target]);
-  const fallback = useMemo(() => (!world.lite || world.talkable) && !target && opening && (opening.skipped || !opening.segments.length)
-    ? nativeAside(world, person, person.originEpisodeId, openingVariant) : null, [world, person, opening, openingVariant, target]);
-  const reply = useMemo(() => (!world.lite || world.talkable) && target ? nativeAside(world, person, target, variant, path.at(-2)) : null, [world, person, target, variant, path]);
-  const segments: AccountSegment[] = reply?.segments ?? fallback?.segments ?? opening?.segments ?? [];
-  const sourceIds = reply?.sourceIds ?? fallback?.sourceIds ?? [];
+  const disclosure = pathDisclosure.at(-1) ?? 'open';
+  const reply = useMemo(() => (!world.lite || world.talkable) && target ? nativeAside(world, person, target, variant, path.at(-2), disclosure) : null, [world, person, target, variant, path, disclosure]);
+  const segments: AccountSegment[] = reply?.segments ?? opening?.segments ?? [];
+  const sourceIds = reply?.sourceIds ?? opening?.sourceIds ?? [];
   const say = (text: string) => glossText(text, profile);
   const text = segments.map(s => say(s.text)).join('').trim();
   const noteId = `speech:${person.id}:${target ?? `opening:${openingVariant}`}:${target ? variant : 0}:${world.ticks}`;
@@ -44,8 +49,24 @@ export function PlayConversation({ world, person, onClose, onNote }: {
       title: person.name, text, tick: world.ticks, sourceIds });
   }, [noteId, text, world.lite, world.talkable, world.ticks, person.id, person.name, target, onNote, sourceIds.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!target || !text || !interaction || recordedInteraction.current === interaction) return;
+    recordedInteraction.current = interaction;
+    onRapport(person.id, target, disclosure);
+  }, [target, text, interaction, disclosure, onRapport, person.id, recordedInteraction]);
+
   const practices = useMemo(() => practiceLines(world, person), [world, person]);
-  const ask = (id: string) => { setPath(old => [...old, id]); setVariant(0); };
+  const ask = (id: string) => {
+    setPath(old => [...old, id]);
+    setPathDisclosure(old => [...old, disclosureOf(world, person, id, rapport)]);
+    setVariant(0); setInteraction(old => old + 1);
+  };
+  const askMore = () => {
+    if (!target) { setOpeningVariant(n => n + 1); return; }
+    const level = disclosureOf(world, person, target, rapport);
+    setPathDisclosure(old => old.map((entry, index) => index === old.length - 1 ? level : entry));
+    setVariant(n => n + 1); setInteraction(n => n + 1);
+  };
   return <section role="dialog" aria-modal="true" aria-label={`Conversation with ${person.name}`} className="play-encounter">
     <header className="play-encounter-heading"><h2>{say(person.name)}</h2><Button variant="ghost" size="icon" aria-label={`Leave ${person.name}`} onClick={onClose}><X /></Button></header>
     {world.lite && !world.talkable ? <p>Gathering what {say(person.name)} can tell you…</p> : text ? <>
@@ -66,8 +87,8 @@ export function PlayConversation({ world, person, onClose, onNote }: {
       </section>}
       <p className="play-note-status">What you hear is kept in your notebook.</p>
       <div className="play-encounter-actions">
-        {path.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setPath(old => old.slice(0, -1)); setVariant(0); }}><ArrowLeft /> Back</Button>}
-        <Button variant="outline" size="sm" onClick={() => target ? setVariant(n => n + 1) : setOpeningVariant(n => n + 1)}><RotateCw /> {target ? 'Ask more' : 'Another account'}</Button>
+        {path.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setPath(old => old.slice(0, -1)); setPathDisclosure(old => old.slice(0, -1)); setVariant(0); }}><ArrowLeft /> Back</Button>}
+        <Button variant="outline" size="sm" onClick={askMore}><RotateCw /> {target ? 'Ask more' : 'Another account'}</Button>
         <Button variant="ghost" size="sm" onClick={onClose}>Continue walking</Button>
       </div>
     </> : <div><p>They have no account they can give you yet.</p><Button variant="ghost" size="sm" onClick={onClose}>Continue walking</Button></div>}

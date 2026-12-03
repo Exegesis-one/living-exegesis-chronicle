@@ -14,11 +14,14 @@ import { lensOf } from './native-inner';
 import { acclaimTo, ACCLAIM } from './native-acclaim';
 import { SLOTS } from './native-slots';
 import { hash, rng } from './library';
+import { recordAttributedView, recordReasonAct, type ReasonActKind } from './native-reasons';
 
 /** What hearing of an ordinary act does to what the hearer thinks of the one who did it (posit): a lie, a theft, a tease, a taking, two faces lower it; a gift, a feast, a pleasing raise it. */
 const BADDAY: Record<string, number> = { fib: -1, filch: -1, tease: -0.7, switch: -0.8, levy: -0.8, watch: -0.2, judge: 0 };
 const GOODDAY: Record<string, number> = { share: 0.5, feast: 0.7, learn: 0.2, please: 0.3, hire: 0.1, greet: 0.1, fair: 0.4 };
 export const TALK = { on: false, P: 0.12, MIN: 0.3, LOSS: 0.12, GRUDGE: 0.12, NORM: 0.08, AFF: 0.03, NEED: 0.6, CRED: 0.35 };
+const reasonActOf = (stance: Stance): ReasonActKind => stance === 'justify' || stance === 'confess' || stance === 'teach' || stance === 'plead'
+  ? 'reason' : stance === 'blame' || stance === 'deny' || stance === 'deflect' || stance === 'warn' ? 'challenge' : 'claim';
 export const TSTATS = { talks: 0, understood: 0, partial: 0, failed: 0, negLost: 0, disbelieved: 0, believed: 0, newHeard: 0, retold: 0, maxHop: 0, grudge: 0, normUp: 0, normDown: 0, agentLost: 0, motiveLost: 0, crossSite: 0, byStance: {} as Record<string, number>, log: [] as { tick: number; from: string; to: string; stance: string; native: string; english: string; heard: string; cred: number }[] };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const aff = (w: NativeCivilization, a: string, b: string) => (w.affinity ?? {})[`${a}>${b}`] ?? 0;
@@ -65,6 +68,12 @@ export function stepTalk(w: NativeCivilization, tick: number) {
         // how far she believes it
         const mod: Record<Stance, number> = { blame: 1 - 0.6 * c01(aff(w, q.id, actor ?? '') / 1.6) + 0.5 * (q.grudge?.[actor ?? ''] ?? 0), justify: 0.8, deny: 0.5, deflect: 0.5, confess: 1, warn: 1, boast: 0.7, plead: 0.9, teach: 0.8, gossip: 0.8, thank: 1, praise: 0.9 };
         const cred = c01(credence(w, q.id, p.id) * Math.max(0.2, mod[t.stance]) * (told ? 0.8 : 1) * 0.9 ** (hop - 1) * (0.55 + 0.45 * l.credulity) * (1 - 0.3 * l.skepticism));
+        const evidenceId = t.deedId ?? t.normId;
+        if (evidenceId) {
+          const act = reasonActOf(t.stance), topic = t.deedId ? { kind: 'event' as const, ref: t.deedId } : { kind: 'concept' as const, ref: t.normId! };
+          recordReasonAct(w, p.id, q.id, act, topic, [evidenceId], tick, u.share);
+          recordAttributedView(q, p.id, topic, act, 'direct', [evidenceId], tick, u.share);
+        }
         const agent = u.agentOk && (prior ? prior.agent : true) && r() >= TALK.LOSS * (1 - c01(2 * (p.grudge?.[actor ?? ''] ?? 0))), motive = !!d?.motive && (prior ? prior.motive : true) && r() >= TALK.LOSS;
         if (!agent && (prior?.agent ?? true)) TSTATS.agentLost++; if (!motive && d?.motive && (prior?.motive ?? true)) TSTATS.motiveLost++;
         if (cred < TALK.CRED) { TSTATS.disbelieved++; note = `doubted ${cred.toFixed(2)}`; if (aff(w, q.id, actor ?? '') > 0.6) w.affinity = { ...(w.affinity ?? {}), [`${q.id}>${p.id}`]: aff(w, q.id, p.id) - TALK.AFF }; }

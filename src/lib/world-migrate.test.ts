@@ -11,6 +11,17 @@ describe('world migration', () => {
     expect(out.format).toBe(FORMAT); expect(Object.keys(out.flora.litter).length).toBe(100); expect(out.flora.litter['5']).toBe(2);
   });
   it('leaves a current world alone and keeps a newer one as it is', () => { const w = stamp(base); expect(migrateWorld<typeof w>(w)).toEqual(w); expect(migrateWorld<{ format: number }>({ ...base, format: FORMAT + 3 })?.format).toBe(FORMAT + 3); });
+  it('moves legacy scalar regard and death exposure without changing social regard or film snapshots', () => {
+    const world = { ...base, format: 3, people: [
+      { id: 'legacy', regard: 0.7, seen: 0.4 },
+      { id: 'current-shape', regard: { 'other': { n: 1 } }, seen: { h: 0.8, s: 3, l: 1 } },
+    ] };
+    const out = migrateWorld<typeof world & { format: number }>(world)!;
+    expect(out.people[0]).toMatchObject({ esteem: 0.7, deathExposure: 0.4 });
+    expect(out.people[0]).not.toHaveProperty('regard');
+    expect(out.people[0]).not.toHaveProperty('seen');
+    expect(out.people[1]).toEqual(world.people[1]);
+  });
   it('opens a packed baked file: sparse flora and genomes stored as differences come back exactly', () => {
     const g = (w: number) => [{ id: 'g:a', family: 'harvest', w, origin: 'o:a' }, { id: 'g:b', family: 'size', w: 0.5, origin: 'o:b' }];
     const nodes = [{ id: 'n0', parents: [], genome: g(0.1) }, { id: 'n1', parents: ['n0'], genome: [...g(0.2), { id: 'g:c', family: 'memory', w: 0.3, origin: 'o:c' }] }, { id: 'n2', parents: ['n1'], genome: [{ id: 'g:z', family: 'size', w: 1, origin: 'o:z' }] }];
