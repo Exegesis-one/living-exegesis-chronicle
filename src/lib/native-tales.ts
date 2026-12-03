@@ -51,7 +51,7 @@ const rel = (w: NativeCivilization, p: NativePerson, id?: string): Beat['o'] => 
 function compose(w: NativeCivilization, p: NativePerson, tick: number): Tale | undefined {
   const mine = (w.reactions ?? []).filter(r => r.who === p.id && tick - r.t < TALES.WINDOW).sort((a, b) => b.felt - a.felt).slice(0, 4).sort((a, b) => a.t - b.t); if (mine.length < 2) return undefined;
   const id = `tale:${p.id}:${mine[0]!.t}`; if ((p.tales ?? []).some(x => x.id === id)) return undefined;
-  const beats: Beat[] = mine.map(r => ({ c: r.cause, v: (POS.has(r.cause) ? 1 : -1) * c01(r.felt || 0.5), o: rel(w, p, r.ref), ...(r.ref ? { w: r.ref } : {}) }));
+  const beats: Beat[] = mine.map(r => { const o = rel(w, p, r.ref); return { c: r.cause, v: (POS.has(r.cause) ? 1 : -1) * c01(r.felt || 0.5), o: o === 'foe' && !REL.has(r.cause) ? 'stranger' : o, ...(r.ref ? { w: r.ref } : {}) }; });
   return { id, shape: shapeOf(beats), beats, of: p.id, gen: 0, t: tick, heard: 0, told: 0, merged: 0 };
 }
 /** How well a tale fits what she wants from this telling. */
@@ -70,6 +70,7 @@ function retell(w: NativeCivilization, a: NativePerson, b: NativePerson, t: Tale
   }
   if (beats.length > 4 && u(w, 'tire', a.id, b.id, tick) < TALES.TIRE) drop(false);
   const ret = lensOf(w, b).retention; if (beats.length > 2 && u(w, 'forget', a.id, b.id, tick) < TALES.FORGET * (1 - ret)) drop(false);
+  if (moral === 'blame' && !beats.some(x => REL.has(x.c))) moral = beats.reduce((q, x) => q + x.v, 0) < 0 ? 'warn' : 'hold';
   const gen = t.gen + 1; if (gen >= 2) for (const x of beats) delete x.w;
   let out: Tale = { ...t, beats, moral, shape: shapeOf(beats), from: a.id, gen, t: tick, heard: 0, told: 0, why: ms };
   if (moral === undefined) delete (out as { moral?: unknown }).moral;
