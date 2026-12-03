@@ -9,6 +9,7 @@ import type { Pursuit } from './native-pursuit';
 
 const by = (w: NativeCivilization, id?: string) => id ? w.people.find(q => q.id === id) : undefined;
 const jit = (w: NativeCivilization, p: NativePerson, k: string) => (hash(`${w.descent.seed}:${p.id}:inner:${k}`) % 1000) / 1000;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 const ago = (w: NativeCivilization, t: number) => { const y = Math.round((w.ticks - t) / 960); return y <= 0 ? 'this year' : y === 1 ? 'a year ago' : `${y} years ago`; };
 const USE: Record<string, string> = { pole: 'the pole', vessel: 'the vessel', venom: 'the poison', hide: 'the hide', cord: 'the cord', dye: 'the dye', cover: 'the covering', blade: 'the blade' };
@@ -27,7 +28,7 @@ export function innerPursuits(w: NativeCivilization, p: NativePerson): Pursuit[]
   const ant = ev.filter(e => e.kind === 'anticipate' && e.other && by(w, e.other)?.diedAt === undefined).at(-1);
   if (ant) { const o = by(w, ant.other)!, dread = ant.value < 0;
     out.push({ kind: dread ? 'dread' : 'hope', w: 0.5 + 0.4 * lens.anticipation + 0.3 * jit(w, p, 'ant'), ids: [ant.id, ...(ant.ref ? [ant.ref] : [])], who: o.id,
-      say: dread ? `The last time I dealt with ${o.name} it went badly, and I expect the next to go the same, and I find I put it off` : `The last time I dealt with ${o.name} it went well, and I find I look for the next`,
+      say: dread ? `${cap(ago(w, ant.tick))} I dealt with ${o.name} and it went badly. I have gone over it since, and I expect the next to go the same, so I put it off` : `${cap(ago(w, ant.tick))} I dealt with ${o.name} and it went well. I have thought of it since, and I look for the next`,
       ask: dread ? `If you are going to ${o.name}, would you go first and tell me how it is` : `If you see ${o.name}, tell them I am willing`, lineage: { text: `It was ${ago(w, ant.tick)} that I last dealt with ${o.name}, and I have gone over it since.`, ids: [ant.id], who: o.id } }); }
   // 3. A telling she keeps going over so as not to lose it.
   const rec = new Map<string, number>(); for (const e of ev) if (e.kind === 'recall' && e.ref?.startsWith('telling:')) rec.set(e.ref, (rec.get(e.ref) ?? 0) + 1);
