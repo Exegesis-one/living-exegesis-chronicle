@@ -21,6 +21,8 @@ export function playWorld(w: NativeCivilization, opts: { talk?: boolean } = {}):
   });
   const out = { ...w, people, lite: true, ...(opts.talk ? { talkable: true } : {}) } as unknown as Record<string, unknown>;
   for (const k of OMIT) if (!(opts.talk && TALK.includes(k))) delete out[k];
+  // The telling log is the history of how tales travelled; play needs only what each person holds now and the plots the settlement settled into.
+  delete out['tellings'];
   // Walking renders actual organisms, not stock sprites. Keep the complete
   // phenotype ancestry plus the tools/origin it reads; the much larger cultural
   // lexicon, descent records and signals still belong only to the full world.
