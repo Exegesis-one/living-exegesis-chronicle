@@ -15,7 +15,10 @@ export const REGARD = { on: false, EVERY: 20, MEET: 5, RATE: 0.2, NOISE: 0.35, H
 export const TRAITS = ['look', 'smell', 'smart', 'caring', 'honest', 'weak', 'helpful'] as const;
 export type Trait = typeof TRAITS[number];
 /** One thing she remembers between them: what passed, how vivid it still is, and what she has added to it herself (inv = never happened; add = small things she recalls that may not have). */
-export interface Episode { t: number; kind: string; s: number; topic?: string; with?: string; dom?: string; add?: string[]; twist?: 'sour' | 'kind'; inv?: boolean }
+/** What was actually said: an opinion of a third person (and whether the other took it), a trouble told from one's own recent life, or two ways of working set side by side. */
+export interface Said { by: string; kind: 'trait' | 'own' | 'way'; trait?: Trait; v?: number; of?: string; reply?: 'agreed' | 'doubted' | 'neither'; cause?: string; ref?: string; back?: { cause: string; ref?: string }; way?: string; better?: 'told' | 'heard' }
+export interface Episode { t: number; kind: string; s: number; topic?: string; with?: string; dom?: string; add?: string[]; twist?: 'sour' | 'kind'; inv?: boolean; said?: Said }
+let LASTRX = new Map<string, { cause: string; ref?: string; t: number }>();
 export const SLIGHTS = ['looked past me', 'laughed at the wrong moment', 'would not meet my eye', 'spoke over me', 'kept me waiting', 'took the credit', 'said it so others would hear'], WARMTHS = ['stopped what they were doing', 'remembered what I had said before', 'sat with me a while', 'did not hurry me', 'took my side', 'spoke well of me'];
 export interface Regard { est: Record<Trait, number>; /** meetings that have shaped it */ n: number; /** how she feels about them, without the reasons */ felt: number; /** what she can still recall of why */ why: Episode[] }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:regard:${k.join(':')}`) % 100000) / 100000;
@@ -64,9 +67,13 @@ const keep = (R: Regard, e: Episode) => { R.why.push(e); if (R.why.length > 8) {
 function talk(w: NativeCivilization, a: NativePerson, b: NativePerson, mates: NativePerson[], tick: number) {
   const Ra = ((a.regard ??= {})[b.id] ??= blank()), Rb = ((b.regard ??= {})[a.id] ??= blank()), gos = mates.filter(q => q.id !== a.id && q.id !== b.id && Math.abs(a.regard?.[q.id]?.felt ?? 0) > 0.2);
   if (gos.length && u(w, 'gos', a.id, b.id, tick) < REGARD.GOSSIP) { const c = gos[Math.floor(u(w, 'gc', a.id, b.id, tick) * gos.length)]!, mine = a.regard![c.id]!, t = TRAITS.filter(x => x !== 'look' && x !== 'smell').sort((x, y) => Math.abs(mine.est[y]) - Math.abs(mine.est[x]))[0]!, Rc = ((b.regard ??= {})[c.id] ??= blank()), wt = 0.3 * trustIn(w, b.id, a.id) / (1 + 0.1 * Rc.n);
-    Rc.est[t] = c11(Rc.est[t] + wt * (mine.est[t] - Rc.est[t])); Rc.felt = c11(Rc.felt + 0.3 * wt * mine.felt); keep(Rc, { t: tick, kind: 'told', s: 0.6, with: a.id });
-    keep(Ra, { t: tick, kind: 'talk', s: 0.6, topic: 'gossip', with: c.id }); keep(Rb, { t: tick, kind: 'talk', s: 0.6, topic: 'gossip', with: c.id }); return; }
-  const dom = (a.tech ?? []).map(t => t.domain).find(d => (b.tech ?? []).some(t => t.domain === d)), e: Episode = { t: tick, kind: 'talk', s: 0.5, topic: dom ? 'craft' : 'day', ...(dom ? { dom } : {}) }; keep(Ra, { ...e }); keep(Rb, { ...e });
+    const before = Rc.est[t], said: Said = { by: a.id, kind: 'trait', trait: t, v: mine.est[t], of: c.id, reply: Math.abs(before) < 0.15 || Math.abs(mine.est[t]) < 0.15 ? 'neither' : Math.sign(before) === Math.sign(mine.est[t]) ? 'agreed' : 'doubted' };
+    Rc.est[t] = c11(Rc.est[t] + wt * (mine.est[t] - Rc.est[t])); Rc.felt = c11(Rc.felt + 0.3 * wt * mine.felt); keep(Rc, { t: tick, kind: 'told', s: 0.6, with: a.id, said });
+    keep(Ra, { t: tick, kind: 'talk', s: 0.6, topic: 'gossip', with: c.id, said }); keep(Rb, { t: tick, kind: 'talk', s: 0.6, topic: 'gossip', with: c.id, said }); return; }
+  const dom = (a.tech ?? []).map(t => t.domain).find(d => (b.tech ?? []).some(t => t.domain === d)), e: Episode = { t: tick, kind: 'talk', s: 0.5, topic: dom ? 'craft' : 'day', ...(dom ? { dom } : {}) };
+  if (dom) { const ta = (a.tech ?? []).filter(t => t.domain === dom).sort((x, y) => y.fit - x.fit)[0], tb = (b.tech ?? []).filter(t => t.domain === dom).sort((x, y) => y.fit - x.fit)[0]; if (ta && tb) e.said = { by: a.id, kind: 'way', way: dom, better: ta.fit >= tb.fit ? 'told' : 'heard' }; }
+  else { const x = LASTRX.get(a.id), y = LASTRX.get(b.id); if (x && tick - x.t < 400) e.said = { by: a.id, kind: 'own', cause: x.cause, ...(x.ref ? { ref: x.ref } : {}), ...(y && tick - y.t < 400 ? { back: { cause: y.cause, ...(y.ref ? { ref: y.ref } : {}) } } : {}) }; }
+  keep(Ra, { ...e }); keep(Rb, { ...e });
 }
 /** What she makes of what she remembers, in the way she already feels: a thing is added that may not have happened, a kindness is read as show or a slight as meant well, and where the reason has faded one is supplied. */
 function colour(w: NativeCivilization, a: NativePerson, R: Regard, id: string, tick: number, cred: number) {
@@ -77,7 +84,7 @@ function colour(w: NativeCivilization, a: NativePerson, R: Regard, id: string, t
 }
 export function stepRegard(w: NativeCivilization, tick: number) {
   if (!REGARD.on || tick % REGARD.EVERY || !w.sites.length) return; const kids = w.people.filter(p => p.diedAt === undefined && juvenile(p, tick)), live = w.people.filter(p => p.diedAt === undefined && !juvenile(p, tick)), by = new Map<string, NativePerson[]>(), f = factsOf(w), T = new Map<string, Record<Trait, number>>();
-  DY = dyadsOf(w); for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p); const tr = (b: NativePerson) => T.get(b.id) ?? (T.set(b.id, truth(w, b, f)), T.get(b.id)!);
+  DY = dyadsOf(w); LASTRX = new Map(); for (const r of w.reactions ?? []) { const c = LASTRX.get(r.who); if (!c || r.t >= c.t) LASTRX.set(r.who, { cause: r.cause, ...(r.ref ? { ref: r.ref } : {}), t: r.t }); } for (const p of live) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p); const tr = (b: NativePerson) => T.get(b.id) ?? (T.set(b.id, truth(w, b, f)), T.get(b.id)!);
   for (const a of kids) { const home = live.filter(q => a.home !== undefined && q.home === a.home); for (const q of home) { meet(w, a, q, tr(q), lensOf(w, a), tick, home); const Rq = q.regard; if (Rq && u(w, 'inh', a.id, q.id, tick) < 0.3) { const ids = Object.keys(Rq).filter(id => Math.abs(Rq[id]!.felt) > 0.3 && id !== a.id); if (ids.length) { const c = ids[Math.floor(u(w, 'inc', a.id, q.id, tick) * ids.length)]!, mine = Rq[c]!, Rc = ((a.regard ??= {})[c] ??= blank()); for (const t of TRAITS) Rc.est[t] = c11(Rc.est[t] + 0.35 * (mine.est[t] - Rc.est[t])); Rc.felt = c11(Rc.felt + 0.2 * mine.felt); keep(Rc, { t: tick, kind: 'told', s: 0.7, with: q.id }); } } } }
   for (const a of live) { const mates = (by.get(a.siteId) ?? []).filter(q => q.id !== a.id), La = lensOf(w, a), met = new Set<string>();
     for (const q of mates) if (a.home !== undefined && q.home === a.home) met.add(q.id); for (let j = 0; j < REGARD.MEET && mates.length; j++) met.add(mates[Math.floor(u(w, 'who', a.id, tick, j) * mates.length)]!.id);
