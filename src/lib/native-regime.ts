@@ -12,7 +12,7 @@ import { recognise } from './native-rules';
 import { CARE, concernOf } from './native-care';
 import { hash } from './library';
 
-export const REGIME = { on: false, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
+export const REGIME = { on: false, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STARVE: 0.07, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
 export type Cls = 'glut' | 'normal' | 'lean' | 'famine';
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:regime:${k.join(':')}`) % 100000) / 100000;
 const gauss = (w: NativeCivilization, ...k: (string | number)[]) => (u(w, ...k, 'a') + u(w, ...k, 'b') + u(w, ...k, 'c') - 1.5) * 2;
@@ -54,7 +54,7 @@ export function stepRegime(w: NativeCivilization, tick: number) {
     if (CARE.on) for (const p of live) { if (!p.prep || u(w, 'wn', p.id, tick) >= 0.3 * concernOf(w, p)) continue; const here = live.filter(q => q.siteId === p.siteId && q.id !== p.id && !q.prep && q.omen?.y !== yr); const q = here[Math.floor(u(w, 'wq', p.id, tick) * here.length)]; if (!q) continue; q.prep = p.prep; q.omen = { y: yr, s: [...(p.omen?.s ?? [])] }; S.warned++; CARE.STATS.offered++; }
   }
   if (ph >= REGIME.BITE_AT) { // the hard season: a bad year eats the stores of everyone at the place (a body goes on eating whatever the year gave), a good one adds to them, more to those placed to use it
-    const cls = new Map<string, Cls>(); for (const p of live) { const c = cls.get(p.siteId) ?? cls.set(p.siteId, yearAt(w, p.siteId, yr).cls).get(p.siteId)!; if (c === 'lean' || c === 'famine') p.store = Math.max(0, (p.store ?? 0) - REGIME.DRAIN[c]!); else if (c === 'glut') p.store = Math.min(8, (p.store ?? 0) + REGIME.GLUTGAIN * (p.prep === 'glut' ? 1 + REGIME.EXPLOIT : 1)); }
+    const cls = new Map<string, Cls>(); for (const p of live) { const c = cls.get(p.siteId) ?? cls.set(p.siteId, yearAt(w, p.siteId, yr).cls).get(p.siteId)!; if (c === 'lean' || c === 'famine') { p.store = Math.max(0, (p.store ?? 0) - REGIME.DRAIN[c]!); if ((p.store ?? 0) <= 0.02) p.health = Math.max(0, (p.health ?? 1) - REGIME.STARVE); } else if (c === 'glut') p.store = Math.min(8, (p.store ?? 0) + REGIME.GLUTGAIN * (p.prep === 'glut' ? 1 + REGIME.EXPLOIT : 1)); }
   }
   for (const p of live) { if (!p.cache) continue; p.cache *= keep(w, p) ** 40; if (p.cache < 0.01) { delete p.cache; continue; } if (ph >= REGIME.BITE_AT && (p.store ?? 0) < REGIME.DRAW) { const d = Math.min(p.cache, REGIME.DRAW - (p.store ?? 0)); p.store = (p.store ?? 0) + d; p.cache -= d; S.cacheUsed += d; } }
 }
