@@ -4,14 +4,14 @@
 //  - WANTING grows with reward (incentive sensitisation: the wanting is made larger by the paying, not only the liking; Berridge & Robinson), so the more she is paid the more she goes, and it fades only slowly unfed.
 //  - CRAVING: a person with a large appetite who has not studied for a while grows restless (her load rises) and a session eases it, which is why one who has gone far keeps going.
 //  - POWER: what she learns feeds the power and achievement drives, and the learned are the ones others take their troubles to (pickAdvisor in native-counsel.ts), so knowing pays in standing as well as in feeling.
-// Her starting appetite is her own: the achievement drive and her openness. Rates are this engine's posits.
+// The drive reward (POWER) is off by default: with it on the population fell by a third (fewer births), the standing reward through advice (learnedOf) is enough. Her starting appetite is her own: the achievement drive and her openness. Rates are this engine's posits.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { holds, learnSkill, type AccessKind } from './native-ecology';
 import { lensOf } from './native-inner';
 import { rewardPower, MIND } from './native-mind';
 import { hash } from './library';
 
-export const STUDY = { on: false, EVERY: 30, WORDS: 3, BASE: 0.03, SENS: 0.14, TOL: 0.05, TOLFADE: 0.995, WANTFADE: 0.998, CRAVE: 0.012, RELIEF: 0.04, AGE: 1, SHELF: 40, POWER: 1 };
+export const STUDY = { on: false, EVERY: 30, WORDS: 3, BASE: 0.03, SENS: 0.14, TOL: 0.05, TOLFADE: 0.995, WANTFADE: 0.998, CRAVE: 0.012, RELIEF: 0.04, AGE: 1, SHELF: 40, POWER: 0 };
 /** What her study has made of her: appetite, tolerance, when last, how many sessions, how many words had from texts. */
 export interface Study { app: number; tol: number; last: number; n: number; words: number }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
