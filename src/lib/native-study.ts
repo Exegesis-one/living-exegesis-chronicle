@@ -11,7 +11,7 @@ import { lensOf } from './native-inner';
 import { rewardPower, MIND } from './native-mind';
 import { hash } from './library';
 
-export const STUDY = { on: false, EVERY: 30, WORDS: 3, BASE: 0.03, SENS: 0.14, TOL: 0.05, TOLFADE: 0.995, WANTFADE: 0.998, CRAVE: 0.012, RELIEF: 0.04, AGE: 1, SHELF: 40 };
+export const STUDY = { on: false, EVERY: 30, WORDS: 3, BASE: 0.03, SENS: 0.14, TOL: 0.05, TOLFADE: 0.995, WANTFADE: 0.998, CRAVE: 0.012, RELIEF: 0.04, AGE: 1, SHELF: 40, POWER: 1 };
 /** What her study has made of her: appetite, tolerance, when last, how many sessions, how many words had from texts. */
 export interface Study { app: number; tol: number; last: number; n: number; words: number }
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -39,6 +39,6 @@ export function stepStudy(w: NativeCivilization, tick: number) {
     const reward = g / (0.4 + s.tol);
     s.app = c01(s.app + STUDY.SENS * reward * (1 - s.app)); s.tol = c01(s.tol + STUDY.TOL * g); s.last = tick; s.n++; s.words += words + 3 * skill;
     if (p.load !== undefined) p.load *= 1 - STUDY.RELIEF * (1 + crave);
-    if (mind && MIND.on) { rewardPower(p, mind, 0.4 * reward); mind.drive.ach = c01(mind.drive.ach + 0.3 * MIND.LEARN * Math.min(1.5, reward)); }
+    if (mind && MIND.on && STUDY.POWER > 0) { rewardPower(p, mind, 0.4 * reward * STUDY.POWER); mind.drive.ach = c01(mind.drive.ach + 0.3 * MIND.LEARN * Math.min(1.5, reward) * STUDY.POWER); }
   }
 }
