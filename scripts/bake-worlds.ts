@@ -95,7 +95,7 @@ for (const seed of seeds) {
   }
   { const rd = nativeReadiness(w); if (!rd.ready && !process.env.FORCE) { console.log(`seed ${seed}: not ready at ${w.ticks}, skipped: ${(rd as { reasons?: string[] }).reasons?.join(' | ') ?? ''}`); continue; } }
   { const R = w.ratchet?.at(-1); console.log('OUTCOME ' + JSON.stringify({ seed, ticks: w.ticks, town: !!townAt(w), pop: R?.pop ?? 0, innovations: R?.innovations ?? 0, fit: R?.fit ?? 0, shapes: R?.shapes ?? 0, tales: R?.tales ?? 0, deaths: w.people.filter(p => p.diedAt !== undefined).reduce((a: Record<string, number>, p) => { a[p.cause ?? '?'] = (a[p.cause ?? '?'] ?? 0) + 1; return a; }, {}), regime: REGIME.STATS })); }
-  if (ALL && !townAt(w)) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
+  if (ALL && !townAt(w) && !process.env.KEEPFAIL) { console.log(`seed ${seed}: no town by ${w.ticks}, skipped`); continue; }
   w.ontology = nativeOntology(w); w.replayComplete = true; if (ALL) w.systems = LIVING ? 'living' : true;
   if (ALL) writeFileSync(`${dir}/map-${seed}.json`, JSON.stringify(mapSnapshot(w)));
   const gz = gzipSync(Buffer.from(JSON.stringify(stampPacked(packWorld(w))))), file = `seed-${seed}.world`; // not .gz: hosts would add Content-Encoding and decode it twice
