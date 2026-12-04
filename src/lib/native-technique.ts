@@ -12,7 +12,7 @@
 // Rapoport (House Form and Culture), Oliver (Shelter and Society), Lave & Wenger (situated learning), Petroski (design evolution by failure), Simon (satisficing search).
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { holdsSecret } from './native-scheme';
-import { mindOf } from './native-mind';
+import { mindOf, rewardPower, MIND } from './native-mind';
 import { ADV, noteMove, standings } from './native-advantage';
 import { COUNSEL, noteCounsel, settleCounsel, pickAdvisor, takes, trustIn, type Counsel } from './native-counsel';
 import { hash } from './library';
@@ -29,6 +29,8 @@ import { APPRAISE, appraise, type Mode } from './native-appraisal';
 import { FRAMES, pickFrame, analogyScore, credit, teach } from './native-frames';
 import { RULES, guide, noteForm, noteMaterial, propScore, adopt } from './native-rules';
 
+/** Reward for acting on what she has worked out (default off): a better way brings more home on every trip (YIELD per unit of its fit), and the moment a change bettered her way pays at once (INSIGHT: goods laid by, and the pleasure of a thing worked out for the drive that wants it). Posits. */
+export const PAYOFF = { on: false, YIELD: 1.0, INSIGHT: 6, REWARD: 6 };
 export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15, /** what working a material costs in fit (stone is the best and the dearest); 0 = free */ COST: 0, /** read each place's problems from its own ground (height above the river, local wetness, real slope) rather than from the region's mean */ local: false, /** what a person can afford limits the materials she can work: stone is for the well-off */ afford: false, A0: 0.3, A1: 0.6 };
 const MATC: Record<string, number> = { stone: 0.7, clay: 0.45, gravel: 0.35, wood: 0.35, earth: 0.15, thatch: 0.1, reed: 0.1, fibre: 0.12, hide: 0.3, snow: 0.05 };
 export const TSTATS = { exceeded: 0, displayed: 0, withheld: 0, misled: 0, refused: 0, far: 0, hybrid: 0, devised: 0, refined: 0, swapped: 0, copied: 0, failed: 0, slips: 0, hits: 0, substituted: 0, said: {} as Record<string, number>, crossings: 0, mishaps: {} as Record<string, number>, byDomain: {} as Record<string, number> };
@@ -274,7 +276,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
       }
       v.fit = fitOf(v, pr); v.name = named(w, v);
       if (RULES.on) { const ok = v.fit > fit + 0.01; if (bore && fr) credit(w, p, fr, worst, ok, tick); if (dir === 'swap' && !bore) { FRAMES.STATS.plain++; if (ok) FRAMES.STATS.plainWins++; } if (dir === 'swap') noteMaterial(w, p, d, worst, MAT[base.material] as unknown as Record<string, number>, MAT[v.material] as unknown as Record<string, number>, ok, tick); else if (what) noteForm(w, p, d, worst, what, dir === 'up' ? 1 : -1, ok, guided, tick); }
-      if (v.fit > fit + 0.01) { mine.push(v); prune(mine, d, pr); TSTATS.refined++; if (dir === 'swap') TSTATS.swapped++; note(p, tick, 'refine', `${d}:${what}:${dir}`, worst); } else { TSTATS.failed++; note(p, tick, 'refine-fail', `${d}:${what}:${dir}`, worst); }
+      if (v.fit > fit + 0.01) { if (PAYOFF.on) { const g = v.fit - fit; p.store = Math.min(8, (p.store ?? 0.4) + PAYOFF.INSIGHT * g * 0.1); if (MIND.on) { const m = mindOf(w, p); rewardPower(p, m, PAYOFF.REWARD * g); m.drive.ach = c01(m.drive.ach + MIND.LEARN * Math.min(1.5, PAYOFF.REWARD * g)); } } mine.push(v); prune(mine, d, pr); TSTATS.refined++; if (dir === 'swap') TSTATS.swapped++; note(p, tick, 'refine', `${d}:${what}:${dir}`, worst); } else { TSTATS.failed++; note(p, tick, 'refine-fail', `${d}:${what}:${dir}`, worst); }
     }
   }
   // what each place has, and what each dwelling is worth to those who live in it

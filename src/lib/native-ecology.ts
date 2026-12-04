@@ -61,7 +61,7 @@ import { FLORA, HERB, FEED, stepFlora, siteSupply } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP, qualityOf } from './native-preparation';
 HERB.quality = (w, id) => qualityOf(w, id);
-import { TECH, kitOf, kitAgainst, noteHunt, noteGather } from './native-technique';
+import { TECH, PAYOFF, kitOf, kitAgainst, noteHunt, noteGather } from './native-technique';
 import { KINDS, plantClass, gameClass } from './native-kinds';
 import { FORAGE, huntRate, kindsAt, SIGN, RIVAL, PLACES, PARA, stepPlaces, pickPatch, lean, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
 import { harmed } from './native-attribution';
@@ -242,7 +242,7 @@ export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
 function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); noteFirst(w, p, 'ill', kind); }
 /** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
-  const v0 = forage0(w, p, r); noteReturn(p, v0); const v = v0; if (!WORKS.on || v <= 0.05) return v;
+  const v0 = forage0(w, p, r); noteReturn(p, v0); const v = PAYOFF.on && v0 > 0.05 ? v0 * (1 + PAYOFF.YIELD * kitOf(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) : v0; if (!WORKS.on || v <= 0.05) return v;
   return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) * (p.pursuit && p.pursuit !== 'gather' && p.pursuit !== 'hunt' ? WANT.TIME : 1); // her time goes elsewhere
 }
 function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
