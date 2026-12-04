@@ -2,7 +2,7 @@
 import { gunzipSync } from 'node:zlib'; import { readFileSync } from 'node:fs';
 const j = JSON.parse(gunzipSync(readFileSync(process.argv[2] ?? 'public/worlds/seed-34.world')).toString()), w = j.world ?? j, R: Record<string, number>[] = w.ratchet ?? [];
 if (!R.length) { console.log('no ratchet rows (baked before the measure existed)'); process.exit(0); }
-const keys = ['pop', 'words', 'known', 'sitWords', 'innovations', 'fit', 'shapes', 'tales', 'maxGen', 'principles', 'readers', 'studied', 'rules', 'rulers', 'win', 'transfers', 'frames', 'analogic', 'analogicWin', 'plainWin', 'texts', 'norms'];
+const keys = ['pop', 'words', 'known', 'sitWords', 'innovations', 'fit', 'shapes', 'tales', 'maxGen', 'principles', 'readers', 'studied', 'rules', 'rulers', 'win', 'transfers', 'found', 'sought', 'frames', 'analogic', 'analogicWin', 'plainWin', 'texts', 'norms'];
 console.log(['year', ...keys].map(k => k.padStart(9)).join('')); for (const r of R) console.log([Math.round(r.t! / 960), ...keys.map(k => r[k])].map(x => String(x).padStart(9)).join(''));
 const h = Math.floor(R.length / 2), a = R.slice(0, h), b = R.slice(h);
 console.log('\nper-year growth, first half -> second half (per head in brackets):');

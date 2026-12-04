@@ -61,6 +61,7 @@ import { FLORA, HERB, FEED, stepFlora, siteSupply } from './native-flora';
 import { rideableAt } from './native-foraging';
 import { prepare, PREP, qualityOf } from './native-preparation';
 HERB.quality = (w, id) => qualityOf(w, id);
+import { feel, findPull, chooseKind, relieve, stepFelt } from './native-felt';
 import { TECH, PAYOFF, kitOf, kitAgainst, noteHunt, noteGather } from './native-technique';
 import { KINDS, plantClass, gameClass } from './native-kinds';
 import { FORAGE, huntRate, kindsAt, SIGN, RIVAL, PLACES, PARA, stepPlaces, pickPatch, lean, emitSign, relAbundance, pickTarget, tried, quarryOf, catchFactor, riskFactor, threatMet, HARM } from './native-foraging';
@@ -180,7 +181,7 @@ export function stepEcology(w: NativeCivilization) {
     eco.tick += ECO_STEP;
     for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
-    stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepScheming(w, eco.tick); stepFilm(w, eco.tick); stepRegard(w, eco.tick); stepFish(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepNurture(w, eco.tick); stepSituations(w, eco.tick); stepTales(w, eco.tick); stepStudy(w, eco.tick); stepRatchet(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
+    stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepScheming(w, eco.tick); stepFilm(w, eco.tick); stepRegard(w, eco.tick); stepFish(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepNurture(w, eco.tick); stepSituations(w, eco.tick); stepTales(w, eco.tick); stepStudy(w, eco.tick); stepFelt(w, eco.tick); stepRatchet(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
     stepNativeReasons(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
@@ -232,14 +233,14 @@ function source(w: NativeCivilization, siteId: string): { q: number } | undefine
 export function drink(w: NativeCivilization, p: NativePerson, r: () => number) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   const src = source(w, p.siteId);
-  if (!src) { eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) harmed(w, p, 0.2, 'thirst');
+  if (!src) { feel(p, 'thirst', 0.4); eco.stats.thirst++; e.pain += 1; p.health = c01((p.health ?? 1) - THIRST_HURT); if (r() < 0.2) harmed(w, p, 0.2, 'thirst');
     return; }
   const q = c01(src.q);
-  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10 * (1 - guardOf(p, 'foul water')) * (1 - (WORKS.on ? 0.4 * useFor(w, p, 'draw') : 0))) { eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); harmed(w, p, 0.2, 'foul water'); }
+  if (r() < ILL_RATE * (1 - q) ** 1.5 * 10 * (1 - guardOf(p, 'foul water')) * (1 - (WORKS.on ? 0.4 * useFor(w, p, 'draw') : 0))) { feel(p, 'ill', 0.4); eco.stats.ill++; e.pain += 1; p.health = c01((p.health ?? 1) - 0.15 * (1 - q)); harmed(w, p, 0.2, 'foul water'); }
 }
 
 /** What a contact's work brings in: the person gathers or hunts against what the site now holds. Returns a food multiplier. */
-function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); noteFirst(w, p, 'ill', kind); }
+function poisoned(w: NativeCivilization, p: NativePerson, kind: string, dose: number, eco: Ecology) { feel(p, 'ill', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - 0.05 - 0.15 * dose); harmed(w, p, 0.25 + 0.5 * dose, `food:${kind}`); noteFirst(w, p, 'ill', kind); }
 /** What the work brings in, with the best piece she holds for it (native-works.ts). */
 export function forage(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const v0 = forage0(w, p, r); noteReturn(p, v0); const v = PAYOFF.on && v0 > 0.05 ? v0 * (1 + PAYOFF.YIELD * kitOf(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) : v0; if (!WORKS.on || v <= 0.05) return v;
@@ -252,7 +253,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
   if (WORKS.on && (!p.pursuit || p.pursuit === 'gather' || p.pursuit === 'hunt')) noteAct(p, hunter ? 'hunt' : 'gather');
   const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire'), nightLeft(w, p)) : undefined;
-  if (th && r() >= guardOf(p, th.id)) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
+  if (th && r() >= guardOf(p, th.id)) { feel(p, 'wound', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
   const kh = hunter ? kitOf(w, p, 'hunt') : 0, kg = hunter ? 0 : kitOf(w, p, 'gather');
   if (!hunter) {
@@ -282,7 +283,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   const turned = r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1) * (1 - TECH.HSAFE * kh); noteEncounter(w, 'hunt', p, turned ? -1 : 0, tgt, mates); noteHunt(w, p.siteId, { escaped: true, hurt: turned, mob: mobQ, size: sizeQ, seen, wary: !!gc?.wary });
-  if (turned) { eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }
+  if (turned) { feel(p, 'wound', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT); harmed(w, p, 0.3, 'the hunt'); if (tgt) { const l = (p.ledger ??= {})[tgt]; if (l) l.turned = (l.turned ?? 0) + 1; noteFirst(w, p, 'turned', tgt); } }
   return trapGain + 0.1;
 }
 
@@ -339,15 +340,15 @@ const WHY: Record<AccessKind, string> = {
 /** From recorded pain and the tools already known, someone at a site devises one more way to get a living or clean water. */
 export function devise(w: NativeCivilization, p: NativePerson, r: () => number, e0: NativeReceipt) {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
-  if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation')) * demandPull(w, p.siteId)) return;
+  if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation')) * demandPull(w, p.siteId) * findPull(w, p)) return;
   const waterKind = (k: AccessKind) => ['fetch upstream', 'seep', 'vessel', 'filter', 'well', 'channel'].includes(k);
   const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
   if (!open.length) return;
-  const kind = open[Math.floor(r() * open.length)]!, tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
+  const kind = chooseKind(w, p, open, r), tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
   e.access = e.access.filter(a => a.kind !== kind); // a practice that had gone idle is found again
   e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind, 'devised');
   noteThing(w, `thing:${kind}:${p.siteId}`, tool?.id ?? `practice:${kind}`, kind, { kind: 'shaped', by: p.id, site: p.siteId });
-  e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
+  relieve(w, p, kind); e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
     parts: ['tether', 'compartment'], values: { soil: e.soil, dirt: e.dirt, plants: e.plants, herd: e.herb }, reason: WHY[kind] });
 }

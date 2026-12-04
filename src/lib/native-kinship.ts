@@ -11,6 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
+import { feel, witness } from './native-felt';
 import { bequeath } from './native-property';
 import { court } from './native-mating';
 import { journeyStep, noteMove } from './native-journey';
@@ -163,7 +164,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const crowd = Math.max(1, here(p.siteId) / capacityOf(w, p.siteId, day));
     p.mood = clamp(p.mood * (1 - (0.08 + 0.2 * vol)) + (0.08 + 0.2 * vol) * ((wx < 0 ? wx * exposureLeft(w, p) : wx) * 1.4 * (0.5 + vol) + (p.health - 0.6) + (soc - 0.5) * 0.4 + (r() - 0.5) * 0.8), -1, 1);
     if (wx < -0.3) meetTrial(p, 0.02);
-    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * exposureLeft(w, p) * (1 - guardOf(p, 'exposure'))) { meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
+    if (r() < (0.012 + 0.05 * Math.max(0, -wx)) * (0.7 + mob * 0.8) * craftShelter(p) * (hasAccess(w, p.siteId, 'fire') ? 0.6 : 1) * exposureLeft(w, p) * (1 - guardOf(p, 'exposure'))) { feel(p, 'cold', 0.4); meetTrial(p, 0.4); harmed(w, p, 0.4, 'exposure'); p.health = clamp(p.health - (0.25 + r() * 0.4) * (1.2 - res) * (1.1 - size * 0.4), 0, 1); p.mood = clamp(p.mood - 0.4, -1, 1); lean(w, p, 'flexibility', -0.04); lean(w, p, 'sensing', 0.02); }
     else p.health = clamp(p.health + (0.01 + 0.03 * res) * (0.3 + 0.7 * Math.min(1, p.store / HUNGRY_BELOW)), 0, 1); // an unfed body mends slowly
     drink(w, p, er);
     devise(w, p, er, e);
@@ -175,14 +176,14 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
     p.store = Math.min(STORE_CAP, Math.max(0, p.store * (p.lessons?.spoils ? Math.max(storeKeep(w, p.siteId), 0.998) : storeKeep(w, p.siteId)) - 0.002 * (0.5 + size) - (reproductiveMorphology(w, p)?.cost ?? 0) - DEPLETION * Math.max(0, load - 0.9) + gain));
     fadeTrial(p); fadeCharacter(p);
-    if (p.store <= 0.02) { meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
+    if (p.store <= 0.02) { feel(p, 'hunger', 0.03); meetTrial(p, 0.05); p.health = clamp(p.health - 0.01 * (1.2 - res), 0, 1); lean(w, p, 'manipulation', 0.002); lean(w, p, 'ingestion', 0.002); }
     if (gain > 0) lean(w, p, 'manipulation', 0.001);
     relax(p); p.health = Math.min(p.health, healthCeiling(p));
     stepRelief(w, p, h0, er);
     // Death: wounds or hunger that a body could not mend.
     const aged = senesce(w, p, er);
     if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
-      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; bequeath(w, p);
+      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; bequeath(w, p); witness(w, p);
       for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }
