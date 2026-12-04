@@ -142,6 +142,8 @@ export interface NativePerson {
   posits?: NativePosit[] | undefined;
   /** Bounded evaluations, exchanges, abstractions, conflicts, and attributed views (native-reasons.ts). */
   reasons?: import('./native-reasons').NativeReasonSpace | undefined;
+  /** What her going to the settlement's texts has made of her appetite (native-study.ts). */
+  study?: import('./native-study').Study | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
   etiologies?: NativeEtiology[] | undefined;
 }
