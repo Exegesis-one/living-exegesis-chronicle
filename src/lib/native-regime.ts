@@ -7,7 +7,7 @@
 // Scholarship (from memory): Rescorla & Wagner (error-driven learning), Garnett/Halstead & O'Shea (storage as risk buffering in subsistence economies), Kahneman & Tversky (decisions under uncertainty), Bayesian cue combination.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hasAccess } from './native-ecology';
-import { expOf, ALPHA } from './native-expect';
+import { expOf } from './native-expect';
 import { recognise } from './native-rules';
 import { CARE, concernOf } from './native-care';
 import { hash } from './library';
@@ -27,7 +27,10 @@ export function signsAt(w: NativeCivilization, site: string, year: number): { id
 }
 const yearOf = (tick: number) => Math.floor(tick / REGIME.YEAR), phaseOf = (tick: number) => (tick % REGIME.YEAR) / REGIME.YEAR;
 const keep = (w: NativeCivilization, p: NativePerson) => (hasAccess(w, p.siteId, 'vessel') ? 1 : 0) + (p.lessons?.spoils ? 1 : 0) >= 1 ? REGIME.KEEPV : REGIME.KEEP;
-const believe = (p: NativePerson, out: 'lean' | 'glut'): number => { let q = 0; for (const s of p.omen?.s ?? []) { const e = p.expect?.[`rg:${s}>${out}`]; if (e && e.n >= 3) q = 1 - (1 - q) * (1 - Math.max(0, e.s - 0.2) / 0.8); } return q; };
+/** How likely she holds a lean (or glut) year to be, from how often each sign she saw has been followed by one: counted, not averaged (so few years give little), and the signs combined as odds against how common such years are. */
+const BASE = { lean: 0.2, glut: 0.17 };
+const odds = (x: number) => x / (1 - x);
+const believe = (p: NativePerson, out: 'lean' | 'glut'): number => { let o = odds(BASE[out]); for (const s of p.omen?.s ?? []) { const e = p.expect?.[`rg:${s}>${out}`]; if (!e || e.n < 2) continue; const q = (e.miss + 2 * BASE[out]) / (e.n + 2); o *= odds(q) / odds(BASE[out]); } return o / (1 + o); };
 /** Her yield this trip: the year's weather in the hard season, and the work she put in beforehand. */
 export function regimeMul(w: NativeCivilization, p: NativePerson): number {
   if (!REGIME.on) return 1; const t = w.ticks, ph = phaseOf(t), y = yearAt(w, p.siteId, yearOf(t)).cls;
@@ -40,7 +43,7 @@ export function stepRegime(w: NativeCivilization, tick: number) {
   if (tick > 0 && tick % REGIME.YEAR < 40) { // the year just ended: what came of it, and what each of them had made of the signs
     const done = yr - 1; S.years++; const seen = new Set<string>();
     for (const p of live) { const o = p.omen; if (!o || o.y !== done) { if (!o) continue; } else { const cls = yearAt(w, p.siteId, done).cls, lean = cls === 'lean' || cls === 'famine', glut = cls === 'glut'; if (!seen.has(p.siteId)) { seen.add(p.siteId); if (cls !== 'normal') S[cls]++; }
-      for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: 0.2, n: 0, miss: 0, last: tick }); e.s += ALPHA * ((hit ? 1 : 0) - e.s); e.n++; e.last = tick; }
+      for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
       if (p.prep) { S.preps++; if ((p.prep === 'lean' && lean) || (p.prep === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
       delete p.omen; delete p.prep; }
   }
