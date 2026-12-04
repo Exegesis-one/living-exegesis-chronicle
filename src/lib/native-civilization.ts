@@ -176,6 +176,8 @@ export interface NativeCivilization {
   works?: import('./native-works').Works | undefined;
   /** Seminal deeds and the customs places made of them (native-deeds.ts). */
   mores?: import('./native-deeds').Mores | undefined;
+  /** What the settlement had accumulated, once a year (native-ratchet.ts). */
+  ratchet?: import('./native-ratchet').RatchetRow[] | undefined;
   /** Inheritance customs and the estates that made them (native-property.ts). */
   property?: import('./native-property').Property | undefined;
   /** How each place meets strangers, and who has fed whom (native-hosting.ts). */
