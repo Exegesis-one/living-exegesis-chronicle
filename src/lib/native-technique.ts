@@ -267,7 +267,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
         v.form[k] = c01((v.form[k] ?? 0.5) + step); what = k; dir = step > 0 ? 'up' : 'down';
       }
       v.fit = fitOf(v, pr); v.name = named(w, v);
-      if (RULES.on) { const ok = v.fit > fit + 0.01; if (bore && fr) credit(w, p, fr, worst, ok, tick); if (dir === 'swap') noteMaterial(w, p, d, worst, MAT[base.material] as unknown as Record<string, number>, MAT[v.material] as unknown as Record<string, number>, ok, tick); else if (what) noteForm(w, p, d, worst, what, dir === 'up' ? 1 : -1, ok, guided, tick); }
+      if (RULES.on) { const ok = v.fit > fit + 0.01; if (bore && fr) credit(w, p, fr, worst, ok, tick); if (dir === 'swap' && !bore) { FRAMES.STATS.plain++; if (ok) FRAMES.STATS.plainWins++; } if (dir === 'swap') noteMaterial(w, p, d, worst, MAT[base.material] as unknown as Record<string, number>, MAT[v.material] as unknown as Record<string, number>, ok, tick); else if (what) noteForm(w, p, d, worst, what, dir === 'up' ? 1 : -1, ok, guided, tick); }
       if (v.fit > fit + 0.01) { mine.push(v); prune(mine, d, pr); TSTATS.refined++; if (dir === 'swap') TSTATS.swapped++; note(p, tick, 'refine', `${d}:${what}:${dir}`, worst); } else { TSTATS.failed++; note(p, tick, 'refine-fail', `${d}:${what}:${dir}`, worst); }
     }
   }

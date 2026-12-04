@@ -11,7 +11,7 @@ import { conf, recognise } from './native-rules';
 import { lensOf } from './native-inner';
 import { hash } from './library';
 
-export const FRAMES = { on: false, MAX: 4, EXPLORE: 0.2, ANALOGY: 0.7, SIMMIN: 0.3, CHAIN: 0.6, GIVE: 0.45, FAIL: 0.25, STATS: { made: 0, shifted: 0, taught: 0, picked: 0, analogic: 0, analogicWins: 0 } };
+export const FRAMES = { on: false, MAX: 4, EXPLORE: 0.2, ANALOGY: 0.7, SIMMIN: 0.3, CHAIN: 0.6, GIVE: 0.45, FAIL: 0.25, STATS: { made: 0, shifted: 0, taught: 0, picked: 0, analogic: 0, analogicWins: 0, plain: 0, plainWins: 0 } };
 export const PROPS = ['insul', 'dry', 'strong', 'mass', 'float', 'flex'] as const;
 /** A way of looking: weight 0..1 for each property, and what it has done for her (tries, bettered) by trouble ('*' = any). */
 export interface Frame { w: Record<string, number>; rec: Record<string, [number, number]>; by?: string | undefined }
