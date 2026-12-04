@@ -147,8 +147,8 @@ export interface NativePerson {
   /** Regularities she has noticed in what she tries (native-rules.ts). */
   rules?: import('./native-rules').Rule[] | undefined;
   frames?: import('./native-frames').Frame[] | undefined;
-  /** What has hurt her and she wants lifted: thirst, ill, hunger, wound, cold, 0..1 (native-felt.ts). */
-  felt?: Record<string, number> | undefined;
+  /** What has hurt her and she wants lifted (`ache`): thirst, ill, hunger, wound, cold, 0..1 (native-felt.ts). */
+  ache?: Record<string, number> | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
   etiologies?: NativeEtiology[] | undefined;
 }
