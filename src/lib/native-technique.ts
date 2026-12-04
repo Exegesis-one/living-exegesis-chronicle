@@ -25,6 +25,7 @@ import { ringOnce } from './native-greed';
 import { hazardsOf, legKey } from './native-trails';
 import { waterAt, fishRel } from './native-fishing';
 import { hullOf, failureOf } from './native-hull';
+import { RULES, guide, noteForm, noteMaterial, propScore, adopt } from './native-rules';
 
 export const TECH = { on: false, dwell: false, EVERY: 40, TRY: 0.35, DRIFT: 0.18, SWAP: 0.3, SPREAD: 0.25, MARGIN: 0.08, MISTAKE: 0.3, MISHAP: 0.35, HGAIN: 0.6, HSAFE: 0.6, GGAIN: 0.5, GSAFE: 0.6, KEEP: 4, GAIN: 0.45, NEED: 0.15, SAY: 0.4, hearth: false, cross: false, CROSS: 0.08, WARM: 0.15, /** what working a material costs in fit (stone is the best and the dearest); 0 = free */ COST: 0, /** read each place's problems from its own ground (height above the river, local wetness, real slope) rather than from the region's mean */ local: false, /** what a person can afford limits the materials she can work: stone is for the well-off */ afford: false, A0: 0.3, A1: 0.6 };
 const MATC: Record<string, number> = { stone: 0.7, clay: 0.45, gravel: 0.35, wood: 0.35, earth: 0.15, thatch: 0.1, reed: 0.1, fibre: 0.12, hide: 0.3, snow: 0.05 };
@@ -191,7 +192,7 @@ const best = (p: NativePerson, d: Domain, pr: Record<string, number>) => (p.tech
 export const techAt = (w: NativeCivilization, siteId: string, d: Domain) => w.techSite?.[siteId]?.[d];
 const draw = (w: NativeCivilization, p: NativePerson, d: Domain, pr: Record<string, number>, stuff: string[], tick: number): Tech | undefined => {
   const need = PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]; const opts: { m: string; me: Meth; mat: string; s: number }[] = [];
-  for (const [m, me] of Object.entries(METH[d])) { if (!can(w, me)) continue; for (const mat of me.mats) if (stuff.includes(mat)) { const probe = { domain: d, material: mat, method: m, form: Object.fromEntries(FORMS[d].map(k => [k, 0.5])) }; opts.push({ m, me, mat, s: fitOf(probe, pr) + 0.15 * u(w, 'o', p.id, m, mat, tick) }); } }
+  for (const [m, me] of Object.entries(METH[d])) { if (!can(w, me)) continue; for (const mat of me.mats) if (stuff.includes(mat)) { const probe = { domain: d, material: mat, method: m, form: Object.fromEntries(FORMS[d].map(k => [k, 0.5])) }; opts.push({ m, me, mat, s: fitOf(probe, pr) + 0.15 * u(w, 'o', p.id, m, mat, tick) + 0.5 * propScore(p, need, d, MAT[mat] as unknown as Record<string, number>) }); } }
   if (!opts.length) return undefined; const o = opts.sort((a, b) => b.s - a.s)[0]!, form = Object.fromEntries(FORMS[d].map(k => [k, c01(0.2 + 0.6 * u(w, 'f', p.id, d, k, tick))])), t = { domain: d, material: o.mat, method: o.m, form };
   void need; return { id: `${d}:${p.id}:${tick}`, ...t, fit: fitOf(t, pr), name: named(w, t), by: p.id, tick, gen: 0 };
 };
@@ -241,27 +242,31 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
           if (misled) { const k = Object.keys(t.form)[Math.floor(u(w, 'wk', p.id, d, tick) * Object.keys(t.form).length)]!; t.form[k] = c01((t.form[k] ?? 0.5) + (u(w, 'wj', p.id, d, tick) < 0.5 ? -0.35 : 0.35)); blunder = k; }
           let exceeded = false; if (ADV.on && !misled && st && u(w, 'ex', p.id, d, tick) < ADV.EXCEED * (0.4 + st.want) * keen * (0.5 + (mind?.drive.ach ?? 0.5))) { const ks = Object.keys(t.form); let bf = fitOf(t, pr); for (let i = 0; i < 3 && ks.length; i++) { const k = ks[Math.floor(u(w, 'exk', p.id, d, tick, i) * ks.length)]!, nv = c01((t.form[k] ?? 0.5) + (u(w, 'exs', p.id, d, tick, i) - 0.5) * 0.3), ff = fitOf({ ...t, form: { ...t.form, [k]: nv } }, pr); if (ff > bf + 0.005) { bf = ff; t.form[k] = nv; exceeded = true; } } }
           const f2 = fitOf(t, pr); if (exceeded && f2 > theirs.f + 0.005) { TSTATS.exceeded++; noteMove(w, { t: tick, site: p.siteId, who: p.id, kind: 'exceed', vs: q.id, domain: d, name: theirs.t.name, level: Math.round((f2 - theirs.f) * 100) / 100 }); }
-          mine.push({ ...t, id: `${d}:${p.id}:${tick}`, fit: f2, from: q.id, by: p.id, tick, gen: theirs.t.gen + 1, name: named(w, t) }); TSTATS.copied++;
+          mine.push({ ...t, id: `${d}:${p.id}:${tick}`, fit: f2, from: q.id, by: p.id, tick, gen: theirs.t.gen + 1, name: named(w, t) }); TSTATS.copied++; adopt(w, p, q, trustIn(w, p.id, q.id), tick);
           if (blunder && blunder !== 'material') { const better = f2 > theirs.f + 0.01; if (better) TSTATS.hits++; else if (f2 < theirs.f - 0.05) TSTATS.slips++; if (better || f2 < theirs.f - 0.05) note(p, tick, 'copyerr', `${theirs.t.name}`, better ? 'better' : 'worse', q.id); }
           prune(mine, d, pr); if (adv) { settleCounsel(w, adv, blunder && blunder !== 'material' && f2 < theirs.f - 0.05 ? 'misread' : f2 > fit + 0.02 ? 'better' : f2 < fit - 0.02 ? 'worse' : 'same'); noteCounsel(w, adv); } continue; } } }
-      if (u(w, 'try', p.id, d, tick) > TECH.TRY * DOM_RATE[d] * need * (1.1 - fit) * keen * (st ? 0.6 + 0.8 * st.want : 1) * (1 + 0.5 * initiative)) continue;
+      if (u(w, 'try', p.id, d, tick) > TECH.TRY * DOM_RATE[d] * need * (1.1 - fit) * (RULES.on && p.rules?.some(r => r.p === PROBS[d].reduce((x, k) => (pr[k] ?? 0) > (pr[x] ?? 0) ? k : x, PROBS[d][0]!) && Math.abs(r.s) * Math.min(1, r.n / 4) >= RULES.MINCONF) ? 1.3 : 1) * keen * (st ? 0.6 + 0.8 * st.want : 1) * (1 + 0.5 * initiative)) continue;
       if (!cur) { const t = draw(w, p, d, pr, my, tick); if (!t) continue; mine.push(t); TSTATS.devised++; TSTATS.byDomain[d] = (TSTATS.byDomain[d] ?? 0) + 1; note(p, tick, 'devise', t.name, PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]); continue; }
       // a small change to her best way: a form moved, or, now and then, another material or method
-      const base = cur.t, v: Tech = { ...base, form: { ...base.form }, id: `${d}:${p.id}:${tick}`, by: p.id, tick, from: base.id, gen: base.gen + 1 }, worst = PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]; let what = '', dir = '';
-      if (u(w, 'sw', p.id, d, tick) < TECH.SWAP * (1 + initiative * (L.openness ?? 0.5))) { const alts = Object.entries(METH[d]).flatMap(([mm, me]) => can(w, me) ? me.mats.filter(x => my.includes(x)).map(x => [mm, x] as const) : []).filter(([mm, x]) => mm !== base.method || x !== base.material); if (alts.length) { const a = alts[Math.floor(u(w, 'sa', p.id, d, tick) * alts.length)]!; v.method = a[0]; v.material = a[1]; what = 'material'; dir = 'swap'; } }
+      const base = cur.t, v: Tech = { ...base, form: { ...base.form }, id: `${d}:${p.id}:${tick}`, by: p.id, tick, from: base.id, gen: base.gen + 1 }, worst = PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]; let what = '', dir = '', guided = false;
+      if (u(w, 'sw', p.id, d, tick) < TECH.SWAP * (1 + initiative * (L.openness ?? 0.5))) { const alts = Object.entries(METH[d]).flatMap(([mm, me]) => can(w, me) ? me.mats.filter(x => my.includes(x)).map(x => [mm, x] as const) : []).filter(([mm, x]) => mm !== base.method || x !== base.material); if (alts.length) { const ranked = RULES.on && p.rules?.length && u(w, 'sr', p.id, d, tick) < 0.6 ? [...alts].sort((x, y) => propScore(p, worst, d, MAT[y[1]] as unknown as Record<string, number>) - propScore(p, worst, d, MAT[x[1]] as unknown as Record<string, number>))[0] : undefined, a = ranked ?? alts[Math.floor(u(w, 'sa', p.id, d, tick) * alts.length)]!; v.method = a[0]; v.material = a[1]; what = 'material'; dir = 'swap'; } }
       if (!what) {
         const ms = d === 'boat' && p.mish && tick - p.mish.tick < 600 ? MEND[p.mish.mode] : undefined;
         const sure = ms && u(w, 'mq', p.id, tick) < 0.3 + 0.6 * (L.acuity ?? 0.5);
+        const rule = !sure ? guide(w, p, d, worst, tick) : undefined; guided = !!rule;
         const memory = rememberedAdjustment(p, d, worst, L.retention ?? 0.5, L.reflexivity ?? 0.5, u(w, 'remember-refinement', p.id, d, tick));
-        const k = sure ? ms![Math.floor(u(w, 'mp', p.id, tick) * ms!.length)]![0] : memory?.field ?? FORMS[d][Math.floor(u(w, 'fk', p.id, d, tick) * FORMS[d].length)]!;
+        const k = sure ? ms![Math.floor(u(w, 'mp', p.id, tick) * ms!.length)]![0] : rule?.field ?? memory?.field ?? FORMS[d][Math.floor(u(w, 'fk', p.id, d, tick) * FORMS[d].length)]!;
         const step = sure
           ? (u(w, 'mu', p.id, tick) < 0.3 + 0.6 * (L.acuity ?? 0.5) ? 1 : -1) * ms!.find(q => q[0] === k)![1] * (0.4 + 0.6 * u(w, 'fd', p.id, d, tick)) * TECH.DRIFT
-          : memory
+          : rule
+            ? rule.dir * TECH.DRIFT * (0.5 + 0.8 * rule.conf) * (0.5 + 0.5 * u(w, 'rd', p.id, d, tick))
+            : memory
             ? memory.direction * TECH.DRIFT * (0.4 + 0.6 * (L.acuity ?? 0.5))
             : (u(w, 'fd', p.id, d, tick) - 0.5) * 2 * TECH.DRIFT;
         v.form[k] = c01((v.form[k] ?? 0.5) + step); what = k; dir = step > 0 ? 'up' : 'down';
       }
       v.fit = fitOf(v, pr); v.name = named(w, v);
+      if (RULES.on) { const ok = v.fit > fit + 0.01; if (dir === 'swap') noteMaterial(w, p, d, worst, MAT[base.material] as unknown as Record<string, number>, MAT[v.material] as unknown as Record<string, number>, ok, tick); else if (what) noteForm(w, p, d, worst, what, dir === 'up' ? 1 : -1, ok, guided, tick); }
       if (v.fit > fit + 0.01) { mine.push(v); prune(mine, d, pr); TSTATS.refined++; if (dir === 'swap') TSTATS.swapped++; note(p, tick, 'refine', `${d}:${what}:${dir}`, worst); } else { TSTATS.failed++; note(p, tick, 'refine-fail', `${d}:${what}:${dir}`, worst); }
     }
   }

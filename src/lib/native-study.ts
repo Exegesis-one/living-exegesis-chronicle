@@ -9,6 +9,7 @@ import type { NativeCivilization, NativePerson } from './native-civilization';
 import { holds, learnSkill, type AccessKind } from './native-ecology';
 import { lensOf } from './native-inner';
 import { rewardPower, MIND } from './native-mind';
+import { adopt } from './native-rules';
 import { hash } from './library';
 
 export const STUDY = { on: false, EVERY: 30, WORDS: 3, BASE: 0.03, SENS: 0.14, TOL: 0.05, TOLFADE: 0.995, WANTFADE: 0.998, CRAVE: 0.012, RELIEF: 0.04, AGE: 1, SHELF: 40, POWER: 0 };
@@ -36,6 +37,7 @@ export function stepStudy(w: NativeCivilization, tick: number) {
     let words = 0; const order = [...best.need].sort((a, b) => (hash(`${p.id}:${a}:${tick}`) % 997) - (hash(`${p.id}:${b}:${tick}`) % 997));
     for (const ref of order.slice(0, STUDY.WORDS)) { const src = (holders.get(ref) ?? []).find(q => q.id === best!.t.author) ?? holders.get(ref)![0]!, k = src.known[ref]; if (!k) continue; (p.known ??= {})[ref] = { form: [...k.form], receiptId: k.receiptId, heard: true, from: best.t.id }; words++; }
     const skill = best.skill && learnSkill(w, p, best.skill, 'told', best.t.author) ? 1 : 0, g = words / STUDY.WORDS + skill; if (g <= 0) continue;
+    { const au = w.people.find(q => q.id === best!.t.author && q.diedAt === undefined); if (au && au.id !== p.id && (best.t.kind === 'manual' || best.t.kind === 'lore')) adopt(w, p, au, 0.6, tick); }
     const reward = g / (0.4 + s.tol);
     s.app = c01(s.app + STUDY.SENS * reward * (1 - s.app)); s.tol = c01(s.tol + STUDY.TOL * g); s.last = tick; s.n++; s.words += words + 3 * skill;
     if (p.load !== undefined) p.load *= 1 - STUDY.RELIEF * (1 + crave);

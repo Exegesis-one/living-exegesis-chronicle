@@ -144,6 +144,8 @@ export interface NativePerson {
   reasons?: import('./native-reasons').NativeReasonSpace | undefined;
   /** What her going to the settlement's texts has made of her appetite (native-study.ts). */
   study?: import('./native-study').Study | undefined;
+  /** Regularities she has noticed in what she tries (native-rules.ts). */
+  rules?: import('./native-rules').Rule[] | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
   etiologies?: NativeEtiology[] | undefined;
 }
