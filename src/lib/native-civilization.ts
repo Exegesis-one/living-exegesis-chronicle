@@ -146,6 +146,7 @@ export interface NativePerson {
   study?: import('./native-study').Study | undefined;
   /** Regularities she has noticed in what she tries (native-rules.ts). */
   rules?: import('./native-rules').Rule[] | undefined;
+  frames?: import('./native-frames').Frame[] | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
   etiologies?: NativeEtiology[] | undefined;
 }
