@@ -2,11 +2,13 @@ import type { NativeCivilization, NativePerson, NativeStory } from './native-civ
 import { receiptOf } from './native-account';
 import { conceptsOf, type Rel } from './native-concepts';
 import { lensOf } from './native-inner';
+import { deedOf } from './native-story';
 
 export const REASON_AXES = ['competence', 'virtue', 'power', 'warmth', 'belonging', 'reliance', 'security', 'familiarity'] as const;
 export type ReasonAxis = typeof REASON_AXES[number];
 export type ReasonVector = Record<ReasonAxis, number>;
 export const REASONS = {
+  /** Off unless a bake or a world asks for it, like the other layers. */ on: false,
   EVERY: 80, MAX_PERSPECTIVES: 64, MAX_LINKS: 256, MAX_SOURCES: 4, STORIES_PER_STEP: 8, CHANGE: 0.3,
   MAX_DIALOGUE: 64, MAX_ABSTRACTIONS: 16, MAX_PRINCIPLES: 16, MAX_CONTRADICTIONS: 32, MAX_ATTRIBUTIONS: 32, MAX_REVISIONS: 32, MAX_CLUSTERS: 8,
 };
@@ -469,7 +471,7 @@ function addPrinciplesAndContradictions(w: NativeCivilization, space: NativeReas
 
 /** Persist bounded, evidence-linked interpretations on the resident's slow learning cadence. */
 export function stepNativeReasons(w: NativeCivilization, tick: number) {
-  if (tick % REASONS.EVERY !== 0) return;
+  if (!REASONS.on || tick % REASONS.EVERY !== 0) return;
   for (const p of w.people) {
     if (p.diedAt !== undefined) continue;
     const prior = p.reasons, cursor = Math.min(p.stories.length, Math.max(0, prior?.storyCursor ?? Math.max(0, p.stories.length - REASONS.STORIES_PER_STEP)));
@@ -503,13 +505,10 @@ export function reasonedPerspective(w: NativeCivilization, p: NativePerson, ref:
   return { ...base, values, sourceIds: evidence };
 }
 
-const REASON_LINES: Partial<Record<ReasonAxis, { positive: (name: string) => string; negative: (name: string) => string }>> = {
-  competence: { positive: name => `I have found ${name} capable in the work we shared.`, negative: name => `I have found ${name} wanting in the work we shared.` },
-  virtue: { positive: name => `I have found ${name} fair with me.`, negative: name => `I have not found ${name} fair with me.` },
-  power: { positive: name => `I have learned not to take ${name} lightly.`, negative: name => `I have not seen ${name} able to sway things.` },
-  warmth: { positive: name => `There is warmth in how ${name} has met me.`, negative: name => `There has been little warmth between ${name} and me.` },
-  belonging: { positive: name => `I feel I have a place beside ${name}.`, negative: name => `I do not feel I have a place beside ${name}.` },
-  reliance: { positive: name => `I have been able to rely on ${name}.`, negative: name => `I would not put a need of mine in ${name}'s hands.` },
+/** What each axis is a judgment of, and the lived causes that bear on it: a view is only voiced with a deed she can point to, so it is her own reasoning from what happened and not a stock verdict. */
+const AXIS_OF: Partial<Record<ReasonAxis, { noun: string; causes: string[] }>> = {
+  competence: { noun: 'skill', causes: ['failure', 'mastery', 'rivalry'] }, virtue: { noun: 'fairness', causes: ['betrayal', 'kindness', 'shame'] }, power: { noun: 'weight', causes: ['rivalry', 'rejection'] },
+  warmth: { noun: 'warmth', causes: ['kindness', 'rejection', 'shame'] }, belonging: { noun: 'a place beside them', causes: ['kindness', 'rejection'] }, reliance: { noun: 'reliance', causes: ['betrayal', 'failure', 'kindness'] },
 };
 
 /** A cautious, source-backed sentence for a person the resident has actually encountered. */
@@ -518,15 +517,14 @@ export function reasonSpeech(w: NativeCivilization, p: NativePerson, ref: string
   if (!view || view.target.kind !== 'person' || view.basis !== 'witnessed' || view.confidence < 0.2) return;
   const storyIds = new Set(p.stories.map(s => s.id));
   if (!view.sourceIds.some(id => !!receiptOf(w, id) || storyIds.has(id))) return;
-  const axis = REASON_AXES.filter(a => a !== 'familiarity' && REASON_LINES[a]).sort((a, b) => Math.abs(view.values[b]) - Math.abs(view.values[a]))[0];
-  if (!axis || Math.abs(view.values[axis]) < 0.25) return;
-  const person = w.people.find(q => q.id === view.target.ref);
-  if (!person) return;
-  const line = REASON_LINES[axis]!;
-  const statement = view.values[axis] > 0 ? line.positive(person.name) : line.negative(person.name);
-  const hedge = view.confidence < 0.45 || lensOf(w, p).reflexivity > 0.75 ? 'I think ' : '';
-  const feeling = view.affect.intensity > 0.7 ? (view.affect.valence < 0 ? 'This still sits ill with me: ' : 'I feel this strongly: ') : '';
-  return { text: `${feeling}${hedge}${statement}`, sourceIds: view.sourceIds };
+  const person = w.people.find(q => q.id === view.target.ref); if (!person) return;
+  // the axis she holds most firmly about them for which she can point to something that happened
+  const deedFor = (ax: ReasonAxis) => (w.reactions ?? []).filter(r => r.who === p.id && r.ref === person.id && r.what && AXIS_OF[ax]!.causes.includes(r.cause)).sort((a, b) => b.t - a.t)[0];
+  const axes = REASON_AXES.filter(a => a !== 'familiarity' && AXIS_OF[a] && Math.abs(view.values[a]) >= 0.25).sort((a, b) => Math.abs(view.values[b]) - Math.abs(view.values[a]));
+  for (const axis of axes) { const r = deedFor(axis); if (!r) continue; const deed = deedOf(w, r.cause, r.what, person.name, true); if (!deed) continue;
+    const high = view.values[axis] > 0, hedge = view.confidence < 0.45 || lensOf(w, p).reflexivity > 0.75 ? 'I think ' : '', feeling = view.affect.intensity > 0.7 ? (view.affect.valence < 0 ? 'It still sits ill with me. ' : 'I feel it strongly. ') : '';
+    return { text: `${feeling}${deed.replace(/^./, c => c.toUpperCase())}, and ${hedge}I put ${high ? 'much' : 'little'} on ${person.name} for ${AXIS_OF[axis]!.noun}.`, sourceIds: view.sourceIds }; }
+  return;
 }
 
 const ACT_WORDING: Record<ReasonActKind, string> = {

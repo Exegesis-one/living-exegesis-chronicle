@@ -6,6 +6,7 @@ import { cloneNativeReasonSpace, type NativeCivilization, type NativePerson } fr
 import { livedInquiry } from '@/lib/native-lived-speech';
 import { attributedReasonSpeech, REASONS, reasonSpeech, reasonedPerspective, recordAttributedView, recordReasonAct, stepNativeReasons, transformEvaluation, type ReasonVector } from '@/lib/native-reasons';
 
+REASONS.on = true;
 const loaded = migrateWorld<NativeCivilization>(JSON.parse(gunzipSync(readFileSync('public/worlds/seed-15.world')).toString()));
 if (!loaded) throw new Error('Seed 15 must load');
 const elder = loaded.people.find(p => p.diedAt === undefined && p.stories.length);
@@ -89,6 +90,7 @@ describe('resident space of reasons', () => {
     expect(changed?.previous?.values.competence).toBe(old.values.competence);
     expect(changed?.previous?.sourceIds).toContain(event.id);
     expect(speaker.reasons?.revisions?.some(revision => revision.sourceIds.includes(laterEvent.id))).toBe(true);
+    (later as { reactions?: unknown }).reactions = [{ who: speaker.id, t: 150, cause: 'kindness', ref: partnerId, felt: 0.8, what: { act: 'shared', n: 0.5 } }];
     expect(reasonSpeech(later, speaker, `person:${partnerId}`)?.sourceIds).toEqual(expect.arrayContaining([laterEvent.id]));
     const topic = { kind: 'event' as const, ref: laterEvent.id };
     recordReasonAct(later, speaker.id, partnerId, 'challenge', topic, [laterEvent.id], 160, 0.9);
