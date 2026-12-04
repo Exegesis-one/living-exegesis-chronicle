@@ -26,6 +26,7 @@ import { hazardsOf, legKey } from './native-trails';
 import { waterAt, fishRel } from './native-fishing';
 import { hullOf, failureOf } from './native-hull';
 import { APPRAISE, appraise, type Mode } from './native-appraisal';
+import { CARE } from './native-care';
 import { FRAMES, pickFrame, analogyScore, credit, teach } from './native-frames';
 import { RULES, guide, noteForm, noteMaterial, propScore, adopt } from './native-rules';
 
@@ -226,9 +227,12 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
       if (APPRAISE.on) { const wp = PROBS[d].reduce((x, k) => (pr[k] ?? 0) > (pr[x] ?? 0) ? k : x, PROBS[d][0]!); let top = fit; for (const q of here) { const f = q.tech ? best(q, d, pr)?.f ?? 0 : 0; if (f > top) top = f; }
         const curMat = cur && MAT[cur.t.material] ? propScore(p, wp, d, MAT[cur.t.material] as unknown as Record<string, number>) : 0; let bestMat = curMat; for (const mt of my) { if (!MAT[mt]) continue; const sc = propScore(p, wp, d, MAT[mt] as unknown as Record<string, number>); if (sc > bestMat) bestMat = sc; }
         const rl = (p.rules ?? []).filter(r => r.p === wp && r.k.startsWith(`f:${d}:`)).reduce((m, r) => Math.max(m, Math.abs(r.s) * Math.min(1, r.n / 3)), 0);
-        ap = appraise(w, p, { fit, copyGain: top - fit - TECH.MARGIN * 0.5, copyP: 0.4 + 0.4 * (L.openness ?? 0.5), swapGain: 0.5 * (bestMat - curMat) + 0.03, swapP: 0.3 + 0.2 * (L.acuity ?? 0.5), mendGain: 0.12 * rl + 0.03 * (1.1 - fit), mendP: 0.3 + 0.5 * rl, rival: st?.want ?? 0.3 }, `${d}`, tick); }
+        const gaps = CARE.on ? here.map(q => fit - (q.tech ? best(q, d, pr)?.f ?? 0 : 0)).filter(g => g > TECH.MARGIN).sort((a, b) => b - a).slice(0, 3) : [];
+        ap = appraise(w, p, { teachGain: gaps.length ? gaps.reduce((a, b) => a + b, 0) / 3 : 0, fit, copyGain: top - fit - TECH.MARGIN * 0.5, copyP: 0.4 + 0.4 * (L.openness ?? 0.5), swapGain: 0.5 * (bestMat - curMat) + 0.03, swapP: 0.3 + 0.2 * (L.acuity ?? 0.5), mendGain: 0.12 * rl + 0.03 * (1.1 - fit), mendP: 0.3 + 0.5 * rl, rival: st?.want ?? 0.3 }, `${d}`, tick); }
       if (ADV.on && d === 'dwell' && cur && st && cur.f >= ADV.COMFORT && u(w, 'sh', p.id, tick) < ADV.SHOW * (0.3 + st.want) * keen * (0.4 + (mind?.drive.pow ?? 0.5))) { const base = cur.t, near = here.filter(q => Math.abs((stand!.get(q.id)?.rank ?? 0.5) - st.rank) <= 0.4).map(q => ({ q, t: best(q, 'dwell', pr)?.t })).filter(x => x.t && (x.t.show ?? 0) > 0).sort((a, b) => (b.t!.show ?? 0) - (a.t!.show ?? 0)), top = near[0], target = Math.min(ADV.MAXSHOW, Math.max(base.show ?? 0, top?.t?.show ?? 0) + 0.03 + 0.05 * u(w, 'shs', p.id, tick)), afford = 0.1 + 0.6 * st.rank;
         if (target <= afford && target > (base.show ?? 0) + 0.02) { const copyStyle = top && u(w, 'shc', p.id, tick) < 0.7, v: Tech = { ...base, form: { ...base.form }, id: `${d}:${p.id}:${tick}`, by: p.id, tick, from: base.id, gen: base.gen + 1, show: target, style: copyStyle ? (top!.t!.style ?? top!.q.id) : p.id }; v.name = named(w, v); mine.splice(mine.indexOf(base), 1, v); TSTATS.displayed++; noteMove(w, { t: tick, site: p.siteId, who: p.id, kind: 'display', ...(top ? { vs: top.q.id } : {}), domain: d, name: v.name, level: Math.round(target * 100) / 100 }); continue; } }
+      if (ap?.mode === 'teach' && cur) { const tg = here.map(q => ({ q, f: q.tech ? best(q, d, pr)?.f ?? 0 : 0 })).filter(x => fit - x.f > TECH.MARGIN).sort((a, b) => a.f - b.f)[0];
+        if (tg && my.includes(cur.t.material)) { const T = { ...cur.t, form: { ...cur.t.form } }, qm = (tg.q.tech ??= []); qm.push({ ...T, id: `${d}:${tg.q.id}:${tick}`, fit: fitOf(T, pr), from: cur.t.id, by: tg.q.id, tick, gen: cur.t.gen + 1, name: named(w, T) }); prune(qm, d, pr); aff[`${tg.q.id}>${p.id}`] = c01((aff[`${tg.q.id}>${p.id}`] ?? 0) + CARE.THANKS); CARE.STATS.taught++; continue; } }
       // from another settlement (kin, friends, those who visited), and the joining of two ways into one
       if (TECH.cross && u(w, 'cx', p.id, d, tick) < TECH.CROSS) { const pool = [...here, ...live.filter(q => q.siteId !== p.siteId && (aff[`${p.id}>${q.id}`] ?? 0) > 0.12)].filter(q => q.tech?.some(t => t.domain === d)), q = pool[Math.floor(u(w, 'cy', p.id, d, tick) * pool.length)];
         if (q) { const far = q.siteId !== p.siteId, cand = (q.tech ?? []).filter(t => t.domain === d).map(t => ({ t, f: fitOf(t, pr) })).sort((a, b) => b.f - a.f)[0];

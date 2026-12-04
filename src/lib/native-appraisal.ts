@@ -7,19 +7,20 @@
 // Her appraisal is her own estimate, made from what she knows (rules, frames, what she has seen neighbours make), not the world's truth. Rates are this engine's posits.
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mindOf, impulse } from './native-mind';
+import { CARE, concernOf } from './native-care';
 import { hash } from './library';
 
-export const APPRAISE = { on: false, TEMP: 0.12, HOT: 0.5, RIVAL: 1.0, FEAR: 0.5, PATIENCE: 0.5, STATS: { copy: 0, swap: 0, mend: 0, rest: 0 } as Record<string, number> };
-export type Mode = 'copy' | 'swap' | 'mend' | 'rest';
-export interface Open { fit: number; copyGain: number; copyP: number; swapGain: number; swapP: number; mendGain: number; mendP: number; rival: number }
+export const APPRAISE = { on: false, TEMP: 0.12, HOT: 0.5, RIVAL: 1.0, FEAR: 0.5, PATIENCE: 0.5, STATS: { copy: 0, swap: 0, mend: 0, teach: 0, rest: 0 } as Record<string, number> };
+export type Mode = 'copy' | 'swap' | 'mend' | 'teach' | 'rest';
+export interface Open { fit: number; copyGain: number; copyP: number; swapGain: number; swapP: number; mendGain: number; mendP: number; rival: number; teachGain?: number }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:appraise:${k.join(':')}`) % 100000) / 100000;
 /** What she does about the trouble before her, and how keen she is to do anything: `drive` is the best value found (0 when nothing looks worth the doing). */
 export function appraise(w: NativeCivilization, p: NativePerson, o: Open, key: string, tick: number): { mode: Mode; drive: number } {
   const M = mindOf(w, p), ach = 0.5 + M.drive.ach, pow = 1 + APPRAISE.RIVAL * M.drive.pow * o.rival, fear = APPRAISE.FEAR * (M.drive.fa + 0.5 * M.drive.fr), imp = impulse(p, M);
   // the further off a payoff, the less the impulsive count it (copying pays at once; a new material or a mended form pays when it has been tried and settled)
   const late = 1 - APPRAISE.PATIENCE * imp, val = (gain: number, pr: number, delay: number) => Math.max(0, gain) * pr * ach * pow * delay - fear * (1 - pr) * 0.08;
-  const v: Record<Mode, number> = { copy: val(o.copyGain, o.copyP, 1), swap: val(o.swapGain, o.swapP, late), mend: val(o.mendGain, o.mendP, late), rest: 0 };
-  const T = APPRAISE.TEMP + APPRAISE.HOT * imp * 0.3, modes = ['copy', 'swap', 'mend', 'rest'] as Mode[], e = modes.map(m => Math.exp(v[m] / T)), z = e.reduce((a, b) => a + b, 0); let r = u(w, p.id, key, tick) * z, pick: Mode = 'rest';
+  const v: Record<Mode, number> = { copy: val(o.copyGain, o.copyP, 1), swap: val(o.swapGain, o.swapP, late), mend: val(o.mendGain, o.mendP, late), teach: CARE.on ? val((o.teachGain ?? 0) * CARE.TEACH * concernOf(w, p) * 1.5, 0.8, 1) : 0, rest: 0 };
+  const T = APPRAISE.TEMP + APPRAISE.HOT * imp * 0.3, modes = ['copy', 'swap', 'mend', 'teach', 'rest'] as Mode[], e = modes.map(m => Math.exp(v[m] / T)), z = e.reduce((a, b) => a + b, 0); let r = u(w, p.id, key, tick) * z, pick: Mode = 'rest';
   for (let i = 0; i < modes.length; i++) { r -= e[i]!; if (r <= 0) { pick = modes[i]!; break; } }
-  APPRAISE.STATS[pick] = (APPRAISE.STATS[pick] ?? 0) + 1; return { mode: pick, drive: Math.max(v.copy, v.swap, v.mend) };
+  APPRAISE.STATS[pick] = (APPRAISE.STATS[pick] ?? 0) + 1; return { mode: pick, drive: Math.max(v.copy, v.swap, v.mend, v.teach) };
 }
