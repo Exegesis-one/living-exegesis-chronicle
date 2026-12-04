@@ -149,6 +149,8 @@ export interface NativePerson {
   frames?: import('./native-frames').Frame[] | undefined;
   /** What has hurt her and she wants lifted (`ache`): thirst, ill, hunger, wound, cold, 0..1 (native-felt.ts). */
   ache?: Record<string, number> | undefined;
+  /** The signs she saw this year (`omen`), what she has made ready for (`prep`), and food laid by against the hard season (`cache`) (native-regime.ts). */
+  omen?: { y: number; s: string[] } | undefined; prep?: 'lean' | 'glut' | undefined; cache?: number | undefined;
   /** Folk explanations invented for a practice whose original reason was not received. */
   etiologies?: NativeEtiology[] | undefined;
 }
