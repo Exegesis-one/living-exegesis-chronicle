@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "summarySha256": "f4e7b50449aaddc7d9326c857c7fdc0ec16d2743eae6ac99a891509fb9f43ed6",
+  "inputs": {
+    "archive": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+    "opportunity": "887166cd9fc1006fcd34ae81ac79d9aaf6dda837feca315f710e3a4426f153a9",
+    "opportunityVerification": "6941283e35fd1bc46c8fffe2b0ab12693c41f246bb09c8c74335f464f56eb0bb",
+    "opportunityIndependent": "5ab82b53435b131f51ef42a1af084630c9d79f3ae239542a6060f59eb8d89914",
+    "food": "62dcb2ae08345128d583da8af62622b04275354c28c5913eedb055b1a9b6eb7b",
+    "foodVerification": "7cf58e2ff7a73b65ec3210028e5d49a956750cb4717b7fe5ee11a64b34d03865",
+    "foodPartitions": "c2c35d94009b5329b600a4e9120af98782fa47a11aa42a624446bb0702926555",
+    "foodAggregates": "f82e9f12d0f33ce81bed4ffd93514a697bac801f3f3521390812ecc324a12e4b"
+  },
+  "sourceHashes": {
+    "scripts/audit-integration-lifecycles.ts": "3911ecd928a73fc074ce66ef891b006efbc2d95b87055095293ac30740e7104a",
+    "src/lib/culture-integration-lifecycle.ts": "0937d054837b9b9778fd5f0111b9ea8dfdd39cd8b2d1154f38eb8fc6a2b349c6",
+    "src/lib/culture-opportunity-audit.ts": "4f423d53ee3940e16f8890c49d3c678624bb79c8027c448e75cc728cb47fa9db"
+  }
+}

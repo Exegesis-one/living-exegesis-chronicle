@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "summarySha256": "62dcb2ae08345128d583da8af62622b04275354c28c5913eedb055b1a9b6eb7b",
+  "inputs": {
+    "archive": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+    "integration": "a39d1f3e090beb910509bdd49b603cceefd598928cdabf3f3c906de9bc6464c2",
+    "integrationVerification": "e96cb41d892cdb1087949226e370af05a20dc68a7a214bcc9d0438c11b6a66ac",
+    "flow": "9b1bb124f733acb19182522c2c0c0f1d8fd62dd409683251d85ca134bb1e7c5f",
+    "flowVerification": "d73b918309c34241d03b09cf05884a965bec590c750c7f02d63953a8e722433f",
+    "allocation": "f69014e679b505be461e36c767650571a7911b5ff96bdf967730e20fa8daf7d5",
+    "allocationVerification": "1ed49efd4087c3b2ae4bd20ccadc74e4e358cfce5285f3824076c98bd5a3edaf",
+    "allocationPartitions": "53eeceacdb43dbd328b96fcfaab94cd54fa3415b8973ae53c1e88e9c4a008dad"
+  },
+  "sourceHashes": {
+    "scripts/audit-culture-food.ts": "385f49b375871135dcf8aab8ee248ad1b9e24ec52cce768562e444f92def1b5b",
+    "src/lib/culture-food-audit.ts": "db1dfd07ec35bd071e0ecb600506d787f4e5b2fcc121676f1d8f7977c3ea9bcd",
+    "src/lib/culture-allocation-analysis.ts": "2f8a1a622fb9fb2be384fe859355048c795945b79b74fa58cd277e3f2a75bdac",
+    "src/lib/culture-flow-provenance.ts": "55837ebcfea853e67a53b551c7499b364d6b08644eb8a7524e0b9d5b6ec48e23",
+    "src/lib/culture-flow-history.ts": "e2f6895d27d72ef6a7b13bc0cd1bff422341d58ec32667da6ce7a59ff495be38"
+  }
+}

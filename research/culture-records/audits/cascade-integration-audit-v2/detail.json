@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "summarySha256": "a39d1f3e090beb910509bdd49b603cceefd598928cdabf3f3c906de9bc6464c2",
+  "sourceSha256": "a74c97fb83144bc5e71fcd7b997d54247d8b43252656b7075fee58ea10cf652a",
+  "arms": {
+    "practitioner20": {
+      "preserve": {
+        "scheduled": 556345,
+        "framework": 331,
+        "frameworkAndOwned": 22,
+        "frameworkOwnedClay": 13,
+        "eligible": 13,
+        "eligiblePractitioner": 13,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8491,
+          "no-framework+no-owned-observation": 5286,
+          "no-framework": 518,
+          "no-owned-observation": 2,
+          "no-framework+no-clay": 9,
+          "no-owned-observation+no-clay": 4
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 2,
+        "worldsWithEligibility": 2,
+        "groupsWithFramework": 11,
+        "worldsWithFramework": 11
+      },
+      "storage": {
+        "scheduled": 556345,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8497,
+          "no-framework+no-owned-observation": 5325,
+          "no-framework": 481,
+          "no-framework+no-clay": 7
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 556345,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8498,
+          "no-framework+no-owned-observation": 5311,
+          "no-framework": 495,
+          "no-framework+no-clay": 6
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "tradition20": {
+      "preserve": {
+        "scheduled": 555804,
+        "framework": 397,
+        "frameworkAndOwned": 18,
+        "frameworkOwnedClay": 18,
+        "eligible": 18,
+        "eligiblePractitioner": 18,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8504,
+          "no-framework+no-owned-observation": 5202,
+          "no-framework": 527,
+          "no-owned-observation": 5,
+          "no-framework+no-clay": 19,
+          "no-owned-observation+no-clay": 2
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 3,
+        "worldsWithEligibility": 3,
+        "groupsWithFramework": 14,
+        "worldsWithFramework": 14
+      },
+      "storage": {
+        "scheduled": 555804,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8506,
+          "no-framework+no-owned-observation": 5251,
+          "no-framework": 483,
+          "no-framework+no-clay": 19
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555804,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8504,
+          "no-framework+no-owned-observation": 5244,
+          "no-framework": 490,
+          "no-framework+no-clay": 21
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "baseline20": {
+      "preserve": {
+        "scheduled": 555980,
+        "framework": 598,
+        "frameworkAndOwned": 20,
+        "frameworkOwnedClay": 11,
+        "eligible": 11,
+        "eligiblePractitioner": 11,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8584,
+          "no-framework+no-owned-observation": 5105,
+          "no-framework": 501,
+          "no-framework+no-clay": 71,
+          "no-owned-observation": 8,
+          "no-owned-observation+no-clay": 5,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 3,
+        "worldsWithEligibility": 3,
+        "groupsWithFramework": 15,
+        "worldsWithFramework": 15
+      },
+      "storage": {
+        "scheduled": 555980,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8575,
+          "no-framework+no-owned-observation": 5129,
+          "no-framework": 485,
+          "no-framework+no-clay": 86
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555980,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8601,
+          "no-framework+no-owned-observation": 5125,
+          "no-framework": 489,
+          "no-framework+no-clay": 60
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "durability20": {
+      "preserve": {
+        "scheduled": 555897,
+        "framework": 1551,
+        "frameworkAndOwned": 115,
+        "frameworkOwnedClay": 88,
+        "eligible": 88,
+        "eligiblePractitioner": 88,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8537,
+          "no-framework+no-owned-observation": 5026,
+          "no-framework": 532,
+          "no-framework+no-clay": 126,
+          "no-owned-observation+no-clay": 22,
+          "no-owned-observation": 17,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 7,
+        "worldsWithEligibility": 7,
+        "groupsWithFramework": 24,
+        "worldsWithFramework": 24
+      },
+      "storage": {
+        "scheduled": 555897,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8564,
+          "no-framework+no-owned-observation": 5075,
+          "no-framework": 500,
+          "no-framework+no-clay": 122
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555897,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8589,
+          "no-framework+no-owned-observation": 5069,
+          "no-framework": 506,
+          "no-framework+no-clay": 97
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "reading20": {
+      "preserve": {
+        "scheduled": 555947,
+        "framework": 606,
+        "frameworkAndOwned": 22,
+        "frameworkOwnedClay": 13,
+        "eligible": 13,
+        "eligiblePractitioner": 13,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8573,
+          "no-framework+no-owned-observation": 5088,
+          "no-framework": 516,
+          "no-framework+no-clay": 79,
+          "no-owned-observation": 8,
+          "no-owned-observation+no-clay": 5,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 4,
+        "worldsWithEligibility": 4,
+        "groupsWithFramework": 16,
+        "worldsWithFramework": 16
+      },
+      "storage": {
+        "scheduled": 555947,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8566,
+          "no-framework+no-owned-observation": 5117,
+          "no-framework": 495,
+          "no-framework+no-clay": 92
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555947,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8592,
+          "no-framework+no-owned-observation": 5115,
+          "no-framework": 497,
+          "no-framework+no-clay": 66
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "both20": {
+      "preserve": {
+        "scheduled": 555723,
+        "framework": 2044,
+        "frameworkAndOwned": 233,
+        "frameworkOwnedClay": 188,
+        "eligible": 188,
+        "eligiblePractitioner": 188,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8520,
+          "no-framework+no-owned-observation": 5000,
+          "no-framework": 546,
+          "no-framework+no-clay": 140,
+          "no-owned-observation": 20,
+          "no-owned-observation+no-clay": 26,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {
+          "trade": 1,
+          "teach": 2
+        },
+        "groupsWithEligibility": 11,
+        "worldsWithEligibility": 11,
+        "groupsWithFramework": 30,
+        "worldsWithFramework": 29
+      },
+      "storage": {
+        "scheduled": 555723,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8542,
+          "no-framework+no-owned-observation": 5050,
+          "no-framework": 516,
+          "no-framework+no-clay": 145
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555723,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8577,
+          "no-framework+no-owned-observation": 5046,
+          "no-framework": 520,
+          "no-framework+no-clay": 110
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "baseline50": {
+      "preserve": {
+        "scheduled": 555980,
+        "framework": 598,
+        "frameworkAndOwned": 20,
+        "frameworkOwnedClay": 11,
+        "eligible": 11,
+        "eligiblePractitioner": 11,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8584,
+          "no-framework+no-owned-observation": 5105,
+          "no-framework": 501,
+          "no-framework+no-clay": 71,
+          "no-owned-observation": 8,
+          "no-owned-observation+no-clay": 5,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 3,
+        "worldsWithEligibility": 3,
+        "groupsWithFramework": 15,
+        "worldsWithFramework": 15
+      },
+      "storage": {
+        "scheduled": 555980,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8575,
+          "no-framework+no-owned-observation": 5129,
+          "no-framework": 485,
+          "no-framework+no-clay": 86
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555980,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8601,
+          "no-framework+no-owned-observation": 5125,
+          "no-framework": 489,
+          "no-framework+no-clay": 60
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    },
+    "durability50": {
+      "preserve": {
+        "scheduled": 555897,
+        "framework": 1551,
+        "frameworkAndOwned": 115,
+        "frameworkOwnedClay": 88,
+        "eligible": 88,
+        "eligiblePractitioner": 88,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8537,
+          "no-framework+no-owned-observation": 5026,
+          "no-framework": 532,
+          "no-framework+no-clay": 126,
+          "no-owned-observation+no-clay": 22,
+          "no-owned-observation": 17,
+          "no-clay": 1
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 7,
+        "worldsWithEligibility": 7,
+        "groupsWithFramework": 24,
+        "worldsWithFramework": 24
+      },
+      "storage": {
+        "scheduled": 555897,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8564,
+          "no-framework+no-owned-observation": 5075,
+          "no-framework": 500,
+          "no-framework+no-clay": 122
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      },
+      "luxury": {
+        "scheduled": 555897,
+        "framework": 0,
+        "frameworkAndOwned": 0,
+        "frameworkOwnedClay": 0,
+        "eligible": 0,
+        "eligiblePractitioner": 0,
+        "eligibleRecord": 0,
+        "noCandidateBlockers": {
+          "no-framework+no-owned-observation+no-clay": 8589,
+          "no-framework+no-owned-observation": 5069,
+          "no-framework": 506,
+          "no-framework+no-clay": 97
+        },
+        "eligiblePreemptionsByRole": {},
+        "groupsWithEligibility": 0,
+        "worldsWithEligibility": 0,
+        "groupsWithFramework": 0,
+        "worldsWithFramework": 0
+      }
+    }
+  }
+}

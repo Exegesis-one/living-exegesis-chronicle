@@ -1,0 +1,951 @@
+{
+  "version": 1,
+  "description": "Synthetic culture research records. Gzip chunks are independently compressed and must be decompressed and concatenated in listed order.",
+  "files": [
+    {
+      "name": "cascade-development-v2.jsonl",
+      "bytes": 123211473,
+      "sha256": "89b523fbf7715d15901e553cc7ef3615672d9af1c75285048563426409970fad",
+      "chunks": [
+        {
+          "file": "archives/cascade-development-v2.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1598702,
+          "sha256": "85f985a20235927a0e114e90dc292ee028b0332b5b5a12f8eddcb92c0fc3aa49"
+        },
+        {
+          "file": "archives/cascade-development-v2.jsonl.part0002.gz",
+          "uncompressedBytes": 56102609,
+          "compressedBytes": 1354437,
+          "sha256": "011a825c438a4673708934968f5ac398834a2b9505e6930db5e9e4e993e2d6fa"
+        }
+      ]
+    },
+    {
+      "name": "cascade-development-v2.summary.json",
+      "bytes": 143720,
+      "sha256": "6dde612d235c3f216d8a577d6f416eeb78b6f2f4c658b3d6f3910ba4f627a190",
+      "file": "datasets/cascade-development-v2.summary.json"
+    },
+    {
+      "name": "cascade-development-v3.jsonl",
+      "bytes": 123211473,
+      "sha256": "89b523fbf7715d15901e553cc7ef3615672d9af1c75285048563426409970fad",
+      "chunks": [
+        {
+          "file": "archives/cascade-development-v3.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1598702,
+          "sha256": "85f985a20235927a0e114e90dc292ee028b0332b5b5a12f8eddcb92c0fc3aa49"
+        },
+        {
+          "file": "archives/cascade-development-v3.jsonl.part0002.gz",
+          "uncompressedBytes": 56102609,
+          "compressedBytes": 1354437,
+          "sha256": "011a825c438a4673708934968f5ac398834a2b9505e6930db5e9e4e993e2d6fa"
+        }
+      ]
+    },
+    {
+      "name": "cascade-development-v3.summary.json",
+      "bytes": 143720,
+      "sha256": "698d0bb14448e0cee64601639b8468ac960eec8d795b6e64e86c02ff15d7ab12",
+      "file": "datasets/cascade-development-v3.summary.json"
+    },
+    {
+      "name": "cascade-development-v4.jsonl",
+      "bytes": 123211473,
+      "sha256": "89b523fbf7715d15901e553cc7ef3615672d9af1c75285048563426409970fad",
+      "chunks": [
+        {
+          "file": "archives/cascade-development-v4.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1598702,
+          "sha256": "85f985a20235927a0e114e90dc292ee028b0332b5b5a12f8eddcb92c0fc3aa49"
+        },
+        {
+          "file": "archives/cascade-development-v4.jsonl.part0002.gz",
+          "uncompressedBytes": 56102609,
+          "compressedBytes": 1354437,
+          "sha256": "011a825c438a4673708934968f5ac398834a2b9505e6930db5e9e4e993e2d6fa"
+        }
+      ]
+    },
+    {
+      "name": "cascade-development-v4.summary.json",
+      "bytes": 143720,
+      "sha256": "a97e7e293a3cc34bc73851edd2ea1372d2bf84ffe0c0261aed4fb8559313c159",
+      "file": "datasets/cascade-development-v4.summary.json"
+    },
+    {
+      "name": "cascade-development-v5.jsonl",
+      "bytes": 123211473,
+      "sha256": "89b523fbf7715d15901e553cc7ef3615672d9af1c75285048563426409970fad",
+      "chunks": [
+        {
+          "file": "archives/cascade-development-v5.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1598702,
+          "sha256": "85f985a20235927a0e114e90dc292ee028b0332b5b5a12f8eddcb92c0fc3aa49"
+        },
+        {
+          "file": "archives/cascade-development-v5.jsonl.part0002.gz",
+          "uncompressedBytes": 56102609,
+          "compressedBytes": 1354437,
+          "sha256": "011a825c438a4673708934968f5ac398834a2b9505e6930db5e9e4e993e2d6fa"
+        }
+      ]
+    },
+    {
+      "name": "cascade-development-v5.summary.json",
+      "bytes": 143720,
+      "sha256": "261c69ee614bb22acecada0ac345fac67ee557dca046743551728a11bfd5f154",
+      "file": "datasets/cascade-development-v5.summary.json"
+    },
+    {
+      "name": "cascade-development.jsonl",
+      "bytes": 123206687,
+      "sha256": "8aae4953290300f9cfef51c0d70c6dee8b375ac3c2b837698eed4ba0c670cc0f",
+      "chunks": [
+        {
+          "file": "archives/cascade-development.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1597739,
+          "sha256": "ffd4400adf99fa858f69cd28013a8f1330a41390eeac0ec3c8011bb376245b29"
+        },
+        {
+          "file": "archives/cascade-development.jsonl.part0002.gz",
+          "uncompressedBytes": 56097823,
+          "compressedBytes": 1353553,
+          "sha256": "65a1372f57bee92db1d1138807bf5f42e86974e8dc8c0fceb48da5681960cdbd"
+        }
+      ]
+    },
+    {
+      "name": "cascade-development.summary.json",
+      "bytes": 143720,
+      "sha256": "360f6dce3198d702359035b63b288e5f8aedc5cbf8c5126f16ac4ce14f4f161d",
+      "file": "datasets/cascade-development.summary.json"
+    },
+    {
+      "name": "cascade-holdout.jsonl",
+      "bytes": 3074658209,
+      "sha256": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+      "chunks": [
+        {
+          "file": "archives/cascade-holdout.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1585729,
+          "sha256": "8230432683e3ce0222ee75b336b7b3de68ca715dd6f35cbdb89e818a0c59a9f5"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0002.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1603802,
+          "sha256": "7ad7c202939139fa15bcb6637eff639dd2e5fb7b776f1cc7a4aead7d4ed87bd0"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0003.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1612923,
+          "sha256": "f9dd096c3eb416edbdf0bd1e0f0a3bb9edbf4556978da8c97307ac9248e78ffd"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0004.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1609482,
+          "sha256": "d32fc18257e9e8aa285bcb1049de48239c9d39e0570e5195d3cdfd1d6a55ebfb"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0005.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1633319,
+          "sha256": "4a0591e54e933839e5b7faecfead803a7530b5f56a0cb12fc74f062e2afa9cde"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0006.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1600611,
+          "sha256": "a3b54818061ddc4bfbb68f25d9b3ec19cac8a4a1325d47b06e4d55f3bf4ab3e6"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0007.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1605531,
+          "sha256": "5ef66551529f1970588af297ac511f9f15499f8035e01a535d88fd4bb0a7eab0"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0008.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1612398,
+          "sha256": "877f4d0f6f9d66e11fa9d6dd9cb6069469ab5dfa6ceb8de5eb75e1c016ecaa9b"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0009.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1601260,
+          "sha256": "cfb5eb7e1889d21c63b6827de90c9c2ad14cafa635954709c1e73526ce694b50"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0010.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1610023,
+          "sha256": "b860a0324b7c38284daa88689ecce3f159968c86c3473777abeb649b52b5029d"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0011.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1609644,
+          "sha256": "ce7acaad5f5a320ef10262a525150145910b09be6ce85c4cfd7b23980c13cda5"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0012.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1603871,
+          "sha256": "a8d3acb1aace09bb4ed41422cf19d98b228eba02dcf6bda04f36b22d01a45f37"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0013.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1607236,
+          "sha256": "0e9f430a9a85bb0b5958c9f0906bae8514b4038e40d541e9e2fbac55dbb630c3"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0014.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1598081,
+          "sha256": "b04c12aca01ea433de4c9ccbbf1bbef634cc98f75d9f182108b1914d5458691a"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0015.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1597362,
+          "sha256": "a67bc3088665e5872c1ad3a2a43503130cdba33aa4b29a41390fb3b32531b28a"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0016.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1603421,
+          "sha256": "8563681163963a54363693bc9d526c918b3857a6ed42a00c74ad6a8e2dd549bb"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0017.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1600380,
+          "sha256": "b4f24c271ec98af7fb695bcda0396b639bf10f9f099be9c7c905a37eb1be3dc6"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0018.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1597919,
+          "sha256": "8ea47b6bff1da56b8f0e1f644e614162b08f752c658fb4d2cda702949534ab7f"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0019.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1613304,
+          "sha256": "78f14da7fa8a36190eeb2c8644c68b82d66c7457bbc5e0bb6701f8926e8ae426"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0020.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1605088,
+          "sha256": "42073ff381c7d080c1bee16e5e2ec017553d35024f4587603b3c453a424059bf"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0021.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1602423,
+          "sha256": "bdec9aad47fb6f81815788a7a5ce09a203bf13d1607cd3a21d6fdfe6b7e4cd24"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0022.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1623583,
+          "sha256": "3ab5e6b255fb6ff0e9969710cfbee910f8c95f41c5fee1f429d3c61c358e5735"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0023.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1611585,
+          "sha256": "5f5a95901c325f6e00f67476afb6c9d6e95c1494cad33139de081fd95538a3b7"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0024.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1599765,
+          "sha256": "5e930664bb49f2c5da68245a3f5fcded9b6964c826cc7bcec0d5aaf4a09735a5"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0025.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1607712,
+          "sha256": "e7a6dcab79642aa8780c43216510e1f71dc554538300c3de4334250b26be13d9"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0026.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1595330,
+          "sha256": "df415bf0921b28d9f5426f4eac9df850af0aa979c41cd970b151f3fb575dda2f"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0027.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1628174,
+          "sha256": "15776fc435ea835caeb99c258e2aa76fc431f57da6e3b91a9567fc83c14bd594"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0028.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1590303,
+          "sha256": "a2e4f69277a2c991ec1bbeb109453fe0dd98049bf18572d90b22ae09558dbd0a"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0029.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1615547,
+          "sha256": "239f6586994da4a8e94310922666445ac324a1cba8e43b5c1acf0aea4c8c1967"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0030.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1620986,
+          "sha256": "725a6807ca56f8e6e5bbcf70051db7ea965c1998d606bead4d531e4e318254a5"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0031.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1610397,
+          "sha256": "52685ca56ecc8ecc5ebf786de8deb69f254cbe4132db13f1d5a89b7d2927bb88"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0032.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1610897,
+          "sha256": "7eb05a1e1ec8b41e16013406513afb56a699c16c4d9ec9895855d142deb27b78"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0033.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1609835,
+          "sha256": "b66b19f8fb977601061d34f69f1c2eb6a643a741303715c4013c4b9edeecd4d1"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0034.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1618207,
+          "sha256": "fff32f9ad1c3426324b7e1bb207e27f17a27f66b708d9e1054af31dd02043e74"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0035.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1619808,
+          "sha256": "840ea77b305db8ff82f10886865d7a885dd4f0288b44fa3b314d00a75d0751d9"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0036.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1607097,
+          "sha256": "4e6322cb2255dfec3f4c79a64803c656ae5dd9183e6de56595888655e29f8106"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0037.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1603504,
+          "sha256": "b6415d9c128e543b80819a6e9020d65af05926a4afa95979bd8cf55120c4a6a6"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0038.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1621868,
+          "sha256": "3ef4abd448cfbcd938caef5b6d27fb61dcbd597679177cdac2d60a009948f59d"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0039.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1595640,
+          "sha256": "b74ced6a6e8326c997a360dc3a9e8238b6f61ca0c3fd84e74719d31640e8f689"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0040.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1615290,
+          "sha256": "72338c422ae1f321beab799641b96a3135344a56466b9f424c4d83994a8f2e13"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0041.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1619382,
+          "sha256": "5cb704a696dffa418253cba6f0db760902431c0207c81237483733fcd5e3aef9"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0042.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1596972,
+          "sha256": "5941073ecbbfdf63ba04d71c415a4897e5b7d2ca2baf7a1fefa0cd44d399f922"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0043.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1621428,
+          "sha256": "e66cbf90a220b014b596e0e6622ceff294d5881a6f78dfa46eb07ca745a014b5"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0044.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1602069,
+          "sha256": "bf8765ebef9247b3de38af6d0ac9f7d4eb94529b8f97529bee62ecf1c62309e2"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0045.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1610889,
+          "sha256": "fa195ee9ec09c808fd3c12acab4e595b2f9f2593c336ab254d8dc05eae0de15f"
+        },
+        {
+          "file": "archives/cascade-holdout.jsonl.part0046.gz",
+          "uncompressedBytes": 54759329,
+          "compressedBytes": 1322091,
+          "sha256": "93a1f9f83c7ccbf0228904852d9a5a23805edfa669cb719163e96faace9f8b71"
+        }
+      ]
+    },
+    {
+      "name": "cascade-holdout.summary.json",
+      "bytes": 2821634,
+      "sha256": "0f06e0fbcb63db471c0aba7c9e053b0aec3ca4ea432737c9083eb23c467de2df",
+      "file": "datasets/cascade-holdout.summary.json"
+    },
+    {
+      "name": "cascade-pathway-audit-v2.jsonl",
+      "bytes": 7627149,
+      "sha256": "9bd741120f5b4acfad652b89edf4b17b0277b5f6d2e1baa1b5983cf346cd8253",
+      "file": "datasets/cascade-pathway-audit-v2.jsonl"
+    },
+    {
+      "name": "cascade-pathway-audit-v2.summary.json",
+      "bytes": 22774,
+      "sha256": "a2cd26d0e73ed8415f2a2a433c9a18985786b359a25a3094eb2600cc972612bc",
+      "file": "datasets/cascade-pathway-audit-v2.summary.json"
+    },
+    {
+      "name": "cascade-pathway-audit.jsonl",
+      "bytes": 6369606,
+      "sha256": "a65bd7e5196f6f708429e50a72d9a154e86fd024d50952679273ca0db9da0478",
+      "file": "datasets/cascade-pathway-audit.jsonl"
+    },
+    {
+      "name": "cascade-pathway-audit.summary.json",
+      "bytes": 18798,
+      "sha256": "419881a1820b1364ec2d112f9e08c9192c803fa0122efbc71e93b023b8fcd725",
+      "file": "datasets/cascade-pathway-audit.summary.json"
+    },
+    {
+      "name": "culture-ratchet-pilot.json",
+      "bytes": 103394704,
+      "sha256": "110a595b9769360da18589460388b55a3fab59b3a21870c043aae395eb98d6c6",
+      "chunks": [
+        {
+          "file": "archives/culture-ratchet-pilot.json.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1758460,
+          "sha256": "12611b069e498724cd8d2cbaa6f20b5ef7a640001dec35a68b0a432f974f3d51"
+        },
+        {
+          "file": "archives/culture-ratchet-pilot.json.part0002.gz",
+          "uncompressedBytes": 36285840,
+          "compressedBytes": 960689,
+          "sha256": "5d2fa9f0a60a779db2150fc3fa115a134650d7693b56a94b92049a48c3559d63"
+        }
+      ]
+    },
+    {
+      "name": "culture-technique-pilot-v2.json",
+      "bytes": 80501800,
+      "sha256": "c3f13c6e7fee298a9e94ac531577e77791d50fc5377a66db2afaa1d9d7cde33b",
+      "chunks": [
+        {
+          "file": "archives/culture-technique-pilot-v2.json.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 2409577,
+          "sha256": "a9e1a33bbc86c170d94364a075162205231c9cff0ae9089e9a308e0bd1e2455b"
+        },
+        {
+          "file": "archives/culture-technique-pilot-v2.json.part0002.gz",
+          "uncompressedBytes": 13392936,
+          "compressedBytes": 490182,
+          "sha256": "f052fcead10b15cfa5e0bedf57d1122d35ca2d2e39f046df9ff0ebbd7fed6a5f"
+        }
+      ]
+    },
+    {
+      "name": "problem-solving-pilot.json",
+      "bytes": 10847277,
+      "sha256": "e88358801d921a3fd60471373983a7e1ec52459684191769a6372d05658b7278",
+      "file": "datasets/problem-solving-pilot.json"
+    },
+    {
+      "name": "ratchet-replication-development-v2.jsonl",
+      "bytes": 123296318,
+      "sha256": "70329477b60e3be636c2c1762a989e713536ba4dbe1a26065d0d9e6d293661b1",
+      "chunks": [
+        {
+          "file": "archives/ratchet-replication-development-v2.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1746746,
+          "sha256": "40ff5a856a924da3a94cf94989aa765c48232ed163dc4339503c2952a4a5c5e5"
+        },
+        {
+          "file": "archives/ratchet-replication-development-v2.jsonl.part0002.gz",
+          "uncompressedBytes": 56187454,
+          "compressedBytes": 1432266,
+          "sha256": "d4eceaa92e73acfecfe92e0317801f9095dc8ca42e2ca805296bd3c2d29167a1"
+        }
+      ]
+    },
+    {
+      "name": "ratchet-replication-development-v2.summary.json",
+      "bytes": 726096,
+      "sha256": "6aec554b89c122e83319278ed4dbf838bfc0d0af2077b73fed88c50f1402aac2",
+      "file": "datasets/ratchet-replication-development-v2.summary.json"
+    },
+    {
+      "name": "ratchet-replication-development.jsonl",
+      "bytes": 123296318,
+      "sha256": "70329477b60e3be636c2c1762a989e713536ba4dbe1a26065d0d9e6d293661b1",
+      "chunks": [
+        {
+          "file": "archives/ratchet-replication-development.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1746746,
+          "sha256": "40ff5a856a924da3a94cf94989aa765c48232ed163dc4339503c2952a4a5c5e5"
+        },
+        {
+          "file": "archives/ratchet-replication-development.jsonl.part0002.gz",
+          "uncompressedBytes": 56187454,
+          "compressedBytes": 1432266,
+          "sha256": "d4eceaa92e73acfecfe92e0317801f9095dc8ca42e2ca805296bd3c2d29167a1"
+        }
+      ]
+    },
+    {
+      "name": "ratchet-replication-development.summary.json",
+      "bytes": 726096,
+      "sha256": "eed62a30f5018138b74ee4732ceab87ea98ad5a5a44690c3dec6adf584b54213",
+      "file": "datasets/ratchet-replication-development.summary.json"
+    },
+    {
+      "name": "ratchet-replication-holdout.jsonl",
+      "bytes": 1541171495,
+      "sha256": "9674fdfb52e553be219c62ed0a103151455646c956b54e168e1d175defb8758c",
+      "chunks": [
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1748602,
+          "sha256": "676be7927e00800eae7f2fe79a36a99e57f34873db2ccd49f601e532eff0f49d"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0002.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1731486,
+          "sha256": "c9df5dbd9e4c64c729d777c1b84ee56a8719054a2adcf18647004db38ba94c35"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0003.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1727711,
+          "sha256": "226e4b198e10b4607d5856e0a0e637be1d40b9676d19cbd196ec242eb0f32f1d"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0004.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1726494,
+          "sha256": "04338471b6dcdeb84eabb19f8f48c2fe472747c9c74c68ca869bb7c551094504"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0005.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1734994,
+          "sha256": "91ecd14418b07171d0348baa114412529a8bff00026ccb8fc384be1fd7ab957d"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0006.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1729411,
+          "sha256": "e9d7d22a4eb0f42e81e17c155ac24949279201694bf1bc9323aeb90d2a18bb37"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0007.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1754469,
+          "sha256": "ec28ff5975a9b9d4890d1546ec08d9534dcafa3fd8b7deb22852ef859d432e89"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0008.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1738886,
+          "sha256": "b1efd8c9e98be35a6559931a20db14335c15f403614178e2b46f3ed9b03f7534"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0009.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1732364,
+          "sha256": "4d0b53fbdb848ccc682fcdcc5a7c81d1f0a3f2dcb40d3a810700ff357d672606"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0010.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1720923,
+          "sha256": "92bef0329aa976462182d420c28a1004705b9c3320570e1285834682fa3d5586"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0011.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1717816,
+          "sha256": "ac3b8312e64d3e4ea63832e045a51b90c9268d8856b3bcf4c775e1326ae03c81"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0012.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1738651,
+          "sha256": "99adb3cca1c25e61a7b592a06447d135687bd2d24138319fda164c1f6c06b6ea"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0013.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1725411,
+          "sha256": "ae0b3e38b0c6981ab45f1ef514a1c0313e961d3072f0d68c0c2df9dd07a23e30"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0014.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1716964,
+          "sha256": "6d51f75a4361150e77c017c892a809e4f2736c8b81c9cf7425789a809b6cb562"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0015.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1712445,
+          "sha256": "98c6d4452af733f904aa30e2d1feb2c78f06462ad01f48888474ffe2a13edf02"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0016.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1728867,
+          "sha256": "de50663c7e42e1ff49e247ab4112848c946beca7c79988ff775f95b9fb31b042"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0017.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1747282,
+          "sha256": "988496aa8dc0c3911066e3865bdffba6ef8866b6027442621be62c94626f0b32"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0018.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1722730,
+          "sha256": "26a66aba8170c5c5d351ce21eefc4240d40f37a757e913b1d6fc0868d161b06a"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0019.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1718773,
+          "sha256": "3e1aa227a17f2a440c335c63d09a0ecbced4374cfcb9f1e2dba369796b65d595"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0020.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1716527,
+          "sha256": "7d673823fffaa0ae7b2bc254373e1d347d669a762e9d215051e089a4c9cd5e7d"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0021.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1731213,
+          "sha256": "0af728bbc37f31262aa721757c288decc1ee06321767522347ce3e4e8689d3c1"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0022.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1730661,
+          "sha256": "f2411573759b2283778fd9a19963210b82a078dcd9921c5955a7cc68a74f138a"
+        },
+        {
+          "file": "archives/ratchet-replication-holdout.jsonl.part0023.gz",
+          "uncompressedBytes": 64776487,
+          "compressedBytes": 1655244,
+          "sha256": "740a4919d0b9ff10777894e88eed175c84daa7d3877e2d864b8110f55b8ca4fd"
+        }
+      ]
+    },
+    {
+      "name": "ratchet-replication-holdout.summary.json",
+      "bytes": 8335130,
+      "sha256": "4a96bd626472b536c51274e343076e14e917e49ed393924837b7825249d51218",
+      "file": "datasets/ratchet-replication-holdout.summary.json"
+    },
+    {
+      "name": "recovery-development-v2.jsonl",
+      "bytes": 82418863,
+      "sha256": "3c7941a2bf5b2ff2adaf64665739496b8cd873eae3f0e34983a11382408e22fe",
+      "chunks": [
+        {
+          "file": "archives/recovery-development-v2.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1754338,
+          "sha256": "51964572c0bb01a71e17d0aff4ed6abd8b48f917647f2863847c5637f8bac8d1"
+        },
+        {
+          "file": "archives/recovery-development-v2.jsonl.part0002.gz",
+          "uncompressedBytes": 15309999,
+          "compressedBytes": 380822,
+          "sha256": "3dfd79e8eb0adfc513f62a7b0824713e88f12a605d81b43f4227dc43e7266baf"
+        }
+      ]
+    },
+    {
+      "name": "recovery-development-v2.summary.json",
+      "bytes": 543944,
+      "sha256": "bd6d90f6dd7c561ef00ef5e7117341378749e656c905015356ff72b94734b7ff",
+      "file": "datasets/recovery-development-v2.summary.json"
+    },
+    {
+      "name": "recovery-development.jsonl",
+      "bytes": 82418863,
+      "sha256": "3c7941a2bf5b2ff2adaf64665739496b8cd873eae3f0e34983a11382408e22fe",
+      "chunks": [
+        {
+          "file": "archives/recovery-development.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1754338,
+          "sha256": "51964572c0bb01a71e17d0aff4ed6abd8b48f917647f2863847c5637f8bac8d1"
+        },
+        {
+          "file": "archives/recovery-development.jsonl.part0002.gz",
+          "uncompressedBytes": 15309999,
+          "compressedBytes": 380822,
+          "sha256": "3dfd79e8eb0adfc513f62a7b0824713e88f12a605d81b43f4227dc43e7266baf"
+        }
+      ]
+    },
+    {
+      "name": "recovery-development.summary.json",
+      "bytes": 543944,
+      "sha256": "61c158610703044781ed423bcf37468167b107c6fbc885209bc9d7960234442c",
+      "file": "datasets/recovery-development.summary.json"
+    },
+    {
+      "name": "recovery-holdout.jsonl",
+      "bytes": 2062416796,
+      "sha256": "c7c7d257df61403262deb04f2149aedd3a3c984be19b44bdcea8c070cd267d42",
+      "chunks": [
+        {
+          "file": "archives/recovery-holdout.jsonl.part0001.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1766786,
+          "sha256": "fb1407355e6315066d316f265b3ccefd9e71f57310f049d47ad17d4e1032b439"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0002.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1743189,
+          "sha256": "95b92687d10470c6266e99d496916fc57705688136de87f7687b430cde9082ef"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0003.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1737201,
+          "sha256": "be348a7a8adeb505bca9b8800b36913b01c1bb5656a6694589f66cfdd4e67ca7"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0004.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1746689,
+          "sha256": "ff4b98a0422708346cfb4d3b8ffa308984bcb4b4237dfd6a18966e50acdeedea"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0005.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1746254,
+          "sha256": "127c07b07ddf419f852108ba18827f74cf144f862617058f0eafd669e521ddd4"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0006.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1744402,
+          "sha256": "fef264619c2afff475ab467c084d2d25b7ea0d174efe7a7ed21123855fc50683"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0007.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1746438,
+          "sha256": "aa53e54771f54540f2067a299c0de9c4f2ae8f9d3303d3f22fe3f5f22a77c670"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0008.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1749050,
+          "sha256": "0cc59e5d718e1eec2dfcdf40693fdced6dde0ace4d136534e1e4a2e1cd5404df"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0009.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1745186,
+          "sha256": "382134e6e71989afe8b4c6711af154848bda08d76cb5bc88776c9dfd1d04d8b4"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0010.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1749533,
+          "sha256": "5102fcf3d7df2c350fac6d3b79b98a3f4f8019ac01c3e6bf49ecfef91a6a1f8d"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0011.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1747992,
+          "sha256": "877fdd3feb18594769863a6471b1ef10b61376ba21e02331301b1c1f93145325"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0012.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1743590,
+          "sha256": "f766c38fa3b083135ae643b266a672214377c201da13c93f241b1ee06bb22671"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0013.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1752957,
+          "sha256": "0084cdfffc6108050cd06830930fa5e75c0fe7fa8289497f56370423a3b9f6fb"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0014.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1760387,
+          "sha256": "4c6cbe66f46509583cd6c516564726e7c67fb4cb9f50bb6df631c660057d63f9"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0015.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1760308,
+          "sha256": "0949c7503c69483d2425a9795ec8c098c2d930cb1831847122f3c4b9e3d442b2"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0016.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1760280,
+          "sha256": "2c370db98334296c9f0ba56858dad2bfcd182b79335ac81e469f46ae1530e959"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0017.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1730204,
+          "sha256": "4d55bfce050032f7dc1ac4f3fd7e366c88a28796a3bad3023ebb0e57d51164c1"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0018.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1741545,
+          "sha256": "e03f8ada4445621526078b009630f551818c7737d0440951d38b32f14e4c9723"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0019.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1761103,
+          "sha256": "f2775a685bf05ba940693beea4fb02b25f7e1e74cb92cb936d1bbd1cedf367dd"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0020.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1750519,
+          "sha256": "5e2df6a86131d5857e5af3514dfc43e2f492036c763fc805877fad333b7d6aa1"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0021.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1739381,
+          "sha256": "04cbc370b8cb14c59683db857b32d73db3ba5c3d31bfcdaead17d5d1c3aadde8"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0022.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1752322,
+          "sha256": "224985b279687328d7649516789022f73660f5dc9cb46e38b1ccd33def263197"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0023.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1734269,
+          "sha256": "188087d68b706b3daac72a5e8ed419185ae436969d64863632f441a491a63374"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0024.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1744316,
+          "sha256": "ddc80c4cb46440b7d63ae145160d7015dc0e6beb6259fab4f63ff84fef4dc487"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0025.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1744729,
+          "sha256": "bac7d43cf1f6b7b532cfa4624d43903408c056342e9757d2384fe9ebbbac4e43"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0026.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1745483,
+          "sha256": "c13304b42c3e0e36928f499f0c21447e4cbf02e0889c88388d516dd1b4639e03"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0027.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1747516,
+          "sha256": "395fd171b03963e6c8693533078ca0883f148734201d0195874e9ff4c22ba613"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0028.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1734426,
+          "sha256": "7e58e987c9fdfecf68f0848a8b9dce195bc15aab1cb013b801499ea9df76e0c8"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0029.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1743073,
+          "sha256": "63fe0dbcd614ca17273e7dcf042b30f736409aaa0257b8583a6589d36b9549d5"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0030.gz",
+          "uncompressedBytes": 67108864,
+          "compressedBytes": 1742018,
+          "sha256": "27c9028f5fe10eea12d05d771cdab035d9f72c56b19e689927d996a3c527bafc"
+        },
+        {
+          "file": "archives/recovery-holdout.jsonl.part0031.gz",
+          "uncompressedBytes": 49150876,
+          "compressedBytes": 1277288,
+          "sha256": "6a8edd174e7b74d0ca8e100de57e7dc7beae2630da02ab445520ef4ef5a3e893"
+        }
+      ]
+    },
+    {
+      "name": "recovery-holdout.summary.json",
+      "bytes": 12933889,
+      "sha256": "4f0907cb1169dbb94062da17f954bb71f242ad237464a6eacc4d0c22b8a0d22e",
+      "file": "datasets/recovery-holdout.summary.json"
+    },
+    {
+      "name": "society-problem-solving-final-v3.json",
+      "bytes": 38436411,
+      "sha256": "4c8fc92719c6cd9686f692d463340d6eca45d7784996553700f3737e32fc1201",
+      "chunks": [
+        {
+          "file": "archives/society-problem-solving-final-v3.json.part0001.gz",
+          "uncompressedBytes": 38436411,
+          "compressedBytes": 3503787,
+          "sha256": "d605d734fea726efabd31cc0b8451bb86537ba06014f99cc0dfe6227a70b3339"
+        }
+      ]
+    }
+  ]
+}

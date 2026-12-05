@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "summarySha256": "f69014e679b505be461e36c767650571a7911b5ff96bdf967730e20fa8daf7d5",
+  "sourceHashes": {
+    "scripts/audit-culture-allocation.ts": "9fdf94fe248ca8a0ccc24b3044d387199e749a56f8ab8856189d152d21cb796b",
+    "src/lib/culture-allocation-analysis.ts": "2f8a1a622fb9fb2be384fe859355048c795945b79b74fa58cd277e3f2a75bdac"
+  },
+  "input": {
+    "archive": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+    "integration": "a39d1f3e090beb910509bdd49b603cceefd598928cdabf3f3c906de9bc6464c2",
+    "integrationVerification": "e96cb41d892cdb1087949226e370af05a20dc68a7a214bcc9d0438c11b6a66ac",
+    "flow": "9b1bb124f733acb19182522c2c0c0f1d8fd62dd409683251d85ca134bb1e7c5f",
+    "flowVerification": "d73b918309c34241d03b09cf05884a965bec590c750c7f02d63953a8e722433f"
+  }
+}

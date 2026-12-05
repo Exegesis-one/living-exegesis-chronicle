@@ -1,0 +1,630 @@
+{
+  "version": 1,
+  "archiveSha256": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+  "preregistrationSha256": "9a9efb0cb4785a4d41fa2a44b965dffc84b3d6a6b9728f59cbcb6492a2ecc46c",
+  "sourceSummarySha256": "0f06e0fbcb63db471c0aba7c9e053b0aec3ca4ea432737c9083eb23c467de2df",
+  "worldRowsSha256": "a65bd7e5196f6f708429e50a72d9a154e86fd024d50952679273ca0db9da0478",
+  "runs": 1600,
+  "arms": {
+    "practitioner20": {
+      "worlds": 200,
+      "fishingWorlds": 11,
+      "fishingPractitionerSnapshotWorlds": 10,
+      "fishingCompletedRecordSnapshotWorlds": 0,
+      "fishingThenPreservationIntegrationWorlds": 0,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 1,
+          "integrationSuccesses": 0
+        },
+        "storage": {
+          "observedWorlds": 199,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 199,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 0,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14311,
+      "gaps": 13,
+      "censoredGaps": 13
+    },
+    "tradition20": {
+      "worlds": 200,
+      "fishingWorlds": 14,
+      "fishingPractitionerSnapshotWorlds": 12,
+      "fishingCompletedRecordSnapshotWorlds": 0,
+      "fishingThenPreservationIntegrationWorlds": 0,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 1,
+          "integrationSuccesses": 0
+        },
+        "storage": {
+          "observedWorlds": 199,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 0,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14260,
+      "gaps": 18,
+      "censoredGaps": 18
+    },
+    "baseline20": {
+      "worlds": 200,
+      "fishingWorlds": 15,
+      "fishingPractitionerSnapshotWorlds": 13,
+      "fishingCompletedRecordSnapshotWorlds": 1,
+      "fishingThenPreservationIntegrationWorlds": 0,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 0,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14275,
+      "gaps": 20,
+      "censoredGaps": 20
+    },
+    "durability20": {
+      "worlds": 200,
+      "fishingWorlds": 24,
+      "fishingPractitionerSnapshotWorlds": 22,
+      "fishingCompletedRecordSnapshotWorlds": 2,
+      "fishingThenPreservationIntegrationWorlds": 2,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 2,
+          "singleProgressWorlds": 2,
+          "physicalProgressWorlds": 2,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 2,
+          "singlePeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "physicalPeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "maxSingle": 13.333333333333334,
+          "maxPhysical": 13.333333333333334,
+          "integrationAttempts": 5,
+          "integrationSuccesses": 3
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 1,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14266,
+      "gaps": 32,
+      "censoredGaps": 31
+    },
+    "reading20": {
+      "worlds": 200,
+      "fishingWorlds": 16,
+      "fishingPractitionerSnapshotWorlds": 14,
+      "fishingCompletedRecordSnapshotWorlds": 1,
+      "fishingThenPreservationIntegrationWorlds": 0,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 0,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14270,
+      "gaps": 22,
+      "censoredGaps": 22
+    },
+    "both20": {
+      "worlds": 200,
+      "fishingWorlds": 29,
+      "fishingPractitionerSnapshotWorlds": 27,
+      "fishingCompletedRecordSnapshotWorlds": 4,
+      "fishingThenPreservationIntegrationWorlds": 2,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 2,
+          "singleProgressWorlds": 2,
+          "physicalProgressWorlds": 2,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 2,
+          "singlePeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "physicalPeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "maxSingle": 13.333333333333334,
+          "maxPhysical": 13.333333333333334,
+          "integrationAttempts": 6,
+          "integrationSuccesses": 3
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 3,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 1,
+      "selectedIntegrationActions": 14259,
+      "gaps": 41,
+      "censoredGaps": 38
+    },
+    "baseline50": {
+      "worlds": 200,
+      "fishingWorlds": 15,
+      "fishingPractitionerSnapshotWorlds": 13,
+      "fishingCompletedRecordSnapshotWorlds": 1,
+      "fishingThenPreservationIntegrationWorlds": 0,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 0,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14275,
+      "gaps": 20,
+      "censoredGaps": 20
+    },
+    "durability50": {
+      "worlds": 200,
+      "fishingWorlds": 24,
+      "fishingPractitionerSnapshotWorlds": 22,
+      "fishingCompletedRecordSnapshotWorlds": 2,
+      "fishingThenPreservationIntegrationWorlds": 2,
+      "children": {
+        "preserve": {
+          "observedWorlds": 198,
+          "integratedWorlds": 2,
+          "singleProgressWorlds": 2,
+          "physicalProgressWorlds": 2,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 2,
+          "singlePeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "physicalPeakHistogram": {
+            "0": 198,
+            "6.666666666666667": 1,
+            "13.333333333333334": 1
+          },
+          "maxSingle": 13.333333333333334,
+          "maxPhysical": 13.333333333333334,
+          "integrationAttempts": 5,
+          "integrationSuccesses": 3
+        },
+        "storage": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        },
+        "luxury": {
+          "observedWorlds": 198,
+          "integratedWorlds": 0,
+          "singleProgressWorlds": 0,
+          "physicalProgressWorlds": 0,
+          "singleOverHalfWorlds": 0,
+          "physicalOverHalfWorlds": 0,
+          "completedWorlds": 0,
+          "progressLostByEndWorlds": 0,
+          "singlePeakHistogram": {
+            "0": 200
+          },
+          "physicalPeakHistogram": {
+            "0": 200
+          },
+          "maxSingle": 0,
+          "maxPhysical": 0,
+          "integrationAttempts": 0,
+          "integrationSuccesses": 0
+        }
+      },
+      "assistedWorlds": 1,
+      "linkedIntegrationWorlds": 0,
+      "linkedPracticeWorlds": 0,
+      "otherRecoveryEvents": 0,
+      "selectedIntegrationActions": 14266,
+      "gaps": 32,
+      "censoredGaps": 31
+    }
+  }
+}

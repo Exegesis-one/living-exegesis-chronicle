@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "summarySha256": "3047d54d714e55467996cccd3deead86b510c8492239dc9b1a30c6876494db37",
+  "inputs": {
+    "archive": "ea986ddaf268034af797a7e2d0b088a47b1120b1cedef13720e1693befc41e60",
+    "lifecycle": "f4e7b50449aaddc7d9326c857c7fdc0ec16d2743eae6ac99a891509fb9f43ed6"
+  },
+  "sourceHashes": {
+    "scripts/audit-episode-timing.ts": "0eeed1c459df577c03bef84bfab6925f37352874758aa67667cf24cae3975305",
+    "src/lib/culture-episode-timing.ts": "f3c9d2828ba92f3eff5a0a472db47025574339b9c67c3cb53a18e06e29d1009d",
+    "src/lib/culture-integration-lifecycle.ts": "0937d054837b9b9778fd5f0111b9ea8dfdd39cd8b2d1154f38eb8fc6a2b349c6",
+    "src/lib/culture-cascade-lab.ts": "5fb6c25bec3a979cce72b871664dbd73550c43477000f1b78f1f4b57ae54d255"
+  }
+}

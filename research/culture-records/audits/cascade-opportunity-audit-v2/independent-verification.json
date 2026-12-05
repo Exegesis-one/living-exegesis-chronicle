@@ -1,0 +1,808 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "episodes": 202,
+  "summarySha256": "887166cd9fc1006fcd34ae81ac79d9aaf6dda837feca315f710e3a4426f153a9",
+  "sourceSha256": "52de3cf60c4a901b3b88c1d6cbcea1ac7235acf07313d768a7a89bc9c6280f32",
+  "examples": {
+    "both20:integration:actor-death": {
+      "seed": 17006,
+      "arm": "both20",
+      "group": 0,
+      "actor": 48,
+      "observation": "0:preserve:124:48",
+      "source": null,
+      "start": 125,
+      "end": 143,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 48,
+        "year": 124,
+        "eventId": "event:141"
+      },
+      "acquisition": {
+        "year": 124,
+        "eventId": "event:141",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:164",
+      "attempts": [],
+      "studySelections": []
+    },
+    "both20:study:source-loss": {
+      "seed": 17006,
+      "arm": "both20",
+      "group": 0,
+      "actor": 39,
+      "observation": "0:preserve:124:48",
+      "source": "person:48",
+      "start": 126,
+      "end": 143,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 48,
+        "year": 124,
+        "eventId": "event:141"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:164",
+      "attempts": [],
+      "studySelections": []
+    },
+    "durability20:study:actor-death": {
+      "seed": 17043,
+      "arm": "durability20",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 107,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:122",
+      "attempts": [],
+      "studySelections": []
+    },
+    "durability20:study:transferred": {
+      "seed": 17043,
+      "arm": "durability20",
+      "group": 0,
+      "actor": 36,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 102,
+      "disposition": "transferred",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": {
+        "year": 102,
+        "eventId": "event:114",
+        "kind": "study",
+        "source": "0:preserve:83:27"
+      },
+      "sourceArchive": {
+        "year": 83,
+        "eventId": "event:90"
+      },
+      "terminalEventId": "event:114",
+      "attempts": [],
+      "studySelections": [
+        {
+          "year": 102,
+          "eventId": "event:114",
+          "state": "active",
+          "consent": null,
+          "success": true,
+          "transferred": true
+        }
+      ]
+    },
+    "durability20:integration:actor-death": {
+      "seed": 17043,
+      "arm": "durability20",
+      "group": 0,
+      "actor": 27,
+      "observation": "0:preserve:66:27",
+      "source": null,
+      "start": 85,
+      "end": 96,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": {
+        "year": 66,
+        "eventId": "event:77",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:103",
+      "attempts": [
+        {
+          "year": 88,
+          "eventId": "event:97",
+          "success": false
+        }
+      ],
+      "studySelections": []
+    },
+    "durability20:study:source-loss": {
+      "seed": 17043,
+      "arm": "durability20",
+      "group": 0,
+      "actor": 42,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 90,
+      "end": 118,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:135",
+      "attempts": [],
+      "studySelections": [
+        {
+          "year": 101,
+          "eventId": "event:111",
+          "state": "active",
+          "consent": null,
+          "success": false,
+          "transferred": false
+        }
+      ]
+    },
+    "both20:study:actor-death": {
+      "seed": 17043,
+      "arm": "both20",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:26:1",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 107,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 1,
+        "year": 26,
+        "eventId": "event:20"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:121",
+      "attempts": [],
+      "studySelections": []
+    },
+    "both20:study:transferred": {
+      "seed": 17043,
+      "arm": "both20",
+      "group": 0,
+      "actor": 36,
+      "observation": "0:preserve:26:1",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 102,
+      "disposition": "transferred",
+      "origin": {
+        "actor": 1,
+        "year": 26,
+        "eventId": "event:20"
+      },
+      "acquisition": {
+        "year": 102,
+        "eventId": "event:113",
+        "kind": "study",
+        "source": "0:preserve:83:27"
+      },
+      "sourceArchive": {
+        "year": 83,
+        "eventId": "event:89"
+      },
+      "terminalEventId": "event:113",
+      "attempts": [],
+      "studySelections": [
+        {
+          "year": 102,
+          "eventId": "event:113",
+          "state": "active",
+          "consent": null,
+          "success": true,
+          "transferred": true
+        }
+      ]
+    },
+    "both20:study:observation-otherwise-acquired": {
+      "seed": 17043,
+      "arm": "both20",
+      "group": 0,
+      "actor": 39,
+      "observation": "0:preserve:26:1",
+      "source": "person:42",
+      "start": 103,
+      "end": 115,
+      "disposition": "observation-otherwise-acquired",
+      "origin": {
+        "actor": 1,
+        "year": 26,
+        "eventId": "event:20"
+      },
+      "acquisition": {
+        "year": 115,
+        "eventId": "event:132",
+        "kind": "study",
+        "source": "0:preserve:83:27"
+      },
+      "sourceArchive": {
+        "year": 83,
+        "eventId": "event:89"
+      },
+      "terminalEventId": "event:132",
+      "attempts": [],
+      "studySelections": []
+    },
+    "durability50:study:actor-death": {
+      "seed": 17043,
+      "arm": "durability50",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 107,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:122",
+      "attempts": [],
+      "studySelections": []
+    },
+    "durability50:study:transferred": {
+      "seed": 17043,
+      "arm": "durability50",
+      "group": 0,
+      "actor": 36,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 84,
+      "end": 102,
+      "disposition": "transferred",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": {
+        "year": 102,
+        "eventId": "event:114",
+        "kind": "study",
+        "source": "0:preserve:83:27"
+      },
+      "sourceArchive": {
+        "year": 83,
+        "eventId": "event:90"
+      },
+      "terminalEventId": "event:114",
+      "attempts": [],
+      "studySelections": [
+        {
+          "year": 102,
+          "eventId": "event:114",
+          "state": "active",
+          "consent": null,
+          "success": true,
+          "transferred": true
+        }
+      ]
+    },
+    "durability50:integration:actor-death": {
+      "seed": 17043,
+      "arm": "durability50",
+      "group": 0,
+      "actor": 27,
+      "observation": "0:preserve:66:27",
+      "source": null,
+      "start": 85,
+      "end": 96,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": {
+        "year": 66,
+        "eventId": "event:77",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:103",
+      "attempts": [
+        {
+          "year": 88,
+          "eventId": "event:97",
+          "success": false
+        }
+      ],
+      "studySelections": []
+    },
+    "durability50:study:source-loss": {
+      "seed": 17043,
+      "arm": "durability50",
+      "group": 0,
+      "actor": 42,
+      "observation": "0:preserve:66:27",
+      "source": "0:preserve:83:27",
+      "start": 90,
+      "end": 118,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 27,
+        "year": 66,
+        "eventId": "event:77"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:135",
+      "attempts": [],
+      "studySelections": [
+        {
+          "year": 101,
+          "eventId": "event:111",
+          "state": "active",
+          "consent": null,
+          "success": false,
+          "transferred": false
+        }
+      ]
+    },
+    "practitioner20:integration:actor-death": {
+      "seed": 17059,
+      "arm": "practitioner20",
+      "group": 2,
+      "actor": 47,
+      "observation": "2:preserve:126:47",
+      "source": null,
+      "start": 128,
+      "end": 153,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:104"
+      },
+      "acquisition": {
+        "year": 126,
+        "eventId": "event:104",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:125",
+      "attempts": [],
+      "studySelections": []
+    },
+    "tradition20:integration:actor-death": {
+      "seed": 17059,
+      "arm": "tradition20",
+      "group": 2,
+      "actor": 47,
+      "observation": "2:preserve:126:47",
+      "source": null,
+      "start": 128,
+      "end": 153,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:105"
+      },
+      "acquisition": {
+        "year": 126,
+        "eventId": "event:105",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:126",
+      "attempts": [],
+      "studySelections": []
+    },
+    "tradition20:study:actor-death": {
+      "seed": 17059,
+      "arm": "tradition20",
+      "group": 2,
+      "actor": 38,
+      "observation": "2:preserve:126:47",
+      "source": "person:47",
+      "start": 129,
+      "end": 131,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:105"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:110",
+      "attempts": [],
+      "studySelections": []
+    },
+    "baseline20:integration:actor-death": {
+      "seed": 17059,
+      "arm": "baseline20",
+      "group": 2,
+      "actor": 47,
+      "observation": "2:preserve:126:47",
+      "source": null,
+      "start": 128,
+      "end": 153,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": {
+        "year": 126,
+        "eventId": "event:128",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:154",
+      "attempts": [],
+      "studySelections": []
+    },
+    "baseline20:study:actor-death": {
+      "seed": 17059,
+      "arm": "baseline20",
+      "group": 2,
+      "actor": 38,
+      "observation": "2:preserve:126:47",
+      "source": "person:47",
+      "start": 129,
+      "end": 131,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:134",
+      "attempts": [],
+      "studySelections": []
+    },
+    "reading20:integration:actor-death": {
+      "seed": 17059,
+      "arm": "reading20",
+      "group": 2,
+      "actor": 47,
+      "observation": "2:preserve:126:47",
+      "source": null,
+      "start": 128,
+      "end": 153,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": {
+        "year": 126,
+        "eventId": "event:128",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:154",
+      "attempts": [],
+      "studySelections": []
+    },
+    "reading20:study:actor-death": {
+      "seed": 17059,
+      "arm": "reading20",
+      "group": 2,
+      "actor": 38,
+      "observation": "2:preserve:126:47",
+      "source": "person:47",
+      "start": 129,
+      "end": 131,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:134",
+      "attempts": [],
+      "studySelections": []
+    },
+    "baseline50:integration:actor-death": {
+      "seed": 17059,
+      "arm": "baseline50",
+      "group": 2,
+      "actor": 47,
+      "observation": "2:preserve:126:47",
+      "source": null,
+      "start": 128,
+      "end": 153,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": {
+        "year": 126,
+        "eventId": "event:128",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:154",
+      "attempts": [],
+      "studySelections": []
+    },
+    "baseline50:study:actor-death": {
+      "seed": 17059,
+      "arm": "baseline50",
+      "group": 2,
+      "actor": 38,
+      "observation": "2:preserve:126:47",
+      "source": "person:47",
+      "start": 129,
+      "end": 131,
+      "disposition": "actor-death",
+      "origin": {
+        "actor": 47,
+        "year": 126,
+        "eventId": "event:128"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:134",
+      "attempts": [],
+      "studySelections": []
+    },
+    "durability20:integration:integrated": {
+      "seed": 17095,
+      "arm": "durability20",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:73:33",
+      "source": null,
+      "start": 101,
+      "end": 107,
+      "disposition": "integrated",
+      "origin": {
+        "actor": 33,
+        "year": 73,
+        "eventId": "event:76"
+      },
+      "acquisition": {
+        "year": 73,
+        "eventId": "event:76",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:117",
+      "attempts": [
+        {
+          "year": 104,
+          "eventId": "event:110",
+          "success": false
+        },
+        {
+          "year": 107,
+          "eventId": "event:117",
+          "success": true
+        }
+      ],
+      "studySelections": []
+    },
+    "both20:integration:integrated": {
+      "seed": 17095,
+      "arm": "both20",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:73:33",
+      "source": null,
+      "start": 101,
+      "end": 107,
+      "disposition": "integrated",
+      "origin": {
+        "actor": 33,
+        "year": 73,
+        "eventId": "event:76"
+      },
+      "acquisition": {
+        "year": 73,
+        "eventId": "event:76",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:117",
+      "attempts": [
+        {
+          "year": 104,
+          "eventId": "event:110",
+          "success": false
+        },
+        {
+          "year": 107,
+          "eventId": "event:117",
+          "success": true
+        }
+      ],
+      "studySelections": []
+    },
+    "durability50:integration:integrated": {
+      "seed": 17095,
+      "arm": "durability50",
+      "group": 0,
+      "actor": 33,
+      "observation": "0:preserve:73:33",
+      "source": null,
+      "start": 101,
+      "end": 107,
+      "disposition": "integrated",
+      "origin": {
+        "actor": 33,
+        "year": 73,
+        "eventId": "event:76"
+      },
+      "acquisition": {
+        "year": 73,
+        "eventId": "event:76",
+        "kind": "experiment",
+        "source": null
+      },
+      "sourceArchive": null,
+      "terminalEventId": "event:117",
+      "attempts": [
+        {
+          "year": 104,
+          "eventId": "event:110",
+          "success": false
+        },
+        {
+          "year": 107,
+          "eventId": "event:117",
+          "success": true
+        }
+      ],
+      "studySelections": []
+    },
+    "baseline20:study:source-loss": {
+      "seed": 17190,
+      "arm": "baseline20",
+      "group": 0,
+      "actor": 66,
+      "observation": "0:preserve:177:63",
+      "source": "0:preserve:188:63",
+      "start": 205,
+      "end": 208,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 63,
+        "year": 177,
+        "eventId": "event:179"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:219",
+      "attempts": [],
+      "studySelections": []
+    },
+    "reading20:study:source-loss": {
+      "seed": 17190,
+      "arm": "reading20",
+      "group": 0,
+      "actor": 66,
+      "observation": "0:preserve:177:63",
+      "source": "0:preserve:188:63",
+      "start": 205,
+      "end": 208,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 63,
+        "year": 177,
+        "eventId": "event:179"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:219",
+      "attempts": [],
+      "studySelections": []
+    },
+    "baseline50:study:source-loss": {
+      "seed": 17190,
+      "arm": "baseline50",
+      "group": 0,
+      "actor": 66,
+      "observation": "0:preserve:177:63",
+      "source": "0:preserve:188:63",
+      "start": 205,
+      "end": 208,
+      "disposition": "source-loss",
+      "origin": {
+        "actor": 63,
+        "year": 177,
+        "eventId": "event:179"
+      },
+      "acquisition": null,
+      "sourceArchive": null,
+      "terminalEventId": "event:219",
+      "attempts": [],
+      "studySelections": []
+    }
+  },
+  "skippedOnly": {
+    "practitioner20": {
+      "integration": 0,
+      "study": 0
+    },
+    "tradition20": {
+      "integration": 0,
+      "study": 0
+    },
+    "baseline20": {
+      "integration": 0,
+      "study": 0
+    },
+    "durability20": {
+      "integration": 0,
+      "study": 0
+    },
+    "reading20": {
+      "integration": 0,
+      "study": 0
+    },
+    "both20": {
+      "integration": 0,
+      "study": 0
+    },
+    "baseline50": {
+      "integration": 0,
+      "study": 0
+    },
+    "durability50": {
+      "integration": 0,
+      "study": 0
+    }
+  }
+}

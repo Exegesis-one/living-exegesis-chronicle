@@ -1,0 +1,378 @@
+{
+  "version": 1,
+  "runs": 1600,
+  "summarySha256": "a39d1f3e090beb910509bdd49b603cceefd598928cdabf3f3c906de9bc6464c2",
+  "pathwaySha256": "9bd741120f5b4acfad652b89edf4b17b0277b5f6d2e1baa1b5983cf346cd8253",
+  "examples": {
+    "noCandidate": {
+      "seed": 17000,
+      "arm": "practitioner20",
+      "record": {
+        "kind": "integration-outcome",
+        "year": 3,
+        "group": 1,
+        "actor": 10,
+        "candidates": [],
+        "technique": null,
+        "success": null,
+        "observation": null,
+        "parentSource": null,
+        "parentSkill": null,
+        "eventId": null,
+        "claySpent": 0
+      },
+      "turn": {
+        "kind": "turn",
+        "year": 3,
+        "group": 1,
+        "actor": 10,
+        "clay": 0,
+        "food": 1.8,
+        "stages": [
+          {
+            "technique": "preserve",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": false,
+            "eligible": false
+          },
+          {
+            "technique": "storage",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": false,
+            "eligible": false
+          },
+          {
+            "technique": "luxury",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": false,
+            "eligible": false
+          }
+        ],
+        "mode": "explore",
+        "action": "integrate",
+        "initiator": null
+      }
+    },
+    "eligibleAlternative": {
+      "seed": 17006,
+      "arm": "both20",
+      "record": {
+        "kind": "turn",
+        "year": 125,
+        "group": 0,
+        "actor": 48,
+        "clay": 0.9999999999999999,
+        "food": 0,
+        "stages": [
+          {
+            "technique": "preserve",
+            "mastered": false,
+            "parentPractitioners": 1,
+            "completedParentRecord": null,
+            "parentSource": "person:39",
+            "parentSkill": "event:131",
+            "ownObservations": 1,
+            "ownUnused": 1,
+            "groupObservations": 1,
+            "groupUnused": 1,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": true
+          },
+          {
+            "technique": "storage",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          },
+          {
+            "technique": "luxury",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          }
+        ],
+        "mode": "forced-fish",
+        "action": "fish",
+        "initiator": null
+      }
+    },
+    "eligiblePreemption": {
+      "seed": 17006,
+      "arm": "both20",
+      "record": {
+        "kind": "preemption",
+        "year": 127,
+        "group": 0,
+        "actor": 48,
+        "clay": 0.9999999999999999,
+        "food": 0.6,
+        "stages": [
+          {
+            "technique": "preserve",
+            "mastered": false,
+            "parentPractitioners": 1,
+            "completedParentRecord": null,
+            "parentSource": "person:39",
+            "parentSkill": "event:131",
+            "ownObservations": 1,
+            "ownUnused": 1,
+            "groupObservations": 1,
+            "groupUnused": 1,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": true
+          },
+          {
+            "technique": "storage",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          },
+          {
+            "technique": "luxury",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          }
+        ],
+        "action": "trade",
+        "initiator": 41
+      }
+    },
+    "failure": {
+      "seed": 17043,
+      "arm": "durability20",
+      "record": {
+        "kind": "integration-outcome",
+        "year": 88,
+        "group": 0,
+        "actor": 27,
+        "candidates": [
+          "preserve"
+        ],
+        "technique": "preserve",
+        "success": false,
+        "observation": "0:preserve:66:27",
+        "parentSource": "person:30",
+        "parentSkill": "event:94",
+        "eventId": "event:97",
+        "claySpent": 0.1
+      },
+      "turn": {
+        "kind": "turn",
+        "year": 88,
+        "group": 0,
+        "actor": 27,
+        "clay": 1.05,
+        "food": 1.25,
+        "stages": [
+          {
+            "technique": "preserve",
+            "mastered": false,
+            "parentPractitioners": 1,
+            "completedParentRecord": null,
+            "parentSource": "person:30",
+            "parentSkill": "event:94",
+            "ownObservations": 1,
+            "ownUnused": 1,
+            "groupObservations": 1,
+            "groupUnused": 1,
+            "recordObservations": 1,
+            "recordUnused": 1,
+            "hasClay": true,
+            "eligible": true
+          },
+          {
+            "technique": "storage",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          },
+          {
+            "technique": "luxury",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 1,
+            "ownUnused": 1,
+            "groupObservations": 1,
+            "groupUnused": 1,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          }
+        ],
+        "mode": "explore",
+        "action": "integrate",
+        "initiator": null
+      }
+    },
+    "success": {
+      "seed": 17095,
+      "arm": "durability20",
+      "record": {
+        "kind": "integration-outcome",
+        "year": 107,
+        "group": 0,
+        "actor": 33,
+        "candidates": [
+          "preserve"
+        ],
+        "technique": "preserve",
+        "success": true,
+        "observation": "0:preserve:73:33",
+        "parentSource": "person:33",
+        "parentSkill": "event:107",
+        "eventId": "event:117",
+        "claySpent": 0.1
+      },
+      "turn": {
+        "kind": "turn",
+        "year": 107,
+        "group": 0,
+        "actor": 33,
+        "clay": 0.6499999999999999,
+        "food": 3,
+        "stages": [
+          {
+            "technique": "preserve",
+            "mastered": false,
+            "parentPractitioners": 1,
+            "completedParentRecord": null,
+            "parentSource": "person:33",
+            "parentSkill": "event:107",
+            "ownObservations": 1,
+            "ownUnused": 1,
+            "groupObservations": 2,
+            "groupUnused": 2,
+            "recordObservations": 1,
+            "recordUnused": 1,
+            "hasClay": true,
+            "eligible": true
+          },
+          {
+            "technique": "storage",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          },
+          {
+            "technique": "luxury",
+            "mastered": false,
+            "parentPractitioners": 0,
+            "completedParentRecord": null,
+            "parentSource": null,
+            "parentSkill": null,
+            "ownObservations": 0,
+            "ownUnused": 0,
+            "groupObservations": 0,
+            "groupUnused": 0,
+            "recordObservations": 0,
+            "recordUnused": 0,
+            "hasClay": true,
+            "eligible": false
+          }
+        ],
+        "mode": "explore",
+        "action": "integrate",
+        "initiator": null
+      }
+    }
+  }
+}
