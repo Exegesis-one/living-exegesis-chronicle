@@ -15,11 +15,12 @@ export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
 export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
 export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
 
-export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1 };
+/** `bigNiche` (default 0, off): a resource pool of `bigSupply` per patch that only large bodies (effective size past ~2.5) can use; shared among them only. */
+export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6 };
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
 const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
-interface Sp extends Tr { nf: number; mcE: number; ex: number; szE: number; id: number; parent: number; born: number; sym: number; depth: number; pop: Float32Array; w: Float32Array; alive: boolean; tot: number; kind: string }
+interface Sp extends Tr { big: number; nf: number; mcE: number; ex: number; szE: number; id: number; parent: number; born: number; sym: number; depth: number; pop: Float32Array; w: Float32Array; alive: boolean; tot: number; kind: string }
 export interface TolEvent { t: number; what: string; id: number; }
 export interface TolResult {
   env: TolEnv; seed: number; epochs: number; score: number; parts: Record<string, number>; pressure: Record<string, number>;
@@ -38,11 +39,11 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
   const sp: Sp[] = []; const events: TolEvent[] = []; let nid = 0;
   const mark = new Set<string>();
   const ev = (t: number, what: string, id: number, once = true) => { if (once) { if (mark.has(what)) return; mark.add(what); } if (events.length < 120) events.push({ t, what, id }); };
-  const weights = (s: Sp) => { s.nf = 0; for (const k of TRAITS) if (s[k] > 0.15) s.nf++; s.mcE = s.mc * Math.min(1, s.cmp / 0.4); s.ex = 1 + 0.5 * s.cmp + TUNE.mcUptake * s.mcE; s.szE = s.size + 2.2 * s.mcE; let z = 0; for (let b = 0; b < B; b++) { const d = (s.niche - (b + 0.5) / B) / 0.14; s.w[b] = Math.exp(-d * d); z += s.w[b]!; } for (let b = 0; b < B; b++) s.w[b]! /= z; };
+  const weights = (s: Sp) => { s.nf = 0; for (const k of TRAITS) if (s[k] > 0.15) s.nf++; s.mcE = s.mc * Math.min(1, s.cmp / 0.4); s.ex = 1 + 0.5 * s.cmp + TUNE.mcUptake * s.mcE; s.szE = s.size + 2.2 * s.mcE; s.big = 1 / (1 + Math.exp(-(s.szE - 2.5) / 0.4)); let z = 0; for (let b = 0; b < B; b++) { const d = (s.niche - (b + 0.5) / B) / 0.14; s.w[b] = Math.exp(-d * d); z += s.w[b]!; } for (let b = 0; b < B; b++) s.w[b]! /= z; };
   const make = (tr: Tr, parent: number, t: number, sym: number, depth: number, kind: string): Sp | null => {
     let slot = sp.findIndex(x => !x.alive);
     if (slot < 0) { if (sp.length < MAXSP) slot = sp.length; else { let lo = 0.05, li = -1; for (let i = 0; i < sp.length; i++) if (sp[i]!.tot < lo) { lo = sp[i]!.tot; li = i; } if (li < 0) return null; slot = li; } }
-    const s: Sp = { ...tr, nf: 0, mcE: 0, ex: 1, szE: 0, id: nid++, parent, born: t, sym, depth, pop: new Float32Array(S), w: new Float32Array(B), alive: true, tot: 0, kind };
+    const s: Sp = { ...tr, big: 0, nf: 0, mcE: 0, ex: 1, szE: 0, id: nid++, parent, born: t, sym, depth, pop: new Float32Array(S), w: new Float32Array(B), alive: true, tot: 0, kind };
     weights(s); sp[slot] = s; return s;
   };
   const luca: Tr = { auto: 0, chemo: 0.3, het: 0.6, pred: 0, par: 0, ox: 0, cmp: 0, mc: 0, mot: 0, def: 0, size: 0, niche: 0.5, tOpt: 0.5, tW: 0.45, gl: 1 };
@@ -71,13 +72,14 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       const soup = 0.02 * Math.exp(-t / 500);
       // supply per channel per niche bin
       for (let b = 0; b < B; b++) { supplyC[b] = lt / B; supplyC[B + b] = vt / B; supplyC[2 * B + b] = (D[s]! * 0.15 + soup) / B; }
-      demand.fill(0);
+      demand.fill(0); let dBig = 0; if (TUNE.bigNiche) for (const i of act) { const x = sp[i]!; dBig += x.big * x.pop[s]!; }
       const aer = 1 + 1.2 * O;
       for (const i of act) { const x = sp[i]!, p = x.pop[s]!; const ex = x.ex; for (let b = 0; b < B; b++) { const w = x.w[b]! * p; demand[b] += x.auto * ex * w; demand[B + b] += x.chemo * w; demand[2 * B + b] += x.het * (1 + 1.4 * x.ox * O * (1 + x.cmp)) * w; } }
       for (const i of act) {
         const x = sp[i]!; let e = 0; const ex = x.ex;
         for (let b = 0; b < B; b++) { const w = x.w[b]!; e += x.auto * ex * w * supplyC[b]! / (demand[b]! + 0.05) + x.chemo * w * supplyC[B + b]! / (demand[B + b]! + 0.05) + x.het * (1 + 1.4 * x.ox * O * (1 + x.cmp)) * w * supplyC[2 * B + b]! / (demand[2 * B + b]! + 0.05); }
         // functions beyond what the genome pays for are inefficient
+        if (TUNE.bigNiche) e += TUNE.bigNiche * x.big * TUNE.bigSupply / (dBig + 0.05);
         const over = Math.max(0, x.nf - (x.gl + 1.5)) * 0.12;
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
