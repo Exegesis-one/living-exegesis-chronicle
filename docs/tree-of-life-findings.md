@@ -69,3 +69,16 @@ Per-lineage abundance traced over the last 40% of a run (POPTRACE), differenced,
 - Pairs x lags with |cc| > 0.35: 0 of 210, and 1 of 150 (cc 0.84 at lag 32, most likely a daughter tracking its parent, not a food-web link).
 
 Conclusion: late-run populations are close to equilibrium. The sim says what an environment needs for complexity to arise; it does not produce the rich, lagged cause-and-effect dynamics that would reward strategic reading. Those patterns have to be built at human scale (a seeded food web with chained, lagged, conditional links), using this sim's findings only as constraints (connected patches, trophic depth, parasite load).
+
+## Human-scale food web (src/lib/native-web.ts, default off) — first learnability test
+
+`bun scripts/web-learn.ts 40`: 40 seeded webs (9 nodes, depth 3, 35% conditional links, observation noise 0.35), ridge regression predicting next year's food and hazard from N years of blurred readings. R² by model depth (0 = weather only, 1 = every species' last reading, 2 = last 3 years, 3 = plus pairwise products):
+
+| | depth 0 | depth 1 | depth 2 | depth 3 |
+|---|---|---|---|---|
+| food, 8 yrs | 0.13 | 0.20 | 0.43 | 0.42 |
+| food, 64 yrs | 0.17 | 0.47 | 0.45 | 0.25 |
+| hazard, 8 yrs | -0.24 | -0.19 | 0.04 | 0.07 |
+| hazard, 64 yrs | -0.01 | 0.31 | 0.31 | 0.06 |
+
+Reading: reading more of the web beats reading only the weather, and lags help when history is short, so modelling pays and is neither trivial (R² 0.3-0.5, not 0.9) nor hopeless. Depth 3 overfits at long history (too many product terms) and does not target the threshold gates, so the gated links are still undiscovered by these learners: that is the deepest tier. Not yet wired to any world.
