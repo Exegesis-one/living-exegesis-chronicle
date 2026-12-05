@@ -82,3 +82,14 @@ Conclusion: late-run populations are close to equilibrium. The sim says what an 
 | hazard, 64 yrs | -0.01 | 0.31 | 0.31 | 0.06 |
 
 Reading: reading more of the web beats reading only the weather, and lags help when history is short, so modelling pays and is neither trivial (R² 0.3-0.5, not 0.9) nor hopeless. Depth 3 overfits at long history (too many product terms) and does not target the threshold gates, so the gated links are still undiscovered by these learners: that is the deepest tier. Not yet wired to any world.
+
+## Web as the source of the signs (REGIME=1 WEB=1, seed 23, 31 years)
+
+| | hand-set cycle | food web |
+|---|---|---|
+| preparations (hits / false) | 4 (1 / 3) | 31 (9 / 22) |
+| missed bad or good years | 297 | 350 |
+| cache actually used | 0.5 | 6.2 |
+| hunger deaths, final pop | 2, 48 | 2, 42 |
+
+One seed. People act on the signs about eight times as often, because the signs now have causes they can learn, but 71% of preparations are false alarms and most years are still missed. No survival gain yet (hunger deaths equal). Next: why belief stays below SURE for most years, and whether the false rate falls with more years or only with a better learner.
