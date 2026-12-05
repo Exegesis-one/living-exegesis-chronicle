@@ -13,6 +13,8 @@ export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
 export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
 export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
 
+export const TUNE = { genecost: 0.012 };
+const GENECOST_PLACEHOLDER = 0;
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
 const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
@@ -77,7 +79,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
         const mcE = x.mcE;
-        const cost = 0.02 + 0.018 * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
+        const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
         const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
         eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;
         if (x.auto > 0.05) { autoProd += x.auto * ex * x.pop[s]! * eIn[i]!; }
@@ -132,7 +134,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
     // horizontal transfer: a trait copied between neighbours in a site
     if (r() < env.hgt * 10) { const s = (r() * S) | 0; const here = sp.filter(x => x && x.alive && x.pop[s]! > 0.1); if (here.length > 1) { const a = here[(r() * here.length) | 0]!, b = here[(r() * here.length) | 0]!; if (a !== b) { const k = TRAITS[(r() * TRAITS.length) | 0]!; if (b[k] > a[k] + 0.2) { const tr: Tr = { ...a }; tr[k] = b[k]; const d = make(tr, a.id, t, a.sym, a.depth + 1, 'hgt'); if (d) { d.pop[s] = 0.05; d.tot = 0.05; ev(t, 'transfer', d.id); } } } } }
     // endosymbiosis: a host swallows a respirer or a photosynthesiser and keeps it
-    if (r() < env.esym * 10) { const s = (r() * S) | 0; const hosts = sp.filter(x => x && x.alive && x.pop[s]! > 0.15 && (x.het > 0.4 || x.pred > 0.3) && x.cmp < 0.95 && x.sym < 3);
+    if (r() < env.esym * 10) { const s = (r() * S) | 0; const hosts = sp.filter(x => x && x.alive && x.pop[s]! > 0.15 && x.het > 0.4 && x.cmp < 0.95 && x.sym < 3);
       const guests = sp.filter(x => x && x.alive && x.pop[s]! > 0.15 && ((x.ox > 0.5 && O > 0.1) || x.auto > 0.5) && x.cmp < 0.4);
       if (hosts.length && guests.length) { const h = hosts[(r() * hosts.length) | 0]!, g = guests[(r() * guests.length) | 0]!; if (h !== g) {
         const tr: Tr = { ...h, ox: Math.max(h.ox, g.ox * 0.9), auto: Math.max(h.auto, g.auto * 0.9), cmp: clamp(h.cmp + 0.45), gl: clamp(h.gl + 0.8, 0.5, 7), size: Math.max(h.size, g.size) + 0.8 };
