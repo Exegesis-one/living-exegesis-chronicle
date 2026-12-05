@@ -49,3 +49,14 @@ Reading:
 - Seasons and disturbance are neutral to slightly harmful here. Do not treat them as requirements.
 - Gene transfer shows zero effect, identical to intact. The transfer branch does fire (events log shows it) but its daughters apparently never matter; unresolved, either inert by design or a gap in the model.
 - Multicellularity stays near zero in every arm; the model cannot yet say anything about it.
+
+## Bridge test (regime layer, seed 23, 31 years, REGIME=1)
+
+| | hand-set cycle | PRESSURE=1 (candidate 1) |
+|---|---|---|
+| famine / lean / glut years | 20 / 27 / 38 | 38 / 23 / 52 |
+| preparations (hits / false) | 4 (1 / 3) | 6 (3 / 3) |
+| missed bad or good years | 297 | 394 |
+| hunger deaths, final pop | 2, 48 | 6, 39 |
+
+One seed, so no claim of an effect. The real finding: in both runs people prepare in about 1% of the years they could have, even after 31 years. The bottleneck is the learner (belief needs repeated sign-outcome counts and clearing SURE=0.4), not the environment. Pressure only makes the world harsher here. Next: look at why belief rarely reaches SURE before changing any environment mapping.
