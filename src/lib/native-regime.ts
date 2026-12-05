@@ -13,7 +13,7 @@ import { CARE, concernOf } from './native-care';
 import { hash } from './library';
 import { WEB, buildWeb, runWeb, observe, outcome, type Web } from './native-web';
 
-export const REGIME = { on: false, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STARVE: 0.07, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
+export const REGIME = { on: false, TEACH: 0, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STARVE: 0.07, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
 /** The tree-of-life bridge (default off): an ecology candidate's pressure profile (public/prebake/ecology-candidates.json) sets how strong the cycle is, how noisy the years are and how reliable the signs are.
  *  Defaults equal the hand-set values, so off changes nothing. Mappings are this engine's posits: seasonAmp -> cycle strength, disturbance -> year-to-year noise, seasonPredictability -> sign reliability. */
 export const PRESSURE = { amp: 1.0, noise: 0.9, signNoise: 1.0 };
@@ -60,6 +60,11 @@ export function stepRegime(w: NativeCivilization, tick: number) {
       for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
       if (p.ready) { S.preps++; if ((p.ready === 'lean' && lean) || (p.ready === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
       delete p.omen; delete p.ready; }
+    if (REGIME.TEACH > 0) { // what the elders have learned of the signs is passed on (default off): each person takes a share of the counts of the best-evidenced elder at the place, where she holds fewer
+      const elder = new Map<string, NativePerson>(), weight = (q: NativePerson) => Object.entries(q.expect ?? {}).reduce((a, [k, e]) => a + (k.startsWith('rg:') ? e.n : 0), 0);
+      for (const p of live) { const b = elder.get(p.siteId); if (!b || weight(p) > weight(b)) elder.set(p.siteId, p); }
+      for (const p of live) { const el = elder.get(p.siteId); if (!el || el === p) continue; for (const [k, e] of Object.entries(el.expect ?? {})) { if (!k.startsWith('rg:')) continue; const mine = (expOf(p)[k] ??= { s: e.s, n: 0, miss: 0, last: tick }), take = Math.floor(e.n * REGIME.TEACH); if (mine.n < take) { mine.n = take; mine.miss = Math.round(e.miss * REGIME.TEACH); mine.s = (mine.miss + 2 * (k.endsWith('>lean') ? BASE.lean : BASE.glut)) / (mine.n + 2); mine.last = tick; } } }
+    }
   }
   if (ph >= REGIME.CUE_AT && ph < REGIME.CUE_AT + 40 / REGIME.YEAR) { // the signs show; those who watch see them
     const bySite = new Map<string, { id: string; side: 0 | 1 }[]>();
