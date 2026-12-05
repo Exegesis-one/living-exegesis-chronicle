@@ -1,0 +1,167 @@
+// Tree of life from a single common ancestor, simulated forward under a given environment, to find out which
+// environments let complexity accumulate (eukaryote-grade cells, multicellularity, trophic depth, parasites,
+// defended producers) and so what pressure a human-scale world must inherit to reward problem-solving.
+// Independent of the other evolution modules; pure and deterministic from (env, seed). Engine posits, not planetary science.
+// Cited constraints: Lane & Martin 2010 (energy per gene needs internalised respiration => oxygen + compartments),
+// Margulis (endosymbiosis as merger), Ohno 1970 (duplication), MacArthur (niche bins), Holling (type II predation),
+// Van Valen (Red Queen: parasites and predators open niches), Kauffman (diversity begets niches).
+export interface TolEnv { light: number; vent: number; supply: number; patch: number; seasonAmp: number; seasonPeriod: number; seasonNoise: number; disturb: number; mu: number; hgt: number; esym: number; oxSink: number; disperse: number; }
+export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
+  light: [0.3, 3], vent: [0.1, 2], supply: [0.2, 0.9], patch: [0, 1], seasonAmp: [0, 1], seasonPeriod: [20, 400], seasonNoise: [0, 1],
+  disturb: [0, 0.15], mu: [0.01, 0.12], hgt: [0, 0.03], esym: [0, 0.02], oxSink: [0.0005, 0.02], disperse: [0.01, 0.3],
+};
+export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
+export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
+
+const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
+type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
+const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
+interface Sp extends Tr { nf: number; mcE: number; ex: number; szE: number; id: number; parent: number; born: number; sym: number; depth: number; pop: Float32Array; w: Float32Array; alive: boolean; tot: number; kind: string }
+export interface TolEvent { t: number; what: string; id: number; }
+export interface TolResult {
+  env: TolEnv; seed: number; epochs: number; score: number; parts: Record<string, number>; pressure: Record<string, number>;
+  events: TolEvent[]; series: { t: number; rich: number; maxC: number; O: number; depth: number }[]; roster: Record<string, number | string>[];
+}
+
+function mulberry(a: number) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const gauss = (r: () => number) => { let u = 0; for (let i = 0; i < 4; i++) u += r(); return (u - 2) * 1.732; };
+const cOf = (s: Tr & { sym: number }) => 0.5 * s.gl + 2 * s.cmp + 2 * s.mc * Math.min(1, s.cmp / 0.4) + 1.5 * Math.min(s.sym, 3) + 0.25 * s.size;
+
+export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = false): TolResult {
+  const r = mulberry(seed * 7919 + 13);
+  const sp: Sp[] = []; const events: TolEvent[] = []; let nid = 0;
+  const mark = new Set<string>();
+  const ev = (t: number, what: string, id: number, once = true) => { if (once) { if (mark.has(what)) return; mark.add(what); } if (events.length < 120) events.push({ t, what, id }); };
+  const weights = (s: Sp) => { s.nf = 0; for (const k of TRAITS) if (s[k] > 0.15) s.nf++; s.mcE = s.mc * Math.min(1, s.cmp / 0.4); s.ex = 1 + 0.5 * s.cmp; s.szE = s.size + 2.2 * s.mcE; let z = 0; for (let b = 0; b < B; b++) { const d = (s.niche - (b + 0.5) / B) / 0.14; s.w[b] = Math.exp(-d * d); z += s.w[b]!; } for (let b = 0; b < B; b++) s.w[b]! /= z; };
+  const make = (tr: Tr, parent: number, t: number, sym: number, depth: number, kind: string): Sp | null => {
+    let slot = sp.findIndex(x => !x.alive);
+    if (slot < 0) { if (sp.length < MAXSP) slot = sp.length; else { let lo = 0.05, li = -1; for (let i = 0; i < sp.length; i++) if (sp[i]!.tot < lo) { lo = sp[i]!.tot; li = i; } if (li < 0) return null; slot = li; } }
+    const s: Sp = { ...tr, nf: 0, mcE: 0, ex: 1, szE: 0, id: nid++, parent, born: t, sym, depth, pop: new Float32Array(S), w: new Float32Array(B), alive: true, tot: 0, kind };
+    weights(s); sp[slot] = s; return s;
+  };
+  const luca: Tr = { auto: 0, chemo: 0.3, het: 0.6, pred: 0, par: 0, ox: 0, cmp: 0, mc: 0, mot: 0, def: 0, size: 0, niche: 0.5, tOpt: 0.5, tW: 0.45, gl: 1 };
+  const first = make(luca, -1, 0, 0, 0, 'luca')!; for (let s = 0; s < S; s++) first.pop[s] = 0.3; first.tot = 0.3 * S;
+  // landscape: smooth field and vent mask, fixed by the seed
+  const field = new Float32Array(S), vmask = new Float32Array(S), bias = new Float32Array(S);
+  { const ph = [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28]; for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const i = y * GRID + x; field[i] = 0.5 + 0.25 * Math.sin(x * 0.8 + ph[0]!) * Math.cos(y * 0.7 + ph[1]!) + 0.25 * Math.sin((x + y) * 0.5 + ph[2]!); vmask[i] = r() < 0.12 ? 1 : 0; bias[i] = Math.cos(x * 0.6 + ph[3]!) * 0.5 + (r() - 0.5) * 0.4; } }
+  const nbr: number[][] = []; for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) nbr.push([y * GRID + (x + 1) % GRID, y * GRID + (x + GRID - 1) % GRID, ((y + 1) % GRID) * GRID + x, ((y + GRID - 1) % GRID) * GRID + x]);
+  const D = new Float32Array(S).fill(0.6); let O = 0, noise = 0;
+  const flow = new Map<number, number>(); // predator*1000+prey -> energy transferred (rolling)
+  const series: TolResult['series'] = []; const richHist: number[] = []; const herbHist: number[] = []; let spec = 0, specLate = 0, predLoss = 0, otherLoss = 0, parBio = 0, totBio = 0, prodSum = 0, prodN = 0;
+  const disp = new Float32Array(S), demand = new Float32Array(3 * B), supplyC = new Float32Array(3 * B);
+  const scratch: number[] = [], act: number[] = [], eIn = new Float32Array(MAXSP), mortA = new Float32Array(MAXSP), gainA = new Float32Array(MAXSP);
+
+  for (let t = 1; t <= epochs; t++) {
+    noise = noise * 0.9 + gauss(r) * 0.3 * env.seasonNoise;
+    const season = (1 - env.seasonNoise) * Math.sin(2 * Math.PI * t / env.seasonPeriod) + noise; // cue and outcome share this
+    let autoProd = 0, aerobUse = 0;
+    const lateStart = t > epochs * 0.66;
+    for (let s = 0; s < S; s++) {
+      act.length = 0; for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (x && x.alive && x.pop[s]! > 1e-4) act.push(i); }
+      if (!act.length) continue;
+      const T = 0.5 + bias[s]! * env.patch * 0.3 + env.seasonAmp * 0.4 * season;
+      const lt = Math.max(0, env.light * (1 + env.patch * (field[s]! - 0.5) * 2)) * (0.75 + 0.25 * Math.cos(2 * Math.PI * t / env.seasonPeriod));
+      const vt = env.vent * (vmask[s] ? 4 : 0.15 * (1 - env.patch * 0.8));
+      const soup = 0.02 * Math.exp(-t / 500);
+      // supply per channel per niche bin
+      for (let b = 0; b < B; b++) { supplyC[b] = lt / B; supplyC[B + b] = vt / B; supplyC[2 * B + b] = (D[s]! * 0.15 + soup) / B; }
+      demand.fill(0);
+      const aer = 1 + 1.2 * O;
+      for (const i of act) { const x = sp[i]!, p = x.pop[s]!; const ex = x.ex; for (let b = 0; b < B; b++) { const w = x.w[b]! * p; demand[b] += x.auto * ex * w; demand[B + b] += x.chemo * w; demand[2 * B + b] += x.het * (1 + 1.4 * x.ox * O * (1 + x.cmp)) * w; } }
+      for (const i of act) {
+        const x = sp[i]!; let e = 0; const ex = x.ex;
+        for (let b = 0; b < B; b++) { const w = x.w[b]!; e += x.auto * ex * w * supplyC[b]! / (demand[b]! + 0.05) + x.chemo * w * supplyC[B + b]! / (demand[B + b]! + 0.05) + x.het * (1 + 1.4 * x.ox * O * (1 + x.cmp)) * w * supplyC[2 * B + b]! / (demand[2 * B + b]! + 0.05); }
+        // functions beyond what the genome pays for are inefficient
+        const over = Math.max(0, x.nf - (x.gl + 1.5)) * 0.12;
+        const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
+        const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
+        const mcE = x.mcE;
+        const cost = 0.02 + 0.018 * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + over;
+        const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
+        eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;
+        if (x.auto > 0.05) { autoProd += x.auto * ex * x.pop[s]! * eIn[i]!; }
+        if (x.ox > 0.2) aerobUse += x.ox * x.pop[s]!;
+        if (lateStart) { prodSum += eIn[i]! * x.pop[s]!; }
+      }
+      // predation and parasitism (Holling II), prey lost, predator gains
+      for (const i of act) {
+        const x = sp[i]!; if (x.pred < 0.04 && x.par < 0.04) continue;
+        const sz = x.szE;
+        let tot = 0; const a = scratch; a.length = act.length;
+        for (let k = 0; k < act.length; k++) { if (act[k] === i) continue; const y = sp[act[k]!]!; const ys = y.szE;
+          a[k] = 0;
+          const dp = (sz - ys - 1.5) / 1.4, dq = (sz - ys + 3) / 1.6; const wd = 1 - 0.85 * y.def;
+          a[k] = (x.pred * (0.5 + 0.8 * x.mot) * 2.2 * Math.exp(-dp * dp) + x.par * 0.5 * Math.exp(-dq * dq)) * wd * y.pop[s]!; tot += a[k]!; }
+        if (tot <= 1e-6) continue;
+        const f = Math.min(0.6, tot / (1 + 2.5 * tot)); // per-capita intake
+        const conv = 0.28 + 0.12 * x.ox * O;
+        for (let k = 0; k < act.length; k++) { if (!a[k]) continue; const j = act[k]!, y = sp[j]!; const take = f * x.pop[s]! * a[k]! / tot; const frac = Math.min(0.5, take / Math.max(1e-6, y.pop[s]!)); const hostK = x.par > x.pred ? 0.3 : 1;
+          y.pop[s] = y.pop[s]! * (1 - frac * hostK); D[s]! += take * 0.3 * hostK; gainA[i]! += conv * take * (x.par > x.pred ? 2 : 1) / Math.max(1e-6, x.pop[s]!); predLoss += take * hostK;
+          if (lateStart) { const key = i * 1000 + j; flow.set(key, (flow.get(key) ?? 0) + take); } }
+      }
+      // grow, die, recycle
+      for (const i of act) {
+        const x = sp[i]!, p = x.pop[s]!; const g = eIn[i]! + gainA[i]! - mortA[i]!; const np = Math.max(0, p * (1 + clamp(g, -0.6, 0.5)));
+        if (g < 0) { D[s]! += p * -g * 0.5 * env.supply; otherLoss += p * -g; }
+        x.pop[s] = np < 2e-4 ? 0 : Math.min(np, 8);
+      }
+      D[s] = D[s]! * 0.97 + 0.0; if (D[s]! > 3) D[s] = 3;
+    }
+    // oxygen: production minus sink and aerobic use
+    O = clamp(O + 0.0016 * autoProd / S * 8 - env.oxSink * O * 3 - 0.0004 * aerobUse / S * O, 0, 1);
+    // dispersal, bookkeeping
+    for (const x of sp) { if (!x || !x.alive) continue; const m = Math.min(0.45, env.disperse * (0.2 + x.mot)); let tot = 0;
+      if (m > 0.001) { const nxt = disp; nxt.fill(0); for (let s = 0; s < S; s++) { const p = x.pop[s]!; if (!p) continue; nxt[s]! += p * (1 - m); for (const n of nbr[s]!) nxt[n]! += p * m / 4; } x.pop.set(nxt); }
+      for (let s = 0; s < S; s++) tot += x.pop[s]!; x.tot = tot; if (tot < EPS) { x.alive = false; x.tot = 0; x.pop.fill(0); } }
+    // disturbance
+    if (r() < env.disturb) { const c = (r() * S) | 0; const hit = [c, ...nbr[c]!]; for (const s of hit) for (const x of sp) if (x && x.alive) x.pop[s] = x.pop[s]! * 0.05; }
+    // mutation: daughters
+    for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue;
+      const tr: Tr = { auto: x.auto, chemo: x.chemo, het: x.het, pred: x.pred, par: x.par, ox: x.ox, cmp: x.cmp, mc: x.mc, mot: x.mot, def: x.def, size: x.size, niche: x.niche, tOpt: x.tOpt, tW: x.tW, gl: x.gl };
+      for (const k of TRAITS) if (r() < 0.3) tr[k] = clamp(tr[k] + gauss(r) * (r() < 0.06 ? 0.4 : 0.1));
+      if (r() < 0.3) tr.size = clamp(tr.size + gauss(r) * 0.5, 0, 10); if (r() < 0.4) tr.niche = clamp(tr.niche + gauss(r) * 0.12); if (r() < 0.3) tr.tOpt = clamp(tr.tOpt + gauss(r) * 0.1); if (r() < 0.2) tr.tW = clamp(tr.tW + gauss(r) * 0.08, 0.1, 0.7);
+      if (r() < 0.15) tr.gl = clamp(tr.gl + (r() < 0.65 ? 0.4 : -0.3), 0.5, 7);
+      if (tr.mc > 0.2 && tr.cmp < 0.3) tr.mc = 0.2; // multicellular coordination needs compartments
+      let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (x.pop[s]! > bp) { bp = x.pop[s]!; bs = s; }
+      const d = make(tr, x.id, t, x.sym, x.depth + 1, 'mut'); if (!d) continue; const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; x.pop[bs] = x.pop[bs]! - fp * 0.5; spec++; if (lateStart) specLate++;
+      if (d.auto > 0.4 && !mark.has('auto')) ev(t, 'photosynthesis', d.id); if (d.pred > 0.4) ev(t, 'predator', d.id); if (d.par > 0.4) ev(t, 'parasite', d.id); if (d.mc > 0.4 && d.cmp > 0.4) ev(t, 'multicellular', d.id); if (d.size > 3 && d.mot > 0.4) ev(t, 'large motile', d.id); }
+    // horizontal transfer: a trait copied between neighbours in a site
+    if (r() < env.hgt * 10) { const s = (r() * S) | 0; const here = sp.filter(x => x && x.alive && x.pop[s]! > 0.1); if (here.length > 1) { const a = here[(r() * here.length) | 0]!, b = here[(r() * here.length) | 0]!; if (a !== b) { const k = TRAITS[(r() * TRAITS.length) | 0]!; if (b[k] > a[k] + 0.2) { const tr: Tr = { ...a }; tr[k] = b[k]; const d = make(tr, a.id, t, a.sym, a.depth + 1, 'hgt'); if (d) { d.pop[s] = 0.05; d.tot = 0.05; ev(t, 'transfer', d.id); } } } } }
+    // endosymbiosis: a host swallows a respirer or a photosynthesiser and keeps it
+    if (r() < env.esym * 10) { const s = (r() * S) | 0; const hosts = sp.filter(x => x && x.alive && x.pop[s]! > 0.15 && (x.het > 0.4 || x.pred > 0.3) && x.cmp < 0.95 && x.sym < 3);
+      const guests = sp.filter(x => x && x.alive && x.pop[s]! > 0.15 && ((x.ox > 0.5 && O > 0.1) || x.auto > 0.5) && x.cmp < 0.4);
+      if (hosts.length && guests.length) { const h = hosts[(r() * hosts.length) | 0]!, g = guests[(r() * guests.length) | 0]!; if (h !== g) {
+        const tr: Tr = { ...h, ox: Math.max(h.ox, g.ox * 0.9), auto: Math.max(h.auto, g.auto * 0.9), cmp: clamp(h.cmp + 0.45), gl: clamp(h.gl + 0.8, 0.5, 7), size: Math.max(h.size, g.size) + 0.8 };
+        const m = make(tr, h.id, t, h.sym + g.sym + 1, h.depth + 1, 'sym'); if (m) { m.pop[s] = 0.08; m.tot = 0.08; ev(t, g.auto > 0.5 && g.auto >= g.ox ? 'plastid' : 'mitochondrion', m.id); ev(t, 'endosymbiosis', m.id); } } } }
+    if (O > 0.1) ev(t, 'oxygen rise', -1);
+    if (t % 60 === 0 || t === epochs) {
+      let rich = 0, maxC = 0; for (const x of sp) if (x && x.alive && x.tot > 0.5) { rich++; maxC = Math.max(maxC, cOf(x)); }
+      series.push({ t, rich, maxC: +maxC.toFixed(2), O: +O.toFixed(3), depth: 0 }); richHist.push(rich);
+    }
+    if (lateStart) { let h = 0; for (const x of sp) if (x && x.alive && x.pred < 0.1 && x.par < 0.1 && x.het > 0.2 && x.auto < 0.2) h += x.tot; herbHist.push(h); }
+    if (t > epochs * 0.8) { for (const x of sp) if (x && x.alive) { totBio += x.tot; if (x.par > x.pred && x.par > 0.3) parBio += x.tot; } }
+  }
+  // trophic level from rolling flows
+  const live = sp.filter(x => x && x.alive && x.tot > 0.3) as Sp[]; const tl = new Map<number, number>(); const idx = new Map<number, number>(); sp.forEach((x, i) => { if (x) idx.set(i, i); });
+  const inflow = new Map<number, [number, number][]>(); for (const [k, v] of flow) { const i = Math.floor(k / 1000), j = k % 1000; (inflow.get(i) ?? inflow.set(i, []).get(i)!).push([j, v]); }
+  { const ord = sp.map((x, i) => i).filter(i => sp[i] && sp[i]!.alive).sort((a, b) => sp[a]!.szE - sp[b]!.szE);
+    for (const i of ord) { const x = sp[i]!; const fl = (inflow.get(i) ?? []).filter(([j]) => sp[j] && sp[j]!.alive && sp[j]!.szE < x.szE); let z = 0, a = 0; for (const [j, v] of fl) { z += v; a += v * (tl.get(j) ?? 1); }
+      tl.set(i, z > 0.5 * Math.max(0.2, x.tot) * 0.02 ? 1 + a / z : 1 + (x.het > x.auto + x.chemo ? 0.4 : 0)); } }
+  let depth = 1; for (const x of live) depth = Math.max(depth, tl.get(sp.indexOf(x)) ?? 1);
+  const maxC = live.reduce((m, x) => Math.max(m, cOf(x)), 0);
+  const euk = live.filter(x => x.cmp > 0.5).length, mcN = live.filter(x => x.mc > 0.4 && x.cmp > 0.4).length, symN = live.filter(x => x.sym >= 1).length;
+  const predN = live.filter(x => x.pred > 0.3).length, parN = live.filter(x => x.par > 0.3).length, defN = live.filter(x => x.def > 0.3 && (x.auto > 0.3 || x.chemo > 0.3)).length;
+  const half = Math.max(...richHist, 1) * 0.5; const late = richHist.slice(Math.floor(richHist.length * 0.66)); const persist = late.length ? late.filter(v => v >= half).length / late.length : 0;
+  let sh = 0, tz = 0; for (const x of live) tz += x.tot; for (const x of live) { const q = x.tot / tz; if (q > 0) sh -= q * Math.log(q); }
+  const mean = herbHist.length ? herbHist.reduce((a, b) => a + b, 0) / herbHist.length : 0; const sd = herbHist.length ? Math.sqrt(herbHist.reduce((a, b) => a + (b - mean) ** 2, 0) / herbHist.length) : 0;
+  const parts = { maxC: +maxC.toFixed(2), rich: live.length, shannon: +sh.toFixed(2), depth: +depth.toFixed(2), euk, multi: mcN, symb: symN, preds: predN, paras: parN, defended: defN, O: +O.toFixed(3), persist: +persist.toFixed(2) };
+  const score = 0.3 * Math.tanh(maxC / 6) + 0.15 * Math.tanh(live.length / 30) + 0.15 * Math.tanh((depth - 1) / 1.5) + 0.15 * persist + 0.1 * Math.tanh(euk / 4) + 0.05 * Math.tanh(mcN / 3) + 0.05 * Math.tanh(parN / 3) + 0.05 * Math.tanh(defN / 3);
+  const pressure = {
+    productivity: +(prodSum / Math.max(1, epochs * 0.34) / S).toFixed(3), predationShare: +(predLoss / Math.max(1e-9, predLoss + otherLoss)).toFixed(3), parasiteLoad: +(parBio / Math.max(1e-9, totBio)).toFixed(3),
+    cycleCV: +(mean ? sd / mean : 0).toFixed(3), novelty: +(specLate / Math.max(1, epochs * 0.34) * 100).toFixed(2), seasonAmp: env.seasonAmp, seasonPredictability: +(1 - env.seasonNoise).toFixed(2), patchiness: env.patch, disturbance: env.disturb,
+  };
+  const roster = keepRoster ? live.sort((a, b) => b.tot - a.tot).slice(0, 40).map(x => ({ id: x.id, parent: x.parent, born: x.born, kind: x.kind, depth: x.depth, sym: x.sym, pop: +x.tot.toFixed(2), tl: +(tl.get(sp.indexOf(x)) ?? 1).toFixed(2), C: +cOf(x).toFixed(2),
+    auto: +x.auto.toFixed(2), chemo: +x.chemo.toFixed(2), het: +x.het.toFixed(2), pred: +x.pred.toFixed(2), par: +x.par.toFixed(2), ox: +x.ox.toFixed(2), cmp: +x.cmp.toFixed(2), mc: +x.mc.toFixed(2), mot: +x.mot.toFixed(2), def: +x.def.toFixed(2), size: +x.size.toFixed(1), gl: +x.gl.toFixed(1) })) : [];
+  return { env, seed, epochs, score: +score.toFixed(4), parts, pressure, events, series, roster };
+}
