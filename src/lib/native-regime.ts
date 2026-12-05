@@ -35,8 +35,8 @@ const believe = (p: NativePerson, out: 'lean' | 'glut'): number => { let o = odd
 export function regimeMul(w: NativeCivilization, p: NativePerson): number {
   if (!REGIME.on) return 1; const t = w.ticks, ph = phaseOf(t), y = yearAt(w, p.siteId, yearOf(t)).cls;
   if (ph < REGIME.CUE_AT) return 1;
-  if (ph < REGIME.BITE_AT) return p.prep ? 1 + REGIME.HOARD : 1;
-  const q = y === 'glut' ? REGIME.GLUT * (p.prep === 'glut' ? 1 + REGIME.EXPLOIT : 1) : y === 'lean' ? REGIME.LEAN : y === 'famine' ? REGIME.FAMINE : 1; return q;
+  if (ph < REGIME.BITE_AT) return p.ready ? 1 + REGIME.HOARD : 1;
+  const q = y === 'glut' ? REGIME.GLUT * (p.ready === 'glut' ? 1 + REGIME.EXPLOIT : 1) : y === 'lean' ? REGIME.LEAN : y === 'famine' ? REGIME.FAMINE : 1; return q;
 }
 export function stepRegime(w: NativeCivilization, tick: number) {
   if (!REGIME.on || tick % 40) return; const ph = phaseOf(tick), yr = yearOf(tick), S = REGIME.STATS, live = w.people.filter(p => p.diedAt === undefined);
@@ -44,20 +44,20 @@ export function stepRegime(w: NativeCivilization, tick: number) {
     const done = yr - 1; S.years++; const seen = new Set<string>();
     for (const p of live) { const o = p.omen; if (!o || o.y !== done) { if (!o) continue; } else { const cls = yearAt(w, p.siteId, done).cls, lean = cls === 'lean' || cls === 'famine', glut = cls === 'glut'; if (!seen.has(p.siteId)) { seen.add(p.siteId); if (cls !== 'normal') S[cls]++; }
       for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
-      if (p.prep) { S.preps++; if ((p.prep === 'lean' && lean) || (p.prep === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
-      delete p.omen; delete p.prep; }
+      if (p.ready) { S.preps++; if ((p.ready === 'lean' && lean) || (p.ready === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
+      delete p.omen; delete p.ready; }
   }
   if (ph >= REGIME.CUE_AT && ph < REGIME.CUE_AT + 40 / REGIME.YEAR) { // the signs show; those who watch see them
     const bySite = new Map<string, { id: string; side: 0 | 1 }[]>();
     for (const p of live) { if (u(w, 'att', p.id, yr) >= 0.3 + 0.7 * recognise(w, p)) continue; const sg = bySite.get(p.siteId) ?? bySite.set(p.siteId, signsAt(w, p.siteId, yr)).get(p.siteId)!; p.omen = { y: yr, s: sg.map(x => `${x.id}:${x.side}`) }; }
   }
   if (ph >= REGIME.CUE_AT && ph < REGIME.BITE_AT) { // between the signs and the hard season: those who are sure make ready
-    for (const p of live) { if (!p.omen || p.omen.y !== yr) continue; const bl = believe(p, 'lean'), bg = believe(p, 'glut'); const was = p.prep; p.prep = bl >= REGIME.SURE && bl >= bg ? 'lean' : bg >= REGIME.SURE ? 'glut' : was;
-      if (p.prep) { p.store = Math.max(0, (p.store ?? 0) - REGIME.COST); const spare = Math.max(0, (p.store ?? 0) - 0.3); const mv = Math.min(spare, REGIME.SURPLUS * 0.25); p.store = (p.store ?? 0) - mv; p.cache = Math.min(3, (p.cache ?? 0) + mv); } }
-    if (CARE.on) for (const p of live) { if (!p.prep || u(w, 'wn', p.id, tick) >= 0.3 * concernOf(w, p)) continue; const here = live.filter(q => q.siteId === p.siteId && q.id !== p.id && !q.prep && q.omen?.y !== yr); const q = here[Math.floor(u(w, 'wq', p.id, tick) * here.length)]; if (!q) continue; q.prep = p.prep; q.omen = { y: yr, s: [...(p.omen?.s ?? [])] }; S.warned++; CARE.STATS.offered++; }
+    for (const p of live) { if (!p.omen || p.omen.y !== yr) continue; const bl = believe(p, 'lean'), bg = believe(p, 'glut'); const was = p.ready; p.ready = bl >= REGIME.SURE && bl >= bg ? 'lean' : bg >= REGIME.SURE ? 'glut' : was;
+      if (p.ready) { p.store = Math.max(0, (p.store ?? 0) - REGIME.COST); const spare = Math.max(0, (p.store ?? 0) - 0.3); const mv = Math.min(spare, REGIME.SURPLUS * 0.25); p.store = (p.store ?? 0) - mv; p.cache = Math.min(3, (p.cache ?? 0) + mv); } }
+    if (CARE.on) for (const p of live) { if (!p.ready || u(w, 'wn', p.id, tick) >= 0.3 * concernOf(w, p)) continue; const here = live.filter(q => q.siteId === p.siteId && q.id !== p.id && !q.ready && q.omen?.y !== yr); const q = here[Math.floor(u(w, 'wq', p.id, tick) * here.length)]; if (!q) continue; q.ready = p.ready; q.omen = { y: yr, s: [...(p.omen?.s ?? [])] }; S.warned++; CARE.STATS.offered++; }
   }
   if (ph >= REGIME.BITE_AT) { // the hard season: a bad year eats the stores of everyone at the place (a body goes on eating whatever the year gave), a good one adds to them, more to those placed to use it
-    const cls = new Map<string, Cls>(); for (const p of live) { const c = cls.get(p.siteId) ?? cls.set(p.siteId, yearAt(w, p.siteId, yr).cls).get(p.siteId)!; if (c === 'lean' || c === 'famine') { p.store = Math.max(0, (p.store ?? 0) - REGIME.DRAIN[c]!); if ((p.store ?? 0) <= 0.02) p.health = Math.max(0, (p.health ?? 1) - REGIME.STARVE); } else if (c === 'glut') p.store = Math.min(8, (p.store ?? 0) + REGIME.GLUTGAIN * (p.prep === 'glut' ? 1 + REGIME.EXPLOIT : 1)); }
+    const cls = new Map<string, Cls>(); for (const p of live) { const c = cls.get(p.siteId) ?? cls.set(p.siteId, yearAt(w, p.siteId, yr).cls).get(p.siteId)!; if (c === 'lean' || c === 'famine') { p.store = Math.max(0, (p.store ?? 0) - REGIME.DRAIN[c]!); if ((p.store ?? 0) <= 0.02) p.health = Math.max(0, (p.health ?? 1) - REGIME.STARVE); } else if (c === 'glut') p.store = Math.min(8, (p.store ?? 0) + REGIME.GLUTGAIN * (p.ready === 'glut' ? 1 + REGIME.EXPLOIT : 1)); }
   }
   for (const p of live) { if (!p.cache) continue; p.cache *= keep(w, p) ** 40; if (p.cache < 0.01) { delete p.cache; continue; } if (ph >= REGIME.BITE_AT && (p.store ?? 0) < REGIME.DRAW) { const d = Math.min(p.cache, REGIME.DRAW - (p.store ?? 0)); p.store = (p.store ?? 0) + d; p.cache -= d; S.cacheUsed += d; } }
 }

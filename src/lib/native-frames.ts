@@ -51,7 +51,7 @@ export function analogyScore(p: NativePerson, prob: string, f: Frame | undefined
 export function credit(w: NativeCivilization, p: NativePerson, f: Frame, prob: string, ok: boolean, tick: number) {
   FRAMES.STATS.analogic++; if (ok) FRAMES.STATS.analogicWins++; for (const key of [prob, '*']) { const r = (f.rec[key] ??= [0, 0]); r[0]++; if (ok) r[1]++; }
   const r = f.rec[prob]!; if (r[0] >= 3 && r[1] / r[0] < FRAMES.FAIL && p.frames) { FRAMES.STATS.shifted++; r[0] = 0; r[1] = 0;
-    const best = [...p.frames].sort((a, b) => worth(b, prob) - worth(a, prob))[0]!, nf: Frame = { w: Object.fromEntries(PROPS.map(k => [k, c01((best.w[k] ?? 0.1) + (u(w, 'mu', p.id, k, p.frames.length, tick) - 0.5) * 0.9)])), rec: {}, by: p.id };
+    const fs = p.frames, best = [...p.frames].sort((a, b) => worth(b, prob) - worth(a, prob))[0]!, nf: Frame = { w: Object.fromEntries(PROPS.map(k => [k, c01((best.w[k] ?? 0.1) + (u(w, 'mu', p.id, k, fs.length, tick) - 0.5) * 0.9)])), rec: {}, by: p.id };
     if (p.frames.length >= FRAMES.MAX) { const drop = [...p.frames].sort((a, b) => worth(a, '*') - worth(b, '*'))[0]!; p.frames.splice(p.frames.indexOf(drop), 1); } p.frames.push(nf); FRAMES.STATS.made++; }
 }
 /** She has seen another's way work and takes their way of looking, at a discount. */
