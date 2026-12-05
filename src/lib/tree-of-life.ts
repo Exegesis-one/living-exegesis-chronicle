@@ -15,7 +15,7 @@ export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
 export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
 export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
 
-export const TUNE = { genecost: 0.025 };
+export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1 };
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
 const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
@@ -36,7 +36,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
   const sp: Sp[] = []; const events: TolEvent[] = []; let nid = 0;
   const mark = new Set<string>();
   const ev = (t: number, what: string, id: number, once = true) => { if (once) { if (mark.has(what)) return; mark.add(what); } if (events.length < 120) events.push({ t, what, id }); };
-  const weights = (s: Sp) => { s.nf = 0; for (const k of TRAITS) if (s[k] > 0.15) s.nf++; s.mcE = s.mc * Math.min(1, s.cmp / 0.4); s.ex = 1 + 0.5 * s.cmp; s.szE = s.size + 2.2 * s.mcE; let z = 0; for (let b = 0; b < B; b++) { const d = (s.niche - (b + 0.5) / B) / 0.14; s.w[b] = Math.exp(-d * d); z += s.w[b]!; } for (let b = 0; b < B; b++) s.w[b]! /= z; };
+  const weights = (s: Sp) => { s.nf = 0; for (const k of TRAITS) if (s[k] > 0.15) s.nf++; s.mcE = s.mc * Math.min(1, s.cmp / 0.4); s.ex = 1 + 0.5 * s.cmp + TUNE.mcUptake * s.mcE; s.szE = s.size + 2.2 * s.mcE; let z = 0; for (let b = 0; b < B; b++) { const d = (s.niche - (b + 0.5) / B) / 0.14; s.w[b] = Math.exp(-d * d); z += s.w[b]!; } for (let b = 0; b < B; b++) s.w[b]! /= z; };
   const make = (tr: Tr, parent: number, t: number, sym: number, depth: number, kind: string): Sp | null => {
     let slot = sp.findIndex(x => !x.alive);
     if (slot < 0) { if (sp.length < MAXSP) slot = sp.length; else { let lo = 0.05, li = -1; for (let i = 0; i < sp.length; i++) if (sp[i]!.tot < lo) { lo = sp[i]!.tot; li = i; } if (li < 0) return null; slot = li; } }
@@ -80,7 +80,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
         const mcE = x.mcE;
-        const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
+        const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + TUNE.mcCost * 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
         const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
         eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;
         if (x.auto > 0.05) { autoProd += x.auto * ex * x.pop[s]! * eIn[i]!; }
