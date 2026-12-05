@@ -5,7 +5,7 @@
 // Cited constraints: Lane & Martin 2010 (energy per gene needs internalised respiration => oxygen + compartments),
 // Margulis (endosymbiosis as merger), Ohno 1970 (duplication), MacArthur (niche bins), Holling (type II predation),
 // Van Valen (Red Queen: parasites and predators open niches), Kauffman (diversity begets niches).
-export interface TolEnv { light: number; vent: number; supply: number; patch: number; seasonAmp: number; seasonPeriod: number; seasonNoise: number; disturb: number; mu: number; hgt: number; esym: number; oxSink: number; disperse: number; }
+export interface TolEnv { light: number; vent: number; supply: number; patch: number; seasonAmp: number; seasonPeriod: number; seasonNoise: number; disturb: number; mu: number; hgt: number; esym: number; oxSink: number; disperse: number; kill?: 'pred' | 'par' | 'oxy'; }
 export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
   light: [0.3, 3], vent: [0.1, 2], supply: [0.2, 0.9], patch: [0, 1], seasonAmp: [0, 1], seasonPeriod: [20, 400], seasonNoise: [0, 1],
   disturb: [0, 0.15], mu: [0.07, 0.09], hgt: [0, 0.03], esym: [0, 0.02], oxSink: [0.0005, 0.02], disperse: [0.01, 0.3],
@@ -111,6 +111,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
     }
     // oxygen: production minus sink and aerobic use
     O = clamp(O + 0.0016 * autoProd / S * 8 - env.oxSink * O * 3 - 0.0004 * aerobUse / S * O, 0, 1);
+    if (env.kill === 'oxy') O = 0;
     // dispersal, bookkeeping
     for (const x of sp) { if (!x || !x.alive) continue; const m = Math.min(0.45, env.disperse * (0.2 + x.mot)); let tot = 0;
       if (m > 0.001) { const nxt = disp; nxt.fill(0); for (let s = 0; s < S; s++) { const p = x.pop[s]!; if (!p) continue; nxt[s]! += p * (1 - m); for (const n of nbr[s]!) nxt[n]! += p * m / 4; } x.pop.set(nxt); }
@@ -123,6 +124,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       for (const k of TRAITS) if (r() < 0.3) tr[k] = clamp(tr[k] + gauss(r) * (r() < 0.06 ? 0.4 : 0.1));
       if (r() < 0.3) tr.size = clamp(tr.size + gauss(r) * 0.5, 0, 10); if (r() < 0.4) tr.niche = clamp(tr.niche + gauss(r) * 0.12); if (r() < 0.3) tr.tOpt = clamp(tr.tOpt + gauss(r) * 0.1); if (r() < 0.2) tr.tW = clamp(tr.tW + gauss(r) * 0.08, 0.1, 0.7);
       if (r() < 0.15) tr.gl = clamp(tr.gl + (r() < 0.65 ? 0.4 : -0.3), 0.5, 7);
+      if (env.kill === 'pred') tr.pred = 0; if (env.kill === 'par') tr.par = 0;
       if (tr.mc > 0.2 && tr.cmp < 0.3) tr.mc = 0.2; // multicellular coordination needs compartments
       let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (x.pop[s]! > bp) { bp = x.pop[s]!; bs = s; }
       const d = make(tr, x.id, t, x.sym, x.depth + 1, 'mut'); if (!d) continue; const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; x.pop[bs] = x.pop[bs]! - fp * 0.5; spec++; if (lateStart) specLate++;
