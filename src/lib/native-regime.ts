@@ -11,6 +11,7 @@ import { expOf } from './native-expect';
 import { recognise } from './native-rules';
 import { CARE, concernOf } from './native-care';
 import { hash } from './library';
+import { MODEL, see, learn, ready as modelReady, imitate } from './native-model';
 import { WEB, buildWeb, runWeb, observe, outcome, type Web } from './native-web';
 
 export const REGIME = { on: false, TEACH: 0, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STARVE: 0.07, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
@@ -57,10 +58,11 @@ export function stepRegime(w: NativeCivilization, tick: number) {
   if (tick > 0 && tick % REGIME.YEAR < 40) { // the year just ended: what came of it, and what each of them had made of the signs
     const done = yr - 1; S.years++; const seen = new Set<string>();
     for (const p of live) { const o = p.omen; if (!o || o.y !== done) { if (!o) continue; } else { const cls = yearAt(w, p.siteId, done).cls, lean = cls === 'lean' || cls === 'famine', glut = cls === 'glut'; if (!seen.has(p.siteId)) { seen.add(p.siteId); if (cls !== 'normal') S[cls]++; }
-      for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
+      if (MODEL.on) learn(p, yearAt(w, p.siteId, done).raw); else for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
       if (p.ready) { S.preps++; if ((p.ready === 'lean' && lean) || (p.ready === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
       delete p.omen; delete p.ready; }
-    if (REGIME.TEACH > 0) { // what the elders have learned of the signs is passed on (default off): each person takes a share of the counts of the best-evidenced elder at the place, where she holds fewer
+    if (MODEL.on) for (const p of live) imitate(p, live.filter(q => q.siteId === p.siteId), u(w, 'im', p.id, tick));
+    if (REGIME.TEACH > 0 && !MODEL.on) { // what the elders have learned of the signs is passed on (default off): each person takes a share of the counts of the best-evidenced elder at the place, where she holds fewer
       const elder = new Map<string, NativePerson>(), weight = (q: NativePerson) => Object.entries(q.expect ?? {}).reduce((a, [k, e]) => a + (k.startsWith('rg:') ? e.n : 0), 0);
       for (const p of live) { const b = elder.get(p.siteId); if (!b || weight(p) > weight(b)) elder.set(p.siteId, p); }
       for (const p of live) { const el = elder.get(p.siteId); if (!el || el === p) continue; for (const [k, e] of Object.entries(el.expect ?? {})) { if (!k.startsWith('rg:')) continue; const mine = (expOf(p)[k] ??= { s: e.s, n: 0, miss: 0, last: tick }), take = Math.floor(e.n * REGIME.TEACH); if (mine.n < take) { mine.n = take; mine.miss = Math.round(e.miss * REGIME.TEACH); mine.s = (mine.miss + 2 * (k.endsWith('>lean') ? BASE.lean : BASE.glut)) / (mine.n + 2); mine.last = tick; } } }
@@ -68,10 +70,10 @@ export function stepRegime(w: NativeCivilization, tick: number) {
   }
   if (ph >= REGIME.CUE_AT && ph < REGIME.CUE_AT + 40 / REGIME.YEAR) { // the signs show; those who watch see them
     const bySite = new Map<string, { id: string; side: 0 | 1 }[]>();
-    for (const p of live) { if (u(w, 'att', p.id, yr) >= 0.3 + 0.7 * recognise(w, p)) continue; const sg = bySite.get(p.siteId) ?? bySite.set(p.siteId, signsAt(w, p.siteId, yr)).get(p.siteId)!; p.omen = { y: yr, s: sg.map(x => `${x.id}:${x.side}`) }; }
+    for (const p of live) { if (u(w, 'att', p.id, yr) >= 0.3 + 0.7 * recognise(w, p)) continue; if (MODEL.on) { const c = webOf(w, yr); see(p, observe(c.seed, c.x, yr), c.web.n, k => u(w, 'wa', p.id, k)); p.omen = { y: yr, s: [] }; continue; } const sg = bySite.get(p.siteId) ?? bySite.set(p.siteId, signsAt(w, p.siteId, yr)).get(p.siteId)!; p.omen = { y: yr, s: sg.map(x => `${x.id}:${x.side}`) }; }
   }
   if (ph >= REGIME.CUE_AT && ph < REGIME.BITE_AT) { // between the signs and the hard season: those who are sure make ready
-    for (const p of live) { if (!p.omen || p.omen.y !== yr) continue; const bl = believe(p, 'lean'), bg = believe(p, 'glut'); const was = p.ready; p.ready = bl >= REGIME.SURE && bl >= bg ? 'lean' : bg >= REGIME.SURE ? 'glut' : was;
+    for (const p of live) { if (!p.omen || p.omen.y !== yr) continue; const bl = MODEL.on ? 0 : believe(p, 'lean'), bg = MODEL.on ? 0 : believe(p, 'glut'); const was = p.ready; p.ready = MODEL.on ? (modelReady(p) ?? was) : bl >= REGIME.SURE && bl >= bg ? 'lean' : bg >= REGIME.SURE ? 'glut' : was;
       if (p.ready) { p.store = Math.max(0, (p.store ?? 0) - REGIME.COST); const spare = Math.max(0, (p.store ?? 0) - 0.3); const mv = Math.min(spare, REGIME.SURPLUS * 0.25); p.store = (p.store ?? 0) - mv; p.cache = Math.min(3, (p.cache ?? 0) + mv); } }
     if (CARE.on) for (const p of live) { if (!p.ready || u(w, 'wn', p.id, tick) >= 0.3 * concernOf(w, p)) continue; const here = live.filter(q => q.siteId === p.siteId && q.id !== p.id && !q.ready && q.omen?.y !== yr); const q = here[Math.floor(u(w, 'wq', p.id, tick) * here.length)]; if (!q) continue; q.ready = p.ready; q.omen = { y: yr, s: [...(p.omen?.s ?? [])] }; S.warned++; CARE.STATS.offered++; }
   }
