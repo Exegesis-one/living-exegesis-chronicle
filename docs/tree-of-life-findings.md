@@ -119,3 +119,15 @@ One seed. Knowledge that outlives a person is what lets the web be learned at al
 | final population (sum) | 114 | 105 | 97 |
 
 Preparation and precision rise with the web and again with teaching, in 4 of 5 seeds (seed 13 stayed tiny, pop 4 with teaching). Survival does not improve: hunger deaths are equal or higher, and populations are small (4-42), so the signal is weak. The learning side works; the payoff side does not yet reward it. Prime suspects: the cache only partly offsets a bad season, a false alarm costs effort, and starvation here is driven by things the web does not touch (local scarcity, wounds).
+
+## Located stock (STOCK=1 on top of WEB=1 TEACH=0.7; same five seeds)
+
+Food can be set down at a place, spoils at the place's rate, and anyone there can take it. Nothing names it; use is learned from being fed or not.
+
+| | web + TEACH | + STOCK |
+|---|---|---|
+| hunger deaths (5 seeds) | 36 | 22 |
+| final population (sum) | 97 | 75 |
+| seed 23: left / taken / fed / came up empty | | 742 / 239 / 749 / 2796 |
+
+Use is near universal (in seed 23, 294 of the world's people left food and 257 took some), so it is picked up. Hunger deaths fall, but final population is lower, and about two thirds of what is left spoils before anyone takes it (742 left, 239 taken); a hungry person who looks finds nothing 79% of the time. So it behaves like leaking communal storage, not an efficient granary: leaving is chance-driven and not tied to need or season, so nothing yet makes people store ahead of a lean year. One run per arm, noisy (seed 13 collapsed to a population of 2). Not a win yet.
