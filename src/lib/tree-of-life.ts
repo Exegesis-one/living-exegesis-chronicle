@@ -13,8 +13,7 @@ export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
 export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
 export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
 
-export const TUNE = { genecost: 0.012 };
-const GENECOST_PLACEHOLDER = 0;
+export const TUNE = { genecost: 0.025 };
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
 const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
