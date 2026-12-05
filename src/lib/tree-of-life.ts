@@ -125,7 +125,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
     if (r() < env.disturb) { const c = (r() * S) | 0; const hit = [c, ...nbr[c]!]; for (const s of hit) for (const x of sp) if (x && x.alive) x.pop[s] = x.pop[s]! * 0.05; }
     if (inject && t === inject.t) { // one mutant of the most abundant eukaryote, with the given multicellularity, founded as any mutant is (probe, default off)
       let best: Sp | undefined; for (const x of sp) if (x && x.alive && x.cmp > 0.4 && (!best || x.tot > best.tot)) best = x;
-      if (best) { const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc, mot: best.mot, def: best.def, size: best.size, niche: best.niche, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
+      if (best) { const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc < 0 ? best.mc : inject.mc, mot: best.mot, def: best.def, size: best.size, niche: best.niche, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
         const d = make(tr, best.id, t, best.sym, best.depth + 1, 'inj'); if (d) { const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; best.pop[bs] = best.pop[bs]! - fp * 0.5; injId = d.id; injFrom = best.id; injTot0 = fp; } } }
     // mutation: daughters
     for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue;
