@@ -19,3 +19,33 @@ Independent LUCA-to-complexity simulator (deterministic, 64 sites, up to 90 line
 | no dispersal | 0.747 | 6.7 | 11.0 | 60 | 5.4 |
 
 Reading: endosymbiosis is the gate to eukaryote-grade complexity; predation is needed for it (in v1 partly because hosts were defined as heterotroph OR predator); parasites hold diversity and trophic depth up (richness 37 -> 19 without them). Energy matters moderately. Seasons, patchiness, disturbance, dispersal barely matter here. Oxygen did NOT matter, which contradicts the energy-per-gene constraint the model was meant to have, so v1 understates oxygen. Validated winners beat the default environment only modestly (0.81 vs 0.745) after shrinking from 0.87 in search. Multicellularity is rare.
+
+## Round 2 (model v2: genome cost 0.025, hosts decoupled from predation)
+
+Search: two shards (28 random environments + 2 hill-climb generations each), top 5 per shard validated on 5 fresh seeds. Control (default environment, same seeds): 0.712. Best validated candidate: 0.805. Advantage is real but modest; the model discriminates weakly between environments.
+
+Ablation, intact environment = 0.763 (10 runs per arm):
+
+| Arm | Score | maxC | euk | rich | depth |
+|---|---|---|---|---|---|
+| intact | 0.763 | 7.7 | 11.6 | 40 | 4.9 |
+| no endosymbiosis | 0.516 | 2.0 | 0.1 | 34 | 4.4 |
+| no oxygen | 0.667 | 5.0 | 4.2 | 45 | 4.6 |
+| no predation | 0.668 | 5.0 | 3.0 | 51 | 2.9 |
+| no parasitism | 0.664 | 8.2 | 19.3 | 24 | 2.7 |
+| half vents | 0.662 | 6.2 | 9.0 | 32 | 4.4 |
+| no dispersal | 0.677 | 3.9 | 4.9 | 69 | 5.3 |
+| half light | 0.700 | 6.7 | 7.8 | 35 | 5.0 |
+| uniform space | 0.733 | 6.7 | 7.9 | 38 | 4.6 |
+| no disturbance | 0.789 | 8.2 | 14.8 | 41 | 4.8 |
+| no seasons | 0.803 | 8.2 | 19.9 | 41 | 5.0 |
+| no gene transfer | 0.763 | identical to intact | | | |
+
+Reading:
+- Endosymbiosis is the gate: without it complexity never leaves the prokaryote range.
+- Oxygen now binds (v1 it did not): removing it roughly halves eukaryote count.
+- Predation and parasitism hold up trophic depth and diversity. Parasites also stabilise persistence (0.51 without them).
+- Dispersal limits complexity (isolated patches fill with many simple lineages: richness 69, maxC 3.9). Connectivity is needed, not just energy.
+- Seasons and disturbance are neutral to slightly harmful here. Do not treat them as requirements.
+- Gene transfer shows zero effect, identical to intact: almost certainly not wired into outcomes. Treat as a bug until checked.
+- Multicellularity stays near zero in every arm; the model cannot yet say anything about it.
