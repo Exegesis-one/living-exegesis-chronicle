@@ -11,6 +11,7 @@ import { expOf } from './native-expect';
 import { recognise } from './native-rules';
 import { CARE, concernOf } from './native-care';
 import { hash } from './library';
+import { WEB, buildWeb, runWeb, observe, outcome, type Web } from './native-web';
 
 export const REGIME = { on: false, YEAR: 960, CUE_AT: 0.25, BITE_AT: 0.5, GLUT: 1.8, LEAN: 0.4, FAMINE: 0.12, HOARD: 0.6, EXPLOIT: 0.8, SURPLUS: 0.5, KEEP: 0.9992, KEEPV: 0.9998, COST: 0.03, SURE: 0.4, DRAW: 0.3, DRAIN: { lean: 0.03, famine: 0.09 } as Record<string, number>, GLUTGAIN: 0.04, STARVE: 0.07, STATS: { years: 0, glut: 0, lean: 0, famine: 0, preps: 0, hits: 0, false: 0, misses: 0, warned: 0, cacheUsed: 0 } };
 /** The tree-of-life bridge (default off): an ecology candidate's pressure profile (public/prebake/ecology-candidates.json) sets how strong the cycle is, how noisy the years are and how reliable the signs are.
@@ -24,13 +25,18 @@ export function setPressure(p?: { seasonAmp: number; disturbance: number; season
 export type Cls = 'glut' | 'normal' | 'lean' | 'famine';
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:regime:${k.join(':')}`) % 100000) / 100000;
 const gauss = (w: NativeCivilization, ...k: (string | number)[]) => (u(w, ...k, 'a') + u(w, ...k, 'b') + u(w, ...k, 'c') - 1.5) * 2;
+/** The food web of this world (WEB.on): the year's food is the web's base-fed species, and the signs are readings of other species in it, so a sign means something because of what it feeds or follows. */
+const WEBS = new WeakMap<object, { web: Web; x: number[][]; seed: number }>();
+const webOf = (w: NativeCivilization, year: number) => { let c = WEBS.get(w.descent); if (!c || c.x.length <= year) { const seed = hash(`${w.descent.seed}:web`) % 1000003, web = c?.web ?? buildWeb(seed); c = { web, seed, x: runWeb(seed, web, Math.max(year + 1, 120) * 2) }; WEBS.set(w.descent, c); } return c; };
 /** How the year goes at a place: a hidden slow cycle and chance. */
 export function yearAt(w: NativeCivilization, site: string, year: number): { raw: number; cls: Cls } {
+  if (WEB.on) { const c = webOf(w, year), raw = outcome(c.web, c.x[year]!).food / 0.46 + 0.35 * gauss(w, 'ws', site, year); return { raw, cls: raw > 1.0 ? 'glut' : raw < -1.5 ? 'famine' : raw < -0.9 ? 'lean' : 'normal' }; }
   const period = 4 + Math.floor(u(w, 'per') * 4), phase = u(w, 'ph', site) * 6.283, raw = PRESSURE.amp * Math.cos(6.283 * year / period + phase) + PRESSURE.noise * gauss(w, 'n', site, year);
   return { raw, cls: raw > 1.0 ? 'glut' : raw < -1.5 ? 'famine' : raw < -0.9 ? 'lean' : 'normal' };
 }
 /** The two signs a place shows early in the year: which side each fell on. The meaning of a side is arbitrary and differs by place. */
 export function signsAt(w: NativeCivilization, site: string, year: number): { id: string; side: 0 | 1 }[] {
+  if (WEB.on) { const c = webOf(w, year), ob = observe(c.seed, c.x, year), n = c.web.n; const pick = [0, 1, 2].map(k => 1 + Math.floor(u(w, 'wp', site, k) * (n - 1))); return [...new Set(pick)].map(i => ({ id: `${site}:W${i}`, side: (ob[i]! > 0 ? 1 : 0) as 0 | 1 })); }
   const z = yearAt(w, site, year).raw / 1.35; return [['A', 0.75, 0.66], ['B', 0.5, 0.87]].map(([n, a, b]) => { const flip = u(w, 'flip', site, n as string) < 0.5 ? -1 : 1, v = flip * ((a as number) * z + (b as number) * PRESSURE.signNoise * gauss(w, 'sg', site, year, n as string)); return { id: `${site}:${n}`, side: (v > 0 ? 1 : 0) as 0 | 1 }; });
 }
 const yearOf = (tick: number) => Math.floor(tick / REGIME.YEAR), phaseOf = (tick: number) => (tick % REGIME.YEAR) / REGIME.YEAR;
