@@ -62,6 +62,7 @@ import { rideableAt } from './native-foraging';
 import { prepare, PREP, qualityOf } from './native-preparation';
 HERB.quality = (w, id) => qualityOf(w, id);
 import { regimeMul, stepRegime } from './native-regime';
+import { stepStock } from './native-stock';
 import { feel, findPull, chooseKind, relieve, stepFelt } from './native-felt';
 import { TECH, PAYOFF, kitOf, kitAgainst, noteHunt, noteGather } from './native-technique';
 import { KINDS, plantClass, gameClass } from './native-kinds';
@@ -78,6 +79,8 @@ export interface Access { kind: AccessKind; tick: number; by: string; parents: s
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
   kp: number; kh: number; kq: number; /** Fish in the water here, as a share of what it could carry (native-fishing.ts). */ fishk?: Record<string, number>; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
+  /** Food set down at this place (native-stock.ts). */
+  pile?: number;
   /** How far each kind here has been taken down by recent gathering or hunting (0 untouched); it recovers between ecology steps. */
   depl?: Record<string, number>;
   /** What the kinds here have left of their passing (native-foraging.ts), per kind. */
@@ -183,7 +186,7 @@ export function stepEcology(w: NativeCivilization) {
     for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
     stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepScheming(w, eco.tick); stepFilm(w, eco.tick); stepRegard(w, eco.tick); stepFish(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepNurture(w, eco.tick); stepSituations(w, eco.tick); stepTales(w, eco.tick); stepStudy(w, eco.tick); stepFelt(w, eco.tick); stepRegime(w, eco.tick); stepRatchet(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
-    stepNativeReasons(w, eco.tick);
+    stepNativeReasons(w, eco.tick); stepStock(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
