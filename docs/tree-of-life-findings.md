@@ -107,3 +107,15 @@ Why: each person learned the signs alone, and with ~400 deaths in 31 years most 
 | hunger deaths | 2 | 1 |
 
 One seed. Knowledge that outlives a person is what lets the web be learned at all. Hunger deaths are too few here to say foresight saves lives yet.
+
+## Five seeds, three arms (31 years each; seeds 23, 13, 17, 26, 2)
+
+| | hand-set cycle | web | web + TEACH 0.7 |
+|---|---|---|---|
+| preparations | 11 | 58 | 329 |
+| hits | 1 | 14 | 128 |
+| precision | 9% | 24% | 39% |
+| hunger deaths | 29 | 38 | 36 |
+| final population (sum) | 114 | 105 | 97 |
+
+Preparation and precision rise with the web and again with teaching, in 4 of 5 seeds (seed 13 stayed tiny, pop 4 with teaching). Survival does not improve: hunger deaths are equal or higher, and populations are small (4-42), so the signal is weak. The learning side works; the payoff side does not yet reward it. Prime suspects: the cache only partly offsets a bad season, a false alarm costs effort, and starvation here is driven by things the web does not touch (local scarcity, wounds).
