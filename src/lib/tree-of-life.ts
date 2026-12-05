@@ -5,6 +5,8 @@
 // Cited constraints: Lane & Martin 2010 (energy per gene needs internalised respiration => oxygen + compartments),
 // Margulis (endosymbiosis as merger), Ohno 1970 (duplication), MacArthur (niche bins), Holling (type II predation),
 // Van Valen (Red Queen: parasites and predators open niches), Kauffman (diversity begets niches).
+/** Per-lineage abundance every 4 epochs over the last 40% of a run (default off), for finding lagged structure. */
+export const POPTRACE: { on: boolean; rows: Map<number, number[]> } = { on: false, rows: new Map() };
 export interface TolEnv { light: number; vent: number; supply: number; patch: number; seasonAmp: number; seasonPeriod: number; seasonNoise: number; disturb: number; mu: number; hgt: number; esym: number; oxSink: number; disperse: number; kill?: 'pred' | 'par' | 'oxy'; }
 export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
   light: [0.3, 3], vent: [0.1, 2], supply: [0.2, 0.9], patch: [0, 1], seasonAmp: [0, 1], seasonPeriod: [20, 400], seasonNoise: [0, 1],
@@ -143,6 +145,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       let rich = 0, maxC = 0; for (const x of sp) if (x && x.alive && x.tot > 0.5) { rich++; maxC = Math.max(maxC, cOf(x)); }
       series.push({ t, rich, maxC: +maxC.toFixed(2), O: +O.toFixed(3), depth: 0 }); richHist.push(rich);
     }
+    if (POPTRACE.on && t > epochs * 0.6 && t % 4 === 0) for (const x of sp) if (x && x.alive && x.tot > 0.5) { const a = POPTRACE.rows.get(x.id) ?? POPTRACE.rows.set(x.id, []).get(x.id)!; a.push(+x.tot.toFixed(3)); }
     if (lateStart) { let h = 0; for (const x of sp) if (x && x.alive && x.pred < 0.1 && x.par < 0.1 && x.het > 0.2 && x.auto < 0.2) h += x.tot; herbHist.push(h); }
     if (t > epochs * 0.8) { for (const x of sp) if (x && x.alive) { totBio += x.tot; if (x.par > x.pred && x.par > 0.3) parBio += x.tot; } }
   }
