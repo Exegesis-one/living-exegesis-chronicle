@@ -23,6 +23,7 @@ interface Sp extends Tr { nf: number; mcE: number; ex: number; szE: number; id: 
 export interface TolEvent { t: number; what: string; id: number; }
 export interface TolResult {
   env: TolEnv; seed: number; epochs: number; score: number; parts: Record<string, number>; pressure: Record<string, number>;
+  /** Set when `inject` was used: the lineage's founding and final biomass (the founder and every descendant). */ injected?: { id: number; from: number; tot0: number; totEnd: number } | undefined;
   events: TolEvent[]; series: { t: number; rich: number; maxC: number; O: number; depth: number }[]; roster: Record<string, number | string>[];
 }
 
@@ -31,7 +32,8 @@ const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const gauss = (r: () => number) => { let u = 0; for (let i = 0; i < 4; i++) u += r(); return (u - 2) * 1.732; };
 const cOf = (s: Tr & { sym: number }) => 0.5 * s.gl + 2 * s.cmp + 2 * s.mc * Math.min(1, s.cmp / 0.4) + 1.5 * Math.min(s.sym, 3) + 0.25 * s.size;
 
-export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = false): TolResult {
+export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = false, inject?: { t: number; mc: number }): TolResult {
+  let injId = -1, injFrom = -1, injTot0 = 0;
   const r = mulberry(seed * 7919 + 13);
   const sp: Sp[] = []; const events: TolEvent[] = []; let nid = 0;
   const mark = new Set<string>();
@@ -121,6 +123,10 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       for (let s = 0; s < S; s++) tot += x.pop[s]!; x.tot = tot; if (tot < EPS) { x.alive = false; x.tot = 0; x.pop.fill(0); } }
     // disturbance
     if (r() < env.disturb) { const c = (r() * S) | 0; const hit = [c, ...nbr[c]!]; for (const s of hit) for (const x of sp) if (x && x.alive) x.pop[s] = x.pop[s]! * 0.05; }
+    if (inject && t === inject.t) { // one mutant of the most abundant eukaryote, with the given multicellularity, founded as any mutant is (probe, default off)
+      let best: Sp | undefined; for (const x of sp) if (x && x.alive && x.cmp > 0.4 && (!best || x.tot > best.tot)) best = x;
+      if (best) { const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc, mot: best.mot, def: best.def, size: best.size, niche: best.niche, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
+        const d = make(tr, best.id, t, best.sym, best.depth + 1, 'inj'); if (d) { const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; best.pop[bs] = best.pop[bs]! - fp * 0.5; injId = d.id; injFrom = best.id; injTot0 = fp; } } }
     // mutation: daughters
     for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue;
       const tr: Tr = { auto: x.auto, chemo: x.chemo, het: x.het, pred: x.pred, par: x.par, ox: x.ox, cmp: x.cmp, mc: x.mc, mot: x.mot, def: x.def, size: x.size, niche: x.niche, tOpt: x.tOpt, tW: x.tW, gl: x.gl };
@@ -170,5 +176,6 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
   };
   const roster = keepRoster ? live.sort((a, b) => b.tot - a.tot).slice(0, 40).map(x => ({ id: x.id, parent: x.parent, born: x.born, kind: x.kind, depth: x.depth, sym: x.sym, pop: +x.tot.toFixed(2), tl: +(tl.get(sp.indexOf(x)) ?? 1).toFixed(2), C: +cOf(x).toFixed(2),
     auto: +x.auto.toFixed(2), chemo: +x.chemo.toFixed(2), het: +x.het.toFixed(2), pred: +x.pred.toFixed(2), par: +x.par.toFixed(2), ox: +x.ox.toFixed(2), cmp: +x.cmp.toFixed(2), mc: +x.mc.toFixed(2), mot: +x.mot.toFixed(2), def: +x.def.toFixed(2), size: +x.size.toFixed(1), gl: +x.gl.toFixed(1) })) : [];
-  return { env, seed, epochs, score: +score.toFixed(4), parts, pressure, events, series, roster };
+  let injected: TolResult['injected']; if (injId >= 0) { const kin = new Set([injId]); let grew = true; while (grew) { grew = false; for (const x of sp) if (x && !kin.has(x.id) && kin.has(x.parent)) { kin.add(x.id); grew = true; } } let tot = 0; for (const x of sp) if (x && x.alive && kin.has(x.id)) tot += x.tot; injected = { id: injId, from: injFrom, tot0: injTot0, totEnd: tot }; }
+  return { env, seed, epochs, score: +score.toFixed(4), parts, pressure, events, series, roster, injected };
 }
