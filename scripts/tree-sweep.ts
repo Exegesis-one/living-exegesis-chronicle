@@ -26,7 +26,7 @@ if (mode === 'search') {
   writeFileSync(out, JSON.stringify({ shard, evaluated: all.length, top, all: all.map(x => ({ env: x.env, mean: x.mean, sd: x.sd })) }));
 } else if (mode === 'validate') {
   const out = args[0]!, reps = +args[1]!, ins = args.slice(2); const epochs = 2400;
-  const cands = ins.flatMap(f => (JSON.parse(readFileSync(f, 'utf8')).top as { env: TolEnv }[]).map(t => t.env));
+  const cands = ins.flatMap(f => (JSON.parse(readFileSync(f, 'utf8')).top as { env: TolEnv }[]).slice(0, 5).map(t => t.env));
   const seeds = Array.from({ length: reps }, (_, i) => 90000 + i * 13);
   const rows = cands.map((env, i) => { const v = evalEnv(env, seeds, epochs); console.log(`cand ${i}/${cands.length} mean ${v.mean.toFixed(3)} sd ${v.sd.toFixed(3)}`); return v; }).sort((a, b) => b.robust - a.robust);
   const best = rows.slice(0, 8).map((v, i) => { const reps2 = seeds.slice(0, 2).map(s => runTree(v.env, s, epochs, true)); const rep = reps2[0]!; return { rank: i + 1, env: v.env, mean: +v.mean.toFixed(4), sd: +v.sd.toFixed(4), scores: v.scores, parts: v.parts, pressure: rep.pressure, events: rep.events, series: rep.series, roster: rep.roster }; });

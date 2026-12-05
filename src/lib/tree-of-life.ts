@@ -77,7 +77,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
         const mcE = x.mcE;
-        const cost = 0.02 + 0.018 * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + over;
+        const cost = 0.02 + 0.018 * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + 0.02 * mcE * (1 + x.size * 0.2) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
         const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
         eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;
         if (x.auto > 0.05) { autoProd += x.auto * ex * x.pop[s]! * eIn[i]!; }
@@ -91,7 +91,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         let tot = 0; const a = scratch; a.length = act.length;
         for (let k = 0; k < act.length; k++) { if (act[k] === i) continue; const y = sp[act[k]!]!; const ys = y.szE;
           a[k] = 0;
-          const dp = (sz - ys - 1.5) / 1.4, dq = (sz - ys + 3) / 1.6; const wd = 1 - 0.85 * y.def;
+          const dp = (sz - ys - 1.5) / 1.4, dq = (sz - ys + 3) / 1.6; if (x.pred > x.par && sz - ys < 0.7) continue; const wd = 1 - 0.85 * y.def;
           a[k] = (x.pred * (0.5 + 0.8 * x.mot) * 2.2 * Math.exp(-dp * dp) + x.par * 0.5 * Math.exp(-dq * dq)) * wd * y.pop[s]!; tot += a[k]!; }
         if (tot <= 1e-6) continue;
         const f = Math.min(0.6, tot / (1 + 2.5 * tot)); // per-capita intake
@@ -103,7 +103,8 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       // grow, die, recycle
       for (const i of act) {
         const x = sp[i]!, p = x.pop[s]!; const g = eIn[i]! + gainA[i]! - mortA[i]!; const np = Math.max(0, p * (1 + clamp(g, -0.6, 0.5)));
-        if (g < 0) { D[s]! += p * -g * 0.5 * env.supply; otherLoss += p * -g; }
+        if (g < 0) { D[s]! += p * -g * 0.5 * env.supply; }
+        otherLoss += p * mortA[i]!;
         x.pop[s] = np < 2e-4 ? 0 : Math.min(np, 8);
       }
       D[s] = D[s]! * 0.97 + 0.0; if (D[s]! > 3) D[s] = 3;
@@ -151,7 +152,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
   let depth = 1; for (const x of live) depth = Math.max(depth, tl.get(sp.indexOf(x)) ?? 1);
   const maxC = live.reduce((m, x) => Math.max(m, cOf(x)), 0);
   const euk = live.filter(x => x.cmp > 0.5).length, mcN = live.filter(x => x.mc > 0.4 && x.cmp > 0.4).length, symN = live.filter(x => x.sym >= 1).length;
-  const predN = live.filter(x => x.pred > 0.3).length, parN = live.filter(x => x.par > 0.3).length, defN = live.filter(x => x.def > 0.3 && (x.auto > 0.3 || x.chemo > 0.3)).length;
+  const predN = live.filter(x => x.pred > 0.15).length, parN = live.filter(x => x.par > 0.3).length, defN = live.filter(x => x.def > 0.3 && (x.auto > 0.3 || x.chemo > 0.3)).length;
   const half = Math.max(...richHist, 1) * 0.5; const late = richHist.slice(Math.floor(richHist.length * 0.66)); const persist = late.length ? late.filter(v => v >= half).length / late.length : 0;
   let sh = 0, tz = 0; for (const x of live) tz += x.tot; for (const x of live) { const q = x.tot / tz; if (q > 0) sh -= q * Math.log(q); }
   const mean = herbHist.length ? herbHist.reduce((a, b) => a + b, 0) / herbHist.length : 0; const sd = herbHist.length ? Math.sqrt(herbHist.reduce((a, b) => a + (b - mean) ** 2, 0) / herbHist.length) : 0;
