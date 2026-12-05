@@ -60,3 +60,12 @@ Reading:
 | hunger deaths, final pop | 2, 48 | 6, 39 |
 
 One seed, so no claim of an effect. The real finding: in both runs people prepare in about 1% of the years they could have, even after 31 years. The bottleneck is the learner (belief needs repeated sign-outcome counts and clearing SURE=0.4), not the environment. Pressure only makes the world harsher here. Next: look at why belief rarely reaches SURE before changing any environment mapping.
+
+## Lagged structure check (does the sim contain patterns people could exploit?)
+
+Per-lineage abundance traced over the last 40% of a run (POPTRACE), differenced, lagged cross-correlation between lineages that persist (lags 4-32 epochs), top two validated candidates, one seed each.
+
+- Persisting lineages with usable traces: 7 and 6.
+- Pairs x lags with |cc| > 0.35: 0 of 210, and 1 of 150 (cc 0.84 at lag 32, most likely a daughter tracking its parent, not a food-web link).
+
+Conclusion: late-run populations are close to equilibrium. The sim says what an environment needs for complexity to arise; it does not produce the rich, lagged cause-and-effect dynamics that would reward strategic reading. Those patterns have to be built at human scale (a seeded food web with chained, lagged, conditional links), using this sim's findings only as constraints (connected patches, trophic depth, parasite load).
