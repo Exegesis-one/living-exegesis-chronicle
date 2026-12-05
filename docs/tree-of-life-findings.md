@@ -93,3 +93,17 @@ Reading: reading more of the web beats reading only the weather, and lags help w
 | hunger deaths, final pop | 2, 48 | 2, 42 |
 
 One seed. People act on the signs about eight times as often, because the signs now have causes they can learn, but 71% of preparations are false alarms and most years are still missed. No survival gain yet (hunger deaths equal). Next: why belief stays below SURE for most years, and whether the false rate falls with more years or only with a better learner.
+
+## Teaching the signs (REGIME=1 WEB=1 TEACH=0.7, seed 23, 31 years)
+
+Why: each person learned the signs alone, and with ~400 deaths in 31 years most never lived long enough to learn them. An idealised learner with full attention and 20 years of evidence prepares in 26% of years and catches 59% of lean years (precision 46%); the bake's people prepared in about 2% of person-years. TEACH passes a share of the best-evidenced elder's sign counts to others at the place.
+
+| | no teaching | TEACH=0.7 |
+|---|---|---|
+| preparations (hits / false) | 31 (9 / 22) | 186 (74 / 112) |
+| precision | 29% | 40% |
+| missed bad or good years | 350 | 242 |
+| cache actually used | 6.2 | 30.5 |
+| hunger deaths | 2 | 1 |
+
+One seed. Knowledge that outlives a person is what lets the web be learned at all. Hunger deaths are too few here to say foresight saves lives yet.
