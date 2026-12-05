@@ -131,3 +131,30 @@ Food can be set down at a place, spoils at the place's rate, and anyone there ca
 | seed 23: left / taken / fed / came up empty | | 742 / 239 / 749 / 2796 |
 
 Use is near universal (in seed 23, 294 of the world's people left food and 257 took some), so it is picked up. Hunger deaths fall, but final population is lower, and about two thirds of what is left spoils before anyone takes it (742 left, 239 taken); a hungry person who looks finds nothing 79% of the time. So it behaves like leaking communal storage, not an efficient granary: leaving is chance-driven and not tied to need or season, so nothing yet makes people store ahead of a lean year. One run per arm, noisy (seed 13 collapsed to a population of 2). Not a win yet.
+
+## Regime layer rerun with a 240-tick year (125 years per bake, 5 seeds)
+
+A person lives ~3500 ticks; the earlier 960-tick year gave her ~4 seasons. At 240 ticks she gets ~15 and the bake spans 125 years. Totals over 5 seeds:
+
+| | hand-set cycle | web | causal models | causal models + stock |
+|---|---|---|---|---|
+| preparations | 1607 | 3789 | 719 | 669 |
+| hits | 473 (29%) | 1295 (34%) | 390 (54%) | 319 (48%) |
+| hunger deaths | 12 | 30 | 32 | 23 |
+| final population (sum) | 89 | 121 | 124 | 110 |
+
+Causal models act less often and far more accurately (54% against 34%), and they copy where others look (531 copies, 589 held links in seed 23). No gated link was ever held (gated 0), so the deepest tier is still unfound. Survival is not better: hunger deaths are equal to the web arm. The hand-set cycle's lower hunger deaths are not comparable, since its years are milder than the web's. So accuracy has risen but acting on it still does not pay enough.
+
+## Multicellularity: stalled, and why (counterfactual probe, 6 runs per arm)
+
+In the three candidates that produced a multicellular lineage, none ever exceeded 0.5 population: stillborn mutants, with no predators alive. Probe:
+
+| change | multicellular alive | max mc |
+|---|---|---|
+| as is | 0 | 0.13 |
+| cost x0.5 / x0.25 | 0 / 0 | 0.14 / 0.14 |
+| size uptake +0.2 / +0.5 / +1.0 | 0.17 / 0.17 / 0 | 0.19 / 0.18 / 0.13 |
+| uptake +0.5 and cost x0.5 | 0.33 | 0.30 |
+| no predation (with or without uptake) | 0 | 0.12-0.13 |
+
+No single change flips it. Cost and uptake together help a little, and removing predation hurts. The missing midpoint is probably not a cost or a benefit but how a new lineage gets started: a mutant begins at ~0.05 of a patch and has to invade a resident competitor. Next probes: how mutants are seeded, and a facultative (cheap, reversible) stage.
