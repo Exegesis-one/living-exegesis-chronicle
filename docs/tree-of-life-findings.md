@@ -158,3 +158,19 @@ In the three candidates that produced a multicellular lineage, none ever exceede
 | no predation (with or without uptake) | 0 | 0.12-0.13 |
 
 No single change flips it. Cost and uptake together help a little, and removing predation hurts. The missing midpoint is probably not a cost or a benefit but how a new lineage gets started: a mutant begins at ~0.05 of a patch and has to invade a resident competitor. Next probes: how mutants are seeded, and a facultative (cheap, reversible) stage.
+
+## Invasion probe (multicellularity), after fixing how the mutant is founded
+
+At epoch 1500 a mutant of the commonest eukaryote with the given `mc` is founded as 3% of the parent in every patch it occupies (founding it in one patch made even an exact clone shrink 7%/epoch, a source-sink artefact). Mean final lineage size relative to founding, 3 seeds, one candidate:
+
+| arm | clone | mc 0.2 | 0.4 | 0.6 | 0.9 |
+|---|---|---|---|---|---|
+| as is | 0 | 0 | 0 | 0 | 0 |
+| uptake +1.0, cost x0.25 | 0 | 0 | 0 | 0 | 6.1 |
+| uptake +2.0, cost x0 (2 runs) | 0 | 0 | 0 | 12.8 | 30.3 |
+
+Two findings:
+1. **Even an exact clone goes extinct** over 900 epochs (it settles near a fifth of its founding size within 100 epochs, then erodes). This model has no neutral drift: a new lineage persists only with a decisive advantage over everything already there. That is a general bias against novelty, and probably why only 6-8 lineages survive in any run.
+2. **Multicellularity has a slope only at extreme settings:** large bodies win only when the size advantage is huge and the cost almost nil. Cost and uptake tweaks are not the missing midpoint.
+
+Candidate midpoint: a niche only large bodies can use (size-structured resources: attached or deep resources, large particles), so a multicellular lineage competes with a smaller set of rivals instead of the whole community. This is how real size-structured ecosystems let large and small coexist. Next: add it behind a switch, then rerun the invasion probe.
