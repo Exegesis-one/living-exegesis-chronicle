@@ -8,7 +8,7 @@
 export interface TolEnv { light: number; vent: number; supply: number; patch: number; seasonAmp: number; seasonPeriod: number; seasonNoise: number; disturb: number; mu: number; hgt: number; esym: number; oxSink: number; disperse: number; }
 export const ENV_RANGE: Record<keyof TolEnv, [number, number]> = {
   light: [0.3, 3], vent: [0.1, 2], supply: [0.2, 0.9], patch: [0, 1], seasonAmp: [0, 1], seasonPeriod: [20, 400], seasonNoise: [0, 1],
-  disturb: [0, 0.15], mu: [0.01, 0.12], hgt: [0, 0.03], esym: [0, 0.02], oxSink: [0.0005, 0.02], disperse: [0.01, 0.3],
+  disturb: [0, 0.15], mu: [0.07, 0.09], hgt: [0, 0.03], esym: [0, 0.02], oxSink: [0.0005, 0.02], disperse: [0.01, 0.3],
 };
 export const ENV_KEYS = Object.keys(ENV_RANGE) as (keyof TolEnv)[];
 export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 };
