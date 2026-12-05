@@ -174,3 +174,7 @@ Two findings:
 2. **Multicellularity has a slope only at extreme settings:** large bodies win only when the size advantage is huge and the cost almost nil. Cost and uptake tweaks are not the missing midpoint.
 
 Candidate midpoint: a niche only large bodies can use (size-structured resources: attached or deep resources, large particles), so a multicellular lineage competes with a smaller set of rivals instead of the whole community. This is how real size-structured ecosystems let large and small coexist. Next: add it behind a switch, then rerun the invasion probe.
+
+## Size-structured niche (bigNiche): negative result
+
+Invasion probe with a pool only bodies past size ~2.5 can use (supply 0.6 per patch), alone and with cost x0.5, mc 0.2-0.9, 3 seeds: every lineage, including the clone, ends extinct (growth 0 in all 15 cells). The niche does not rescue multicellularity as built. Reading: a multicellular mutant shares its parent's niche trait, so it competes head-on with the parent whatever pool it can also use; new lineages in this model persist mostly by moving into an empty niche bin (niche mutations), not by a body-size step. Next bisection: pair the mc step with a niche shift (a step that is half "bigger", half "elsewhere"), and test whether the model needs weak neutral drift or rare-type advantage at all.
