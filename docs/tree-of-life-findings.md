@@ -47,5 +47,5 @@ Reading:
 - Predation and parasitism hold up trophic depth and diversity. Parasites also stabilise persistence (0.51 without them).
 - Dispersal limits complexity (isolated patches fill with many simple lineages: richness 69, maxC 3.9). Connectivity is needed, not just energy.
 - Seasons and disturbance are neutral to slightly harmful here. Do not treat them as requirements.
-- Gene transfer shows zero effect, identical to intact: almost certainly not wired into outcomes. Treat as a bug until checked.
+- Gene transfer shows zero effect, identical to intact. The transfer branch does fire (events log shows it) but its daughters apparently never matter; unresolved, either inert by design or a gap in the model.
 - Multicellularity stays near zero in every arm; the model cannot yet say anything about it.
