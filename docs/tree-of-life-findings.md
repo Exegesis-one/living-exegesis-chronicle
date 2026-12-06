@@ -454,3 +454,15 @@ With births tied to the store, the foresight world is ahead in final population 
 | 112 | 397, 33 | 336, 32 |
 
 Means: 208.8 born against 194.8 (+7%), final population 15.8 against 14.8. The population is at least as high with foresight in 3 of 6 pairs; three seeds (107-109) are worlds that shrank to 2-4 people in both arms. Pooled over all eleven pairs: more people born with foresight in 7 of 11, final population at least as high in 8 of 11. So the first result (+27% population) was mostly luck of five seeds; the honest size of the effect is small and positive (roughly +5 to +10% born), not established at 11 pairs (a sign test on 7 of 11 gives p about 0.27). The reading: foresight pays a little through births, but this world is too thin (final populations 2-37) for any strategy to show reliably. The environment still lacks the room and the numbers for intelligence to matter, which is the standing finding from earlier: groups are tiny, nothing is shared at scale, there is no space between sites.
+
+## Room to grow: capacity scale (`CAP.scale`, default 1; `CAPSCALE`) at 30,000 ticks
+
+A place feeds about 2-6 people at the default (capacity = 2 + 4 * richness), so a world of a few places cannot exceed a few dozen: the tiny-groups finding was this formula. At `CAPSCALE=5` (paired, recall 24 vs nobody prepares, with fertility tied to the store, seeds 101-103):
+
+| seed | recall: ever born, pop | blind: ever born, pop |
+|---|---|---|
+| 101 | 314, 29 | 329, 37 |
+| 102 | 308, 30 | 338, 44 |
+| 103 | 548, 58 | 570, 64 |
+
+Populations reach 29-64, and hunger deaths are zero in every world (deaths all age or wounds): with room, the famine yield cut no longer bites, because people are far below capacity at 30,000 ticks, and foresight shows no benefit (the blind arm is slightly ahead in all three). Room and scarcity are one lever: a world needs its population to grow into its capacity before hunger returns, which takes longer runs, not a lower capacity. Testing `CAPSCALE=3` at 90,000 ticks next.
