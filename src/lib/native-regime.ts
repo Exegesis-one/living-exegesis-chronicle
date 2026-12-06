@@ -29,6 +29,7 @@ const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.desce
 const gauss = (w: NativeCivilization, ...k: (string | number)[]) => (u(w, ...k, 'a') + u(w, ...k, 'b') + u(w, ...k, 'c') - 1.5) * 2;
 /** The food web of this world (WEB.on): the year's food is the web's base-fed species, and the signs are readings of other species in it, so a sign means something because of what it feeds or follows. */
 const WEBS = new WeakMap<object, { web: Web; x: number[][]; seed: number }>();
+const ANC = new WeakMap<object, Set<number>>();
 const webOf = (w: NativeCivilization, year: number) => { let c = WEBS.get(w.descent); if (!c || c.x.length <= year) { const seed = hash(`${w.descent.seed}:web`) % 1000003, web = c?.web ?? buildWeb(seed); c = { web, seed, x: runWeb(seed, web, Math.max(year + 1, 120) * 2) }; WEBS.set(w.descent, c); } return c; };
 /** How the year goes at a place: a hidden slow cycle and chance. */
 export function yearAt(w: NativeCivilization, site: string, year: number): { raw: number; cls: Cls } {
@@ -59,7 +60,7 @@ export function stepRegime(w: NativeCivilization, tick: number) {
   if (tick > 0 && tick % REGIME.YEAR < 40) { // the year just ended: what came of it, and what each of them had made of the signs
     const done = yr - 1; S.years++; const seen = new Set<string>();
     for (const p of live) { const o = p.omen; if (!o || o.y !== done) { if (!o) continue; } else { const cls = yearAt(w, p.siteId, done).cls, lean = cls === 'lean' || cls === 'famine', glut = cls === 'glut'; if (!seen.has(p.siteId)) { seen.add(p.siteId); if (cls !== 'normal') S[cls]++; }
-      if (MODEL.on) learn(p, yearAt(w, p.siteId, done).raw); else for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
+      if (MODEL.on) { learn(p, yearAt(w, p.siteId, done).raw); const top = p.causal?.links[0]; if (top) { const web = webOf(w, done).web; let anc = ANC.get(web); if (!anc) { anc = new Set(web.food); for (let g = true; g;) { g = false; for (const e of web.edges) if (anc.has(e.to) && !anc.has(e.from)) { anc.add(e.from); g = true; } } ANC.set(web, anc); } const T = MODEL.STATS.truth; if (anc.has(top.i)) T.upstream++; else T.unrelated++; } } else for (const s of o.s) for (const [out, hit] of [['lean', lean], ['glut', glut]] as const) { const k = `rg:${s}>${out}`, e = (expOf(p)[k] ??= { s: BASE[out], n: 0, miss: 0, last: tick }); e.n++; if (hit) e.miss++; e.s = (e.miss + 2 * BASE[out]) / (e.n + 2); e.last = tick; }
       if (p.ready) { S.preps++; if ((p.ready === 'lean' && lean) || (p.ready === 'glut' && glut)) S.hits++; else S.false++; } else if (lean || glut) S.misses++; }
       delete p.omen; delete p.ready; }
     if (MODEL.on) for (const p of live) imitate(p, live.filter(q => q.siteId === p.siteId), u(w, 'im', p.id, tick));

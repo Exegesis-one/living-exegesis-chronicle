@@ -6,7 +6,7 @@ import type { NativePerson } from './native-civilization';
 
 export interface Link { i: number; lag: number; gate?: { j: number; high: boolean } }
 export interface Mind { att: number[]; X: number[][]; Y: number[]; links: Link[]; hint?: Link[]; took?: number }
-export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, RECALL: 0, STATS: { fits: 0, gated: 0, copied: 0, held: 0, byLen: {} as Record<number, [number, number]> } };
+export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, RECALL: 0, STATS: { fits: 0, gated: 0, copied: 0, held: 0, byLen: {} as Record<number, [number, number]>, truth: { upstream: 0, unrelated: 0 } } };
 declare module './native-civilization' { interface NativePerson { causal?: Mind | undefined } }
 
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1), sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
