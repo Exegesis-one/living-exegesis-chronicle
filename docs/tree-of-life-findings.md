@@ -368,3 +368,27 @@ A person who has fewer than 12 years of her own record, when she looks at a well
 | under 2000 | 18, 0 | 801, 16 |
 
 The young who prepare doubled (9 to 18) but remain 2% of young exposures. So the missing years of evidence were not the main brake on the young: either most of the young are children who take no part in reading the year, or the adoption threshold (score above 2 with a penalty on gated links) is rarely met even with 12 years, or the neighbour they look at holds little worth copying. Honest status: small effect, left in as a default-off switch. Next: separate children from adults in the exposure count and log why a young person with a record does not adopt a link.
+
+## Why the young could not prepare, and what recall of attention plus record does (cut 0.5/0.9, five worlds finished each)
+
+Adoption of a model by years of record (four seeds, no recall, `MODEL.STATS.byLen`):
+
+| years of her own record | held a link / fitted |
+|---|---|
+| 6 | 0 / 641 |
+| 7 | 204 / 556 (37%) |
+| 8 | 277 / 442 (63%) |
+| 9 | 240 / 318 (75%) |
+| 10 | 152 / 182 (84%) |
+
+The brake is evidence: the threshold (|r| * sqrt(n - 2) above 2) cannot be met with six years, and a life holds only 7-12 years of usable record, so most people never hold a model while it would still serve them. The first recall (taking only the neighbour's readings on percepts both watch) rarely applied, because two people seldom watch the same four things. `MODEL.RECALL` now copies what the elder watches along with the last 12 years of readings and outcomes, never what to conclude, and she still tests her own hypotheses on it:
+
+| | no recall | recall 12 |
+|---|---|---|
+| prepared person-famine-years, young / old | 9 / 75 | 184 / 165 |
+| share of exposures prepared | 10% | 31% |
+| mean final population | about 20 | about 21 |
+| hunger deaths per exposure, prepared vs not (young) | 0/9 vs 25/781 | 3/184 (1.6%) vs 9/634 (1.4%) |
+| hunger deaths per exposure, prepared vs not (old) | 0/75 vs 12/228 | 3/165 (1.8%) vs 4/156 (2.6%) |
+
+Preparing tripled, but the protection is no longer visible: prepared and unprepared die at about the same low rate (hunger kills about 3% of famine exposures, against 4-5% before). Readings: with most people prepared, sharing (care, stocks) may protect the rest, or a shared record spreads one misreading to everyone (a monoculture: false alarms were not counted this time), or the earlier gap was partly selection. Not separated. What is established: shared evidence, not individual cleverness, is what lets foresight spread, and what limits it is the years of record a life holds. Next: count false alarms and hunger deaths by whether the person's model matches the web's real driver, and test a world where the elders' record is wrong.
