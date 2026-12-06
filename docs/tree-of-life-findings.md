@@ -357,3 +357,14 @@ Selection was real: the people who prepared were older (mean age 2590 ticks agai
 | under 2000 | 9, 0 | 781, 25 (3.2%) |
 
 Among adults of the same age, 12 of 228 unprepared died of hunger and none of 75 prepared (about 4 expected if equal, p about 0.02). So the protection is not only age. The young almost never prepare (9 of 790 exposures): foresight in this model is a thing the old have, because a person needs years of watching to hold a model (the year is 240 ticks, a life about 3500). The 10 further deaths ("not?") are people never banded in a famine. Next: how to let the young inherit foresight earlier (teaching, imitation of a prepared neighbour) without scripting it; `imitate` already copies attention and hypotheses, and its rate is the lever to test.
+
+## Hearing past years from elders (`MODEL.RECALL=12`, default off; cut 0.5/0.9, five worlds finished)
+
+A person who has fewer than 12 years of her own record, when she looks at a well-fed neighbour, also takes that neighbour's last 12 years of readings and outcomes (never conclusions) and tests her hypotheses on them as on her own.
+
+| band | prepared: exposures, hunger deaths | not prepared |
+|---|---|---|
+| 2000+ ticks | 70, 1 | 250, 7 |
+| under 2000 | 18, 0 | 801, 16 |
+
+The young who prepare doubled (9 to 18) but remain 2% of young exposures. So the missing years of evidence were not the main brake on the young: either most of the young are children who take no part in reading the year, or the adoption threshold (score above 2 with a penalty on gated links) is rarely met even with 12 years, or the neighbour they look at holds little worth copying. Honest status: small effect, left in as a default-off switch. Next: separate children from adults in the exposure count and log why a young person with a record does not adopt a link.
