@@ -4,10 +4,10 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { runTree, TUNE, type TolEnv } from '../src/lib/tree-of-life';
 const [inp, out, reps = '4', which = '1', T = '1500'] = process.argv.slice(2); const cands = (JSON.parse(readFileSync(inp!, 'utf8')).candidates as { env: TolEnv }[]).slice(0, +which);
 // mc -1 is a pure clone of the resident (the control: should hold near 1)
-const arms = [{ name: 'as is', up: 0, cost: 1, big: 0 }, { name: 'big niche 0.6', up: 0, cost: 1, big: 1 }, { name: 'big niche 0.6, cost x0.5', up: 0, cost: 0.5, big: 1 }];
+const arms = [{ name: 'same niche', up: 0, cost: 1, big: 0, empty: false }, { name: 'empty niche', up: 0, cost: 1, big: 0, empty: true }, { name: 'empty niche + big pool', up: 0, cost: 1, big: 1, empty: true }];
 const rows: { arm: string; mc: number; meanGrowth: number; rel?: number | undefined }[] = []; const ctl: Record<string, number> = {};
 for (const a of arms) for (const mc of [-1, 0.2, 0.4, 0.6, 0.9]) { TUNE.mcUptake = a.up; TUNE.mcCost = a.cost; TUNE.bigNiche = a.big; const ratio: number[] = []; let none = 0;
-  for (const c of cands) for (let i = 0; i < +reps; i++) { const r = runTree(c.env, 70000 + 17 * i, 2400, false, { t: +T, mc }); if (!r.injected) { none++; continue; } ratio.push(r.injected.totEnd / r.injected.tot0); }
+  for (const c of cands) for (let i = 0; i < +reps; i++) { const r = runTree(c.env, 70000 + 17 * i, 2400, false, { t: +T, mc, empty: a.empty }); if (!r.injected) { none++; continue; } ratio.push(r.injected.totEnd / r.injected.tot0); }
   const m = ratio.length ? +(ratio.reduce((x, y) => x + y, 0) / ratio.length).toFixed(2) : 0; const med = ratio.sort((x, y) => x - y)[ratio.length >> 1] ?? 0;
   if (mc < 0) ctl[a.name] = m; const row = { arm: a.name, mc, meanGrowth: m, rel: ctl[a.name] ? +(m / ctl[a.name]!).toFixed(2) : undefined, medianGrowth: +med.toFixed(2), runs: ratio.length, noHost: none }; rows.push(row); console.log(JSON.stringify(row)); }
 writeFileSync(out!, JSON.stringify(rows));

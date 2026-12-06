@@ -33,7 +33,7 @@ const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const gauss = (r: () => number) => { let u = 0; for (let i = 0; i < 4; i++) u += r(); return (u - 2) * 1.732; };
 const cOf = (s: Tr & { sym: number }) => 0.5 * s.gl + 2 * s.cmp + 2 * s.mc * Math.min(1, s.cmp / 0.4) + 1.5 * Math.min(s.sym, 3) + 0.25 * s.size;
 
-export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = false, inject?: { t: number; mc: number }): TolResult {
+export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = false, inject?: { t: number; mc: number; empty?: boolean }): TolResult {
   let injId = -1, injFrom = -1, injTot0 = 0;
   const r = mulberry(seed * 7919 + 13);
   const sp: Sp[] = []; const events: TolEvent[] = []; let nid = 0;
@@ -127,7 +127,8 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
     if (r() < env.disturb) { const c = (r() * S) | 0; const hit = [c, ...nbr[c]!]; for (const s of hit) for (const x of sp) if (x && x.alive) x.pop[s] = x.pop[s]! * 0.05; }
     if (inject && t === inject.t) { // one mutant of the most abundant eukaryote, with the given multicellularity, founded as any mutant is (probe, default off)
       let best: Sp | undefined; for (const x of sp) if (x && x.alive && x.cmp > 0.4 && (!best || x.tot > best.tot)) best = x;
-      if (best) { const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc < 0 ? best.mc : inject.mc, mot: best.mot, def: best.def, size: best.size, niche: best.niche, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
+      if (best) { let nic = best.niche; if (inject.empty) { let lo = 1e9; for (let k = 0; k <= 20; k++) { const v = 0.04 + k * 0.046; let crowd = 0; for (const y of sp) if (y && y.alive) crowd += y.tot * Math.exp(-(((y.niche - v) / 0.14) ** 2)); if (crowd < lo) { lo = crowd; nic = v; } } } // the least-occupied niche (probe)
+      const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc < 0 ? best.mc : inject.mc, mot: best.mot, def: best.def, size: best.size, niche: nic, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
         const d = make(tr, best.id, t, best.sym, best.depth + 1, 'inj'); if (d) { let fp = 0; for (let q = 0; q < S; q++) { const sh = best.pop[q]! * 0.03; d.pop[q] = sh; best.pop[q] = best.pop[q]! - sh * 0.5; fp += sh; } d.tot = fp; injId = d.id; injFrom = best.id; injTot0 = fp; void bs; } } }
     // mutation: daughters
     for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue;
