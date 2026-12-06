@@ -392,3 +392,14 @@ The brake is evidence: the threshold (|r| * sqrt(n - 2) above 2) cannot be met w
 | hunger deaths per exposure, prepared vs not (old) | 0/75 vs 12/228 | 3/165 (1.8%) vs 4/156 (2.6%) |
 
 Preparing tripled, but the protection is no longer visible: prepared and unprepared die at about the same low rate (hunger kills about 3% of famine exposures, against 4-5% before). Readings: with most people prepared, sharing (care, stocks) may protect the rest, or a shared record spreads one misreading to everyone (a monoculture: false alarms were not counted this time), or the earlier gap was partly selection. Not separated. What is established: shared evidence, not individual cleverness, is what lets foresight spread, and what limits it is the years of record a life holds. Next: count false alarms and hunger deaths by whether the person's model matches the web's real driver, and test a world where the elders' record is wrong.
+
+## Are the models right? (held top link vs the web's real structure; cut 0.5/0.9, three finished worlds per arm)
+
+Each person-year with a held model is classed by whether her strongest link points at a species that is food or upstream of food in the web (a real cause), against a chance level taken from 200 random webs (32% of the watchable species are upstream).
+
+| arm | person-years upstream | unrelated | share upstream | hunger deaths | mean final population |
+|---|---|---|---|---|---|
+| no recall | 783 | 187 | 81% | 21 | 25.0 |
+| recall 12 | 2943 | 507 | 85% | 21 | 22.7 |
+
+Held models are real causes far above chance (81-85% against 32%): the people find the web's actual drivers from unlabelled readings and their own years, and shared records do not spread false models (85% with recall, no worse). Recall multiplied the person-years with a model by 3.5 with the same hunger deaths and similar population. The earlier worry of a monoculture of wrong models is not borne out. "Upstream" is a coarse test (it does not say the right lag or gate); gated links are still never held.
