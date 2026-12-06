@@ -307,3 +307,20 @@ Sex is a heritable propensity `sx` (eukaryotes only, starts at 0, drifts by muta
 | sex off, no parasites | 5/16 | 19.3 | 0 | 0 | 0.71 |
 
 Result: sex arises (about one eukaryote in six carries it) and persists at its cost, but does not spread, and it is not parasite-dependent (1.8 without parasites vs 2.1 with): no Red Queen signal. Sex does not raise the score. Honest reading: this model is species-level, with no variation inside a lineage, so the real benefit of recombination (shuffling standing variation, purging mutations) has nothing to act on. Recombination here only mixes two lineages' trait vectors, which is closer to horizontal transfer, and that has been inert throughout. This rung cannot be passed in this model without adding within-lineage variation, a structural change, not a parameter. Flagged: a mechanism, not a condition; deferred.
+
+## Making a bad year bite, and whether foresight pays (human scale; seeds 101-103, 30,000 ticks, REGIME + WEB + MODEL + STOCK, year 240)
+
+Baseline check first: with the regime layer on and 41 famine years in 125, deaths were 177 age, 7 wounds, 1 hunger. The world did not let hunger kill, so foresight could not matter. New default-off switches: `native-yield.ts` (`CUT=lean,famine`: foraging yield falls in the hard season of a lean or famine year), `REGIME.BLIND` (control: nobody prepares), `REGIME.CACHEMAX`, `SURPLUS_X`, `DRAWX`, `DRAINX`.
+
+- Drain multiplier alone (x3, x6): hunger deaths 1 and 6. Stores refill from foraging; draining them does not kill.
+- Yield cut (0.5/0.9 and 0.8/1.0): hunger deaths 9 and 10 in one seed (from 1). This is what made a bad year bite.
+
+Hunger deaths over seeds 101-103, with the yield cut 0.8/1.0 (model = people read the web and prepare; blind = nobody prepares):
+
+| cache setting | model | blind |
+|---|---|---|
+| as built (cache 3, draw 0.3) | 28 | 19 |
+| cache 12, surplus x2 | 33 | 19 |
+| cache 12, surplus x2, draw 4 | 29 | 19 |
+
+Cache use rose from about 1 to 21-40 units, so the stored food is really being eaten, yet preparers do not die less. Hunger kills only 2-10% of deaths in any arm; age still dominates. Preparing carries a cost (effort and store), and a reader of a false sign pays it for nothing (48-53 false alarms against 28-42 hits in earlier runs). Foresight has no net payoff here: the gap between reading the year and not reading it is not yet large enough to outweigh its cost. Honest status: a negative. Not yet diagnosed: who actually dies of hunger (young, unplaced, or the preparers). Next: record the state of each hunger death (was she ready, had she cache, how old) before changing more.
