@@ -324,3 +324,16 @@ Hunger deaths over seeds 101-103, with the yield cut 0.8/1.0 (model = people rea
 | cache 12, surplus x2, draw 4 | 29 | 19 |
 
 Cache use rose from about 1 to 21-40 units, so the stored food is really being eaten, yet preparers do not die less. Hunger kills only 2-10% of deaths in any arm; age still dominates. Preparing carries a cost (effort and store), and a reader of a false sign pays it for nothing (48-53 false alarms against 28-42 hits in earlier runs). Foresight has no net payoff here: the gap between reading the year and not reading it is not yet large enough to outweigh its cost. Honest status: a negative. Not yet diagnosed: who actually dies of hunger (young, unplaced, or the preparers). Next: record the state of each hunger death (was she ready, had she cache, how old) before changing more.
+
+## Why foresight did not pay, and the condition that makes it pay (human scale, seeds 101-109)
+
+Diagnosis: all hunger deaths in the earlier arms were people who had not prepared (none ready, none with cache). Counting person-famine-years (`expReady`/`expNot`) showed preparers were only 6-9% of exposures, and those who did prepare died at the same rate as those who did not (3/113 ready vs 24/642 not, with the care channel on). The cause was arithmetic, not belief: the preparation window (cue to hard season, 60 ticks) holds one or two regime steps (every 40 ticks), each moving at most 0.25 * SURPLUS of store to the cache, so a preparer cached about 1 unit against a famine need of about 10, and the draw rule (top up to 0.3 per step) could not spend it fast enough anyway. A famine drains stores faster than a cache sized for the old rules can supply.
+
+With the cache sized to the famine (cache cap 12, transfer per step 6 via `SURPLUS_X=24`, draw to 4 via `DRAWX=4`, care channel on, yield cut 0.8/1.0), cache use rose to 190-290 units per world and hunger deaths per famine exposure fell:
+
+| | person-famine-years | hunger deaths | rate |
+|---|---|---|---|
+| prepared | 125 | 3 | 2.4% |
+| not prepared | 1182 | 77 | 6.5% |
+
+Rate ratio about 2.7 (if the rates were equal 8 deaths would be expected among the prepared; observed 3, p about 0.04 by a Poisson count). Seven seeds, one setting, small counts, and preparers may differ from non-preparers in other ways (older, better placed), so this is suggestive, not shown. It is the first setting where foresight has a measurable payoff. Costs: the harsh setting shrinks worlds (final populations 2-23; seed 104 did not finish), and the sizes of the cache, transfer and draw are posits matched to the famine size, i.e. conditions scaffolded to make saving possible, not outcomes. The worlds are now on the edge of collapse, so the next step is to find the milder cut at which worlds persist and foresight still pays.
