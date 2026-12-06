@@ -485,3 +485,17 @@ His branch ran the scaffold in one hand-set environment and found a qualifying m
 Correction: an earlier version of this table had a tot column of all zeros. That was a bug (the script read a field that does not exist, so every comparison was false); it led me to say bodies "stay rare". They do not: the two counting rules agree in every row, and the lineages are abundant (candidate 1 at 4000 epochs: 9 seeds, top lineage abundances 18 to 507, up to 20 qualifying lineages in one seed).
 
 What stands: (1) this engine reproduces his result in his environment exactly (seeds 53007 and 53016 with 7 and 3 lineages at 4000), so the engines agree. (2) The scaffold is environment-sensitive: 2/24 in his, 9/24 in candidate 1, 0-3/24 in candidate 0 depending on the seed block. (3) Persistence grows with time in the environments where bodies appear: candidate 1 goes from 7/24 at 2400 to 9/24 at 4000, his from 1/24 to 2/24, and no seed that had a body at 2400 lost it in his environment. The earlier "8/24" was a mix of two environments on one seed set; the honest statement is that bodies arise and persist in a minority of runs, at a rate set by the environment (about 8% to 38% in the three environments tried). Status stays a scaffold hypothesis, not a pass. Open: what environments such as candidate 1 share that his lacks (candidate 1 also has three times the eukaryotes).
+
+## What in candidate 1 lets bodies arise? (`scripts/tree-envswap.ts`; Tony's environment with one parameter group moved to candidate 1's values; seeds 53001-53024, 2400 epochs; body = mc > 0.4, cmp > 0.4, pop > 0.3)
+
+| group moved | runs with a body | body lineages | eukaryotes |
+|---|---|---|---|
+| none (his environment) | 1/24 | 3 | 3.7 |
+| light, vent (energy) | 3/24 | 15 | 9.5 |
+| supply, patch (space) | 1/24 | 5 | 5.2 |
+| season amplitude, period, noise | 0/24 | 0 | 3.8 |
+| disturbance 0.03 to 0.14 | 5/24 | 25 | 6.2 |
+| mutation, endosymbiosis, transfer (mu, esym, hgt) | 5/24 | 35 | 9.1 |
+| oxygen sink, dispersal | 4/24 | 10 | 4.8 |
+
+No single group reproduces candidate 1 (7/24 at the same seeds); four groups each add two to four runs (energy, disturbance, mutation and endosymbiosis, gases) and the season group adds none. The effects look additive rather than one switch. Disturbance and mutation rate are the plausible levers for a mechanism reason: disturbance removes the incumbent and opens empty niches (the invasion probe showed bodies need an empty niche), and mutation supplies the innovations. Next: combine the three most effective groups (energy, disturbance, mutation) and check that moving all of them gives about 7/24.

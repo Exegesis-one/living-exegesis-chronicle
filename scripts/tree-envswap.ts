@@ -5,7 +5,7 @@ import { runTree, TUNE, type TolEnv } from '../src/lib/tree-of-life';
 const [group = 'none', s0 = '53001', n = '24', ep = '2400'] = process.argv.slice(2);
 const HIS = { light: 1.2, vent: 0.8, supply: 0.5, patch: 0.5, seasonAmp: 0.3, seasonPeriod: 100, seasonNoise: 0.3, disturb: 0.03, mu: 0.05, hgt: 0.01, esym: 0.006, oxSink: 0.004, disperse: 0.08 } as unknown as Record<string, number>;
 const C1 = (JSON.parse(readFileSync('public/prebake/ecology-candidates.json', 'utf8')).candidates as { env: Record<string, number> }[])[1]!.env;
-const GROUPS: Record<string, string[]> = { none: [], energy: ['light', 'vent'], space: ['supply', 'patch'], season: ['seasonAmp', 'seasonPeriod', 'seasonNoise'], disturb: ['disturb'], mutation: ['mu', 'esym', 'hgt'], gases: ['oxSink', 'disperse'], all: Object.keys(HIS) };
+const GROUPS: Record<string, string[]> = { none: [], energy: ['light', 'vent'], space: ['supply', 'patch'], season: ['seasonAmp', 'seasonPeriod', 'seasonNoise'], disturb: ['disturb'], mutation: ['mu', 'esym', 'hgt'], gases: ['oxSink', 'disperse'], three: ['light', 'vent', 'disturb', 'mu', 'esym', 'hgt'], all: Object.keys(HIS) };
 const env = { ...HIS }; for (const k of GROUPS[group]!) env[k] = C1[k]!;
 Object.assign(TUNE, { diffLimit: 0.05, diffFrom: 1.5, bigNiche: 1, facultative: 0.01, gape: 0.9 });
 let withMc = 0, euk = 0, runs = 0, lin = 0;
