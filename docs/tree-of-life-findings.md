@@ -441,3 +441,16 @@ No population-level benefit: the two arms are the same on hunger rate, on popula
 | mean | 285.8, 26.6 | 255.2, 21.0 |
 
 With births tied to the store, the foresight world is ahead in final population in all five pairs (equal or higher; one by a wide margin) and in people ever born in four of five, +12% born and +27% living on average. Hunger deaths are the same (57 and 56), so the gain is through births, not fewer deaths. This is the first population-level benefit of foresight and it comes through the payoff the audit said was missing (children raised by those who are fed). Caveats: five pairs, one fertility setting chosen by me (a scaffold on how much food counts for conception), the margin in two pairs is one person, and the blind arm is a crude control (nobody prepares at all). Not yet tested: FERTSURP at 1 (the default) with the same pairs, and more seeds.
+
+## Replication of the fertility-linked benefit (six new pairs, seeds 107-112, same settings)
+
+| seed | recall: people ever born, final pop | blind: people ever born, final pop |
+|---|---|---|
+| 107 | 117, 4 | 126, 3 |
+| 108 | 77, 2 | 68, 3 |
+| 109 | 67, 2 | 77, 3 |
+| 110 | 284, 31 | 201, 17 |
+| 111 | 311, 23 | 361, 31 |
+| 112 | 397, 33 | 336, 32 |
+
+Means: 208.8 born against 194.8 (+7%), final population 15.8 against 14.8. The population is at least as high with foresight in 3 of 6 pairs; three seeds (107-109) are worlds that shrank to 2-4 people in both arms. Pooled over all eleven pairs: more people born with foresight in 7 of 11, final population at least as high in 8 of 11. So the first result (+27% population) was mostly luck of five seeds; the honest size of the effect is small and positive (roughly +5 to +10% born), not established at 11 pairs (a sign test on 7 of 11 gives p about 0.27). The reading: foresight pays a little through births, but this world is too thin (final populations 2-37) for any strategy to show reliably. The environment still lacks the room and the numbers for intelligence to matter, which is the standing finding from earlier: groups are tiny, nothing is shared at scale, there is no space between sites.
