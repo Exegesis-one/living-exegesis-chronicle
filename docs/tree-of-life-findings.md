@@ -222,3 +222,15 @@ At limit 0.05 a multicellular body at mc 0.4 beats the clone (median 13.4 agains
 | limit 0.05 + big pool | 2/12 | 0.23 | 8.8 | 0.72 |
 
 The first multicellular lineages that persist without injection appear, in 2 of 12 runs, with both the limit and the big-body pool. It is not robust, and the limit costs the earlier rung: eukaryote counts fall by a third (the limit also penalises large single-celled eukaryotes). Next: size-dependent selection (running in the invasion probe), and a limit that bites only past eukaryote size.
+
+## Size-dependent selection (invasion probe, two candidates, 6-8 runs per cell, limit 0.05 + big pool)
+
+Growth relative to the exact clone (median growth in brackets):
+
+| size selection | clone | mc 0.4 | mc 0.9 |
+|---|---|---|---|
+| 0 | 1 (12.7) | 3.5 (16.7) | 1.1 (5.6) |
+| 0.02 | 1 (6.3) | 0.33 (0.1) | 0.54 (0) |
+| 0.05 | 1 (2.9) | 1.3 (0) | 2.9 (19.4) |
+
+With no selection the window at mc 0.4 replicates (3.5x the clone). With strong selection (0.05) the advantage moves to the larger body (mc 0.9, median 19.4 against the clone's 2.9), as expected if selection for size favours more multicellularity. The middle strength loses for both. Selection moves where multicellularity pays; it does not clearly widen the window. Small numbers.
