@@ -18,7 +18,8 @@ export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 
 /** `sizeSelect` (default 0, off): small bodies are removed at a rate `sizeSelect * exp(-effective size)` (grazing, sedimentation, filtering by things not modelled), as in the experiments that select yeast clusters for settling speed. */
 /** `diffLimit` (default 0, off): a single cell's upkeep rises steeply with size past ~1.5 (surface to volume: a cell cannot feed a large interior by diffusion); a multicellular body, with internal transport, is spared in proportion to its multicellularity. */
 /** `bigNiche` (default 0, off): a resource pool of `bigSupply` per patch that only large bodies (effective size past ~2.5) can use; shared among them only. */
-export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0 };
+export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0, facultative: 0 };
+/** `facultative` (default 0, off): a body-forming lineage is colonial only while the big-body pool pays more than the colony costs (fraction u of the time = sigmoid of that margin / facultative); otherwise it lives as single cells. Colony cost, diffusion relief and pool share all scale with u. */
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
 const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
@@ -81,11 +82,12 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         const x = sp[i]!; let e = 0; const ex = x.ex;
         for (let b = 0; b < B; b++) { const w = x.w[b]!; e += x.auto * ex * w * supplyC[b]! / (demand[b]! + 0.05) + x.chemo * w * supplyC[B + b]! / (demand[B + b]! + 0.05) + x.het * (1 + 1.4 * x.ox * O * (1 + x.cmp)) * w * supplyC[2 * B + b]! / (demand[2 * B + b]! + 0.05); }
         // functions beyond what the genome pays for are inefficient
-        if (TUNE.bigNiche) e += TUNE.bigNiche * x.big * TUNE.bigSupply / (dBig + 0.05);
+        let u = 1; if (TUNE.facultative && x.mcE > 0.05) { const gain = TUNE.bigNiche * x.big * TUNE.bigSupply / (dBig + 0.05), price = TUNE.mcCost * 0.02 * x.mcE * (1 + x.size * 0.2); u = 1 / (1 + Math.exp(-(gain - price) / TUNE.facultative)); }
+        if (TUNE.bigNiche) e += TUNE.bigNiche * x.big * u * TUNE.bigSupply / (dBig + 0.05);
         const over = Math.max(0, x.nf - (x.gl + 1.5)) * 0.12;
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
-        const mcE = x.mcE;
+        const mcE = x.mcE * u;
         const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + TUNE.mcCost * 0.02 * mcE * (1 + x.size * 0.2) + TUNE.diffLimit * Math.max(0, x.size - TUNE.diffFrom) ** 2 * (1 - Math.min(1, mcE)) + TUNE.sizeSelect * Math.exp(-x.szE) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
         const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
         eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;

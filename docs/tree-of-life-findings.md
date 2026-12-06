@@ -245,3 +245,16 @@ With no selection the window at mc 0.4 replicates (3.5x the clone). With strong 
 | limit 0.05 from 3.0 + big pool + size selection 0.05 | 0/12 | 0.13 | 10.4 | 0.77 |
 
 No setting gives robust multicellularity. Moving the limit to bite only past eukaryote size keeps eukaryotes (11.3 vs 8.8) but the window shrinks to 1/12; stronger limit or size selection gives 0/12. The trade-off is real: what makes large bodies pay also costs the earlier rung. Next bisection: a facultative/clonal stage (a half step between single cell and body), or pairing the mc step with a niche shift.
+
+## Facultative colony half step (switch `TUNE.facultative`, default off; 2 candidates x 6 seeds, natural runs)
+
+A body-forming lineage is colonial only while the big-body pool pays more than the colony costs (fraction of time u = sigmoid(margin / facultative)); colony cost, diffusion relief and pool share scale with u.
+
+| arm | runs with a multicellular lineage | eukaryotes | score |
+|---|---|---|---|
+| control (limit 0.05 from 1.5 + big pool) | 2/12 | 8.8 | 0.72 |
+| facultative 0.01, from 1.5 | 1/12 | 10.8 | 0.73 |
+| facultative 0.03, from 1.5 | 1/12 | 11.2 | 0.73 |
+| facultative 0.01, from 3.0 | 0/12 | 9.0 | 0.72 |
+
+Result: the facultative stage repairs the eukaryote cost (8.8 to about 11) but does not raise multicellularity (1/12). Cheap colony form removes the penalty without creating a reason to commit to the body. Negative for the robust-multicellularity goal. Eight arms across the diffusion limit, size selection and facultative form now agree: the gap is in what a body *gains*, not what a single cell loses.

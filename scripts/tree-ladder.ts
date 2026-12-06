@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { runTree, TUNE, type TolEnv } from '../src/lib/tree-of-life';
 const [inp, reps = '6', which = '2'] = process.argv.slice(2); const cands = (JSON.parse(readFileSync(inp!, 'utf8')).candidates as { env: TolEnv }[]).slice(0, +which);
-const arms = [{ name: 'limit 0.05 from 1.5 + big pool', dl: 0.05, from: 1.5, big: 1, ss: 0 }, { name: 'limit 0.05 from 3.0 + big pool', dl: 0.05, from: 3.0, big: 1, ss: 0 }, { name: 'limit 0.1 from 3.0 + big pool', dl: 0.1, from: 3.0, big: 1, ss: 0 }, { name: 'limit 0.05 from 3.0 + big pool + size sel 0.05', dl: 0.05, from: 3.0, big: 1, ss: 0.05 }];
-for (const a of arms) { TUNE.diffLimit = a.dl; TUNE.diffFrom = a.from; TUNE.bigNiche = a.big; TUNE.sizeSelect = a.ss; const mc: number[] = [], mx: number[] = [], sc: number[] = [], eu: number[] = [];
+const arms = [{ name: 'control: limit 0.05 from 1.5 + big pool', dl: 0.05, from: 1.5, big: 1, ss: 0, fac: 0 }, { name: 'facultative 0.01, limit 0.05 from 1.5', dl: 0.05, from: 1.5, big: 1, ss: 0, fac: 0.01 }, { name: 'facultative 0.03, limit 0.05 from 1.5', dl: 0.05, from: 1.5, big: 1, ss: 0, fac: 0.03 }, { name: 'facultative 0.01, limit 0.05 from 3.0', dl: 0.05, from: 3.0, big: 1, ss: 0, fac: 0.01 }];
+for (const a of arms) { TUNE.diffLimit = a.dl; TUNE.diffFrom = a.from; TUNE.bigNiche = a.big; TUNE.sizeSelect = a.ss; TUNE.facultative = a.fac; const mc: number[] = [], mx: number[] = [], sc: number[] = [], eu: number[] = [];
   for (const c of cands) for (let i = 0; i < +reps; i++) { const r = runTree(c.env, 50000 + 19 * i, 2400, true); mc.push(r.roster.filter(q => Number(q['mc']) > 0.4 && Number(q['cmp']) > 0.4).length); mx.push(Math.max(...r.roster.map(q => Number(q['mc'])))); sc.push(r.score); eu.push(r.roster.filter(q => Number(q['cmp']) > 0.5).length); }
   const m = (v: number[]) => +(v.reduce((x, y) => x + y, 0) / v.length).toFixed(2);
   console.log(JSON.stringify({ arm: a.name, runsWithMulticellular: mc.filter(x => x > 0).length, runs: mc.length, meanAlive: m(mc), maxMc: m(mx), eukaryotes: m(eu), score: m(sc) })); }
