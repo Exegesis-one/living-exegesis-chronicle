@@ -27,3 +27,7 @@ Scaffold conditions, never outcomes. A rung is accepted only when a full run fro
 2. Specify and build the smallest chemistry whose output is the interface above.
 3. Re-run the tree-of-life search over substrates, not over free dials.
 4. Take the human-scale world's materials and energy from the same substrate.
+
+## Built: rung 3, self-sustaining reaction sets (src/lib/substrate-chem.ts, scripts/chem-raf.ts)
+Abstract polymer chemistry (binary strings up to length N, ligation and cleavage), random catalysis, food = strings of length <= 2. `maxRAF` finds the maximal reflexively autocatalytic food-generated set. Check (N=7, 12 chemistries per row): catalysis 0.0016 -> RAF in 3/12 (size 1); 0.003 -> 7/12 (size 3); 0.005 -> 9/12 (size 414); 0.008 -> 11/12 (1018); 0.02 -> 12/12 (2553). The jump from trivial to hundreds of reactions at about one catalyst per reaction matches the known threshold behaviour, so the code is trustworthy as a base.
+Next: what makes catalysis that dense (surfaces, minerals, energy coupling) and what keeps a set together (compartments), as conditions rather than assumptions.
