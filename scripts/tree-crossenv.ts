@@ -9,5 +9,5 @@ const env = which === 'porter' ? PORTER : cands[+which.replace('cand', '')]!.env
 Object.assign(TUNE, { diffLimit: 0.05, diffFrom: 1.5, bigNiche: 1, facultative: 0.01, gape: 0.9 });
 let mine = 0, his = 0, euk = 0, runs = 0; const per: string[] = [];
 for (let i = 0; i < +n; i++) { const seed = +s0 + i, r = runTree(env, seed, +ep, true); runs++;
-  const m = r.roster.filter(q => Number(q['mc']) > 0.4 && Number(q['cmp']) > 0.4), h = m.filter(q => Number(q['tot']) > 0.3); if (m.length) mine++; if (h.length) his++; euk += r.roster.filter(q => Number(q['cmp']) > 0.5).length; per.push(`${seed}:${m.length}/${h.length}`); }
-console.log(JSON.stringify({ env: which, seeds: `${s0}+${n}`, epochs: +ep, runs, withMc_anyAlive: mine, withMc_tot0_3: his, eukaryotes: +(euk / runs).toFixed(1), perSeed_any_tot03: per.join(' ') }));
+  const m = r.roster.filter(q => Number(q['mc']) > 0.4 && Number(q['cmp']) > 0.4), h = m.filter(q => Number(q['pop']) > 0.3); if (m.length) mine++; if (h.length) his++; euk += r.roster.filter(q => Number(q['cmp']) > 0.5).length; per.push(`${seed}:${m.length}/${h.length}/${Math.max(0, ...m.map(q => Number(q['pop']))).toFixed(2)}`); }
+console.log(JSON.stringify({ env: which, seeds: `${s0}+${n}`, epochs: +ep, runs, withMc_anyAlive: mine, withMc_tot0_3: his, eukaryotes: +(euk / runs).toFixed(1), perSeed_any_tot03_maxTot: per.join(' ') }));
