@@ -234,3 +234,14 @@ Growth relative to the exact clone (median growth in brackets):
 | 0.05 | 1 (2.9) | 1.3 (0) | 2.9 (19.4) |
 
 With no selection the window at mc 0.4 replicates (3.5x the clone). With strong selection (0.05) the advantage moves to the larger body (mc 0.9, median 19.4 against the clone's 2.9), as expected if selection for size favours more multicellularity. The middle strength loses for both. Selection moves where multicellularity pays; it does not clearly widen the window. Small numbers.
+
+## End-to-end ladder with the limit's start moved (2 candidates x 6 seeds, natural runs)
+
+| arm | runs with a multicellular lineage | max mc | eukaryotes | score |
+|---|---|---|---|---|
+| limit 0.05 from 1.5 + big pool | 2/12 | 0.23 | 8.8 | 0.72 |
+| limit 0.05 from 3.0 + big pool | 1/12 | 0.20 | 11.3 | 0.77 |
+| limit 0.1 from 3.0 + big pool | 0/12 | 0.18 | 13.7 | 0.78 |
+| limit 0.05 from 3.0 + big pool + size selection 0.05 | 0/12 | 0.13 | 10.4 | 0.77 |
+
+No setting gives robust multicellularity. Moving the limit to bite only past eukaryote size keeps eukaryotes (11.3 vs 8.8) but the window shrinks to 1/12; stronger limit or size selection gives 0/12. The trade-off is real: what makes large bodies pay also costs the earlier rung. Next bisection: a facultative/clonal stage (a half step between single cell and body), or pairing the mc step with a niche shift.

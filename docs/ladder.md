@@ -10,6 +10,6 @@ Pass tests borrow Turney's conditions for major transitions (arXiv 1806.07941): 
 | Heredity | Copies carry variation and differ in fitness | heritable variation, differential fitness | not built; tree-of-life assumes it |
 | LUCA | Start of tree-of-life.ts | | assumed |
 | Eukaryote | Fusion of a host and a guest into a lineage that persists (endosymbiosis); count of persistent lineages with cmp > 0.5 | fusion | reached; needs oxygen, predators, connected patches |
-| Multicellular body | A lineage with mc > 0.4 and cmp > 0.4 alive at the end of an unaided run, beating its single-cell clone in an invasion test | fission without separation, cooperation of parts | partly: needs an empty niche, a diffusion limit near 0.05 and a size advantage; end-to-end run pending |
+| Multicellular body | A lineage with mc > 0.4 and cmp > 0.4 alive at the end of an unaided run, beating its single-cell clone in an invasion test | fission without separation, cooperation of parts | partly: needs an empty niche, a diffusion limit near 0.05 and a size advantage; end-to-end best 2/12 (limit 0.05 from 1.5), costing a third of eukaryotes; limit from 3.0 keeps eukaryotes but 1/12; not robust |
 | Sexual reproduction | Recombination maintained at a cost | reproduction (sexual) | not built here; the other archive counts recombination |
 | Nervous system, sapience, culture | People hold and pass on small causal models; infrastructure appears unlisted | cooperation aligning parts with whole | partly: causal models and imitation built, gated links never found |
