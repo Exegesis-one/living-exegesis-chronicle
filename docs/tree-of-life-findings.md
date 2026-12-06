@@ -188,3 +188,15 @@ Invasion probe with a pool only bodies past size ~2.5 can use (supply 0.6 per pa
 | empty niche + big pool | 20.0 | 3.9 | 0.7 | 11.5 | 6.6 |
 
 Hop 1 passes: an exact clone moved to the least-occupied niche establishes (grows 2x; 20x with the big pool). So the niche route is real and the probe discriminates. Hop 2 fails: with no rivals, multicellular bodies do worse than the non-multicellular clone at every step (relative 0.03-0.58, medians 0). Reason: multicellularity is dominated by the plain `size` trait. Size reaches the same predator refuge and big pool for 0.006/step per unit, while multicellularity costs about double for the same size. Single cells face no limit on size, so nothing is left for multicellularity to do. Missing physics: surface to volume. A single cell cannot feed a large interior by diffusion, so its upkeep must rise steeply with size, and a body with internal transport escapes that. Added as TUNE.diffLimit (default 0, off); next run tests it.
+
+## Diffusion limit (single-cell size upkeep, relieved by multicellularity): first test
+
+Empty niche + big pool, invasion probe, growth relative to the exact clone (2-3 seeds, one candidate; noisy):
+
+| diffLimit | mc 0.2 | 0.4 | 0.6 | 0.9 |
+|---|---|---|---|---|
+| 0 | 0.20 | 0.03 | 0.58 | 0.33 |
+| 0.02 | 0.89 | 0.26 | 0.00 | 0.95 |
+| 0.05 | 0.69 | 1.44 | 0.37 | 0.27 |
+
+Medians of the lineages go from 0 (all extinct) to 8-13 at the stronger limits. The limit moves multicellularity from always dominated to competitive and, in one cell (limit 0.05, mc 0.4), ahead of the clone. The pattern across mc is not smooth, so with 2-3 runs per cell this is a pointer, not a result. Needs more seeds and a second candidate before the limit is accepted as the missing midpoint.
