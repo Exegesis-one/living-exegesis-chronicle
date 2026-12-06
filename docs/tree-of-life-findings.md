@@ -413,3 +413,16 @@ Held models are real causes far above chance (81-85% against 32%): the people fi
 | 103 | 33 | 1835 | 1605 | 377 | 1568 / 68 |
 
 Gated links ("A drives B only when C is high") were never held in any earlier run. With elders handing on up to 24 years of record, they are held in all three worlds (2, 25 and 377 person-years), the share of person-years holding any model is 86-91%, and the held top link is a real cause 85-99% of the time (chance 32%). So the conditional structure of the web is learnable once records accumulate across generations: individual lives are too short for it, culture (a handed-on record) is not. Open: whether holding a gated link changes outcomes (hunger deaths, preparation) was not measured here; world 103 holds the most gated links and has the largest population (33).
+
+## Does culture-supported foresight change the world? Paired test (recall 24 vs nobody prepares, seeds 101-106, five paired worlds finished)
+
+| seed | recall: pop, hunger deaths, exposures | blind: pop, hunger deaths, exposures |
+|---|---|---|
+| 101 | 10, 10, 180 | 16, 1, 157 |
+| 102 | 24, 14, 315 | 13, 6, 266 |
+| 103 | 33, 5, 441 | 40, 4, 488 |
+| 105 | 10, 10, 197 | 6, 22, 115 |
+| 106 | 17, 1, 30 | 20, 0, 26 |
+| pooled | 3.4% hunger deaths per famine exposure, mean pop 18.8, hunger 3.9% of deaths | 3.1%, mean pop 19.0, 3.3% of deaths |
+
+No population-level benefit: the two arms are the same on hunger rate, on population and on how much of mortality hunger accounts for. Per seed the sign changes (105 favours foresight, 101 and 102 favour the blind), so the earlier within-world gap between prepared and unprepared (0/75 vs 12/228) was real but did not add up to a better world: preparing costs store and effort, and hunger is only 3-4% of deaths in any arm. Honest status of the central goal (strategic problem solving matters): people now find the real structure of the web, hand it on, and the best prepared are protected, but in this environment it does not change how well a population does, because hunger is not what limits it (old age is), and a lean year does not reach births or children. The next lever is not stronger famine; it is a payoff foresight can reach: child survival and fertility tied to the store (the audit's "child health" item), so that a prepared family raises more children. To test with the same paired design.
