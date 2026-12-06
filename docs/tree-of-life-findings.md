@@ -294,3 +294,16 @@ The 4/12 result holds (8/24, one run in three) and eukaryotes stay near 10. A ga
 | 0 | 0/24 | 0.46 | 0.49 |
 
 With endosymbiosis off, eukaryotes nearly vanish (10.1 to 0.46), bodies vanish and the score drops from 0.72 to 0.49. So the mitochondrion rung is a genuine dependency of the model, not a labelling artefact: nothing above it exists without it. This also closes the caveat in the previous section.
+
+## Sexual reproduction rung (`TUNE.sex`, default off; `scripts/tree-sex.ts`; best multicellular setting, 16 natural runs per arm)
+
+Sex is a heritable propensity `sx` (eukaryotes only, starts at 0, drifts by mutation, upkeep 0.015 * sx); a daughter of a lineage with sx > 0 is a recombinant with a co-occurring eukaryote partner when one exists. Nothing says it pays.
+
+| arm | runs with body | eukaryotes | eukaryotes with sx > 0.3 | recombinant lineages | score |
+|---|---|---|---|---|---|
+| sex off | 7/16 | 11.6 | 0 | 0 | 0.73 |
+| sex on | 7/16 | 12.6 | 2.1 | 1.3 | 0.71 |
+| sex on, no parasites | 6/16 | 16.2 | 1.8 | 1.6 | 0.70 |
+| sex off, no parasites | 5/16 | 19.3 | 0 | 0 | 0.71 |
+
+Result: sex arises (about one eukaryote in six carries it) and persists at its cost, but does not spread, and it is not parasite-dependent (1.8 without parasites vs 2.1 with): no Red Queen signal. Sex does not raise the score. Honest reading: this model is species-level, with no variation inside a lineage, so the real benefit of recombination (shuffling standing variation, purging mutations) has nothing to act on. Recombination here only mixes two lineages' trait vectors, which is closer to horizontal transfer, and that has been inert throughout. This rung cannot be passed in this model without adding within-lineage variation, a structural change, not a parameter. Flagged: a mechanism, not a condition; deferred.
