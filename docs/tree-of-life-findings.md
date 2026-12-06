@@ -285,3 +285,12 @@ The 4/12 result holds (8/24, one run in three) and eukaryotes stay near 10. A ga
 ## Mitochondria rung check (`scripts/tree-mito.ts`; best multicellular setting, 24 natural runs)
 
 8/24 runs with a multicellular lineage (same as before). Of 26 multicellular lineages alive at the end, 22 (85%) carry an endosymbiont (sym >= 1); of 242 eukaryote lineages, 240 (99%) do. So the mitochondrion rung is passed: eukaryotes here essentially always descend from an endosymbiosis, and the bodies sit on top of it. Caveat: the fact that nearly every eukaryote carries one means it is close to a precondition of the model's eukaryote definition (cmp > 0.5) rather than an independent finding; the sharper test is whether eukaryotes without an endosymbiont can persist (an ablation with `esym` 0).
+
+## Endosymbiosis ablation (`scripts/tree-esym0.ts`; best multicellular setting, 24 natural runs)
+
+| env.esym | runs with a multicellular lineage | eukaryotes | score |
+|---|---|---|---|
+| as candidate | 8/24 | 10.1 | 0.72 |
+| 0 | 0/24 | 0.46 | 0.49 |
+
+With endosymbiosis off, eukaryotes nearly vanish (10.1 to 0.46), bodies vanish and the score drops from 0.72 to 0.49. So the mitochondrion rung is a genuine dependency of the model, not a labelling artefact: nothing above it exists without it. This also closes the caveat in the previous section.
