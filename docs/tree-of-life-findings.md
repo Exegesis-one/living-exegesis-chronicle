@@ -346,3 +346,14 @@ Rate ratio about 2.7 (if the rates were equal 8 deaths would be expected among t
 | 0.65, 1.0 | 16.8 | 58, 1 | 887, 38 (4.3%) |
 
 Pooled, the prepared die of hunger at 1/137 (0.7%) against 83/1877 (4.4%) for the unprepared: if the rates were equal about 6 deaths would be expected among the prepared, and 1 was seen (Poisson p about 0.02). Together with the previous section, foresight now pays in 15 worlds across three cut levels, and the milder cuts keep populations near 17-20 instead of 2-23. Caveats unchanged: the prepared may be older or better placed (selection), counts are small, the sizes of cache, transfer and draw are scaffolds matched to the famine, and one world per arm failed to finish (a recorded failure, not excluded). Next: check whether preparers differ at the start (age, store, site), then rerun the whole chain from scratch with these as the default-on settings for a bake candidate.
+
+## Is the protection just age? (cut 0.5/0.9, six seeds, five finished; age bands at the famine exposure)
+
+Selection was real: the people who prepared were older (mean age 2590 ticks against 1297) and held less store (0.52 against 1.21, the cost of preparing). Within the older band (2000+ ticks) the comparison is fair:
+
+| band | prepared: exposures, hunger deaths | not prepared |
+|---|---|---|
+| 2000+ ticks old | 75, 0 | 228, 12 (5.3%) |
+| under 2000 | 9, 0 | 781, 25 (3.2%) |
+
+Among adults of the same age, 12 of 228 unprepared died of hunger and none of 75 prepared (about 4 expected if equal, p about 0.02). So the protection is not only age. The young almost never prepare (9 of 790 exposures): foresight in this model is a thing the old have, because a person needs years of watching to hold a model (the year is 240 ticks, a life about 3500). The 10 further deaths ("not?") are people never banded in a famine. Next: how to let the young inherit foresight earlier (teaching, imitation of a prepared neighbour) without scripting it; `imitate` already copies attention and hypotheses, and its rate is the lever to test.
