@@ -578,3 +578,50 @@ lineages at the horizon matters: several events occurred without persistence.
 These descriptive outcomes do not establish that the intervention is harmful
 or that the historical 8/24 rate has changed; the one reference seed is not
 part of the denominator, and the block is too small for a causal conclusion.
+
+## Full-scaffold persistence cohort through epoch 4000
+
+The next predeclared cohort reused the full-scaffold environment and tuning
+from the 52001–52012 study, with no intervention. Seeds 53001–53024 were
+sampled at epochs 1600, 2400, 3200, and 4000; seed 50023 was run as a separate
+reference and is excluded. The protocol, seed inputs, reports, compact
+lineage snapshots, and aggregate summary are in
+`.lovable/tree-rung-experiments/multicell-persistence-53001-53024-epoch4000/`.
+
+| epoch | seeds with a qualifying lineage | qualifying lineages total |
+|---:|---:|---:|
+| 1600 | 1/24 | 1 |
+| 2400 | 1/24 | 3 |
+| 3200 | 1/24 | 7 |
+| 4000 | 2/24 | 10 |
+
+Seed 53007 provides a clear persistence example: its first logged
+multicellular mutation was at epoch 1419 (lineage 215). That lineage's sampled
+descendants were still present at epoch 4000, where seven qualifying
+lineages belonged to the same parent chain. The count in that seed grew from
+1 at epoch 1600 to 3, then 7, and remained 7 at epoch 4000. This demonstrates
+that a multicellular lineage family can persist and branch in this scaffold,
+though it occurred in only one seed in this cohort.
+
+Seed 53016 had no qualifying lineage at 3200 and three at 4000, so its first
+sampled presence is in the interval (3200, 4000]. A logged event for lineage
+213 occurred earlier, at epoch 1709, but the sampled parent chains do not
+connect that event ID to the qualifying IDs at epoch 4000; do not treat the
+event log alone as proof of that family's emergence history.
+
+The simulator's `multicellular` event label is emitted for mutant daughters
+that meet the trait thresholds. Horizontal-transfer children emit a `transfer`
+event without a corresponding multicellular-threshold check, although `mc` is
+among the traits that can transfer. Thus event records are not a complete
+census of every possible threshold acquisition. Use the sampled living-lineage
+counts for the cohort rates, and treat first appearance between samples as an
+interval rather than an exact crossing time.
+
+This updates the diagnosis: persistence is possible and directly observed for
+one lineage family; it is not yet a common outcome across seeds. The second
+seed's lineages appear only at the final sample, so longer follow-up is still
+needed to assess their persistence. These results remain descriptive and do
+not identify which ecological or evolutionary mechanism accounts for the
+between-seed differences. Do not pool this cohort with the historical 8/24
+result without confirming that study's exact environment and lineage-counting
+rule: this cohort uses `parts.multi` over all qualifying live lineages.

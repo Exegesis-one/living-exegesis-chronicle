@@ -32,8 +32,12 @@ describe("tree-of-life checkpoints", () => {
   it("can pause repeatedly without changing the final trajectory", () => {
     const first = runTree(DEFAULT_ENV, 91, 150, false, undefined, { checkpointAt: 41 }).checkpoint!;
     const second = resumeTree(first, { checkpointAt: 103 }).checkpoint!;
+    const direct = runTree(DEFAULT_ENV, 91, 150, false, undefined, {
+      checkpointAt: 103,
+    }).checkpoint!;
 
     expect(second.currentEpoch).toBe(103);
+    expect(second).toEqual(direct);
     expect(resumeTree(second)).toEqual(runTree(DEFAULT_ENV, 91, 150, false));
   });
 

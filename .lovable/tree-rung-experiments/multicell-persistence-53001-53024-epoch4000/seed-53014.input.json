@@ -1,0 +1,44 @@
+{
+    "name":  "full-scaffold multicell persistence cohort",
+    "protocol":  {
+                     "rung":  "persistent multicellularity",
+                     "hypothesis":  "Some multicellular threshold crossings in the full scaffold are transient; longer observation separates late emergence from persistence.",
+                     "primaryMeasure":  "Number of living lineages with tot \u003e 0.3, cmp \u003e 0.4, and mc \u003e 0.4 at each sampled epoch.",
+                     "persistenceRule":  "Report qualifying lineage counts at epochs 1600, 2400, 3200, and 4000 separately; do not treat an event or a single horizon as proof of durable establishment."
+                 },
+    "env":  {
+                "light":  1.2,
+                "vent":  0.8,
+                "supply":  0.5,
+                "patch":  0.5,
+                "seasonAmp":  0.3,
+                "seasonPeriod":  100,
+                "seasonNoise":  0.3,
+                "disturb":  0.03,
+                "mu":  0.05,
+                "hgt":  0.01,
+                "esym":  0.006,
+                "oxSink":  0.004,
+                "disperse":  0.08
+            },
+    "seed":  53014,
+    "epochs":  4000,
+    "checkpointAt":  1600,
+    "sampleAt":  [
+                     2400,
+                     3200,
+                     4000
+                 ],
+    "tuning":  {
+                   "diffLimit":  0.05,
+                   "diffFrom":  1.5,
+                   "bigNiche":  1,
+                   "facultative":  0.01,
+                   "gape":  0.9
+               },
+    "branches":  [
+                     {
+                         "name":  "control"
+                     }
+                 ]
+}

@@ -6,7 +6,11 @@ import {
   resumeTree,
   runTree,
   serializeTreeCheckpoint,
+  type TolEvent,
   type TolEnv,
+  type TolResult,
+  type TreeCheckpoint,
+  type TreeCheckpointSpecies,
   type TreeTuning,
 } from "../src/lib/tree-of-life";
 
@@ -23,6 +27,7 @@ interface ExperimentSpec {
   seed: number;
   epochs: number;
   checkpointAt: number;
+  sampleAt?: number[];
   tuning?: Partial<TreeTuning>;
   branches: BranchSpec[];
 }
@@ -82,6 +87,20 @@ function parseExperiment(value: unknown): ExperimentSpec {
     Number(value.checkpointAt) >= Number(value.epochs)
   )
     throw new Error("checkpointAt must be an integer before the final epoch");
+  if (
+    value.sampleAt !== undefined &&
+    (!Array.isArray(value.sampleAt) ||
+      value.sampleAt.length === 0 ||
+      !value.sampleAt.every(
+        (epoch, index, epochs) =>
+          Number.isInteger(epoch) &&
+          Number(epoch) > Number(value.checkpointAt) &&
+          Number(epoch) <= Number(value.epochs) &&
+          (index === 0 || Number(epoch) > Number(epochs[index - 1])),
+      ) ||
+      Number(value.sampleAt[value.sampleAt.length - 1]) !== Number(value.epochs))
+  )
+    throw new Error("sampleAt must be strictly increasing after checkpointAt and end at epochs");
   if (!Array.isArray(value.branches) || value.branches.length === 0)
     throw new Error("At least one branch is required");
 
@@ -137,8 +156,53 @@ function parseExperiment(value: unknown): ExperimentSpec {
     seed: Number(value.seed),
     epochs: Number(value.epochs),
     checkpointAt: Number(value.checkpointAt),
+    sampleAt: value.sampleAt as number[] | undefined,
     tuning,
     branches,
+  };
+}
+
+function captureSnapshot(
+  checkpoint: TreeCheckpoint,
+  parts: TolResult["parts"],
+  events: TolEvent[],
+) {
+  const liveSpecies = checkpoint.species.filter(
+    (species): species is TreeCheckpointSpecies =>
+      species !== null && species.alive && species.tot > 0.3,
+  );
+  const multicellularEvents = events.filter((event) => event.what === "multicellular");
+  return {
+    epoch: checkpoint.currentEpoch,
+    parts,
+    multicellularEvents,
+    liveLineages: liveSpecies.map((species) => ({
+      id: species.id,
+      parent: species.parent,
+      born: species.born,
+      kind: species.kind,
+      depth: species.depth,
+      sym: species.sym,
+      biomass: species.tot,
+      traits: {
+        auto: species.auto,
+        chemo: species.chemo,
+        het: species.het,
+        pred: species.pred,
+        par: species.par,
+        ox: species.ox,
+        cmp: species.cmp,
+        mc: species.mc,
+        mot: species.mot,
+        def: species.def,
+        size: species.size,
+        niche: species.niche,
+        tOpt: species.tOpt,
+        tW: species.tW,
+        gl: species.gl,
+        sx: species.sx,
+      },
+    })),
   };
 }
 
@@ -162,6 +226,9 @@ const sourceHash = createHash("sha256")
 const harnessHash = createHash("sha256")
   .update(readFileSync(new URL("./tree-checkpoint.ts", import.meta.url)))
   .digest("hex");
+const initialSnapshot = spec.sampleAt
+  ? captureSnapshot(checkpoint, checkpointResult.parts, checkpointResult.events)
+  : undefined;
 
 const report = {
   schemaVersion: 1,
@@ -171,6 +238,7 @@ const report = {
     seed: spec.seed,
     epochs: spec.epochs,
     checkpointAt: spec.checkpointAt,
+    ...(spec.sampleAt ? { sampleAt: spec.sampleAt } : {}),
     env: spec.env,
     tuning: { ...TUNE },
     inputSha256: createHash("sha256").update(inputText).digest("hex"),
@@ -179,14 +247,39 @@ const report = {
     checkpointSha256: createHash("sha256").update(serializedCheckpoint).digest("hex"),
   },
   checkpoint,
+  ...(initialSnapshot ? { initialSnapshot } : {}),
   branches: spec.branches.map((branch) => {
-    const result = resumeTree(checkpoint, {
-      envOverrides: branch.envOverrides,
-      tuneOverrides: branch.tuneOverrides,
-    });
+    let result: TolResult | undefined;
+    let snapshots: ReturnType<typeof captureSnapshot>[] | undefined;
+    if (spec.sampleAt) {
+      let branchCheckpoint = checkpoint;
+      let previousEventCount = checkpoint.events.length;
+      snapshots = [];
+      for (const epoch of spec.sampleAt) {
+        result = resumeTree(branchCheckpoint, {
+          checkpointAt: epoch,
+          envOverrides: branch.envOverrides,
+          tuneOverrides: branch.tuneOverrides,
+        });
+        if (!result.checkpoint)
+          throw new Error(`Simulator did not return the requested checkpoint at epoch ${epoch}`);
+        snapshots.push(
+          captureSnapshot(result.checkpoint, result.parts, result.events.slice(previousEventCount)),
+        );
+        previousEventCount = result.events.length;
+        branchCheckpoint = result.checkpoint;
+      }
+    } else {
+      result = resumeTree(checkpoint, {
+        envOverrides: branch.envOverrides,
+        tuneOverrides: branch.tuneOverrides,
+      });
+    }
+    if (!result) throw new Error(`Branch "${branch.name}" did not complete`);
     return {
       name: branch.name,
       interventions: { env: branch.envOverrides ?? {}, tuning: branch.tuneOverrides ?? {} },
+      ...(snapshots ? { snapshots } : {}),
       outcome: {
         completedEpochs: result.completedEpochs,
         score: result.score,
