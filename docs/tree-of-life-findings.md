@@ -426,3 +426,18 @@ Gated links ("A drives B only when C is high") were never held in any earlier ru
 | pooled | 3.4% hunger deaths per famine exposure, mean pop 18.8, hunger 3.9% of deaths | 3.1%, mean pop 19.0, 3.3% of deaths |
 
 No population-level benefit: the two arms are the same on hunger rate, on population and on how much of mortality hunger accounts for. Per seed the sign changes (105 favours foresight, 101 and 102 favour the blind), so the earlier within-world gap between prepared and unprepared (0/75 vs 12/228) was real but did not add up to a better world: preparing costs store and effort, and hunger is only 3-4% of deaths in any arm. Honest status of the central goal (strategic problem solving matters): people now find the real structure of the web, hand it on, and the best prepared are protected, but in this environment it does not change how well a population does, because hunger is not what limits it (old age is), and a lean year does not reach births or children. The next lever is not stronger famine; it is a payoff foresight can reach: child survival and fertility tied to the store (the audit's "child health" item), so that a prepared family raises more children. To test with the same paired design.
+
+## Tying births to the store: foresight now reaches the population (`FERTILE=1 FERTSURP=3`, recall 24 against nobody preparing, five paired worlds, seeds 101-106)
+
+`FERTILE` (an existing switch) makes conception depend on how well fed the pair is; `FERTSURP=3` widens that term so a well-fed pair conceives up to about four times as often as an empty one. Everything else as the previous paired test.
+
+| seed | recall: people ever born, final pop | blind: people ever born, final pop |
+|---|---|---|
+| 101 | 222, 21 | 244, 20 |
+| 102 | 303, 30 | 230, 14 |
+| 103 | 367, 32 | 340, 31 |
+| 105 | 188, 13 | 165, 12 |
+| 106 | 349, 37 | 297, 28 |
+| mean | 285.8, 26.6 | 255.2, 21.0 |
+
+With births tied to the store, the foresight world is ahead in final population in all five pairs (equal or higher; one by a wide margin) and in people ever born in four of five, +12% born and +27% living on average. Hunger deaths are the same (57 and 56), so the gain is through births, not fewer deaths. This is the first population-level benefit of foresight and it comes through the payoff the audit said was missing (children raised by those who are fed). Caveats: five pairs, one fertility setting chosen by me (a scaffold on how much food counts for conception), the margin in two pairs is one person, and the blind arm is a crude control (nobody prepares at all). Not yet tested: FERTSURP at 1 (the default) with the same pairs, and more seeds.
