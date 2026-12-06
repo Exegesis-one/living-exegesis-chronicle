@@ -127,7 +127,9 @@ const held = (w: NativeCivilization, siteId: string) => HOLDS.on ? 1 + Object.en
 export const SURPLUS = { on: false, GAIN: 1.2, HARD: 6 };
 const standing = (w: NativeCivilization, siteId: string) => Object.keys(w.techSite?.[siteId] ?? {}).length + (w.works?.places ?? []).filter(p => p.siteId === siteId).length;
 const surplus = (w: NativeCivilization, siteId: string) => SURPLUS.on ? 1 + SURPLUS.GAIN * Math.log(1 + standing(w, siteId)) : 1;
-export const capacityOf = (w: NativeCivilization, siteId: string, day: number) => Math.max(2, Math.round((2 + 4 * richness(w, siteId)) * (1 + 0.4 * weatherOf(w, siteId, day)) * held(w, siteId) * surplus(w, siteId)));
+/** `CAP.scale` (default 1, off): how many people a place can feed, scaled. At 1 a place holds about 2-6, so a world of a few places can never hold more than a few dozen. */
+export const CAP = { scale: 1 };
+export const capacityOf = (w: NativeCivilization, siteId: string, day: number) => Math.max(2, Math.round(CAP.scale * (2 + 4 * richness(w, siteId)) * (1 + 0.4 * weatherOf(w, siteId, day)) * held(w, siteId) * surplus(w, siteId)));
 /** The living ceiling a world has earned: the sum of its sites' capacities (engine posit), never below POPCAP.n nor above POPCAP.hard. */
 export function popCeiling(w: NativeCivilization, day: number): number {
   const fed = w.sites.reduce((t, s) => t + capacityOf(w, s.id, day), 0);
