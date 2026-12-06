@@ -11,6 +11,7 @@
 // How each reacts is set by their DISPOSITIONS (native-temperament.ts): the evolved lineage's own trait genome, copied with error from the first cell's fidelity, and bent by a life of injury, scarcity and warmth. What a trait does: cohesion = warmth and bonding; flexibility = mending and resisting injury; mobility = exposure to hurt; harvest+ingestion = appetite; manipulation = gathering skill; sensing = how strongly weather and company move the mood; memory = how long warmth is kept; size = bearing wounds and burning food; branching = fertility. The land feeds a limited number
 // (capacityOf), so crowding thins stores; hunger and injury can kill.
 // Every constant is an engine posit (stated, not calibrated). Deterministic in the world seed.
+import { yieldAt } from './native-yield';
 import { feel, witness } from './native-felt';
 import { bequeath } from './native-property';
 import { court } from './native-mating';
@@ -170,7 +171,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     devise(w, p, er, e);
     const food = FORAGE.real || e.outcome > 0 ? forage(w, p, er) : 0;
     if (FORAGE.real || e.outcome > 0) noteProvision(w, p, food);
-    const gain = (FORAGE.real ? FORAGE.coef : e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * shareFactor(w, p, crowd) / crowd;
+    const gain = (FORAGE.real ? FORAGE.coef : e.outcome > 0 ? e.outcome : 0) * (p === a ? 1 : 0.5) * 1.5 * food * (1 + wx * 0.4) * (0.7 + 0.6 * app) * (0.7 + 0.6 * skill) * craftYield(p) * yieldAt(p.siteId) * shareFactor(w, p, crowd) / crowd;
     // A child is fed by the ones who bore it, and expects to be from the start; a day it is not is a break.
     if (juvenile(p, w.ticks)) { const other = p === a ? b : a; if (p.parentIds?.includes(other.id)) occasion(w, p, `by:${other.id}`, 'fed', gain > 0.01 || p.store >= HUNGRY_BELOW, { about: other.id, prior: PRIOR_CARE }); }
     const load = here(p.siteId) / capacityOf(w, p.siteId, day);
