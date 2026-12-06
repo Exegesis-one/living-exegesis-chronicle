@@ -466,3 +466,115 @@ A place feeds about 2-6 people at the default (capacity = 2 + 4 * richness), so 
 | 103 | 548, 58 | 570, 64 |
 
 Populations reach 29-64, and hunger deaths are zero in every world (deaths all age or wounds): with room, the famine yield cut no longer bites, because people are far below capacity at 30,000 ticks, and foresight shows no benefit (the blind arm is slightly ahead in all three). Room and scarcity are one lever: a world needs its population to grow into its capacity before hunger returns, which takes longer runs, not a lower capacity. Testing `CAPSCALE=3` at 90,000 ticks next.
+
+## Checkpointed rung experiments
+
+The tree simulator can now pause at an epoch boundary, serialize the complete
+state, and resume it exactly. A checkpoint includes the random-generator state,
+lineages and spatial populations, environment and tuning values, accumulated
+histories, and summary counters. It is versioned; unsupported or malformed
+checkpoints fail explicitly. `runTree` remains the from-scratch entry point,
+and `resumeTree` continues a saved run to its original horizon.
+
+Use `scripts/tree-checkpoint.ts` with one seed per experiment JSON. The
+experiment must state the target rung, hypothesis, primary measure, and
+persistence rule before execution. It writes the actual checkpoint and paired
+branch outcomes, together with hashes for the input, engine source, and
+checkpoint:
+
+```json
+{
+  "name": "multicell scaffold: late environment branch",
+  "protocol": {
+    "rung": "persistent multicellularity",
+    "hypothesis": "Reducing season noise after epoch 1600 changes end-horizon multicell lineage count.",
+    "primaryMeasure": "parts.multi: number of end-horizon lineages with cmp > 0.4 and mc > 0.4.",
+    "persistenceRule": "Rung is present if parts.multi >= 1 at epoch 2400; this is horizon presence, not evidence of longer-term stability."
+  },
+  "env": {
+    "light": 1.2,
+    "vent": 0.8,
+    "supply": 0.5,
+    "patch": 0.5,
+    "seasonAmp": 0.3,
+    "seasonPeriod": 100,
+    "seasonNoise": 0.3,
+    "disturb": 0.03,
+    "mu": 0.05,
+    "hgt": 0.01,
+    "esym": 0.006,
+    "oxSink": 0.004,
+    "disperse": 0.08
+  },
+  "seed": 50023,
+  "epochs": 2400,
+  "checkpointAt": 1600,
+  "tuning": {
+    "diffLimit": 0.05,
+    "diffFrom": 1.5,
+    "bigNiche": 1,
+    "facultative": 0.01,
+    "gape": 0.9
+  },
+  "branches": [
+    { "name": "control" },
+    {
+      "name": "lower season noise",
+      "envOverrides": { "seasonNoise": 0.15 }
+    }
+  ]
+}
+```
+
+Run it with `bun scripts/tree-checkpoint.ts <experiment.json> <output.json>`.
+Every branch resumes from the same saved state; the control is required and
+must have no overrides. The report includes input, engine, harness, and
+checkpoint hashes. An intervention therefore measures a conditional response
+after the checkpoint, not spontaneous emergence of the rung. Repeat the
+protocol with independent seeds to estimate robustness, and retain from-scratch
+runs to test whether the scaffold produces the state naturally. Keep discovery
+probes and confirmatory runs distinct, report denominators and raw outcomes,
+and do not infer a real-world evolutionary history from this abstract model.
+
+The existing multicell scaffold remains a candidate rather than a reliable
+transition (8/24 natural runs). The sex experiment remains deferred: the
+current model lacks within-lineage variation, so checkpointing does not make
+its current recombination mechanism a valid test of the biological benefit of
+sex. No new biological mechanism or threshold is introduced by this workflow.
+
+The first follow-up seed block at `.lovable/tree-rung-experiments/multicell-season-noise-51001-51012/`
+is preserved as a reduced-scaffold diagnostic, not as a replication of the
+8/24 candidate: it omitted `facultative: 0.01` and `gape: 0.9`. Its results
+must not be pooled with runs using the full candidate settings.
+
+## Full-scaffold follow-up: season-noise branch
+
+The next predeclared block used seeds 52001–52012 with the complete candidate
+tuning (`diffLimit: 0.05`, `diffFrom: 1.5`, `bigNiche: 1`,
+`facultative: 0.01`, `gape: 0.9`). Each seed was run to epoch 1600, then
+continued to epoch 2400 in paired control and lower-season-noise
+(`seasonNoise: 0.15`) branches. Seed 50023 is included as a reference only and
+is excluded from the block denominators. Inputs, checkpoints, paired reports,
+and the summary are archived under
+`.lovable/tree-rung-experiments/multicell-full-scaffold-season-noise-52001-52012/`.
+
+| measure | control | lower season noise |
+|---|---:|---:|
+| Seeds with a post-checkpoint multicellular threshold event | 3/12 | 1/12 |
+| Seeds with `parts.multi >= 1` at epoch 2400 | 1/12 | 0/12 |
+
+No seed had a qualifying live multicellular lineage at epoch 1600. Seed 52012
+had crossed the event threshold at epoch 1543 in the shared pre-checkpoint
+history, but the lineage was already gone at the checkpoint. After the
+checkpoint, seed 52002 crossed in control at 2315 but had no qualifying lineage
+at the horizon; seed 52007 crossed in both branches (1815 control, 2057 lower
+noise), and neither persisted. Seed 52003 crossed in control at 2141 and was
+the only seed with a qualifying lineage at epoch 2400; its lower-noise branch
+had no threshold event.
+
+For this small block, reducing season noise did not improve horizon
+multicellularity. The distinction between threshold events and living
+lineages at the horizon matters: several events occurred without persistence.
+These descriptive outcomes do not establish that the intervention is harmful
+or that the historical 8/24 rate has changed; the one reference seed is not
+part of the denominator, and the block is too small for a causal conclusion.

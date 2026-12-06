@@ -1,0 +1,43 @@
+{
+    "name":  "multicell scaffold: late environment branch",
+    "protocol":  {
+                     "rung":  "persistent multicellularity",
+                     "hypothesis":  "Reducing season noise after epoch 1600 changes end-horizon multicell lineage count.",
+                     "primaryMeasure":  "parts.multi: number of end-horizon lineages with cmp \u003e 0.4 and mc \u003e 0.4.",
+                     "persistenceRule":  "Rung is present if parts.multi \u003e= 1 at epoch 2400; this is horizon presence, not evidence of longer-term stability."
+                 },
+    "env":  {
+                "light":  1.2,
+                "vent":  0.8,
+                "supply":  0.5,
+                "patch":  0.5,
+                "seasonAmp":  0.3,
+                "seasonPeriod":  100,
+                "seasonNoise":  0.3,
+                "disturb":  0.03,
+                "mu":  0.05,
+                "hgt":  0.01,
+                "esym":  0.006,
+                "oxSink":  0.004,
+                "disperse":  0.08
+            },
+    "seed":  51002,
+    "epochs":  2400,
+    "checkpointAt":  1600,
+    "tuning":  {
+                   "diffLimit":  0.05,
+                   "diffFrom":  1.5,
+                   "bigNiche":  1
+               },
+    "branches":  [
+                     {
+                         "name":  "control"
+                     },
+                     {
+                         "name":  "lower season noise",
+                         "envOverrides":  {
+                                              "seasonNoise":  0.15
+                                          }
+                     }
+                 ]
+}

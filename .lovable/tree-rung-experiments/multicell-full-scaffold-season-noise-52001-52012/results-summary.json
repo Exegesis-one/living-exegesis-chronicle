@@ -1,0 +1,330 @@
+{
+    "protocol":  "protocol.json",
+    "runs":  [
+                 {
+                     "seed":  50023,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "9777bced70c802bfde2a081a0b244df127e3c73903d0e724e2d29b1510b494e5",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.41,
+                                          "score":  0.373
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.68,
+                                          "score":  0.5194
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52001,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "391d077c8e7ceb1ade554a42ff3d66e4bb889e40ab9bdc83f85472179d78ba46",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.56,
+                                          "score":  0.3744
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  2.11,
+                                          "score":  0.4119
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52002,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "afeaf8a43543771e978f46902e687878d698bcd3d8acd65bf8ce47ff674f2de8",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  2315,
+                                          "finalMulti":  0,
+                                          "finalEuk":  15,
+                                          "maxC":  7.12,
+                                          "score":  0.7232
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  27,
+                                          "maxC":  7.48,
+                                          "score":  0.7621
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52003,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "09a87617975a965d9d95bb301cc698aa2948aa94abc6abb36c2333a549c4da51",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  2141,
+                                          "finalMulti":  1,
+                                          "finalEuk":  11,
+                                          "maxC":  8.49,
+                                          "score":  0.7743
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  8,
+                                          "maxC":  7.21,
+                                          "score":  0.7227
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52004,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "5469184ceddcde08aa9e0c3b28e8b11323a988830073499391e586e2df038137",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  2.93,
+                                          "score":  0.4782
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  3.26,
+                                          "score":  0.472
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52005,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "d522b754d985b0dbd1261a44a7e943178253150be334d0239f90e7b2da1cb875",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.62,
+                                          "score":  0.4312
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.72,
+                                          "score":  0.4696
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52006,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "82ec29bd44a26367f8cfffc3694269eef4027e2c43787953bb99277e4cdfe9b0",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  19,
+                                          "maxC":  9.23,
+                                          "score":  0.6146
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  11,
+                                          "maxC":  6.93,
+                                          "score":  0.587
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52007,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "dce43b601409323def98e9edcfb0e1e3a4a87c809d64a0349938968b9e688e3b",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  1815,
+                                          "finalMulti":  0,
+                                          "finalEuk":  12,
+                                          "maxC":  8.82,
+                                          "score":  0.605
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  2057,
+                                          "finalMulti":  0,
+                                          "finalEuk":  9,
+                                          "maxC":  9.05,
+                                          "score":  0.5941
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52008,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "6f58d47eb5bc05a05bf7013d0b8c0459dd753a521770b0eba77c1da7c1ea9e53",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  25,
+                                          "maxC":  3.29,
+                                          "score":  0.6685
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  26,
+                                          "maxC":  5.53,
+                                          "score":  0.7679
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52009,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "7c8fe08b4ff12f08c76d1afd4eaaf3314f7f37b057d20e56355ee59cb5ea047d",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.42,
+                                          "score":  0.5208
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.55,
+                                          "score":  0.5185
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52010,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "b347568ac31ca5097c8d104b1bf76c7de0bb206c92588b49fc1505cf3296ab8c",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.83,
+                                          "score":  0.4369
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  0,
+                                          "maxC":  1.5,
+                                          "score":  0.4756
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52011,
+                     "checkpointMultiEventEpoch":  null,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "61e04e1d356c1435c7bd43789cf29f071fd3671102321b0774a849485181d8ca",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  11,
+                                          "maxC":  7.33,
+                                          "score":  0.7508
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  null,
+                                          "finalMulti":  0,
+                                          "finalEuk":  6,
+                                          "maxC":  4.7,
+                                          "score":  0.6772
+                                      }
+                                  ]
+                 },
+                 {
+                     "seed":  52012,
+                     "checkpointMultiEventEpoch":  1543,
+                     "checkpointMulticellularAlive":  0,
+                     "checkpointEstablished":  0,
+                     "checkpointHash":  "3502637f710b0a816ebd67a668ea1df3b304928f4434430c950ce94e78867c45",
+                     "branches":  [
+                                      {
+                                          "name":  "control",
+                                          "multicellularEventEpoch":  1543,
+                                          "finalMulti":  0,
+                                          "finalEuk":  12,
+                                          "maxC":  7.03,
+                                          "score":  0.5513
+                                      },
+                                      {
+                                          "name":  "lower season noise",
+                                          "multicellularEventEpoch":  1543,
+                                          "finalMulti":  0,
+                                          "finalEuk":  10,
+                                          "maxC":  7.23,
+                                          "score":  0.6076
+                                      }
+                                  ]
+                 }
+             ]
+}
