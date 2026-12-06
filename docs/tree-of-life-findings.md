@@ -271,3 +271,13 @@ Prey past the big-body threshold are shielded from attack by a fraction `gape` u
 | gape 0.9, no limit, no pool | 0/12 | 0.15 | 18.9 | 0.77 |
 
 Best so far: 4/12, with the highest multicellularity (0.37). The three ingredients stack (pressure on single cells, a prize only bodies reach, a cheap facultative route); none works alone (the last arm: 0/12, and it has the most eukaryotes, 18.9). Still not robust. Next: stronger gape/pool prize with facultative form; more seeds on the best arm to see whether 4/12 holds.
+
+## Confirmation, 24 runs per arm (2 candidates x 12 seeds, natural runs)
+
+| arm | runs with a multicellular lineage | mean alive | max mc | eukaryotes |
+|---|---|---|---|---|
+| gape 0.9 + facultative 0.01 + limit 0.05 from 1.5 | **8/24** | 1.08 | 0.37 | 10.1 |
+| gape 0.97 (same otherwise) | 3/24 | 0.58 | 0.24 | 11.9 |
+| gape 0.9 + pool supply 1.0 | 6/24 | 1.42 | 0.33 | 9.9 |
+
+The 4/12 result holds (8/24, one run in three) and eukaryotes stay near 10. A gape of 0.97 is worse (a total refuge removes the pressure that pushes lineages toward bodies); a richer pool is no better. This is the first setting that gives multicellular lineages at a stable rate without an injection. Still a minority of runs, and the setting is tuned to this model, so it is a scaffold: next, hold it fixed and climb to the next rung, with a from-scratch rerun at each step.
