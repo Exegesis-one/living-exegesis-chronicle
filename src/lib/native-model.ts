@@ -45,10 +45,9 @@ export function ready(p: NativePerson): 'lean' | 'glut' | undefined {
 export function imitate(p: NativePerson, others: NativePerson[], roll: number) {
   const m = p.causal; if (!m || roll >= MODEL.LOOK) return; const best = others.filter(q => q !== p && q.causal?.links.length).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0]; if (!best || (best.store ?? 0) <= (p.store ?? 0)) return;
   const ls = best.causal!.links, i = ls[0]!.i; if (!m.att.includes(i)) { m.att[m.att.length - 1] = i; m.X.length = 0; m.Y.length = 0; m.links = []; } // a new thing to watch starts her record afresh
-  if (MODEL.RECALL > 0 && m.Y.length < MODEL.RECALL) { // she hears how past years went (the readings and what came of them, not what to conclude) and tests her hypotheses on that as on her own
-    const b = best.causal!, rows: number[][] = [], ys: number[] = [];
-    for (let t = Math.max(0, b.Y.length - MODEL.RECALL); t < b.Y.length; t++) { const row = m.att.map(a => { const k = b.att.indexOf(a); return k < 0 ? NaN : b.X[t]![k]!; }); if (row.every(Number.isFinite)) { rows.push(row); ys.push(b.Y[t]!); } }
-    if (rows.length > m.Y.length) { const cur = m.X.length === m.Y.length + 1 ? m.X[m.X.length - 1] : undefined; m.X = cur ? [...rows, cur] : rows; m.Y = ys; } // the reading of the year in progress stays, so the record keeps its shape
+  if (MODEL.RECALL > 0 && m.Y.length < MODEL.RECALL && best.causal!.Y.length > m.Y.length) { // she hears how past years went from one she watches: what that one looked at and what came of it (never what to conclude), and tests her hypotheses on it as on her own
+    const b = best.causal!, n = Math.min(MODEL.RECALL, b.Y.length), from = b.Y.length - n;
+    m.att = [...b.att]; m.X = b.X.slice(from, b.Y.length).map(r => [...r]); m.Y = b.Y.slice(from); delete m.took; m.links = [];
   }
   m.hint = ls.map(l => ({ ...l, ...(l.gate ? { gate: { ...l.gate } } : {}) })); MODEL.STATS.copied++;
 }
