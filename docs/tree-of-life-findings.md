@@ -200,3 +200,15 @@ Empty niche + big pool, invasion probe, growth relative to the exact clone (2-3 
 | 0.05 | 0.69 | 1.44 | 0.37 | 0.27 |
 
 Medians of the lineages go from 0 (all extinct) to 8-13 at the stronger limits. The limit moves multicellularity from always dominated to competitive and, in one cell (limit 0.05, mc 0.4), ahead of the clone. The pattern across mc is not smooth, so with 2-3 runs per cell this is a pointer, not a result. Needs more seeds and a second candidate before the limit is accepted as the missing midpoint.
+
+## Diffusion limit: confirmation (two candidates, 9-12 runs per cell, empty niche + big pool)
+
+Growth of the founded lineage; relative to the exact clone in brackets.
+
+| diffLimit | clone | mc 0.4 | mc 0.9 |
+|---|---|---|---|
+| 0 | 28.1 (median 11.5) | 6.8 [0.24] (median 0) | 9.6 [0.34] (median 0) |
+| 0.05 | 8.1 (median 4.7) | 61.7 [7.6] (median 13.4) | 8.4 [1.04] (median 2.3) |
+| 0.1 | 18.4 (median 15.2) | 2.6 [0.14] (median 0) | 2.7 [0.14] (median 0.01) |
+
+At limit 0.05 a multicellular body at mc 0.4 beats the clone (median 13.4 against 4.7) and mc 0.9 matches it. At 0 and 0.1 it loses. So there is a window: too weak a limit and size is free, too strong and bodies cannot grow. The mean at 0.05 is skewed by a few large lineages, so the median is the safer figure. A real but narrow effect; the limit is a physical constant the substrate should fix, not a dial to tune per run. Next: a full natural run (no injection) with the limit and the big pool, counting multicellular lineages alive at the end, since that is the original stall.
