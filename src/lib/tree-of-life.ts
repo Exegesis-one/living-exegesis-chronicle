@@ -18,12 +18,13 @@ export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 
 /** `sizeSelect` (default 0, off): small bodies are removed at a rate `sizeSelect * exp(-effective size)` (grazing, sedimentation, filtering by things not modelled), as in the experiments that select yeast clusters for settling speed. */
 /** `diffLimit` (default 0, off): a single cell's upkeep rises steeply with size past ~1.5 (surface to volume: a cell cannot feed a large interior by diffusion); a multicellular body, with internal transport, is spared in proportion to its multicellularity. */
 /** `bigNiche` (default 0, off): a resource pool of `bigSupply` per patch that only large bodies (effective size past ~2.5) can use; shared among them only. */
-export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0, facultative: 0, gape: 0 };
+export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0, facultative: 0, gape: 0, sex: 0, sexCost: 0.015 };
+/** `sex` (default 0, off): eukaryotes (cmp > 0.5, a nucleus) carry a heritable propensity `sx` (starts 0, drifts by mutation); a daughter of a lineage with sx > 0 is a recombinant of it and a co-occurring eukaryote partner when one exists. Upkeep `sexCost * sx` (mate search, meiosis). Nothing says sex pays; selection decides. */
 /** `gape` (default 0, off): prey past the big-body threshold (szE ~2.5) are shielded from attack by a fraction `gape` (too large to swallow) unless the attacker is itself big. */
 /** `facultative` (default 0, off): a body-forming lineage is colonial only while the big-body pool pays more than the colony costs (fraction u of the time = sigmoid of that margin / facultative); otherwise it lives as single cells. Colony cost, diffusion relief and pool share all scale with u. */
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
-type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
-const TRAITS: (keyof Tr)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
+type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number; sx?: number };
+const TRAITS: (keyof Omit<Tr, 'sx'>)[] = ['auto', 'chemo', 'het', 'pred', 'par', 'ox', 'cmp', 'mc', 'mot', 'def'];
 interface Sp extends Tr { big: number; nf: number; mcE: number; ex: number; szE: number; id: number; parent: number; born: number; sym: number; depth: number; pop: Float32Array; w: Float32Array; alive: boolean; tot: number; kind: string }
 export interface TolEvent { t: number; what: string; id: number; }
 export interface TolResult {
@@ -89,7 +90,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         const tf = Math.exp(-(((T - x.tOpt) / x.tW) ** 2));
         const epg = Math.min(0.9, 1.1 * x.cmp * x.ox * O);
         const mcE = x.mcE * u;
-        const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + TUNE.mcCost * 0.02 * mcE * (1 + x.size * 0.2) + TUNE.diffLimit * Math.max(0, x.size - TUNE.diffFrom) ** 2 * (1 - Math.min(1, mcE)) + TUNE.sizeSelect * Math.exp(-x.szE) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
+        const cost = 0.02 + TUNE.genecost * x.gl * x.gl * (1 - epg) + 0.006 * x.size + 0.02 * x.mot + 0.025 * x.def + TUNE.mcCost * 0.02 * mcE * (1 + x.size * 0.2) + TUNE.diffLimit * Math.max(0, x.size - TUNE.diffFrom) ** 2 * (1 - Math.min(1, mcE)) + TUNE.sizeSelect * Math.exp(-x.szE) + TUNE.sexCost * (x.sx ?? 0) + 0.01 * x.cmp + 0.015 * x.pred * (1 + 0.1 * x.size) + 0.015 * x.par + over;
         const tox = 0.06 * O * (1 - Math.min(1, x.ox * 1.4)) * (x.cmp > 0.3 ? 0.6 : 1);
         eIn[i] = Math.min(1.2, e * tf * 0.9); mortA[i] = cost + tox + 0.01; gainA[i] = 0;
         if (x.auto > 0.05) { autoProd += x.auto * ex * x.pop[s]! * eIn[i]!; }
@@ -136,15 +137,19 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
       const tr: Tr = { auto: best.auto, chemo: best.chemo, het: best.het, pred: best.pred, par: best.par, ox: best.ox, cmp: best.cmp, mc: inject.mc < 0 ? best.mc : inject.mc, mot: best.mot, def: best.def, size: best.size, niche: nic, tOpt: best.tOpt, tW: best.tW, gl: best.gl }; let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (best.pop[s]! > bp) { bp = best.pop[s]!; bs = s; }
         const d = make(tr, best.id, t, best.sym, best.depth + 1, 'inj'); if (d) { let fp = 0; for (let q = 0; q < S; q++) { const sh = best.pop[q]! * 0.03; d.pop[q] = sh; best.pop[q] = best.pop[q]! - sh * 0.5; fp += sh; } d.tot = fp; injId = d.id; injFrom = best.id; injTot0 = fp; void bs; } } }
     // mutation: daughters
-    for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue;
+    for (let i = 0; i < sp.length; i++) { const x = sp[i]; if (!x || !x.alive) continue; if (r() > env.mu * Math.min(x.tot, 12) / 12 * 0.3) continue; let kindSex = false;
       const tr: Tr = { auto: x.auto, chemo: x.chemo, het: x.het, pred: x.pred, par: x.par, ox: x.ox, cmp: x.cmp, mc: x.mc, mot: x.mot, def: x.def, size: x.size, niche: x.niche, tOpt: x.tOpt, tW: x.tW, gl: x.gl };
       for (const k of TRAITS) if (r() < 0.3) tr[k] = clamp(tr[k] + gauss(r) * (r() < 0.06 ? 0.4 : 0.1));
       if (r() < 0.3) tr.size = clamp(tr.size + gauss(r) * 0.5, 0, 10); if (r() < 0.4) tr.niche = clamp(tr.niche + gauss(r) * 0.12); if (r() < 0.3) tr.tOpt = clamp(tr.tOpt + gauss(r) * 0.1); if (r() < 0.2) tr.tW = clamp(tr.tW + gauss(r) * 0.08, 0.1, 0.7);
       if (r() < 0.15) tr.gl = clamp(tr.gl + (r() < 0.65 ? 0.4 : -0.3), 0.5, 7);
+      if (TUNE.sex && x.cmp > 0.5) {
+        tr.sx = clamp((x.sx ?? 0) + (r() < 0.15 ? Math.abs(gauss(r)) * 0.25 - (r() < 0.3 ? 0.15 : 0) : 0));
+        if (r() < tr.sx) { const mates = sp.filter(y => y && y.alive && y !== x && y.cmp > 0.5 && Math.abs(y.niche - x.niche) < 0.2 && y.pop.some((v, q) => v > 0.1 && x.pop[q]! > 0.1)); const m = mates.length ? mates[(r() * mates.length) | 0]! : null; if (m) { const mix = tr as unknown as Record<string, number>, mm = m as unknown as Record<string, number>; for (const k of [...TRAITS, 'size', 'niche', 'tOpt', 'tW', 'gl'] as string[]) if (r() < 0.5) mix[k] = mm[k]!; kindSex = true; } }
+      }
       if (env.kill === 'pred') tr.pred = 0; if (env.kill === 'par') tr.par = 0;
       if (tr.mc > 0.2 && tr.cmp < 0.3) tr.mc = 0.2; // multicellular coordination needs compartments
       let bs = 0, bp = 0; for (let s = 0; s < S; s++) if (x.pop[s]! > bp) { bp = x.pop[s]!; bs = s; }
-      const d = make(tr, x.id, t, x.sym, x.depth + 1, 'mut'); if (!d) continue; const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; x.pop[bs] = x.pop[bs]! - fp * 0.5; spec++; if (lateStart) specLate++;
+      const d = make(tr, x.id, t, x.sym, x.depth + 1, kindSex ? 'sex' : 'mut'); if (!d) continue; const fp = Math.max(0.03, bp * 0.03); d.pop[bs] = fp; d.tot = fp; x.pop[bs] = x.pop[bs]! - fp * 0.5; spec++; if (lateStart) specLate++;
       if (d.auto > 0.4 && !mark.has('auto')) ev(t, 'photosynthesis', d.id); if (d.pred > 0.4) ev(t, 'predator', d.id); if (d.par > 0.4) ev(t, 'parasite', d.id); if (d.mc > 0.4 && d.cmp > 0.4) ev(t, 'multicellular', d.id); if (d.size > 3 && d.mot > 0.4) ev(t, 'large motile', d.id); }
     // horizontal transfer: a trait copied between neighbours in a site
     if (r() < env.hgt * 10) { const s = (r() * S) | 0; const here = sp.filter(x => x && x.alive && x.pop[s]! > 0.1); if (here.length > 1) { const a = here[(r() * here.length) | 0]!, b = here[(r() * here.length) | 0]!; if (a !== b) { const k = TRAITS[(r() * TRAITS.length) | 0]!; if (b[k] > a[k] + 0.2) { const tr: Tr = { ...a }; tr[k] = b[k]; const d = make(tr, a.id, t, a.sym, a.depth + 1, 'hgt'); if (d) { d.pop[s] = 0.05; d.tot = 0.05; ev(t, 'transfer', d.id); } } } } }
@@ -182,7 +187,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
     productivity: +(prodSum / Math.max(1, epochs * 0.34) / S).toFixed(3), predationShare: +(predLoss / Math.max(1e-9, predLoss + otherLoss)).toFixed(3), parasiteLoad: +(parBio / Math.max(1e-9, totBio)).toFixed(3),
     cycleCV: +(mean ? sd / mean : 0).toFixed(3), novelty: +(specLate / Math.max(1, epochs * 0.34) * 100).toFixed(2), seasonAmp: env.seasonAmp, seasonPredictability: +(1 - env.seasonNoise).toFixed(2), patchiness: env.patch, disturbance: env.disturb,
   };
-  const roster = keepRoster ? live.sort((a, b) => b.tot - a.tot).slice(0, 40).map(x => ({ id: x.id, parent: x.parent, born: x.born, kind: x.kind, depth: x.depth, sym: x.sym, pop: +x.tot.toFixed(2), tl: +(tl.get(sp.indexOf(x)) ?? 1).toFixed(2), C: +cOf(x).toFixed(2),
+  const roster = keepRoster ? live.sort((a, b) => b.tot - a.tot).slice(0, 40).map(x => ({ id: x.id, parent: x.parent, born: x.born, kind: x.kind, depth: x.depth, sym: x.sym, sx: +(x.sx ?? 0).toFixed(2), pop: +x.tot.toFixed(2), tl: +(tl.get(sp.indexOf(x)) ?? 1).toFixed(2), C: +cOf(x).toFixed(2),
     auto: +x.auto.toFixed(2), chemo: +x.chemo.toFixed(2), het: +x.het.toFixed(2), pred: +x.pred.toFixed(2), par: +x.par.toFixed(2), ox: +x.ox.toFixed(2), cmp: +x.cmp.toFixed(2), mc: +x.mc.toFixed(2), mot: +x.mot.toFixed(2), def: +x.def.toFixed(2), size: +x.size.toFixed(1), gl: +x.gl.toFixed(1) })) : [];
   let injected: TolResult['injected']; if (injId >= 0) { const kin = new Set([injId]); let grew = true; while (grew) { grew = false; for (const x of sp) if (x && !kin.has(x.id) && kin.has(x.parent)) { kin.add(x.id); grew = true; } } let tot = 0; for (const x of sp) if (x && x.alive && kin.has(x.id)) tot += x.tot; injected = { id: injId, from: injFrom, tot0: injTot0, totEnd: tot }; }
   return { env, seed, epochs, score: +score.toFixed(4), parts, pressure, events, series, roster, injected };
