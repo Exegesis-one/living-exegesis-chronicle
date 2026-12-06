@@ -48,7 +48,7 @@ export function imitate(p: NativePerson, others: NativePerson[], roll: number) {
   if (MODEL.RECALL > 0 && m.Y.length < MODEL.RECALL) { // she hears how past years went (the readings and what came of them, not what to conclude) and tests her hypotheses on that as on her own
     const b = best.causal!, rows: number[][] = [], ys: number[] = [];
     for (let t = Math.max(0, b.Y.length - MODEL.RECALL); t < b.Y.length; t++) { const row = m.att.map(a => { const k = b.att.indexOf(a); return k < 0 ? NaN : b.X[t]![k]!; }); if (row.every(Number.isFinite)) { rows.push(row); ys.push(b.Y[t]!); } }
-    if (rows.length > m.Y.length) { m.X = rows; m.Y = ys; }
+    if (rows.length > m.Y.length) { const cur = m.X.length === m.Y.length + 1 ? m.X[m.X.length - 1] : undefined; m.X = cur ? [...rows, cur] : rows; m.Y = ys; } // the reading of the year in progress stays, so the record keeps its shape
   }
   m.hint = ls.map(l => ({ ...l, ...(l.gate ? { gate: { ...l.gate } } : {}) })); MODEL.STATS.copied++;
 }
