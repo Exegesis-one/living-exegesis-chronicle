@@ -403,3 +403,13 @@ Each person-year with a held model is classed by whether her strongest link poin
 | recall 12 | 2943 | 507 | 85% | 21 | 22.7 |
 
 Held models are real causes far above chance (81-85% against 32%): the people find the web's actual drivers from unlabelled readings and their own years, and shared records do not spread false models (85% with recall, no worse). Recall multiplied the person-years with a model by 3.5 with the same hunger deaths and similar population. The earlier worry of a monoculture of wrong models is not borne out. "Upstream" is a coarse test (it does not say the right lag or gate); gated links are still never held.
+
+## Longer shared records make conditional links reachable (`RECALL=24`, cut 0.5/0.9, three finished worlds of four)
+
+| seed | final pop | fits | held a link | person-years with a gated link | held top link upstream / unrelated |
+|---|---|---|---|---|---|
+| 101 | 10 | 876 | 756 | 2 | 649 / 122 |
+| 102 | 24 | 1214 | 1121 | 25 | 1145 / 11 |
+| 103 | 33 | 1835 | 1605 | 377 | 1568 / 68 |
+
+Gated links ("A drives B only when C is high") were never held in any earlier run. With elders handing on up to 24 years of record, they are held in all three worlds (2, 25 and 377 person-years), the share of person-years holding any model is 86-91%, and the held top link is a real cause 85-99% of the time (chance 32%). So the conditional structure of the web is learnable once records accumulate across generations: individual lives are too short for it, culture (a handed-on record) is not. Open: whether holding a gated link changes outcomes (hunger deaths, preparation) was not measured here; world 103 holds the most gated links and has the largest population (33).
