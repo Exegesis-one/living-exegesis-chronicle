@@ -337,3 +337,12 @@ With the cache sized to the famine (cache cap 12, transfer per step 6 via `SURPL
 | not prepared | 1182 | 77 | 6.5% |
 
 Rate ratio about 2.7 (if the rates were equal 8 deaths would be expected among the prepared; observed 3, p about 0.04 by a Poisson count). Seven seeds, one setting, small counts, and preparers may differ from non-preparers in other ways (older, better placed), so this is suggestive, not shown. It is the first setting where foresight has a measurable payoff. Costs: the harsh setting shrinks worlds (final populations 2-23; seed 104 did not finish), and the sizes of the cache, transfer and draw are posits matched to the famine size, i.e. conditions scaffolded to make saving possible, not outcomes. The worlds are now on the edge of collapse, so the next step is to find the milder cut at which worlds persist and foresight still pays.
+
+## Milder yield cut: worlds persist and foresight still pays (seeds 101-105, 4 worlds finished per arm; cache 12, transfer x24, draw 4, care on)
+
+| yield cut (lean, famine) | mean final population | prepared: famine exposures, hunger deaths | not prepared |
+|---|---|---|---|
+| 0.5, 0.9 | 20.2 | 79, 0 | 990, 45 (4.5%) |
+| 0.65, 1.0 | 16.8 | 58, 1 | 887, 38 (4.3%) |
+
+Pooled, the prepared die of hunger at 1/137 (0.7%) against 83/1877 (4.4%) for the unprepared: if the rates were equal about 6 deaths would be expected among the prepared, and 1 was seen (Poisson p about 0.02). Together with the previous section, foresight now pays in 15 worlds across three cut levels, and the milder cuts keep populations near 17-20 instead of 2-23. Caveats unchanged: the prepared may be older or better placed (selection), counts are small, the sizes of cache, transfer and draw are scaffolds matched to the famine, and one world per arm failed to finish (a recorded failure, not excluded). Next: check whether preparers differ at the start (age, store, site), then rerun the whole chain from scratch with these as the default-on settings for a bake candidate.
