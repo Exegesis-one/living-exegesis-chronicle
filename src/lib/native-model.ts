@@ -6,7 +6,7 @@ import type { NativePerson } from './native-civilization';
 
 export interface Link { i: number; lag: number; gate?: { j: number; high: boolean } }
 export interface Mind { att: number[]; X: number[][]; Y: number[]; links: Link[]; hint?: Link[]; took?: number }
-export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, RECALL: 0, STATS: { fits: 0, gated: 0, copied: 0, held: 0 } };
+export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, RECALL: 0, STATS: { fits: 0, gated: 0, copied: 0, held: 0, byLen: {} as Record<number, [number, number]> } };
 declare module './native-civilization' { interface NativePerson { causal?: Mind | undefined } }
 
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1), sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
@@ -30,7 +30,7 @@ export function learn(p: NativePerson, felt: number) {
   const cand: Link[] = []; for (const i of m.att) for (const lag of [0, 1, 2]) { cand.push({ i, lag }); for (const j of m.att) if (j !== i) for (const high of [true, false]) cand.push({ i, lag, gate: { j, high } }); }
   for (const h of m.hint ?? []) if (m.att.includes(h.i) && (!h.gate || m.att.includes(h.gate.j)) && !cand.some(c => c.i === h.i && c.lag === h.lag && c.gate?.j === h.gate?.j && c.gate?.high === h.gate?.high)) cand.push(h);
   const scored = cand.map(l => { const med = l.gate ? medianOf(m, l.gate.j, l.lag) : undefined, { xs, ys } = pairs(m, l, m.Y.length, med); if (xs.length < MODEL.MINN) return undefined; const { r } = slope(xs, ys); return { l, score: Math.abs(r) * Math.sqrt(xs.length - 2) - (l.gate ? 1.0 : 0) }; }).filter((x): x is { l: Link; score: number } => !!x && x.score > 2).sort((a, b) => b.score - a.score);
-  m.links = scored.slice(0, MODEL.KEEP).map(x => x.l); if (m.links.some(l => l.gate)) MODEL.STATS.gated++; if (m.links.length) MODEL.STATS.held++;
+  m.links = scored.slice(0, MODEL.KEEP).map(x => x.l); { const b = (MODEL.STATS.byLen[m.Y.length] ??= [0, 0]); b[0]++; if (m.links.length) b[1]++; } if (m.links.some(l => l.gate)) MODEL.STATS.gated++; if (m.links.length) MODEL.STATS.held++;
 }
 
 /** What her held links lead her to expect of the coming year, set against the years she has lived (undefined if she holds nothing). */
