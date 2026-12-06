@@ -281,3 +281,7 @@ Best so far: 4/12, with the highest multicellularity (0.37). The three ingredien
 | gape 0.9 + pool supply 1.0 | 6/24 | 1.42 | 0.33 | 9.9 |
 
 The 4/12 result holds (8/24, one run in three) and eukaryotes stay near 10. A gape of 0.97 is worse (a total refuge removes the pressure that pushes lineages toward bodies); a richer pool is no better. This is the first setting that gives multicellular lineages at a stable rate without an injection. Still a minority of runs, and the setting is tuned to this model, so it is a scaffold: next, hold it fixed and climb to the next rung, with a from-scratch rerun at each step.
+
+## Mitochondria rung check (`scripts/tree-mito.ts`; best multicellular setting, 24 natural runs)
+
+8/24 runs with a multicellular lineage (same as before). Of 26 multicellular lineages alive at the end, 22 (85%) carry an endosymbiont (sym >= 1); of 242 eukaryote lineages, 240 (99%) do. So the mitochondrion rung is passed: eukaryotes here essentially always descend from an endosymbiosis, and the bodies sit on top of it. Caveat: the fact that nearly every eukaryote carries one means it is close to a precondition of the model's eukaryote definition (cmp > 0.5) rather than an independent finding; the sharper test is whether eukaryotes without an endosymbiont can persist (an ablation with `esym` 0).
