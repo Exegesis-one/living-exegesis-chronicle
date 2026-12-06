@@ -6,7 +6,7 @@ import type { NativePerson } from './native-civilization';
 
 export interface Link { i: number; lag: number; gate?: { j: number; high: boolean } }
 export interface Mind { att: number[]; X: number[][]; Y: number[]; links: Link[]; hint?: Link[]; took?: number }
-export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, STATS: { fits: 0, gated: 0, copied: 0, held: 0 } };
+export const MODEL = { on: false, ATTEND: 4, MINN: 6, KEEP: 3, MAXH: 24, LOOK: 0.3, NEED: 0.3, MARGIN: 0.5, RECALL: 0, STATS: { fits: 0, gated: 0, copied: 0, held: 0 } };
 declare module './native-civilization' { interface NativePerson { causal?: Mind | undefined } }
 
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1), sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
@@ -45,5 +45,10 @@ export function ready(p: NativePerson): 'lean' | 'glut' | undefined {
 export function imitate(p: NativePerson, others: NativePerson[], roll: number) {
   const m = p.causal; if (!m || roll >= MODEL.LOOK) return; const best = others.filter(q => q !== p && q.causal?.links.length).sort((a, b) => (b.store ?? 0) - (a.store ?? 0))[0]; if (!best || (best.store ?? 0) <= (p.store ?? 0)) return;
   const ls = best.causal!.links, i = ls[0]!.i; if (!m.att.includes(i)) { m.att[m.att.length - 1] = i; m.X.length = 0; m.Y.length = 0; m.links = []; } // a new thing to watch starts her record afresh
+  if (MODEL.RECALL > 0 && m.Y.length < MODEL.RECALL) { // she hears how past years went (the readings and what came of them, not what to conclude) and tests her hypotheses on that as on her own
+    const b = best.causal!, rows: number[][] = [], ys: number[] = [];
+    for (let t = Math.max(0, b.Y.length - MODEL.RECALL); t < b.Y.length; t++) { const row = m.att.map(a => { const k = b.att.indexOf(a); return k < 0 ? NaN : b.X[t]![k]!; }); if (row.every(Number.isFinite)) { rows.push(row); ys.push(b.Y[t]!); } }
+    if (rows.length > m.Y.length) { m.X = rows; m.Y = ys; }
+  }
   m.hint = ls.map(l => ({ ...l, ...(l.gate ? { gate: { ...l.gate } } : {}) })); MODEL.STATS.copied++;
 }
