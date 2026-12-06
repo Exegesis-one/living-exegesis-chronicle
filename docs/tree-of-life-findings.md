@@ -258,3 +258,16 @@ A body-forming lineage is colonial only while the big-body pool pays more than t
 | facultative 0.01, from 3.0 | 0/12 | 9.0 | 0.72 |
 
 Result: the facultative stage repairs the eukaryote cost (8.8 to about 11) but does not raise multicellularity (1/12). Cheap colony form removes the penalty without creating a reason to commit to the body. Negative for the robust-multicellularity goal. Eight arms across the diffusion limit, size selection and facultative form now agree: the gap is in what a body *gains*, not what a single cell loses.
+
+## Gape limit: a benefit only bodies can reach (switch `TUNE.gape`, default off; 2 candidates x 6 seeds, natural runs)
+
+Prey past the big-body threshold are shielded from attack by a fraction `gape` unless the attacker is itself big.
+
+| arm | runs with a multicellular lineage | max mc | eukaryotes | score |
+|---|---|---|---|---|
+| gape 0.5 + limit 0.05 from 1.5 | 0/12 | 0.16 | 11.2 | 0.70 |
+| gape 0.9 + limit 0.05 from 1.5 | 2/12 | 0.22 | 8.9 | 0.69 |
+| gape 0.9 + facultative 0.01 + limit | **4/12** | **0.37** | 9.8 | 0.72 |
+| gape 0.9, no limit, no pool | 0/12 | 0.15 | 18.9 | 0.77 |
+
+Best so far: 4/12, with the highest multicellularity (0.37). The three ingredients stack (pressure on single cells, a prize only bodies reach, a cheap facultative route); none works alone (the last arm: 0/12, and it has the most eukaryotes, 18.9). Still not robust. Next: stronger gape/pool prize with facultative form; more seeds on the best arm to see whether 4/12 holds.
