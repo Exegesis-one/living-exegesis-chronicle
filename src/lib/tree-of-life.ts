@@ -18,7 +18,8 @@ export const DEFAULT_ENV: TolEnv = { light: 1.2, vent: 0.8, supply: 0.5, patch: 
 /** `sizeSelect` (default 0, off): small bodies are removed at a rate `sizeSelect * exp(-effective size)` (grazing, sedimentation, filtering by things not modelled), as in the experiments that select yeast clusters for settling speed. */
 /** `diffLimit` (default 0, off): a single cell's upkeep rises steeply with size past ~1.5 (surface to volume: a cell cannot feed a large interior by diffusion); a multicellular body, with internal transport, is spared in proportion to its multicellularity. */
 /** `bigNiche` (default 0, off): a resource pool of `bigSupply` per patch that only large bodies (effective size past ~2.5) can use; shared among them only. */
-export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0, facultative: 0 };
+export const TUNE = { genecost: 0.025, mcUptake: 0, mcCost: 1, bigNiche: 0, bigSupply: 0.6, diffLimit: 0, diffFrom: 1.5, sizeSelect: 0, facultative: 0, gape: 0 };
+/** `gape` (default 0, off): prey past the big-body threshold (szE ~2.5) are shielded from attack by a fraction `gape` (too large to swallow) unless the attacker is itself big. */
 /** `facultative` (default 0, off): a body-forming lineage is colonial only while the big-body pool pays more than the colony costs (fraction u of the time = sigmoid of that margin / facultative); otherwise it lives as single cells. Colony cost, diffusion relief and pool share all scale with u. */
 const GRID = 8, S = GRID * GRID, B = 8, MAXSP = 90, EPS = 0.003;
 type Tr = { auto: number; chemo: number; het: number; pred: number; par: number; ox: number; cmp: number; mc: number; mot: number; def: number; size: number; niche: number; tOpt: number; tW: number; gl: number };
@@ -102,7 +103,7 @@ export function runTree(env: TolEnv, seed: number, epochs = 2400, keepRoster = f
         let tot = 0; const a = scratch; a.length = act.length;
         for (let k = 0; k < act.length; k++) { if (act[k] === i) continue; const y = sp[act[k]!]!; const ys = y.szE;
           a[k] = 0;
-          const dp = (sz - ys - 1.5) / 1.4, dq = (sz - ys + 3) / 1.6; if (x.pred > x.par && sz - ys < 0.7) continue; const wd = 1 - 0.85 * y.def;
+          const dp = (sz - ys - 1.5) / 1.4, dq = (sz - ys + 3) / 1.6; if (x.pred > x.par && sz - ys < 0.7) continue; const wd = (1 - 0.85 * y.def) * (1 - TUNE.gape * y.big * (1 - x.big));
           a[k] = (x.pred * (0.5 + 0.8 * x.mot) * 2.2 * Math.exp(-dp * dp) + x.par * 0.5 * Math.exp(-dq * dq)) * wd * y.pop[s]!; tot += a[k]!; }
         if (tot <= 1e-6) continue;
         const f = Math.min(0.6, tot / (1 + 2.5 * tot)); // per-capita intake
