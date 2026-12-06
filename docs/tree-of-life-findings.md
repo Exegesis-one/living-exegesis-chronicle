@@ -469,15 +469,19 @@ Populations reach 29-64, and hunger deaths are zero in every world (deaths all a
 
 Result at `CAPSCALE=3`, 90,000 ticks: three of four bakes did not finish inside the 50-minute limit (the arms that hold models are slower), so no pair. The one that finished (blind, seed 101) reached 908 people ever born, a final population of 29 and no hunger deaths in 90,000 ticks (873 deaths of age, 5 wounds). So a longer run did not make hunger return at triple capacity; the population plateaus near 30 for a reason other than food (births, mating or site limits are the next suspects). Conclusion of this stretch: scarcity as the thing that limits population and so makes strategy matter has not been made to hold at a size where it can be measured; it needs a density-dependent limit that does not depend on a fixed capacity.
 
-## Cross-check against Tony's checkpoint branch (`origin/work/tree-rung-checkpoints`; `scripts/tree-crossenv.ts`; scaffold as before, 2400 epochs, 24 from-scratch runs per row)
+## Cross-check against Tony's checkpoint branch (`origin/work/tree-rung-checkpoints`; `scripts/tree-crossenv.ts`; scaffold as before, 24 from-scratch runs per row, seeds 53001-53024 unless noted)
 
-His branch ran the scaffold in a single hand-set environment on seeds 53001-53024 and found a qualifying multicellular lineage in 1/24 at epoch 1600 and 2/24 at 4000 (rule: tot > 0.3, cmp > 0.4, mc > 0.4). Here the same scaffold, on this branch's engine, with both counting rules ("any" = any live lineage with cmp > 0.4 and mc > 0.4, as in my earlier tables; "tot 0.3" = his rule):
+His branch ran the scaffold in one hand-set environment and found a qualifying multicellular lineage (tot > 0.3, cmp > 0.4, mc > 0.4) in 1/24 at epoch 1600 and 2/24 at 4000. The same scaffold on this branch's engine, counting any live lineage with cmp > 0.4 and mc > 0.4 ("any") and with his abundance rule added ("tot"; the roster field is `pop`):
 
-| environment | seeds | any-abundance rule | tot > 0.3 rule | eukaryotes |
+| environment | epochs | runs with a body, any | runs with a body, tot > 0.3 | eukaryotes |
 |---|---|---|---|---|
-| his (hand-set) | 53001-53024 | 1/24 (seed 53007, 3 lineages) | 0/24 | 3.7 |
-| my candidate 0 | 53001-53024 | 3/24 | 0/24 | 16.2 |
-| my candidate 1 | 53001-53024 | 7/24 | 0/24 | 10.6 |
-| my candidate 0 | 50001-50024 | 0/24 | 0/24 | 9.0 |
+| his (hand-set) | 2400 | 1/24 | 1/24 | 3.7 |
+| his (hand-set) | 4000 | 2/24 (seeds 53007: 7 lineages, 53016: 3) | 2/24 | 6.0 |
+| my candidate 0 | 2400 | 3/24 | 3/24 | 16.2 |
+| my candidate 1 | 2400 | 7/24 | 7/24 | 10.6 |
+| my candidate 1 | 4000 | 9/24 | 9/24 | 14.8 |
+| my candidate 0, seeds 50001-50024 | 2400 | 0/24 | 0/24 | 9.0 |
 
-Reading: (1) this engine reproduces his result in his environment, down to the one seed (53007) and its count of 3 at epoch 2400, so the engines agree. (2) The earlier 8/24 must not be read as a general rate. It came from the two candidate environments on one seed set (50000 + 19 i), and candidate 0 alone gives 0/24 on one seed block and 3/24 on another; candidate 1 gives 7/24 on his seeds. (3) Under his stricter abundance rule no run in any environment qualifies at 2400 epochs: the bodies exist but stay rare (below 0.3 of the community), so what the scaffold shows is a recurrent rare event, not an established transition. His 4000-epoch result (7 qualifying lineages from one family in seed 53007) is the only abundance-level case I have seen, and it is one seed. Status of the rung changes from "8/24, candidate" to "scaffold is environment- and seed-sensitive; rare bodies appear in some environments; persistence at abundance seen once". The scaffold stays a hypothesis about conditions, not a pass.
+Correction: an earlier version of this table had a tot column of all zeros. That was a bug (the script read a field that does not exist, so every comparison was false); it led me to say bodies "stay rare". They do not: the two counting rules agree in every row, and the lineages are abundant (candidate 1 at 4000 epochs: 9 seeds, top lineage abundances 18 to 507, up to 20 qualifying lineages in one seed).
+
+What stands: (1) this engine reproduces his result in his environment exactly (seeds 53007 and 53016 with 7 and 3 lineages at 4000), so the engines agree. (2) The scaffold is environment-sensitive: 2/24 in his, 9/24 in candidate 1, 0-3/24 in candidate 0 depending on the seed block. (3) Persistence grows with time in the environments where bodies appear: candidate 1 goes from 7/24 at 2400 to 9/24 at 4000, his from 1/24 to 2/24, and no seed that had a body at 2400 lost it in his environment. The earlier "8/24" was a mix of two environments on one seed set; the honest statement is that bodies arise and persist in a minority of runs, at a rate set by the environment (about 8% to 38% in the three environments tried). Status stays a scaffold hypothesis, not a pass. Open: what environments such as candidate 1 share that his lacks (candidate 1 also has three times the eukaryotes).
