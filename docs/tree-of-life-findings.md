@@ -499,3 +499,10 @@ What stands: (1) this engine reproduces his result in his environment exactly (s
 | oxygen sink, dispersal | 4/24 | 10 | 4.8 |
 
 No single group reproduces candidate 1 (7/24 at the same seeds); four groups each add two to four runs (energy, disturbance, mutation and endosymbiosis, gases) and the season group adds none. The effects look additive rather than one switch. Disturbance and mutation rate are the plausible levers for a mechanism reason: disturbance removes the incumbent and opens empty niches (the invasion probe showed bodies need an empty niche), and mutation supplies the innovations. Next: combine the three most effective groups (energy, disturbance, mutation) and check that moving all of them gives about 7/24.
+
+| combined | runs with a body | body lineages | eukaryotes |
+|---|---|---|---|
+| all groups moved (check: should equal candidate 1) | 7/24 | 28 | 10.6 |
+| energy + disturbance + mutation/endosymbiosis together (six parameters) | **9/24** | **67** | **15.9** |
+
+The check passes (moving everything gives 7/24, as candidate 1 did). The three effective groups together do better than candidate 1 itself (9/24, 67 body lineages, 15.9 eukaryotes against 10.6): the other parameters (space, season, gases) are not needed and the season group even looks harmful alone. Condition for bodies in this model, in plain terms: plenty of energy, frequent disturbance that clears the incumbent, and a high supply of new variation and endosymbiosis. A world without them (Tony's hand-set environment) gives bodies about one run in twenty. This is a condition, not an outcome: it says what the environment must offer for the scaffold to work, which is the kind of finding the ladder is for. Not yet done: a from-scratch search around these six parameters (the original candidate search did not know about them), and the same swap on candidate 0, which behaves differently on different seed blocks.
