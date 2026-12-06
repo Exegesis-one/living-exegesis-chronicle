@@ -212,3 +212,13 @@ Growth of the founded lineage; relative to the exact clone in brackets.
 | 0.1 | 18.4 (median 15.2) | 2.6 [0.14] (median 0) | 2.7 [0.14] (median 0.01) |
 
 At limit 0.05 a multicellular body at mc 0.4 beats the clone (median 13.4 against 4.7) and mc 0.9 matches it. At 0 and 0.1 it loses. So there is a window: too weak a limit and size is free, too strong and bodies cannot grow. The mean at 0.05 is skewed by a few large lineages, so the median is the safer figure. A real but narrow effect; the limit is a physical constant the substrate should fix, not a dial to tune per run. Next: a full natural run (no injection) with the limit and the big pool, counting multicellular lineages alive at the end, since that is the original stall.
+
+## End-to-end: natural runs from scratch, multicellular lineages alive at the end (2 candidates x 6 seeds)
+
+| arm | runs with a multicellular lineage | max mc | eukaryotes | score |
+|---|---|---|---|---|
+| as is | 0/12 | 0.13 | 13.8 | 0.75 |
+| diffusion limit 0.05 | 0/12 | 0.14 | 8.5 | 0.69 |
+| limit 0.05 + big pool | 2/12 | 0.23 | 8.8 | 0.72 |
+
+The first multicellular lineages that persist without injection appear, in 2 of 12 runs, with both the limit and the big-body pool. It is not robust, and the limit costs the earlier rung: eukaryote counts fall by a third (the limit also penalises large single-celled eukaryotes). Next: size-dependent selection (running in the invasion probe), and a limit that bites only past eukaryote size.
