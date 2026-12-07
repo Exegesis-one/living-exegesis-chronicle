@@ -14,8 +14,8 @@ import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteThing } from './native-things';
 import { kindsNear } from './native-nearby';
 
-export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3, CARRY: 0.02, HANDLE: 0.1 };
-export type UseKind = 'cord' | 'pole' | 'vessel' | 'blade' | 'cover' | 'hide' | 'resin' | 'venom' | 'dye';
+export const USES = { on: false, FIND: 0.012, WATCH: 0.004, TEACH: 0.06, PRACTICE: 3, MIN: 0.3, /** Default off: a plant whose seed pods carry hair (a furred dry fruit) or whose threads are fibrous gives spinnable thread, a soft binding that cord is not. */ THREAD: false, CARRY: 0.02, HANDLE: 0.1 };
+export type UseKind = 'cord' | 'pole' | 'vessel' | 'blade' | 'cover' | 'hide' | 'resin' | 'venom' | 'dye' | 'thread';
 export type Trait4 = 'hold' | 'reach' | 'edge' | 'bind';
 export type Want = 'draw' | 'gather' | 'hunt' | 'prepare' | 'mend' | 'ward';
 /** What each use is for (the want it answers), the qualities a piece of it has (posit), and the generic material it stands for in building. */
@@ -29,6 +29,7 @@ export const USE: Record<UseKind, { wants: Want[]; q: Record<Trait4, number>; bu
   resin: { wants: ['mend', 'draw'], q: { hold: 0.5, reach: 0.05, edge: 0.05, bind: 0.9 }, builds: 'clay' },
   venom: { wants: ['hunt', 'ward'], q: { hold: 0.05, reach: 0.4, edge: 0.9, bind: 0.05 } },
   dye: { wants: [], q: { hold: 0, reach: 0, edge: 0, bind: 0 } },
+  thread: { wants: ['mend', 'draw'], q: { hold: 0.5, reach: 0.05, edge: 0.02, bind: 0.8 }, builds: 'fibre' },
 };
 /** The living kinds at a place (all roles), by their place in the tree. */
 const presentAt = (w: NativeCivilization, siteId: string, niche: 'harvester' | 'ingestor') => kindsNear(w, siteId).filter(id => w.descent.radiation.nodes.find(n => n.id === id)?.niche === niche);
@@ -40,6 +41,7 @@ export function affordancesOf(ph: Phenotype): Afford[] {
   const s = ph.s, maker = ph.niche === 'harvester', animal = ph.niche === 'ingestor', L = ph.length, out: Afford[] = [], add = (use: UseKind, v: number, part: string) => { if (v >= USES.MIN) out.push({ use, s: c01(v), part }); };
   if (maker) {
     add('cord', 0.5 * (s.support === 'fibrous' ? 1 : 0) + 0.3 * (s.organ === 'threads' ? 1 : 0) + 0.15 * (s.branching === 'forked' || s.branching === 'plumed' ? 1 : 0) + 0.15 * (s.cycle === 'many-year' || s.cycle === 'long-lived' ? 1 : 0), s.organ === 'threads' ? 'its threads' : 'its fibre');
+    if (USES.THREAD) add('thread', 0.6 * ((s.fruit === 'pod' || s.fruit === 'dry') && s.surface === 'furred' ? 1 : 0) + 0.25 * (s.support === 'fibrous' && s.organ === 'threads' ? 1 : 0) + 0.15 * (s.surface === 'furred' ? 1 : 0), (s.fruit === 'pod' || s.fruit === 'dry') && s.surface === 'furred' ? 'the hair of its seed pods' : 'its fine fibre');
     add('pole', (s.form === 'upright' ? 1 : s.form === 'climbing' ? 0.55 : 0) * (s.support === 'soft' ? 0.3 : 1) * c01(L / 2), 'its stem');
     add('vessel', 0.45 * (s.store === 'stem' ? 1 : 0) + 0.3 * (s.organ === 'lobes' ? 1 : 0) + 0.25 * (s.fruit === 'dry' || s.fruit === 'pod' ? 1 : 0) * c01(L / 0.3), s.store === 'stem' ? 'its hollowed stem' : 'its husks and pods');
     add('cover', 0.55 * (s.organ === 'sheets' ? 1 : s.organ === 'threads' ? 0.7 : 0) + 0.3 * (s.form === 'mat' || s.form === 'tufted' || s.form === 'creeping' ? 1 : 0) * c01(L / 0.2) + 0.15 * (s.support !== 'soft' ? 1 : 0), s.organ === 'sheets' ? 'its broad sheets' : 'its growth');
@@ -129,7 +131,7 @@ export function qualityOfToken(token: string, w?: NativeCivilization, siteId?: s
 /** The generic building materials the practices of a place stand for (so a roof can be of thatch where no grass grows, if a plant's sheets are kept for it). */
 export const buildsFrom = (w: NativeCivilization, siteId: string): string[] => [...new Set(usedAt(w, siteId).map(x => USE[x.use].builds).filter((x): x is string => !!x))];
 
-const SAY: Record<UseKind, string> = { cord: 'binding and mending', pole: 'poles for the hunt and the ward', vessel: 'holding and carrying', blade: 'cutting', cover: 'covering roofs and beds', hide: 'wrapping, carrying and keeping warm', resin: 'sealing and sticking', venom: 'tipping what is thrown', dye: 'staining' };
+const SAY: Record<UseKind, string> = { thread: 'spinning and mending', cord: 'binding and mending', pole: 'poles for the hunt and the ward', vessel: 'holding and carrying', blade: 'cutting', cover: 'covering roofs and beds', hide: 'wrapping, carrying and keeping warm', resin: 'sealing and sticking', venom: 'tipping what is thrown', dye: 'staining' };
 const HOW: Record<Use['how'], string> = { handling: 'while handling it for food', need: 'when the want of it was pressing', carried: 'by trying here what was known elsewhere', watched: 'from watching another beast do it' };
 export interface UseAccount { text: string; finder: string; siteId: string; tick: number; kept: boolean; ref: string }
 /** What a kind is used for where she lives (what she has seen kept, or been shown), and who first found it, in her words: told as a story of its finding. */

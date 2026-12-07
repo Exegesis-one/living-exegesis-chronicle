@@ -27,7 +27,7 @@ const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
 const jit = (w: NativeCivilization, p: NativePerson, k: string) => (hash(`${w.descent.seed}:${p.id}:pursuit:${k}`) % 1000) / 1000;
 const nameOf = (w: NativeCivilization, id?: string) => (id && by(w, id)?.name) || undefined;
 const FOR: Record<string, string> = { pole: 'reaching and poling across water', vessel: 'carrying water and what I gather without losing it', venom: 'the hunt, so that less has to be run down', hide: 'keeping the cold and wet off', cord: 'binding what would otherwise come apart', dye: 'marking what is mine and what is told', cover: 'a roof that does not let the rain in', blade: 'cutting clean where I now tear' };
-const DOING: Record<string, string> = { pole: 'a pole', vessel: 'vessels', venom: 'the poison', hide: 'hide', cord: 'cord', dye: 'dye', cover: 'covering', blade: 'blades' };
+const DOING: Record<string, string> = { pole: 'a pole', vessel: 'vessels', venom: 'the poison', hide: 'hide', cord: 'cord', thread: 'thread', dye: 'dye', cover: 'covering', blade: 'blades' };
 
 export function pursuitsOf(w: NativeCivilization, p: NativePerson, listener?: string): Pursuit[] {
   const out: Pursuit[] = [], lens = lensOf(w, p), mk = makeupOf(w, p), act = leadingAct(p.work, p.id);
