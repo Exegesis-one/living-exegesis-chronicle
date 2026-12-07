@@ -50,6 +50,7 @@ export interface Phenotype {
   /** Characters that changed from the parent (what makes this lineage distinct from its parent). */ novel: Char[];
   /** Colour names for this world's light, in order of hue index. */ palette: readonly string[];
   /** What its enzymes make: scent, taste, poison, nourishment (absent on the root). */ chem?: Chem | undefined;
+  /** Fibre qualities 0..1 of a maker, when FIBRE.on. */ fibre?: Fibre | undefined;
 }
 const PALETTE: Record<string, readonly string[]> = {
   'high-periodic': ['green', 'yellow', 'red', 'violet', 'brown'], 'steady-thermal': ['dark red', 'black', 'bronze', 'amber', 'rust'],
@@ -103,6 +104,9 @@ function allowed(ch: Char, st: string, c: Ctx): boolean {
 // can reach from the feedstock. What it smells of, how it tastes, whether it poisons and what colour it is are read from that mix.
 /** Default off, `SHARP`: how strongly the network favours its dominant compounds (cooperative kinetics: the rate an enzyme acts at rises faster than the amount of its substrate). 0 leaves the linear network, which fills a body with most of the world's compounds and so averages every property. */
 export const CHEMISTRY = { SHARP: 0 };
+/** Default off, `on`: a maker's fibre has a length, a strength and a softness, each read from its whole genome as the sum of its genes' weighted pushes on that quality, in units of what that many genes would give by chance (so one point change or one more copy of a locus moves it a little, and a new fibre grades from the old). */
+export const FIBRE = { on: false };
+export interface Fibre { length: number; strength: number; soft: number }
 const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as const;
 export interface Compound { i: number; /** How readily it links into long chains when worked (0..1): most compounds do not, a few do. A posit of this world's chemistry. */ chain: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
 const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
@@ -172,7 +176,8 @@ function grow(w: PhenotypeWorld, n: EcologicalNode, genes: G[], pp: Phenotype, g
   const win = Math.min(0.9, Math.max(0.02, 0.3 + 0.9 * timing + 0.3 * (n.repro?.provision ?? 0))), buoy = pav.fluidDensity === 'thin-gaseous' ? 0 : 0.25;
   const length = 0.0005 * Math.pow(10, (3.6 + buoy - 0.6 * t.mobility * (s.form === 'flying' ? 1.5 : 1)) * t.size) * (0.7 + 0.6 * u(sd, n.id, 'len'));
   const eaters = n.niche === 'ingestor', eyes = eaters ? Math.min(length < 0.01 ? 2 : length < 0.1 ? 4 : 8, Math.round(1 + 4 * t.sensing + 0.5 * dups(['sensing']))) : 0, limbs = eaters && s.form !== 'swimming' && s.form !== 'drifting' ? Math.min(12, 2 * (1 + Math.round(t.mobility * 2) + Math.floor(dups(['mobility', 'manipulation']) / 2))) : 0;
-  return { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem };
+  const fq = (q: string) => Math.max(0, Math.min(1, 0.5 + 0.2 * genes.reduce((a, g) => a + g.w * (u(sd, locusKey(g, genes), q, 77) * 2 - 1), 0) / Math.sqrt(Math.max(1e-9, genes.reduce((a, g) => a + g.w * g.w, 0) / 3)))), fibre = FIBRE.on && n.niche === 'harvester' ? { length: fq('fib:length'), strength: fq('fib:strength'), soft: fq('fib:soft') } : undefined;
+  return { id: n.id, niche: n.niche, s, window: win, length, eyes, limbs, novel, palette: pp.palette, chem, ...(fibre ? { fibre } : {}) };
 }
 const genesOf = (n: EcologicalNode): G[] => (n.genome as G[] | undefined) ?? (Object.keys(n.traits) as Fam[]).map(k => ({ id: `g:${k}:0`, family: k, w: n.traits[k], origin: 'ancestral' }));
 const CK = ['bitter', 'sweet', 'toxic', 'nutrient'] as const;
