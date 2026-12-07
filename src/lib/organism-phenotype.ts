@@ -101,6 +101,8 @@ function allowed(ch: Char, st: string, c: Ctx): boolean {
 // light they absorb, what they smell of), drawn from the world and tilted by its solvent. The environment supplies a few feedstock
 // compounds. Each locus is an enzyme that turns one compound into another; a lineage makes what its enzymes (at the weight of their genes)
 // can reach from the feedstock. What it smells of, how it tastes, whether it poisons and what colour it is are read from that mix.
+/** Default off, `SHARP`: how strongly the network favours its dominant compounds (cooperative kinetics: the rate an enzyme acts at rises faster than the amount of its substrate). 0 leaves the linear network, which fills a body with most of the world's compounds and so averages every property. */
+export const CHEMISTRY = { SHARP: 0 };
 const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as const;
 export interface Compound { i: number; /** How readily it links into long chains when worked (0..1): most compounds do not, a few do. A posit of this world's chemistry. */ chain: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
 const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
@@ -122,7 +124,7 @@ function chemistry(w: PhenotypeWorld, genes: readonly G[], maker: boolean): Chem
   const enz = [...dose].filter(([, d]) => d > 0.02).map(([key, d]) => { const a = Math.floor(u(sd, key, 'from') * N_CMP); let b = Math.floor(u(sd, key, 'to') * N_CMP); if (b === a) b = (b + 1) % N_CMP; return { a, b, w: Math.min(1, d / 0.25) }; });
   if (!maker) for (let k = 0; k < 3; k++) { const i = Math.floor(u(sd, 'eat', k) * N_CMP); conc[i] = (conc[i] ?? 0) + 0.5; } // an eater takes in a few of the makers' compounds
   const eaters = new Float64Array(N_CMP); for (const e of enz) eaters[e.a]! += e.w;
-  for (let round = 0; round < 8; round++) { const add = new Float64Array(N_CMP); for (const e of enz) if (conc[e.a]! > 0.01) add[e.b]! += 0.5 * (e.w / Math.max(1, eaters[e.a]!)) * conc[e.a]!; for (let i = 0; i < N_CMP; i++) conc[i] = Math.min(2, conc[i]! * 0.85 + add[i]!); }
+  for (let round = 0; round < 8; round++) { const add = new Float64Array(N_CMP); for (const e of enz) if (conc[e.a]! > 0.01) add[e.b]! += 0.5 * (e.w / Math.max(1, eaters[e.a]!)) * conc[e.a]!; for (let i = 0; i < N_CMP; i++) conc[i] = Math.min(2, conc[i]! * 0.85 + add[i]!); if (CHEMISTRY.SHARP > 0) { let top = 0; for (let i = 0; i < N_CMP; i++) top = Math.max(top, conc[i]!); if (top > 0) for (let i = 0; i < N_CMP; i++) conc[i] = top * (conc[i]! / top) ** (1 + CHEMISTRY.SHARP); } }
   const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;
   const scentOf = cs.map(c => ({ c, v: c.volatile * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!, hueOf = cs.map(c => ({ c, v: c.pigment * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
   const toxOf = cs.map(c => ({ c, v: c.toxic * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;

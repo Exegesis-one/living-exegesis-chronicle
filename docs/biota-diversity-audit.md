@@ -35,3 +35,16 @@ Seeds 13-15 settle on their own (sharing term turns negative); seed 12 never doe
 Chemistry spread does not move with the count: maker sweet sd 0.12-0.19, chain sd 0.09-0.15, toxic sd 0.20-0.29 at every ceiling; eater toxic 0-0.20. Four times the kinds adds near-copies in chemistry, not new compounds.
 
 Conclusion: raising the ceiling buys body-trait variety, not chemical variety. The cap on chemistry is the trait-to-compound mapping in organism-phenotype.ts (24 compounds derived from traits), not the number of kinds. Next: read that mapping and check which compounds actually vary and what drives them.
+
+## Why chemistry is flat: the network fills the body (scripts/audit-chem.ts)
+Plants (40 makers, rich, seeds 12-17) are chemically all distinct (18-40 distinct compound sets each) but each plant holds 10-19 of the world's 24 compounds. Properties are concentration-weighted shares, so a broad mix averages out: sweet sd 0.13-0.21, chain 0.10-0.14, toxic 0.20-0.29.
+
+Switch `CHEMISTRY.SHARP` (default 0 = unchanged; organism-phenotype.ts): after each reaction round, concentrations are sharpened relative to the top one (cooperative kinetics). Plants then hold ~2 dominant compounds.
+
+| SHARP | compounds per plant | distinct sets (of 40) | sweet sd | chain sd | toxic sd |
+|---|---|---|---|---|---|
+| 0 | 10-19 | 18-40 | 0.13-0.21 | 0.10-0.14 | 0.20-0.29 |
+| 1 | 1.4-2.6 | 9-23 | 0.22-0.41 | 0.20-0.40 | 0.23-0.49 |
+| 2 | 1.1-1.9 | 6-11 | 0.18-0.40 | 0.08-0.44 | 0.15-0.41 |
+
+SHARP=1 roughly triples chain and doubles sweet/toxic spread, at the cost of halving the number of distinct chemistries. SHARP=2 loses both. Not a free win; a posit, off by default, baselines unchanged. Downstream (intent make-act, sweet/elastic products) not yet rerun with it.
