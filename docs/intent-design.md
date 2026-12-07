@@ -26,3 +26,13 @@ Tony: people should get intent from their predispositions plus the lens feature 
 
 ## Order
 Goal record and gap from expectations (no act yet, just formation, measured); then means-selection over existing acts (preparation ways, practices); then composition and generic operations; then episodes with witnesses (float) and the telling cascade, which need intent for "why did Galliven get on the raft".
+
+## Step 1 built: goal formation (`native-intent.ts`, switch `INTENT.on`, bake env `INTENT=1`, default off)
+A person keeps a running expectation (EMA) of the store, health and mood of her children, parents, bond partner and herself, and of her home's plants and water. A gap that holds for three checks in a row can become a goal; the one with the largest gap x tie x (own harvest locus for herself, cohesion for others) is taken, with chance set by strength (gap, tie, affinity, cohesion/harvest, manipulation, lens acuity). A goal records referent, quantity, gap, strength, tie, locus, lens facet and her security; it closes when the gap is gone (met), the referent dies, or it goes slack (security stretches the slack time). Nothing acts yet. Off: baked hash of seed 7 unchanged (e337b8a6...).
+First measurement (seeds 11, 23, 31, 4000-8000 ticks): 235-655 goals formed per world, 3-4 goals per person, 11-12 of 14 possible (tie, quantity) signatures used, median life 160 ticks, 70% closed as met, 6% lapsed, 10% by the referent's death. 80-90% of people hold at least one.
+Findings and faults:
+- A first version formed goals from passing dips (75% met quickly); fixed by requiring the gap to hold for 3 checks.
+- Partners dominate (about half of goals): everyone with a bond has a partner whose store moves, while few have children living. Per-capita by tie is the fair comparison; not yet done.
+- Predisposition leverage depends on variance in the world. In seed 11 cohesion has sd 0.006 (almost the same in everyone), so no disposition can show; in seed 23 sd 0.126 and cohesion against the share of goals about others correlates 0.75 (n=27). So disposition does steer goals where people differ, and the founding population's near-constant loci in some worlds are why it does not elsewhere.
+- Goals are saved on the person (`goals`, `watch`); the five desires of native-desire.ts (self-regarding, fixed list) are untouched and run alongside.
+Next: means (an act chosen because her expectations link it to moving that quantity), then outcomes compared with what she meant.
