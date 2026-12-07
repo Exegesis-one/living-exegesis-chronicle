@@ -10,13 +10,21 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { express } from './native-temperament';
 import { lensOf } from './native-inner';
-import { hash } from './library';
+import { hash, rng } from './library';
+import { forage } from './native-ecology';
+import { FORAGE } from './native-foraging';
+import { STORE_CAP } from './native-kinship';
 
-export const INTENT = { on: false, EVERY: 8, EMA: 0.12, GAP: 0.12, MAX: 3, RATE: 0.6, MET: 0.4, SLACK: 400, WARM: 40, /** checks in a row a gap must hold before it can become a goal (a passing dip is not one) */ HOLD: 3 };
+export const INTENT = { on: false, /** step 2: she acts on a goal, choosing the act her own record links to moving the quantity */ act: false, GIVE: 0.25, EXPLORE: 0.5, LEARN: 0.3, SEEN: 0.03, EVERY: 8, EMA: 0.12, GAP: 0.12, MAX: 3, RATE: 0.6, MET: 0.4, SLACK: 400, WARM: 40, /** checks in a row a gap must hold before it can become a goal (a passing dip is not one) */ HOLD: 3 };
 const SCALE: Partial<Record<Qty, number>> = { mood: 0.5 };
 export type Qty = 'store' | 'health' | 'mood' | 'plants' | 'clean';
 export type Tie = 'child' | 'partner' | 'parent' | 'self' | 'place';
-export interface Goal { ref: string; q: Qty; tick: number; gap: number; str: number; tie: Tie; locus: 'cohesion' | 'harvest'; facet: 'acuity'; sec: number; closed?: { tick: number; how: 'met' | 'lapsed' | 'dead' } }
+export interface Goal { ref: string; q: Qty; tick: number; gap: number; str: number; tie: Tie; locus: 'cohesion' | 'harvest'; facet: 'acuity'; sec: number; tries?: number; last?: { a: Act; tick: number; before: number }; closed?: { tick: number; how: 'met' | 'lapsed' | 'dead' } }
+export type Act = 'give' | 'gather';
+const ACTS: Act[] = ['give', 'gather'];
+/** What she has found each act does to each kind of quantity of each tie: a running strength, learned from whether the quantity rose after she tried it. */
+export interface Means { s: number; n: number }
+export const meansOf = (p: NativePerson) => ((p as unknown as { means?: Record<string, Means> }).means ??= {});
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:intent:${k.join(':')}`) % 100000) / 100000;
 const TIE: Record<Tie, number> = { child: 1, partner: 0.7, parent: 0.6, self: 0.8, place: 0.4 };
@@ -37,7 +45,7 @@ const QTY: Record<Tie, Qty[]> = { child: ['store', 'health', 'mood'], parent: ['
 /** Her running expectation of a referent's quantity, kept on her (only when goals are on). */
 const watchOf = (p: NativePerson) => ((p as unknown as { watch?: Record<string, number> }).watch ??= {});
 export const goalsOf = (p: NativePerson): Goal[] => ((p as unknown as { goals?: Goal[] }).goals ??= []);
-export const STATS = { life: [] as number[], formed: 0, met: 0, lapsed: 0, dead: 0, byTie: {} as Record<string, number>, byQty: {} as Record<string, number>, surprise: 0 };
+export const STATS = { acts: {} as Record<string, number>, worked: {} as Record<string, number>, life: [] as number[], formed: 0, met: 0, lapsed: 0, dead: 0, byTie: {} as Record<string, number>, byQty: {} as Record<string, number>, surprise: 0 };
 
 export function stepIntent(w: NativeCivilization, tick: number) {
   if (!INTENT.on || tick % INTENT.EVERY) return;
@@ -49,6 +57,15 @@ export function stepIntent(w: NativeCivilization, tick: number) {
       const now = r.at(g.q), exp = watch[`${g.ref}|${g.q}`]; if (now === undefined || exp === undefined) continue;
       if ((exp - now) * (SCALE[g.q] ?? 1) < INTENT.MET * g.gap) { g.closed = { tick, how: 'met' }; STATS.met++; STATS.life.push(tick - g.tick); }
       else if (tick - g.tick > INTENT.SLACK * (0.5 + g.sec)) { g.closed = { tick, how: 'lapsed' }; STATS.lapsed++; } }
+    // judge the last try, then try again
+    if (INTENT.act) for (const g of goals) { if (g.closed) continue; const r = refs.find(x => x.id === g.ref); const now = r?.at(g.q);
+      if (g.last && now !== undefined && g.last.tick < tick) { const hit = now - g.last.before > INTENT.SEEN ? 1 : 0, m = (meansOf(p)[`${g.last.a}>${g.q}:${g.tie}`] ??= { s: 0.5, n: 0 }); m.s += INTENT.LEARN * (hit - m.s); m.n++; STATS.worked[g.last.a] = (STATS.worked[g.last.a] ?? 0) + hit; delete g.last; } }
+    if (INTENT.act) { const g = goals.filter(x => !x.closed && !x.last).sort((a, b) => b.str - a.str)[0]; const r = g && refs.find(x => x.id === g.ref), q = g && g.ref !== p.id ? w.people.find(x => x.id === g.ref) : undefined, now = r && g ? r.at(g.q) : undefined;
+      if (g && r && now !== undefined) { const can: Act[] = ACTS.filter(a => a === 'gather' ? true : !!q && q.siteId === p.siteId && (p.store ?? 0) > 0.15);
+        if (can.length) { const er = rng(hash(`${w.descent.seed}:intent:act:${p.id}:${tick}`)), openness = lens.openness, score = (a: Act) => (meansOf(p)[`${a}>${g.q}:${g.tie}`]?.s ?? 0.5) + INTENT.EXPLORE * openness * er(), a = can.sort((x, y) => score(y) - score(x))[0]!;
+          if (a === 'give' && q) { const amt = Math.max(0.05, INTENT.GIVE * (p.store ?? 0)); p.store = (p.store ?? 0) - amt; q.store = Math.min(STORE_CAP, (q.store ?? 0) + amt); }
+          else if (a === 'gather') { const food = forage(w, p, er); p.store = Math.min(STORE_CAP, (p.store ?? 0) + 0.5 * FORAGE.coef * food); }
+          g.tries = (g.tries ?? 0) + 1; g.last = { a, tick, before: now }; STATS.acts[a] = (STATS.acts[a] ?? 0) + 1; } } }
     const open = goals.filter(g => !g.closed);
     // watch, and notice gaps
     const cand: { r: Ref; q: Qty; gap: number }[] = [];
