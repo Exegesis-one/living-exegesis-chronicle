@@ -535,3 +535,17 @@ Share of lineages carrying sex (sx > 0.3), the control for "is sex selected in b
 | setting 2 | 45% | 36% | 57% |
 
 Reading: in the good environments every run reaches a eukaryote with a mitochondrion; 46-58% reach a body at 4000 epochs (up from 25-29% at 2400, so bodies keep arriving and persisting); and in setting 2, half the runs reach a body that also carries sex. The sex result is the weak part: 22% to 45% of all eukaryotes carry it (more than the one in six seen before, in these richer environments) but it is not consistently enriched in bodies (setting 3: 15% in bodies against 22% outside; setting 2: 57% against 36%), so the "sexual body" count is mostly two common things co-occurring, not evidence that sex is selected with bodies. The top rung of this model is a body, with or without sex. Above it there is nothing in the tree model: no nervous system, no mind. That is where the connection to the human-scale layer would have to start.
+
+## A rung beyond the body? (`scripts/tree-beyond.ts`; setting 2, 12,000 epochs, eight seeds 57001-57008; the second batch hit the time limit and is not reported)
+
+Posited from the traits a lineage already has, with nothing added or favoured: a motile body (mot > 0.4), a predatory body (pred > 0.3), a large body (size > 3), a body high in the food chain (trophic level > 3).
+
+| | runs of 8 |
+|---|---|
+| body | 6 |
+| motile body | 0 |
+| predatory body | 0 |
+| body with size > 3 | 2 |
+| body with trophic level > 3 | 6 |
+
+Bodies persist (6 of 8 runs at 12,000 epochs) and can be large, but none is motile or predatory: they are sessile bodies sitting at a high trophic level (reaching it by size and heterotrophy, not by hunting). Nothing beyond the body emerges unaided over this horizon. That fits the model's economics: motility (0.02 upkeep) and predation (0.015 upkeep) pay a body nothing it does not already get from the big-body pool and the gape refuge, which we scaffolded to make bodies pay. The scaffold that makes bodies pay does not make animals pay. So the next rung needs its own condition (something only a mover or hunter can reach), which is what a nervous system would be for.
