@@ -54,3 +54,7 @@ Rich worlds seeds 12-16: 33-40 distinct body forms among 40 plants, 34-40 carry 
 
 `USES.THREAD` (default off, bake env THREAD=1): a new use 'thread' (soft binding, spun) from seed-hair (0.6), fibrous threads (0.25), furred surface (0.15). ALL=1 THREAD=1 FORCE=1 MAXTICKS=4096 seeds 5/37/3: thread found 3/3/2 times, kept as a practice of a place 3/3/2, always from "the hair of its seed pods". Modest, since seed-hair plants are rare at any place.
 Limits: affordance is still a rule on states; softness/length/strength are not continuous; thread is not yet woven into anything (cloth, nets).
+
+## Fibre graded from the genome (FIBRE.on, scripts/audit-fibre.ts)
+Fibre length, strength and softness of a maker = sum of its genes' weighted pushes in chance units (the first version, a mean, averaged to 0.5 for every plant, sd 0.00-0.04; the sum gives sd 0.12-0.19). Parent-child step in length: median 0.07-0.22 (seed 14 small, seed 13 large), so a change is not always small.
+Thread quality is the seed-hair/fibre rule scaled by length, strength, softness. Typical value 0.31-0.48, hardly above USES.MIN 0.3, so thread is found less often: ALL=1 THREAD=1 FIBRE=1 seeds 5/37/3: 1/3/0 (ungraded 3/3/2). The scale factor (2.2) is a posit and sets how many plants cross the threshold; not tuned to the outcome. Not yet done: a better fibre being sought out or kept over a poorer one, weaving.
