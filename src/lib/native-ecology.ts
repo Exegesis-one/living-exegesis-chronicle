@@ -321,6 +321,13 @@ export const FIRE = { on: false, p: 0.012, strike: false, S: 0.1 };
 /** Hunting techniques that need more than a skilled hunter (engine posits, default off; need FORAGE.real). TRAPPING is found where hunting has begun to cost (the herd is below 60% of what the ground carries) and a cord-like tool exists; a trapper sets N traps, each takes game with chance TRAP x what is there to be seen and brings in a share (SHARE) of a kill, and the tending costs TIME of her own hunt. DRIVING is found where GROUP or more people live and have hunted; each holder at the place raises every holder's chance of a kill (DRIVE x (g-1)/(GROUP-1), most against quarry that runs, where a line of people closes the way) but each kill from a drive thins the herd by SCARE more. Nothing says which pays; both spread by the same showing and copying as the other practices. */
 export const HUNTTECH = { on: false, N: 3, TRAP: 0.12, SHARE: 0.45, TIME: 0.75, GROUP: 4, DRIVE: 0.9, SCARE: 0.008 };
 export const ORDER: AccessKind[] = ['seep', 'fetch upstream', 'vessel', 'filter', 'well', 'channel', 'tending', 'herding', 'fire', 'carry', 'float', 'ride', 'tracking', 'returning', 'trapping', 'driving'];
+/** The physical operator each hand-listed practice stands for (docs/access-kinds-audit.md). Data only: nothing reads it yet, so behaviour is unchanged. It is the interface a trial-found practice would be written against. */
+export type Operator = 'clean-water' | 'store' | 'raise-stock' | 'change-use' | 'reach-load' | 'catch-per-effort';
+export const OPERATOR: Record<AccessKind, Operator[]> = {
+  'fetch upstream': ['clean-water'], seep: ['clean-water'], filter: ['clean-water'], well: ['clean-water', 'store'], vessel: ['store'],
+  channel: ['raise-stock'], tending: ['raise-stock'], herding: ['raise-stock'], fire: ['change-use'],
+  carry: ['reach-load'], float: ['reach-load'], ride: ['reach-load'], tracking: ['catch-per-effort'], returning: ['catch-per-effort'], trapping: ['catch-per-effort'], driving: ['catch-per-effort'],
+};
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
