@@ -14,13 +14,18 @@ import { hash, rng } from './library';
 import { forage } from './native-ecology';
 import { FORAGE } from './native-foraging';
 import { STORE_CAP } from './native-kinship';
+import { juvenile } from './native-grammar';
+import { kindsNear } from './native-nearby';
+import { propsOf, refined, effectOfProduct, METHODS, type Product } from './native-products';
+import type { Method } from './native-preparation';
+const MAKE_METHODS: Method[] = METHODS.filter(m => m !== 'raw');
 
-export const INTENT = { on: false, /** step 2: she acts on a goal, choosing the act her own record links to moving the quantity */ act: false, GIVE: 0.25, EXPLORE: 0.1, LEARN: 0.3, SEEN: 0.03, EVERY: 8, EMA: 0.12, GAP: 0.12, MAX: 3, RATE: 0.6, MET: 0.4, SLACK: 400, WARM: 40, /** checks in a row a gap must hold before it can become a goal (a passing dip is not one) */ HOLD: 3 };
+export const INTENT = { on: false, /** step 4: she may make something from a kind at hand to meet a goal */ make: false, MAKECOST: 0.03, /** step 2: she acts on a goal, choosing the act her own record links to moving the quantity */ act: false, GIVE: 0.25, EXPLORE: 0.1, LEARN: 0.3, SEEN: 0.03, EVERY: 8, EMA: 0.12, GAP: 0.12, MAX: 3, RATE: 0.6, MET: 0.4, SLACK: 400, WARM: 40, /** checks in a row a gap must hold before it can become a goal (a passing dip is not one) */ HOLD: 3 };
 const SCALE: Partial<Record<Qty, number>> = { mood: 0.5 };
 export type Qty = 'store' | 'health' | 'mood' | 'plants' | 'clean';
 export type Tie = 'child' | 'partner' | 'parent' | 'self' | 'place';
 export interface Goal { ref: string; q: Qty; tick: number; gap: number; str: number; tie: Tie; locus: 'cohesion' | 'harvest'; facet: 'acuity'; sec: number; tries?: number; last?: { a: Act; tick: number; before: number; snap: Record<string, number> }; closed?: { tick: number; how: 'met' | 'lapsed' | 'dead' } }
-export type Act = 'give' | 'gather';
+export type Act = string; // 'give', 'gather', or `make:<method>:<kind>`
 const ACTS: Act[] = ['give', 'gather'];
 /** What she has found each act does to each kind of quantity of each tie: the running average of the change she saw after trying it, less what that quantity does by itself (so it can be negative: an act can cost). */
 export interface Means { s: number; n: number }
@@ -46,7 +51,7 @@ const QTY: Record<Tie, Qty[]> = { child: ['store', 'health', 'mood'], parent: ['
 const watchOf = (p: NativePerson) => ((p as unknown as { watch?: Record<string, number> }).watch ??= {});
 const stateOf = (p: NativePerson) => ((p as unknown as { drift?: { d: Record<string, number>; prev: Record<string, number> } }).drift ??= { d: {}, prev: {} });
 export const goalsOf = (p: NativePerson): Goal[] => ((p as unknown as { goals?: Goal[] }).goals ??= []);
-export const STATS = { err: [] as number[], incidental: 0, harm: 0, acts: {} as Record<string, number>, worked: {} as Record<string, number>, life: [] as number[], formed: 0, met: 0, lapsed: 0, dead: 0, byTie: {} as Record<string, number>, byQty: {} as Record<string, number>, surprise: 0 };
+export const STATS = { noProps: 0 as number | undefined, made: 0, elastic: 0, sweet: 0, err: [] as number[], incidental: 0, harm: 0, acts: {} as Record<string, number>, worked: {} as Record<string, number>, life: [] as number[], formed: 0, met: 0, lapsed: 0, dead: 0, byTie: {} as Record<string, number>, byQty: {} as Record<string, number>, surprise: 0 };
 
 export function stepIntent(w: NativeCivilization, tick: number) {
   if (!INTENT.on || tick % INTENT.EVERY) return;
@@ -73,9 +78,14 @@ export function stepIntent(w: NativeCivilization, tick: number) {
           else if (d < -INTENT.SEEN) STATS.harm++; }
         delete g.last; } }
     if (INTENT.act) { const g = goals.filter(x => !x.closed && !x.last).sort((a, b) => b.str - a.str)[0]; const r = g && refs.find(x => x.id === g.ref), q = g && g.ref !== p.id ? w.people.find(x => x.id === g.ref) : undefined, now = r && g ? r.at(g.q) : undefined;
-      if (g && r && now !== undefined) { const can: Act[] = ACTS.filter(a => a === 'gather' ? true : !!q && q.siteId === p.siteId && (p.store ?? 0) > 0.15);
-        if (can.length) { const er = rng(hash(`${w.descent.seed}:intent:act:${p.id}:${tick}`)), openness = lens.openness, score = (a: Act) => (meansOf(p)[`${a}>${g.q}:${g.tie}`]?.s ?? 0) + INTENT.EXPLORE * openness * er(), a = can.sort((x, y) => score(y) - score(x))[0]!;
+      if (g && r && now !== undefined) { const er = rng(hash(`${w.descent.seed}:intent:act:${p.id}:${tick}`)), here = g.tie !== 'place' && (g.ref === p.id || (!!q && q.siteId === p.siteId)), can: Act[] = ACTS.filter(a => a === 'gather' ? true : !!q && q.siteId === p.siteId && (p.store ?? 0) > 0.15);
+        // making: a few kinds at hand worked by a few methods are tried in turn, drawn so that what has not been tried is tried
+        if (INTENT.make && here && (p.store ?? 0) > 0.05) { const kinds = kindsNear(w, p.siteId).filter(k => w.descent.radiation.nodes.find(n => n.id === k)?.niche === 'harvester'); for (let i = 0; i < 3 && kinds.length; i++) can.push(`make:${MAKE_METHODS[Math.floor(er() * MAKE_METHODS.length)]}:${kinds[Math.floor(er() * kinds.length)]}`); }
+        if (can.length) { const openness = lens.openness, score = (a: Act) => (meansOf(p)[`${a}>${g.q}:${g.tie}`]?.s ?? 0) + INTENT.EXPLORE * openness * er(), a = can.sort((x, y) => score(y) - score(x))[0]!;
           if (a === 'give' && q) { const amt = Math.max(0.05, INTENT.GIVE * (p.store ?? 0)); p.store = (p.store ?? 0) - amt; q.store = Math.min(STORE_CAP, (q.store ?? 0) + amt); }
+          else if (a.startsWith('make:')) { const [, m, ...rest] = a.split(':') as [string, Method, ...string[]], ref = rest.join(':'), pr0 = propsOf(w, ref, m, p.siteId); if (!pr0) STATS.noProps = (STATS.noProps ?? 0) + 1; if (pr0) { const used = meansOf(p)[`${a}>${g.q}:${g.tie}`]?.n ?? 0, pr = refined(pr0, used), who = g.ref === p.id ? p : q!, fx = effectOfProduct(pr, juvenile(who, tick)); p.store = Math.max(0, (p.store ?? 0) - INTENT.MAKECOST);
+              who.mood = Math.max(-1, Math.min(1, (who.mood ?? 0) + fx.mood)); who.store = Math.min(STORE_CAP, (who.store ?? 0) + fx.store); who.health = Math.max(0, Math.min(1, (who.health ?? 1) + fx.health)); if (g.ref === p.id || who === p) p.store = Math.min(STORE_CAP, (p.store ?? 0) * (1 + 0.1 * fx.keep));
+              const prods = ((w as unknown as { products?: Product[] }).products ??= []); if (prods.length < 600) prods.push({ id: `prod:${prods.length}`, ref, method: m, by: p.id, tick, site: p.siteId, props: pr, n: used }); STATS.made++; if (pr.elastic >= 0.2 || pr.hold >= 0.2) { STATS.elastic++; if (g.q === 'mood' || g.q === 'health') STATS.surprise++; } if (pr.sweet >= 0.2) STATS.sweet++; } }
           else if (a === 'gather') { const food = forage(w, p, er); p.store = Math.min(STORE_CAP, (p.store ?? 0) + 0.5 * FORAGE.coef * food); }
           g.tries = (g.tries ?? 0) + 1; g.last = { a, tick, before: now, snap: Object.fromEntries(refs.flatMap(x => QTY[x.tie].map(k => [`${x.id}|${k}`, x.at(k)] as const)).filter(([, v]) => v !== undefined) as [string, number][]) }; STATS.acts[a] = (STATS.acts[a] ?? 0) + 1; } } }
     const open = goals.filter(g => !g.closed);
