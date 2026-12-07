@@ -60,3 +60,15 @@ Not yet done: a surprise does not yet start a new goal (it is counted); a made t
 
 ## Correction (2026-12-07): the plant diversity finding was an artefact of my bake settings
 I baked without `ALL=1`, which leaves `RADIATE.rich = false`: three standing kinds per niche, hard-set (`chosen.length < 3` in trophic-fork.ts). `scripts/audit-biota.ts` (24 worlds, no ALL) shows exactly 3 makers, 3 eaters, 3 recyclers and 1 microbe in every world; trait spread among makers 0.05-0.13. With the rich radiation (`RICH=1`, the settings `ALL=1` uses) the same seeds stand 12-40 makers and 22-40 eaters (the ceiling of 40 is reached in most), maker trait spread 0.62-0.96 and chemistry spread sweet 0.11-0.24, chain 0.07-0.21, toxic 0.19-0.39. So the scaffold for diversity is already there and off by default in my runs; every earlier chemistry and make-act result here (steps 1-4) was under the poor ecology and has to be repeated with `ALL=1`. Open: the ceiling of 40 is a bound on work and is hit, so even the rich mode caps kinds.
+
+## Step 4 under the rich ecology (ALL=1, FORCE=1 MAXTICKS=4096, seeds 5/37/3)
+
+Rerun of the make-act after the 3-per-niche artefact was found. Worlds are partial length (no town by 4096).
+
+| seed | pop | make | gather | give | elastic | sweet | surprise | varieties | sweet+chain | chain>sweet |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | 31 | 94 | 351 | 25 | 30 | 14 | 13 | 48 | 14 | 23 |
+| 37 | 77 | 190 | 715 | 39 | 49 | 14 | 26 | 520 | 274 | 154 |
+| 3 | 18 | 241 | 911 | 48 | 50 | 30 | 27 | 120 | 15 | 3 |
+
+Poor ecology had elastic 49/38/6, sweet 0/0/25, surprise 9/17/1. With diverse plants, sweet products appear in every world and surprises roughly double. Chain up to 0.83. Still open: surprise does not yet start a goal; products are not kept as possessions.
