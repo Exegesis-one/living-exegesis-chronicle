@@ -4,6 +4,7 @@ import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { phenotypeOf } from '../src/lib/organism-phenotype';
 import { RADIATE } from '../src/lib/trophic-fork';
+if (process.env.CEILING) RADIATE.ceiling = +process.env.CEILING;
 if (process.env.RICH) { RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; }
 const [a, b] = process.argv.slice(2), first = +(a ?? 1), n = +(b ?? 20);
 const sd = (xs: number[]) => { if (xs.length < 2) return 0; const m = xs.reduce((p, q) => p + q, 0) / xs.length; return Math.sqrt(xs.reduce((p, q) => p + (q - m) ** 2, 0) / xs.length); };

@@ -22,3 +22,16 @@ Fitness sharing (SHARE 4, SIGMA 0.35) with no fixed number; `RADIATE.ceiling = 4
 - Measure `bv` at the ceiling to see whether kinds would persist past 40.
 - Give recyclers/microbes room (separate sharing scale per niche).
 - Probe whether chemistry spread widens when ceiling is 80.
+
+## Ceiling probe (`CEILING=n RICH=1 bun scripts/audit-biota.ts 12 4`)
+| seed | 40 (maker/eater) | 80 | 160 |
+|---|---|---|---|
+| 12 | 40/40 | 80/80 | 160/160 |
+| 13 | 40/40 | 62/80 | 64/114 |
+| 14 | 40/40 | 43/67 | 43/67 |
+| 15 | 40/40 | 79/80 | 83/148 |
+
+Seeds 13-15 settle on their own (sharing term turns negative); seed 12 never does, kinds keep filling. Cost grows steeply (25s, 70s, 200s for four seeds).
+Chemistry spread does not move with the count: maker sweet sd 0.12-0.19, chain sd 0.09-0.15, toxic sd 0.20-0.29 at every ceiling; eater toxic 0-0.20. Four times the kinds adds near-copies in chemistry, not new compounds.
+
+Conclusion: raising the ceiling buys body-trait variety, not chemical variety. The cap on chemistry is the trait-to-compound mapping in organism-phenotype.ts (24 compounds derived from traits), not the number of kinds. Next: read that mapping and check which compounds actually vary and what drives them.
