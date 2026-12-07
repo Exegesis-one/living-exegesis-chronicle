@@ -518,3 +518,20 @@ The check passes (moving everything gives 7/24, as candidate 1 did). The three e
 | 3: light 1.76, vent 1.85, disturb 0.165, mu 0.109, esym 0.0266, hgt 0.011 | 7/24 | 43 | 15.3 |
 
 On unseen seeds the winners hold at 25-29% of runs, below what they scored in the search (setting 1: 5/8 there, 6/24 here, a selection effect). Eukaryote counts of 15-16 per run in settings 2 and 3. So the search finds the same region as the swap test but does not beat candidate 1 by much: bodies in about one run in four at 2400 epochs is what this scaffold gives in the best environments tried.
+
+## How far up does a single unaided run get? (`scripts/tree-rungs.ts`; 24 fresh seeds 56001-56024, 4000 epochs, sex switch on; rungs counted among lineages with pop > 0.3)
+
+| environment | eukaryote | mitochondria | body | sexual body (body with sx > 0.3) | highest rung reached: mito only / body / sexual body |
+|---|---|---|---|---|---|
+| Tony's hand-set | 20/24 | 18/24 | 1/24 | 0/24 | 17 / 1 / 0 |
+| setting 3 (light 1.76, vent 1.85, disturb 0.165, mu 0.109, esym 0.0266) | 24/24 | 24/24 | 11/24 | 4/24 | 13 / 7 / 4 |
+| setting 2 (light 2.25, vent 1.67, disturb 0.118, mu 0.136, esym 0.0215) | 24/24 | 24/24 | 14/24 | 12/24 | 10 / 2 / 12 |
+
+Share of lineages carrying sex (sx > 0.3), the control for "is sex selected in bodies or just present":
+
+| environment | all eukaryotes | non-body eukaryotes | body lineages |
+|---|---|---|---|
+| setting 3 | 22% | 22% | 15% |
+| setting 2 | 45% | 36% | 57% |
+
+Reading: in the good environments every run reaches a eukaryote with a mitochondrion; 46-58% reach a body at 4000 epochs (up from 25-29% at 2400, so bodies keep arriving and persisting); and in setting 2, half the runs reach a body that also carries sex. The sex result is the weak part: 22% to 45% of all eukaryotes carry it (more than the one in six seen before, in these richer environments) but it is not consistently enriched in bodies (setting 3: 15% in bodies against 22% outside; setting 2: 57% against 36%), so the "sexual body" count is mostly two common things co-occurring, not evidence that sex is selected with bodies. The top rung of this model is a body, with or without sex. Above it there is nothing in the tree model: no nervous system, no mind. That is where the connection to the human-scale layer would have to start.
