@@ -506,3 +506,15 @@ No single group reproduces candidate 1 (7/24 at the same seeds); four groups eac
 | energy + disturbance + mutation/endosymbiosis together (six parameters) | **9/24** | **67** | **15.9** |
 
 The check passes (moving everything gives 7/24, as candidate 1 did). The three effective groups together do better than candidate 1 itself (9/24, 67 body lineages, 15.9 eukaryotes against 10.6): the other parameters (space, season, gases) are not needed and the season group even looks harmful alone. Condition for bodies in this model, in plain terms: plenty of energy, frequent disturbance that clears the incumbent, and a high supply of new variation and endosymbiosis. A world without them (Tony's hand-set environment) gives bodies about one run in twenty. This is a condition, not an outcome: it says what the environment must offer for the scaffold to work, which is the kind of finding the ladder is for. Not yet done: a from-scratch search around these six parameters (the original candidate search did not know about them), and the same swap on candidate 0, which behaves differently on different seed blocks.
+
+## Search over the six parameters that matter for bodies (`scripts/tree-envsearch.ts`; other parameters Tony's hand-set values)
+
+30 random settings of light, vent, disturbance, mu, esym, hgt (ranges 0.8-3, 0.5-2.5, 0.01-0.25, 0.03-0.15, 0.004-0.03, 0-0.02), 8 seeds each (54001-54008), 2400 epochs: 23 of 30 gave at least one body run, on average 1.3 of 8. The best settings cluster at high energy, disturbance and variation supply (light 1.8-2.4, vent 1.45-1.85, disturbance 0.12-0.17, mu 0.11-0.14, esym 0.02-0.027). The top three, validated on 24 fresh seeds (55001-55024) that the search never saw:
+
+| setting | runs with a body | body lineages | eukaryotes |
+|---|---|---|---|
+| 1: light 2.37, vent 1.45, disturb 0.131, mu 0.143, esym 0.023, hgt 0.012 | 6/24 | 27 | 10.4 |
+| 2: light 2.25, vent 1.67, disturb 0.118, mu 0.136, esym 0.0215, hgt 0.015 | 6/24 | 62 | 16.5 |
+| 3: light 1.76, vent 1.85, disturb 0.165, mu 0.109, esym 0.0266, hgt 0.011 | 7/24 | 43 | 15.3 |
+
+On unseen seeds the winners hold at 25-29% of runs, below what they scored in the search (setting 1: 5/8 there, 6/24 here, a selection effect). Eukaryote counts of 15-16 per run in settings 2 and 3. So the search finds the same region as the swap test but does not beat candidate 1 by much: bodies in about one run in four at 2400 epochs is what this scaffold gives in the best environments tried.
