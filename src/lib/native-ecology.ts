@@ -75,7 +75,7 @@ import { noteFirst } from './native-firsts';
 import { noteEncounter, gatherWhy } from './native-encounters';
 
 export type AccessKind = 'fetch upstream' | 'seep' | 'vessel' | 'filter' | 'well' | 'channel' | 'tending' | 'herding' | 'fire' | 'carry' | 'float' | 'ride' | 'tracking' | 'returning' | 'trapping' | 'driving';
-export interface Access { kind: AccessKind; tick: number; by: string; parents: string[] }
+export interface Access { kind: AccessKind; tick: number; by: string; parents: string[]; /** Gain measured when the practice was tried (PRACTICE.found only). */ mag?: number }
 export interface SiteEco {
   elev: number; soil: number; surface: number; dirt: number; plants: number; herb: number; pred: number;
   kp: number; kh: number; kq: number; /** Fish in the water here, as a share of what it could carry (native-fishing.ts). */ fishk?: Record<string, number>; seeds: number; pain: number; gathered: number; hunted: number; access: Access[];
@@ -337,11 +337,22 @@ export const EFFECTS: EffectRow[] = [
   { kind: 'channel', op: 'raise-stock', q: 'irrigation', mag: 0.15 },
   { kind: 'fire', op: 'change-use', q: 'cold-risk', mag: 0.6 }, { kind: 'fire', op: 'change-use', q: 'warmth', mag: 1 },
 ];
+const magOf = (w: NativeCivilization, siteId: string, r: EffectRow) => PRACTICE.found && r.q === 'travel' ? (w.eco?.sites[siteId]?.access.find(a => a.kind === r.kind)?.mag ?? r.mag) : r.mag;
 /** Sum of a quantity's magnitudes over the practices the place has (and, for held rows, the person holds). */
-export const effectSum = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 0; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x += r.mag; return x; };
+export const effectSum = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 0; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x += magOf(w, siteId, r); return x; };
 /** Product of a quantity's magnitudes (1 when none apply). */
-export const effectProd = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 1; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x *= r.mag; return x; };
+export const effectProd = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 1; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x *= magOf(w, siteId, r); return x; };
 export const hasEffect = (w: NativeCivilization, siteId: string, q: Quantity) => EFFECTS.some(r => r.q === q && hasAccess(w, siteId, r.kind));
+/** Practices found by trial instead of by listed condition (default off; changes results). With it on, the three reach-and-load practices (carry, float, ride) are not gated by a hand-written condition: a person tries the operation with the tools the people already have on the medium the place offers, the world's own physics gives the gain (drag of a bound pole load, buoyancy of a hollow or woven thing on standing water, a grazer's weight against its herd), and a practice is taken up only if the measured gain reaches MIN. The gain is then the practice's strength at that place (Access.mag), not a constant, and a host who is shown it measures it again at their own place. Riding still needs herding first (something must already be kept to be ridden). The formulas are this engine's physical posits. */
+export const PRACTICE = { found: false, MIN: 0.1, DRAG: 1, BUOY: 2.5, WEIGHT: 2 };
+const REACH: AccessKind[] = ['carry', 'float', 'ride'];
+export function reachGain(w: NativeCivilization, s: SiteEco, id: string, k: AccessKind): number {
+  if (k === 'carry') return PRACTICE.DRAG * Math.min(toolYield(w, 'separating'), toolYield(w, 'interlaced'), 0.6);
+  if (k === 'float') return Math.min(1.2, PRACTICE.BUOY * Math.max(toolYield(w, 'container'), toolYield(w, 'interlaced')) * s.surface);
+  if (k === 'ride') return hasAccess(w, id, 'herding') && rideableAt(w, id) ? Math.min(1, PRACTICE.WEIGHT * Math.min(0.5, s.herb / Math.max(0.01, s.kh))) : 0;
+  return 0;
+}
+const canDo = (k: AccessKind, w: NativeCivilization, s: SiteEco, id: string) => PRACTICE.found && REACH.includes(k) ? reachGain(w, s, id, k) >= PRACTICE.MIN : NEEDS[k](w, s, id);
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',
@@ -367,11 +378,11 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return;
   if (r() >= 0.03 * (0.5 + express(w, p, 'manipulation')) * demandPull(w, p.siteId) * findPull(w, p)) return;
   const waterKind = (k: AccessKind) => ['fetch upstream', 'seep', 'vessel', 'filter', 'well', 'channel'].includes(k);
-  const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && NEEDS[k](w, e, p.siteId));
+  const open = ORDER.filter(k => !hasAccess(w, p.siteId, k) && (!waterKind(k) || e.pain >= 3) && canDo(k, w, e, p.siteId));
   if (!open.length) return;
   const kind = chooseKind(w, p, open, r), tool = TOOL_FOR[kind] ? toolOf(w, TOOL_FOR[kind]!) : undefined;
   e.access = e.access.filter(a => a.kind !== kind); // a practice that had gone idle is found again
-  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])] }); learnSkill(w, p, kind, 'devised');
+  e.access.push({ kind, tick: w.ticks, by: p.id, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], ...(PRACTICE.found && REACH.includes(kind) ? { mag: reachGain(w, e, p.siteId, kind) } : {}) }); learnSkill(w, p, kind, 'devised');
   noteThing(w, `thing:${kind}:${p.siteId}`, tool?.id ?? `practice:${kind}`, kind, { kind: 'shaped', by: p.id, site: p.siteId });
   relieve(w, p, kind); e.pain = 0; deed(w, p, 0.05, `water:${kind}:${p.siteId}`);
   w.records.push({ id: `water:${kind}:${p.siteId}`, parents: [p.siteId, e0.id, ...(tool ? [tool.id] : [])], step: w.ticks, domain: 'usage', process: `devised: ${kind}`,
@@ -382,8 +393,8 @@ export function devise(w: NativeCivilization, p: NativePerson, r: () => number, 
 export function teachAccess(w: NativeCivilization, visitor: NativePerson, host: NativePerson, r: () => number) {
   const eco = w.eco; if (!eco || visitor.siteId === host.siteId) return;
   const from = eco.sites[visitor.siteId], to = eco.sites[host.siteId]; if (!from || !to) return;
-  for (const a of from.access) if (holds(visitor, a.kind) && !hasAccess(w, host.siteId, a.kind) && NEEDS[a.kind](w, to, host.siteId) && r() < 0.15) {
-    if (!to.access.some(x => x.kind === a.kind)) to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents] });
+  for (const a of from.access) if (holds(visitor, a.kind) && !hasAccess(w, host.siteId, a.kind) && canDo(a.kind, w, to, host.siteId) && r() < 0.15) {
+    if (!to.access.some(x => x.kind === a.kind)) to.access.push({ kind: a.kind, tick: w.ticks, by: host.id, parents: [...a.parents], ...(PRACTICE.found && REACH.includes(a.kind) ? { mag: reachGain(w, to, host.siteId, a.kind) } : {}) });
     learnSkill(w, host, a.kind, 'shown', visitor.id);
     noteThing(w, `thing:${a.kind}:${visitor.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'taught', by: visitor.id, site: host.siteId, to: host.id }); noteThing(w, `thing:${a.kind}:${host.siteId}`, `practice:${a.kind}`, a.kind, { kind: 'shaped', by: host.id, site: host.siteId });
     w.records.push({ id: `water:${a.kind}:${host.siteId}`, parents: [host.siteId, visitor.siteId], step: w.ticks, domain: 'usage', process: `adopted: ${a.kind}`, parts: ['tether'], values: {}, reason: 'A visitor from another settlement showed how it is done, and the host found it could do the same.' });
