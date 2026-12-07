@@ -72,3 +72,11 @@ Rerun of the make-act after the 3-per-niche artefact was found. Worlds are parti
 | 3 | 18 | 241 | 911 | 48 | 50 | 30 | 27 | 120 | 15 | 3 |
 
 Poor ecology had elastic 49/38/6, sweet 0/0/25, surprise 9/17/1. With diverse plants, sweet products appear in every world and surprises roughly double. Chain up to 0.83. Still open: surprise does not yet start a goal; products are not kept as possessions.
+
+## Correction: the rich-ecology make-act numbers for seeds 37 and 3 (2026-12-07)
+The table above came from one process baking seeds 5, 37, 3 in turn; the known one-seed-per-process footgun (caches shared across worlds) applies. Rerun one seed per process (ALL=1 INTENTMAKE=1 FORCE=1 MAXTICKS=4096): seed 5 matches (make 94, elastic 30, sweet 14, surprise 13), seed 37 does not (make 71, elastic 15, sweet 0, surprise 12; was 190/49/14/26), seed 3 does not (make 100, elastic 2, sweet 29, surprise 2; was 241/50/30/27). Only the first seed of a multi-seed run is trustworthy. Qualitative reading survives (sweet and elastic products appear under rich ecology) but the counts for 37 and 3 and the earlier chemistry probe lines for those seeds are superseded.
+
+## Selection by benefit (INTENT.pick, default off; PICK=1)
+She keeps up to KEEP=3 make-acts her own record says worked for this want (mean > 0, tried at least once, kind still near) and retries them beside the random draws.
+One seed per process, without / with pick (made, summed gain mood+health+store, gain per make): seed 5: 94, -2.18, -0.02 / 91, -6.77, -0.07; seed 37: 71, -10.26, -0.14 / 118, -17.71, -0.15; seed 3: 100, -4.75, -0.05 / 119, -2.82, -0.02.
+Result: more made (kept acts are retried 37-70 times), but no gain in benefit. Total effect of what is made is negative in every run, with or without pick. So selection is working as a mechanism (acts are retained and repeated) but what it selects on (her learned mean for the goal quantity, noisy, drift-corrected) does not track the product's actual effect, and the products themselves are on balance harmful: a made product is more often a poison or a waste than a help.
