@@ -574,3 +574,7 @@ The highest predation trait in any roster lineage was 0.10-0.14 and the highest 
 ## Search for body plus predator (30 settings x 6 seeds, seeds 60001+, 3000 epochs)
 
 Predators (pred > 0.3, pop > 0.03) appear in at most 1 of 6 runs in any setting, and only three settings (k=15, 16, 20 of the second draw) had a run with both a body and a predator, one run each. Predators and bodies are not strongly exclusive but their joint rate is about 1 in 6 at best, with no setting standing out; the estimate is noise-level at 6 seeds. Consequence for the nervous-system rung: a sensing test needs a hunter in the run, so it can only be run on those rare runs or after a predator-favouring scaffold is found (predation as a separate switch, not an environment search). Not tested yet: the 3 settings at more seeds.
+
+## Decision: tree of life frozen at the body rung (2026-12-07)
+
+Bodies emerge from the scaffold (diffLimit, diffFrom, bigNiche, facultative, gape) in a minority of runs set by environment, and the mitochondria rung is a real dependency. Above the body, sex, sensing and predation each ended in "needs a different substrate" (no within-lineage variation; sensing is drift; body-friendly environments give almost no hunters). Further rungs would be a separate research project that does not feed the game, so the tree stays as documented findings and the work returns to the human-scale layer. Open if revisited: a default-off predation switch (hunting pays without assigning hunters), and within-lineage variation for sex.
