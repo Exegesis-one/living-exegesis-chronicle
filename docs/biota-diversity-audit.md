@@ -48,3 +48,9 @@ Switch `CHEMISTRY.SHARP` (default 0 = unchanged; organism-phenotype.ts): after e
 | 2 | 1.1-1.9 | 6-11 | 0.18-0.40 | 0.08-0.44 | 0.15-0.41 |
 
 SHARP=1 roughly triples chain and doubles sweet/toxic spread, at the cost of halving the number of distinct chemistries. SHARP=2 loses both. Not a free win; a posit, off by default, baselines unchanged. Downstream (intent make-act, sweet/elastic products) not yet rerun with it.
+
+## Mutation makes new forms; a seed-hair plant becomes thread (scripts/audit-forms.ts, USES.THREAD)
+Rich worlds seeds 12-16: 33-40 distinct body forms among 40 plants, 34-40 carry a character changed from the parent. Furred pod/dry-fruit plants (a seed-hair, cotton-like) stand in 4 of 5 worlds and arose from non-furred parents (0-1 lineages alive per world, 36-471 ever born). Nothing read them as a material.
+
+`USES.THREAD` (default off, bake env THREAD=1): a new use 'thread' (soft binding, spun) from seed-hair (0.6), fibrous threads (0.25), furred surface (0.15). ALL=1 THREAD=1 FORCE=1 MAXTICKS=4096 seeds 5/37/3: thread found 3/3/2 times, kept as a practice of a place 3/3/2, always from "the hair of its seed pods". Modest, since seed-hair plants are rare at any place.
+Limits: affordance is still a rule on states; softness/length/strength are not continuous; thread is not yet woven into anything (cloth, nets).
