@@ -35,3 +35,7 @@ Goal (Tony): people look at a specific plant, animal or mineral and come to an i
 3. Analogy.
 4. Attribution and testing.
 5. Acting on hunches in intent; telling.
+
+## Step 1 done: materials (native-materials.ts, scripts/audit-materials.ts)
+12 materials per world from the seed, tilted by mineral chemistry (silica: harder edges; ferrous: more pole and pullable; brine: less that burns). Each has a percept (hue, sheen, density, grain) and latent properties (burns, edge, keeps, pole, pullable), and lies on one or two ground layers. Pole/pullable properties correlate with sheen and density only loosely, so a look is a hint.
+Seeds 1-30: fuel-like (burns > 0.4) in 29 of 30 worlds (0-6), hard-edged (edge > 0.6) 0-6, a pole and a pullable present together in 8 of 30. Nothing reads materials yet (MATERIALS.on false).
