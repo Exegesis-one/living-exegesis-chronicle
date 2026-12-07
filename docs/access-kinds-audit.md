@@ -35,3 +35,12 @@ Cost and risk: effects at ~30 call sites would read the operation's recorded eff
 
 ## First step (next)
 Build the operator interface and make the 16 kinds data rows on it (behaviour identical, byte-identical baked outcomes), THEN add trial discovery behind the switch. The first step is a pure refactor and must reproduce the baseline exactly before anything emergent is added.
+
+## Baseline for the refactor (2026-12-07)
+Bakes are deterministic (seed 7 baked twice, identical hash). Reproduce with `WORLDS_DIR=<dir> REGIME=1 bun scripts/bake-worlds.ts 7` (~18 s) and `... REGIME=1 FERTILE=1 ... 11 23 31`. Hashes of the gzipped worlds before any refactor:
+- seed 7: e337b8a6bd85c20c08b75350c7e96726cc20c3b54b293732c05ad71f5e4d0c6b
+- seed 11: c25d2d77bcbac8b2d9e208f646b15550dda4cd891f7bf96d620e5a1aa0b1e5f6
+- seed 23: 49824a4364da237bd2e7547f45d7449052dbfeed4cab8c7205ea747a93fe881c
+- seed 31: 1f9480c4c9a09613f1c6ed85c38b58b83fd6e049e8bfe0ecdc9b28ff17cbc4bb
+
+Finding: an operator is coarser than a kind, so a byte-identical refactor cannot replace `hasAccess(..,'carry')` by "has any reach-load operator" (travel gains differ per kind: carry 0.2, float 0.5, ride 1.0). Each kind needs an effect row {operator, magnitude}; e.g. travelFactor = 1 + sum of held reach-load magnitudes. Water kinds act through different mechanisms in other files (regime store, dirt), so those rows are a larger rewrite.
