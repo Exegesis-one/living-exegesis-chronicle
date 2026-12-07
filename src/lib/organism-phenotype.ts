@@ -102,7 +102,7 @@ function allowed(ch: Char, st: string, c: Ctx): boolean {
 // compounds. Each locus is an enzyme that turns one compound into another; a lineage makes what its enzymes (at the weight of their genes)
 // can reach from the feedstock. What it smells of, how it tastes, whether it poisons and what colour it is are read from that mix.
 const N_CMP = 24, ODORS = ['sweet', 'resinous', 'sour', 'musky', 'acrid'] as const;
-export interface Compound { i: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
+export interface Compound { i: number; /** How readily it links into long chains when worked (0..1): most compounds do not, a few do. A posit of this world's chemistry. */ chain: number; volatile: number; bitter: number; sweet: number; toxic: number; nutrient: number; pigment: number; hue: number; odor: typeof ODORS[number]; /** How its poison behaves when worked: lost to heat, washed out, on the surface, or stable. */ stab: 'labile' | 'soluble' | 'surface' | 'stable' }
 const TILT: Record<string, Partial<Record<Compound['odor'], number>>> = { 'aqueous-rapid': { sweet: 2, sour: 1 }, 'viscous-hydrocarbon': { resinous: 3, musky: 1 }, ammoniacal: { acrid: 3, musky: 1 }, 'vapor-sparse': { sour: 1, acrid: 1, resinous: 1 } };
 const compoundsCache = new WeakMap<object, Compound[]>();
 export function compoundsOf(w: PhenotypeWorld): Compound[] {
@@ -110,10 +110,10 @@ export function compoundsOf(w: PhenotypeWorld): Compound[] {
   c = Array.from({ length: N_CMP }, (_, i) => {
     const r = u(sd, 'cmp', i, 'odor') * (ODORS.length + Object.values(tilt).reduce((a, x) => a + (x ?? 0), 0)); let odor: Compound['odor'] = ODORS[Math.floor(u(sd, 'cmp', i, 'odor0') * ODORS.length)]!, acc = 0;
     for (const o of ODORS) { acc += 1 + (tilt[o] ?? 0); if (r < acc) { odor = o; break; } }
-    return { i, volatile: u(sd, 'cmp', i, 'vol') ** 1.5, bitter: (0.55 * u(sd, 'cmp', i, 'bit') + 0.45 * u(sd, 'cmp', i, 'tox')) ** 2, sweet: u(sd, 'cmp', i, 'swe') ** 2, toxic: u(sd, 'cmp', i, 'tox') ** 3, nutrient: u(sd, 'cmp', i, 'nut'), pigment: u(sd, 'cmp', i, 'pig') ** 2, hue: Math.floor(u(sd, 'cmp', i, 'hue') * 5), odor, stab: (['labile', 'soluble', 'surface', 'stable'] as const)[Math.floor(u(sd, 'cmp', i, 'stab') * 4)]! };
+    return { i, chain: u(sd, 'cmp', i, 'chain') ** 3, volatile: u(sd, 'cmp', i, 'vol') ** 1.5, bitter: (0.55 * u(sd, 'cmp', i, 'bit') + 0.45 * u(sd, 'cmp', i, 'tox')) ** 2, sweet: u(sd, 'cmp', i, 'swe') ** 2, toxic: u(sd, 'cmp', i, 'tox') ** 3, nutrient: u(sd, 'cmp', i, 'nut'), pigment: u(sd, 'cmp', i, 'pig') ** 2, hue: Math.floor(u(sd, 'cmp', i, 'hue') * 5), odor, stab: (['labile', 'soluble', 'surface', 'stable'] as const)[Math.floor(u(sd, 'cmp', i, 'stab') * 4)]! };
   }); compoundsCache.set(w.descent.pav, c); return c;
 }
-export interface Chem { toxType: Compound['stab']; scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
+export interface Chem { /** Share of the body's chemistry that links into long chains when worked. */ chain: number; toxType: Compound['stab']; scent: string; bitter: number; sweet: number; toxic: number; nutrient: number; hue: number; compounds: number; made: number[] }
 function chemistry(w: PhenotypeWorld, genes: readonly G[], maker: boolean): Chem {
   const sd = w.descent.seed, cs = compoundsOf(w), conc = new Float64Array(N_CMP), mat = w.descent.pav.mineralPrecipitation;
   for (let k = 0; k < 4; k++) conc[Math.floor(u(sd, 'feed', k, mat) * N_CMP)] = 1; // what the environment supplies
@@ -126,7 +126,7 @@ function chemistry(w: PhenotypeWorld, genes: readonly G[], maker: boolean): Chem
   const sum = (f: (c: Compound) => number) => cs.reduce((a, c) => a + f(c) * conc[c.i]!, 0), tot = conc.reduce((a, x) => a + x, 0) || 1;
   const scentOf = cs.map(c => ({ c, v: c.volatile * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!, hueOf = cs.map(c => ({ c, v: c.pigment * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
   const toxOf = cs.map(c => ({ c, v: c.toxic * conc[c.i]! })).sort((a, b) => b.v - a.v)[0]!;
-  return { toxType: toxOf.c.stab, scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, toxOf.v / tot * 3.5) /* dose: the strongest toxin's share of the body's chemistry, so a broad mix is not poison;*/ /* the strongest toxin at its real concentration, not an average share (a broad mix of many compounds is not poison) */, nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
+  return { chain: Math.min(1, cs.reduce((m, c) => Math.max(m, c.chain * conc[c.i]!), 0) / tot * 3.5), /* the strongest chain-former's share, as for poison: a broad mix averages to nothing */ toxType: toxOf.c.stab, scent: scentOf.v > 0.12 ? scentOf.c.odor : 'none', bitter: Math.min(1, sum(c => c.bitter) / tot * 1.3), sweet: Math.min(1, sum(c => c.sweet) / tot * 1.1), toxic: Math.min(1, toxOf.v / tot * 3.5) /* dose: the strongest toxin's share of the body's chemistry, so a broad mix is not poison;*/ /* the strongest toxin at its real concentration, not an average share (a broad mix of many compounds is not poison) */, nutrient: Math.min(1, sum(c => c.nutrient) / tot), hue: hueOf.v > 0.02 ? hueOf.c.hue : Math.floor(u(sd, 'nohue') * 5), compounds: [...conc].filter(x => x > 0.05).length, made: [...conc].map(x => x > 0.05 ? 1 : 0) };
 }
 
 const cache = new WeakMap<object, Map<string, Phenotype>>();
