@@ -7,3 +7,10 @@ describe('access kinds map onto physical operators', () => {
     for (const k of ORDER) expect(OPERATOR[k].length).toBeGreaterThan(0);
   });
 });
+
+import { EFFECTS } from '../lib/native-ecology';
+describe('effect rows', () => {
+  it('every row names a kind whose operator list contains the row operator', () => {
+    for (const r of EFFECTS) expect(OPERATOR[r.kind]).toContain(r.op);
+  });
+});

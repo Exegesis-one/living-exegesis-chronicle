@@ -12,7 +12,7 @@
 import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf, LAYERS, WOODED, SCRUBBY, GRASSY, coverAt, type WorldMap } from './native-map';
-import { hasAccess } from './native-ecology';
+import { hasAccess, hasEffect } from './native-ecology';
 import { noteAct } from './native-works';
 import { buildsFrom, usedAt, USE } from './native-uses';
 import { TECH } from './native-technique';
@@ -71,7 +71,7 @@ export function nextFeature(w: NativeCivilization, s: Shelter, mats: string[]): 
   if (!has('bedding') && mats.includes('thatch')) return { feature: 'bedding', uses: ['thatch'] };
   if (!has('wall') && edge && (mats.includes('stone') || mats.includes('wood'))) return { feature: 'wall', uses: [mats.includes('stone') ? 'stone' : 'wood', ...(mats.includes('clay') && yieldOf(w, 'container') >= 0.2 ? ['clay'] : [])] };
   if (!has('roof') && bind && (mats.includes('thatch') || mats.includes('fibre')) && (edge || hasAccess(w, 'site:0', 'carry'))) return { feature: 'roof', uses: [mats.includes('thatch') ? 'thatch' : 'fibre', ...(mats.includes('wood') ? ['wood'] : [])] };
-  if (!has('hearth') && mats.includes('stone') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasAccess(w, p.siteId, 'fire'); })) return { feature: 'hearth', uses: ['stone'] };
+  if (!has('hearth') && mats.includes('stone') && s.by.some(id => { const p = w.people.find(x => x.id === id); return p && hasEffect(w, p.siteId, 'warmth'); })) return { feature: 'hearth', uses: ['stone'] };
   return undefined;
 }
 /** Freeze actual compatible builder practice only while a feature is made,

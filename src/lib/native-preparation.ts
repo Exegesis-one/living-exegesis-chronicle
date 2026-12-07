@@ -13,7 +13,7 @@ import { varietyOf } from './organism-population';
 import { hash, rng } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { guardOf } from './native-expect';
-import { hasAccess } from './native-ecology';
+import { hasEffect } from './native-ecology';
 import { effectOf, take } from './native-intoxicant';
 import { quarryOf, roleOf } from './native-foraging';
 
@@ -72,7 +72,7 @@ export function available(w: NativeCivilization, siteId: string): Method[] {
   if (yieldOf(w, 'separating') >= 0.2) out.push('pound');
   if (yieldOf(w, 'interlaced') >= 0.1) out.push('dry');
   if (container || (e?.soil ?? 0) > 0.3) out.push('bury');
-  if (hasAccess(w, siteId, 'fire')) out.push('heat');
+  if (hasEffect(w, siteId, 'warmth')) out.push('heat');
   return out;
 }
 const key = (kind: string, m: Method) => `${kind}|${m}`;

@@ -146,7 +146,7 @@ const upSites = (w: NativeCivilization, id: string) => w.sites.filter(s => s.id 
 /** Switch for experiments: with `skills` off a practice belongs to its site and works whether or not anyone knows it. */
 export const flags = { skills: true };
 export const skillRef = (k: AccessKind) => `skill:${k}`;
-export const travelFactor = (w: NativeCivilization, p: NativePerson) => 1 + (holds(p, 'float') && hasAccess(w, p.siteId, 'float') ? 0.5 : 0) + (holds(p, 'ride') && hasAccess(w, p.siteId, 'ride') ? 1.0 : 0) + (holds(p, 'carry') && hasAccess(w, p.siteId, 'carry') ? 0.2 : 0);
+export const travelFactor = (w: NativeCivilization, p: NativePerson) => 1 + effectSum(w, p.siteId, 'travel', p);
 export const holds = (p: NativePerson, k: AccessKind) => !!p.skills?.includes(k);
 export function learnSkill(w: NativeCivilization, p: NativePerson, k: AccessKind, how?: LearntHow, from?: string): boolean {
   if (holds(p, k)) return false; p.skills = [...(p.skills ?? []), k]; touch(w, p, skillRef(k), SAL_FIRST); if (how) noteLearnt(p, k, w.ticks, how, from); return true;
@@ -194,7 +194,7 @@ export function stepEcology(w: NativeCivilization) {
       const e = eco.sites[s.id]; if (!e) continue;
       const rain = (RAIN[wx.sky] ?? 0) * (1 + 0.6 * e.elev) * (0.6 + wet), heat = wx.temperature;
       const here = w.people.filter(p => p.diedAt === undefined && p.siteId === s.id).length;
-      const irrigated = hasAccess(w, s.id, 'channel') ? 0.15 : 0;
+      const irrigated = effectSum(w, s.id, 'irrigation');
       e.soil = c01(e.soil + rain * 0.7 * (1 - e.soil) - 0.05 * heat * e.soil + irrigated * e.surface, 1);
       e.surface = c01(e.surface * 0.85 + rain * 0.5 + (inflow.get(s.id) ?? 0) - 0.12 * heat * e.surface - irrigated * e.surface * 0.3, 1.5);
       // Waste from those who live here, from the water that comes down, and from water that stands still.
@@ -256,7 +256,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
   if (WORKS.on && (!p.pursuit || p.pursuit === 'gather' || p.pursuit === 'hunt')) noteAct(p, hunter ? 'hunt' : 'gather');
-  const th = FORAGE.real ? threatMet(w, p, r, hunter, hasAccess(w, p.siteId, 'fire'), nightLeft(w, p)) : undefined;
+  const th = FORAGE.real ? threatMet(w, p, r, hunter, hasEffect(w, p.siteId, 'warmth'), nightLeft(w, p)) : undefined;
   if (th && r() >= guardOf(p, th.id)) { feel(p, 'wound', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
   const kh = hunter ? kitOf(w, p, 'hunt') : 0, kg = hunter ? 0 : kitOf(w, p, 'gather');
@@ -270,7 +270,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
       dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.03); e.plants = r4(c01(e.plants - 0.004));
       const meal = PREP.on ? prepare(w, p, tgt, r) : undefined; if (meal) tendNote(e, tgt, meal.sick); const sick = !!meal?.sick && !(kg > 0 && r() < TECH.GSAFE * kg); noteGather(w, p.siteId, { miss: false, sick, tall: !!pc?.tall, stored: !!pc?.stored, woody: !!pc?.woody }); if (sick) { poisoned(w, p, tgt, meal!.dose, eco); noteEncounter(w, 'gather', p, -1, tgt, [], 'sick'); tried(w, p, tgt, false, false); return 0.05; }
       { const y = gatherWhy(p, tgt, true, false); if (y) noteEncounter(w, 'gather', p, 1, tgt, [], y); }
-      tried(w, p, tgt, true, true); return (0.25 + 1.0 * e.plants) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1) * (pc?.stored ? 1.6 : 1) * (pc?.woody ? 0.5 + 0.5 * kgT : 1);
+      tried(w, p, tgt, true, true); return (0.25 + 1.0 * e.plants) * (meal?.mult ?? 1) * effectProd(w, p.siteId, 'gather-gain') * (pc?.stored ? 1.6 : 1) * (pc?.woody ? 0.5 + 0.5 * kgT : 1);
     }
     e.plants = r4(c01(e.plants - 0.004)); if (tgt) tried(w, p, tgt, true, e.plants > 0.1); return 0.25 + 1.0 * e.plants;
   }
@@ -283,7 +283,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   if (TRACE.rows) TRACE.rows.push({ t: w.ticks, p: p.id, k: tgt ?? '', site: p.siteId, man, sens: express(w, p, 'sensing'), trk: holds(p, 'tracking'), ret: holds(p, 'returning'), patch, pl: patch >= 0 ? (e.pl?.[patch] ?? 1) : 1, trp, drv, grp, atlast: patch >= 0 && !!p.lastPatch && p.lastPatch.site === p.siteId && p.lastPatch.i === patch, lt: lean(w, p, 'tracking'), lr: lean(w, p, 'returning'), psr: patch >= 0 && e.ps ? e.ps[patch]! / Math.max(1e-9, ...e.ps) : 1, catch: qr ? catchFactor(qr.mobility, mob) : 1, herb: e.herb, rel, pAvg: (() => { const ks = FORAGE.real ? kindsAt(w, p.siteId, 'quarry') : []; return ks.length ? ks.reduce((a, k) => { const q = quarryOf(w, k); return a + (0.3 + 0.4 * man) * catchFactor(q.mobility, mob) * c01(0.15 + 6 * e.herb * relAbundance(w, p.siteId, k)) * (1 - (dep[k] ?? 0)); }, 0) / ks.length : pHit; })(), sg: tgt && e.sign ? (e.sign[tgt] ?? 0) / Math.max(1e-9, ...Object.values(e.sign)) : 0, depl: tgt ? (dep[tgt] ?? 0) : 0, seen, pHit, ok: u0 < pHit });
   const mobQ = qr?.mobility ?? 0.5, sizeQ = qr?.size ?? 0.5;
   const mates = drv && grp >= 2 ? w.people.filter(q => q.id !== p.id && q.siteId === p.siteId && q.diedAt === undefined && holds(q, 'driving')).map(q => q.id) : [];
-  if (u0 < pHit) { noteEncounter(w, 'hunt', p, 1, tgt, mates); noteHunt(w, p.siteId, { escaped: false, hurt: false, mob: mobQ, size: sizeQ, seen, wary: !!gc?.wary }); e.herb = r4(c01(e.herb - 0.012 - (drv && grp >= 2 ? HUNTTECH.SCARE : 0))); if (patch >= 0) { p.lastPatch = { site: p.siteId, i: patch }; if (PLACES.SOCIAL) { const pk = (e.pk ??= Array.from({ length: PLACES.K }, () => 0)); pk[patch] = pk[patch]! + 1; } e.pl![patch] = Math.max(0.05, e.pl![patch]! * (1 - PLACES.THIN)); if (PARA.on && e.pa) { const ld = e.pa[patch]!; PARA.kills++; e.pa[patch] = Math.min(1, ld + PARA.USE); if (r() < PARA.INF * ld) { p.health = c01((p.health ?? 1) - PARA.HARM * ld); delete p.lastPatch; PARA.n++; } } } if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return trapGain + (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * (hasAccess(w, p.siteId, 'carry') ? 1.15 : 1); } return trapGain + 0.1 + 1.8 * e.herb; }
+  if (u0 < pHit) { noteEncounter(w, 'hunt', p, 1, tgt, mates); noteHunt(w, p.siteId, { escaped: false, hurt: false, mob: mobQ, size: sizeQ, seen, wary: !!gc?.wary }); e.herb = r4(c01(e.herb - 0.012 - (drv && grp >= 2 ? HUNTTECH.SCARE : 0))); if (patch >= 0) { p.lastPatch = { site: p.siteId, i: patch }; if (PLACES.SOCIAL) { const pk = (e.pk ??= Array.from({ length: PLACES.K }, () => 0)); pk[patch] = pk[patch]! + 1; } e.pl![patch] = Math.max(0.05, e.pl![patch]! * (1 - PLACES.THIN)); if (PARA.on && e.pa) { const ld = e.pa[patch]!; PARA.kills++; e.pa[patch] = Math.min(1, ld + PARA.USE); if (r() < PARA.INF * ld) { p.health = c01((p.health ?? 1) - PARA.HARM * ld); delete p.lastPatch; PARA.n++; } } } if (tgt) { tried(w, p, tgt, true, true); dep[tgt] = Math.min(0.9, (dep[tgt] ?? 0) + 0.08); } if (r() < 0.25) deed(w, p, 0.01); if (FORAGE.real && qr) { const meal = PREP.on && tgt ? prepare(w, p, tgt, r) : undefined; if (meal && tgt) tendNote(e, tgt, meal.sick); if (meal?.sick) { poisoned(w, p, tgt!, meal.dose, eco); return 0.05; } return trapGain + (0.2 + 0.9 * qr.size + 0.5 * e.herb) * (meal?.mult ?? 1) * effectProd(w, p.siteId, 'gather-gain'); } return trapGain + 0.1 + 1.8 * e.herb; }
   if (tgt) tried(w, p, tgt, false, false);
   // A failed hunt: the quarry, or what hunts it, turns on the hunter.
   const turned = r() < 0.25 * (1 + e.pred) * (1.2 - res) * (1 - guardOf(p, 'the hunt')) * (qr ? riskFactor(qr.size) : 1) * (1 - TECH.HSAFE * kh); noteEncounter(w, 'hunt', p, turned ? -1 : 0, tgt, mates); noteHunt(w, p.siteId, { escaped: true, hurt: turned, mob: mobQ, size: sizeQ, seen, wary: !!gc?.wary });
@@ -328,6 +328,20 @@ export const OPERATOR: Record<AccessKind, Operator[]> = {
   channel: ['raise-stock'], tending: ['raise-stock'], herding: ['raise-stock'], fire: ['change-use'],
   carry: ['reach-load'], float: ['reach-load'], ride: ['reach-load'], tracking: ['catch-per-effort'], returning: ['catch-per-effort'], trapping: ['catch-per-effort'], driving: ['catch-per-effort'],
 };
+/** What a practice does, as quantities the rest of the world reads, not as a kind name. A row says which operator it acts through, which quantity it changes, by how much, and whether the person must hold it (travel and hunting) or only the place must have it. Order within a quantity is the order the terms were summed in before, so results are bit-identical. Kinds whose effect is a mechanism of their own (water options, hunting techniques, preparation) still read their own code; this table holds only the effects that are one number. */
+export type Quantity = 'travel' | 'gather-gain' | 'irrigation' | 'cold-risk' | 'warmth';
+interface EffectRow { kind: AccessKind; op: Operator; q: Quantity; mag: number; held?: boolean }
+export const EFFECTS: EffectRow[] = [
+  { kind: 'float', op: 'reach-load', q: 'travel', mag: 0.5, held: true }, { kind: 'ride', op: 'reach-load', q: 'travel', mag: 1.0, held: true }, { kind: 'carry', op: 'reach-load', q: 'travel', mag: 0.2, held: true },
+  { kind: 'carry', op: 'reach-load', q: 'gather-gain', mag: 1.15 },
+  { kind: 'channel', op: 'raise-stock', q: 'irrigation', mag: 0.15 },
+  { kind: 'fire', op: 'change-use', q: 'cold-risk', mag: 0.6 }, { kind: 'fire', op: 'change-use', q: 'warmth', mag: 1 },
+];
+/** Sum of a quantity's magnitudes over the practices the place has (and, for held rows, the person holds). */
+export const effectSum = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 0; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x += r.mag; return x; };
+/** Product of a quantity's magnitudes (1 when none apply). */
+export const effectProd = (w: NativeCivilization, siteId: string, q: Quantity, p?: NativePerson) => { let x = 1; for (const r of EFFECTS) if (r.q === q && (!r.held || (p && holds(p, r.kind))) && hasAccess(w, siteId, r.kind)) x *= r.mag; return x; };
+export const hasEffect = (w: NativeCivilization, siteId: string, q: Quantity) => EFFECTS.some(r => r.q === q && hasAccess(w, siteId, r.kind));
 const TOOL_FOR: Partial<Record<AccessKind, string>> = { vessel: 'container', filter: 'interlaced', well: 'separating', channel: 'separating' };
 const WHY: Record<AccessKind, string> = {
   'fetch upstream': 'Water taken from above the settlement is cleaner than what stands or comes down past it, and those made ill by the lower water learned to walk up for it.',

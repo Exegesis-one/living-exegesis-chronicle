@@ -11,7 +11,7 @@ import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { mapOf, LAYERS } from './native-map';
 import { materialsAt } from './native-shelter';
-import { hasAccess } from './native-ecology';
+import { hasAccess, hasEffect } from './native-ecology';
 import { disposition } from './native-temperament';
 import { LEARNING_PERIOD, standingOf } from './native-power';
 import { LOCI } from './native-temperament';
@@ -85,7 +85,7 @@ const garments = (w: NativeCivilization, g: Ground, siteId: string): string[] =>
   if (bind >= 0.45 && cold >= APPEAR.COLD * 0.8 && g.mats.includes('fibre')) out.push('woven mantle');
   return out;
 };
-const marks = (w: NativeCivilization, g: Ground, siteId: string): string[] => { const out: string[] = []; const m = LAYER_PAINT[g.layer]; if (m) out.push(m); if (hasAccess(w, siteId, 'fire')) out.push('charcoal'); return out; };
+const marks = (w: NativeCivilization, g: Ground, siteId: string): string[] => { const out: string[] = []; const m = LAYER_PAINT[g.layer]; if (m) out.push(m); if (hasEffect(w, siteId, 'warmth')) out.push('charcoal'); return out; };
 
 /** One ecology step: people try ways, and take up the ways of those about them. */
 export function stepAppearance(w: NativeCivilization, tick: number) {
