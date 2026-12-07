@@ -549,3 +549,16 @@ Posited from the traits a lineage already has, with nothing added or favoured: a
 | body with trophic level > 3 | 6 |
 
 Bodies persist (6 of 8 runs at 12,000 epochs) and can be large, but none is motile or predatory: they are sessile bodies sitting at a high trophic level (reaching it by size and heterotrophy, not by hunting). Nothing beyond the body emerges unaided over this horizon. That fits the model's economics: motility (0.02 upkeep) and predation (0.015 upkeep) pay a body nothing it does not already get from the big-body pool and the gape refuge, which we scaffolded to make bodies pay. The scaffold that makes bodies pay does not make animals pay. So the next rung needs its own condition (something only a mover or hunter can reach), which is what a nervous system would be for.
+
+## A nervous system (sensing that steers movement; `TUNE.sense`, default off; `scripts/tree-sense.ts`; setting 2, 12 seeds per cell, 4000 epochs)
+
+A heritable sensing capacity `sen` (starts at 0, any lineage) biases where movers go toward patches where the lineage has been growing best; upkeep `senseCost * sen * (1 + 0.3 size)`. Nothing says it pays. Share of lineages (pop > 0.3) with sen > 0.3, abundance-weighted mean sen in brackets; the control sets the gain to 0.0001 (sensing carried but useless), which separates selection from drift:
+
+| upkeep | seeds | real gain (6) | control (no gain) |
+|---|---|---|---|
+| 0.02 | 58001-58012 | 51% (0.32) | 24% (0.185) |
+| 0.02 | 58013-58024 | 32% (0.172) | 31% (0.174) |
+| 0.05 | 58001-58012 | 13% (0.10) | 14% (0.063) |
+| 0.10 | 58001-58012 | 0% (0.045) | |
+
+Sensing persists at low upkeep and vanishes as upkeep rises, but with or without a benefit it is carried to the same extent: the second seed block is identical to its control (0.172 against 0.174), and the first block's difference (0.32 against 0.185) did not repeat. So at the default dispersal this is neutral drift, not selection. Why it cannot pay: the benefit acts only through dispersal (a lineage moves 0.08 * (0.2 + mot) of its population per epoch, under 2% when it is not motile), and no persistent lineage is motile (zero runs with a sensing lineage that also has mot > 0.3). Sensing steers a movement that is almost absent. Honest status: a nervous system has not emerged; the condition that would let it pay (movement that matters, and a spatial pattern worth steering by) is not in the world. Next: raise dispersal and see whether the gain starts to matter.
