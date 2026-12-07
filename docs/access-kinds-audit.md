@@ -1,0 +1,37 @@
+# Audit: the sixteen fixed access kinds (native-ecology.ts)
+
+`AccessKind` is a hand-written enum of 16 practices. For each, three things are authored by hand: its NAME, its PRECONDITION (`NEEDS`), and its EFFECT (scattered `hasAccess`/`holds` call sites, about 30 in 8 files). Only discovery timing, spread and loss are causal today.
+
+| kind | precondition (hand-written) | effect (hand-written, where) | physical quantity it really moves |
+|---|---|---|---|
+| fetch upstream | an upstream site is cleaner | water quality | dirt of the water drunk |
+| seep | wet soil, low ground | water quality | dirt (filtered by soil) |
+| vessel | a container tool (yield >= 0.2) | stores water through dry spells (regime) | water store |
+| filter | an interlaced tool | water quality | dirt |
+| well | a separating tool, soil | water quality, steady in drought | dirt, water store |
+| channel | separating tool + vessel or well | irrigation +0.15 plants | plant growth limit |
+| tending | seeds, much gathering, plants short | plant regrowth | plant stock |
+| herding | much hunting, herd short, vessel | herd regrowth | herd stock |
+| fire | seen burning twice, a way to carry a coal | preparation, shelter, warmth | edibility, safety |
+| carry | separating + interlaced tools | gain x1.15, load, travel +0.2 | load per trip |
+| float | container/interlaced tool, surface water | travel +0.5 | reach |
+| ride | herding, hunted much, rideable grazer | travel +1.0 | reach |
+| tracking | much hunting, sign present | hunt hit chance | detection |
+| returning | much hunting | hunt target choice | search cost |
+| trapping | hunting costly, a cord tool | passive take | catch per time |
+| driving | hunting, group >= 4 | group kill, herd scare | catch per group |
+
+## What the table shows
+The 16 names collapse onto about SIX physical operators: (1) cleaner water (fetch upstream, seep, filter, well), (2) store (vessel, well), (3) raise a stock's regrowth (channel, tending, herding), (4) change what a food or place is like to use (fire), (5) extend reach or load (carry, float, ride), (6) raise catch per effort (tracking, returning, trapping, driving). Within each group the members differ in which tool or site state enables them, not in what they do.
+
+## Design for replacement (not yet built)
+Replace the enum by an OPERATION found by trial instead of a kind chosen from a list:
+1. A person at a site tries an operation: a generic verb (take, keep, pass-through, cut, bind, carry, set, wait) applied to a world quantity the site holds (dirt, water, plants, herd, load, distance) using a tool the civilisation already has (its recorded `process` and `values`).
+2. The world's own mechanics (the same update rules already used for dirt, plants, herd, travel) decide what happens; the outcome is whatever those rules give. Nothing says an operation is useful.
+3. A practice is whatever an operation that gave a measured gain was repeated into; its name is coined from the language (`word-lineage.ts`), not listed. Spread, loss and teaching stay as they are.
+4. The 16 kinds then become labels the Scholar may apply to practices found, not causes.
+
+Cost and risk: effects at ~30 call sites would read the operation's recorded effect instead of a kind name; the eight files that test `hasAccess(..., 'fire')` etc. need the six operator classes as an interface. Default-off switch `PRACTICE.found`; the current path stays untouched and default. Unknown: whether trial-found operations arise at rates close to the hand-listed timing; check by comparing timelines against the 16-kind baseline on the same seeds.
+
+## First step (next)
+Build the operator interface and make the 16 kinds data rows on it (behaviour identical, byte-identical baked outcomes), THEN add trial discovery behind the switch. The first step is a pure refactor and must reproduce the baseline exactly before anything emergent is added.
