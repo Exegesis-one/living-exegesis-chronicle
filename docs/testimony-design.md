@@ -31,3 +31,15 @@ The player sees what she does and says. Words she does not hold appear as pointi
 3. Showing and naming games as the earliest moves, with moves gated by held words.
 4. Reporting and warning games.
 5. Retire the templates in curated worlds.
+
+## Audit (seed 26, ALL=1 CLOUD=1 TONGUE=1 TALK=1, 6000 ticks, ceiling 40)
+`TALK` plus the small words do run end to end. 460 talks in 6000 ticks: 65 understood, 119 partly, 276 not understood; 88 believed, 96 disbelieved. Stances: gossip 297, blame 62, warn 51, boast 25, justify 25. 149 retellings lost the doer, 10 the motive; 3 retold, max hop 2, 5 across sites. Samples (native | the English the engine attaches | what the listener made of it):
+- `zona xåhofe zona fesä` | "Not long ago, I found how to make a post-built hide house, for the trouble left no choice. It is not the first time." | doubted (cred 0.28)
+- `näro tåxåpa lanähyrå tåxåpa fesä` | "They say that at Bapåxå, someone struck Zamå down, to be above the rest." | not understood
+Reading:
+1. The language layer is real: the native line is built from the speaker's own words and order.
+2. What is talked about is narrow: deeds, and inventions (houses against "the trouble"). Nothing a person only lived (gathering, walking, hunting, being hurt, finding something) is ever said. Those still exist only as the English templates.
+3. The English attached to each line is fluent and templated ("Ask anyone here", "I do not say it to be praised"); the player-facing line should be the native one plus what the listener understood, not that.
+4. The same boast repeats word for word (the same house, the same person, several times); there is no shortening or drift in what is said.
+5. 60% of talks fail outright. Right for early language, but it means anything said at that stage is mostly lost, so the point-and-sound stage matters most there.
+6. No pointing, showing or wanting game exists before naming.
