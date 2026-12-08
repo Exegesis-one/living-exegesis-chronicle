@@ -79,3 +79,19 @@ Kinds standing per generation by niche (H harvester, I ingestor, R recycler):
 - Seed 1 off ended at gen 269 (H153 I249 R2). On ended at gen 253 (H106 I194 R3). At gen ~250 off stood at H115 I151, so on is again level or ahead.
 
 So the "harm" is an earlier stop, not fewer kinds per generation: the run ends when a lineage meets the sapience criterion plus SETTLE, and DETRITUS reached it sooner. In these worlds the kind count is still climbing when the run ends (seed 1: ingestors 50 -> 81 -> 151 -> 249 over the last 70 generations), so end-of-run counts compare stop times as much as ecologies. Consequences: (1) the earlier width and DETRITUS tables mix stop time into every difference; (2) the lever for diversity in these worlds is how long the run goes on after sapience (SETTLE), not niche width; (3) comparisons should be read at a fixed generation. Not yet done: rerun the scorecard at fixed generation, and test SETTLE 60 -> 200.
+
+### SETTLE sweep (SIGMA 0.35, SHARP=1, ceiling 1000, 1500 s time-box, DETRITUS off)
+
+| seed | SETTLE | plants | animals | decomposers | forms | secs |
+|---|---|---|---|---|---|---|
+| 26 | 60 | 43 | 72 | 13 | - | - |
+| 26 | 200 | 62 | 177 | 16 | 59 | 146 |
+| 26 | 400 | did not finish in 1500 s | | | | |
+| 11 | 60 | 57 | 118 | 4 | 52 | 46 |
+| 11 | 200 | 157 | 416 | 8 | 134 | 846 |
+| 11 | 400 | did not finish in 1500 s | | | | |
+| 14 | 60 | 84 | 156 | 3 | 74 | 51 |
+| 14 | 200 | did not finish in 1500 s | | | | |
+| 14 | 400 | did not finish in 1500 s | | | | |
+
+Reading: running longer after sapience is the real diversity lever (seed 11 animals 118 -> 416, seed 26 animals 72 -> 177, plants up 1.5-2.8x), much more than niche width or DETRITUS. The cost is superlinear time: 46 s -> 846 s for seed 11, and seed 14 passes 25 min at SETTLE 200. SETTLE 400 did not finish for any world inside the time-box. Time-box is not proof of runaway. Practical rule: bake curated worlds once, offline, with a long time limit and SETTLE per world (largest that finishes), then ship the baked tree; players never pay this cost. Not yet done: run SETTLE 200/400 with a multi-hour limit on the finalists, check the hash twice, and rerun people on the richer trees.
