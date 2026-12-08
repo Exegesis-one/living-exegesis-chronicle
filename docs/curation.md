@@ -17,3 +17,6 @@ Top: 14 (11.2), 1 (10.9), 13 (10.8), 11 (10.6), 31 (10.3), 36 (10.3), 26 (10.3),
 2. Stage 3: full bake with every layer on for a short list, from scratch, twice (same hash), to town and beyond.
 3. Dossier per finalist for reading.
 4. Pick the set by difference from each other as well as by score.
+
+## People in the curated worlds (CLOUD=1 ALL=1 INTENT=1 INTENTMAKE=1 FORCE=1 MAXTICKS=6000; ceiling 40)
+Seed 14: 223 people, 128 with goals, 291 goals formed (204 met), 309 products (50 elastic, 17 sweet), 59 gives, median life 200 ticks. Seed 26: 201 people, 114 with goals, 244 formed (150 met), 236 products (49 elastic, 11 sweet), 31 gives, median life 240. Neither formed a town by tick 6144. Total effect of made products is negative in both (-26, -29), as in earlier runs.
