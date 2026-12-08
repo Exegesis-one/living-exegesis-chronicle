@@ -52,3 +52,12 @@ People infer meaning from context even when they do not know the word, and most 
 - This lowers the failure rate for lived, near, shown things and leaves it high for abstract or distant things, which is the realistic pattern.
 - Fits the language-game frame: the game being played is itself context, so showing, warning and asking carry a lot of meaning before any word is held.
 Build note: reading already has a place for "partial"; context would add a second input beside word match, behind its own switch, with the context inputs read from existing records (view and site, recent events, the person's ledger and expectations).
+
+## Built: lived acts as things said (`LIVED`, default off; bake `LIVED=1`, with `TONGUE=1 TALK=1`)
+What a person lived (first found a thing, ate a thing and was ill, brought one down) is now kept in her ring of day acts (`native-encounters.ts`, from the knot log) and told through the same language chain as deeds: new small words `found`, `ill`, `hunted` are coined where those acts recur (`native-slots.ts`), the clause is said in her own order (`native-clause.ts`), and the stance is warn (ill), teach (found), boast (hunted) (`native-telling.ts`). No new stance type; no template English beyond the existing gloss line.
+Seed 26 (ALL CLOUD TONGUE TALK LIVED, 6000 ticks, ceiling 40): talks 460 -> 803; 89 understood, 206 partly, 508 not understood (63%); teach 614, warn 131, gossip 33, boast 5, blame 14, justify 6. Sample (native | gloss | what the listener made of it): `novala bämä fesä` | "Not long ago, I ate a plant unlike any I know and was ill." | not understood; `gåqëlo säråxå mëmä fesä` | "Long enough ago, I found something like a wildflower." | believed 0.38.
+Problems seen:
+1. Lived acts crowd out the deeds: gossip 297 -> 33, boast 25 -> 5. Finds are told far too often (614 teach). Needs a salience limit per person and a refractory time, so a person tells a find once or twice, not all day.
+2. Hearing a lived act changes nothing: a listener told "it made me ill" does not come to expect that thing to make her ill. That is the point of telling; it must write an expectation (native-expect) weighted by belief.
+3. Most are not understood (63%), as expected before the context-inference and showing games exist; those are the next build.
+4. The gloss still says "a plant unlike any I know" and is fluent English (the template layer).
