@@ -1,0 +1,19 @@
+# Choosing the worlds to ship (2026-12-08)
+
+Aim: 5-10 very robust, deliberately different worlds, not many fair ones. The seed is the whole world, so a curated list is just seeds (and, if chosen, the IAS).
+
+## Scorecard (scripts/curate-seeds.ts, one seed per process; rich tree, CEILING=120, cloud founders on)
+Per seed: IAS, cloud (founders, hues, sparkings), materials (burns, edge, a pole with a pullable), tree (plants, animals, decomposers, plant forms, alive kinds, at ceiling, chemistry spread of plants). The crude score in the table is a sum of capped ratios of those parts (a posit, for sorting only; the card is what to read). Data: docs/curation-cards-seeds1-40.json.
+
+## Seeds 1-40
+20 of 40 got cloud founders. Score range 6.1-11.2, median 8.3.
+Top: 14 (11.2), 1 (10.9), 13 (10.8), 11 (10.6), 31 (10.3), 36 (10.3), 26 (10.3), 40, 3, 9.
+- Almost all top-ranked worlds have medium viscous-hydrocarbon: that medium is the one where cloud founders live (low flow). The set would be one flavour unless the other corners are made survivable.
+- Different flavours among the better ones: 26 (low-geothermal; 13 decomposers; highest chemistry spread; 6 fuel-like materials; tree below the ceiling), 31 (three colours), 3 (ammoniacal, no founders, tree at the ceiling), 9 (chaotic-flaring and vapor-sparse, small but chemically rich).
+- Worlds at the ceiling (plants or animals 120) are cut off by the work bound, so their kinds understate; raise the ceiling for finalists.
+
+## Next
+1. Make the other IAS corners survivable for the cloud (vapor-sparse, chaotic-flaring) so a contrasting set is possible.
+2. Stage 3: full bake with every layer on for a short list, from scratch, twice (same hash), to town and beyond.
+3. Dossier per finalist for reading.
+4. Pick the set by difference from each other as well as by score.
