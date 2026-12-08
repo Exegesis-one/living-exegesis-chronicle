@@ -58,7 +58,7 @@ export const LAND = 0.7;
 const isSapient = (n: EcologicalNode) => sapientTraits(n.traits) && (!RADIATE.rich || (n.habitat ?? 0) >= LAND);
 const sapientTraits = (t: OrganismTraits) => t.sensing > 0.35 && t.memory > 0.35 && t.manipulation > 0.35 && t.cohesion > 0.25;
 
-export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector, bio?: Biology): Radiation {
+export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 160, maxGenerations = 1600, pav?: PlanetaryAffordanceVector, bio?: Biology, founders?: { hue: number; share: number; ground: number }[]): Radiation {
   const telos = radiationTelos(c.bioSeed.id, pav); let telosTotal = TELOS_KEYS.reduce((a, k) => a + telos[k], 0);
   const nodes: EcologicalNode[] = [], byId = new Map<string, EcologicalNode>(), records: DescentRecord[] = [], s = c.substrate;
   const root: OrganismTraits = { harvest: cell.metabolism.harvest, ingestion: cell.metabolism.ingestion, mobility: 0.05,
@@ -81,7 +81,15 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const initial = add([cell.id], 0, 'microbe', root, 0, 1, ancestralGenome(root, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined);
   // Horizontal transfer is likelier where the first cell copied poorly (the IAS inheritance channel).
   const rates = { transfer: 0.02 + (1 - s.fidelity) * 0.2 };
-  let standing = [initial]; let sapientId: string | undefined, foundAt: number | undefined;
+  // Default off (CLOUD.on): where the world's coloured cloud (cloud-field.ts) has persistent spots, each is a further starting lineage beside the first cell. A spot's colour is the band of light it takes
+  // (harvest up where its band is plentiful in this world's light, ingestion down in step), and the ground under it is the habitat it starts on. Engine posit; the first cell is unchanged.
+  const starts = [initial];
+  if (founders?.length) for (const [i, f] of founders.entries()) {
+    const band = 0.5 + 0.5 * (hash(`${c.bioSeed.id}:band:${f.hue}`) % 1000) / 1000, t = { ...root, harvest: Math.min(1, root.harvest * (0.7 + 0.6 * band)), ingestion: Math.min(1, root.ingestion * (1.3 - 0.6 * band)) };
+    starts.push(add([cell.id], 0, 'microbe', t, 0, Math.max(0.05, f.share), ancestralGenome(t, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined, 1 - f.ground));
+    void i;
+  }
+  let standing = starts; let sapientId: string | undefined, foundAt: number | undefined;
   const pushes: Record<string, number> = {};
   // Reproductive establishment is read once per trait set; ranking sorts call quality repeatedly.
   const reproMemo = new WeakMap<OrganismTraits, Partial<Record<EcologicalNode['niche'], number>>>();
