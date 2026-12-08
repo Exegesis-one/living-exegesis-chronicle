@@ -29,3 +29,18 @@ Worlds that were not cap-bound do not change. Chemistry spread (chain, sweet, to
 CHEMISTRY.SHARP=1 at SIGMA 0.35 (seeds 1, 13, 14, 26): kinds and forms identical to SHARP off (the tree is untouched), plant chemistry spread rises: chain sd 0.10->0.32 (seed 1), 0.11->0.28 (13), 0.15->0.31 (14), 0.24->0.28 (26); sweet sd 0.18->0.28, 0.13->0.31, 0.17->0.34, 0.25->0.29; toxic mixed (0.33->0.20, 0.18->0.26, 0.23->0.46, 0.25->0.26). Run times unchanged. (Earlier, at 40 plants, SHARP halved the number of distinct compound sets; not re-measured at these counts.)
 Niche width (SIGMA) narrower than 0.35 gives more kinds and costs sharply more: seed 26 at 0.30: plants 43->69, animals 72->110, decomposers 13->24, 16 s. Seed 14 at 0.30 did not finish in 700 s (33 s at 0.35); seed 1 at 0.25 had not finished in 16 minutes. Worlds near a threshold keep filling (as seed 12 did) and never settle.
 Reading: SHARP=1 is a free gain in chemistry. SIGMA is a per-world knob with a runaway: use it per world with a large safety cap (a few hundred kinds per niche) and choose, deterministically, the narrowest SIGMA that settles inside the cap; pin the chosen SIGMA with the seed.
+
+## Per-world niche width search (cap 400, 900 s per attempt, SHARP=1)
+
+Widths tried 0.35 -> 0.30 -> 0.25..., stopping at the first that did not settle.
+
+| seed | pinned SIGMA | plants | animals | decomposers | forms | why it stopped |
+|---|---|---|---|---|---|---|
+| 14 | 0.35 | 84 | 156 | 3 | 74 | 0.30 did not finish in 900 s |
+| 26 | 0.30 | 69 | 110 | 24 | 65 | 0.25 did not finish in 900 s |
+| 1 | 0.35 | 160 | 268 | 2 | 127 | 0.30 did not finish in 900 s |
+| 13 | 0.35 | 162 | 209 | 5 | 137 | 0.30 did not finish in 900 s |
+| 11 | 0.35 | 57 | 118 | 4 | 52 | 0.30 reached the cap |
+| 31 | 0.35 | 115 | 159 | 4 | 100 | 0.30 did not finish in 900 s |
+
+Reading: narrowing the width helps only one finalist (26). In the other five it runs away rather than settling, so the default 0.35 is already the usable width. Per-world width is not the diversity lever. Pinned values are in `docs/pinned-widths.json`. Caveat: "did not finish" is a time-box, not proof of runaway; a longer limit might settle some.

@@ -1,0 +1,61 @@
+{
+ "cap": 400,
+ "limitSecs": 900,
+ "sharp": 1,
+ "worlds": {
+  "14": {
+   "sigma": 0.35,
+   "share": 4,
+   "sharp": 1,
+   "plants": 84,
+   "animals": 156,
+   "decomposers": 3,
+   "forms": 74
+  },
+  "26": {
+   "sigma": 0.3,
+   "share": 4,
+   "sharp": 1,
+   "plants": 69,
+   "animals": 110,
+   "decomposers": 24,
+   "forms": 65
+  },
+  "1": {
+   "sigma": 0.35,
+   "share": 4,
+   "sharp": 1,
+   "plants": 160,
+   "animals": 268,
+   "decomposers": 2,
+   "forms": 127
+  },
+  "13": {
+   "sigma": 0.35,
+   "share": 4,
+   "sharp": 1,
+   "plants": 162,
+   "animals": 209,
+   "decomposers": 5,
+   "forms": 137
+  },
+  "11": {
+   "sigma": 0.35,
+   "share": 4,
+   "sharp": 1,
+   "plants": 57,
+   "animals": 118,
+   "decomposers": 4,
+   "forms": 52
+  },
+  "31": {
+   "sigma": 0.35,
+   "share": 4,
+   "sharp": 1,
+   "plants": 115,
+   "animals": 159,
+   "decomposers": 4,
+   "forms": 100
+  }
+ }
+}
