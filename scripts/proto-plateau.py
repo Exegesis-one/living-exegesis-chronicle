@@ -78,7 +78,7 @@ for A, B in edges:
             ny, nx = pth[k + 1]
             if lv[ny, nx] != lv[y, x]:
                 lo_, hi_ = ((y, x), (ny, nx)) if lv[y, x] < lv[ny, nx] else ((ny, nx), (y, x))
-                for off in (0, 1):  # two tiles wide along the seam
+                for off in (-1, 0, 1):  # two tiles wide along the seam
                     sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
                     L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
                     if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
@@ -96,7 +96,7 @@ def lay(A, B):
             ny, nx = pth[k + 1]
             if lv[ny, nx] != lv[y, x]:
                 lo_, hi_ = ((y, x), (ny, nx)) if lv[y, x] < lv[ny, nx] else ((ny, nx), (y, x))
-                for off in (0, 1):
+                for off in (-1, 0, 1):
                     sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
                     L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
                     if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
@@ -148,7 +148,7 @@ for _, y, x in order:
         ny, nx = y + dj, x + di
         nlv = lv[ny, nx] if 0 <= ny < S and 0 <= nx < S else -1
         nz = level_z(nlv) if nlv >= 0 else 0.55
-        if nz < z - 0.01 and not ((ny, nx) in ramp and False):
+        if nz < max(zc[a], zc[b]) - 0.01:
             ci = [(i + 1, j), (i + 1, j + 1), (i, j + 1)][a - 1 + 0] if False else None
             pA = {1: (i + 1, j), 2: (i + 1, j + 1), 3: (i, j + 1)}[a]; pB = {1: (i + 1, j), 2: (i + 1, j + 1), 3: (i, j + 1)}[b]
             top_a, top_b = P(pA[0], pA[1], zc[a]), P(pB[0], pB[1], zc[b]); bot_a, bot_b = P(pA[0], pA[1], nz), P(pB[0], pB[1], nz)
@@ -159,17 +159,19 @@ for _, y, x in order:
     col = tile_color(y, x)
     if (y, x) in pathset: col = tuple(int(c) for c in (np.array((218, 196, 150)) + rng.normal(0, 4, 3)))
     poly(pts, col)
-    if (y, x) in ramp:  # steps across the slope: light treads, dark risers
-        kind, dy, dx = ramp[(y, x)]
-        for t_ in (0.2, 0.4, 0.6, 0.8):
-            if dx != 0:
-                f = t_ if (kind == 'up') == (dx == -1) else 1 - t_; ia = i + (1 - f if dx == -1 else f); za = zc[0] + (zc[1] - zc[0]) * 0 if False else None
-                za = (zc[0] if dx == -1 else zc[1]) * 0 + (z + (1 - t_ if dx == -1 else t_) * 0)
-            tz = z + ((1 - t_) if (kind == 'up' and (dx == -1 or dy == -1)) else (-t_ if kind == 'down' else 0))
-            if dx != 0:
-                ii = i + (t_ if dx != -1 else 1 - t_); cv2.line(img, P(ii, j, tz), P(ii, j + 1, tz), (176, 152, 108), 2, cv2.LINE_AA)
+    if (y, x) in ramp:  # real stairs: light treads, dark risers, from the high end down to the front
+        kind, dy, dx = ramp[(y, x)]; zl, zh = (z, z + 1) if kind == 'up' else (z - 1, z); n = 5; axis_i = dx != 0
+        TREAD, RISER = (206, 188, 148), (138, 116, 88)
+        for k in range(n - 1, -1, -1):
+            h0, h1 = zl + (zh - zl) * k / n, zl + (zh - zl) * (k + 1) / n
+            if axis_i:
+                p0, p1 = i + 1 - k / n, i + 1 - (k + 1) / n
+                poly([P(p0, j, h1), P(p0, j + 1, h1), P(p1, j + 1, h1), P(p1, j, h1)], TREAD)
+                poly([P(p0, j, h0), P(p0, j + 1, h0), P(p0, j + 1, h1), P(p0, j, h1)], RISER)
             else:
-                jj = j + (t_ if dy != -1 else 1 - t_); cv2.line(img, P(i, jj, tz), P(i + 1, jj, tz), (176, 152, 108), 2, cv2.LINE_AA)
+                p0, p1 = j + 1 - k / n, j + 1 - (k + 1) / n
+                poly([P(i, p0, h1), P(i + 1, p0, h1), P(i + 1, p1, h1), P(i, p1, h1)], TREAD)
+                poly([P(i, p0, h0), P(i + 1, p0, h0), P(i + 1, p0, h1), P(i, p0, h1)], shade(RISER, 0.85))
     # trees on forest/boreal tiles, canopy blobs with a light top and dark underside; huts at sites
     name = NAMES[cov[y, x]]
     if name in ('forest', 'boreal', 'rainforest') and rng.random() < 0.28 and (y, x) not in ramp and (y, x) not in pathset:
