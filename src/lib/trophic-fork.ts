@@ -86,7 +86,7 @@ export function radiateClades(cell: GeneralizedCell, c: Cascade, generations = 1
   const starts = [initial];
   if (founders?.length) for (const [i, f] of founders.entries()) {
     const band = 0.5 + 0.5 * (hash(`${c.bioSeed.id}:band:${f.hue}`) % 1000) / 1000, t = { ...root, harvest: Math.min(1, root.harvest * (0.7 + 0.6 * band)), ingestion: Math.min(1, root.ingestion * (1.3 - 0.6 * band)) };
-    starts.push(add([cell.id], 0, 'microbe', t, 0, Math.max(0.05, f.share), ancestralGenome(t, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined, 1 - f.ground));
+    starts.push(add([cell.id], 0, 'microbe', t, 0, Math.max(0.05, f.share), ancestralGenome(t, cell.genes), undefined, bio ? { exchange: false, repro: { display: 0, provision: 0.05, dispersal: 0.3 }, carriers: false } : undefined, f.ground));
     void i;
   }
   let standing = starts; let sapientId: string | undefined, foundAt: number | undefined;
