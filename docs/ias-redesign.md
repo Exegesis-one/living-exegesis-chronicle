@@ -79,3 +79,8 @@ Reading: the cascade is a good story for individuation and keeps conservation ch
 
 ### How to tell it helps (before wiring anything)
 Prototype stage 1 alone and compare with the cascade on: (a) how many distinct nodes and what scale range; (b) void fraction and filament length; (c) spread between seeds of what is handed on (several nodes with properties, not one glob); (d) whether cross-modulation adds regimes that plain superposition does not.
+
+## Prototype: coloured clouds (scripts/proto-cloud-life.ts, seeds 1-60, 96x96, 6000 steps)
+One clear substrate and three hues; each hue feeds on the substrate (U + 2V -> 3V), spreads, is lost at its own rate (the seed draws feed F 0.015-0.065, loss k 0.045-0.075 per hue, spread 0.04-0.12) and drifts slowly into the next hue (mixing).
+Outcome by seed (crude classification on blob count and area): 37 fill the field (one hue wins), 6 one body, 5 die, 6 few spots, 1 many spots, 5 replicating spots (blob count keeps rising from 4 seeds to 20-30+ and stays). So persistent bounded structures in 12 of 60 (20%), replication in 5 of 60 (8%).
+Not measured: whether offspring resemble parent (heredity), whether hue variants persist and compete, whether metabolism or boundary is anything but the pattern itself. Only a pattern-level answer: such a field does make self-maintaining, dividing spots, and a seed-drawn condition set gives them in a minority of worlds, so a deterministic retry (seed, attempt) would make them regular. Crude and a posit: a generalised Gray-Scott, not a model of cosmos.
