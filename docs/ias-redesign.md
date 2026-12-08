@@ -57,3 +57,25 @@ Scaffold conditions, not outcomes: nothing says "make cotton"; the substrate mak
 4. Reaction-diffusion and voids as patch and niche geography.
 5. Couple to the tree (pressures) and re-run the eta-squared audit; the number to move.
 6. Deterministic rejection sampling of candidates.
+
+## Clarification (Tony): the aim is a new big-bang event per seed
+Today's opening is glob-cascade.ts: one glob divides unevenly, pieces push each other under conservation, the IAS fixes the constants, and the most contained glob becomes the biological seed (scripts/audit-cascade.ts, 60 runs each):
+- Same IAS, 60 seeds: the handed-over glob varies a little (heat sd 0.10, spin sd 0.52, held-rounds sd 0.9). One seed, 60 IAS values: heat sd 1.43, density sd 0.39: the IAS moves it more than the seed does.
+- What comes out is one point: a handful of scalars (mass, heat, spin, held, density, viscosity). It has no space in it: no gradients, patches, voids or neighbours. Everything spatial later (map, minerals, patchiness) is built separately and does not descend from it.
+
+Reading: the cascade is a good story for individuation and keeps conservation checkable. It cannot supply geography or chemistry, and interference of fractal fields can, but only with feedback.
+
+### Notes on the fractal-interference idea
+- Superposed fields are linear: the sum of waves adds, it does not create. Complexity comes from what is done to the sum: a threshold (condense where the sum passes a level), a product or modulation (one field sets another's frequency or phase), or feedback (a field's value moves the parameters that make it). Thresholded interference of several fractal fields gives a web of nodes, filaments and voids; cross-modulated fields give regime changes and defects.
+- Chemistry fits as the second stage: a reaction network (random catalysis, autocatalytic sets) run in each condensed node, with the node's composition as feedstock. The world's compounds (today a hash draw in organism-phenotype) then descend from the node.
+- Clouds, hydraulics, colour: planetary-stage fields once a node is a world; the same coupled-field machinery, different parameters.
+
+### Proposed architecture (each stage deterministic; the cascade stays and is fed by the field stage)
+1. Field stage: K fractal fields (different dimension and scale) drawn from the seed, cross-modulated, summed; nodes where the sum passes a threshold, voids where it stays low. Output: nodes with mass, heat, spin, composition, neighbours.
+2. Cascade stage: runs per node (the current rule, now with several starting globs, not one posited glob).
+3. Chemistry stage: reaction network in the winning node(s); output replaces the hash-drawn compounds.
+4. Planet stage: climate, hydraulics, voids from the same field machinery.
+5. Selection: deterministic rejection sampling on structure measures.
+
+### How to tell it helps (before wiring anything)
+Prototype stage 1 alone and compare with the cascade on: (a) how many distinct nodes and what scale range; (b) void fraction and filament length; (c) spread between seeds of what is handed on (several nodes with properties, not one glob); (d) whether cross-modulation adds regimes that plain superposition does not.
