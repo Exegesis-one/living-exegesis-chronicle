@@ -93,3 +93,15 @@ Caution: ias mode also narrows feed and loss to a band near where such spots are
 ### Hidden mass field (MODE=dm, 60 seeds)
 A fixed fractal field D that does not react and is not seen; visible cloud drifts toward its high places (conservative, strength set by fluidDensity). Verdicts: 15 replicating, 18 few, 2 many, 10 one body, 14 died, 1 fills; structured 35 (ias alone 32), died 14 (ias alone 24), two or more hues in 31 of 35. Visible cloud follows the hidden field weakly (correlation 0.17). Effect of the coupling strength (fluidDensity) on outcome: none measurable (variance share 0.00).
 Reading: as built the hidden field mainly helps worlds survive (fewer die), not diversity or structure; it does not yet shape where structure gathers strongly. Untested: a field that evolves with the cloud (feedback), a stronger or more peaked field, or one that sets the feed rate where it is dense. The 3-point fluidDensity map is a posit and may simply be too weak.
+
+### Evolving hidden field and self-gravity (seeds 1-30, 4000 steps)
+dm2: the hidden field D slowly gathers mass where cloud is (0.004 x (cloud - 0.1) per ten steps), pulls 2.5x harder, and raises the feed where it is dense. dm3: the cloud's own weight (blurred) adds to the pull.
+| mode | structured | replicating | died | visible-hidden correlation |
+|---|---|---|---|---|
+| ias | 16 | 8 | 11 | - |
+| dm (static, weak) | 18 | 7 | 7 | 0.17 |
+| dm2 (evolving, strong) | 8 | 2 | 18 | 0.64 |
+| dm3 (self-gravity) | 2 | 0 | 28 | 0.08 |
+dm2 makes structure trace the hidden field (0.64) but at a cost: most worlds die (18 of 30; the pull concentrates cloud faster than it can feed). dm3 is far too strong: 28 of 30 die.
+Heredity (dm2 only; counters added to the script, not yet run for the other modes): 39 split events in the last 1000 steps; in 93 of 95 daughter-parent pairs the daughter's dominant hue matched its parent's, 2 differed. So the spots are heredity-with-rare-variation at the level of colour, but this is expected from a drift rate (mu) that is tiny, and the test does not show that anything beyond hue is inherited.
+Reading: the hidden field is a real lever (it can organise where life gathers) but the useful strength lies between dm and dm2, and a pull that outruns the feed kills worlds. Next: sweep pull strength and feed bias on a finer grid; run the heredity counters on ias and dm for comparison.
