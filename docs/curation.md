@@ -70,3 +70,12 @@ Both settled well under the cap. Plants also rose (57 -> 166 in seed 11), which 
 | 13 | 162 -> did not finish in 900 s | | |
 
 Seed 14 run twice: identical card (same hash). Verdict: the switch is not a uniform improvement. It lifts 14, 11 and 31, hurts 1 and 26 (fewer kinds everywhere), and seed 13 does not settle in the time-box. Seed 26 here is at width 0.35 versus the pinned 0.30 baseline, so that row mixes two changes. Keep default off; turn on per world only where the scorecard says it helps, and pin it with the seed like the width.
+
+### Why DETRITUS looked like it hurt seeds 1 and 26 (`scripts/audit-detritus.ts`)
+
+Kinds standing per generation by niche (H harvester, I ingestor, R recycler):
+
+- Seed 26 off ended at gen 297 (H43 I64 R13). On ended at gen 235 (H26 I41 R14). At the same generation (~230) off stood at about H35 I28 R12, so on is level or slightly ahead per generation.
+- Seed 1 off ended at gen 269 (H153 I249 R2). On ended at gen 253 (H106 I194 R3). At gen ~250 off stood at H115 I151, so on is again level or ahead.
+
+So the "harm" is an earlier stop, not fewer kinds per generation: the run ends when a lineage meets the sapience criterion plus SETTLE, and DETRITUS reached it sooner. In these worlds the kind count is still climbing when the run ends (seed 1: ingestors 50 -> 81 -> 151 -> 249 over the last 70 generations), so end-of-run counts compare stop times as much as ecologies. Consequences: (1) the earlier width and DETRITUS tables mix stop time into every difference; (2) the lever for diversity in these worlds is how long the run goes on after sapience (SETTLE), not niche width; (3) comparisons should be read at a fixed generation. Not yet done: rerun the scorecard at fixed generation, and test SETTLE 60 -> 200.
