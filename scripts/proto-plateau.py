@@ -40,22 +40,78 @@ for _ in range(4):
             else: lv[m] = -1
 # land level 0 sits just above water; everything lower than its coast stays 0
 
-# 2. ramps: a seam between plateaus k and k+1 gets a ramp at its gentlest few tiles, only where the real ground is gentle
-ramp = {}  # (y,x) of the LOWER tile -> direction (dy,dx) toward the higher neighbour (behind: -x or -y only)
-gy, gx = np.gradient(ndi.gaussian_filter(h, 1.2))
-slope = np.hypot(gx, gy)
-cands = []
-for y in range(S):
-    for x in range(S):
-        if lv[y, x] < 0: continue
-        for dy, dx in ((-1, 0), (0, -1)):
+# 2. paths between the sites, and the ramps they need: a walk costs more on slope and may change plateau by one level only
+# where a ramp is cut (the lower tile rises to meet a plateau behind it, or the higher tile is cut down toward a lower one in front)
+import heapq
+gy, gx = np.gradient(ndi.gaussian_filter(h, 1.2)); slope = np.hypot(gx, gy)
+ramp = {}  # (y,x) -> (kind, dy, dx); kind 'up' raises this tile toward a higher neighbour behind, 'down' cuts it toward a lower one in front
+def walk(src, dst):
+    dist = {src: 0.0}; prev = {}; pq = [(0.0, src)]
+    while pq:
+        dd, (y, x) = heapq.heappop(pq)
+        if (y, x) == dst: break
+        if dd > dist.get((y, x), 1e9): continue
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             ny, nx = y + dy, x + dx
-            if 0 <= ny < S and 0 <= nx < S and lv[ny, nx] == lv[y, x] + 1: cands.append((slope[y, x], y, x, dy, dx, lv[y, x]))
-cands.sort(); taken = []
-for sp, y, x, dy, dx, k in cands:
-    if sp > np.percentile(slope[land], 85): break
-    if any(abs(y - ty) + abs(x - tx) < 5 for ty, tx in taken): continue
-    ramp[(y, x)] = (dy, dx); taken.append((y, x))
+            if not (0 <= ny < S and 0 <= nx < S) or lv[ny, nx] < 0: continue
+            dl = abs(int(lv[ny, nx]) - int(lv[y, x]))
+            if dl > 1: continue
+            c = 1 + 9 * slope[ny, nx] / (slope[land].mean() + 1e-9) * 0.35 + (7 if dl else 0) + (0.8 if COV[y0 + ny, x0 + nx] in (1, 12) else 0)
+            if dd + c < dist.get((ny, nx), 1e9): dist[(ny, nx)] = dd + c; prev[(ny, nx)] = (y, x); heapq.heappush(pq, (dd + c, (ny, nx)))
+    if dst not in prev and src != dst: return []
+    path = [dst]
+    while path[-1] != src: path.append(prev[path[-1]])
+    return path[::-1]
+pts_s = [(s_['ty'] - y0, s_['tx'] - x0) for s_ in sites if 0 <= s_['ty'] - y0 < S and 0 <= s_['tx'] - x0 < S and lv[s_['ty'] - y0, s_['tx'] - x0] >= 0]
+for extra in d.get('people', [])[:0]: pass
+edges = []; used = {0}  # a minimum tree over the sites by straight distance, each edge walked
+while len(used) < len(pts_s):
+    best = min(((abs(pts_s[i][0] - pts_s[j][0]) + abs(pts_s[i][1] - pts_s[j][1]), i, j) for i in used for j in range(len(pts_s)) if j not in used), default=None)
+    if not best: break
+    _, i, j = best; edges.append((pts_s[i], pts_s[j])); used.add(j)
+pathset = set()
+for A, B in edges:
+    pth = walk(A, B)
+    for k, (y, x) in enumerate(pth):
+        pathset.add((y, x))
+        if k + 1 < len(pth):
+            ny, nx = pth[k + 1]
+            if lv[ny, nx] != lv[y, x]:
+                lo_, hi_ = ((y, x), (ny, nx)) if lv[y, x] < lv[ny, nx] else ((ny, nx), (y, x))
+                for off in (0, 1):  # two tiles wide along the seam
+                    sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
+                    L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
+                    if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
+                    dy, dx = Hh[0] - L[0], Hh[1] - L[1]
+                    if dy < 0 or dx < 0: ramp[L] = ('up', dy, dx)
+                    else: ramp[Hh] = ('down', -dy, -dx)
+                    pathset.add(L); pathset.add(Hh)
+
+# every other broad plateau is joined to the network too, by a walk from its middle to the nearest path tile (this is where ramps come from)
+def lay(A, B):
+    pth = walk(A, B)
+    for k, (y, x) in enumerate(pth):
+        pathset.add((y, x))
+        if k + 1 < len(pth):
+            ny, nx = pth[k + 1]
+            if lv[ny, nx] != lv[y, x]:
+                lo_, hi_ = ((y, x), (ny, nx)) if lv[y, x] < lv[ny, nx] else ((ny, nx), (y, x))
+                for off in (0, 1):
+                    sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
+                    L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
+                    if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
+                    dy, dx = Hh[0] - L[0], Hh[1] - L[1]
+                    if dy < 0 or dx < 0: ramp[L] = ('up', dy, dx)
+                    else: ramp[Hh] = ('down', -dy, -dx)
+                    pathset.add(L); pathset.add(Hh)
+for k in range(NL):
+    lab, n = ndi.label(lv == k)
+    for i_ in range(1, n + 1):
+        m = lab == i_
+        if m.sum() < 60 or any(m[y, x] for y, x in pathset): continue
+        ys_, xs_ = np.where(m); mid = (int(ys_.mean()), int(xs_.mean())); src = min(zip(ys_, xs_), key=lambda t: abs(t[0] - mid[0]) + abs(t[1] - mid[1])); src = (int(src[0]), int(src[1]))
+        if not pathset: continue
+        dst = min(pathset, key=lambda t: abs(t[0] - src[0]) + abs(t[1] - src[1])); lay(src, dst)
 
 # 3. paint, back to front
 TW, TH, LH, SC = 22, 11, 15, 3
@@ -79,9 +135,13 @@ for _, y, x in order:
         continue
     z = level_z(lv[y, x]); zc = [z, z, z, z]  # corner heights: (i,j) (i+1,j) (i+1,j+1) (i,j+1)
     if (y, x) in ramp:
-        dy, dx = ramp[(y, x)]
-        if dx == -1: zc[0] = zc[3] = z + 1  # higher neighbour at -i: raise the i side
-        else: zc[0] = zc[1] = z + 1
+        kind, dy, dx = ramp[(y, x)]
+        if kind == 'up':
+            if dx == -1: zc[0] = zc[3] = z + 1
+            else: zc[0] = zc[1] = z + 1
+        else:
+            if dx == 1: zc[1] = zc[2] = z - 1
+            else: zc[2] = zc[3] = z - 1
     pts = [P(i, j, zc[0]), P(i + 1, j, zc[1]), P(i + 1, j + 1, zc[2]), P(i, j + 1, zc[3])]
     # cliff faces toward the viewer where the neighbour is lower (the stone face under a turf rim)
     for (di, dj), a, b, lit in (((1, 0), 1, 2, 0.78), ((0, 1), 2, 3, 0.62)):  # +i face, +j face
@@ -96,10 +156,23 @@ for _, y, x in order:
             for t_ in (0.33, 0.66): ma = (int(top_a[0] + (top_b[0] - top_a[0]) * t_), int(top_a[1] + (top_b[1] - top_a[1]) * t_)); cv2.line(img, ma, (ma[0], ma[1] + int((top_a[1] - bot_a[1]) * -1 * 0.92)), shade(stone, 0.82), 2, cv2.LINE_AA)
             rim = 0.18  # turf lip over the edge
             lipa = (top_a[0], top_a[1] + int(rim * LH * SC)); lipb = (top_b[0], top_b[1] + int(rim * LH * SC)); poly([top_a, top_b, lipb, lipa], shade(TURF, lit + 0.15))
-    poly(pts, tile_color(y, x))
+    col = tile_color(y, x)
+    if (y, x) in pathset: col = tuple(int(c) for c in (np.array((218, 196, 150)) + rng.normal(0, 4, 3)))
+    poly(pts, col)
+    if (y, x) in ramp:  # steps across the slope: light treads, dark risers
+        kind, dy, dx = ramp[(y, x)]
+        for t_ in (0.2, 0.4, 0.6, 0.8):
+            if dx != 0:
+                f = t_ if (kind == 'up') == (dx == -1) else 1 - t_; ia = i + (1 - f if dx == -1 else f); za = zc[0] + (zc[1] - zc[0]) * 0 if False else None
+                za = (zc[0] if dx == -1 else zc[1]) * 0 + (z + (1 - t_ if dx == -1 else t_) * 0)
+            tz = z + ((1 - t_) if (kind == 'up' and (dx == -1 or dy == -1)) else (-t_ if kind == 'down' else 0))
+            if dx != 0:
+                ii = i + (t_ if dx != -1 else 1 - t_); cv2.line(img, P(ii, j, tz), P(ii, j + 1, tz), (176, 152, 108), 2, cv2.LINE_AA)
+            else:
+                jj = j + (t_ if dy != -1 else 1 - t_); cv2.line(img, P(i, jj, tz), P(i + 1, jj, tz), (176, 152, 108), 2, cv2.LINE_AA)
     # trees on forest/boreal tiles, canopy blobs with a light top and dark underside; huts at sites
     name = NAMES[cov[y, x]]
-    if name in ('forest', 'boreal', 'rainforest') and rng.random() < 0.28 and (y, x) not in ramp:
+    if name in ('forest', 'boreal', 'rainforest') and rng.random() < 0.28 and (y, x) not in ramp and (y, x) not in pathset:
         cxp, cyp = P(i + 0.5, j + 0.5, z); r = int((9 + 4 * rng.random()) * SC / 2)
         cv2.ellipse(img, (cxp, cyp - 3 * r // 2 + r // 2), (r, int(r * 0.9)), 0, 0, 360, (44, 96, 52), -1, cv2.LINE_AA)
         cv2.ellipse(img, (cxp - r // 5, cyp - 3 * r // 2 + r // 4), (int(r * 0.85), int(r * 0.7)), 0, 0, 360, (104, 160, 74), -1, cv2.LINE_AA)
@@ -120,4 +193,4 @@ im = np.clip(im.astype(np.float32) + grain[..., None] * 2, 0, 255).astype(np.uin
 # crop to content
 ys, xs = np.where(np.any(img != (214, 226, 232), axis=2)); im = im[max(0, ys.min() - 20):ys.max() + 20, max(0, xs.min() - 20):xs.max() + 20]
 cv2.imwrite(out, im[..., ::-1])  # drawn as RGB, written as BGR
-print(out, im.shape, 'plateau areas', {int(k): int((lv == k).sum()) for k in range(NL)}, 'ramps', len(ramp))
+print(out, im.shape, 'plateau areas', {int(k): int((lv == k).sum()) for k in range(NL)}, 'ramps', len(ramp), 'path tiles', len(pathset))
