@@ -44,3 +44,16 @@ Widths tried 0.35 -> 0.30 -> 0.25..., stopping at the first that did not settle.
 | 31 | 0.35 | 115 | 159 | 4 | 100 | 0.30 did not finish in 900 s |
 
 Reading: narrowing the width helps only one finalist (26). In the other five it runs away rather than settling, so the default 0.35 is already the usable width. Per-world width is not the diversity lever. Pinned values are in `docs/pinned-widths.json`. Caveat: "did not finish" is a time-box, not proof of runaway; a longer limit might settle some.
+
+## Thin decomposers: cause and a switch (RADIATE.DETRITUS, default 0)
+
+Cause: a recycler's benefit was `ingestion * (0.35 + cooling)` with no dependence on what stands to be broken down, so a recycler lineage could not pay more in a lush world than a bare one and sharing thinned it to 2-5 kinds. With `DETRITUS=1` the benefit is multiplied by `(1 + DETRITUS * food)`, food being standing producer biomass (dead matter to work on).
+
+| seed | DETRITUS | plants | animals | decomposers | secs |
+|---|---|---|---|---|---|
+| 14 | 0 | 84 | 156 | 3 | 51 |
+| 14 | 1 | 120 | 154 | 26 | 57 |
+| 11 | 0 | 57 | 118 | 4 | 46 |
+| 11 | 1 | 166 | 113 | 126 | 80 |
+
+Both settled well under the cap. Plants also rose (57 -> 166 in seed 11), which I have not explained. Engine assumption, not a measurement: it is a stated design choice that dead matter feeds recyclers. Not yet run on the other finalists or checked for hash stability; default off, so existing baked worlds are unchanged.

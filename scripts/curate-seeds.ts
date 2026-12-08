@@ -6,7 +6,7 @@ import { RADIATE } from '../src/lib/trophic-fork';
 import { CLOUD, cloudWorldOf } from '../src/lib/cloud-field';
 import { materialsOf } from '../src/lib/native-materials';
 RADIATE.rich = true; RADIATE.RETURN = 1; RADIATE.SETTLE = 60; RADIATE.ceiling = +(process.env.CEILING ?? 120); CLOUD.on = true;
-if (process.env.SIGMA) RADIATE.SIGMA = +process.env.SIGMA; if (process.env.SHARE) RADIATE.SHARE = +process.env.SHARE; if (process.env.SHARP) CHEMISTRY.SHARP = +process.env.SHARP;
+if (process.env.SIGMA) RADIATE.SIGMA = +process.env.SIGMA; if (process.env.SHARE) RADIATE.SHARE = +process.env.SHARE; if (process.env.DETRITUS) RADIATE.DETRITUS = +process.env.DETRITUS; if (process.env.SHARP) CHEMISTRY.SHARP = +process.env.SHARP;
 const s = +(process.argv[2] ?? 1), sd = (xs: number[]) => { const m = xs.reduce((p, q) => p + q, 0) / (xs.length || 1); return +Math.sqrt(xs.reduce((p, q) => p + (q - m) ** 2, 0) / (xs.length || 1)).toFixed(3); };
 const t0 = Date.now(), w = buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: s }, true), cl = cloudWorldOf(w.seed, w.pav), ms = materialsOf({ descent: w } as never);
 const alive = w.radiation.nodes.filter(x => x.population > 0 && x.extinctAt === undefined), mk = alive.filter(x => x.niche === 'harvester'), ea = alive.filter(x => x.niche === 'ingestor'), rc = alive.filter(x => x.niche === 'recycler');
