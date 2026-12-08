@@ -9,8 +9,8 @@ const N = 96, STEPS = +(process.env.STEPS ?? 4000), CHECK = 500, MODE = process.
 const [a, b] = process.argv.slice(2), first = +(a ?? 1), count = +(b ?? 30);
 const idx = (x: number, y: number) => ((y + N) % N) * N + ((x + N) % N);
 /** A fixed fractal field: a few octaves of seeded smooth noise, 0..1. */
-function fractal(seed: number): Float32Array {
-  const D = new Float32Array(N * N), r = rng(hash(`${seed}:dark`));
+function fractal(seed: number, salt = 'dark'): Float32Array {
+  const D = new Float32Array(N * N), r = rng(hash(`${seed}:${salt}`));
   for (const [cells, amp] of [[3, 1], [6, 0.5], [12, 0.25], [24, 0.125]] as const) {
     const g = Array.from({ length: cells * cells }, () => r()); const at = (x: number, y: number) => g[((y % cells) + cells) % cells * cells + ((x % cells) + cells) % cells]!;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = x / N * cells, fy = y / N * cells, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); D[y * N + x]! += amp * ((at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy); }
@@ -32,6 +32,9 @@ function run(seed: number) {
     if (MODE.startsWith('dm')) dark = (MODE === 'dm' ? 1 : 2.5) * ({ 'thin-gaseous': 0.2, 'dense-supercritical': 1, 'shallow-marine': 0.6, 'deep-abyssal': 0.8 } as Record<string, number>)[pav.fluidDensity]! * 0.5;
   }
   const D = MODE.startsWith('dm') ? fractal(seed) : undefined, D0 = D ? Float32Array.from(D) : undefined, P = new Float32Array(N * N), LAM = MODE === 'dm3' ? 1.5 : 0;
+  // Overlays (OVER=h,n): hydraulics (gravity-driven flow of nutrient and cloud down a fractal terrain; the medium sets how fast) and nuclear (patchy radioactive ore: decay heat feeds energy, radiation kills and raises copying error, all fading with a half-life drawn from the seed).
+  const OV = new Set((process.env.OVER ?? '').split(',')), T = OV.has('h') ? fractal(seed, 'terrain') : undefined, hy = 3 * ({ 'aqueous-rapid': 0.8, 'viscous-hydrocarbon': 0.2, ammoniacal: 0.5, 'vapor-sparse': 0.4 } as Record<string, number>)[pav.fluidMedium]!;
+  const R0 = OV.has('n') ? Float32Array.from(fractal(seed, 'ore'), f => Math.max(0, (f - 0.7) / 0.3)) : undefined, tau = 800 * Math.exp(3.5 * r());
   const ventAt = vents ? Array.from({ length: 6 }, () => idx(Math.floor(r() * N), Math.floor(r() * N))) : [];
   const U = new Float32Array(N * N).fill(1), V = [0, 1, 2].map(() => new Float32Array(N * N)), U2 = new Float32Array(N * N), V2 = [0, 1, 2].map(() => new Float32Array(N * N)), vent = new Float32Array(N * N);
   for (const i of ventAt) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) vent[idx((i % N) + dx, ((i / N) | 0) + dy)] = 0.02;
@@ -39,12 +42,13 @@ function run(seed: number) {
   let prevLab: Int32Array | undefined, prevHue: number[] = []; const H = { splits: 0, same: 0, diff: 0 }; const D2 = new Float32Array(N * N); const hist: { blobs: number; area: number; hues: number[]; halo: number }[] = [], flare = rng(hash(`${seed}:flare`)); let fl = 1;
   for (let t = 1; t <= STEPS; t++) {
     if (MODE === 'dm2' && D && t % 10 === 0) { for (let i = 0; i < N * N; i++) { const l = D[idx(i % N - 1, (i / N) | 0)]!, rr = D[idx(i % N + 1, (i / N) | 0)]!, u2 = D[idx(i % N, ((i / N) | 0) - 1)]!, d2 = D[idx(i % N, ((i / N) | 0) + 1)]!, tot = V[0]![i]! + V[1]![i]! + V[2]![i]!; D2[i] = Math.min(1, Math.max(0, D[i]! + 0.02 * (l + rr + u2 + d2 - 4 * D[i]!) * 0 + 0.004 * (tot - 0.1) + 0.001 * (D[i]! - 0.5) * (1 - Math.abs(D[i]! - 0.5)) )); } D.set(D2); }
+    const decay = Math.exp(-t / tau), flow = (A: Float32Array, Tt: Float32Array, i: number, l: number, rr: number, up: number, dn: number) => { let f = 0; for (const j of [l, rr, up, dn]) f += A[j]! * Math.max(0, Tt[j]! - Tt[i]!) - A[i]! * Math.max(0, Tt[i]! - Tt[j]!); return f; };
     const Ft = F * (1 + (pulse === 0.5 ? 0.5 * Math.sin(2 * Math.PI * t / 800) : 0)) * (pulse === 1 ? (t % 200 === 0 ? (fl = flare() < 0.5 ? 0.3 : 1.7) : fl) : 1);
     if (D) for (let i = 0; i < N * N; i++) { let c = 0; if (LAM) { const x = i % N, y = (i / N) | 0; c = (V[0]![i]! + V[1]![i]! + V[2]![i]! + V[0]![idx(x + 1, y)]! + V[1]![idx(x + 1, y)]! + V[2]![idx(x + 1, y)]! + V[0]![idx(x - 1, y)]! + V[1]![idx(x - 1, y)]! + V[2]![idx(x - 1, y)]! + V[0]![idx(x, y + 1)]! + V[1]![idx(x, y + 1)]! + V[2]![idx(x, y + 1)]! + V[0]![idx(x, y - 1)]! + V[1]![idx(x, y - 1)]! + V[2]![idx(x, y - 1)]!) / 5; } P[i] = D[i]! + LAM * c; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x, l = idx(x - 1, y), rr = idx(x + 1, y), up = idx(x, y - 1), dn = idx(x, y + 1), u = U[i]!, v = [V[0]![i]!, V[1]![i]!, V[2]![i]!]; let s2 = 0; for (let h = 0; h < 3; h++) s2 += u * v[h]! * v[h]!;
-      U2[i] = u + Du * (U[l]! + U[rr]! + U[up]! + U[dn]! - 4 * u) - s2 + (Ft + vent[i]! + (MODE === 'dm2' && D ? 0.01 * (D[i]! - 0.5) : 0)) * (1 - u);
-      for (let h = 0; h < 3; h++) { const g = V[h]!, vv = v[h]!, prev = v[(h + 2) % 3]!; let nv = vv + Dv * (g[l]! + g[rr]! + g[up]! + g[dn]! - 4 * vv) + u * vv * vv - (Ft + k[h]! + extra) * vv - mu * vv + mu * prev;
+      const i = y * N + x, rc = R0 ? R0[i]! * decay : 0, l = idx(x - 1, y), rr = idx(x + 1, y), up = idx(x, y - 1), dn = idx(x, y + 1), u = U[i]!, v = [V[0]![i]!, V[1]![i]!, V[2]![i]!]; let s2 = 0; for (let h = 0; h < 3; h++) s2 += u * v[h]! * v[h]!;
+      U2[i] = u + Du * (U[l]! + U[rr]! + U[up]! + U[dn]! - 4 * u) - s2 + (Ft + vent[i]! + (MODE === 'dm2' && D ? 0.01 * (D[i]! - 0.5) : 0) + 0.012 * rc) * (1 - u) + (T ? hy * flow(U, T, i, l, rr, up, dn) : 0);
+      for (let h = 0; h < 3; h++) { const g = V[h]!, vv = v[h]!, prev = v[(h + 2) % 3]!; let nv = vv + Dv * (g[l]! + g[rr]! + g[up]! + g[dn]! - 4 * vv) + u * vv * vv - (Ft + k[h]! + extra + 0.006 * rc) * vv - (mu + 0.004 * rc) * vv + (mu + 0.004 * rc) * prev + (T ? 0.5 * hy * flow(g, T, i, l, rr, up, dn) : 0);
         if (D) { const d0 = P[i]!, nb = [l, rr, up, dn]; for (const j of nb) { const dj = P[j]!; nv += dark * (g[j]! * Math.max(0, d0 - dj) - vv * Math.max(0, dj - d0)); } }
         V2[h]![i] = Math.max(0, nv); }
     }
