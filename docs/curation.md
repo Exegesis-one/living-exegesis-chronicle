@@ -100,3 +100,5 @@ Reading: running longer after sapience is the real diversity lever (seed 11 anim
 
 - Seed 14: finished in 2939 s: 302 plants, 632 animals, 3 decomposers, 238 forms (baseline SETTLE 60: 84 / 156 / 3 / 74).
 - Seeds 1, 13, 31: no card. The kernel log shows a memory-cgroup kill of a bun process at about 4.9 GB resident, so two big worlds in parallel exceed memory. Not a time-out and not a runaway proof. Rule from here: one rich bake at a time; memory, not just time, bounds how long a world can run on this machine.
+
+- Seeds 31 and 1 re-run alone at SETTLE 200 (ceiling 1000): neither finished in 3000 s. So at SETTLE 200 only seeds 26 (146 s), 11 (846 s) and 14 (2939 s) have finished. Seeds 1, 13 and 31 are the largest worlds and need either a much longer time limit or a smaller SETTLE (between 60 and 200). Not run yet: seed 13 alone, and SETTLE 100.
