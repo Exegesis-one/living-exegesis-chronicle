@@ -43,3 +43,12 @@ Reading:
 4. The same boast repeats word for word (the same house, the same person, several times); there is no shortening or drift in what is said.
 5. 60% of talks fail outright. Right for early language, but it means anything said at that stage is mostly lost, so the point-and-sound stage matters most there.
 6. No pointing, showing or wanting game exists before naming.
+
+## Understanding from context (Tony, 2026-12-08)
+People infer meaning from context even when they do not know the word, and most do so easily. Today `native-talk.ts` understands a line only by word match (a word held in a near form); anything else is "not understood", which is why 276 of 460 talks failed in the audit. Design:
+- A listener's reading of a line = what the words give her, plus a guess from context. Context is whatever she can already see or hold: what is in view, where she stands, what has just happened at the place, what the speaker points at or mimes, what she herself has lived (her ledger and expectations), and what this stance usually means (a sound with a point at a place and a worried manner reads as warning).
+- The guess is a hypothesis about the unknown word, held with a confidence. If what follows fits it (the danger is there, the food is good), it strengthens, and the word is learned; if not, it weakens. Words then spread by use, not by being taught.
+- Easy inference is the default; it fails when context is thin (told about something far away or long past), when the context fits several readings, or when the speaker's manner misleads. Wrong guesses are kept and drift a word's meaning between people, which is one way a people's words come apart.
+- This lowers the failure rate for lived, near, shown things and leaves it high for abstract or distant things, which is the realistic pattern.
+- Fits the language-game frame: the game being played is itself context, so showing, warning and asking carry a lot of meaning before any word is held.
+Build note: reading already has a place for "partial"; context would add a second input beside word match, behind its own switch, with the context inputs read from existing records (view and site, recent events, the person's ledger and expectations).
