@@ -70,23 +70,6 @@ while len(used) < len(pts_s):
     if not best: break
     _, i, j = best; edges.append((pts_s[i], pts_s[j])); used.add(j)
 pathset = set()
-for A, B in edges:
-    pth = walk(A, B)
-    for k, (y, x) in enumerate(pth):
-        pathset.add((y, x))
-        if k + 1 < len(pth):
-            ny, nx = pth[k + 1]
-            if lv[ny, nx] != lv[y, x]:
-                lo_, hi_ = ((y, x), (ny, nx)) if lv[y, x] < lv[ny, nx] else ((ny, nx), (y, x))
-                for off in (-1, 0, 1):  # two tiles wide along the seam
-                    sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
-                    L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
-                    if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
-                    dy, dx = Hh[0] - L[0], Hh[1] - L[1]
-                    if dy < 0 or dx < 0: ramp[L] = ('up', dy, dx)
-                    else: ramp[Hh] = ('down', -dy, -dx)
-                    pathset.add(L); pathset.add(Hh)
-
 # every other broad plateau is joined to the network too, by a walk from its middle to the nearest path tile (this is where ramps come from)
 def lay(A, B):
     pth = walk(A, B)
@@ -99,11 +82,10 @@ def lay(A, B):
                 for off in (-1, 0, 1):
                     sy, sx = (0, off) if lo_[0] != hi_[0] else (off, 0)
                     L = (lo_[0] + sy, lo_[1] + sx); Hh = (hi_[0] + sy, hi_[1] + sx)
-                    if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1: continue
-                    dy, dx = Hh[0] - L[0], Hh[1] - L[1]
-                    if dy < 0 or dx < 0: ramp[L] = ('up', dy, dx)
-                    else: ramp[Hh] = ('down', -dy, -dx)
-                    pathset.add(L); pathset.add(Hh)
+                    if not (0 <= L[0] < S and 0 <= L[1] < S and 0 <= Hh[0] < S and 0 <= Hh[1] < S) or lv[L] < 0 or lv[Hh] != lv[L] + 1 or L in ramp or Hh in ramp: continue
+                    ax = 'i' if Hh[1] != L[1] else 'j'; sg = int(np.sign(L[1] - Hh[1])) if ax == 'i' else int(np.sign(L[0] - Hh[0]))
+                    ramp[Hh] = (ax, sg, 'H'); ramp[L] = (ax, sg, 'L'); pathset.add(L); pathset.add(Hh)
+for A, B in edges: lay(A, B)
 for k in range(NL):
     lab, n = ndi.label(lv == k)
     for i_ in range(1, n + 1):
@@ -114,75 +96,83 @@ for k in range(NL):
         dst = min(pathset, key=lambda t: abs(t[0] - src[0]) + abs(t[1] - src[1])); lay(src, dst)
 
 # 3. paint, back to front
-TW, TH, LH, SC = 22, 11, 15, 3
+TW, TH, LH, SC = 22, 11, 26, 3
 Wd = (S * 2 + 6) * TW // 2 * SC + 200 * SC // 3; Hd = (S + S) * TH // 2 * SC + (NL + 4) * LH * SC + 160
 img = np.zeros((Hd, Wd, 3), np.uint8); img[:] = (214, 226, 232)  # sky wash
 OX, OY = Wd // 2, (NL + 3) * LH * SC
-def P(i, j, z):  # screen point for tile corner grid (i,j), level height z in levels
-    return (OX + int((i - j) * TW / 2 * SC), OY + int((i + j) * TH / 2 * SC) - int(z * LH * SC))
+def P(i, j, z): return (OX + int((i - j) * TW / 2 * SC), OY + int((i + j) * TH / 2 * SC) - int(z * LH * SC))
 def poly(pts, col): cv2.fillPoly(img, [np.array(pts, np.int32)], col, cv2.LINE_AA)
 def shade(c, f): return tuple(int(max(0, min(255, v * f))) for v in c)
 GRASS = {'grass': (92, 150, 62), 'forest': (70, 128, 62), 'boreal': (74, 118, 70), 'steppe': (150, 160, 82), 'shrub': (118, 150, 72), 'tundra': (120, 140, 112), 'savanna': (160, 160, 78), 'desert': (206, 178, 120), 'wetland': (86, 140, 110), 'rock': (150, 144, 136), 'alpine': (140, 150, 130), 'ice': (226, 234, 240), 'barrens': (150, 136, 112), 'saltflat': (214, 208, 190), 'rainforest': (56, 120, 60), 'sea': (92, 150, 62)}
-STONE = (156, 128, 104); TURF = (132, 176, 82); WATER = (58, 150, 150)
-level_z = lambda k: k + 1  # tops of level k stand at k+1 levels over the water
+STONE = (156, 128, 104); TURF = (132, 176, 82); WATER = (58, 150, 150); TREAD = (214, 196, 156); RISER = (150, 126, 96)
+WZ = 0.55; level_z = lambda k: k + 1
 def tile_color(y, x):
     base = GRASS.get(NAMES[cov[y, x]], (92, 150, 62)); t = rng.normal(0, 5, 3); return tuple(int(max(0, min(255, base[c] + t[c]))) for c in range(3))
+# corner heights of every tile, c0=(i,j) c1=(i+1,j) c2=(i+1,j+1) c3=(i,j+1); ramps slope across two tiles (higher edge -> half a level -> lower plateau)
+ZC = {}
+for y in range(S):
+    for x in range(S):
+        if lv[y, x] < 0: ZC[(y, x)] = [WZ] * 4; continue
+        z = float(level_z(lv[y, x])); zc = [z] * 4
+        if (y, x) in ramp:
+            ax, sg, role = ramp[(y, x)]
+            near, far = (z - 0.5, z) if role == 'H' else (z + 0.5, z)  # edge toward the other tile, edge away
+            hm, hp = (far, near) if sg == 1 else (near, far)
+            if role == 'L': hm, hp = (near, far) if sg == 1 else (far, near)
+            if role == 'H': hm, hp = (far, near) if sg == 1 else (near, far)
+            if role == 'L': hm, hp = (near, far) if sg == -1 else (far, near) if False else ((near, far) if sg == 1 else (far, near))
+            if ax == 'i': zc = [hm, hp, hp, hm]
+            else: zc = [hm, hm, hp, hp]
+        ZC[(y, x)] = zc
+def face(A, B, which):  # face of tile A toward neighbour B on its +i (which=0) or +j (which=1) side, from A's edge down to B's
+    za = ZC[A]; zb = ZC[B]
+    if which == 0: pa, pb, ha, hb, ba, bb, lit = (A[1] + 1, A[0]), (A[1] + 1, A[0] + 1), za[1], za[2], zb[0], zb[3], 0.78
+    else: pa, pb, ha, hb, ba, bb, lit = (A[1] + 1, A[0] + 1), (A[1], A[0] + 1), za[2], za[3], zb[1], zb[0], 0.62
+    if max(ha - ba, hb - bb) < 0.02: return
+    ba, bb = min(ha, ba), min(hb, bb)
+    poly([P(pa[0], pa[1], ha), P(pb[0], pb[1], hb), P(pb[0], pb[1], bb), P(pa[0], pa[1], ba)], tuple(int(c * lit * (0.9 + 0.2 * ((A[1] * 7 + A[0] * 13) % 5) / 4)) for c in STONE))
+    for t_ in (0.33, 0.66):
+        q0 = P(pa[0] + (pb[0] - pa[0]) * t_, pa[1] + (pb[1] - pa[1]) * t_, ha + (hb - ha) * t_); q1 = P(pa[0] + (pb[0] - pa[0]) * t_, pa[1] + (pb[1] - pa[1]) * t_, ba + (bb - ba) * t_)
+        cv2.line(img, q0, q1, shade(STONE, lit * 0.8), 2, cv2.LINE_AA)
+    lip = int(0.16 * LH * SC); ta, tb = P(pa[0], pa[1], ha), P(pb[0], pb[1], hb); poly([ta, tb, (tb[0], tb[1] + lip), (ta[0], ta[1] + lip)], shade(TURF, lit + 0.15))
+def stairs(y, x):
+    ax, sg, role = ramp[(y, x)]; zc = ZC[(y, x)]; i, j = x, y; n = 3
+    hm, hp = (zc[0], zc[1]) if ax == 'i' else (zc[0], zc[3])
+    for k in range(n):  # from the minus side to the plus side (back to front)
+        f0, f1 = k / n, (k + 1) / n; ha = hm + (hp - hm) * (f0 + f1) / 2
+        if ax == 'i': q = [P(i + f0, j, ha), P(i + f0, j + 1, ha), P(i + f1, j + 1, ha), P(i + f1, j, ha)]
+        else: q = [P(i, j + f0, ha), P(i + 1, j + f0, ha), P(i + 1, j + f1, ha), P(i, j + f1, ha)]
+        if k > 0:  # riser on this step's back edge, facing the viewer only when the ground drops toward the plus side
+            hprev = hm + (hp - hm) * ((k - 1 + k) / 2 / n + 0 if False else (f0 - 0.5 / n))
+            if hprev > ha + 0.001:
+                if ax == 'i': poly([P(i + f0, j, hprev), P(i + f0, j + 1, hprev), P(i + f0, j + 1, ha), P(i + f0, j, ha)], RISER)
+                else: poly([P(i, j + f0, hprev), P(i + 1, j + f0, hprev), P(i + 1, j + f0, ha), P(i, j + f0, ha)], shade(RISER, 0.85))
+        poly(q, TREAD)
 order = sorted(((y + x, y, x) for y in range(S) for x in range(S)))
 for _, y, x in order:
-    i, j = x, y
-    if lv[y, x] < 0:  # water: a flat teal diamond at level 0.55
-        z = 0.55; poly([P(i, j, z), P(i + 1, j, z), P(i + 1, j + 1, z), P(i, j + 1, z)], shade(WATER, 0.95 + 0.1 * np.sin(x * 0.9 + y * 0.6)))
-        continue
-    z = level_z(lv[y, x]); zc = [z, z, z, z]  # corner heights: (i,j) (i+1,j) (i+1,j+1) (i,j+1)
-    if (y, x) in ramp:
-        kind, dy, dx = ramp[(y, x)]
-        if kind == 'up':
-            if dx == -1: zc[0] = zc[3] = z + 1
-            else: zc[0] = zc[1] = z + 1
-        else:
-            if dx == 1: zc[1] = zc[2] = z - 1
-            else: zc[2] = zc[3] = z - 1
-    pts = [P(i, j, zc[0]), P(i + 1, j, zc[1]), P(i + 1, j + 1, zc[2]), P(i, j + 1, zc[3])]
-    # cliff faces toward the viewer where the neighbour is lower (the stone face under a turf rim)
-    for (di, dj), a, b, lit in (((1, 0), 1, 2, 0.78), ((0, 1), 2, 3, 0.62)):  # +i face, +j face
-        ny, nx = y + dj, x + di
-        nlv = lv[ny, nx] if 0 <= ny < S and 0 <= nx < S else -1
-        nz = level_z(nlv) if nlv >= 0 else 0.55
-        if nz < max(zc[a], zc[b]) - 0.01:
-            ci = [(i + 1, j), (i + 1, j + 1), (i, j + 1)][a - 1 + 0] if False else None
-            pA = {1: (i + 1, j), 2: (i + 1, j + 1), 3: (i, j + 1)}[a]; pB = {1: (i + 1, j), 2: (i + 1, j + 1), 3: (i, j + 1)}[b]
-            top_a, top_b = P(pA[0], pA[1], zc[a]), P(pB[0], pB[1], zc[b]); bot_a, bot_b = P(pA[0], pA[1], nz), P(pB[0], pB[1], nz)
-            stone = tuple(int(c * lit * (0.92 + 0.16 * ((x * 7 + y * 13 + k_) % 5) / 4)) for c in STONE) if False else tuple(int(c * lit * (0.9 + 0.2 * ((x * 7 + y * 13) % 5) / 4)) for c in STONE); poly([top_a, top_b, bot_b, bot_a], stone)
-            for t_ in (0.33, 0.66): ma = (int(top_a[0] + (top_b[0] - top_a[0]) * t_), int(top_a[1] + (top_b[1] - top_a[1]) * t_)); cv2.line(img, ma, (ma[0], ma[1] + int((top_a[1] - bot_a[1]) * -1 * 0.92)), shade(stone, 0.82), 2, cv2.LINE_AA)
-            rim = 0.18  # turf lip over the edge
-            lipa = (top_a[0], top_a[1] + int(rim * LH * SC)); lipb = (top_b[0], top_b[1] + int(rim * LH * SC)); poly([top_a, top_b, lipb, lipa], shade(TURF, lit + 0.15))
+    i, j = x, y; zc = ZC[(y, x)]
+    if lv[y, x] < 0:
+        poly([P(i, j, WZ), P(i + 1, j, WZ), P(i + 1, j + 1, WZ), P(i, j + 1, WZ)], shade(WATER, 0.95 + 0.1 * np.sin(x * 0.9 + y * 0.6))); continue
+    for which, (dy, dx) in enumerate(((0, 1), (1, 0))):
+        ny, nx = y + dy, x + dx
+        B = (ny, nx) if 0 <= ny < S and 0 <= nx < S else None
+        if B is None:
+            ZC[('edge', ny, nx)] = [max(WZ, v - 0.7) for v in zc]; B = ('edge', ny, nx)
+        face((y, x), B, which)
     col = tile_color(y, x)
     if (y, x) in pathset: col = tuple(int(c) for c in (np.array((218, 196, 150)) + rng.normal(0, 4, 3)))
-    poly(pts, col)
-    if (y, x) in ramp:  # real stairs: light treads, dark risers, from the high end down to the front
-        kind, dy, dx = ramp[(y, x)]; zl, zh = (z, z + 1) if kind == 'up' else (z - 1, z); n = 5; axis_i = dx != 0
-        TREAD, RISER = (206, 188, 148), (138, 116, 88)
-        for k in range(n - 1, -1, -1):
-            h0, h1 = zl + (zh - zl) * k / n, zl + (zh - zl) * (k + 1) / n
-            if axis_i:
-                p0, p1 = i + 1 - k / n, i + 1 - (k + 1) / n
-                poly([P(p0, j, h1), P(p0, j + 1, h1), P(p1, j + 1, h1), P(p1, j, h1)], TREAD)
-                poly([P(p0, j, h0), P(p0, j + 1, h0), P(p0, j + 1, h1), P(p0, j, h1)], RISER)
-            else:
-                p0, p1 = j + 1 - k / n, j + 1 - (k + 1) / n
-                poly([P(i, p0, h1), P(i + 1, p0, h1), P(i + 1, p1, h1), P(i, p1, h1)], TREAD)
-                poly([P(i, p0, h0), P(i + 1, p0, h0), P(i + 1, p0, h1), P(i, p0, h1)], shade(RISER, 0.85))
-    # trees on forest/boreal tiles, canopy blobs with a light top and dark underside; huts at sites
-    name = NAMES[cov[y, x]]
+    poly([P(i, j, zc[0]), P(i + 1, j, zc[1]), P(i + 1, j + 1, zc[2]), P(i, j + 1, zc[3])], col)
+    if (y, x) in ramp: stairs(y, x)
+    name = NAMES[cov[y, x]]; z = zc[0]
     if name in ('forest', 'boreal', 'rainforest') and rng.random() < 0.28 and (y, x) not in ramp and (y, x) not in pathset:
         cxp, cyp = P(i + 0.5, j + 0.5, z); r = int((9 + 4 * rng.random()) * SC / 2)
         cv2.ellipse(img, (cxp, cyp - 3 * r // 2 + r // 2), (r, int(r * 0.9)), 0, 0, 360, (44, 96, 52), -1, cv2.LINE_AA)
         cv2.ellipse(img, (cxp - r // 5, cyp - 3 * r // 2 + r // 4), (int(r * 0.85), int(r * 0.7)), 0, 0, 360, (104, 160, 74), -1, cv2.LINE_AA)
-for s in sites:
-    sx, sy = s['tx'] - x0, s['ty'] - y0
+for s_ in sites:
+    sx, sy = s_['tx'] - x0, s_['ty'] - y0
     if 0 <= sx < S and 0 <= sy < S and lv[sy, sx] >= 0:
-        z = level_z(lv[sy, sx]); bx, by = P(sx + 0.5, sy + 0.5, z); w_ = 7 * SC
-        poly([(bx - w_, by), (bx, by + w_ // 2), (bx, by - w_), (bx - w_, by - w_ // 2)], (214, 196, 160)); poly([(bx, by + w_ // 2), (bx + w_, by), (bx + w_, by - w_ - 0), (bx, by - w_)], (180, 162, 130))
+        z = ZC[(sy, sx)][0]; bx, by = P(sx + 0.5, sy + 0.5, z); w_ = 7 * SC
+        poly([(bx - w_, by), (bx, by + w_ // 2), (bx, by - w_), (bx - w_, by - w_ // 2)], (214, 196, 160)); poly([(bx, by + w_ // 2), (bx + w_, by), (bx + w_, by - w_), (bx, by - w_)], (180, 162, 130))
         poly([(bx - w_ - 4, by - w_ // 2), (bx + w_ + 4, by - w_ // 2 - 2), (bx, by - 2 * w_ - 4)], (186, 82, 52))
 
 # 4. painterly: smooth into brush patches, soft grain, gentle edge darkening
