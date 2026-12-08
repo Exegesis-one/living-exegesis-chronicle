@@ -105,3 +105,15 @@ dm2: the hidden field D slowly gathers mass where cloud is (0.004 x (cloud - 0.1
 dm2 makes structure trace the hidden field (0.64) but at a cost: most worlds die (18 of 30; the pull concentrates cloud faster than it can feed). dm3 is far too strong: 28 of 30 die.
 Heredity (dm2 only; counters added to the script, not yet run for the other modes): 39 split events in the last 1000 steps; in 93 of 95 daughter-parent pairs the daughter's dominant hue matched its parent's, 2 differed. So the spots are heredity-with-rare-variation at the level of colour, but this is expected from a drift rate (mu) that is tiny, and the test does not show that anything beyond hue is inherited.
 Reading: the hidden field is a real lever (it can organise where life gathers) but the useful strength lies between dm and dm2, and a pull that outruns the feed kills worlds. Next: sweep pull strength and feed bias on a finer grid; run the heredity counters on ias and dm for comparison.
+
+### Overlays: hydraulics and nuclear (OVER=h,n over MODE=ias; seeds 1-30, 4000 steps; heredity counters on all four)
+Hydraulics: nutrient and cloud drift downhill over a fractal terrain (cloud at half the rate); the medium sets the rate (aqueous 0.8 ... viscous 0.2, x3). Nuclear: patchy ore (top of a fractal field); decay heat adds feed (0.012), radiation adds loss (0.006) and copying error (0.004), all fading with a half-life drawn from the seed (800-26000 steps).
+| overlay | structured | replicating | died | daughters whose hue differs from the parent's | worlds with a hue change |
+|---|---|---|---|---|---|
+| none | 16 | 7 | 11 | 4 of 837 (0.5%) | 1 |
+| hydraulics | 10 | 2 | 18 | 50 of 436 (11.5%) | 5 |
+| nuclear | 15 | 7 | 11 | 4 of 807 (0.5%) | 1 |
+| both | 10 | 2 | 18 | 41 of 435 (9.4%) | 4 |
+- Hydraulics changes the character: more worlds die (flow strips nutrient from highlands) but lineages that survive vary far more (hue changes in a tenth of divisions instead of 0.5%).
+- Nuclear as built does nothing measurable: the ore patches are small and fade, and life mostly lives elsewhere. It was not tuned to the outcome. Strength and placement are posits and can be varied, but a bigger effect here would be a choice, not a finding.
+- Reading: nuclear physics' real consequences are not at this scale. Radiogenic heat (long-lived, planet-wide), heavy-element inventory (ore, magnetic and dense materials) and mutation rate belong at the planet and materials stage, where they feed vents, the materials layer (fuel, pole, edge) and copying error globally.
