@@ -95,3 +95,8 @@ So the "harm" is an earlier stop, not fewer kinds per generation: the run ends w
 | 14 | 400 | did not finish in 1500 s | | | | |
 
 Reading: running longer after sapience is the real diversity lever (seed 11 animals 118 -> 416, seed 26 animals 72 -> 177, plants up 1.5-2.8x), much more than niche width or DETRITUS. The cost is superlinear time: 46 s -> 846 s for seed 11, and seed 14 passes 25 min at SETTLE 200. SETTLE 400 did not finish for any world inside the time-box. Time-box is not proof of runaway. Practical rule: bake curated worlds once, offline, with a long time limit and SETTLE per world (largest that finishes), then ship the baked tree; players never pay this cost. Not yet done: run SETTLE 200/400 with a multi-hour limit on the finalists, check the hash twice, and rerun people on the richer trees.
+
+### Long SETTLE 200 bakes (ceiling 1000, 3000 s box, two at a time on a 2-core, 7 GB machine)
+
+- Seed 14: finished in 2939 s: 302 plants, 632 animals, 3 decomposers, 238 forms (baseline SETTLE 60: 84 / 156 / 3 / 74).
+- Seeds 1, 13, 31: no card. The kernel log shows a memory-cgroup kill of a bun process at about 4.9 GB resident, so two big worlds in parallel exceed memory. Not a time-out and not a runaway proof. Rule from here: one rich bake at a time; memory, not just time, bounds how long a world can run on this machine.
