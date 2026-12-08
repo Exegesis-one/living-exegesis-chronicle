@@ -57,3 +57,16 @@ Cause: a recycler's benefit was `ingestion * (0.35 + cooling)` with no dependenc
 | 11 | 1 | 166 | 113 | 126 | 80 |
 
 Both settled well under the cap. Plants also rose (57 -> 166 in seed 11), which I have not explained. Engine assumption, not a measurement: it is a stated design choice that dead matter feeds recyclers. Not yet run on the other finalists or checked for hash stability; default off, so existing baked worlds are unchanged.
+
+### DETRITUS=1 across all six finalists (cap 400, 900 s, SHARP=1, SIGMA 0.35)
+
+| seed | plants off -> on | animals off -> on | decomposers off -> on |
+|---|---|---|---|
+| 14 | 84 -> 120 | 156 -> 154 | 3 -> 26 |
+| 11 | 57 -> 166 | 118 -> 113 | 4 -> 126 |
+| 31 | 115 -> 226 | 159 -> 266 | 4 -> 38 |
+| 1 | 160 -> 107 | 268 -> 201 | 2 -> 3 |
+| 26 (SIGMA 0.35) | 69 (at 0.30) / n.a. -> 26 | 110 -> 45 | 24 -> 14 |
+| 13 | 162 -> did not finish in 900 s | | |
+
+Seed 14 run twice: identical card (same hash). Verdict: the switch is not a uniform improvement. It lifts 14, 11 and 31, hurts 1 and 26 (fewer kinds everywhere), and seed 13 does not settle in the time-box. Seed 26 here is at width 0.35 versus the pinned 0.30 baseline, so that row mixes two changes. Keep default off; turn on per world only where the scorecard says it helps, and pin it with the seed like the width.
