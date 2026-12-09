@@ -17,3 +17,6 @@ console.log('SHSTATS', JSON.stringify({ ...SHSTATS, log: undefined }));
 const words = new Map<string, Set<string>>(); for (const p of alive()) for (const [k, v] of Object.entries<any>(p.verbs ?? {})) (words.get(k) ?? words.set(k, new Set()).get(k)!).add(v.form.join(' '));
 for (const [k, s] of words) console.log('verb', k, 'forms in use', s.size, [...s].slice(0, 6).join(' | '));
 for (const l of SHSTATS.log.slice(0, 12)) console.log(JSON.stringify(l));
+import { showOpening } from '../src/lib/native-showing';
+console.log('--- what the player meets');
+for (const p of alive().slice(0, 12)) { const o = showOpening(w, p); if (o) console.log(o.segments[0]!.text); }
