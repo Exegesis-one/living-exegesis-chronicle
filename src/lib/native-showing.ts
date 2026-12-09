@@ -38,14 +38,28 @@ const form = (f: string[]) => f.join(' ');
 /** The noise she makes when she holds no word: one of the sounds her own people already use (the units in the words she holds, else her neighbours'), steady for her and the thing. */
 function cry(w: NativeCivilization, p: NativePerson, topic: string): string[] {
   const units = [...new Set([...Object.values(p.known), ...w.people.filter(z => z.siteId === p.siteId).flatMap(z => Object.values(z.known))].flatMap(k => k.form))].sort();
-  return units.length ? [units[hash(`cry:${p.id}:${topic}`) % units.length]!] : ['?'];
+  if (!units.length) return ['?'];
+  // a sound already used for some other doing or happening among those about her is not taken for this one
+  const used = new Set(w.people.filter(z => z.siteId === p.siteId).flatMap(z => Object.entries(z.verbs ?? {}).filter(([k]) => k !== topic).map(([, v]) => form(v.form))));
+  for (let k = 0; k < 12; k++) { const f = [units[hash(`cry:${p.id}:${topic}:${k}`) % units.length]!]; if (!used.has(form(f))) return f; }
+  return [units[hash(`cry:${p.id}:${topic}`) % units.length]!];
 }
 /** Everyday doing seen at a place, kept short (the encounter log keeps only what was notable: a first find, an illness). Gathering is the commonest act and has to be in view. */
 export function noteSighting(w: NativeCivilization, kind: string, p: NativePerson, ref?: string) {
   if (!SHOWING.on) return; const ring = (w.sightings ??= []); ring.push({ t: w.ticks, k: kind, site: p.siteId, who: p.id, ...(ref ? { ref } : {}) });
   // everyday acts crowd the ring in a few ticks; happenings (births, deaths, deeds) are rare and are kept in their own share of it
   const ev = kind.startsWith('ev:'), cap = ev ? 200 : 300; let n = 0; for (const g of ring) if (g.k.startsWith('ev:') === ev) n++;
+  if (ev) teachAt(w, kind, p);
   if (n > cap) { const i = ring.findIndex(g => g.k.startsWith('ev:') === ev); if (i >= 0) ring.splice(i, 1); }
+}
+/** A happening comes round again: those who have a word for it say it in front of the ones who have none (the young first), who take it in as they would a showing. */
+function teachAt(w: NativeCivilization, kind: string, at: NativePerson) {
+  const here = w.people.filter(z => z.siteId === at.siteId && z.diedAt === undefined && z !== at), tally = new Map<string, { f: string[]; n: number; from: string }>();
+  for (const z of here) { const f = holds(z, kind); if (f) { const e = tally.get(form(f)) ?? tally.set(form(f), { f, n: 0, from: z.id }).get(form(f))!; e.n++; } }
+  const top = [...tally.values()].sort((a, b) => b.n - a.n)[0]; if (!top) return;
+  for (const z of here) { if (holds(z, kind)) continue; const gs = (z.guess ??= {}), g = gs[kind]; SHSTATS.taught++;
+    if (g && near(g.form, top.f)) g.conf += SHOWING.STEP * (juvenile(z, w.ticks) ? SHOWING.CHILD : 1) * (1 - g.conf); else gs[kind] = { form: top.f, conf: SHOWING.CONF0, n: 1, from: top.from };
+    const h = gs[kind]!; if (h.conf >= SHOWING.LEARN) { keep(z, kind, h.form, h.from, w.ticks); delete gs[kind]; SHSTATS.learned++; } }
 }
 const actor = new Map<string, string>();
 function inView(w: NativeCivilization, siteId: string, tick: number): Map<string, number> {
