@@ -24,6 +24,7 @@ import { personaRisk } from './native-persona';
 import { loreGain, LORE, guarded } from './native-lore';
 import { noteAct } from './native-works';
 import { worldview, drive } from './native-dread';
+import { noteSighting } from './native-showing';
 
 const FIRST: Record<DeedKind, string> = { befoul: 'fouling of the water', poison: 'poisoning', infect: 'sickness carried', take: 'taking of a mate', accuse: 'naming for a sickness', steal: 'theft', injure: 'blow', hoard: 'keeping while others starved', skim: 'skimming of the common store', raid: 'raid on a neighbouring place' };
 const DOES: Record<DeedKind, string> = { befoul: 'fouled the water', poison: 'put poison in another\'s food', infect: 'carried sickness to those who lived close', take: 'took another\'s mate', accuse: 'was named for a sickness', steal: 'took what another had stored', injure: 'struck another down', hoard: 'kept plenty while others went hungry', skim: 'kept back part of what was held for all', raid: 'led others against a neighbouring place and carried off its stores' };
@@ -60,7 +61,7 @@ export function stepDeeds(w: NativeCivilization, tick: number) {
   if (!DEEDS.on || !w.eco) return;
   const seed = w.descent.seed, md = (w.mores ??= { deeds: [], norms: [], exiled: 0 }), alive = w.people.filter(p => p.diedAt === undefined), by = new Map(alive.map(p => [p.id, p]));
   const bySite = new Map<string, NativePerson[]>(); for (const p of alive) (bySite.get(p.siteId) ?? bySite.set(p.siteId, []).get(p.siteId)!).push(p);
-  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); if (LORE.on && (kind === 'steal' || kind === 'poison')) noteAct(p, kind, 1); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0, steal: 0.4, injure: 0.35, hoard: 0, skim: 0.3, raid: 0.45 }[kind] ?? 0; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
+  const act = (kind: DeedKind, p: NativePerson, victims: NativePerson[], motive?: Motive) => { const d: Deed = { id: `deed:${kind}:${p.id}:${tick}`, tick, siteId: p.siteId, actor: p.id, kind, victims: victims.map(v => v.id), found: false, ...(motive ? { motive } : {}) }; md.deeds.push(d); noteSighting(w, `ev:deed:${kind}`, p); if (LORE.on && (kind === 'steal' || kind === 'poison')) noteAct(p, kind, 1); const owe = { befoul: 0.25, poison: 0.3, take: 0.5, infect: 0.12, accuse: 0, steal: 0.4, injure: 0.35, hoard: 0, skim: 0.3, raid: 0.45 }[kind] ?? 0; if (owe > 0) for (const v of victims.slice(0, 3)) (md.debts ??= []).push({ id: `debt:${d.id}:${v.id}`, deedId: d.id, debtor: p.id, creditor: v.id, owed: owe, paid: 0, tick }); return d; };
   for (const p of alive) fadePent(p);
   for (const [siteId, here] of bySite) {
     const e = w.eco.sites[siteId]; if (!e) continue; const adults = here.filter(p => !juvenile(p, tick));

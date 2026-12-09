@@ -95,6 +95,7 @@ export const CONCEIVE = 0.012, CONCEIVE_DAYS_MAX = 120;
 /** `n` is the floor every world may reach; above it, a world may hold only what its own sites can feed together (their practice-raised capacities), up to `hard`, a guard on the browser's cost and never a fact of the world. Without real tending/herding/channels capacity stays near forage level, so towns cannot be forced. */
 import { FISH } from './native-habitat';
 import { seaHeadroom } from './native-fishing';
+import { noteSighting } from './native-showing';
 export const POPCAP = { n: 48, hard: 160 };
 export const SAFETY_CEILING = 48, WARM_AT = 1.6, REFRACTORY = 160, BUDDING_STORE = 3, /** What a body can hold when food is really sought and found (native-ecology.ts FORAGE.real) is less than the old yields gave, so budding asks for what it can hold: about two hungry-lines' worth. */ BUDDING_STORE_REAL = 1.2;
 
@@ -186,7 +187,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     // Death: wounds or hunger that a body could not mend.
     const aged = senesce(w, p, er);
     if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
-      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; bequeath(w, p); witness(w, p);
+      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; noteSighting(w, `ev:death:${p.cause}`, p); bequeath(w, p); witness(w, p);
       for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
       w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
     }
@@ -242,7 +243,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     for (let k = 0; taken.has(name) && k < 64; k++) name = `${name} ${word.form.units[k % word.form.units.length] ?? 'a'}`; // own-syllable epithet until contrastive
     w.people.push({ id, name, nameParents: [nameId, ...parents.map(p => p.id)], siteId: site.id, ancestorId: from.ancestorId, originEpisodeId: from.originEpisodeId,
       known: {}, stories: [], games: [], sex, bornAt: w.ticks, parentIds: parents.map(p => p.id), order: inheritOrder(parents, id), ...(DISCOURSE.on ? { disc: inheritDisc(parents) } : {}), mood: 0.3, health: parents.length === 2 ? clamp(1 - INBREEDING_COST * relatedness(w, parents[0]!.id, parents[1]!.id), 0.2, 1) : 1, store: 0, craft: 0, scars: inheritScars(parents), genes, plastic: inheritPlasticity(parents), ...extra });
-    note(w, 'b', id);
+    note(w, 'b', id); noteSighting(w, 'ev:birth', w.people[w.people.length - 1]!);
     for (const p of parents) { const share = NOVELTY.on && parents.length === 2 ? (p.sex === 'female' ? 1 : NOVELTY.FATHER) : 1; p.lastBirth = w.ticks; p.health = clamp(p.health - 0.2 * share, 0, 1); p.store *= 1 - 0.5 * share; }
   };
   const vigA = express(w, a, 'branching'), vigB = express(w, b, 'branching');

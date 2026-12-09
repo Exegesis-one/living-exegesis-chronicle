@@ -10,8 +10,8 @@ import { nativeConcepts, type NativeCivilization, type NativePerson } from './na
 import { hash, rng } from './library';
 import { juvenile } from './native-grammar';
 
-export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, CONFORM: 0.15 };
-export const SHSTATS = { shows: 0, borrowed: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
+export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, CONFORM: 0.15, PLAY: 0.02, FASHION: 1.5, FRESH: 2000 };
+export const SHSTATS = { shows: 0, play: 0, fashion: 0, borrowed: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
 const WEIGHT: Record<string, number> = { ill: 3, hunted: 2, found: 2 };
 /** Within one unit of each other: the same word in a near form. (Also in native-talk.ts; kept here so this file loads on its own.) */
 function near(a: string[], b: string[]): boolean {
@@ -20,10 +20,18 @@ function near(a: string[], b: string[]): boolean {
   const [s, l] = a.length < b.length ? [a, b] : [b, a]; for (let i = 0; i < l.length; i++) if (l.filter((_, j) => j !== i).join('|') === s.join('|')) return true; return false;
 }
 /** What she holds for a thing, or for an act (`act:hunt`...), kept apart from her words for things. */
-const holds = (p: NativePerson, ref: string) => ref.startsWith('act:') ? p.verbs?.[ref]?.form : p.known[ref]?.form;
+/** Words for doings and happenings (act:hunt, ev:death:age, ev:deed:steal...) are kept apart from words for things. */
+const isEv = (ref: string) => ref.startsWith('act:') || ref.startsWith('ev:');
+const holds = (p: NativePerson, ref: string) => isEv(ref) ? p.verbs?.[ref]?.form : p.known[ref]?.form;
 const nameOf = (p: NativePerson, id: string) => p.known[`name:${id}`]?.form;
+/** A playful change to a word: one sound swapped for another she has heard, or one added. */
+function variant(p: NativePerson, f: string[], r: () => number): string[] | undefined {
+  const pool = [...new Set(Object.values(p.known).flatMap(k => k.form))]; if (!pool.length) return undefined;
+  const u = pool[Math.floor(r() * pool.length)]!, i = Math.floor(r() * (f.length + 1)), v = r() < 0.5 && f.length > 1 ? f.map((x, j) => (j === Math.min(i, f.length - 1) ? u : x)) : [...f.slice(0, i), u, ...f.slice(i)];
+  return v.join('|') === f.join('|') ? undefined : v;
+}
 function keep(q: NativePerson, ref: string, f: string[], from: string, tick: number) {
-  if (ref.startsWith('act:')) (q.verbs ??= {})[ref] = { form: f, from, at: tick };
+  if (isEv(ref)) (q.verbs ??= {})[ref] = { form: f, from, at: tick };
   else q.known[ref] = { form: f, receiptId: `show:${tick}`, heard: true, from };
 }
 const form = (f: string[]) => f.join(' ');
@@ -33,13 +41,13 @@ function cry(w: NativeCivilization, p: NativePerson, topic: string): string[] {
   return units.length ? [units[hash(`cry:${p.id}:${topic}`) % units.length]!] : ['?'];
 }
 /** Everyday doing seen at a place, kept short (the encounter log keeps only what was notable: a first find, an illness). Gathering is the commonest act and has to be in view. */
-export function noteSighting(w: NativeCivilization, kind: 'gather' | 'hunt', p: NativePerson, ref?: string) {
+export function noteSighting(w: NativeCivilization, kind: string, p: NativePerson, ref?: string) {
   if (!SHOWING.on) return; const ring = (w.sightings ??= []); ring.push({ t: w.ticks, k: kind, site: p.siteId, who: p.id, ...(ref ? { ref } : {}) }); if (ring.length > 300) ring.shift();
 }
 const actor = new Map<string, string>();
 function inView(w: NativeCivilization, siteId: string, tick: number): Map<string, number> {
   const out = new Map<string, number>(), es = w.encounters ?? []; actor.clear();
-  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + 1); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
+  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = g.k.startsWith('ev:') ? g.k : `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + 1); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
   for (let i = es.length - 1; i >= 0; i--) { const e = es[i]!; if (tick - e.t > SHOWING.WINDOW) break;
     if (SHOWING.ACTS && e.site === siteId) { const a = `act:${e.why === 'sick' ? 'ill' : e.k}`; out.set(a, (out.get(a) ?? 0) + 1.5); if (!actor.has(a)) actor.set(a, e.who[0]!); }
     if (e.site === siteId && e.ref) out.set(e.ref, (out.get(e.ref) ?? 0) + (e.why === 'sick' ? WEIGHT.ill! : e.why === 'first' ? WEIGHT.found! : e.k === 'hunt' && e.out === 1 ? WEIGHT.hunted! : 1)); }
@@ -64,13 +72,15 @@ export function stepShowing(w: NativeCivilization, tick: number) {
       const topic = lesson && lacking.size ? pick(lacking, r) : pick(view, r); if (!topic) continue;
       if (holds(p, topic) && holds(q, topic) && near(holds(p, topic)!, holds(q, topic)!)) { SHSTATS.skipped++; continue; }
       if (lesson) SHSTATS.taught++;
+      // For the fun of it: she tries a new way of saying a word she already has (a change of a sound, a lengthening), unprompted by need. It may catch on.
+      if (isEv(topic) && holds(p, topic) && r() < SHOWING.PLAY) { const v = variant(p, holds(p, topic)!, r); if (v) { (p.verbs ??= {})[topic] = { form: v, from: p.id, at: tick, play: true }; SHSTATS.play++; } }
       const held = holds(p, topic), sound = [...(held ?? cry(w, p, topic))]; SHSTATS.shows++;
       let seen = topic; if (r() >= SHOWING.POINT) { const o = pick(view, r, topic); if (o) { seen = o; SHSTATS.misread++; } }
       let out = '';
       if (!held) {
         SHSTATS.noise++; out = 'noise';
         // A sound she keeps making over the same act becomes her word for it (a verb has no naming game of its own to start from).
-        if (topic.startsWith('act:')) {
+        if (isEv(topic)) {
           // She does not make up a sound while those about her already have one: she takes what most of them say (what she overhears, and asks about), and only if no one has a word does she keep her own sound until it is a word.
           const tally = new Map<string, { f: string[]; n: number; from: string }>(); for (const z of here) { const f = z !== p && holds(z, topic); if (f) { const e = tally.get(form(f)) ?? tally.set(form(f), { f, n: 0, from: z.id }).get(form(f))!; e.n++; } }
           const top = [...tally.values()].sort((a, b) => b.n - a.n)[0], gs = (p.guess ??= {});
@@ -78,7 +88,7 @@ export function stepShowing(w: NativeCivilization, tick: number) {
           else { const o = (gs[`own:${topic}`] ??= { form: cry(w, p, topic), conf: 0, n: 0, from: p.id }); if (++o.n >= SHOWING.COIN) { (p.verbs ??= {})[topic] = { form: o.form, from: p.id, at: tick }; delete gs[`own:${topic}`]; SHSTATS.coined++; out = 'coined'; } }
         }
       } else {
-        SHSTATS.said++; if (topic.startsWith('act:')) SHSTATS.acts++; const mine = holds(q, seen), gs = (q.guess ??= {});
+        SHSTATS.said++; if (isEv(topic)) SHSTATS.acts++; const mine = holds(q, seen), gs = (q.guess ??= {});
         // a sound she holds (or guesses) for some other thing than the one she is looking at does not fit: she notices
         const all: [string, string[]][] = [...Object.entries(q.known).map(([k, v]) => [k, v.form] as [string, string[]]), ...Object.entries(q.verbs ?? {}).map(([k, v]) => [k, v.form] as [string, string[]]), ...Object.entries(gs).filter(([k]) => !k.startsWith('own:')).map(([k, v]) => [k, v.form] as [string, string[]])];
         const clash = all.find(([k, f]) => k !== seen && near(f, held))?.[0];
@@ -90,13 +100,13 @@ export function stepShowing(w: NativeCivilization, tick: number) {
         if (!out) {
           if (mine) {
             if (near(mine, held)) { SHSTATS.confirmed++; out = 'confirmed'; }
-            else { SHSTATS.rival++; out = 'rival'; { const nh = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, held)).length, nm = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, mine)).length; if (r() < Math.min(0.9, SHOWING.CONFORM * (juvenile(q, tick) ? SHOWING.CHILD : 1) * (1 + 4 * nh / (nh + nm + 1)))) { keep(q, seen, held, p.id, tick); SHSTATS.conformed++; out = 'conformed'; } } }
+            else { SHSTATS.rival++; out = 'rival'; { const fresh = (p.verbs?.[seen]?.at ?? -1e9) > tick - SHOWING.FRESH, nh = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, held)).length, nm = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, mine)).length; if (r() < Math.min(0.9, SHOWING.CONFORM * (juvenile(q, tick) ? SHOWING.CHILD : 1) * (fresh ? SHOWING.FASHION : 1) * (1 + 4 * nh / (nh + nm + 1)))) { if (fresh) SHSTATS.fashion++; keep(q, seen, held, p.id, tick); SHSTATS.conformed++; out = 'conformed'; } } }
           } else { const g = gs[seen]; if (g && near(g.form, held)) { g.conf += SHOWING.STEP * (juvenile(q, tick) ? SHOWING.CHILD : 1) * (1 - g.conf); g.n++; out = 'firmer'; } else if (g && g.conf - SHOWING.STEP > 0) { g.conf -= SHOWING.STEP; out = 'doubt'; } else { gs[seen] = { form: held, conf: SHOWING.CONF0, n: 1, from: p.id }; SHSTATS.guessed++; out = 'guess'; } }
         }
         const g = gs[seen];
         if (g && g.conf >= SHOWING.LEARN && !holds(q, seen)) { keep(q, seen, g.form, g.from, tick); delete gs[seen]; SHSTATS.learned++; if (juvenile(q, tick)) SHSTATS.childLearned++; if (seen !== topic) SHSTATS.learnedWrong++; out += '+held'; }
         // said of someone doing it: her word for the act, then the name of the one, so two things are said at once
-        const who = actor.get(topic), nm = who && topic.startsWith('act:') ? nameOf(p, who) : undefined; if (nm) { SHSTATS.combos++; sound.push(...nm); }
+        const who = actor.get(topic), nm = who && isEv(topic) ? nameOf(p, who) : undefined; if (nm) { SHSTATS.combos++; sound.push(...nm); }
       }
       if (SHSTATS.log.length < 80 || r() < 0.01) { const rec = { tick, from: p.name, to: q.name, topic, sound: form(sound), seen, out }; if (SHSTATS.log.length < 80) SHSTATS.log.push(rec); else SHSTATS.log[Math.floor(r() * 80)] = rec; }
     }
@@ -107,9 +117,9 @@ export function stepShowing(w: NativeCivilization, tick: number) {
 export function showOpening(w: NativeCivilization, p: NativePerson): { segments: { text: string }[]; sourceIds: string[]; topic: string } | null {
   if (!SHOWING.on) return null; const view = inView(w, p.siteId, w.ticks); if (!view.size) return null;
   const r = rng(hash(`${w.descent.seed}:${p.id}:showplayer`)), topic = pick(view, r); if (!topic) return null;
-  const ACT: Record<string, string> = { 'act:hunt': 'hunting', 'act:gather': 'gathering food', 'act:ill': 'falling ill' };
-  const thing = topic.startsWith('act:') ? ACT[topic] : nativeConcepts(w).get(topic)?.describe; if (!thing) return null;
-  const held = holds(p, topic), meta = topic.startsWith('act:') ? p.verbs?.[topic] : p.known[topic];
+  const ACT: Record<string, string> = new Proxy({ 'act:hunt': 'hunting', 'act:gather': 'gathering food', 'act:ill': 'falling ill', 'ev:birth': 'a child being born' } as Record<string, string>, { get: (t, k: string) => t[k] ?? (k.startsWith('ev:death:') ? `a death (${k.slice(9)})` : k.startsWith('ev:deed:') ? `someone doing ${k.slice(8)}` : undefined) });
+  const thing = isEv(topic) ? ACT[topic] : nativeConcepts(w).get(topic)?.describe; if (!thing) return null;
+  const held = holds(p, topic), meta = isEv(topic) ? p.verbs?.[topic] : p.known[topic];
   const kin = w.people.filter(z => z !== p && z.diedAt === undefined && z.siteId === p.siteId), same = kin.filter(z => holds(z, topic) && near(holds(z, topic)!, held ?? ['\0'])), other = kin.find(z => holds(z, topic) && held && !near(holds(z, topic)!, held));
   const from = meta?.from ? w.people.find(z => z.id === meta.from) : undefined, small = meta && 'at' in meta && p.bornAt !== undefined && (meta as { at: number }).at - p.bornAt < 600;
   const L: string[] = [];
@@ -118,6 +128,7 @@ export function showOpening(w: NativeCivilization, p: NativePerson): { segments:
     L.push(`For ${thing} I say "${form(held)}".`);
     if (from === p) L.push(same.length ? `I made that sound myself, and ${same.length === 1 ? `${same[0]!.name} has` : `${same.length} others here have`} taken it up.` : `I made that sound myself; few here say it as I do.`);
     else if (from) L.push(`I had it from ${from.name}${small ? ' when I was small' : ''}.`);
+    if (meta && 'play' in meta && meta.play) L.push(`I made that one up for the fun of it, and see if it catches.`);
     if (other) L.push(`${other.name} says "${form(holds(other, topic)!)}" instead.`);
   }
   return { segments: [{ text: L.join(' ') }], sourceIds: [`show:${p.id}:${topic}`], topic };
