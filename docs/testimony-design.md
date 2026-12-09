@@ -78,3 +78,4 @@ Not built yet: (1) the orthogonal drift content: when she has nothing untold, sa
 - Player: with SHOWING.on, a person's first opening is `*She points at the <thing> and says "<sound>"*` or `makes a sound`; recorded in the notebook so it is not repeated (`show:<person>:<thing>`).
 - Bake: `SHOW=1` (turns on ENCOUNTERS too), prints `SHOWSTATS` and sample `SHOW` lines.
 - Not built yet: asking/wanting and warning games, the player's own pointing back, the player learning (guess on their side), a clarification the player can request, retiring the English templates.
+- Fades with the lexicon (Tony): between two people who both hold the word there is no showing (`skipped`). Once words are in place it is a lesson: with TEACH 0.6 an adult shows a thing to a child (her own child first) that the child lacks and she holds, and the child's guess firms CHILD (2x) faster. Adult noise-making survives only where the speaker herself lacks a word.
