@@ -15,7 +15,7 @@ export const SHSTATS = { shows: 0, acts: 0, coined: 0, conformed: 0, combos: 0, 
 const WEIGHT: Record<string, number> = { ill: 3, hunted: 2, found: 2 };
 /** Within one unit of each other: the same word in a near form. (Also in native-talk.ts; kept here so this file loads on its own.) */
 function near(a: string[], b: string[]): boolean {
-  if (a.join('|') === b.join('|')) return true; if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.join('|') === b.join('|')) return true; if (Math.max(a.length, b.length) < 3) return false; /* one change in a one- or two-sound word is a different word */ if (Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) return a.filter((x, i) => x !== b[i]).length <= 1;
   const [s, l] = a.length < b.length ? [a, b] : [b, a]; for (let i = 0; i < l.length; i++) if (l.filter((_, j) => j !== i).join('|') === s.join('|')) return true; return false;
 }
