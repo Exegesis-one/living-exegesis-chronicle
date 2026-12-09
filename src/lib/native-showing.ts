@@ -10,7 +10,7 @@ import { nativeConcepts, type NativeCivilization, type NativePerson } from './na
 import { hash, rng } from './library';
 import { juvenile } from './native-grammar';
 
-export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, COIN_EV: 1, CONFORM: 0.15, PLAY: 0.02, RARE: 6, FASHION: 1.5, FRESH: 2000 };
+export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, COIN_EV: 1, CONFORM: 0.15, OPEN: false, PLAY: 0.02, RARE: 6, FASHION: 1.5, FRESH: 2000 };
 export const SHSTATS = { shows: 0, play: 0, fashion: 0, borrowed: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
 const WEIGHT: Record<string, number> = { ill: 3, hunted: 2, found: 2 };
 /** Within one unit of each other: the same word in a near form. (Also in native-talk.ts; kept here so this file loads on its own.) */
@@ -64,7 +64,7 @@ function teachAt(w: NativeCivilization, kind: string, at: NativePerson) {
 const actor = new Map<string, string>();
 function inView(w: NativeCivilization, siteId: string, tick: number): Map<string, number> {
   const out = new Map<string, number>(), es = w.encounters ?? []; actor.clear();
-  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = g.k.startsWith('ev:') ? g.k : `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + (a.startsWith('ev:') ? SHOWING.RARE : 1)); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
+  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = g.k.startsWith('ev:') ? g.k : `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + (a.startsWith('ev:do:') ? 1 : a.startsWith('ev:') ? SHOWING.RARE : 1)); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
   for (let i = es.length - 1; i >= 0; i--) { const e = es[i]!; if (tick - e.t > SHOWING.WINDOW) break;
     if (SHOWING.ACTS && e.site === siteId) { const a = `act:${e.why === 'sick' ? 'ill' : e.k}`; out.set(a, (out.get(a) ?? 0) + 1.5); if (!actor.has(a)) actor.set(a, e.who[0]!); }
     if (e.site === siteId && e.ref) out.set(e.ref, (out.get(e.ref) ?? 0) + (e.why === 'sick' ? WEIGHT.ill! : e.why === 'first' ? WEIGHT.found! : e.k === 'hunt' && e.out === 1 ? WEIGHT.hunted! : 1)); }
@@ -75,7 +75,7 @@ const pick = (m: Map<string, number>, r: () => number, not?: string): string | u
   let x = r() * tot; for (const [k, v] of es) { x -= v; if (x <= 0) return k; } return es.at(-1)![0];
 };
 export function stepShowing(w: NativeCivilization, tick: number) {
-  if (!SHOWING.on) return;
+  if (!SHOWING.on) return; if (SHOWING.OPEN) seeDoing(w, tick);
   const r = rng(hash(`${w.descent.seed}:show:${tick}`)), by = new Map<string, NativePerson[]>();
   for (const p of w.people) if (p.diedAt === undefined) (by.get(p.siteId) ?? by.set(p.siteId, []).get(p.siteId)!).push(p);
   for (const [siteId, here] of by) {
@@ -134,7 +134,7 @@ export function stepShowing(w: NativeCivilization, tick: number) {
 export function showOpening(w: NativeCivilization, p: NativePerson): { segments: { text: string }[]; sourceIds: string[]; topic: string } | null {
   if (!SHOWING.on) return null; const view = inView(w, p.siteId, w.ticks); if (!view.size) return null;
   const r = rng(hash(`${w.descent.seed}:${p.id}:showplayer`)), topic = pick(view, r); if (!topic) return null;
-  const ACT: Record<string, string> = new Proxy({ 'act:hunt': 'hunting', 'act:gather': 'gathering food', 'act:ill': 'falling ill', 'ev:birth': 'a child being born' } as Record<string, string>, { get: (t, k: string) => t[k] ?? (k.startsWith('ev:death:') ? `a death (${k.slice(9)})` : k.startsWith('ev:deed:') ? `someone doing ${k.slice(8)}` : undefined) });
+  const ACT: Record<string, string> = new Proxy({ 'act:hunt': 'hunting', 'act:gather': 'gathering food', 'act:ill': 'falling ill', 'ev:birth': 'a child being born' } as Record<string, string>, { get: (t, k: string) => t[k] ?? (k.startsWith('ev:do:') ? `someone ${k.slice(6)}` : k.startsWith('ev:death:') ? `a death (${k.slice(9)})` : k.startsWith('ev:deed:') ? `someone doing ${k.slice(8)}` : undefined) });
   const thing = isEv(topic) ? ACT[topic] : nativeConcepts(w).get(topic)?.describe; if (!thing) return null;
   const held = holds(p, topic), meta = isEv(topic) ? p.verbs?.[topic] : p.known[topic];
   const kin = w.people.filter(z => z !== p && z.diedAt === undefined && z.siteId === p.siteId), same = kin.filter(z => holds(z, topic) && near(holds(z, topic)!, held ?? ['\0'])), other = kin.find(z => holds(z, topic) && held && !near(holds(z, topic)!, held));
@@ -149,4 +149,15 @@ export function showOpening(w: NativeCivilization, p: NativePerson): { segments:
     if (other) L.push(`${other.name} says "${form(holds(other, topic)!)}" instead.`);
   }
   return { segments: [{ text: L.join(' ') }], sourceIds: [`show:${p.id}:${topic}`], topic };
+}
+
+/** With SHOWING.OPEN the clause reads her small words (tier 1 and up) from what she has learned by pointing, not from the hand-made list: a slot is whatever doing she has a word for (`ev:do:greet`, `act:hunt`...). */
+const ALIAS: Record<string, string> = { hunted: 'act:hunt', ill: 'act:ill', gathered: 'act:gather' };
+export function openSlot(p: NativePerson, slot: string): { f: string[]; ref: string } | undefined {
+  if (!SHOWING.OPEN) return undefined; const v = p.verbs?.[ALIAS[slot] ?? `ev:do:${slot}`]; return v ? { f: v.form, ref: `open:${slot}` } : undefined;
+}
+/** What was done in everyday life at a place since last looked: each doing is something seen, and so something to point at. */
+function seeDoing(w: NativeCivilization, tick: number) {
+  const last = w.showSeen ?? tick - 16; w.showSeen = tick;
+  for (const p of w.people) if (p.diedAt === undefined) for (const x of p.dayRing ?? []) if (x.t > last && x.t <= tick) noteSighting(w, `ev:do:${x.how ? `do:${x.how}` : x.kind}`, p);
 }

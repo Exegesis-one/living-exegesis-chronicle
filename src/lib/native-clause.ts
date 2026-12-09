@@ -1,3 +1,4 @@
+import { openSlot } from './native-showing';
 // A clause in their own language. A deed or a custom is held as a frame (what was done, by whom, to whom, here, whether it is denied, how the
 // speaker knows) and said from what the speaker holds: her small words (native-slots.ts), her names for people and places, and her own build:
 // whether the doer comes before the one it fell on (the order habit of native-grammar.ts), where the verb falls, where the "not" goes, and
@@ -43,13 +44,13 @@ const show = (f: string[]) => (f.every(x => x.length <= 3) ? f.join('') : f.join
 const NOUN: Record<string, string> = { doer: 'one', kin: 'my kin' };
 /** The frame said by `p`, in her words and her build. Anything she has no word for is listed in `missing`, and the clause is then not said. */
 export function say(w: NativeCivilization, p: NativePerson, fr: Frame): Spoken {
-  const missing: string[] = [], tok = (slot: string, gloss: string): Tok | undefined => { const h = p.slots?.[slot]; if (!h) { if (!missing.includes(slot)) missing.push(slot); return undefined; } return { form: h.f, slot, gloss }; };
+  const missing: string[] = [], tok = (slot: string, gloss: string): Tok | undefined => { const h = p.slots?.[slot] ?? openSlot(p, slot); if (!h) { if (!missing.includes(slot)) missing.push(slot); return undefined; } return { form: h.f, slot, gloss }; };
   const nm = (id: string | undefined, role: string): Tok | undefined => {
     if (!id) return undefined; if (id === p.id) return tok('self', 'I');
     const k = p.known[`name:${id}`]; const who = w.people.find(q => q.id === id)?.name ?? 'someone';
     return k ? { form: k.form, slot: 'name', gloss: who } : tok('doer', role === 'agent' ? 'the doer' : 'the one it fell on');
   };
-  const dropped: string[] = [], opt = (slot: string | undefined, gloss: string): Tok | undefined => { if (!slot) return undefined; const h = p.slots?.[slot]; if (!h) { dropped.push(slot); return undefined; } return { form: h.f, slot, gloss }; };
+  const dropped: string[] = [], opt = (slot: string | undefined, gloss: string): Tok | undefined => { if (!slot) return undefined; const h = p.slots?.[slot] ?? openSlot(p, slot); if (!h) { dropped.push(slot); return undefined; } return { form: h.f, slot, gloss }; };
   const lean = leanOf(w, p), O = fr.objId ? (p.known[fr.objId] ? { form: p.known[fr.objId]!.form, slot: 'name', gloss: nativeConcepts(w).get(fr.objId)?.describe ?? 'the thing' } as Tok : (dropped.push('thing'), undefined)) : opt(fr.obj, (fr.obj ?? '').toUpperCase()), BQ = fr.because ? opt('because', 'BECAUSE') : undefined, RS = BQ ? opt(fr.because, (fr.because ?? '').toUpperCase()) : undefined, A = nm(fr.agent, 'agent'), P = nm(fr.patient, 'patient'), V = tok(fr.pred, fr.pred.toUpperCase());
   const N = fr.neg ? tok('not', 'NOT') : undefined, E = fr.know && fr.know !== 'did' ? tok(fr.know, fr.know.toUpperCase()) : undefined, B = fr.past ? tok('before', 'BEFORE') : undefined;
   const L = fr.siteId ? (p.known[`name:${fr.siteId}`] ? { form: p.known[`name:${fr.siteId}`]!.form, slot: 'name', gloss: w.sites.find(s => s.id === fr.siteId)?.name ?? 'the place' } : tok('here', 'here')) : undefined;

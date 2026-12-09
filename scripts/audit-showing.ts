@@ -10,7 +10,7 @@ import { TOLD } from '../src/lib/native-told';
 import { LIVED } from '../src/lib/native-encounters';
 import { DEEDS } from '../src/lib/native-deeds';
 const seed = +(process.argv[2] ?? 26), steps = +(process.argv[3] ?? 4), start: any = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));
-SHOWING.on = true; ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
+SHOWING.on = true; if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
 let w: any = start;
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;

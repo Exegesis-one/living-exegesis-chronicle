@@ -6,6 +6,7 @@
 // believed teaching sets the custom firmer in her, a boast earns the boaster standing, a plea or a warning is kept. Each retelling can lose the doer or the reason, so a story
 // shrinks and shifts as it goes (Allport & Postman 1947; Bartlett 1932). Nothing is told that the record does not hold, apart from the lies the record already marks.
 // Rates are this engine's own posits, bounded; the tellers' reasons are posits too (native-telling.ts).
+import { openSlot } from './native-showing';
 import { TOLD, mayTell, noteTold, sinceSpoke } from './native-told';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { tellings, tell, type Telling, type Stance } from './native-telling';
@@ -38,11 +39,11 @@ export function near(a: string[], b: string[]): boolean {
 function understood(w: NativeCivilization, from: NativePerson, to: NativePerson, t: Telling, sp: ReturnType<typeof tell>) {
   const names = Object.entries(to.known).filter(([k]) => k.startsWith('name:')).map(([, v]) => v.form); let got = 0, total = 0, negOk = true, agentOk = !t.frame.agent || t.frame.agent === to.id;
   for (const k of sp.tokens) {
-    total++; const ok = k.slot === 'name' ? names.some(f => near(f, k.form)) : !!to.slots?.[k.slot] && near(to.slots[k.slot]!.f, k.form);
+    total++; const ok = k.slot === 'name' ? names.some(f => near(f, k.form)) : (() => { const t = to.slots?.[k.slot] ?? openSlot(to, k.slot); return !!t && near(t.f, k.form); })();
     if (ok) got++; else if (k.slot === 'not') negOk = false;
   }
   if (t.frame.agent && t.frame.agent !== from.id && sp.tokens.some(k => k.slot === 'name')) agentOk = agentOk || sp.tokens.filter(k => k.slot === 'name').some(k => names.some(f => near(f, k.form)));
-  const verbOk = sp.tokens.some(k => k.slot === t.frame.pred) ? !!to.slots?.[t.frame.pred] && near(to.slots[t.frame.pred]!.f, from.slots?.[t.frame.pred]?.f ?? ['\0']) : true;
+  const verbOk = sp.tokens.some(k => k.slot === t.frame.pred) ? (() => { const x = to.slots?.[t.frame.pred] ?? openSlot(to, t.frame.pred); return !!x && near(x.f, (from.slots?.[t.frame.pred] ?? openSlot(from, t.frame.pred))?.f ?? ['\0']); })() : true;
   return { share: total ? got / total : 0, negOk, agentOk, verbOk };
 }
 

@@ -12,6 +12,7 @@ import { coinWord, type LexiconContext, type Lexeme } from './word-lineage';
 import { hash, rng } from './library';
 import { conform } from './native-clause';
 
+import { SHOWING } from './native-showing';
 export const SLOTS = { on: false, EVERY: 16, NEED: 0.04, MAXP: 0.5, LEARN: 0.25, MISHEAR: 0.18, BORROW: 0.1, VISIT: 0.5, CONFORM: 0.05 };
 export const SLSTATS = { coined: 0, learned: 0, misheard: 0, borrowed: 0, visited: 0, byTier: {} as Record<string, number> };
 export interface SlotCtx { w: NativeCivilization; siteId: string; here: NativePerson[]; deeds: Deed[]; norms: number; found: Deed[]; carried: number; died: number; kin: number; paid: number; ring: Record<string, number> }
@@ -76,7 +77,7 @@ export function stepSlots(w: NativeCivilization, tick: number) {
     const held = new Set(here.flatMap(p => Object.keys(p.slots ?? {})));
     // Coinage: a place that has need of a word and the words it waits on gives it a form, through one of those who is there.
     for (const slot of SLOT_NAMES) {
-      const s = SLOT[slot]!; if (held.has(slot) || here.length < 2) continue; if (s.after && !s.after.every(a => held.has(a))) continue;
+      const s = SLOT[slot]!; if (held.has(slot) || here.length < 2) continue; if (SHOWING.OPEN && s.tier >= 1) continue; /* these are named by pointing now (native-showing.ts) */ if (s.after && !s.after.every(a => held.has(a))) continue;
       const need = s.need(c); if (need <= 0 || r() >= Math.min(SLOTS.MAXP, SLOTS.NEED * need)) continue;
       const ref = refOf(slot, siteId), tier = `fn:tier${s.tier}`, existing = lex.some(l => l.referent === ref);
       let word: Lexeme | undefined = existing ? lex.find(l => l.referent === ref) : undefined;
