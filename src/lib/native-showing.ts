@@ -97,13 +97,22 @@ export function stepShowing(w: NativeCivilization, tick: number) {
   }
 }
 
-/** What the player meets when she turns to them: she points at what is in view at her place, and says her word for it or makes a noise. Only what she does is told; what it means is the player's to work out. */
+/** What the player meets when she turns to them: she speaks in English (she is fluent) about a word of hers, from the record of where it came from: that she made the sound herself, or had it from someone, who else says it, who says another. No stage direction; only her telling. */
 export function showOpening(w: NativeCivilization, p: NativePerson): { segments: { text: string }[]; sourceIds: string[]; topic: string } | null {
   if (!SHOWING.on) return null; const view = inView(w, p.siteId, w.ticks); if (!view.size) return null;
   const r = rng(hash(`${w.descent.seed}:${p.id}:showplayer`)), topic = pick(view, r); if (!topic) return null;
-  const ACT: Record<string, string> = { 'act:hunt': 'hunting', 'act:gather': 'gathering', 'act:ill': 'someone fall ill' };
-  const who = actor.get(topic), by = who ? w.people.find(z => z.id === who) : undefined, thing = topic.startsWith('act:') ? (ACT[topic] ? (by ? `${by.name} ${ACT[topic]}` : ACT[topic]) : undefined) : nativeConcepts(w).get(topic)?.describe; if (!thing) return null;
-  const held = holds(p, topic), sound = form(held ?? cry(w, p, topic));
-  const text = held ? `*${p.name} points at ${topic.startsWith('act:') ? thing : `the ${thing}`} and says, "${sound}", watching you.*` : `*${p.name} points at ${topic.startsWith('act:') ? thing : `the ${thing}`} and makes a sound, "${sound}", watching you.*`;
-  return { segments: [{ text }], sourceIds: [`show:${p.id}:${topic}`], topic };
+  const ACT: Record<string, string> = { 'act:hunt': 'hunting', 'act:gather': 'gathering food', 'act:ill': 'falling ill' };
+  const thing = topic.startsWith('act:') ? ACT[topic] : nativeConcepts(w).get(topic)?.describe; if (!thing) return null;
+  const held = holds(p, topic), meta = topic.startsWith('act:') ? p.verbs?.[topic] : p.known[topic];
+  const kin = w.people.filter(z => z !== p && z.diedAt === undefined && z.siteId === p.siteId), same = kin.filter(z => holds(z, topic) && near(holds(z, topic)!, held ?? ['\0'])), other = kin.find(z => holds(z, topic) && held && !near(holds(z, topic)!, held));
+  const from = meta?.from ? w.people.find(z => z.id === meta.from) : undefined, small = meta && 'at' in meta && p.bornAt !== undefined && (meta as { at: number }).at - p.bornAt < 600;
+  const L: string[] = [];
+  if (!held) { L.push(`I have no word for ${thing}. When I want to speak of it I point, and make a sound, like this: "${form(cry(w, p, topic))}".`); }
+  else {
+    L.push(`For ${thing} I say "${form(held)}".`);
+    if (from === p) L.push(same.length ? `I made that sound myself, and ${same.length === 1 ? `${same[0]!.name} has` : `${same.length} others here have`} taken it up.` : `I made that sound myself; few here say it as I do.`);
+    else if (from) L.push(`I had it from ${from.name}${small ? ' when I was small' : ''}.`);
+    if (other) L.push(`${other.name} says "${form(holds(other, topic)!)}" instead.`);
+  }
+  return { segments: [{ text: L.join(' ') }], sourceIds: [`show:${p.id}:${topic}`], topic };
 }
