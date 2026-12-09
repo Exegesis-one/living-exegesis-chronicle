@@ -18,3 +18,25 @@ Not yet: adult accident and violence as their own causes (only wounds that infec
 | 53 | 14 / 15 | 383 / 447 | 41% / 38% | 850 / 1543 |
 Perching is the habit that works (about 70% unhurt) in every world; staying low about 40%; listening about 40%; scanning about 10%.
 Caveats: (1) the childbirth fix landed between runs (no childbirth deaths in 26 and in 13 without watch; some in the others), so seeds 13 and 53 are not like for like; (2) most of the benefit to the young comes from `KIN` (0.35) and `SENTRY` (0.25), which are this engine's posits; the part that is the world's own is which habit wins and the injuries it prevents; (3) one run per cell.
+
+## Watchfulness, identical code, five worlds, 40 steps (A: none; B: WATCH with kin and sentry posits set to 0; C: WATCH with KIN 0.35, SENTRY 0.25)
+```
+seed  cond  alive born kid% hurts
+   13  A     10   411   50  1359
+   13  B     17   599   50  1879
+   13  C     32   558   36  1974
+   26  A     12   379   48   879
+   26  B     19   519   48   688
+   26  C     22   441   42   742
+   38  A      3   127   32   680
+   38  B      5   193   43   649
+   38  C      5   158   30   588
+   48  A     32   736   50  1753
+   48  B     48   848   47  1726
+   53  A     13   263   40   651
+   53  B     17   378   37  1242
+   53  C     15   343   38  1203
+B (world only) n=5 mean change vs A: alive +7.2, born +124.2, kid% +1.0, hurts +172; worlds better (alive): 5
+C (with kin/sentry posits) n=4 mean change vs A: alive +9.0, born +80.0, kid% -6.0, hurts +234; worlds better (alive): 4
+```
+Reading: with only the world's own effects (B) watchfulness left more people alive and more born in all five worlds (mean +7 alive, +124 born on a baseline of ~380) and did not change the share of children dying (+1 point); injuries rose with the larger population. Adding the kin and sentry posits (C, four worlds so far) cut child mortality by about 6 points, as built. One run per world per condition; the engine is deterministic per world, so more runs need more worlds. Seed 48's C run was still going when this was written.
