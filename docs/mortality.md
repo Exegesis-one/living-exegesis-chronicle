@@ -41,3 +41,20 @@ B (world only) n=5 mean change vs A: alive +7.2, born +124.2, kid% +1.0, hurts +
 C (with kin/sentry posits) n=5 mean change vs A: alive +9.2, born +55.2, kid% -6.8, hurts +159; worlds better (alive): 5
 ```
 Reading: with only the world's own effects (B) watchfulness left more people alive and more born in all five worlds (mean +7 alive, +124 born on a baseline of ~380) and did not change the share of children dying (+1 point); injuries rose with the larger population. Adding the kin and sentry posits (C) left more alive in all five (mean +9) and cut child mortality by about 7 points, as built, with fewer extra births (+55). One run per world per condition; the engine is deterministic per world, so more runs need more worlds.
+
+## Care habits (MORT.CARE), identical code, three worlds, 40 steps (A: none; D: care habits; E: care habits + WATCH with kin/sentry posits off)
+```
+seed  cond  alive born kid% hurts
+   13  A     23   527   50  1836
+   13  D     26   570   39  1890
+   13  E     43   652   40  1943
+   26  A     13   235   39   403
+   26  D     20   379   37   787
+   26  E     25   445   36   664
+   53  A     16   442   45  1411
+   53  D     10   305   35  1150
+   53  E      7   176   34   465
+D (care habits) n=3 mean change vs A: alive +1.3, born +16.7, kid% -7.7, hurts +59; worlds better (alive): 2
+E (care + watch) n=3 mean change vs A: alive +7.7, born +23.0, kid% -8.0, hurts -193; worlds better (alive): 2
+```
+Children's deaths before 15 fell 7-8 points in all three worlds with care habits (no hand-set parent or sentry numbers; the carer picks huddle, carry or burrow by what has kept children alive, each possible only where the body and place allow it). Huddling is used most (about 3,400 child-steps in seed 13, 96% survived the step), then burrowing, then carrying; carers copied a working habit hundreds of times. Population counts do not follow cleanly: seed 53 ended with fewer people with care habits (10 vs 16; 7 with watch) and far fewer births (176 vs 442 with watch). Care costs the carer store (CARECOST 0.01 per child-step), a plausible drain on fertility, not yet checked. Small counts, one run per cell.
