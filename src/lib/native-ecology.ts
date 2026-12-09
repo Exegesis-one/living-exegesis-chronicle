@@ -29,7 +29,7 @@ import { stepRaid } from './native-raid';
 import { stepArbiter } from './native-arbiter';
 import { stepSlots } from './native-slots';
 import { stepTalk } from './native-talk';
-import { stepShowing } from './native-showing';
+import { stepShowing, noteSighting } from './native-showing';
 import { stepDays } from './native-days';
 import { stepGreed } from './native-greed';
 import { stepFeast } from './native-feast';
@@ -263,7 +263,7 @@ function forage0(w: NativeCivilization, p: NativePerson, r: () => number): numbe
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
   const kh = hunter ? kitOf(w, p, 'hunt') : 0, kg = hunter ? 0 : kitOf(w, p, 'gather');
   if (!hunter) {
-    e.gathered++; eco.stats.gathers++;
+    e.gathered++; eco.stats.gathers++; noteSighting(w, 'gather', p, tgt);
     if (FORAGE.real && tgt) {
       // Some of what grows is not found, is out of reach, or has been picked over; she may come home with nothing.
       const pc = KINDS.on ? plantClass(w, tgt) : undefined, kgH = pc?.tall ? kitAgainst(w, p, 'gather', ['tall']) : 0, kgB = pc?.stored ? kitAgainst(w, p, 'gather', ['buried']) : 0, kgT = pc?.woody ? kitAgainst(w, p, 'gather', ['tough']) : 0;

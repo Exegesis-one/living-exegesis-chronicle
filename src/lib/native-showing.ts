@@ -32,9 +32,14 @@ function cry(w: NativeCivilization, p: NativePerson, topic: string): string[] {
   const units = [...new Set([...Object.values(p.known), ...w.people.filter(z => z.siteId === p.siteId).flatMap(z => Object.values(z.known))].flatMap(k => k.form))].sort();
   return units.length ? [units[hash(`cry:${p.id}:${topic}`) % units.length]!] : ['?'];
 }
+/** Everyday doing seen at a place, kept short (the encounter log keeps only what was notable: a first find, an illness). Gathering is the commonest act and has to be in view. */
+export function noteSighting(w: NativeCivilization, kind: 'gather' | 'hunt', p: NativePerson, ref?: string) {
+  if (!SHOWING.on) return; const ring = (w.sightings ??= []); ring.push({ t: w.ticks, k: kind, site: p.siteId, who: p.id, ...(ref ? { ref } : {}) }); if (ring.length > 300) ring.shift();
+}
 const actor = new Map<string, string>();
 function inView(w: NativeCivilization, siteId: string, tick: number): Map<string, number> {
   const out = new Map<string, number>(), es = w.encounters ?? []; actor.clear();
+  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + 1); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
   for (let i = es.length - 1; i >= 0; i--) { const e = es[i]!; if (tick - e.t > SHOWING.WINDOW) break;
     if (SHOWING.ACTS && e.site === siteId) { const a = `act:${e.why === 'sick' ? 'ill' : e.k}`; out.set(a, (out.get(a) ?? 0) + 1.5); if (!actor.has(a)) actor.set(a, e.who[0]!); }
     if (e.site === siteId && e.ref) out.set(e.ref, (out.get(e.ref) ?? 0) + (e.why === 'sick' ? WEIGHT.ill! : e.why === 'first' ? WEIGHT.found! : e.k === 'hunt' && e.out === 1 ? WEIGHT.hunted! : 1)); }
