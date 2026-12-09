@@ -31,3 +31,4 @@ for (const l of SHSTATS.log.slice(0, 12)) console.log(JSON.stringify(l));
 import { showOpening } from '../src/lib/native-showing';
 console.log('--- what the player meets');
 for (const p of alive().slice(0, 12)) { const o = showOpening(w, p); if (o) console.log(o.segments[0]!.text); }
+if (process.env.DEBUG) { const c: Record<string, number> = {}; for (const g of w.sightings ?? []) c[g.k] = (c[g.k] ?? 0) + 1; console.log('sightings by kind', JSON.stringify(c)); const v: Record<string, number> = {}; for (const p of alive()) for (const k of Object.keys(p.verbs ?? {})) v[k] = (v[k] ?? 0) + 1; console.log('verbs held by key', JSON.stringify(v)); }

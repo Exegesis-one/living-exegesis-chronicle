@@ -10,7 +10,7 @@ import { nativeConcepts, type NativeCivilization, type NativePerson } from './na
 import { hash, rng } from './library';
 import { juvenile } from './native-grammar';
 
-export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, CONFORM: 0.15, PLAY: 0.02, FASHION: 1.5, FRESH: 2000 };
+export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, COIN_EV: 1, CONFORM: 0.15, PLAY: 0.02, RARE: 6, FASHION: 1.5, FRESH: 2000 };
 export const SHSTATS = { shows: 0, play: 0, fashion: 0, borrowed: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
 const WEIGHT: Record<string, number> = { ill: 3, hunted: 2, found: 2 };
 /** Within one unit of each other: the same word in a near form. (Also in native-talk.ts; kept here so this file loads on its own.) */
@@ -42,12 +42,15 @@ function cry(w: NativeCivilization, p: NativePerson, topic: string): string[] {
 }
 /** Everyday doing seen at a place, kept short (the encounter log keeps only what was notable: a first find, an illness). Gathering is the commonest act and has to be in view. */
 export function noteSighting(w: NativeCivilization, kind: string, p: NativePerson, ref?: string) {
-  if (!SHOWING.on) return; const ring = (w.sightings ??= []); ring.push({ t: w.ticks, k: kind, site: p.siteId, who: p.id, ...(ref ? { ref } : {}) }); if (ring.length > 300) ring.shift();
+  if (!SHOWING.on) return; const ring = (w.sightings ??= []); ring.push({ t: w.ticks, k: kind, site: p.siteId, who: p.id, ...(ref ? { ref } : {}) });
+  // everyday acts crowd the ring in a few ticks; happenings (births, deaths, deeds) are rare and are kept in their own share of it
+  const ev = kind.startsWith('ev:'), cap = ev ? 200 : 300; let n = 0; for (const g of ring) if (g.k.startsWith('ev:') === ev) n++;
+  if (n > cap) { const i = ring.findIndex(g => g.k.startsWith('ev:') === ev); if (i >= 0) ring.splice(i, 1); }
 }
 const actor = new Map<string, string>();
 function inView(w: NativeCivilization, siteId: string, tick: number): Map<string, number> {
   const out = new Map<string, number>(), es = w.encounters ?? []; actor.clear();
-  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = g.k.startsWith('ev:') ? g.k : `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + 1); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
+  for (const g of w.sightings ?? []) if (g.site === siteId && tick - g.t <= SHOWING.WINDOW) { const a = g.k.startsWith('ev:') ? g.k : `act:${g.k}`; out.set(a, (out.get(a) ?? 0) + (a.startsWith('ev:') ? SHOWING.RARE : 1)); if (!actor.has(a)) actor.set(a, g.who); if (g.ref) out.set(g.ref, (out.get(g.ref) ?? 0) + 1); }
   for (let i = es.length - 1; i >= 0; i--) { const e = es[i]!; if (tick - e.t > SHOWING.WINDOW) break;
     if (SHOWING.ACTS && e.site === siteId) { const a = `act:${e.why === 'sick' ? 'ill' : e.k}`; out.set(a, (out.get(a) ?? 0) + 1.5); if (!actor.has(a)) actor.set(a, e.who[0]!); }
     if (e.site === siteId && e.ref) out.set(e.ref, (out.get(e.ref) ?? 0) + (e.why === 'sick' ? WEIGHT.ill! : e.why === 'first' ? WEIGHT.found! : e.k === 'hunt' && e.out === 1 ? WEIGHT.hunted! : 1)); }
@@ -85,7 +88,7 @@ export function stepShowing(w: NativeCivilization, tick: number) {
           const tally = new Map<string, { f: string[]; n: number; from: string }>(); for (const z of here) { const f = z !== p && holds(z, topic); if (f) { const e = tally.get(form(f)) ?? tally.set(form(f), { f, n: 0, from: z.id }).get(form(f))!; e.n++; } }
           const top = [...tally.values()].sort((a, b) => b.n - a.n)[0], gs = (p.guess ??= {});
           if (top) { SHSTATS.borrowed++; const g = gs[topic]; if (g && near(g.form, top.f)) g.conf += SHOWING.STEP * (juvenile(p, tick) ? SHOWING.CHILD : 1) * (1 - g.conf); else gs[topic] = { form: top.f, conf: SHOWING.CONF0, n: 1, from: top.from }; const h = gs[topic]!; if (h.conf >= SHOWING.LEARN) { keep(p, topic, h.form, h.from, tick); delete gs[topic]; SHSTATS.learned++; out = 'borrowed+held'; } else out = 'borrowing'; }
-          else { const o = (gs[`own:${topic}`] ??= { form: cry(w, p, topic), conf: 0, n: 0, from: p.id }); if (++o.n >= SHOWING.COIN) { (p.verbs ??= {})[topic] = { form: o.form, from: p.id, at: tick }; delete gs[`own:${topic}`]; SHSTATS.coined++; out = 'coined'; } }
+          else { const o = (gs[`own:${topic}`] ??= { form: cry(w, p, topic), conf: 0, n: 0, from: p.id }); if (++o.n >= (topic.startsWith('ev:') ? SHOWING.COIN_EV : SHOWING.COIN)) { (p.verbs ??= {})[topic] = { form: o.form, from: p.id, at: tick }; delete gs[`own:${topic}`]; SHSTATS.coined++; out = 'coined'; } }
         }
       } else {
         SHSTATS.said++; if (isEv(topic)) SHSTATS.acts++; const mine = holds(q, seen), gs = (q.guess ??= {});
