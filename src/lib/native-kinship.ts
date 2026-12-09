@@ -186,11 +186,7 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
     stepRelief(w, p, h0, er);
     // Death: wounds or hunger that a body could not mend.
     const aged = senesce(w, p, er);
-    if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) {
-      p.diedAt = w.ticks; p.cause = aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds'; noteSighting(w, `ev:death:${p.cause}`, p); bequeath(w, p); witness(w, p);
-      for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
-      w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
-    }
+    if (aged || p.health <= 0 && r() < 0.4 + 0.2 * (1 - res)) die(w, p, aged ? 'age' : p.store <= 0.02 ? 'hunger' : 'wounds');
   }
   tellPlaces(a, b);
   tellLegs(w, a, b);
@@ -261,4 +257,12 @@ export function kinStep(w: NativeCivilization, ctx: LexiconContext, actorId: str
   for (const c of [a, b]) if (c.sex === 'clone' && well(c) && c.health > 0.7 && c.store >= (FORAGE.real ? BUDDING_STORE_REAL : BUDDING_STORE) && idle(c) && r() < 0.05 * fertile([c]) * (0.6 + express(w, c, 'branching')) * reproductiveEstablishment(w, [c])) {
     bear([c], 'clone', { mutations: c.mutations ?? 0, lineId: c.lineId ?? c.id }); return;
   }
+}
+
+/** A death, with all that follows from it (native-mortality.ts also ends lives through here). */
+export function die(w: NativeCivilization, p: NativePerson, cause: string) {
+  if (p.diedAt !== undefined) return;
+  p.diedAt = w.ticks; p.cause = cause; noteSighting(w, `ev:death:${p.cause}`, p); bequeath(w, p); witness(w, p);
+  for (const x of w.bonds ?? []) if (!x.endedAt && (x.a === p.id || x.b === p.id)) x.endedAt = w.ticks;
+  w.records.push({ id: `death:${p.id}`, parents: [p.id], step: w.ticks, domain: 'body', process: `died of ${p.cause}`, parts: ['template'], values: { health: 0, store: p.store }, reason: 'A body that is hurt or unfed past mending does not recover.' });
 }
