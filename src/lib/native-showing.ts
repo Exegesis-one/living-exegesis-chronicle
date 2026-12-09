@@ -152,9 +152,11 @@ export function showOpening(w: NativeCivilization, p: NativePerson): { segments:
 }
 
 /** With SHOWING.OPEN the clause reads her small words (tier 1 and up) from what she has learned by pointing, not from the hand-made list: a slot is whatever doing she has a word for (`ev:do:greet`, `act:hunt`...). */
-const ALIAS: Record<string, string> = { hunted: 'act:hunt', ill: 'act:ill', gathered: 'act:gather' };
+const ALIAS: Record<string, string[]> = { hunted: ['act:hunt', 'ev:do:hunted'], ill: ['act:ill', 'ev:do:ill'], take: ['ev:deed:steal', 'ev:deed:take', 'ev:deed:raid', 'ev:deed:skim', 'ev:deed:hoard'], hurt: ['ev:deed:injure', 'ev:deed:poison'], foul: ['ev:deed:befoul'], sicken: ['ev:deed:infect'], accuse: ['ev:deed:accuse'], give: ['ev:do:share', 'ev:do:feast'] };
 export function openSlot(p: NativePerson, slot: string): { f: string[]; ref: string } | undefined {
-  if (!SHOWING.OPEN) return undefined; const v = p.verbs?.[ALIAS[slot] ?? `ev:do:${slot}`]; return v ? { f: v.form, ref: `open:${slot}` } : undefined;
+  if (!SHOWING.OPEN) return undefined;
+  for (const k of ALIAS[slot] ?? [`ev:do:${slot}`]) { const v = p.verbs?.[k]; if (v) return { f: v.form, ref: `open:${slot}` }; }
+  return undefined;
 }
 /** What was done in everyday life at a place since last looked: each doing is something seen, and so something to point at. */
 function seeDoing(w: NativeCivilization, tick: number) {
