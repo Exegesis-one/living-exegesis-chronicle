@@ -68,3 +68,13 @@ Built: each speaker keeps what she told each listener and how much landed (`p.to
 Seed 26, 6000 ticks, same settings with and without TOLD: pair-level repeats were already low without it (28 of 803 talks told the same listener the same thing again); with it 31 of 871, which are the allowed retries (40 retries, 46 repeats in all). Without the rule 113 chances ended in silence under it and 15 in a remark; 128 times she had nothing untold for the one she met.
 What this shows: the repetition seen in the earlier log (the same boast word for word) is mostly one speaker telling the same thing to many different listeners, which is natural and not what the rule addresses. The rule matters most for the player, who is one listener who talks to the same NPC again and again.
 Not built yet: (1) the orthogonal drift content: when she has nothing untold, say something from another part of her attention (an ordinary act, a thing she noticed, trivia from her ledger) instead of silence; currently only the remark is counted and nothing is said; (2) the player: the same ledger with the player as listener (`told[player]`) wired into the conversation panel (PersonWiki), so a second visit gets a remark or a drifted topic and never the same telling.
+
+## Built: the showing game (`src/lib/native-showing.ts`, `SHOWING.on`, default off; needs ENCOUNTERS.on)
+- In view at a place = things lately found, hunted or made someone ill there (encounters inside WINDOW), weighted ill 3, found/hunted 2.
+- She points at one. She says her word for it if she holds one, else makes a noise (a sound already used among her people).
+- The listener looks where she points (POINT 0.8), else at some other thing in view (a misreading).
+- A word said over a thing she has no word for becomes a guess (`guess`, conf 0.35), firmer by STEP each time the same sound comes with the same thing, held at LEARN 0.7. A different sound over the same thing lowers it.
+- A sound she already holds or guesses for another thing than the one she looks at is a clash she notices; she asks (ASK 0.7: pointing and saying it again) and is set right. If she does not, the wrong guess stays and may harden: she learns it badly until a later showing contradicts it.
+- Player: with SHOWING.on, a person's first opening is `*She points at the <thing> and says "<sound>"*` or `makes a sound`; recorded in the notebook so it is not repeated (`show:<person>:<thing>`).
+- Bake: `SHOW=1` (turns on ENCOUNTERS too), prints `SHOWSTATS` and sample `SHOW` lines.
+- Not built yet: asking/wanting and warning games, the player's own pointing back, the player learning (guess on their side), a clarification the player can request, retiring the English templates.
