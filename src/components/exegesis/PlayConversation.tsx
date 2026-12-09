@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, RotateCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { disclosureOf, nativeAside, type DisclosureLevel } from '@/lib/native-voice';
-import { openingOf } from '@/lib/native-opening';
+import { openingOf, nextFresh, remarkOpening, unitOf, RECENT } from '@/lib/native-opening';
 import { deriveGlossProfile, glossText } from '@/lib/native-gloss';
 import type { AccountSegment, NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import type { PlayNote, PlayRapportEntry } from '@/lib/play-notebook';
@@ -20,10 +20,12 @@ const edge = (text: string): [string, string, string] => {
 /** A small in-world encounter over the same testimony engine as the archive.
  * Every sentence shown here is collected automatically; linked words ask the
  * speaker about that exact referent rather than opening an omniscient article. */
-export function PlayConversation({ world, person, initialTarget, rapport, onClose, onNote, onRapport }: {
+export function PlayConversation({ world, person, initialTarget, told, lastSpoke, rapport, onClose, onNote, onRapport }: {
   world: NativeCivilization;
   person: NativePerson;
   initialTarget?: string | undefined;
+  /** `unit:` marks of what this person has already told the player, and when she last spoke to them */
+  told?: string[] | undefined; lastSpoke?: number | undefined;
   rapport?: PlayRapportEntry | undefined;
   onClose: () => void;
   onNote: (note: PlayNote) => void;
@@ -31,14 +33,16 @@ export function PlayConversation({ world, person, initialTarget, rapport, onClos
 }) {
   const [path, setPath] = useState<string[]>(() => initialTarget ? [initialTarget] : []);
   const [pathDisclosure, setPathDisclosure] = useState<DisclosureLevel[]>(() => initialTarget ? [disclosureOf(world, person, initialTarget, rapport)] : []);
-  const [variant, setVariant] = useState(0), [openingVariant, setOpeningVariant] = useState(0), [interaction, setInteraction] = useState(initialTarget ? 1 : 0);
+  const toldSet = useMemo(() => new Set(told ?? []), [told]), since = lastSpoke === undefined ? undefined : world.ticks - lastSpoke;
+  // -2: she has only just spoken to them, so she remarks on it first; -1: she has told them everything; otherwise the first thing not yet told.
+  const [variant, setVariant] = useState(0), [openingVariant, setOpeningVariant] = useState(() => initialTarget ? 0 : since !== undefined && since >= 0 && since < RECENT ? -2 : nextFresh(world, person, toldSet, 0)), [interaction, setInteraction] = useState(initialTarget ? 1 : 0);
   const recordedInteraction = useRef(0);
   const target = path.at(-1), profile = useMemo(() => world.glossProfile ?? deriveGlossProfile(world.descent), [world]);
-  const opening = useMemo(() => (!world.lite || world.talkable) && !target ? openingOf(world, person, openingVariant) : null, [world, person, openingVariant, target]);
+  const opening = useMemo(() => (!world.lite || world.talkable) && !target ? (openingVariant < 0 ? remarkOpening(world, person, toldSet, openingVariant === -2 ? since : undefined) : openingOf(world, person, openingVariant)) : null, [world, person, openingVariant, target, toldSet, since]);
   const disclosure = pathDisclosure.at(-1) ?? 'open';
   const reply = useMemo(() => (!world.lite || world.talkable) && target ? nativeAside(world, person, target, variant, path.at(-2), disclosure) : null, [world, person, target, variant, path, disclosure]);
   const segments: AccountSegment[] = reply?.segments ?? opening?.segments ?? [];
-  const sourceIds = reply?.sourceIds ?? opening?.sourceIds ?? [];
+  const sourceIds = [...(reply?.sourceIds ?? opening?.sourceIds ?? []), ...(!target && opening && openingVariant >= 0 && opening.segments.length ? [unitOf(opening)] : [])];
   const say = (text: string) => glossText(text, profile);
   const text = segments.map(s => say(s.text)).join('').trim();
   const noteId = `speech:${person.id}:${target ?? `opening:${openingVariant}`}:${target ? variant : 0}:${world.ticks}`;
@@ -62,7 +66,7 @@ export function PlayConversation({ world, person, initialTarget, rapport, onClos
     setVariant(0); setInteraction(old => old + 1);
   };
   const askMore = () => {
-    if (!target) { setOpeningVariant(n => n + 1); return; }
+    if (!target) { setOpeningVariant(n => n === -1 ? -1 : nextFresh(world, person, toldSet, n < 0 ? 0 : n + 1)); return; }
     const level = disclosureOf(world, person, target, rapport);
     setPathDisclosure(old => old.map((entry, index) => index === old.length - 1 ? level : entry));
     setVariant(n => n + 1); setInteraction(n => n + 1);

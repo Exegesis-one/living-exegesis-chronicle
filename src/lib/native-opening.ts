@@ -7,7 +7,7 @@ import { needOf } from './native-motive';
 import { cravingOf, DIMS, DIM_WORD, supplyOf } from './native-taste';
 import { thingName } from './native-voice';
 import { nativeConcepts, plainThing } from './native-civilization';
-import { livedOpening, linkedSpeech, ownContacts, contactSpeech } from './native-lived-speech';
+import { livedOpening, linkedSpeech, ownContacts, contactSpeech, wantSpeech } from './native-lived-speech';
 import { heritageOf } from './native-heritage';
 import { chaptersOf } from './native-biography';
 import { pursuitsOf } from './native-pursuit';
@@ -127,4 +127,22 @@ export function openingOf(w: NativeCivilization, p: NativePerson, variant = 0): 
   }
   if (topic === 'none') add(pick(['I do not have much to say yet. What are you looking for here? ', 'Do you want to talk, or only to look? ']));
   return { probe, segments: segs, ...(about ? { about } : {}), topic, skipped: false };
+}
+
+// Not telling the player the same thing twice. What she has said to the player is in the player's notebook, each opening carrying a `unit:` mark of what it was; an opening whose mark
+// is already there is passed over. When she has told it all she remarks on it, or her attention has gone to something else of her own (what she wants), and she does not repeat herself.
+export const RECENT = 600;
+/** What an opening is, by its words, so the same thing said again is known. */
+export const unitOf = (o: Opening): string => `unit:${hash(o.segments.map(x => x.text).join('')) % 1000003}`;
+/** The first opening, from `from` on, that she has not already told the player; -1 if she has told them all (within a bounded look). */
+export function nextFresh(w: NativeCivilization, p: NativePerson, told: ReadonlySet<string>, from = 0, cap = 40): number {
+  for (let v = Math.max(0, from); v <= cap; v++) { const o = openingOf(w, p, v); if (o.skipped || !o.segments.length) continue; if (!told.has(unitOf(o))) return v; }
+  return -1;
+}
+/** When there is nothing untold: something of her own that has nothing to do with what she told (her wants), if not told yet, else a remark that she has said what she had. `since` is the ticks since she last spoke to the player. */
+export function remarkOpening(w: NativeCivilization, p: NativePerson, told: ReadonlySet<string>, since: number | undefined): Opening {
+  const recent = since !== undefined && since < RECENT, r = rng(hash(`${w.descent.seed}:${p.id}:remark:${told.size}:${recent ? 1 : 0}`));
+  if (!recent) { const want = wantSpeech(w, p); const o: Opening = { probe: [], segments: want.segments, sourceIds: want.sourceIds, topic: 'lived', skipped: false }; if (want.segments.length && !told.has(unitOf(o))) return o; }
+  const lines = recent ? ['We have only just spoken.', 'You are back already. I told you what I had.', 'Again so soon? Walk with me a while.'] : ['I have told you what I had to tell.', 'You again. I have nothing new for you today.', 'I have said all I have to say. Sit with me a while.'];
+  return { probe: [], segments: [{ text: lines[Math.floor(r() * lines.length)]! }], sourceIds: [`remark:${p.id}`], topic: 'none', skipped: false };
 }

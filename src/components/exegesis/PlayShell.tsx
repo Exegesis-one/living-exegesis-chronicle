@@ -117,6 +117,7 @@ function PlayGame({ seed, world, initialStands, initialFolk, map, tx, ty, onWorl
 
     {person && !paused && <PlayConversation key={`${person.id}:${inquiry?.eventId ?? ''}`} world={world} person={person}
       initialTarget={inquiry?.personId === person.id ? inquiry.eventId : undefined} rapport={rapport[person.id]}
+      told={notes.filter(n => n.speakerId === person.id).flatMap(n => n.sourceIds.filter(x => x.startsWith('unit:')))} lastSpoke={notes.filter(n => n.speakerId === person.id).reduce<number | undefined>((a, n) => a === undefined || n.tick > a ? n.tick : a, undefined)}
       onClose={closeInformation} onNote={onNote} onRapport={onRapport} />}
     {inspected && !paused && <section role="dialog" aria-modal="true" aria-label={inspected.title} className="play-encounter">
       <header className="play-encounter-heading"><h2>{inspected.title}</h2><Button variant="ghost" size="icon" aria-label="Close inspection" onClick={() => setInspected(null)}><X /></Button></header>

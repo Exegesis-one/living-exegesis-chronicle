@@ -125,8 +125,8 @@ export function livedOpening(w: NativeCivilization, p: NativePerson, variant = 0
   if (kinds.length) {
     const h = hash(`${w.descent.seed}:${p.id}:opens`) + v, kind = kinds[h % kinds.length]!, round = Math.floor(v / kinds.length); // the first telling of each kind starts at its first line
     if (kind === 'stake') return stakeSpeech(w, p, stakes[round % stakes.length]!);
-    const d = days.find(x => x.kind === kind)!, start = (round * 2) % d.lines.length;
-    return linkedSpeech(w, d.lines.slice(start, start + 3).join(' '), [`${kind}:${p.id}`]);
+    const d = days.find(x => x.kind === kind)!, start = round * 3; // three lines at a time, none said twice
+    if (start < d.lines.length) return linkedSpeech(w, d.lines.slice(start, start + 3).join(' '), [`${kind}:${p.id}`]);
   }
   const e = ownContacts(w, p).at(-1);
   return e ? contactSpeech(w, p, e) : undefined;
