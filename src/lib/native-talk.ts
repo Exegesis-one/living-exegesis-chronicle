@@ -6,6 +6,7 @@
 // believed teaching sets the custom firmer in her, a boast earns the boaster standing, a plea or a warning is kept. Each retelling can lose the doer or the reason, so a story
 // shrinks and shifts as it goes (Allport & Postman 1947; Bartlett 1932). Nothing is told that the record does not hold, apart from the lies the record already marks.
 // Rates are this engine's own posits, bounded; the tellers' reasons are posits too (native-telling.ts).
+import { TOLD, mayTell, noteTold, sinceSpoke } from './native-told';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { tellings, tell, type Telling, type Stance } from './native-telling';
 import { credence } from './native-claims';
@@ -22,7 +23,8 @@ const GOODDAY: Record<string, number> = { share: 0.5, feast: 0.7, learn: 0.2, pl
 export const TALK = { on: false, P: 0.12, MIN: 0.3, LOSS: 0.12, GRUDGE: 0.12, NORM: 0.08, AFF: 0.03, NEED: 0.6, CRED: 0.35 };
 const reasonActOf = (stance: Stance): ReasonActKind => stance === 'justify' || stance === 'confess' || stance === 'teach' || stance === 'plead'
   ? 'reason' : stance === 'blame' || stance === 'deny' || stance === 'deflect' || stance === 'warn' ? 'challenge' : 'claim';
-export const TSTATS = { talks: 0, understood: 0, partial: 0, failed: 0, negLost: 0, disbelieved: 0, believed: 0, newHeard: 0, retold: 0, maxHop: 0, grudge: 0, normUp: 0, normDown: 0, agentLost: 0, motiveLost: 0, crossSite: 0, byStance: {} as Record<string, number>, log: [] as { tick: number; from: string; to: string; stance: string; native: string; english: string; heard: string; cred: number }[] };
+const SEENTOLD = new Set<string>();
+export const TSTATS = { sameAgain: 0, talks: 0, understood: 0, partial: 0, failed: 0, negLost: 0, disbelieved: 0, believed: 0, newHeard: 0, retold: 0, maxHop: 0, grudge: 0, normUp: 0, normDown: 0, agentLost: 0, motiveLost: 0, crossSite: 0, byStance: {} as Record<string, number>, log: [] as { tick: number; from: string; to: string; stance: string; native: string; english: string; heard: string; cred: number }[] };
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
 const aff = (w: NativeCivilization, a: string, b: string) => (w.affinity ?? {})[`${a}>${b}`] ?? 0;
 /** Within one unit of each other: the same word in a near form (one unit changed, dropped or added). */
@@ -52,14 +54,17 @@ export function stepTalk(w: NativeCivilization, tick: number) {
     if (here.length < 2) continue;
     for (const p of here) {
       if (r() >= TALK.P) continue;
-      const ts = tellings(w, p, 3); if (!ts.length) continue;
+      const ts = tellings(w, p, TOLD.on ? 12 : 3); if (!ts.length) continue;
       // she tells the one she is easiest with (warmth, kin), not just anyone
       const cand = here.filter(q => q.id !== p.id), wt = cand.map(q => 0.2 + c01(aff(w, p.id, q.id) / 1.6) + ((q.parentIds?.includes(p.id) || p.parentIds?.includes(q.id)) ? 0.3 : 0));
       let x = r() * wt.reduce((a, b) => a + b, 0), q = cand[0]!; for (let i = 0; i < cand.length; i++) { x -= wt[i]!; if (x <= 0) { q = cand[i]!; break; } }
-      const t = ts.find(z => !q.heard?.[z.deedId ?? z.normId ?? ''] && r() < z.score); if (!t) continue; const key = t.deedId ?? t.normId ?? '';
+      const t = ts.find(z => !q.heard?.[z.deedId ?? z.normId ?? ''] && (!TOLD.on || mayTell(p, q.id, z.deedId ?? z.normId ?? '', tick)) && r() < z.score);
+      if (!t) { if (TOLD.on) { TOLD.STATS.drifted++; if (sinceSpoke(p, q.id, tick) < TOLD.AGAIN && r() < TOLD.DRIFT) { TOLD.STATS.remarked++; noteTold(p, q.id, '*', tick, 1); } else TOLD.STATS.silent++; } continue; } const key = t.deedId ?? t.normId ?? '';
       const sp = tell(w, p, t); if (!sp.native) continue;
+      { const sk = `${p.id}>${q.id}:${key}`; if (SEENTOLD.has(sk)) TSTATS.sameAgain++; SEENTOLD.add(sk); }
       TSTATS.talks++; TSTATS.byStance[t.stance] = (TSTATS.byStance[t.stance] ?? 0) + 1;
       const u = understood(w, p, q, t, sp); let note = '';
+      if (TOLD.on) noteTold(p, q.id, key, tick, u.share >= 0.5 && u.verbOk ? u.share : 0);
       if (u.share < 0.5 || !u.verbOk) { TSTATS.failed++; note = 'not understood'; }
       else {
         u.share < 0.95 ? TSTATS.partial++ : TSTATS.understood++;
