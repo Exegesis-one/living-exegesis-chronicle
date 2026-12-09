@@ -32,7 +32,7 @@ export function stepMortality(w: NativeCivilization, tick: number) {
           if (r() < hz) { MSTATS.child++; const k = age < 1 ? '0-1' : age < 5 ? '1-5' : '5-15'; MSTATS.byAge[k] = (MSTATS.byAge[k] ?? 0) + 1; die(w, p, r() < 0.7 ? 'fever' : 'cold'); continue; }
         }
       }
-      if (p.bornAt !== undefined && p.bornAt > tick - 40 && p.bornAt <= tick) { const mother = (p.parentIds ?? []).map(id => here.find(z => z.id === id) ?? w.people.find(z => z.id === id)).find(z => z && z.sex === 'female' && z.diedAt === undefined); if (mother && r() < MORT.MATERNAL) { MSTATS.childbirth++; die(w, mother, 'childbirth'); } }
+      if (p.bornAt !== undefined && p.bornAt > tick - 40 && p.bornAt <= tick) { const ps = (p.parentIds ?? []).map(id => here.find(z => z.id === id) ?? w.people.find(z => z.id === id)).filter((z): z is NativePerson => !!z && z.diedAt === undefined), mother = ps.find(z => z.sex === 'female') ?? (ps.some(z => z.sex === 'male' || z.sex === 'female') ? undefined : ps[0]); if (mother && r() < MORT.MATERNAL) { MSTATS.childbirth++; die(w, mother, 'childbirth'); } }
       if ((p.bornAt === undefined || (tick - p.bornAt) / YEAR >= 15) && p.diedAt === undefined && r() < MORT.ADULT) { MSTATS.accident++; die(w, p, 'accident'); continue; }
       if (m.h0 !== undefined && m.h0 - h >= MORT.DROP && m.inf === undefined && r() < MORT.INFECT) { m.inf = tick; MSTATS.infected++; }
       if (m.inf !== undefined) {
