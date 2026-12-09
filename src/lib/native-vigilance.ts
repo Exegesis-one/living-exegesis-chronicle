@@ -20,10 +20,10 @@ export const WSTATS = { threats: 0, guarded: 0, hurt: 0, byHabit: {} as Record<s
 const KIND: Record<string, Record<Habit, number>> = { beast: { scan: 0.5, perch: 1, low: 0.7, hark: 0.8 }, rival: { scan: 0.6, perch: 0.6, low: 0.9, hark: 0.5 }, bug: { scan: 1, perch: 0, low: 0, hark: 0.1 } };
 const CLOSED = new Set(['forest', 'rainforest', 'shrub', 'wetland', 'boreal', 'savanna', 'grass']);
 export const vigOf = (p: NativePerson) => p.watch?.v ?? WATCH.BASE;
-interface Afford { tall: number; relief: number; cover: number }
+export interface Afford { tall: number; relief: number; cover: number }
 const cache = new WeakMap<object, Map<string, { t: number; a: Afford }>>();
 /** What this place offers a watcher, read from what is there: large or branching living things, how far the ground rises about it, how closed its cover is. */
-function affords(w: NativeCivilization, siteId: string): Afford {
+export function affords(w: NativeCivilization, siteId: string): Afford {
   const c = cache.get(w) ?? cache.set(w, new Map()).get(w)!, hit = c.get(siteId); if (hit && w.ticks - hit.t < 2048) return hit.a;
   let tall = 0; for (const k of nativeConcepts(w).values()) if (k.kind === 'organism' && k.siteIds.includes(siteId) && (k.features.includes('trait:large') || k.features.includes('trait:branching'))) tall++;
   let relief = 0, cover = 0.3; const site = w.sites.find(s => s.id === siteId);
