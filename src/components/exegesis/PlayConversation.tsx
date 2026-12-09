@@ -6,6 +6,7 @@ import { openingOf, nextFresh, remarkOpening, unitOf, RECENT } from '@/lib/nativ
 import { deriveGlossProfile, glossText } from '@/lib/native-gloss';
 import type { AccountSegment, NativeCivilization, NativePerson } from '@/lib/native-civilization';
 import type { PlayNote, PlayRapportEntry } from '@/lib/play-notebook';
+import { SHOWING, showOpening } from '@/lib/native-showing';
 import { TELLING } from '@/lib/native-testimony';
 import { practiceLines } from '@/lib/practice-lineage';
 
@@ -38,7 +39,8 @@ export function PlayConversation({ world, person, initialTarget, told, lastSpoke
   const [variant, setVariant] = useState(0), [openingVariant, setOpeningVariant] = useState(() => initialTarget ? 0 : since !== undefined && since >= 0 && since < RECENT ? -2 : nextFresh(world, person, toldSet, 0)), [interaction, setInteraction] = useState(initialTarget ? 1 : 0);
   const recordedInteraction = useRef(0);
   const target = path.at(-1), profile = useMemo(() => world.glossProfile ?? deriveGlossProfile(world.descent), [world]);
-  const opening = useMemo(() => (!world.lite || world.talkable) && !target ? (openingVariant < 0 ? remarkOpening(world, person, toldSet, openingVariant === -2 ? since : undefined) : openingOf(world, person, openingVariant)) : null, [world, person, openingVariant, target, toldSet, since]);
+  const showing = useMemo(() => SHOWING.on && !initialTarget ? showOpening(world, person) : null, [world, person, initialTarget]), showFirst = !!showing && !target && openingVariant === 0 && !toldSet.has(showing.sourceIds[0]!);
+  const opening = useMemo(() => showFirst ? { probe: [], segments: showing!.segments, sourceIds: showing!.sourceIds, topic: 'lived' as const, skipped: false } : (!world.lite || world.talkable) && !target ? (openingVariant < 0 ? remarkOpening(world, person, toldSet, openingVariant === -2 ? since : undefined) : openingOf(world, person, openingVariant)) : null, [world, person, openingVariant, target, toldSet, since, showFirst, showing]);
   const disclosure = pathDisclosure.at(-1) ?? 'open';
   const reply = useMemo(() => (!world.lite || world.talkable) && target ? nativeAside(world, person, target, variant, path.at(-2), disclosure) : null, [world, person, target, variant, path, disclosure]);
   const segments: AccountSegment[] = reply?.segments ?? opening?.segments ?? [];
