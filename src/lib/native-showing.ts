@@ -11,7 +11,7 @@ import { hash, rng } from './library';
 import { juvenile } from './native-grammar';
 
 export const SHOWING = { on: false, P: 0.2, POINT: 0.8, CONF0: 0.35, STEP: 0.25, LEARN: 0.7, ASK: 0.7, WINDOW: 800, TEACH: 0.6, CHILD: 2, ACTS: true, COIN: 3, CONFORM: 0.15 };
-export const SHSTATS = { shows: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
+export const SHSTATS = { shows: 0, borrowed: 0, acts: 0, coined: 0, conformed: 0, combos: 0, taught: 0, childLearned: 0, skipped: 0, noise: 0, said: 0, confirmed: 0, rival: 0, guessed: 0, hardened: 0, learned: 0, learnedWrong: 0, misread: 0, clash: 0, asked: 0, left: 0, log: [] as { tick: number; from: string; to: string; topic: string; sound: string; seen: string; out: string }[] };
 const WEIGHT: Record<string, number> = { ill: 3, hunted: 2, found: 2 };
 /** Within one unit of each other: the same word in a near form. (Also in native-talk.ts; kept here so this file loads on its own.) */
 function near(a: string[], b: string[]): boolean {
@@ -70,7 +70,13 @@ export function stepShowing(w: NativeCivilization, tick: number) {
       if (!held) {
         SHSTATS.noise++; out = 'noise';
         // A sound she keeps making over the same act becomes her word for it (a verb has no naming game of its own to start from).
-        if (topic.startsWith('act:')) { const o = ((p.guess ??= {})[`own:${topic}`] ??= { form: cry(w, p, topic), conf: 0, n: 0, from: p.id }); if (++o.n >= SHOWING.COIN) { (p.verbs ??= {})[topic] = { form: o.form, from: p.id, at: tick }; delete p.guess![`own:${topic}`]; SHSTATS.coined++; out = 'coined'; } }
+        if (topic.startsWith('act:')) {
+          // She does not make up a sound while those about her already have one: she takes what most of them say (what she overhears, and asks about), and only if no one has a word does she keep her own sound until it is a word.
+          const tally = new Map<string, { f: string[]; n: number; from: string }>(); for (const z of here) { const f = z !== p && holds(z, topic); if (f) { const e = tally.get(form(f)) ?? tally.set(form(f), { f, n: 0, from: z.id }).get(form(f))!; e.n++; } }
+          const top = [...tally.values()].sort((a, b) => b.n - a.n)[0], gs = (p.guess ??= {});
+          if (top) { SHSTATS.borrowed++; const g = gs[topic]; if (g && near(g.form, top.f)) g.conf += SHOWING.STEP * (juvenile(p, tick) ? SHOWING.CHILD : 1) * (1 - g.conf); else gs[topic] = { form: top.f, conf: SHOWING.CONF0, n: 1, from: top.from }; const h = gs[topic]!; if (h.conf >= SHOWING.LEARN) { keep(p, topic, h.form, h.from, tick); delete gs[topic]; SHSTATS.learned++; out = 'borrowed+held'; } else out = 'borrowing'; }
+          else { const o = (gs[`own:${topic}`] ??= { form: cry(w, p, topic), conf: 0, n: 0, from: p.id }); if (++o.n >= SHOWING.COIN) { (p.verbs ??= {})[topic] = { form: o.form, from: p.id, at: tick }; delete gs[`own:${topic}`]; SHSTATS.coined++; out = 'coined'; } }
+        }
       } else {
         SHSTATS.said++; if (topic.startsWith('act:')) SHSTATS.acts++; const mine = holds(q, seen), gs = (q.guess ??= {});
         // a sound she holds (or guesses) for some other thing than the one she is looking at does not fit: she notices
@@ -84,7 +90,7 @@ export function stepShowing(w: NativeCivilization, tick: number) {
         if (!out) {
           if (mine) {
             if (near(mine, held)) { SHSTATS.confirmed++; out = 'confirmed'; }
-            else { SHSTATS.rival++; out = 'rival'; if (r() < SHOWING.CONFORM * (juvenile(q, tick) ? SHOWING.CHILD : 1)) { keep(q, seen, held, p.id, tick); SHSTATS.conformed++; out = 'conformed'; } }
+            else { SHSTATS.rival++; out = 'rival'; { const nh = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, held)).length, nm = here.filter(z => z !== q && holds(z, seen) && near(holds(z, seen)!, mine)).length; if (r() < Math.min(0.9, SHOWING.CONFORM * (juvenile(q, tick) ? SHOWING.CHILD : 1) * (1 + 4 * nh / (nh + nm + 1)))) { keep(q, seen, held, p.id, tick); SHSTATS.conformed++; out = 'conformed'; } } }
           } else { const g = gs[seen]; if (g && near(g.form, held)) { g.conf += SHOWING.STEP * (juvenile(q, tick) ? SHOWING.CHILD : 1) * (1 - g.conf); g.n++; out = 'firmer'; } else if (g && g.conf - SHOWING.STEP > 0) { g.conf -= SHOWING.STEP; out = 'doubt'; } else { gs[seen] = { form: held, conf: SHOWING.CONF0, n: 1, from: p.id }; SHSTATS.guessed++; out = 'guess'; } }
         }
         const g = gs[seen];
