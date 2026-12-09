@@ -33,10 +33,11 @@ seed  cond  alive born kid% hurts
    38  C      5   158   30   588
    48  A     32   736   50  1753
    48  B     48   848   47  1726
+   48  C     42   692   40  1608
    53  A     13   263   40   651
    53  B     17   378   37  1242
    53  C     15   343   38  1203
 B (world only) n=5 mean change vs A: alive +7.2, born +124.2, kid% +1.0, hurts +172; worlds better (alive): 5
-C (with kin/sentry posits) n=4 mean change vs A: alive +9.0, born +80.0, kid% -6.0, hurts +234; worlds better (alive): 4
+C (with kin/sentry posits) n=5 mean change vs A: alive +9.2, born +55.2, kid% -6.8, hurts +159; worlds better (alive): 5
 ```
-Reading: with only the world's own effects (B) watchfulness left more people alive and more born in all five worlds (mean +7 alive, +124 born on a baseline of ~380) and did not change the share of children dying (+1 point); injuries rose with the larger population. Adding the kin and sentry posits (C, four worlds so far) cut child mortality by about 6 points, as built. One run per world per condition; the engine is deterministic per world, so more runs need more worlds. Seed 48's C run was still going when this was written.
+Reading: with only the world's own effects (B) watchfulness left more people alive and more born in all five worlds (mean +7 alive, +124 born on a baseline of ~380) and did not change the share of children dying (+1 point); injuries rose with the larger population. Adding the kin and sentry posits (C) left more alive in all five (mean +9) and cut child mortality by about 7 points, as built, with fewer extra births (+55). One run per world per condition; the engine is deterministic per world, so more runs need more worlds.
