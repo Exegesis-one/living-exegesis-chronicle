@@ -30,6 +30,7 @@ import { stepArbiter } from './native-arbiter';
 import { stepSlots } from './native-slots';
 import { stepTalk } from './native-talk';
 import { stepShowing, noteSighting } from './native-showing';
+import { WATCH, watchGuard, watchResult, stepWatch, vigOf } from './native-vigilance';
 import { stepDays } from './native-days';
 import { stepGreed } from './native-greed';
 import { stepFeast } from './native-feast';
@@ -188,7 +189,7 @@ export function stepEcology(w: NativeCivilization) {
     for (const s of w.sites) if (!eco.sites[s.id]) eco.sites[s.id] = siteEco(w, s); // a settlement that budded off later has its own water, plants and animals too
     if (FLORA.on) stepFlora(w, eco.tick);
     stepShelter(w, eco.tick); stepTechnique(w, eco.tick); stepScheming(w, eco.tick); stepFilm(w, eco.tick); stepRegard(w, eco.tick); stepFish(w, eco.tick); stepAppearance(w, eco.tick); stepCounting(w, eco.tick); stepSplits(w, eco.tick); stepNurture(w, eco.tick); stepSituations(w, eco.tick); stepTales(w, eco.tick); stepStudy(w, eco.tick); stepFelt(w, eco.tick); stepIntent(w, eco.tick); stepRegime(w, eco.tick); stepRatchet(w, eco.tick); stepKeeps(w, eco.tick); stepPolity(w, eco.tick); stepUses(w, eco.tick); stepWorks(w, eco.tick); stepDread(w, eco.tick); stepDeeds(w, eco.tick); stepNorms(w, eco.tick); stepTribute(w, eco.tick); stepRaid(w, eco.tick); stepArbiter(w, eco.tick); stepGreed(w, eco.tick); stepFeast(w, eco.tick); stepLore(w, eco.tick); stepCalling(w, eco.tick); stepDevelop(w, eco.tick); stepTemper(w, eco.tick); stepPersona(w, eco.tick); stepSwitch(w, eco.tick); stepAttune(w, eco.tick); stepTraits(w, eco.tick); stepSlots(w, eco.tick); stepDays(w, eco.tick); stepTalk(w, eco.tick); stepFixations(w, eco.tick); stepImprints(w, eco.tick); if (w.philosophyAt === undefined && eco.tick % (ECO_STEP * 4) === 0 && nativePhilosophy(w).begun) w.philosophyAt = eco.tick; stepBrevity(w, eco.tick);
-    stepNativeReasons(w, eco.tick); stepStock(w, eco.tick); stepShowing(w, eco.tick);
+    stepNativeReasons(w, eco.tick); stepStock(w, eco.tick); stepShowing(w, eco.tick); stepWatch(w, eco.tick);
     const wx = weatherAt(eco.tick, seed, c01(wet));
     const order = [...w.sites].sort((a, b) => (eco.sites[b.id]?.elev ?? 0) - (eco.sites[a.id]?.elev ?? 0));
     const inflow = new Map<string, number>(), dirtIn = new Map<string, number>();
@@ -252,14 +253,18 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
   const v0 = forage0(w, p, r); noteReturn(p, v0); const v1 = PAYOFF.on && v0 > 0.05 ? v0 * (1 + PAYOFF.YIELD * kitOf(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) : v0, v = v1 * regimeMul(w, p); if (!WORKS.on || v <= 0.05) return v;
   return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) * (p.pursuit && p.pursuit !== 'gather' && p.pursuit !== 'hunt' ? WANT.TIME : 1); // her time goes elsewhere
 }
-function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number {
+/** Time spent watching is time not spent gathering: her yield falls with how on guard she is (native-vigilance.ts). */
+function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number { const g = forage00(w, p, r); return WATCH.on ? g * (1 - WATCH.COST * vigOf(p)) : g; }
+function forage00(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   { const fv = fishTry(w, p, r); if (fv !== undefined) return fv; }
   const mob = express(w, p, 'mobility'), man = express(w, p, 'manipulation'), res = express(w, p, 'flexibility');
   const hunter = r() < c01(0.12 + 0.35 * mob + 0.25 * man + leanHunt(w, p), 0.7) && e.herb > (FORAGE.real ? 0.01 : 0.05);
   if (WORKS.on && (!p.pursuit || p.pursuit === 'gather' || p.pursuit === 'hunt')) noteAct(p, hunter ? 'hunt' : 'gather');
   const th = FORAGE.real ? threatMet(w, p, r, hunter, hasEffect(w, p.siteId, 'warmth'), nightLeft(w, p)) : undefined;
-  if (th && r() >= guardOf(p, th.id)) { feel(p, 'wound', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
+  const wg = WATCH.on && th ? watchGuard(w, p, th.kind, r) : undefined, guarded = th ? r() < Math.max(guardOf(p, th.id), wg?.g ?? 0) : true;
+  if (wg) watchResult(w, p, wg.h, !guarded, r);
+  if (th && !guarded) { feel(p, 'wound', 0.3); eco.stats.hurts++; p.health = c01((p.health ?? 1) - HUNT_HURT * HARM[th.kind] / 0.35); harmed(w, p, HARM[th.kind], th.id); return 0.1; }
   const tgt = FORAGE.real ? pickTarget(w, p, hunter ? 'quarry' : 'plant') : undefined, qr = tgt && hunter ? quarryOf(w, tgt) : undefined;
   const kh = hunter ? kitOf(w, p, 'hunt') : 0, kg = hunter ? 0 : kitOf(w, p, 'gather');
   if (!hunter) {

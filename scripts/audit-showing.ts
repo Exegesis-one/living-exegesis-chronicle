@@ -8,9 +8,11 @@ import { SLOTS } from '../src/lib/native-slots';
 import { TALK, TSTATS } from '../src/lib/native-talk';
 import { TOLD } from '../src/lib/native-told';
 import { LIVED } from '../src/lib/native-encounters';
+import { WATCH, WSTATS } from '../src/lib/native-vigilance';
+import { FORAGE } from '../src/lib/native-foraging';
 import { DEEDS } from '../src/lib/native-deeds';
 const seed = +(process.argv[2] ?? 26), steps = +(process.argv[3] ?? 4), start: any = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));
-SHOWING.on = true; if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
+SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
 let w: any = start;
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;
@@ -32,3 +34,5 @@ import { showOpening } from '../src/lib/native-showing';
 console.log('--- what the player meets');
 for (const p of alive().slice(0, 12)) { const o = showOpening(w, p); if (o) console.log(o.segments[0]!.text); }
 if (process.env.DEBUG) { const c: Record<string, number> = {}; for (const g of w.sightings ?? []) c[g.k] = (c[g.k] ?? 0) + 1; console.log('sightings by kind', JSON.stringify(c)); const v: Record<string, number> = {}; for (const p of alive()) for (const k of Object.keys(p.verbs ?? {})) v[k] = (v[k] ?? 0) + 1; console.log('verbs held by key', JSON.stringify(v)); }
+
+if (process.env.WATCH || process.env.REAL) { const al = alive(), dead = w.people.filter((p: any) => p.diedAt !== undefined), by: Record<string, number> = {}; for (const p of dead) by[p.cause ?? '?'] = (by[p.cause ?? '?'] ?? 0) + 1; console.log('WSTATS', JSON.stringify(WSTATS)); console.log('hurts', w.eco.stats.hurts, 'deaths by cause', JSON.stringify(by), 'alive', al.length, 'mean vigilance', (al.reduce((n: number, p: any) => n + (p.watch?.v ?? 0), 0) / Math.max(1, al.length)).toFixed(2)); const hab: Record<string, number> = {}; for (const p of al) for (const [h, q] of Object.entries<number>(p.watch?.q ?? {})) if (q > 0.5) hab[h] = (hab[h] ?? 0) + 1; console.log('people holding habit (q>0.5)', JSON.stringify(hab)); }
