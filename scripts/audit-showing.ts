@@ -5,12 +5,23 @@ import { growNativeCivilization } from '../src/lib/native-civilization';
 import { SHOWING, SHSTATS } from '../src/lib/native-showing';
 import { ENCOUNTERS } from '../src/lib/native-encounters';
 import { SLOTS } from '../src/lib/native-slots';
+import { TALK, TSTATS } from '../src/lib/native-talk';
+import { TOLD } from '../src/lib/native-told';
+import { LIVED } from '../src/lib/native-encounters';
+import { DEEDS } from '../src/lib/native-deeds';
 const seed = +(process.argv[2] ?? 26), steps = +(process.argv[3] ?? 4), start: any = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));
-SHOWING.on = true; ENCOUNTERS.on = true; SLOTS.on = true;
+SHOWING.on = true; ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
 let w: any = start;
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;
-for (let i = 0; i < steps; i++) { try { const n = growNativeCivilization(w, 512, false); if (n === w) break; w = n; ok++; } catch (e: any) { console.log('step error', e.message.slice(0, 160)); break; } if (Date.now() - t0 > 240000) break; }
+function progress(i: number) {
+  const al = alive(), acts = new Map<string, Map<string, number>>();
+  for (const p of al) for (const [k, v] of Object.entries<any>(p.verbs ?? {})) { const m = acts.get(k) ?? acts.set(k, new Map()).get(k)!; const f = v.form.join(' '); m.set(f, (m.get(f) ?? 0) + 1); }
+  const top = [...acts].map(([k, m]) => { const t = [...m.values()].reduce((a, b) => a + b, 0), mx = Math.max(...m.values()); return `${k.slice(4)}:${m.size}w/${t}h top ${(100 * mx / t) | 0}%`; }).join(' ');
+  const slots = al.reduce((n: number, p: any) => n + Object.keys(p.slots ?? {}).length, 0) / Math.max(1, al.length), nouns = al.reduce((n: number, p: any) => n + Object.keys(p.known ?? {}).length, 0) / Math.max(1, al.length);
+  console.log(`step ${i} tick ${w.ticks} gen~${(w.ticks / 1000) | 0} people ${al.length} slots/p ${slots.toFixed(1)} known/p ${nouns.toFixed(1)} | ${top} | learned ${SHSTATS.learned} conformed ${SHSTATS.conformed} coined ${SHSTATS.coined} talks ${TSTATS.talks} understood ${TSTATS.understood + TSTATS.partial}/${TSTATS.talks}`);
+}
+for (let i = 0; i < steps; i++) { try { const n = growNativeCivilization(w, 512, false); if (n === w) break; w = n; ok++; } catch (e: any) { console.log('step error', e.message.slice(0, 160)); break; } if (i % +(process.env.EVERY ?? 1e9) === 0) progress(i); if (Date.now() - t0 > +(process.env.LIMIT ?? 240000)) break; }
 const enc = (w.encounters ?? []).length, verbs = alive().filter((p: any) => p.verbs && Object.keys(p.verbs).length).length, guess = alive().reduce((n: number, p: any) => n + Object.keys(p.guess ?? {}).length, 0);
 console.log(`seed ${seed}: steps ${ok}, ticks ${w.ticks}, people ${alive().length}, encounters ${enc}, people with verbs ${verbs}, open guesses ${guess}, ${((Date.now() - t0) / 1000) | 0}s`);
 console.log('SHSTATS', JSON.stringify({ ...SHSTATS, log: undefined }));
