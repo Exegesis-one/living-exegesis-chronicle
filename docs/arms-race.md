@@ -73,5 +73,5 @@ A sanction now needs the relative fall AND an absolute record (`wrongs` >= 1.5: 
 
 ### Seven-seed comparison (reputation on vs `NOREP=1`, one run each)
 
-corr(acts, repute) with / without, alive with / without: 26 +0.45/+0.57, 36→38/36... (see above); 13 +0.18/+0.65, 35/29; 48 +0.33/+0.50, 39/35; 53 -0.02/+0.25, 12/6; 38 +0.12/+0.53, 5/5; 17 -0.96/+0.85, 5/5 (n tiny); 31 0/0, 1/1 (a one-person world). Sanctions with reputation: 21, 30, 27, 9, 3, 10, 0. Taken: higher with reputation in 13, 48, 53, 17; lower in 26, 38; equal in 31.
+corr(acts, repute) with / without, alive with / without: 26 +0.45/+0.57, 38/36; 13 +0.18/+0.65, 35/29; 48 +0.33/+0.50, 39/35; 53 -0.02/+0.25, 12/6; 38 +0.12/+0.53, 5/5; 17 -0.96/+0.85, 5/5 (n tiny); 31 0/0, 1/1 (a one-person world). Sanctions with reputation: 21, 30, 27, 9, 3, 10, 0. Taken: higher with reputation in 13, 48, 53, 17; lower in 26, 38; equal in 31.
 Reading: in all five worlds with enough people to correlate (26, 13, 48, 53, 38) the link between acting and standing is lower with reputation than without (by .1 to .5); in 17 it flips sign but n is a handful. Population alive is higher with reputation in 4 of 7 (48, 53, 13, 26) and equal in 3: weak evidence it does not hurt, no claim that it helps. Takers do not take less. Seeds 17, 31 and 38 are small worlds (<=5 alive) and carry little. Still one run per cell.
