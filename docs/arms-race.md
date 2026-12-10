@@ -75,3 +75,18 @@ A sanction now needs the relative fall AND an absolute record (`wrongs` >= 1.5: 
 
 corr(acts, repute) with / without, alive with / without: 26 +0.45/+0.57, 38/36; 13 +0.18/+0.65, 35/29; 48 +0.33/+0.50, 39/35; 53 -0.02/+0.25, 12/6; 38 +0.12/+0.53, 5/5; 17 -0.96/+0.85, 5/5 (n tiny); 31 0/0, 1/1 (a one-person world). Sanctions with reputation: 21, 30, 27, 9, 3, 10, 0. Taken: higher with reputation in 13, 48, 53, 17; lower in 26, 38; equal in 31.
 Reading: in all five worlds with enough people to correlate (26, 13, 48, 53, 38) the link between acting and standing is lower with reputation than without (by .1 to .5); in 17 it flips sign but n is a handful. Population alive is higher with reputation in 4 of 7 (48, 53, 13, 26) and equal in 3: weak evidence it does not hurt, no claim that it helps. Takers do not take less. Seeds 17, 31 and 38 are small worlds (<=5 alive) and carry little. Still one run per cell.
+
+### Defences and ruses as crafts (`EDGE.CRAFT`)
+
+Not put into the physical technique pipeline (`native-technique.ts`: materials, forms and problems are specific to things made from matter); instead the edge skills get the same life cycle inside `native-edges.ts`: **devised** (being caught: victim's ward and taker's wile each jump .15 with prob DEVISE x ingenuity), **refined** (the small gains from hits and misses, as before), **copied** (a defence from any neighbour with a better one, freely, 25%/check; a ruse only from one she trusts, 15%/check, 70% of the gap) and **told**, and **made obsolete**: effective ward = ward / (1 + .8 x best ruse at the place), effective wile = wile / (1 + .8 x best ward there) (van Valen 1973; Dawkins & Krebs 1978). `NOCRAFT=1` is the control. Seeds 26 / 13, one run each:
+
+| | ward-sum by cohort | wile-sum by cohort | seen | top-3 lever share (quarters) | alive |
+|---|---|---|---|---|---|
+| 26 craft | 2.0 4.2 6.0 7.3 7.1 | 1.4 2.6 3.3 3.2 2.8 | 16% | .76 .69 .70 .68 | 40 |
+| 26 control | 1.1 1.6 2.2 1.9 1.7 | 0.9 1.3 1.8 1.5 1.5 | 11% | .73 .75 .73 .79 | 38 |
+| 13 craft | 2.0 4.4 6.5 7.3 7.3 | 1.4 3.2 4.3 4.2 3.6 | 17% | .81 .84 .84 .84 | 29 |
+| 13 control | 1.2 1.8 2.2 2.1 1.8 | 0.9 1.3 1.6 1.5 1.5 | 12% | .80 .85 .84 .82 | 35 |
+
+- **A real ratchet appears**: defences accumulate to ~3.5x the control and ruses to ~2x, and keep rising over four cohorts before levelling. Wards outrun wiles by about 2:1, so the defenders are winning; the taker still takes (taken equal in 13, -16% in 26) but is seen more (16-17% vs 11-12%).
+- **The concentration did not break**: three ways still make 70-84% of acts; in seed 13 the Herfindahl index rises .33 -> .51 over time. Takers have no cheap alternative to move to, and the victim's per-lever wards are not strong enough to push the dominant lever below its rivals. Next: let a ward on one lever partly cover its near levers (a guard against short-weighing also checks passing-off), and make a lever's yield fall as its ward spreads across the place.
+- Reputation numbers moved with it (corr(acts, repute) +.24/+.57, control +.45/+.18): not stable across seeds. Population not claimed.
