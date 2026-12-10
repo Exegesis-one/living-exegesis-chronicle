@@ -66,3 +66,18 @@ Children's deaths before 15 fell 7-8 points in all three worlds with care habits
 | 0.01 | 178 | 57 (33%) | 6 |
 
 The carer's food cost is not what lowered births in seed 53: removing it changes births by 4%, well inside run-to-run noise. Both runs end at 6 people, so the earlier "fewer alive/births with care" is most likely a small-population trajectory effect (one run per cell), not a cost of care. Needs many seeds per arm to say more. `CARECOST` env override added to `scripts/audit-showing.ts`.
+
+### Care habits, seven worlds (watch on, NOKIN; A = no care, E = care)
+Share of children dead before 15 (births; alive at end). One run per cell. Seed 23 hung in both arms (killed), seeds 7 and 41 are not baked.
+
+| seed | A | E | change |
+|---|---|---|---|
+| 31 | 10% (68; 1) | 5% (63; 1) | −5 |
+| 13 | 49% (628; 34) | 38% (566; 34) | −11 |
+| 26 | 46% (329; 18) | 35% (395; 18) | −11 |
+| 53 | 37% (229; 4) | 33% (178; 6) | −4 |
+| 17 | 53% (165; 1) | 36% (134; 5) | −17 |
+| 38 | 37% (134; 6) | 35% (155; 6) | −2 |
+| 48 | 52% (754; 38) | 39% (675; 37) | −13 |
+
+Care lowers child mortality in 7 of 7 worlds (mean −9 points, range −2 to −17). Population does not follow: alive is equal or higher in 5 of 7, births are lower in 5 of 7, and neither pattern is large against run noise. The carer's food cost is not the cause (seed 53 cost check above).
