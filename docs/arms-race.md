@@ -121,3 +121,10 @@ Seven families of near-kin levers (measure: short-weigh/pass-off/bait-and-switch
 - **Saturation also does the taking-less**: taken falls 374 -> 221 and 1214 -> 568.
 - **Population does not line up with either switch**: alive across the three arms is 28/19/23 (26) and 41/33/25 (13), orderings that differ between seeds. With one run per cell this is the size of the noise; the earlier "population falls" reading is withdrawn.
 - Default recommendation if these ever go into a profile: keep SAT, treat RELATED as optional.
+
+### Replication on eight more worlds (edges on vs no edges)
+
+Seeds 1, 3, 5, 11, 15, 16, 19, 21, full edges (reputation, craft, saturation, related) vs the same run with no edges. **Only 15 and 19 have a population worth comparing**: 3 and 5 gave no output; 1, 11, 16 and 21 end with one person alive in both arms (too small a world for exploitation to matter; edge acts 59-242).
+- Seed 15: alive 31 with edges vs 42 without (born 530 vs 724).
+- Seed 19: alive 20 with edges vs 14 without (born 465 vs 337).
+Opposite signs, so no population claim. Counting the earlier worlds (26, 13, 48, 53 reputation-on vs reputation-off), there is still no consistent effect of edges on population in either direction; what can be said is that edges are about what people do to one another (what is taken, who is seen, what spreads), not about the size of the population. A real answer needs more large baked worlds (~10) and several runs per cell.
