@@ -13,7 +13,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { holdsSecret } from './native-scheme';
 import { mindOf, rewardPower, MIND } from './native-mind';
-import { ingenuity } from './native-vigilance';
+import { ingenuity, noticing } from './native-vigilance';
 import { ADV, noteMove, standings } from './native-advantage';
 import { COUNSEL, noteCounsel, settleCounsel, pickAdvisor, takes, trustIn, type Counsel } from './native-counsel';
 import { hash } from './library';
@@ -221,7 +221,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
     const mine = (p.tech ??= []), aff = (w.affinity ??= {}), st = stand?.get(p.id), mind = st ? mindOf(w, p) : undefined;
     const initiative = st ? c01(st.want * (0.4 + 0.6 * (mind?.drive.ach ?? 0.5)) * (0.5 + 0.5 * (L.openness ?? 0.5)) * (0.5 + 0.5 * (L.reflexivity ?? 0.5)) * (0.5 + 0.5 * (p.tr?.cre ?? 0.5))) : 0;
     for (const d of domains) {
-      const need = d === 'boat' ? (pr['water'] ?? 0) : d === 'tack' ? (Object.values(p.lore ?? {}).some(ds => ds.some(x => x.parts.some(a => a.k === 'beast'))) ? 0.6 : 0) : PROBS[d].reduce((t, k) => Math.max(t, pr[k] ?? 0), 0) * (d === 'span' ? (pr['gap'] ? 1 : 0) : 1);
+      const need = noticing(p) * (d === 'boat' ? (pr['water'] ?? 0) : d === 'tack' ? (Object.values(p.lore ?? {}).some(ds => ds.some(x => x.parts.some(a => a.k === 'beast'))) ? 0.6 : 0) : PROBS[d].reduce((t, k) => Math.max(t, pr[k] ?? 0), 0) * (d === 'span' ? (pr['gap'] ? 1 : 0) : 1));
       if (d === 'hearth' && !w.eco?.sites[p.siteId]?.access.some(a => a.kind === 'fire')) continue;
       if (need < TECH.NEED) continue; const cur = best(p, d, pr), fit = cur?.f ?? 0;
       let ap: { mode: Mode; drive: number } | undefined;

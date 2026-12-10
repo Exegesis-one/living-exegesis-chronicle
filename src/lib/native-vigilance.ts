@@ -14,13 +14,15 @@ import { hash, rng } from './library';
 import { noteSighting } from './native-showing';
 import { mapOf } from './native-map';
 
-export const WATCH = { on: false, BASE: 0.08, GAIN: 0.25, EASE: 0.9997, COST: 0.25, MAX: 0.85, TRY: 0.2, LEARN: 0.25, COPY: 0.15, /** how much a watchful person's noticing raises her chance of working something out (0 = none) */ ING: 0 };
+export const WATCH = { on: false, BASE: 0.08, GAIN: 0.25, EASE: 0.9997, COST: 0.25, MAX: 0.85, TRY: 0.2, LEARN: 0.25, COPY: 0.15, /** how much a watchful person's noticing raises her chance of working something out (0 = none) */ ING: 0, /** how much more of the place's trouble a watchful person sees as a problem (0 = none) */ SENSE: 0 };
 export const HABITS = ['scan', 'perch', 'low', 'hark'] as const; export type Habit = typeof HABITS[number];
 export const WSTATS = { threats: 0, guarded: 0, hurt: 0, byHabit: {} as Record<string, { used: number; ok: number }>, copied: 0, perchless: 0 };
 const KIND: Record<string, Record<Habit, number>> = { beast: { scan: 0.5, perch: 1, low: 0.7, hark: 0.8 }, rival: { scan: 0.6, perch: 0.6, low: 0.9, hark: 0.5 }, bug: { scan: 1, perch: 0, low: 0, hark: 0.1 } };
 const CLOSED = new Set(['forest', 'rainforest', 'shrub', 'wetland', 'boreal', 'savanna', 'grass']);
 export const vigOf = (p: NativePerson) => p.watch?.v ?? WATCH.BASE;
 /** Ingenuity from watchfulness: who has learned to look at the ground, the things on it and what could go wrong notices more that could be used or mended, so she tries more (Gibson on affordances; Petroski on design by anticipating failure; both from memory). A posit, bounded, off at 0. */
+/** What a watchful person sees as trouble: the same pressure of the place reads larger to her, so more of it crosses the line at which a person sets about mending it. A posit, bounded, off at 0. */
+export const noticing = (p: NativePerson) => 1 + WATCH.SENSE * vigOf(p);
 export const ingenuity = (p: NativePerson) => 1 + WATCH.ING * vigOf(p);
 export interface Afford { tall: number; relief: number; cover: number }
 const cache = new WeakMap<object, Map<string, { t: number; a: Afford }>>();
