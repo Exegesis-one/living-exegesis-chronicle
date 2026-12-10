@@ -105,3 +105,19 @@ Seven families of near-kin levers (measure: short-weigh/pass-off/bait-and-switch
 - **The concentration broke**: the top three ways drop from 70-84% of acts to 35-62%, the Herfindahl from .2-.5 to .08-.2; acts spread to divide, shun, slander, withhold, renege, feign, overdraw, kin-favour, lend (and so politics, kin tilting and credit come in through the same acts).
 - **Cost: much less is taken** (-52% and -71%) because the yield falls where defences spread; the cheap ways are used up. Population is lower in both (23 vs 40; 25 vs 29), which I did not expect from taking less; not explained (single runs; the change also alters the order of events). Not claimed either way. Ward-sums now 10-12 against ruses of 6-8.
 - Unattributed: which of RELATED and SAT did the spreading (run `NORELATED=1` and `NOSAT=1` apart).
+
+### Which of the two spread the acts (ablation)
+
+| | top-3 lever share (quarters) | taken | seen | alive |
+|---|---|---|---|---|
+| 26 both | .67 .35 .40 .52 | 179 | 15% | 23 |
+| 26 `NORELATED=1` (saturation only) | .68 .32 .32 .44 | 221 | 15% | 28 |
+| 26 `NOSAT=1` (relatives only) | .73 .74 .79 .79 | 374 | 14% | 19 |
+| 13 both | .78 .48 .43 .62 | 375 | 17% | 25 |
+| 13 `NORELATED=1` | .75 .33 .41 .61 | 568 | 18% | 41 |
+| 13 `NOSAT=1` | .81 .86 .81 .87 | 1214 | 16% | 33 |
+
+- **Saturation does the spreading.** With it alone the top three fall to 32-44% (26) and 33-61% (13); relatives alone leave the concentration at .73-.87, as before. Relatives add a little extra (both: slightly higher defences) but little spread.
+- **Saturation also does the taking-less**: taken falls 374 -> 221 and 1214 -> 568.
+- **Population does not line up with either switch**: alive across the three arms is 28/19/23 (26) and 41/33/25 (13), orderings that differ between seeds. With one run per cell this is the size of the noise; the earlier "population falls" reading is withdrawn.
+- Default recommendation if these ever go into a profile: keep SAT, treat RELATED as optional.
