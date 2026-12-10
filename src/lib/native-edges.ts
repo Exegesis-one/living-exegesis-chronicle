@@ -17,7 +17,7 @@ import { mindOf } from './native-mind';
 import { ADV, standings } from './native-advantage';
 import { vigOf, ingenuity } from './native-vigilance';
 
-export const EDGE = { on: false, EVERY: 40, P: 0.25, LOOK: 4, EXPLORE: 0.1, CONSC: 0.25, LOSS: 0.6, DETECT: 1.5, HIT: 0.3, HEAR: 0.35, OK: 0.08, CAUGHT: 0.25, KIN: 0.5, FORGET: 0.9995, RET: 0.5, FRICTION: 0.2, INTEREST: 0.3, LEARN: 0.2, KEEP: 400, REP: 1, REPAIR: 0.6, QUORUM: 0.3, THRESH: 0.06, LEVY: 0.25, SHUN: 200, GOSSIP: 0.4, POLITICS: true, ACCESS: true, SUSPECT: 0.5, SUSP: 0.03, Z: 1 };
+export const EDGE = { on: false, EVERY: 40, P: 0.25, LOOK: 4, EXPLORE: 0.1, CONSC: 0.25, LOSS: 0.6, DETECT: 1.5, HIT: 0.3, HEAR: 0.35, OK: 0.08, CAUGHT: 0.25, KIN: 0.5, FORGET: 0.9995, RET: 0.5, FRICTION: 0.2, INTEREST: 0.3, LEARN: 0.2, KEEP: 400, REP: 1, REPAIR: 0.6, QUORUM: 0.3, THRESH: 0.06, LEVY: 0.25, SHUN: 200, GOSSIP: 0.4, POLITICS: true, ACCESS: true, SUSPECT: 0.5, SUSP: 0.03, Z: 1, WRONGS: 1.5, COOL: 400, BURDEN: 0.03 };
 export type Dim = 'quantity' | 'quality' | 'information' | 'obligation' | 'timing' | 'share' | 'access' | 'labour' | 'credit' | 'commons' | 'skill' | 'standing' | 'guilt' | 'regard' | 'mate' | 'aid' | 'coalition' | 'store';
 export type Mode = 'open' | 'covert' | 'deniable' | 'deputed' | 'delayed';
 export type Kind = 'take' | 'esteem' | 'bind';
@@ -91,7 +91,7 @@ export interface Edge { key: string; arena: string; dim: Dim; lever: string; mod
 export const EDGES: Edge[] = (() => { const out: Edge[] = []; for (const a of ARENAS) for (const d of a.dims) for (const l of LEVERS) if (l.dims.includes(d)) for (const m of l.modes) out.push({ key: `${a.id}/${d}/${l.id}/${m}`, arena: a.id, dim: d, lever: l.id, mode: m, name: `${l.g} the ${DIMS[d].noun} in ${a.in}, ${MODE[m].word}`, kind: l.k, src: `${l.src}; ${a.src}` }); return out; })();
 const LV = new Map(LEVERS.map(l => [l.id, l])), ARENA = new Map(ARENAS.map(a => [a.id, a]));
 export const ESTATS = { tries: 0, done: 0, seen: 0, taken: 0, esteem: 0, bound: 0, retaliated: 0, byEdge: {} as Record<string, number>, byLever: {} as Record<string, { n: number; seen: number }>, byArena: {} as Record<string, number>, taught: 0, repaid: 0, reneged: 0, byMode: {} as Record<string, number[]>, suspected: 0, sanctions: 0, levied: 0, backed: 0, repairs: 0, refused: 0, leaders: {} as Record<string, number> };
-export interface EdgeSkill { q: Record<string, number>; ward: Record<string, number>; wile: Record<string, number>; taught?: true; acts?: number; caught?: number }
+export interface EdgeSkill { q: Record<string, number>; ward: Record<string, number>; wile: Record<string, number>; taught?: true; acts?: number; caught?: number; wrongs?: number }
 export interface Debt { by: string; to: string; amt: number; t: number }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:edge:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -143,27 +143,28 @@ export function stepEdges(w: NativeCivilization, tick: number) {
       else { const hearers = others.filter(q => q.id !== b.id); for (const q of hearers) { const belief = 0.5 + 0.5 * Math.max(0, aff(w, q.id, a.id)); if (['slander', 'shun', 'scapegoat', 'divide', 'poach'].includes(e.lever)) bump(w, q.id, b.id, -0.04 * belief * l.y); else bump(w, q.id, a.id, 0.03 * belief * l.y); } ESTATS.esteem++; moved = 0; }
       ESTATS.done++; me.acts = (me.acts ?? 0) + 1; { const h = (ESTATS.byMode[e.mode] ??= [0, 0, 0, 0, 0, 0, 0, 0]); h[Math.min(7, Math.floor(tick / 3000))]!++; } if (e.kind !== 'take' && rep0 < 0) ESTATS.repairs++; ESTATS.byEdge[e.key] = (ESTATS.byEdge[e.key] ?? 0) + 1; ESTATS.byArena[e.arena] = (ESTATS.byArena[e.arena] ?? 0) + 1; const bl = (ESTATS.byLever[e.lever] ??= { n: 0, seen: 0 }); bl.n++;
       let net = moved * (1 - EDGE.FRICTION) - l.c * stake;
-      if (saw) { me.caught = (me.caught ?? 0) + 1; bl.seen++; ESTATS.seen++; const ing = ingenuity(b); kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + EDGE.HIT * ing * (1 - (kb.ward[e.lever] ?? 0))); me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.CAUGHT * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0)));
+      if (saw) { me.caught = (me.caught ?? 0) + 1; me.wrongs = (me.wrongs ?? 0) + (e.kind === 'take' ? 1 : 0.5) * MODE[e.mode].blame; bl.seen++; ESTATS.seen++; const ing = ingenuity(b); kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + EDGE.HIT * ing * (1 - (kb.ward[e.lever] ?? 0))); me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.CAUGHT * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0)));
         slight(w, b, a.id, 0.3 * MODE[e.mode].blame * (e.kind === 'esteem' ? 0.7 : 1), `edge:${e.key}`); bump(w, b.id, a.id, -0.08 * MODE[e.mode].blame); const ret = e.kind === 'take' ? Math.min(a.store ?? 0, EDGE.RET * moved * (0.5 + (b.health ?? 1))) : 0; if (ret > 0.003) { a.store = (a.store ?? 0) - ret; b.store = (b.store ?? 0) + ret; ESTATS.retaliated++; net -= ret; }
         for (const q of others) if (q.id !== b.id && u(w, 'hear', q.id, a.id, e.key, tick) < 0.4) { const kq = sk(q); kq.ward[e.lever] = c01((kq.ward[e.lever] ?? 0) + EDGE.HEAR * EDGE.HIT * ingenuity(q) * (1 - (kq.ward[e.lever] ?? 0))); bump(w, q.id, a.id, -0.04 * MODE[e.mode].blame); }
         if (e.kind === 'bind') { const di = debts.findIndex(d => d.by === a.id && d.to === b.id && d.t === tick); if (di >= 0 && u(w, 'bk', a.id, tick) < 0.5) debts.splice(di, 1); } }
-      else { if (e.kind === 'take' && moved > 0.003 && EDGE.SUSPECT && u(w, 'susp', b.id, a.id, tick) < EDGE.SUSPECT * (0.5 + c01(0.5 - aff(w, b.id, a.id)))) { ESTATS.suspected++; bump(w, b.id, a.id, -EDGE.SUSP * MODE[e.mode].blame); for (const q of others) if (q.id !== b.id && u(w, 'sg', q.id, a.id, tick) < EDGE.GOSSIP * 0.5) bump(w, q.id, a.id, -0.5 * EDGE.SUSP); }
+      else { if (e.kind === 'take' && moved > 0.003 && EDGE.SUSPECT && u(w, 'susp', b.id, a.id, tick) < EDGE.SUSPECT * (0.5 + c01(0.5 - aff(w, b.id, a.id)))) { ESTATS.suspected++; me.wrongs = (me.wrongs ?? 0) + 0.3; bump(w, b.id, a.id, -EDGE.SUSP * MODE[e.mode].blame); for (const q of others) if (q.id !== b.id && u(w, 'sg', q.id, a.id, tick) < EDGE.GOSSIP * 0.5) bump(w, q.id, a.id, -0.5 * EDGE.SUSP); }
         me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.OK * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0))); if (e.kind === 'take') kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + 0.3 * EDGE.HIT * ingenuity(b) * (1 - (kb.ward[e.lever] ?? 0)) * (stake > 0.02 ? 1 : 0)); }
       me.q[e.key] = (me.q[e.key] ?? 0) + EDGE.LEARN * (net * 20 - (me.q[e.key] ?? 0)); log.push({ t: tick, a: a.id, b: b.id, e: e.key, saw, moved: +moved.toFixed(3) }); if (log.length > EDGE.KEEP) log.shift(); void site; void ADV; }
   }
   if (EDGE.POLITICS) stepPolitics(w, tick, bySite, debts.length);
 }
+const COOL = new Map<string, number>();
 export const PSTATS = { checks: 0, quorumFailed: 0, factions: [] as number[], bigFaction: 0 };
 /** Politics, from the ways above and nothing laid on top. Where a taker's name has fallen low among the people she lives with (her `repute`) and enough of those she has wronged can act together (a quorum, with the best-regarded of them leading), they act: they take part of her store between them, shun her for a while, and cling closer to one another for it (Boehm 1999, reverse dominance; Wiessner 2005, norm enforcement by gossip; Wrangham 1999, coalitionary control). Nobody is appointed; a leader is whoever the wronged hold in highest regard, and a faction is whoever holds together by regard. */
 function stepPolitics(w: NativeCivilization, tick: number, bySite: Map<string, NativePerson[]>, nDebts: number) {
   void nDebts;
-  for (const [, here] of bySite) { if (here.length < 4) continue; PSTATS.checks++;
+  for (const [site, here] of bySite) { if (here.length < 4) continue; PSTATS.checks++; for (const p of here) if (p.edge?.wrongs) p.edge.wrongs *= 0.9;
     let worst: NativePerson | undefined, wr = 0; for (const p of here) { const r = relRepute(w, p, here); if (r < wr) { wr = r; worst = p; } }
-    if (worst && wr < -EDGE.Z && (worst.shunUntil ?? 0) <= tick) {
+    if (worst && wr < -EDGE.Z && (worst.edge?.wrongs ?? 0) >= EDGE.WRONGS && (worst.shunUntil ?? 0) <= tick && tick >= (COOL.get(site) ?? 0)) {
       const mine = (q: NativePerson) => { let t = 0, n = 0; for (const o of here) if (o.id !== q.id && o.id !== worst!.id) { t += aff(w, q.id, o.id); n++; } return n ? t / n : 0; };
       const sup = here.filter(q => q.id !== worst!.id && aff(w, q.id, worst!.id) < mine(q) - 0.05);
       if (sup.length < Math.max(2, Math.ceil(EDGE.QUORUM * (here.length - 1)))) { PSTATS.quorumFailed++; }
-      else { const lead = sup.reduce((x, y) => (repute(w, y, here) > repute(w, x, here) ? y : x)), take = (worst.store ?? 0) * EDGE.LEVY; worst.store = (worst.store ?? 0) - take; for (const q of sup) q.store = (q.store ?? 0) + take / sup.length; worst.shunUntil = tick + EDGE.SHUN; ESTATS.sanctions++; ESTATS.levied += take; ESTATS.backed += sup.length; ESTATS.leaders[lead.id] = (ESTATS.leaders[lead.id] ?? 0) + 1;
+      else { const lead = sup.reduce((x, y) => (repute(w, y, here) > repute(w, x, here) ? y : x)), take = (worst.store ?? 0) * EDGE.LEVY; worst.store = (worst.store ?? 0) - take; for (const q of sup) q.store = (q.store ?? 0) + take / sup.length; worst.shunUntil = tick + EDGE.SHUN; COOL.set(site, tick + EDGE.COOL); worst.edge!.wrongs = 0; for (const q of sup) q.store = Math.max(0, (q.store ?? 0) * (1 - EDGE.BURDEN)); ESTATS.sanctions++; ESTATS.levied += take; ESTATS.backed += sup.length; ESTATS.leaders[lead.id] = (ESTATS.leaders[lead.id] ?? 0) + 1;
         for (let i = 0; i < sup.length; i++) { bump(w, sup[i]!.id, lead.id, 0.04); for (let j = i + 1; j < sup.length; j++) { bump(w, sup[i]!.id, sup[j]!.id, 0.02); bump(w, sup[j]!.id, sup[i]!.id, 0.02); } }
         // the wronged are not fond of her afterwards; those who sided with her are not fond of the leader
         for (const q of here) if (!sup.includes(q) && q.id !== worst.id && aff(w, q.id, worst.id) > 0.1) bump(w, q.id, lead.id, -0.03); } }
