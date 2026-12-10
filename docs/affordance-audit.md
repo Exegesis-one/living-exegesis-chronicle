@@ -134,3 +134,8 @@ No climbing, hiding, stalking, watching, tracking, digging for water or roots, b
 - click · another person (kin, stranger, young, old, sick, rival, partner) · call quietly
 - sign · a child · beckon
 - touch · the dead · test for fever
+
+## Stalking (`src/lib/native-stalking.ts`, `STALK.on`, default off)
+Hiding was not built: it is the `low` watch habit already. The next distinct act from the audit is the approach to quarry: rush (nothing), creep (needs cover), ambush (needs relief). A hunter tries one, keeps what brought food home, others copy, young first; each way done is a sighting so it can be named. Gain, cost and tame-quarry weight (0.6, 0.12, 0.4) are posits.
+
+Seed 26, care + watch, 40 steps, 7,900 hunts: rush fed 34% (1009/2983), creep 29% (817/2771), ambush 29% (627/2146); child deaths 38% against 35% without it, alive 18 both. As posited, stalking does not pay here: where cover is thin the gain is smaller than the time cost, and non-wary quarry gets little. I did not tune the posits to make it win. One world, one run; the way that wins is meant to differ by ground, so the next test is worlds with dense cover (seeds 13, 48) and a variant where the cost falls with practice.
