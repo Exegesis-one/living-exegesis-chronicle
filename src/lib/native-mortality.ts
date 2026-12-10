@@ -4,6 +4,7 @@
 //  - A body hurt past a threshold in one step may take an infection; it either clears (rest, company, a fed body) or kills.
 // Rates are this engine's posits, set to the range reported for small forager groups (Gurven and Kaplan 2007; Hill and Hurtado 1996: about 20% of infants dead in the first year, about
 // 45% before fifteen; most adult deaths from illness, the rest from accident and violence) and checked against it in docs/mortality.md, not tuned to what the game needs of them.
+import { joyDone } from './native-joy';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { hash, rng } from './library';
 import { die } from './native-kinship';
@@ -45,7 +46,7 @@ export function stepMortality(w: NativeCivilization, tick: number) {
           if (MORT.CARE) {
             carer = parents[0] ?? here.find(z => z !== p && (z.bornAt === undefined || (tick - z.bornAt) / YEAR >= 15));
             if (carer) { const cq = (carer.care ??= {}), young = age < 3, opts = CAREHABITS.filter(h => { const x = careStrength(w, h, here, p.siteId, young); return x.cold + x.fever > 0; });
-              if (opts.length) { ph = r() < MORT.TRYC ? opts[Math.floor(r() * opts.length)]! : opts.reduce((bst, h) => (cq[h] ?? 0.3) > (cq[bst] ?? 0.3) ? h : bst, opts[0]!); const x = careStrength(w, ph, here, p.siteId, young); ec = x.cold * MORT.EFFMAX; ef = x.fever * MORT.EFFMAX; carer.store = Math.max(0, carer.store - MORT.CARECOST); noteSighting(w, `ev:do:${ph}`, carer); } }
+              if (opts.length) { ph = r() < MORT.TRYC ? opts[Math.floor(r() * opts.length)]! : opts.reduce((bst, h) => (cq[h] ?? 0.3) > (cq[bst] ?? 0.3) ? h : bst, opts[0]!); const x = careStrength(w, ph, here, p.siteId, young); ec = x.cold * MORT.EFFMAX; ef = x.fever * MORT.EFFMAX; carer.store = Math.max(0, carer.store - MORT.CARECOST); noteSighting(w, `ev:do:${ph}`, carer); joyDone(w, carer, ph, true); } }
           }
           const hf = hz * 0.7 * (1 - ef), hc = hz * 0.3 * (1 - ec), roll = r(), died = roll < hf + hc;
           if (carer && ph) { const cq = carer.care!, u = (MSTATS.careUsed[ph] ??= { n: 0, lived: 0 }); u.n++; if (!died) u.lived++; cq[ph] = (cq[ph] ?? 0.3) + MORT.LEARNC * ((died ? 0 : 1) - (cq[ph] ?? 0.3));

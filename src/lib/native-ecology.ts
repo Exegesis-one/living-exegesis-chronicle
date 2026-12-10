@@ -32,7 +32,7 @@ import { stepTalk } from './native-talk';
 import { stepShowing, noteSighting } from './native-showing';
 import { stepMortality } from './native-mortality';
 import { STALK, stalkGuard, stalkResult } from './native-stalking';
-import { stepJoy } from './native-joy';
+import { stepJoy, JOY, joyDone } from './native-joy';
 import { WATCH, watchGuard, watchResult, stepWatch, vigOf } from './native-vigilance';
 import { stepDays } from './native-days';
 import { stepGreed } from './native-greed';
@@ -257,7 +257,7 @@ export function forage(w: NativeCivilization, p: NativePerson, r: () => number):
   return v * (1 + 0.5 * useFor(w, p, ACT.last === 'hunt' ? 'hunt' : 'gather')) * (p.pursuit && p.pursuit !== 'gather' && p.pursuit !== 'hunt' ? WANT.TIME : 1); // her time goes elsewhere
 }
 /** Time spent watching is time not spent gathering: her yield falls with how on guard she is (native-vigilance.ts). */
-function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number { const g = forage00(w, p, r); return WATCH.on ? g * (1 - WATCH.COST * vigOf(p)) : g; }
+function forage0(w: NativeCivilization, p: NativePerson, r: () => number): number { const g = forage00(w, p, r); if (JOY.on && ACT.last === 'gather') joyDone(w, p, 'gather', g > 0.1); return WATCH.on ? g * (1 - WATCH.COST * vigOf(p)) : g; }
 function forage00(w: NativeCivilization, p: NativePerson, r: () => number): number {
   const eco = w.eco; const e = eco?.sites[p.siteId]; if (!eco || !e) return 0.6;
   { const fv = fishTry(w, p, r); if (fv !== undefined) return fv; }

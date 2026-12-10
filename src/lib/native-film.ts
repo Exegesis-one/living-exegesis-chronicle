@@ -15,7 +15,7 @@ import { MIND, mindOf, learnMind, appraisal, impulse, easeMind, stepSelf } from 
 import { wealthOf } from './native-property';
 import { mapOf, coverAt, WOODED } from './native-map';
 import { waterAt } from './native-fishing';
-import { JOY, rupture } from './native-joy';
+import { JOY, lifeEvent } from './native-joy';
 
 export const FILM = { on: false, EVERY: 20, DECAY: 0.995, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000, /** how fast what she meets takes on her mood */ LEARN: 0.06, /** how fast meeting it wears it */ WEAR: 0.08, /** knots she keeps */ KNOTS: 24, /** how much a settled knot still moves her */ AMBIENT: 0.02 };
 export type Channel = 'discharge' | 'defer' | 'displace' | 'form';
@@ -91,7 +91,7 @@ export function stepFilm(w: NativeCivilization, tick: number) {
     else if (ch === 'displace' && weak) { relief = 0.6 * felt; onto = weak.id; weak.load = (weak.load ?? 0) + 0.5 * felt; put(weak, { security: -0.05, credulity: -0.02 }, felt); slight(w, weak, p.id, 0.1 * felt, 'film'); }
     else if (ch === 'form') relief = 0.5 * felt;
     const left = Math.max(0, felt - relief); p.load = (p.load ?? 0) + 0.3 * left; p.mood = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.15 * left + (pos ? 0.1 * e.mag : 0)));
-    if (JOY.on && !pos) rupture(w, p, felt, FILM.CAP, e.cause);
+    if (JOY.on) { if (e.cause === 'birth' && e.ref) { const c = byId.get(e.ref); lifeEvent(w, p, 'birth', p.sex === 'female' || (p.sex === undefined && c?.parentIds?.[0] === p.id)); } else if (e.cause === 'loss' && e.what?.rel === 'kin' && e.ref && byId.get(e.ref)?.parentIds?.includes(p.id)) lifeEvent(w, p, 'childloss', false); }
     strike(p, e.ref, felt, pos ? 1 : -1); learnMind(p, M, e.cause, felt, pos);
     for (const q of live) if (q.id !== p.id && p.home !== undefined && q.home === p.home && juvenile(q, tick)) { put(q, { security: pos ? 0.01 : -0.02, ...(ch === 'displace' ? { skepticism: 0.02 } : ch === 'discharge' ? { openness: 0.01 } : ch === 'defer' ? { reflexivity: -0.01 } : {}) }, felt * 0.6); strike(q, p.id, felt * 0.3, pos ? 1 : -1); } // a child takes in how those at home meet what happens
     if (REGARD.on && e.ref) markRegard(w, p, e.ref, e.cause, felt, pos, e.t);
