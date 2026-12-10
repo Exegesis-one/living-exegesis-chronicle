@@ -15,11 +15,12 @@ import { MIND, mindOf, learnMind, appraisal, impulse, easeMind, stepSelf } from 
 import { wealthOf } from './native-property';
 import { mapOf, coverAt, WOODED } from './native-map';
 import { waterAt } from './native-fishing';
+import { JOY, rupture } from './native-joy';
 
 export const FILM = { on: false, EVERY: 20, DECAY: 0.995, CAP: 0.35, LOAD: 0.96, TOL: 0.15, INT: 0.4, KEEP: 6000, /** how fast what she meets takes on her mood */ LEARN: 0.06, /** how fast meeting it wears it */ WEAR: 0.08, /** knots she keeps */ KNOTS: 24, /** how much a settled knot still moves her */ AMBIENT: 0.02 };
 export type Channel = 'discharge' | 'defer' | 'displace' | 'form';
-export type Cause = 'loss' | 'betrayal' | 'shame' | 'rejection' | 'rivalry' | 'kindness' | 'gain' | 'failure' | 'birth' | 'mastery' | 'hardship' | 'levy';
-const POS = new Set<Cause>(['kindness', 'gain', 'birth', 'mastery']);
+export type Cause = 'loss' | 'betrayal' | 'shame' | 'rejection' | 'rivalry' | 'kindness' | 'gain' | 'failure' | 'birth' | 'mastery' | 'hardship' | 'levy' | 'thrill' | 'dread';
+const POS = new Set<Cause>(['kindness', 'gain', 'birth', 'mastery', 'thrill']);
 export interface Reaction { t: number; who: string; site: string; cause: Cause; /** what was done (see What) */ what?: What; /** the one who moved her */ ref?: string; felt: number; channel: Channel; relief: number; /** what came back later */ cost: number; /** whom she put it on */ onto?: string; /** what it left on her lens */ dep: Partial<Record<LensFacet, number>> }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:film:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -35,6 +36,7 @@ function eventsIn(w: NativeCivilization, from: number, to: number, live: NativeP
     else if (m.kind === 'withheld' && m.vs) out.push({ t: m.t, who: m.vs, cause: 'rejection', ref: m.who, mag: 0.35, what: { act: 'withheld', ...(m.domain ? { domain: m.domain } : {}), ...(m.name ? { thing: m.name } : {}) } });
     else if ((m.kind === 'display' || m.kind === 'exceed') && m.vs) out.push({ t: m.t, who: m.vs, cause: 'rivalry', ref: m.who, mag: m.kind === 'display' ? 0.2 : 0.15, what: { act: m.kind, ...(m.domain ? { domain: m.domain } : {}), ...(m.name ? { thing: m.name } : {}) } });
     else if (m.kind === 'prospered' && m.vs) { out.push({ t: m.t, who: m.who, cause: 'kindness', ref: m.vs, mag: 0.4, what: { act: 'shared', ...(m.level !== undefined ? { n: m.level } : {}) } }); out.push({ t: m.t, who: m.vs, cause: 'kindness', ref: m.who, mag: 0.4, what: { act: 'shared', ...(m.level !== undefined ? { n: m.level } : {}) } }); } }
+  const jq = w.joyEv; if (jq) for (let i = jq.length - 1; i >= 0 && jq[i]!.t > from; i--) { const x = jq[i]!; if (x.t <= to) out.push({ t: x.t, who: x.who, cause: x.cause, mag: x.mag, what: x.what }); }
   const co = w.counsel ?? []; for (let i = co.length - 1; i >= 0 && co[i]!.t > from; i--) { const c = co[i]!; if (c.t > to) continue; if (c.result === 'worse' || c.result === 'misread') out.push({ t: c.t, who: c.asker, cause: 'failure', ref: c.advisor, mag: 0.25, what: { act: 'advised', domain: c.domain, problem: c.problem, ...(c.name ? { thing: c.name } : {}) } }); else if (c.result === 'better' && u(w, 'cg', c.asker, c.t) < 0.15) out.push({ t: c.t, who: c.asker, cause: 'gain', ref: c.advisor, mag: 0.2 }); }
   for (const d of w.people) if (d.bornAt !== undefined && d.bornAt > from && d.bornAt <= to) for (const id of d.parentIds ?? []) out.push({ t: d.bornAt, who: id, cause: 'birth', ref: d.id, mag: 0.5, what: { act: 'born' } });
   for (const p of live) { const sn = p.seen ?? { h: p.health ?? 1, s: p.store ?? 0, l: 0 }, lv = Object.values(p.levied ?? {}).reduce((a, b) => a + b, 0), h = p.health ?? 1, s = p.store ?? 0;
@@ -45,7 +47,7 @@ function eventsIn(w: NativeCivilization, from: number, to: number, live: NativeP
 }
 const DEP: Record<Cause, Partial<Record<LensFacet, number>>> = {
   betrayal: { credulity: -0.06, skepticism: 0.06, security: -0.04 }, shame: { security: -0.05, reflexivity: 0.03 }, rejection: { openness: -0.02, security: -0.02 }, rivalry: { skepticism: 0.015 },
-  kindness: { security: 0.04, credulity: 0.02, openness: 0.02 }, gain: { security: 0.02, openness: 0.005 }, failure: { reflexivity: 0.03, security: -0.02, credulity: -0.02 }, birth: { security: 0.05, openness: 0.02, anticipation: 0.02 }, mastery: { security: 0.03, openness: 0.02, reflexivity: 0.01 }, hardship: { security: -0.04, anticipation: 0.04, reflexivity: 0.02 }, levy: { security: -0.03, skepticism: 0.03, credulity: -0.02 }, loss: { reflexivity: 0.04, anticipation: 0.05, security: -0.03 },
+  kindness: { security: 0.04, credulity: 0.02, openness: 0.02 }, gain: { security: 0.02, openness: 0.005 }, failure: { reflexivity: 0.03, security: -0.02, credulity: -0.02 }, birth: { security: 0.05, openness: 0.02, anticipation: 0.02 }, mastery: { security: 0.03, openness: 0.02, reflexivity: 0.01 }, hardship: { security: -0.04, anticipation: 0.04, reflexivity: 0.02 }, thrill: { openness: 0.02, security: 0.01, reflexivity: 0.005 }, dread: { security: -0.02, anticipation: 0.03 }, levy: { security: -0.03, skepticism: 0.03, credulity: -0.02 }, loss: { reflexivity: 0.04, anticipation: 0.05, security: -0.03 },
 };
 const CHANNEL_DEP: Record<Channel, Partial<Record<LensFacet, number>>> = { discharge: { security: 0.01 }, defer: { reflexivity: -0.02 }, displace: { skepticism: 0.02 }, form: { reflexivity: 0.015, openness: 0.01 } };
 function put(p: NativePerson, dep: Partial<Record<LensFacet, number>>, k: number): Partial<Record<LensFacet, number>> { const f = (p.film ??= {}), got: Partial<Record<LensFacet, number>> = {}; for (const a of LENS_FACETS) { const d = dep[a]; if (!d) continue; const x = d * k; f[a] = Math.max(-FILM.CAP, Math.min(FILM.CAP, (f[a] ?? 0) + x)); got[a] = Math.round(x * 1000) / 1000; } return got; }
@@ -89,6 +91,7 @@ export function stepFilm(w: NativeCivilization, tick: number) {
     else if (ch === 'displace' && weak) { relief = 0.6 * felt; onto = weak.id; weak.load = (weak.load ?? 0) + 0.5 * felt; put(weak, { security: -0.05, credulity: -0.02 }, felt); slight(w, weak, p.id, 0.1 * felt, 'film'); }
     else if (ch === 'form') relief = 0.5 * felt;
     const left = Math.max(0, felt - relief); p.load = (p.load ?? 0) + 0.3 * left; p.mood = Math.max(-1, Math.min(1, (p.mood ?? 0) - 0.15 * left + (pos ? 0.1 * e.mag : 0)));
+    if (JOY.on && !pos) rupture(w, p, felt, FILM.CAP, e.cause);
     strike(p, e.ref, felt, pos ? 1 : -1); learnMind(p, M, e.cause, felt, pos);
     for (const q of live) if (q.id !== p.id && p.home !== undefined && q.home === p.home && juvenile(q, tick)) { put(q, { security: pos ? 0.01 : -0.02, ...(ch === 'displace' ? { skepticism: 0.02 } : ch === 'discharge' ? { openness: 0.01 } : ch === 'defer' ? { reflexivity: -0.01 } : {}) }, felt * 0.6); strike(q, p.id, felt * 0.3, pos ? 1 : -1); } // a child takes in how those at home meet what happens
     if (REGARD.on && e.ref) markRegard(w, p, e.ref, e.cause, felt, pos, e.t);

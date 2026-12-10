@@ -2,6 +2,7 @@
 
 123 engine switches with an `on` flag; 33 are set by `ALL=1` in scripts/bake-worlds.ts.
 
+| JOY | native-joy.ts | false |  |  | What doing a thing is like for the one who does it: acts ask things of the body, how they land depends on disposition and the film on her lens; taste, tolerance, trauma breaks, puberty. | docs/enjoyment.md |
 | switch | file | default | in ALL | env | what the file says it is | evidence |
 |---|---|---|---|---|---|---|
 | APPEAR | native-appearance.ts | true | ALL |  | How people look, and how that changes. Three layers, none of them assigned: | |
