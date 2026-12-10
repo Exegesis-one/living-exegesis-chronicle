@@ -90,3 +90,18 @@ Not put into the physical technique pipeline (`native-technique.ts`: materials, 
 - **A real ratchet appears**: defences accumulate to ~3.5x the control and ruses to ~2x, and keep rising over four cohorts before levelling. Wards outrun wiles by about 2:1, so the defenders are winning; the taker still takes (taken equal in 13, -16% in 26) but is seen more (16-17% vs 11-12%).
 - **The concentration did not break**: three ways still make 70-84% of acts; in seed 13 the Herfindahl index rises .33 -> .51 over time. Takers have no cheap alternative to move to, and the victim's per-lever wards are not strong enough to push the dominant lever below its rivals. Next: let a ward on one lever partly cover its near levers (a guard against short-weighing also checks passing-off), and make a lever's yield fall as its ward spreads across the place.
 - Reputation numbers moved with it (corr(acts, repute) +.24/+.57, control +.45/+.18): not stable across seeds. Population not claimed.
+
+### Related levers and saturation (`EDGE.RELATED`, `EDGE.SAT`)
+
+Seven families of near-kin levers (measure: short-weigh/pass-off/bait-and-switch/misreport/hoard/exaggerate; theft: pilfer/overdraw/grab/free-ride/foot-drag/sabotage; coercion; word/esteem; concealment; promise; bind). A ward or wile on one lever counts at COVER .5 on its relatives (a guard against short-weighing also watches pass-off; a practised hand carries over), and a lever's yield falls by SAT .5 x the mean defence at the place. Controls: `NORELATED=1`, `NOSAT=1`. Seeds 26 / 13 vs the previous craft run:
+
+| | top-3 lever share by quarter | Herfindahl | taken | seen | ward-sum, last cohorts | alive |
+|---|---|---|---|---|---|---|
+| 26 related | .67 .35 .40 .52 | .20 .08 .08 .12 | 179 | 15% | 9.8-11.8 | 23 |
+| 26 craft only | .76 .69 .70 .68 | .32 .19 .22 .28 | 375 | 16% | 7.1-7.3 | 40 |
+| 13 related | .78 .48 .43 .62 | .26 .11 .10 .19 | 375 | 17% | 11.9-12.5 | 25 |
+| 13 craft only | .81 .84 .84 .84 | .33 .32 .41 .51 | 1285 | 17% | 7.3 | 29 |
+
+- **The concentration broke**: the top three ways drop from 70-84% of acts to 35-62%, the Herfindahl from .2-.5 to .08-.2; acts spread to divide, shun, slander, withhold, renege, feign, overdraw, kin-favour, lend (and so politics, kin tilting and credit come in through the same acts).
+- **Cost: much less is taken** (-52% and -71%) because the yield falls where defences spread; the cheap ways are used up. Population is lower in both (23 vs 40; 25 vs 29), which I did not expect from taking less; not explained (single runs; the change also alters the order of events). Not claimed either way. Ward-sums now 10-12 against ruses of 6-8.
+- Unattributed: which of RELATED and SAT did the spreading (run `NORELATED=1` and `NOSAT=1` apart).
