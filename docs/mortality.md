@@ -58,3 +58,11 @@ D (care habits) n=3 mean change vs A: alive +1.3, born +16.7, kid% -7.7, hurts +
 E (care + watch) n=3 mean change vs A: alive +7.7, born +23.0, kid% -8.0, hurts -193; worlds better (alive): 2
 ```
 Children's deaths before 15 fell 7-8 points in all three worlds with care habits (no hand-set parent or sentry numbers; the carer picks huddle, carry or burrow by what has kept children alive, each possible only where the body and place allow it). Huddling is used most (about 3,400 child-steps in seed 13, 96% survived the step), then burrowing, then carrying; carers copied a working habit hundreds of times. Population counts do not follow cleanly: seed 53 ended with fewer people with care habits (10 vs 16; 7 with watch) and far fewer births (176 vs 442 with watch). Care costs the carer store (CARECOST 0.01 per child-step), a plausible drain on fertility, not yet checked. Small counts, one run per cell.
+
+### Carer cost check (seed 53, care + watch, NOKIN, 40 steps)
+| CARECOST | born | died before 15 | alive at end |
+|---|---|---|---|
+| 0 | 185 | 62 (34%) | 6 |
+| 0.01 | 178 | 57 (33%) | 6 |
+
+The carer's food cost is not what lowered births in seed 53: removing it changes births by 4%, well inside run-to-run noise. Both runs end at 6 people, so the earlier "fewer alive/births with care" is most likely a small-population trajectory effect (one run per cell), not a cost of care. Needs many seeds per arm to say more. `CARECOST` env override added to `scripts/audit-showing.ts`.

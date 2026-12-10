@@ -13,7 +13,7 @@ import { WATCH, WSTATS } from '../src/lib/native-vigilance';
 import { FORAGE } from '../src/lib/native-foraging';
 import { DEEDS } from '../src/lib/native-deeds';
 const seed = +(process.argv[2] ?? 26), steps = +(process.argv[3] ?? 4), start: any = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));
-SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.MORT) MORT.on = true; if (process.env.CARE) MORT.CARE = true; if (process.env.NOKIN) { MORT.KIN = 0; MORT.SENTRY = 0; } if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
+SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.MORT) MORT.on = true; if (process.env.CARE) MORT.CARE = true; if (process.env.CARECOST !== undefined) MORT.CARECOST = +process.env.CARECOST; if (process.env.NOKIN) { MORT.KIN = 0; MORT.SENTRY = 0; } if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
 let w: any = start;
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;
