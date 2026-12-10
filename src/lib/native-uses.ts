@@ -10,6 +10,7 @@ import { hash } from './library';
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { phenotypeOf, type Phenotype } from './organism-phenotype';
 import { express } from './native-temperament';
+import { ingenuity } from './native-vigilance';
 import { noteLearnt, passOn, type LearntHow } from './native-craft';
 import { noteThing } from './native-things';
 import { kindsNear } from './native-nearby';
@@ -88,7 +89,7 @@ export function meet(w: NativeCivilization, p: NativePerson, ref: string) {
   if (!USES.on) return; const ph = phenotypeOf(w, ref); if (!ph || (ph.niche !== 'harvester' && ph.niche !== 'ingestor')) return;
   const press = pressOf(w, p.siteId), cur = (express(w, p, 'manipulation') + express(w, p, 'flexibility') + express(w, p, 'sensing')) / 3, led = p.ledger?.[ref], handled = led ? Math.min(1, (led.work + led.fed) / 6) : 0;
   for (const a of affordancesOf(ph)) { if (known(w, ref, a.use, p.siteId) || p.skills?.includes(key(ref, a.use, p.siteId) as never)) continue;
-    const want = wantAt(w, p.siteId, a.use, press), pr = USES.FIND * a.s * a.s * (0.4 + cur) * (0.3 + want) * (0.6 + 0.6 * handled);
+    const want = wantAt(w, p.siteId, a.use, press), pr = USES.FIND * a.s * a.s * (0.4 + cur) * (0.3 + want) * (0.6 + 0.6 * handled) * ingenuity(p);
     if (u(w.descent.seed, 'find', p.id, ref, a.use, w.ticks) < pr) found(w, p, ref, a, want > 0.6 ? 'need' : 'handling'); }
 }
 /** Once a tick per place: someone watches another animal, and teaching and practice. */

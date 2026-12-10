@@ -13,12 +13,14 @@ import { WATCH, WSTATS } from '../src/lib/native-vigilance';
 import { FORAGE } from '../src/lib/native-foraging';
 import { DEEDS } from '../src/lib/native-deeds';
 const seed = +(process.argv[2] ?? 26), steps = +(process.argv[3] ?? 4), start: any = unpackWorld(JSON.parse(gunzipSync(readFileSync(`public/worlds/seed-${seed}.world`)).toString()));
+import { TECH, TSTATS as TTSTATS } from '../src/lib/native-technique';
+import { USES } from '../src/lib/native-uses';
 import { STALK, SSTATS } from '../src/lib/native-stalking';
 import { JOY, JSTATS } from '../src/lib/native-joy';
 import { FILM } from '../src/lib/native-film';
 import { MIND } from '../src/lib/native-mind';
 import { disposition } from '../src/lib/native-temperament';
-SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.MORT) MORT.on = true; if (process.env.STALK) STALK.on = true; if (process.env.JOY) { JOY.on = true; FILM.on = true; MIND.on = true; } if (process.env.FILMONLY) { FILM.on = true; MIND.on = true; } if (process.env.CARE) MORT.CARE = true; if (process.env.CARECOST !== undefined) MORT.CARECOST = +process.env.CARECOST; if (process.env.NOKIN) { MORT.KIN = 0; MORT.SENTRY = 0; } if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
+SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.MORT) MORT.on = true; if (process.env.ING) WATCH.ING = +process.env.ING; if (process.env.TECH) { TECH.on = true; USES.on = true; } if (process.env.STALK) STALK.on = true; if (process.env.JOY) { JOY.on = true; FILM.on = true; MIND.on = true; } if (process.env.FILMONLY) { FILM.on = true; MIND.on = true; } if (process.env.CARE) MORT.CARE = true; if (process.env.CARECOST !== undefined) MORT.CARECOST = +process.env.CARECOST; if (process.env.NOKIN) { MORT.KIN = 0; MORT.SENTRY = 0; } if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
 let w: any = start;
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;
@@ -41,6 +43,7 @@ console.log('--- what the player meets');
 for (const p of alive().slice(0, 12)) { const o = showOpening(w, p); if (o) console.log(o.segments[0]!.text); }
 if (process.env.DEBUG) { const c: Record<string, number> = {}; for (const g of w.sightings ?? []) c[g.k] = (c[g.k] ?? 0) + 1; console.log('sightings by kind', JSON.stringify(c)); const v: Record<string, number> = {}; for (const p of alive()) for (const k of Object.keys(p.verbs ?? {})) v[k] = (v[k] ?? 0) + 1; console.log('verbs held by key', JSON.stringify(v)); }
 
+if (process.env.TECH) { const live = w.people.filter((p: any) => p.diedAt === undefined && p.watch), dev = (p: any) => Object.values<any>(p.learnt ?? {}).filter(l => l.how === 'devised').length, vs = w.people.filter((p: any) => p.watch && p.bornAt !== undefined && w.ticks - p.bornAt > 500); const m = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length); const med = vs.map((p: any) => p.watch.v).sort((a: number, b: number) => a - b)[Math.floor(vs.length / 2)] ?? 0; console.log('INVENT techniques devised', TTSTATS.devised, 'refined', TTSTATS.refined, 'copied', TTSTATS.copied, 'uses found', (w.uses ?? []).length, 'devised skills per adult: watchful', m(vs.filter((p: any) => p.watch.v >= med).map(dev)).toFixed(2), 'less watchful', m(vs.filter((p: any) => p.watch.v < med).map(dev)).toFixed(2), 'adults', vs.length, 'median vigilance', med.toFixed(2)); }
 if (process.env.STALK) console.log('SSTATS', JSON.stringify(SSTATS));
 if (process.env.JOY) { const ps = w.people.filter((p: any) => p.joy), mean = (a: number[]) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN, sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); }, corr = (a: number[], b: number[]) => { const ma = mean(a), mb = mean(b); let n = 0, da = 0, db = 0; for (let i = 0; i < a.length; i++) { n += (a[i]! - ma) * (b[i]! - mb); da += (a[i]! - ma) ** 2; db += (b[i]! - mb) ** 2; } return n / Math.sqrt(da * db || 1); };
   console.log('JSTATS', JSON.stringify(JSTATS), 'people with taste', ps.length, 'turned by maim/neardeath', ps.filter((p: any) => p.joy.turned?.maim !== undefined || p.joy.turned?.neardeath !== undefined).length, 'with births', ps.filter((p: any) => p.joy.births).length);

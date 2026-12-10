@@ -139,3 +139,18 @@ No climbing, hiding, stalking, watching, tracking, digging for water or roots, b
 Hiding was not built: it is the `low` watch habit already. The next distinct act from the audit is the approach to quarry: rush (nothing), creep (needs cover), ambush (needs relief). A hunter tries one, keeps what brought food home, others copy, young first; each way done is a sighting so it can be named. Gain, cost and tame-quarry weight (0.6, 0.12, 0.4) are posits.
 
 Seed 26, care + watch, 40 steps, 7,900 hunts: rush fed 34% (1009/2983), creep 29% (817/2771), ambush 29% (627/2146); child deaths 38% against 35% without it, alive 18 both. As posited, stalking does not pay here: where cover is thin the gain is smaller than the time cost, and non-wary quarry gets little. I did not tune the posits to make it win. One world, one run; the way that wins is meant to differ by ground, so the next test is worlds with dense cover (seeds 13, 48) and a variant where the cost falls with practice.
+
+## Ingenuity from watchfulness (`WATCH.ING`, default 0 = off; `ingenuity(p)` in `native-vigilance.ts`)
+A person who has learned to look at the ground, the things on it and what can go wrong notices more that could be used or mended, so she tries more: her chance of a technique trial (`native-technique.ts`) and of finding a further use of a thing she handles (`native-uses.ts`) is multiplied by 1 + ING x her vigilance. Posit; Gibson (affordances) and Petroski (design by anticipating failure) from memory.
+
+Test with ING = 1 (care + watch, TECH + USES on, 40 steps, one run per cell, techniques devised / adults alive or dead past 500 ticks):
+
+| seed | ING 0 | ING 1 | per adult |
+|---|---|---|---|
+| 26 | 359 / 307 | 419 / 371 | 1.17 vs 1.13 |
+| 13 | 458 / 472 | 556 / 575 | 0.97 vs 0.97 |
+| 53 | 376 / 387 | 201 / 178 | 0.97 vs 1.13 (population collapsed in this run: born 193 vs 410) |
+
+Totals rise in two of three worlds, but so does the population, and per adult there is no reliable change (-3%, 0, +16%). Refinements and uses found move with the totals. Within a run, watchful adults already devise 3 to 8 times more than the less watchful with ING at 0 (1.25 vs 0.54, 0.84 vs 0.19, 0.80 vs 0.11), because the vigilant are those whom the world has hurt and they are older: that is confounded and is not evidence for the lever.
+
+Why it does so little: the trial rate is not what limits invention. A trial needs a problem the person's ways do not answer (`need`) and a poor fit, and both are read from the place, not from her. Multiplying the rate by about 1.3 changes little. The faithful lever is that a watchful person **sees more problems** (her reading of the place's pressures is sharper, so more of them cross the threshold), not that she tries harder at the same ones. Not built yet.

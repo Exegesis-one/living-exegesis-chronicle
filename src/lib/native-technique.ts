@@ -13,6 +13,7 @@
 import type { NativeCivilization, NativePerson } from './native-civilization';
 import { holdsSecret } from './native-scheme';
 import { mindOf, rewardPower, MIND } from './native-mind';
+import { ingenuity } from './native-vigilance';
 import { ADV, noteMove, standings } from './native-advantage';
 import { COUNSEL, noteCounsel, settleCounsel, pickAdvisor, takes, trustIn, type Counsel } from './native-counsel';
 import { hash } from './library';
@@ -258,7 +259,7 @@ export function stepTechnique(w: NativeCivilization, tick: number) {
           mine.push({ ...t, id: `${d}:${p.id}:${tick}`, fit: f2, from: q.id, by: p.id, tick, gen: theirs.t.gen + 1, name: named(w, t) }); TSTATS.copied++; adopt(w, p, q, trustIn(w, p.id, q.id), tick); teach(w, p, q, trustIn(w, p.id, q.id), tick);
           if (blunder && blunder !== 'material') { const better = f2 > theirs.f + 0.01; if (better) TSTATS.hits++; else if (f2 < theirs.f - 0.05) TSTATS.slips++; if (better || f2 < theirs.f - 0.05) note(p, tick, 'copyerr', `${theirs.t.name}`, better ? 'better' : 'worse', q.id); }
           prune(mine, d, pr); if (adv) { settleCounsel(w, adv, blunder && blunder !== 'material' && f2 < theirs.f - 0.05 ? 'misread' : f2 > fit + 0.02 ? 'better' : f2 < fit - 0.02 ? 'worse' : 'same'); noteCounsel(w, adv); } continue; } } }
-      if (u(w, 'try', p.id, d, tick) > TECH.TRY * DOM_RATE[d] * need * (1.1 - fit) * (ap ? (ap.mode === 'rest' ? 0.3 : 0.8 + 2 * ap.drive) : 1) * (RULES.on && p.rules?.some(r => r.p === PROBS[d].reduce((x, k) => (pr[k] ?? 0) > (pr[x] ?? 0) ? k : x, PROBS[d][0]!) && Math.abs(r.s) * Math.min(1, r.n / 4) >= RULES.MINCONF) ? 1.3 : 1) * keen * (st ? 0.6 + 0.8 * st.want : 1) * (1 + 0.5 * initiative)) continue;
+      if (u(w, 'try', p.id, d, tick) > TECH.TRY * DOM_RATE[d] * need * (1.1 - fit) * (ap ? (ap.mode === 'rest' ? 0.3 : 0.8 + 2 * ap.drive) : 1) * (RULES.on && p.rules?.some(r => r.p === PROBS[d].reduce((x, k) => (pr[k] ?? 0) > (pr[x] ?? 0) ? k : x, PROBS[d][0]!) && Math.abs(r.s) * Math.min(1, r.n / 4) >= RULES.MINCONF) ? 1.3 : 1) * keen * (st ? 0.6 + 0.8 * st.want : 1) * (1 + 0.5 * initiative) * ingenuity(p)) continue;
       if (!cur) { const t = draw(w, p, d, pr, my, tick); if (!t) continue; mine.push(t); TSTATS.devised++; TSTATS.byDomain[d] = (TSTATS.byDomain[d] ?? 0) + 1; note(p, tick, 'devise', t.name, PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]); continue; }
       // a small change to her best way: a form moved, or, now and then, another material or method
       const base = cur.t, v: Tech = { ...base, form: { ...base.form }, id: `${d}:${p.id}:${tick}`, by: p.id, tick, from: base.id, gen: base.gen + 1 }, worst = PROBS[d].map(k => [k, pr[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]![0]; let what = '', dir = '', guided = false, fr: import('./native-frames').Frame | undefined, bore = false;
