@@ -50,3 +50,19 @@ Results (seeds 26, 13, one run each, 40 steps):
 - Politics emerged unevenly: seed 26 107 sanctions, 49 distinct leaders (a leader at most 13 times), 14 quorum failures, factions ~0.9 per site (largest 9); **seed 13 only 3 sanctions**. Not a general result.
 - The 'refusedDeals' counter (32k/24k) counts refusals per evaluated way, not per act: inflated, ignore.
 - Not yet done: suspicion (a deniable act that is never proved still costs a little), regard measured against each person's own baseline, a notoriety that spreads beyond the site, rank/prestige feeding sanctions, taker-side concealment skills priced into the choice, and a no-reputation control arm (REP=0, POLITICS=false) to measure the effect.
+
+### Reputation, second pass: suspicion, relative regard, control arm
+
+Added `EDGE.SUSPECT` (an unseen take is still suspected by the victim, sometimes, and the suspicion is gossiped at half weight), regard measured as a z-score against the place (`relRepute`), supporters = those who like her less than they like others, and `NOREP=1` (REP, REPAIR, POLITICS, ACCESS, SUSPECT all off) as the control. Seeds 26 / 13, one run each, with vs without:
+
+| | corr(acts, repute) | sanctions | repairs | suspected | taken | alive |
+|---|---|---|---|---|---|---|
+| 26 reputation | +0.13 | 394 | 829 | 897 | 328 | 26 |
+| 26 control | +0.57 | 0 | 0 | 0 | 420 | 36 |
+| 13 reputation | +0.34 | 637 | 837 | 1701 | 1369 | 44 |
+| 13 control | +0.65 | 0 | 0 | 0 | 930 | 29 |
+
+- Reputation now costs the aggressive: the link between acting and standing drops from +0.57/+0.65 to +0.13/+0.34 (still not negative), and in the world with it the most active quarter is less well regarded than in control. Repair acts (esteem/bind while down) rise ~9x (92 -> 829 in 26).
+- Open acts stay ~2%; concealment (later / through another) is not reduced by reputation. Takers keep taking: seed 13 took *more*.
+- Population differs in opposite directions (26 vs 36 lower, 13: 44 vs 29 higher): not a clean effect, single runs.
+- **Flaw: the politics fire constantly.** 394 and 637 sanctions, 115 and 177 distinct leaders, ~1 faction per site. A z-score always has a lowest person below -1 in a small group, so someone is sanctioned whenever a quorum exists. This is a trigger-happy levelling, not a response to wrongdoing. Fix next: require an absolute fall (suspected/seen acts against the group) as well as the relative one, a cooldown per site, and a cost to the sanctioners.
