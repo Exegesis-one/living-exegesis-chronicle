@@ -17,7 +17,7 @@ import { mindOf } from './native-mind';
 import { ADV, standings } from './native-advantage';
 import { vigOf, ingenuity } from './native-vigilance';
 
-export const EDGE = { on: false, EVERY: 40, P: 0.25, LOOK: 4, EXPLORE: 0.1, CONSC: 0.25, LOSS: 0.6, DETECT: 1.5, HIT: 0.3, HEAR: 0.35, OK: 0.08, CAUGHT: 0.25, KIN: 0.5, FORGET: 0.9995, RET: 0.5, FRICTION: 0.2, INTEREST: 0.3, LEARN: 0.2, KEEP: 400 };
+export const EDGE = { on: false, EVERY: 40, P: 0.25, LOOK: 4, EXPLORE: 0.1, CONSC: 0.25, LOSS: 0.6, DETECT: 1.5, HIT: 0.3, HEAR: 0.35, OK: 0.08, CAUGHT: 0.25, KIN: 0.5, FORGET: 0.9995, RET: 0.5, FRICTION: 0.2, INTEREST: 0.3, LEARN: 0.2, KEEP: 400, REP: 1, REPAIR: 0.6, QUORUM: 0.3, THRESH: 0.06, LEVY: 0.25, SHUN: 200, GOSSIP: 0.4, POLITICS: true };
 export type Dim = 'quantity' | 'quality' | 'information' | 'obligation' | 'timing' | 'share' | 'access' | 'labour' | 'credit' | 'commons' | 'skill' | 'standing' | 'guilt' | 'regard' | 'mate' | 'aid' | 'coalition' | 'store';
 export type Mode = 'open' | 'covert' | 'deniable' | 'deputed' | 'delayed';
 export type Kind = 'take' | 'esteem' | 'bind';
@@ -90,8 +90,8 @@ export interface Edge { key: string; arena: string; dim: Dim; lever: string; mod
 /** Every way the arenas, dimensions, levers and modes allow. */
 export const EDGES: Edge[] = (() => { const out: Edge[] = []; for (const a of ARENAS) for (const d of a.dims) for (const l of LEVERS) if (l.dims.includes(d)) for (const m of l.modes) out.push({ key: `${a.id}/${d}/${l.id}/${m}`, arena: a.id, dim: d, lever: l.id, mode: m, name: `${l.g} the ${DIMS[d].noun} in ${a.in}, ${MODE[m].word}`, kind: l.k, src: `${l.src}; ${a.src}` }); return out; })();
 const LV = new Map(LEVERS.map(l => [l.id, l])), ARENA = new Map(ARENAS.map(a => [a.id, a]));
-export const ESTATS = { tries: 0, done: 0, seen: 0, taken: 0, esteem: 0, bound: 0, retaliated: 0, byEdge: {} as Record<string, number>, byLever: {} as Record<string, { n: number; seen: number }>, byArena: {} as Record<string, number>, taught: 0, repaid: 0, reneged: 0 };
-export interface EdgeSkill { q: Record<string, number>; ward: Record<string, number>; wile: Record<string, number>; taught?: true }
+export const ESTATS = { tries: 0, done: 0, seen: 0, taken: 0, esteem: 0, bound: 0, retaliated: 0, byEdge: {} as Record<string, number>, byLever: {} as Record<string, { n: number; seen: number }>, byArena: {} as Record<string, number>, taught: 0, repaid: 0, reneged: 0, byMode: {} as Record<string, number[]>, sanctions: 0, levied: 0, backed: 0, repairs: 0, refused: 0, leaders: {} as Record<string, number> };
+export interface EdgeSkill { q: Record<string, number>; ward: Record<string, number>; wile: Record<string, number>; taught?: true; acts?: number; caught?: number }
 export interface Debt { by: string; to: string; amt: number; t: number }
 const u = (w: NativeCivilization, ...k: (string | number)[]) => (hash(`${w.descent.seed}:edge:${k.join(':')}`) % 100000) / 100000;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -100,7 +100,8 @@ const aff = (w: NativeCivilization, a: string, b: string) => (w.affinity ?? {})[
 const bump = (w: NativeCivilization, a: string, b: string, d: number) => { const m = (w.affinity ??= {}); m[`${a}>${b}`] = (m[`${a}>${b}`] ?? 0) + d; };
 /** How far an arena is really in play between two people, from what they hold and where they stand (0 = not at all). */
 function inPlay(w: NativeCivilization, arena: string, a: NativePerson, b: NativePerson, here: NativePerson[], rank: Map<string, { rank: number }>, debt: boolean): number {
-  const sa = a.store ?? 0, sb = b.store ?? 0, e = w.eco?.sites[a.siteId], ra = rank.get(a.id)?.rank ?? 0.5, rb = rank.get(b.id)?.rank ?? 0.5;
+  const reg = aff(w, b.id, a.id), open = (a.shunUntil ?? 0) > (w.eco?.tick ?? 0) ? 0.25 : c01(0.7 + 2 * reg), sa = a.store ?? 0, sb = b.store ?? 0, e = w.eco?.sites[a.siteId], ra = rank.get(a.id)?.rank ?? 0.5, rb = rank.get(b.id)?.rank ?? 0.5;
+  if (arena !== 'standing' && arena !== 'band' && open < 1 && u(w, 'refuse', a.id, b.id, w.eco?.tick ?? 0) > open) { ESTATS.refused++; return 0; }
   switch (arena) {
     case 'swap': return sa > 0.05 && sb > 0.05 ? 0.6 + 0.4 * Math.max(0, aff(w, a.id, b.id)) : 0; case 'shareout': return here.length >= 3 ? 0.5 : 0.2; case 'work': return sa > 0 ? 0.5 : 0.2;
     case 'commons': return e ? 0.3 + 0.7 * (1 - c01(e.plants)) : 0.3; case 'lore': return c01(0.15 + 0.2 * Math.abs((a.skills?.length ?? 0) - (b.skills?.length ?? 0))); case 'standing': return rb > ra ? 0.7 : 0.25;
@@ -108,6 +109,10 @@ function inPlay(w: NativeCivilization, arena: string, a: NativePerson, b: Native
     case 'feast': return sa > 0.5 ? 0.35 : 0.1; case 'debt': return debt ? 0.9 : 0.1; case 'ground': return w.sites.length > 1 ? 0.25 : 0.1; default: return 0.2;
   }
 }
+/** What the people here, on the whole, think of her: the mean of their regard (affinity) for her. */
+export function repute(w: NativeCivilization, p: NativePerson, here: NativePerson[]): number { let t = 0, n = 0; for (const q of here) if (q.id !== p.id) { t += aff(w, q.id, p.id); n++; } return n ? t / n : 0; }
+/** How much she has to lose by being thought ill of: more where she has friends and standing among many. */
+const dependence = (w: NativeCivilization, p: NativePerson, here: NativePerson[]) => { let f = 0; for (const q of here) if (q.id !== p.id && aff(w, q.id, p.id) > 0.1) f++; return 0.3 + Math.min(1, f / Math.max(2, here.length - 1)); };
 const kinOf = (a: NativePerson, b: NativePerson) => !!(a.parentIds?.includes(b.id) || b.parentIds?.includes(a.id) || (a.parentIds?.length && a.parentIds.some(x => b.parentIds?.includes(x))));
 /** The chance the other sees it done. */
 export function seesIt(b: NativePerson, a: NativePerson, edge: Edge): number {
@@ -125,24 +130,40 @@ export function stepEdges(w: NativeCivilization, tick: number) {
     if (!k?.taught && p.bornAt !== undefined && tick - p.bornAt >= 200 && p.parentIds?.length) { const ps = p.parentIds.map(i => by.get(i)).filter((x): x is NativePerson => !!x), m = sk(p); for (const f of ['ward', 'wile'] as const) for (const ps_ of ps) for (const [x, v] of Object.entries(ps_.edge?.[f] ?? {})) m[f][x] = Math.max(m[f][x] ?? 0, EDGE.KIN * v / ps.length); m.taught = true; ESTATS.taught++; } }
   for (const [site, here] of bySite) { if (here.length < 2) continue;
     for (const a of here) { const st = stand.get(a.id), M = mindOf(w, a), L = lensOf(w, a); if (!st || u(w, 'look', a.id, tick) > EDGE.P * (0.4 + st.want) * (0.5 + M.drive.pow + M.drive.ach) * (0.5 + (L.acuity ?? 0.5))) continue;
-      const others = here.filter(q => q.id !== a.id), targets = [...others].sort((x, y) => u(w, 'tg', a.id, x.id, tick) - u(w, 'tg', a.id, y.id, tick)).slice(0, EDGE.LOOK), me = sk(a); let best: { e: Edge; b: NativePerson; ev: number } | undefined, any: { e: Edge; b: NativePerson }[] = [];
+      const rep0 = repute(w, a, here), dep = dependence(w, a, here), others = here.filter(q => q.id !== a.id), targets = [...others].sort((x, y) => u(w, 'tg', a.id, x.id, tick) - u(w, 'tg', a.id, y.id, tick)).slice(0, EDGE.LOOK), me = sk(a); let best: { e: Edge; b: NativePerson; ev: number } | undefined, any: { e: Edge; b: NativePerson }[] = [];
       for (const b of targets) { const owes = debts.some(d => (d.by === a.id && d.to === b.id) || (d.by === b.id && d.to === a.id)), plays = new Map(ARENAS.map(x => [x.id, inPlay(w, x.id, a, b, here, stand, owes)])), kin = kinOf(a, b) ? 1 : 0, friend = Math.max(0, aff(w, a.id, b.id));
-        for (const e of EDGES) { const pl = plays.get(e.arena)!; if (pl <= 0) continue; const l = LV.get(e.lever)!, stake = DIMS[e.dim].stake * ((b.store ?? 0) + 0.2) * pl, ps = seesIt(b, a, e), gain = stake * l.y, ev = gain * (1 - ps) - ps * EDGE.LOSS * (0.5 * stake + 0.03) * MODE[e.mode].blame - l.c * stake - EDGE.CONSC * (kin * 0.1 + friend * 0.05) + 0.3 * (me.q[e.key] ?? 0);
+        for (const e of EDGES) { const pl = plays.get(e.arena)!; if (pl <= 0) continue; const l = LV.get(e.lever)!, stake = DIMS[e.dim].stake * ((b.store ?? 0) + 0.2) * pl, ps = seesIt(b, a, e), gain = stake * l.y, ev = gain * (1 - ps) - ps * EDGE.LOSS * (0.5 * stake + 0.03) * MODE[e.mode].blame - l.c * stake - EDGE.CONSC * (kin * 0.1 + friend * 0.05) - ps * MODE[e.mode].blame * EDGE.REP * dep * 0.05 * (e.kind === 'take' ? 1 : 0.4) + (e.kind !== 'take' && rep0 < 0 ? EDGE.REPAIR * (-rep0) * 0.1 * l.y : 0) + 0.3 * (me.q[e.key] ?? 0);
           if (u(w, 'x', a.id, b.id, e.key, tick) < 0.05) any.push({ e, b }); if (!best || ev > best.ev) best = { e, b, ev }; } }
       let pick = best; if (u(w, 'explore', a.id, tick) < EDGE.EXPLORE && any.length) { const r = any[Math.floor(u(w, 'xr', a.id, tick) * any.length)]!; pick = { e: r.e, b: r.b, ev: 1 }; } if (!pick || pick.ev <= 0) continue;
       ESTATS.tries++; const { e, b } = pick, l = LV.get(e.lever)!, kb = sk(b), pl = inPlay(w, e.arena, a, b, here, stand, false), stake = DIMS[e.dim].stake * ((b.store ?? 0) + 0.2) * pl, saw = u(w, 'saw', a.id, b.id, e.key, tick) < seesIt(b, a, e);
       let moved = 0; if (e.kind === 'take') { moved = Math.min(b.store ?? 0, stake * l.y); b.store = (b.store ?? 0) - moved; a.store = (a.store ?? 0) + moved * (1 - EDGE.FRICTION); ESTATS.taken += moved; }
       else if (e.kind === 'bind') { const g = Math.min(a.store ?? 0, stake * l.y); a.store = (a.store ?? 0) - g; b.store = (b.store ?? 0) + g; debts.push({ by: a.id, to: b.id, amt: g * (1 + EDGE.INTEREST), t: tick }); moved = g; ESTATS.bound += g; bump(w, b.id, a.id, 0.03); }
       else { const hearers = others.filter(q => q.id !== b.id); for (const q of hearers) { const belief = 0.5 + 0.5 * Math.max(0, aff(w, q.id, a.id)); if (['slander', 'shun', 'scapegoat', 'divide', 'poach'].includes(e.lever)) bump(w, q.id, b.id, -0.04 * belief * l.y); else bump(w, q.id, a.id, 0.03 * belief * l.y); } ESTATS.esteem++; moved = 0; }
-      ESTATS.done++; ESTATS.byEdge[e.key] = (ESTATS.byEdge[e.key] ?? 0) + 1; ESTATS.byArena[e.arena] = (ESTATS.byArena[e.arena] ?? 0) + 1; const bl = (ESTATS.byLever[e.lever] ??= { n: 0, seen: 0 }); bl.n++;
+      ESTATS.done++; me.acts = (me.acts ?? 0) + 1; { const h = (ESTATS.byMode[e.mode] ??= [0, 0, 0, 0, 0, 0, 0, 0]); h[Math.min(7, Math.floor(tick / 3000))]!++; } if (e.kind !== 'take' && rep0 < 0) ESTATS.repairs++; ESTATS.byEdge[e.key] = (ESTATS.byEdge[e.key] ?? 0) + 1; ESTATS.byArena[e.arena] = (ESTATS.byArena[e.arena] ?? 0) + 1; const bl = (ESTATS.byLever[e.lever] ??= { n: 0, seen: 0 }); bl.n++;
       let net = moved * (1 - EDGE.FRICTION) - l.c * stake;
-      if (saw) { bl.seen++; ESTATS.seen++; const ing = ingenuity(b); kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + EDGE.HIT * ing * (1 - (kb.ward[e.lever] ?? 0))); me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.CAUGHT * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0)));
+      if (saw) { me.caught = (me.caught ?? 0) + 1; bl.seen++; ESTATS.seen++; const ing = ingenuity(b); kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + EDGE.HIT * ing * (1 - (kb.ward[e.lever] ?? 0))); me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.CAUGHT * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0)));
         slight(w, b, a.id, 0.3 * MODE[e.mode].blame * (e.kind === 'esteem' ? 0.7 : 1), `edge:${e.key}`); bump(w, b.id, a.id, -0.08 * MODE[e.mode].blame); const ret = e.kind === 'take' ? Math.min(a.store ?? 0, EDGE.RET * moved * (0.5 + (b.health ?? 1))) : 0; if (ret > 0.003) { a.store = (a.store ?? 0) - ret; b.store = (b.store ?? 0) + ret; ESTATS.retaliated++; net -= ret; }
         for (const q of others) if (q.id !== b.id && u(w, 'hear', q.id, a.id, e.key, tick) < 0.4) { const kq = sk(q); kq.ward[e.lever] = c01((kq.ward[e.lever] ?? 0) + EDGE.HEAR * EDGE.HIT * ingenuity(q) * (1 - (kq.ward[e.lever] ?? 0))); bump(w, q.id, a.id, -0.04 * MODE[e.mode].blame); }
         if (e.kind === 'bind') { const di = debts.findIndex(d => d.by === a.id && d.to === b.id && d.t === tick); if (di >= 0 && u(w, 'bk', a.id, tick) < 0.5) debts.splice(di, 1); } }
       else { me.wile[e.lever] = c01((me.wile[e.lever] ?? 0) + EDGE.OK * ingenuity(a) * (1 - (me.wile[e.lever] ?? 0))); if (e.kind === 'take') kb.ward[e.lever] = c01((kb.ward[e.lever] ?? 0) + 0.3 * EDGE.HIT * ingenuity(b) * (1 - (kb.ward[e.lever] ?? 0)) * (stake > 0.02 ? 1 : 0)); }
       me.q[e.key] = (me.q[e.key] ?? 0) + EDGE.LEARN * (net * 20 - (me.q[e.key] ?? 0)); log.push({ t: tick, a: a.id, b: b.id, e: e.key, saw, moved: +moved.toFixed(3) }); if (log.length > EDGE.KEEP) log.shift(); void site; void ADV; }
   }
+  if (EDGE.POLITICS) stepPolitics(w, tick, bySite, debts.length);
+}
+export const PSTATS = { checks: 0, quorumFailed: 0, factions: [] as number[], bigFaction: 0 };
+/** Politics, from the ways above and nothing laid on top. Where a taker's name has fallen low among the people she lives with (her `repute`) and enough of those she has wronged can act together (a quorum, with the best-regarded of them leading), they act: they take part of her store between them, shun her for a while, and cling closer to one another for it (Boehm 1999, reverse dominance; Wiessner 2005, norm enforcement by gossip; Wrangham 1999, coalitionary control). Nobody is appointed; a leader is whoever the wronged hold in highest regard, and a faction is whoever holds together by regard. */
+function stepPolitics(w: NativeCivilization, tick: number, bySite: Map<string, NativePerson[]>, nDebts: number) {
+  void nDebts;
+  for (const [, here] of bySite) { if (here.length < 4) continue; PSTATS.checks++;
+    let worst: NativePerson | undefined, wr = 0; for (const p of here) { const r = repute(w, p, here); if (r < wr) { wr = r; worst = p; } }
+    if (worst && wr < -EDGE.THRESH && (worst.shunUntil ?? 0) <= tick) {
+      const sup = here.filter(q => q.id !== worst!.id && aff(w, q.id, worst!.id) < -0.03);
+      if (sup.length < Math.max(2, Math.ceil(EDGE.QUORUM * (here.length - 1)))) { PSTATS.quorumFailed++; }
+      else { const lead = sup.reduce((x, y) => (repute(w, y, here) > repute(w, x, here) ? y : x)), take = (worst.store ?? 0) * EDGE.LEVY; worst.store = (worst.store ?? 0) - take; for (const q of sup) q.store = (q.store ?? 0) + take / sup.length; worst.shunUntil = tick + EDGE.SHUN; ESTATS.sanctions++; ESTATS.levied += take; ESTATS.backed += sup.length; ESTATS.leaders[lead.id] = (ESTATS.leaders[lead.id] ?? 0) + 1;
+        for (let i = 0; i < sup.length; i++) { bump(w, sup[i]!.id, lead.id, 0.04); for (let j = i + 1; j < sup.length; j++) { bump(w, sup[i]!.id, sup[j]!.id, 0.02); bump(w, sup[j]!.id, sup[i]!.id, 0.02); } }
+        // the wronged are not fond of her afterwards; those who sided with her are not fond of the leader
+        for (const q of here) if (!sup.includes(q) && q.id !== worst.id && aff(w, q.id, worst.id) > 0.1) bump(w, q.id, lead.id, -0.03); } }
+    if (tick % (EDGE.EVERY * 5) === 0) { const par = new Map<string, string>(); const find = (x: string): string => { let r = x; while (par.get(r) !== r) r = par.get(r)!; return r; }; for (const p of here) par.set(p.id, p.id); for (const a of here) for (const b of here) if (a.id < b.id && aff(w, a.id, b.id) > 0.12 && aff(w, b.id, a.id) > 0.12) par.set(find(a.id), find(b.id)); const sizes = new Map<string, number>(); for (const p of here) sizes.set(find(p.id), (sizes.get(find(p.id)) ?? 0) + 1); const real = [...sizes.values()].filter(n => n >= 3); PSTATS.factions.push(real.length); PSTATS.bigFaction = Math.max(PSTATS.bigFaction, ...real, 0); } }
 }
 /** What the catalogue holds and how many of its ways have been used. */
 export function edgeReport(w?: NativeCivilization) {
