@@ -16,6 +16,7 @@ import { lensOf } from './native-inner';
 import { mindOf } from './native-mind';
 import { ADV, standings } from './native-advantage';
 import { vigOf, ingenuity } from './native-vigilance';
+import { foundFromCoalition, stepFactions } from './native-factions';
 
 export const EDGE = { on: false, EVERY: 40, P: 0.25, LOOK: 4, EXPLORE: 0.1, CONSC: 0.25, LOSS: 0.6, DETECT: 1.5, HIT: 0.3, HEAR: 0.35, OK: 0.08, CAUGHT: 0.25, KIN: 0.5, FORGET: 0.9995, RET: 0.5, FRICTION: 0.2, INTEREST: 0.3, LEARN: 0.2, KEEP: 400, REP: 1, REPAIR: 0.6, QUORUM: 0.3, THRESH: 0.06, LEVY: 0.25, SHUN: 200, GOSSIP: 0.4, POLITICS: true, ACCESS: true, SUSPECT: 0.5, SUSP: 0.03, Z: 1, WRONGS: 1.5, COOL: 400, BURDEN: 0.03, CRAFT: true, OBS: 0.8, DEVISE: 0.35, COPYD: 0.25, COPYW: 0.15, STEP: 0.7, COVER: 0.5, SAT: 0.5, RELATED: true };
 export type Dim = 'quantity' | 'quality' | 'information' | 'obligation' | 'timing' | 'share' | 'access' | 'labour' | 'credit' | 'commons' | 'skill' | 'standing' | 'guilt' | 'regard' | 'mate' | 'aid' | 'coalition' | 'store';
@@ -169,6 +170,7 @@ export function stepEdges(w: NativeCivilization, tick: number) {
       me.q[e.key] = (me.q[e.key] ?? 0) + EDGE.LEARN * (net * 20 - (me.q[e.key] ?? 0)); log.push({ t: tick, a: a.id, b: b.id, e: e.key, saw, moved: +moved.toFixed(3) }); if (log.length > EDGE.KEEP) log.shift(); void ADV; }
   }
   if (EDGE.POLITICS) stepPolitics(w, tick, bySite, debts.length);
+  stepFactions(w, tick);
 }
 const COOL = new Map<string, number>();
 export const PSTATS = { checks: 0, quorumFailed: 0, factions: [] as number[], bigFaction: 0 };
@@ -181,7 +183,7 @@ function stepPolitics(w: NativeCivilization, tick: number, bySite: Map<string, N
       const mine = (q: NativePerson) => { let t = 0, n = 0; for (const o of here) if (o.id !== q.id && o.id !== worst!.id) { t += aff(w, q.id, o.id); n++; } return n ? t / n : 0; };
       const sup = here.filter(q => q.id !== worst!.id && aff(w, q.id, worst!.id) < mine(q) - 0.05);
       if (sup.length < Math.max(2, Math.ceil(EDGE.QUORUM * (here.length - 1)))) { PSTATS.quorumFailed++; }
-      else { const lead = sup.reduce((x, y) => (repute(w, y, here) > repute(w, x, here) ? y : x)), take = (worst.store ?? 0) * EDGE.LEVY; worst.store = (worst.store ?? 0) - take; for (const q of sup) q.store = (q.store ?? 0) + take / sup.length; worst.shunUntil = tick + EDGE.SHUN; COOL.set(site, tick + EDGE.COOL); worst.edge!.wrongs = 0; for (const q of sup) q.store = Math.max(0, (q.store ?? 0) * (1 - EDGE.BURDEN)); ESTATS.sanctions++; ESTATS.levied += take; ESTATS.backed += sup.length; ESTATS.leaders[lead.id] = (ESTATS.leaders[lead.id] ?? 0) + 1;
+      else { const lead = sup.reduce((x, y) => (repute(w, y, here) > repute(w, x, here) ? y : x)), take = (worst.store ?? 0) * EDGE.LEVY; worst.store = (worst.store ?? 0) - take; for (const q of sup) q.store = (q.store ?? 0) + take / sup.length; worst.shunUntil = tick + EDGE.SHUN; COOL.set(site, tick + EDGE.COOL); worst.edge!.wrongs = 0; for (const q of sup) q.store = Math.max(0, (q.store ?? 0) * (1 - EDGE.BURDEN)); ESTATS.sanctions++; ESTATS.levied += take; ESTATS.backed += sup.length; ESTATS.leaders[lead.id] = (ESTATS.leaders[lead.id] ?? 0) + 1; foundFromCoalition(w, lead, sup, tick);
         for (let i = 0; i < sup.length; i++) { bump(w, sup[i]!.id, lead.id, 0.04); for (let j = i + 1; j < sup.length; j++) { bump(w, sup[i]!.id, sup[j]!.id, 0.02); bump(w, sup[j]!.id, sup[i]!.id, 0.02); } }
         // the wronged are not fond of her afterwards; those who sided with her are not fond of the leader
         for (const q of here) if (!sup.includes(q) && q.id !== worst.id && aff(w, q.id, worst.id) > 0.1) bump(w, q.id, lead.id, -0.03); } }

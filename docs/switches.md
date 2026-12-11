@@ -4,6 +4,7 @@
 
 | JOY | native-joy.ts | false |  |  | What doing a thing is like for the one who does it: acts ask things of the body, how they land depends on disposition and the film on her lens; taste, tolerance, trauma breaks, puberty. | docs/enjoyment.md |
 | EDGE | `native-edges.ts` | off | 475 generated ways of taking an edge (37 levers x 12 arenas x dims x concealment modes), per-lever ward/wile ratchet, debts. Audit: `EDGES=1` |
+| FAC | `native-factions.ts` | off | Lasting factions (founded by sanction coalitions, joined by regard with a bandwagon, inherited, switched, split, merged); needs EDGE. Audit: `FAC=1` |
 | switch | file | default | in ALL | env | what the file says it is | evidence |
 |---|---|---|---|---|---|---|
 | APPEAR | native-appearance.ts | true | ALL |  | How people look, and how that changes. Three layers, none of them assigned: | |
