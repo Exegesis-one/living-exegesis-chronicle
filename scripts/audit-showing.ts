@@ -21,7 +21,8 @@ import { FAC, FSTATS } from '../src/lib/native-factions';
 import { SCALE } from '../src/lib/native-civilization';
 import { COMPACT, CSTATS } from '../src/lib/native-compact';
 import { CAP } from '../src/lib/native-kinship';
-import { EDGE, ESTATS, PSTATS, repute, relRepute, edgeReport, EDGES } from '../src/lib/native-edges';
+import { saveCheckpoint, loadCheckpoint, lossy, roundTrip } from './ckpt';
+import { edgeState, setEdgeState, EDGE, ESTATS, PSTATS, repute, relRepute, edgeReport, EDGES } from '../src/lib/native-edges';
 import { ARMS, ASTATS } from '../src/lib/native-arms';
 import { STALK, SSTATS } from '../src/lib/native-stalking';
 import { JOY, JSTATS } from '../src/lib/native-joy';
@@ -29,7 +30,8 @@ import { FILM } from '../src/lib/native-film';
 import { MIND } from '../src/lib/native-mind';
 import { disposition } from '../src/lib/native-temperament';
 SHOWING.on = true; if (process.env.REAL) FORAGE.real = true; if (process.env.WATCH) WATCH.on = true; if (process.env.MORT) MORT.on = true; if (process.env.ING) WATCH.ING = +process.env.ING; if (process.env.SENSE) WATCH.SENSE = +process.env.SENSE; if (process.env.ARMS || process.env.SCHEME) { SCHEME.on = true; ADV.on = true; } if (process.env.ARMS) ARMS.on = true; if (process.env.EDGES) { EDGE.on = true; ADV.on = true; if (process.env.EDGEP) EDGE.P = +process.env.EDGEP; if (process.env.NORELATED) EDGE.RELATED = false; if (process.env.NOSAT) EDGE.SAT = 0; if (process.env.NOCRAFT) EDGE.CRAFT = false; if (process.env.FAC) FAC.on = true; if (process.env.CONTACTS) { SCALE.on = true; SCALE.MAX = +process.env.CONTACTS; if (process.env.N0) SCALE.N0 = +process.env.N0; } if (process.env.COMPACT) { COMPACT.on = true; if (process.env.KEEP) COMPACT.KEEP = +process.env.KEEP; } if (process.env.CAPSCALE) CAP.scale = +process.env.CAPSCALE; if (process.env.NOREP) { EDGE.REP = 0; EDGE.REPAIR = 0; EDGE.POLITICS = false; EDGE.ACCESS = false; EDGE.SUSPECT = 0; } } if (process.env.TECH) { TECH.on = true; USES.on = true; } if (process.env.STALK) STALK.on = true; if (process.env.JOY) { JOY.on = true; FILM.on = true; MIND.on = true; } if (process.env.FILMONLY) { FILM.on = true; MIND.on = true; } if (process.env.CARE) MORT.CARE = true; if (process.env.CARECOST !== undefined) MORT.CARECOST = +process.env.CARECOST; if (process.env.NOKIN) { MORT.KIN = 0; MORT.SENTRY = 0; } if (process.env.OPEN) { SHOWING.OPEN = true; } ENCOUNTERS.on = true; SLOTS.on = true; if (process.env.TALK) { DEEDS.on = true; TALK.on = true; TOLD.on = true; LIVED.on = true; }
-let w: any = start;
+const STATOBJ: Record<string, any> = { SHSTATS, ASTATS, SSTATS, JSTATS, ESTATS, FSTATS, PSTATS, CSTATS }; const saveStats = () => JSON.parse(JSON.stringify(STATOBJ)); const loadStats = (o: any) => { for (const [k, v] of Object.entries<any>(o ?? {})) if (STATOBJ[k]) Object.assign(STATOBJ[k], v); };
+let w: any = start; let resumed = 0; if (process.env.RESUME) { const c = loadCheckpoint(process.env.RESUME); if (c) { w = c.w; resumed = c.meta.done ?? 0; setEdgeState(c.meta.edge ?? {}); loadStats(c.meta.stats); console.log('resumed from', process.env.RESUME, 'at step', resumed, 'tick', w.ticks); } }
 const alive = () => w.people.filter((p: any) => p.diedAt === undefined);
 const t0 = Date.now(); let ok = 0;
 function progress(i: number) {
@@ -39,7 +41,7 @@ function progress(i: number) {
   const slots = al.reduce((n: number, p: any) => n + Object.keys(p.slots ?? {}).length, 0) / Math.max(1, al.length), nouns = al.reduce((n: number, p: any) => n + Object.keys(p.known ?? {}).length, 0) / Math.max(1, al.length);
   console.log(`step ${i} tick ${w.ticks} gen~${(w.ticks / 1000) | 0} people ${al.length} verbs/p ${vp.toFixed(1)} acts ${acts.size} slots/p ${slots.toFixed(1)} known/p ${nouns.toFixed(1)} | ${top} | learned ${SHSTATS.learned} conformed ${SHSTATS.conformed} coined ${SHSTATS.coined} play ${SHSTATS.play} fashion ${SHSTATS.fashion} talks ${TSTATS.talks} understood ${TSTATS.understood + TSTATS.partial}/${TSTATS.talks}`);
 }
-for (let i = 0; i < steps; i++) { try { const n = growNativeCivilization(w, 512, false); if (n === w) break; w = n; ok++; } catch (e: any) { console.log('step error', e.message.slice(0, 160)); break; } if (i % +(process.env.EVERY ?? 1e9) === 0) progress(i); if (Date.now() - t0 > +(process.env.LIMIT ?? 240000)) break; }
+for (let i = resumed; i < steps; i++) { try { const n = growNativeCivilization(w, 512, false); if (n === w) break; w = n; ok++; if (process.env.ROUNDTRIP) w = roundTrip(w); } catch (e: any) { console.log('step error', e.message.slice(0, 160)); break; } if (i % +(process.env.EVERY ?? 1e9) === 0) progress(i); if (process.env.CKPT && (i + 1) % +(process.env.CKEVERY ?? 4) === 0) { saveCheckpoint(process.env.CKPT, w, { done: i + 1, edge: edgeState(), stats: saveStats() }); if (process.env.CKLOSSY) console.log('LOSSY', JSON.stringify(lossy(w))); console.log('checkpoint at step', i + 1, 'tick', w.ticks, 'rss', (process.memoryUsage().rss / 1048576) | 0, 'MB', ((Date.now() - t0) / 1000) | 0, 's'); } if (process.env.STOPAT && i + 1 >= +process.env.STOPAT) break; if (Date.now() - t0 > +(process.env.LIMIT ?? 240000)) break; }
 const enc = (w.encounters ?? []).length, verbs = alive().filter((p: any) => p.verbs && Object.keys(p.verbs).length).length, guess = alive().reduce((n: number, p: any) => n + Object.keys(p.guess ?? {}).length, 0);
 console.log(`seed ${seed}: steps ${ok}, ticks ${w.ticks}, people ${alive().length}, encounters ${enc}, people with verbs ${verbs}, open guesses ${guess}, ${((Date.now() - t0) / 1000) | 0}s`);
 console.log('SHSTATS', JSON.stringify({ ...SHSTATS, log: undefined }));

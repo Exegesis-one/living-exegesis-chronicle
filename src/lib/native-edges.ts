@@ -173,6 +173,8 @@ export function stepEdges(w: NativeCivilization, tick: number) {
   stepFactions(w, tick);
 }
 const COOL = new Map<string, number>();
+/** What the faction politics hold outside the world (the per-site cooldown), so a world can be saved and resumed. */
+export const edgeState = () => Object.fromEntries(COOL); export const setEdgeState = (o: Record<string, number>) => { COOL.clear(); for (const [k, v] of Object.entries(o)) COOL.set(k, v); };
 export const PSTATS = { checks: 0, quorumFailed: 0, factions: [] as number[], bigFaction: 0 };
 /** Politics, from the ways above and nothing laid on top. Where a taker's name has fallen low among the people she lives with (her `repute`) and enough of those she has wronged can act together (a quorum, with the best-regarded of them leading), they act: they take part of her store between them, shun her for a while, and cling closer to one another for it (Boehm 1999, reverse dominance; Wiessner 2005, norm enforcement by gossip; Wrangham 1999, coalitionary control). Nobody is appointed; a leader is whoever the wronged hold in highest regard, and a faction is whoever holds together by regard. */
 function stepPolitics(w: NativeCivilization, tick: number, bySite: Map<string, NativePerson[]>, nDebts: number) {
