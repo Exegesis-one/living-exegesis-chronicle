@@ -400,6 +400,8 @@ export function cloneNativeReasonSpace(space: import('./native-reasons').NativeR
   };
 }
 
+/** Contacts per tick (default off). One contact a tick means that, as a place fills, each person is met less often and births stay flat however many there are. On, a tick holds one contact per `N0` living people (at most `MAX`), so a person's contacts per unit of time stay about what they are in a world of N0; the clock, ageing and the ecology still run once per tick. MAX is the cost guard. */
+export const SCALE = { on: false, N0: 24, MAX: 6 };
 /** Advance `ticks` contacts on one working copy (the input is never mutated). */
 export function growNativeCivilization(input: NativeCivilization, ticks: number, project = true): NativeCivilization {
   const ctx = contextOf(input.descent), body = input.descent.body;
@@ -413,7 +415,7 @@ export function growNativeCivilization(input: NativeCivilization, ticks: number,
   const words = new Map(w.descent.lexicon.map(l => [l.referent, l]));
   const concepts = nativeConcepts(w);
   const routing = w.routingMode === 'index' ? new ConsultationIndex(w.episodes) : undefined;
-  for (let i = 0; i < ticks; i++) advance(w, ctx, body, index, words, concepts, routing);
+  for (let i = 0; i < ticks; i++) { const per = SCALE.on ? Math.max(1, Math.min(SCALE.MAX, Math.round(w.people.filter(p => p.diedAt === undefined).length / SCALE.N0))) : 1; for (let k = 0; k < per; k++) advance(w, ctx, body, index, words, concepts, routing, k, per); }
   if ((w.inputs?.length ?? 0) > INSCRIBE_AT) inscribe(w, w.ticks - INSCRIBE_KEEP); // a long span is folded into its people; only the recent log is kept
   w.glossProfile ??= deriveGlossProfile(w.descent);
   // The live generator grows two contacts per paint. Project only at readiness checkpoints,
@@ -432,14 +434,13 @@ export function growUntilReady(input: NativeCivilization, maxTicks: number, chun
   return w;
 }
 
-function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>, routing?: ConsultationIndex) {
-  w.ticks++;
-  foundDaughterSites(w, ctx);
-  const r = rng(hash(`${w.descent.seed}:native:${w.ticks}`));
+function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<DescentWorld['body']>, index: Map<string, NativeReceipt>, words: Map<string, NativeCivilization['descent']['lexicon'][number]>, concepts: Map<string, NativeConcept>, routing?: ConsultationIndex, sub = 0, per = 1) {
+  if (!sub) { w.ticks++; foundDaughterSites(w, ctx); }
+  const r = rng(hash(`${w.descent.seed}:native:${w.ticks}${sub ? `.${sub}` : ''}`));
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   // Rotate initiators. A partner is co-present: at home, or where the actor has walked to.
   const alive = w.people.filter(p => p.diedAt === undefined);
-  const actor = alive[(w.ticks - 1) % alive.length];
+  const actor = alive[((w.ticks - 1) * per + sub) % alive.length];
   if (!actor) return;
   // A hungry actor, for whom another site has more room per head, goes there far more often (native-power.ts); otherwise as before.
   const drive0 = hungerDrive(w, actor, id => capacityOf(w, id, dayOf(w))), trips = TRAVEL.on ? new Map(w.sites.filter(s => s.id !== actor.siteId).map(s => [s.id, trip(w, actor.siteId, s.id)])) : undefined;
@@ -475,7 +476,7 @@ function advance(w: NativeCivilization, ctx: LexiconContext, body: NonNullable<D
   const L0 = lensOf(w, actor), cur = curiosity(L0.openness, L0.security, (actor.store ?? 0) >= HUNGRY_BELOW);
   const importance = IMPORT.on ? (k: string) => IMPORT.W * importanceOf(w, k) : undefined;
   const referent = (roll < 0.4 + (soft.retentionAttention - 0.5) - CURIOUS.teach * cur && teach.length ? pickWorthy(teach, actor, r(), 0, importance) : roll < 0.78 + CURIOUS.novel * cur && novel.length ? pickWorthy(novel, actor, r(), cur, importance) : pickWorthy(referentPool, actor, r(), 0, importance)) ?? site.ecologyId;
-  const id = `contact:${w.ticks}`;
+  const id = sub ? `contact:${w.ticks}.${sub}` : `contact:${w.ticks}`;
   let word = words.get(referent);
   if (!word) {
     // First demonstration: the form is coined now, from the language already held.
