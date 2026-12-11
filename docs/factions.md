@@ -30,3 +30,14 @@ Seed 26, `EDGES=1 FAC=1 CAPSCALE=40`, 40 steps, one run each:
 - `N0=6, MAX=8`: **alive 119 on 5 sites** (before: 20-65), born 380, 11 minutes and about 2.4 GB at its peak (the earlier runs took ~4 minutes). Factions standing 6: 188 ever / 46 alive, 42 / 18, 21 / 1, 17 / 15, then two under 15. 80 of 119 alive are sided.
 
 So the population can be grown, and factions grow with it (the largest alive faction went from 5-12 to 46), but five of 100 alive needs ~500 alive, about 4x this, at a cost that already approaches the limit (the same flat memory that hangs seed 23). Next: where the memory goes (episodes, stories, posits per contact) before raising `MAX`; then a longer run to see whether population keeps growing toward capacity; one run, one seed, no claim of stability.
+
+## Memory profile of the 100+ world and compaction of the dead (`COMPACT.on`, `src/lib/native-compact.ts`; audit `COMPACT=1 PROFILE=1`)
+
+Seed 26, `EDGES=1 FAC=1 CONTACTS=8 N0=6 CAPSCALE=40`, 40 steps (one run): 304 people ever, 102 alive, 34,674 episodes, 274,470 inputs, heap 1.36 GB, rss 3.1 GB, ~330 MB as JSON. By field (JSON size):
+- world: people 201 MB, descent 42, inputs 20, episodes 17, records 15, lifeEvents 15, ontology 7.
+- people: **posits 84 MB, ledger 59, stories 36** (180 of 201), then mem 9, known 5.
+Two thirds of the people are dead; their ledgers are never read again by anyone (to be confirmed).
+
+`COMPACT` (default off): a person dead for 400+ ticks keeps her identity, kin, skills, edges, faction and bonds, but her posits, ledger, stories, known, expect, mem and reasons are emptied (counts kept in `folded`). First attempt deleted the fields and crashed (`Object.values(p.known)` in native-showing.ts, `known`/`stories` are required): the fields are now emptied, not deleted. With it on: 208 people compacted (65,508 posits, 103,096 stories, 480,101 ledger entries), people data 201 MB -> 8 MB in the run that stopped near tick 4,100; in the full-length run heap 1,363 MB -> 598 MB (-56%) and rss 3.1 -> 2.4 GB, alive 104, born 332.
+**Not verified identical**: the audit stops by wall time, so the runs ended at different ticks (8,704 vs 9,216) and cannot be compared at the end. A fixed-tick comparison (same `ticks`, same alive/born/factions) is the check still owed; until then treat the switch as untested for equivalence.
+Remaining weight (not yet touched): `descent` 42 MB, `inputs` 20 MB (274k entries; `inscribe` folds them only past INSCRIBE_AT), `episodes`, `records`, `lifeEvents`. Next: fixed-tick equivalence test, then fold the recent ledgers of the living (posits keep only the last K per holder), then chunked checkpoint and resume.
