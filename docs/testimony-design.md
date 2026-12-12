@@ -92,3 +92,17 @@ Not built (as in the design): the outcome check (a guess strengthened or weakene
 ### Context, second pass: outcome check and wrong guesses (`CONTEXT.DRIFT`, `OUTCOME` .7, `WRONG` .6)
 Hunches are now kept by the sound (`p.hunch[sound] = { slot, conf }`), not by the meaning. A guess is right with the chance the context supports it; otherwise, with `WRONG`, she guesses another meaning the same context could carry (the stance's usual words, what was lately seen here). Each later hearing of the sound is checked against what the telling turns out to be about (seen with chance `OUTCOME`): a fit adds STEP, a miss takes it away and a hunch at zero is dropped; at LEARN (.7) it is held as her word. A held word that does not match what is being told is **misread**: she thinks she understood, and believes the telling 40% less.
 Seed 26, 28 steps (single runs, the control without context in brackets): not understood **43.4% (59.3%)**, understood outright 14.4% (10.1%), partly 42.2% (30.5%); 638 talks (789). 722 guesses tried: 122 right, 341 wrong, 71 hunches dropped by a miss, 19 adopted as words, 26 later hearings that fitted an adopted word, 362 words with no ground. Grounds: place 122, manner 48, lived 42, self 17. **Misreads 0: no wrong guess was held long enough to be adopted** (the outcome check removed all 71 it saw before they reached .7), and only 4 sounds were held as words at the end, none with two meanings. So the machinery exists but the dialect-by-misreading it is for has not happened in a world this small and short; it needs longer runs, more repeated hearings of the same sound, or a weaker outcome check (try OUTCOME .3 to let wrong hunches linger). Not built: pointing and miming as the Showing listener's context, the hunch used in her own speech.
+
+## Context inference: drift observed (third pass)
+
+Added a plausibility path: when the outcome check does not observe the truth, a hunch can firm with chance `support()` × `STEP` × `PLAUS` (.6); a wrong slot adopted this way counts as `hardenedWrong`. Env: `OUTCOME`, `WRONG`.
+
+Small worlds (seed 26, 28 steps, OUTCOME .3): wrong guesses 446–457, dropped 42–46, 4–5 sounds adopted, **0 hardenedWrong, 0 misread**. Too few repeated hearings.
+
+Large chunked world (seed 26, 24 steps, 160 alive, EDGES FAC COMPACT TALK CTX, OUTCOME .3, CONTACTS=12 N0=6 CAPSCALE=40; 20 min of ticks across 6 chunks):
+- talks 3,086: understood 170, partial 699, failed 2,217
+- CTX tries 11,725, hits 3,024, learned 228, wrong 4,587, **hardenedWrong 30, misread 38**, dropped 338
+- 29 sounds held as words; **4 read with 2+ meanings** (e.g. one sound: doer ×3 / gather ×1). Grounds: place 3,024, self 786, manner 590, seen 122, lived 80.
+
+Reading: dialect-like divergence appears only with many repeated hearings, i.e. at scale. Counts are small (single seed, no control with PLAUS off at this size); no claim beyond "it can happen".
+Not built: hunch used in her own speech; pointing/miming as context.

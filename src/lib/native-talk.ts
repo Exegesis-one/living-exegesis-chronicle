@@ -22,8 +22,8 @@ import { recordAttributedView, recordReasonAct, type ReasonActKind } from './nat
 const BADDAY: Record<string, number> = { fib: -1, filch: -1, tease: -0.7, switch: -0.8, levy: -0.8, watch: -0.2, judge: 0 };
 const GOODDAY: Record<string, number> = { share: 0.5, feast: 0.7, learn: 0.2, please: 0.3, hire: 0.1, greet: 0.1, fair: 0.4 };
 /** Meaning from context (default off, `CONTEXT.on`). People do not need every word to follow a line: what she can see, what has just happened where she stands, what she has lived herself, who is present, and what this kind of telling is usually about all narrow what a strange sound can mean (Quine 1960 on radical translation; Clark 1996 on common ground; Tomasello 2003 on reading intention; Gibson 1979). A word she does not hold, in a part of the telling that the context can carry, is read by a guess whose chance of being right is how much the context supports it; a right guess is a hunch about the word that firms with each fit and is kept once it has fitted twice; a guess that finds no support is not made, so what is far, long past or abstract stays not understood. Rates are posits. */
-export const CONTEXT = { on: false, DRIFT: true, OUTCOME: 0.7, WRONG: 0.6, EASE: 0.85, STEP: 0.35, LEARN: 0.7, VIEW: 0.35, LIVED: 0.3, SELF: 0.6, PRIOR: 0.15, NEAR: 120 };
-export const CSTAT = { tries: 0, hits: 0, learned: 0, fitted: 0, wrong: 0, misread: 0, dropped: 0, byGround: {} as Record<string, number>, noGround: 0 };
+export const CONTEXT = { on: false, DRIFT: true, OUTCOME: 0.7, PLAUS: 0.6, WRONG: 0.6, EASE: 0.85, STEP: 0.35, LEARN: 0.7, VIEW: 0.35, LIVED: 0.3, SELF: 0.6, PRIOR: 0.15, NEAR: 120 };
+export const CSTAT = { tries: 0, hits: 0, learned: 0, hardenedWrong: 0, fitted: 0, wrong: 0, misread: 0, dropped: 0, byGround: {} as Record<string, number>, noGround: 0 };
 /** What a kind of telling is usually about: the small words it is likely to carry. */
 const PRIOR: Record<string, string[]> = { warn: ['ill', 'hurt', 'took', 'here'], blame: ['took', 'hurt', 'gave'], teach: ['found', 'made'], boast: ['hunted', 'gave', 'found'], gossip: ['took', 'gave', 'saw', 'told'], justify: ['took', 'because'], plead: ['give', 'took'], confess: ['took', 'hurt'], praise: ['gave', 'hunted'], thank: ['gave'] };
 export const TALK = { on: false, P: 0.12, MIN: 0.3, LOSS: 0.12, GRUDGE: 0.12, NORM: 0.08, AFF: 0.03, NEED: 0.6, CRED: 0.35 };
@@ -49,7 +49,10 @@ function understood(w: NativeCivilization, from: NativePerson, to: NativePerson,
     else if (CONTEXT.on && r && k.slot !== 'because' && k.slot !== 'not') {
       const key = k.form.join('|'), hn = (to.hunch ??= {})[key];
       if (hn) { // she holds a hunch for this sound: what follows is checked against it
-        if (r() < CONTEXT.OUTCOME) { if (hn.slot === k.slot) { const was = hn.conf; hn.conf = Math.min(1, hn.conf + CONTEXT.STEP); if (was < CONTEXT.LEARN && hn.conf >= CONTEXT.LEARN) CSTAT.learned++; } else { hn.conf -= CONTEXT.STEP; if (hn.conf <= 0) { delete to.hunch![key]; CSTAT.dropped++; continue; } } }
+        if (r() < CONTEXT.OUTCOME) { // the truth shows: what the telling was about is seen
+          if (hn.slot === k.slot) { const was = hn.conf; hn.conf = Math.min(1, hn.conf + CONTEXT.STEP); if (was < CONTEXT.LEARN && hn.conf >= CONTEXT.LEARN) CSTAT.learned++; } else { hn.conf -= CONTEXT.STEP; if (hn.conf <= 0) { delete to.hunch![key]; CSTAT.dropped++; continue; } }
+        } else if (CONTEXT.DRIFT && r() < support(w, to, t, hn.slot, tick).c) { // nothing settles it, but her reading looks plausible here: it firms
+          const was = hn.conf; hn.conf = Math.min(1, hn.conf + CONTEXT.STEP * CONTEXT.PLAUS); if (was < CONTEXT.LEARN && hn.conf >= CONTEXT.LEARN) { CSTAT.learned++; if (hn.slot !== k.slot) CSTAT.hardenedWrong++; } }
         if (hn.conf >= CONTEXT.LEARN) { got++; if (hn.slot !== k.slot) { misread = true; CSTAT.misread++; } else { CSTAT.fitted++; if (k.slot === t.frame.pred) ctxVerb = true; } continue; }
       }
       const sp2 = support(w, to, t, k.slot === 'name' ? 'name' : k.slot, tick); if (k.slot === 'name' && !(t.frame.agent && w.people.find(x => x.id === t.frame.agent)?.siteId === to.siteId)) sp2.c = 0;
