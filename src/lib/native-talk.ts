@@ -21,6 +21,11 @@ import { recordAttributedView, recordReasonAct, type ReasonActKind } from './nat
 /** What hearing of an ordinary act does to what the hearer thinks of the one who did it (posit): a lie, a theft, a tease, a taking, two faces lower it; a gift, a feast, a pleasing raise it. */
 const BADDAY: Record<string, number> = { fib: -1, filch: -1, tease: -0.7, switch: -0.8, levy: -0.8, watch: -0.2, judge: 0 };
 const GOODDAY: Record<string, number> = { share: 0.5, feast: 0.7, learn: 0.2, please: 0.3, hire: 0.1, greet: 0.1, fair: 0.4 };
+/** Meaning from context (default off, `CONTEXT.on`). People do not need every word to follow a line: what she can see, what has just happened where she stands, what she has lived herself, who is present, and what this kind of telling is usually about all narrow what a strange sound can mean (Quine 1960 on radical translation; Clark 1996 on common ground; Tomasello 2003 on reading intention; Gibson 1979). A word she does not hold, in a part of the telling that the context can carry, is read by a guess whose chance of being right is how much the context supports it; a right guess is a hunch about the word that firms with each fit and is kept once it has fitted twice; a guess that finds no support is not made, so what is far, long past or abstract stays not understood. Rates are posits. */
+export const CONTEXT = { on: false, EASE: 0.85, STEP: 0.35, LEARN: 0.7, VIEW: 0.35, LIVED: 0.3, SELF: 0.6, PRIOR: 0.15, NEAR: 120 };
+export const CSTAT = { tries: 0, hits: 0, learned: 0, byGround: {} as Record<string, number>, noGround: 0 };
+/** What a kind of telling is usually about: the small words it is likely to carry. */
+const PRIOR: Record<string, string[]> = { warn: ['ill', 'hurt', 'took', 'here'], blame: ['took', 'hurt', 'gave'], teach: ['found', 'made'], boast: ['hunted', 'gave', 'found'], gossip: ['took', 'gave', 'saw', 'told'], justify: ['took', 'because'], plead: ['give', 'took'], confess: ['took', 'hurt'], praise: ['gave', 'hunted'], thank: ['gave'] };
 export const TALK = { on: false, P: 0.12, MIN: 0.3, LOSS: 0.12, GRUDGE: 0.12, NORM: 0.08, AFF: 0.03, NEED: 0.6, CRED: 0.35 };
 const reasonActOf = (stance: Stance): ReasonActKind => stance === 'justify' || stance === 'confess' || stance === 'teach' || stance === 'plead'
   ? 'reason' : stance === 'blame' || stance === 'deny' || stance === 'deflect' || stance === 'warn' ? 'challenge' : 'claim';
@@ -36,17 +41,36 @@ export function near(a: string[], b: string[]): boolean {
 }
 
 /** Between the two of them, how much of what she said did he take, and did he hear the "not"? */
-function understood(w: NativeCivilization, from: NativePerson, to: NativePerson, t: Telling, sp: ReturnType<typeof tell>) {
-  const names = Object.entries(to.known).filter(([k]) => k.startsWith('name:')).map(([, v]) => v.form); let got = 0, total = 0, negOk = true, agentOk = !t.frame.agent || t.frame.agent === to.id;
+function understood(w: NativeCivilization, from: NativePerson, to: NativePerson, t: Telling, sp: ReturnType<typeof tell>, tick = 0, r?: () => number) {
+  let ctxVerb = false; const names = Object.entries(to.known).filter(([k]) => k.startsWith('name:')).map(([, v]) => v.form); let got = 0, total = 0, negOk = true, agentOk = !t.frame.agent || t.frame.agent === to.id;
   for (const k of sp.tokens) {
     total++; const ok = k.slot === 'name' ? names.some(f => near(f, k.form)) : (() => { const t = to.slots?.[k.slot] ?? openSlot(to, k.slot); return !!t && near(t.f, k.form); })();
     if (ok) got++; else if (k.slot === 'not') negOk = false;
+    else if (CONTEXT.on && r && k.slot !== 'because' && k.slot !== 'not') {
+      const hn = to.hunch?.[k.slot]; if (hn && hn.conf >= CONTEXT.LEARN && near(hn.form, k.form)) { got++; continue; }
+      const sp2 = support(w, to, t, k.slot === 'name' ? 'name' : k.slot, tick); if (k.slot === 'name' && !(t.frame.agent && w.people.find(x => x.id === t.frame.agent)?.siteId === to.siteId)) sp2.c = 0;
+      if (sp2.c <= 0.05) { CSTAT.noGround++; continue; } CSTAT.tries++;
+      if (r() < sp2.c * CONTEXT.EASE) { got++; CSTAT.hits++; for (const g of sp2.ground) CSTAT.byGround[g] = (CSTAT.byGround[g] ?? 0) + 1; const h = ((to.hunch ??= {})[k.slot] ??= { form: k.form, conf: 0 }); if (near(h.form, k.form)) { h.conf += CONTEXT.STEP; if (h.conf >= CONTEXT.LEARN && h.conf - CONTEXT.STEP < CONTEXT.LEARN) CSTAT.learned++; } else { h.form = k.form; h.conf = CONTEXT.STEP; } if (k.slot === t.frame.pred) ctxVerb = true; }
+    }
   }
   if (t.frame.agent && t.frame.agent !== from.id && sp.tokens.some(k => k.slot === 'name')) agentOk = agentOk || sp.tokens.filter(k => k.slot === 'name').some(k => names.some(f => near(f, k.form)));
-  const verbOk = sp.tokens.some(k => k.slot === t.frame.pred) ? (() => { const x = to.slots?.[t.frame.pred] ?? openSlot(to, t.frame.pred); return !!x && near(x.f, (from.slots?.[t.frame.pred] ?? openSlot(from, t.frame.pred))?.f ?? ['\0']); })() : true;
+  let verbOk = sp.tokens.some(k => k.slot === t.frame.pred) ? (() => { const x = to.slots?.[t.frame.pred] ?? openSlot(to, t.frame.pred); return !!x && near(x.f, (from.slots?.[t.frame.pred] ?? openSlot(from, t.frame.pred))?.f ?? ['\0']); })() : true;
+  if (ctxVerb) verbOk = true;
   return { share: total ? got / total : 0, negOk, agentOk, verbOk };
 }
 
+/** How much the listener's context supports a telling's word in slot `slot`, 0..1, and what the ground is. */
+function support(w: NativeCivilization, to: NativePerson, t: Telling, slot: string, tick: number): { c: number; ground: string[] } {
+  const f = t.frame, ground: string[] = []; let miss = 1; const add = (g: string, e: number) => { ground.push(g); miss *= 1 - e; };
+  const near = f.siteId === to.siteId; if (near && slot === t.frame.pred) add('place', CONTEXT.VIEW); else if (near) add('place', CONTEXT.VIEW * 0.6);
+  if (f.victims?.includes(to.id) || f.agent === to.id || f.patient === to.id) add('self', CONTEXT.SELF);
+  for (const g of w.sightings ?? []) if (g.site === to.siteId && tick - g.t <= CONTEXT.NEAR && (g.k.includes(slot) || g.k.includes(f.dayHow ?? '\0'))) { add('seen', CONTEXT.VIEW); break; }
+  const kind = slot === 'hunted' ? 'hunt' : slot === 'found' || slot === 'ill' ? 'gather' : undefined; if (kind && (w.encounters ?? []).some(e => e.k === kind && (e.who.includes(to.id) || e.with?.includes(to.id)) && (slot !== 'ill' || e.why === 'sick'))) add('lived', CONTEXT.LIVED);
+  if ((PRIOR[t.stance] ?? []).includes(slot)) add('manner', CONTEXT.PRIOR);
+  // far in time or only told of: the context carries less (what is long past or passed on by hearsay is not in view)
+  const age = f.dayT !== undefined ? Math.exp(-Math.max(0, tick - f.dayT) / 600) : 1, hearsay = f.know === 'told' ? 0.6 : 1;
+  return { c: (1 - miss) * age * hearsay, ground };
+}
 export function stepTalk(w: NativeCivilization, tick: number) {
   if (!TALK.on || !SLOTS.on || !w.mores) return;
   const r = rng(hash(`${w.descent.seed}:talk:${tick}`)), by = new Map<string, NativePerson[]>();
@@ -64,7 +88,7 @@ export function stepTalk(w: NativeCivilization, tick: number) {
       const sp = tell(w, p, t); if (!sp.native) continue;
       { const sk = `${p.id}>${q.id}:${key}`; if (SEENTOLD.has(sk)) TSTATS.sameAgain++; SEENTOLD.add(sk); }
       TSTATS.talks++; TSTATS.byStance[t.stance] = (TSTATS.byStance[t.stance] ?? 0) + 1;
-      const u = understood(w, p, q, t, sp); let note = '';
+      const u = understood(w, p, q, t, sp, tick, r); let note = '';
       if (TOLD.on) noteTold(p, q.id, key, tick, u.share >= 0.5 && u.verbOk ? u.share : 0);
       if (u.share < 0.5 || !u.verbOk) { TSTATS.failed++; note = 'not understood'; }
       else {
