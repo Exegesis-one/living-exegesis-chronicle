@@ -1,16 +1,24 @@
 /** Instrumentation only. What do people do with their days, with whom, and where, when nothing about it is hand-written?
  *  Runs the real engine (all systems on, daily acts on) and reads back each person's own state: day-act shares, occupation,
- *  leading desire, who they are warmest toward. Run: npx tsx scripts/audit-daily-life.ts [seed] [ticks] [DAYSCFG json]. Writes nothing. */
+ *  leading desire, who they are warmest toward. Run: npx tsx scripts/audit-daily-life.ts [seed] [ticks]  (LAYERS=1 for disposition layers) [DAYSCFG json]. Writes nothing. */
 import { emptyAmnesiac } from '../src/lib/amnesiac';
 import { buildEvolutionaryWorld } from '../src/lib/evolutionary-world';
 import { foundNativeCivilization, growNativeCivilization } from '../src/lib/native-civilization';
 import { enableSystems } from '../src/lib/native-systems';
 import { DAYS, DSTATS, KINDS } from '../src/lib/native-days';
+import { TEMPER } from '../src/lib/native-temper';
+import { PERSONA } from '../src/lib/native-persona';
+import { ATTUNE } from '../src/lib/native-attune';
+import { TRAITS } from '../src/lib/native-traits';
+import { HABIT } from '../src/lib/native-habit';
+import { CALLING } from '../src/lib/native-calling';
 import { occupationOf } from '../src/lib/native-works';
 import { desiresOf, leadOf } from '../src/lib/native-desire';
 
 const seed = Number(process.argv[2] ?? 23), ticks = Number(process.argv[3] ?? 2000);
-enableSystems(); DAYS.on = true; if (process.argv[4]) Object.assign(DAYS, JSON.parse(process.argv[4]));
+enableSystems(); DAYS.on = true;
+// LAYERS=1 also switches on the disposition layers that bend each person's day (all default off).
+if (process.env.LAYERS) for (const l of [TEMPER, PERSONA, ATTUNE, TRAITS, HABIT, CALLING]) l.on = true; if (process.argv[4]) Object.assign(DAYS, JSON.parse(process.argv[4]));
 const w = growNativeCivilization(foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)), ticks, false);
 const alive = w.people.filter(p => p.diedAt === undefined);
 const pct = (n: number, t: number) => `${Math.round(100 * n / (t || 1))}`.padStart(3);

@@ -18,9 +18,10 @@ import { temperMult } from './native-temper';
 import { personaMult } from './native-persona';
 import { absorbMult } from './native-attune';
 import { DEVELOP, vainOf } from './native-develop';
+import { dayLean } from './native-day-lean';
 import { nativeConcepts } from './native-civilization';
 
-export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1, MOVE: 0.1 };
+export const DAYS = { on: false, PER: 10, YEAR: 960, EVERY: 40, KEEP: 0.04, WARM: 0.004, GIFT: 0.02, DECAY: 0.9, RING: 8, OCC: 0.1, MOVE: 0.1, /** gain on genome/place leanings (native-day-lean.ts); 0 = none */ GENE: 0 };
 export const DSTATS = { acts: 0, personDays: 0, byKind: {} as Record<string, number>, gifts: 0, moved: 0, swapped: 0, works: 0, series: [] as { tick: number; n: number; store: number; hungry: number; bound: number; gini: number; occ: Record<string, number> }[], greets: 0, firstMet: 0, marks: 0 };
 export const KINDS = ['eat', 'rest', 'greet', 'swap', 'mark', 'mind', 'wash', 'share', 'play', 'work'] as const;
 const c01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -45,6 +46,7 @@ export function stepDays(w: NativeCivilization, tick: number) {
         mark: slack * (0.15 + 0.7 * hands * express(w, p, 'memory')), mind: young ? 0 : 1.2 * Math.min(2, minded), wash: e && e.surface > 0.03 ? 0.5 + e.dirt : 0.1,
         share: !young && store > 0.5 && needy.length ? 0.6 : 0, play: young ? 3 : 0.2 * slack, work: (young ? 0.3 : (2 + 1.5 * hands) * (0.3 + 2.7 * hunger) * (boundOf(p) ? 2 : 1) / (1 + 2 * (p.taken ?? 0))) };
       for (const k of KINDS) if (raw[k]) raw[k] = raw[k]! * temperMult(w, p, k) * personaMult(p, k) * absorbMult(p, k) * skewDays(p, KINDS, k) * traitMult(p, k) * callingOf(w, p, k) * (k === 'play' || k === 'mark' ? 1 + DEVELOP.VAIN * vainOf(w, p) : k === 'work' ? 1 - 0.3 * vainOf(w, p) : 1);
+      if (DAYS.GENE) for (const k of KINDS) if (raw[k]) raw[k] = raw[k]! * dayLean(w, p, k, DAYS.GENE);
       const tot = Object.values(raw).reduce((a, b) => a + b, 0) || 1, ds = (p.days ??= {}), ring = (p.dayRing ??= []);
       for (const k of Object.keys(ds)) { ds[k] = ds[k]! * DAYS.DECAY; if (ds[k]! < 0.05) delete ds[k]; }
       for (const k of KINDS) {
