@@ -13,12 +13,15 @@ import { TRAITS } from '../src/lib/native-traits';
 import { HABIT } from '../src/lib/native-habit';
 import { CALLING } from '../src/lib/native-calling';
 import { occupationOf } from '../src/lib/native-works';
+import { LEAN } from '../src/lib/native-day-lean';
+import { LOCI, express } from '../src/lib/native-temperament';
 import { desiresOf, leadOf } from '../src/lib/native-desire';
 
 const seed = Number(process.argv[2] ?? 23), ticks = Number(process.argv[3] ?? 2000);
 enableSystems(); DAYS.on = true;
 // LAYERS=1 also switches on the disposition layers that bend each person's day (all default off).
-if (process.env.LAYERS) for (const l of [TEMPER, PERSONA, ATTUNE, TRAITS, HABIT, CALLING]) l.on = true; if (process.argv[4]) Object.assign(DAYS, JSON.parse(process.argv[4]));
+if (process.env.LAYERS) for (const l of [TEMPER, PERSONA, ATTUNE, TRAITS, HABIT, CALLING]) l.on = true; if (process.env.NOPLACE) LEAN.place = false; // ablation: genes alone, place does not change how much a locus matters
+if (process.argv[4]) Object.assign(DAYS, JSON.parse(process.argv[4]));
 const w = growNativeCivilization(foundNativeCivilization(buildEvolutionaryWorld({ ...emptyAmnesiac(), worldSeed: seed }, true)), ticks, false);
 const alive = w.people.filter(p => p.diedAt === undefined);
 const pct = (n: number, t: number) => `${Math.round(100 * n / (t || 1))}`.padStart(3);
@@ -33,3 +36,9 @@ for (const p of alive.slice(0, 40)) {
 }
 const spread = KINDS.map(k => { const xs = alive.map(p => { const ds = p.days ?? {}, t = Object.values(ds).reduce((a, b) => a + b, 0) || 1; return (ds[k] ?? 0) / t; }), m = xs.reduce((a, b) => a + b, 0) / (xs.length || 1); return [k, +Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length || 1)).toFixed(3)]; });
 console.log('\nbetween-person spread (sd of each kind\'s share; near 0 = everyone alike):', Object.fromEntries(spread));
+
+// Does each locus cause what the engine says it should? Correlation (across people) of the locus as expressed with each kind's share of the day.
+const corr = (a: number[], b: number[]) => { const n = a.length, ma = a.reduce((x, y) => x + y, 0) / n, mb = b.reduce((x, y) => x + y, 0) / n; let c = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { c += (a[i]! - ma) * (b[i]! - mb); va += (a[i]! - ma) ** 2; vb += (b[i]! - mb) ** 2; } return va && vb ? c / Math.sqrt(va * vb) : 0; };
+const share = (p: (typeof alive)[number], k: string) => { const ds = p.days ?? {}, t = Object.values(ds).reduce((a, b) => a + b, 0) || 1; return (ds[k] ?? 0) / t; };
+console.log('\nlocus x kind correlation (rows loci, cols kinds):\n' + ' '.repeat(12) + KINDS.map(k => k.slice(0, 4).padStart(6)).join(''));
+for (const l of LOCI) console.log(l.padEnd(12) + KINDS.map(k => corr(alive.map(p => express(w, p, l)), alive.map(p => share(p, k))).toFixed(2).padStart(6)).join(''));
